@@ -1,0 +1,13 @@
+// Само за началния екран; игралният прозорец няма достъп до нищо от това.
+const { contextBridge, ipcRenderer } = require('electron');
+contextBridge.exposeInMainWorld('app681', {
+  info: () => ipcRenderer.invoke('info'),
+  solo: () => ipcRenderer.invoke('solo'),
+  host: (port) => ipcRenderer.invoke('host', port),
+  stopHost: () => ipcRenderer.invoke('stopHost'),
+  enterHosted: () => ipcRenderer.invoke('enterHosted'),
+  join: (address) => ipcRenderer.invoke('join', address),
+  copy: (text) => ipcRenderer.invoke('copy', text),
+  openSaves: () => ipcRenderer.invoke('openSaves'),
+  onServerDied: (fn) => ipcRenderer.on('serverDied', (_e, msg) => fn(msg)),
+});

@@ -1,0 +1,44 @@
+const $ = (id) => document.getElementById(id), api = window.app681;
+const VIEWS = ['home', 'join', 'hostSetup', 'hosting'];
+const show = (v) => { for (const k of VIEWS) $(k).hidden = k !== v; fail(''); };
+function fail(msg) { $('error').textContent = msg; $('error').hidden = !msg; }
+async function run(text, call) {
+  $('busyText').textContent = text; $('busy').hidden = !text; fail('');
+  const r = await call();
+  $('busy').hidden = true;
+  if (!r.ok) fail(r.error);
+  return r.ok ? r : null;
+}
+const KIND = { lan: 'домашна мрежа', vpn: 'частна мрежа през интернет (VPN)', virtual: 'виртуална мрежа, вероятно не ти трябва' };
+function showHosting(h) {
+  show('hosting');
+  $('fwPort').textContent = h.port;
+  $('addresses').replaceChildren(...(h.addresses.length ? h.addresses : [{ address: '127.0.0.1', kind: null }]).map((a) => {
+    const li = document.createElement('li'), code = document.createElement('code'), kind = document.createElement('span'), copy = document.createElement('button');
+    code.textContent = `${a.address}:${h.port}`; kind.textContent = KIND[a.kind] || 'само този компютър: няма връзка с мрежа'; copy.textContent = 'Копирай';
+    copy.onclick = async () => { if (await run('', () => api.copy(code.textContent))) { copy.textContent = 'Копирано'; setTimeout(() => { copy.textContent = 'Копирай'; }, 1500); } };
+    li.append(code, kind, copy);
+    return li;
+  }));
+}
+const join = async (a) => { if (await run('Търся сървъра…', () => api.join(a))) refresh(); };
+async function refresh() {
+  const i = await api.info();
+  if (!i.ok) return fail(i.error);
+  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port;
+  $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
+  $('recentList').replaceChildren(...i.recent.map((a) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => join(a); return b; }));
+  if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
+  if (i.hosting) showHosting(i.hosting);
+}
+$('solo').onclick = () => run('Светът се събужда…', api.solo);
+$('hostOpen').onclick = () => { show('hostSetup'); $('port').focus(); };
+$('joinOpen').onclick = () => { show('join'); $('address').focus(); };
+for (const b of document.querySelectorAll('.back')) b.onclick = () => show('home');
+$('joinForm').onsubmit = (e) => { e.preventDefault(); join($('address').value); };
+$('hostForm').onsubmit = async (e) => { e.preventDefault(); const r = await run('Пускам сървъра…', () => api.host($('port').value)); if (r) showHosting(r.hosting); };
+$('enter').onclick = () => run('Влизаш…', api.enterHosted);
+$('stop').onclick = async () => { if (await run('Записвам и спирам…', api.stopHost)) show('home'); };
+$('saves').onclick = () => run('', api.openSaves);
+api.onServerDied((msg) => { show('home'); fail(msg); });
+refresh();

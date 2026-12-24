@@ -1,0 +1,23 @@
+:root{color-scheme:dark;--gold:#e9b848;--line:#6b4318;--ink:#f6e8c8;--dim:#c9ae84}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;min-height:100vh;padding:28px 40px 60px;font:17px/1.45 Georgia,"Noto Serif",serif;color:var(--ink);
+  background:radial-gradient(900px 480px at 18% -8%,#6d1a1c 0,transparent 70%),linear-gradient(#2a100c,#120706)}
+/* шевица */
+body::before{content:"";position:fixed;inset:0 0 auto;height:10px;background:conic-gradient(from 45deg at 50% 50%,#b3201f 25%,#f6e8c8 0 50%,#b3201f 0 75%,#20120c 0) 0 0/20px 10px}
+header{display:flex;align-items:center;gap:26px;margin-bottom:22px}
+h1{margin:0;font-size:38px;color:var(--gold);text-shadow:0 2px 0 #3a1f06,0 4px 14px #000}header p{margin:4px 0 0;color:var(--dim)}
+h2{margin:0 0 10px;color:var(--gold)}h3{margin:20px 0 4px;color:var(--gold)}
+button,input{font:inherit;color:inherit;border:1px solid var(--line);border-radius:6px;background:#2b1610;padding:9px 16px}
+button{cursor:pointer}button:hover{border-color:var(--gold);background:#3d2016}
+:focus-visible{outline:3px solid #7fe8c0;outline-offset:2px}
+.gold{background:linear-gradient(#f0c860,#b87a20);color:#2a1204;font-weight:bold;border-color:#fff0b0}.gold:hover{background:linear-gradient(#ffe08a,#c98a2a)}
+.card{display:block;width:100%;text-align:left;margin:0 0 14px;padding:18px 24px;border-width:2px;background:linear-gradient(90deg,#42190f,#24110c)}
+.card b{display:block;font-size:24px;color:var(--gold)}.card span{color:var(--dim)}
+section{background:#1d0e0acc;border:2px solid var(--line);border-radius:8px;padding:22px 26px}
+.row{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}input{flex:1;min-width:180px;background:#120706}
+label,.note{color:var(--dim)}.note{font-size:15px}
+#error{background:#5c0d18;border:1px solid #ff7a5c;border-radius:6px;padding:10px 16px}
+ul{list-style:none;padding:0;margin:0 0 12px}li{display:flex;align-items:center;gap:14px;margin:6px 0}li code{font:bold 21px/1.6 Consolas,"DejaVu Sans Mono",monospace;user-select:all}li span{flex:1;color:var(--dim)}
+dt{margin-top:8px;font-weight:bold}dd{margin:0;color:var(--dim)}
+footer{display:flex;justify-content:space-between;align-items:center;margin-top:18px;color:var(--dim);font-size:14px}footer button{padding:5px 12px}
+#busy{position:fixed;inset:0;display:grid;place-items:center;background:#120706d9;font-size:24px;color:var(--gold)}

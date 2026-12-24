@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>681: Земя на змейове</title>
+<meta name="description" content="Българско MMORPG в света на 681 г.: ханове, юнаци, самодиви и змейове.">
+<meta name="theme-color" content="#1a120a">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./assets/app/icon-192.png">
+<link rel="stylesheet" href="./css/ui.css">
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#1a120a;overscroll-behavior:none}
+  #view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;outline:none}
+  #labels,#ui{position:fixed;inset:0;pointer-events:none}
+  #boot{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:14px;background:radial-gradient(circle at 50% 40%,#3b2614,#140d07);color:#e9d9a8;font:600 18px/1.4 Georgia,serif;z-index:50;transition:opacity .6s}
+  #boot b{font-size:clamp(30px,6vw,56px);letter-spacing:.04em}
+  #boot i{display:block;width:220px;height:3px;background:#e9d9a822;overflow:hidden}
+  #boot i::after{content:"";display:block;height:100%;width:40%;background:#d9a441;animation:b 1.1s infinite ease-in-out}
+  @keyframes b{from{transform:translateX(-100%)}to{transform:translateX(260%)}}
+</style>
+<script type="importmap">{"imports":{"three":"./vendor/three/build/three.module.js","three/addons/":"./vendor/three/examples/jsm/"}}</script>
+</head>
+<body>
+<canvas id="view" tabindex="-1" aria-label="Светът на играта"></canvas>
+<div id="labels"></div>
+<div id="ui"></div>
+<div id="boot"><b>681</b><span id="boot-text">Земята се пробужда…</span><i></i></div>
+<script type="module" src="./js/main.js"></script>
+</body>
+</html>

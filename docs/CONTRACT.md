@@ -27,6 +27,7 @@
 | combat-ai | `server/game/combat*.js`, `server/game/ai*.js`, `tests/combat.test.js` |
 | character-artist | `client/assets/models/**`, `client/js/render/entities*.js`, `models*.js`, `structures*.js`, `vfx*.js` (в `render/`) |
 | ui-designer | `client/assets/icons/**`, `client/js/ui/**`, `client/css/**` |
+| platform-engineer | `desktop/**`, `tools/build*.mjs`, `client/manifest.webmanifest`, `client/sw.js`, `client/assets/app/**`, `docs/ИГРАЙ.md`, `Dockerfile` |
 | audio-bard | `client/assets/audio/**`, `client/assets/voice/**`, `tools/voice/**`, `client/js/audio/**` |
 
 ## 1. Свят: `shared/geo.js` (готов: `project`, `BORDER`, `RIVERS`, `POIS`, `CITIES`, `START_CITY`) + `shared/world.js`

@@ -4,10 +4,20 @@
   "private": true,
   "type": "module",
   "description": "681: Земя на змейове. Българско браузърно MMORPG",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server/index.js",
-    "test": "node --test tests/"
+    "test": "node --test tests/",
+    "build:solo": "node tools/build-solo.mjs",
+    "build:desktop": "npm --prefix desktop install && npm --prefix desktop run build"
   },
-  "dependencies": { "three": "^0.188.0", "ws": "^8.23.4" }
+  "dependencies": {
+    "three": "^0.188.0",
+    "ws": "^8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
+  }
 }

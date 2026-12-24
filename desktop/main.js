@@ -1,0 +1,172 @@
+// 681: Земя на змейове. Приложение за компютър: сам, сървър за приятели или влизане в чужд сървър.
+import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, session, shell, utilityProcess } from 'electron';
+import fs from 'node:fs';
+import path from 'node:path';
+import { pathToFileURL, fileURLToPath } from 'node:url';
+import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin } from './net-util.js';
+
+const DIR = path.dirname(fileURLToPath(import.meta.url));
+const GAME = app.isPackaged ? path.join(process.resourcesPath, 'game') : path.join(DIR, '..');
+const LAUNCHER = pathToFileURL(path.join(DIR, 'ui', 'launcher.html')).href;
+const ICON = path.join(DIR, 'ui', 'icon.png');
+app.setName('681 Земя на змейове');
+const DATA = process.env.Z681_DATA || path.join(app.getPath('appData'), 'Zemia681');
+app.setPath('userData', DATA);
+const SAVES = path.join(DATA, 'save'), PREFS = path.join(DATA, 'prefs.json');
+
+// По-старите видеокарти често са в черния списък на Chromium, макар да се справят.
+app.commandLine.appendSwitch('ignore-gpu-blocklist');
+app.commandLine.appendSwitch('force_high_performance_gpu');
+
+let launcher = null, gameWin = null, quitting = false;
+let server = null; // {proc, port, mode:'solo'|'host', stopping}
+
+const readPrefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } };
+const writePrefs = (p) => { try { fs.writeFileSync(PREFS, JSON.stringify({ ...readPrefs(), ...p })); } catch (e) { console.error('[настройки]', e.message); } };
+
+async function startLocal(mode, port) {
+  await stopLocal();
+  fs.mkdirSync(SAVES, { recursive: true });
+  const proc = utilityProcess.fork(path.join(DIR, 'server-host.js'), [], { serviceName: '681-server', stdio: 'inherit' });
+  const srv = { proc, port, mode, stopping: false };
+  server = srv;
+  await new Promise((ok, fail) => {
+    const timer = setTimeout(() => { proc.kill(); fail(new Error('Сървърът не тръгна навреме.')); }, 60000);
+    proc.on('message', (m) => {
+      clearTimeout(timer);
+      if (m.type === 'ready') { srv.port = m.port; srv.ready = true; ok(); }
+      else { srv.stopping = true; proc.kill(); fail(new Error(`Сървърът не можа да тръгне: ${m.message}`)); }
+    });
+    proc.once('exit', () => {
+      clearTimeout(timer);
+      if (server === srv) server = null;
+      if (srv.ready && !srv.stopping) serverDied();
+      fail(new Error('Сървърът спря, преди да е готов.'));
+    });
+    proc.postMessage({ type: 'start', entry: path.join(GAME, 'server', 'index.js'), port, saveDir: SAVES, host: mode === 'host' ? '0.0.0.0' : '127.0.0.1' });
+  });
+  return srv;
+}
+function stopLocal() {
+  const srv = server;
+  if (!srv) return Promise.resolve();
+  srv.stopping = true;
+  return new Promise((ok) => {
+    const timer = setTimeout(() => srv.proc.kill(), 8000); // време за последния запис
+    srv.proc.once('exit', () => { clearTimeout(timer); if (server === srv) server = null; ok(); });
+    srv.proc.postMessage({ type: 'stop' });
+  });
+}
+function serverDied() {
+  const msg = 'Сървърът спря неочаквано. Героите са записани до последния автоматичен запис. Пусни го отново.';
+  gameWin?.destroy();
+  showLauncher();
+  launcher?.webContents.send('serverDied', msg);
+}
+
+const webPreferences = { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false };
+
+/** Прозорецът остава на своя адрес; нови прозорци няма, а външни връзки отиват в браузъра. */
+function lock(win, allowed) {
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^https:\/\//.test(url)) shell.openExternal(url); return { action: 'deny' }; });
+  const guard = (e, url) => { if (!allowed(url)) e.preventDefault(); };
+  win.webContents.on('will-navigate', guard);
+  win.webContents.on('will-redirect', guard);
+  win.webContents.on('will-attach-webview', (e) => e.preventDefault());
+}
+function showLauncher() {
+  if (launcher) { launcher.show(); launcher.focus(); return; }
+  launcher = new BrowserWindow({
+    width: 960, height: 720, minWidth: 640, minHeight: 560, title: '681: Земя на змейове', icon: ICON, backgroundColor: '#1a0a08',
+    webPreferences: { ...webPreferences, preload: path.join(DIR, 'preload.cjs') },
+  });
+  lock(launcher, (u) => u === LAUNCHER);
+  launcher.loadURL(LAUNCHER);
+  launcher.on('close', (e) => {
+    if (quitting || server?.mode !== 'host' || !server.ready) return;
+    const r = dialog.showMessageBoxSync(launcher, { type: 'question', buttons: ['Остави го пуснат', 'Спри и излез'], defaultId: 0, cancelId: 0, title: 'Сървърът работи', message: 'Да спра ли сървъра?', detail: 'Приятелите ти ще бъдат изхвърлени от играта. Героите и светът се записват.' });
+    if (r === 0) e.preventDefault();
+  });
+  launcher.on('closed', () => { launcher = null; if (!gameWin) app.quit(); });
+}
+async function openGame(origin) {
+  if (gameWin) { gameWin.focus(); return; }
+  const win = gameWin = new BrowserWindow({
+    width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: '#000000', show: false,
+    webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
+  });
+  lock(win, (u) => { try { return new URL(u).origin === origin; } catch { return false; } });
+  win.webContents.on('will-prevent-unload', (e) => e.preventDefault()); // „Сигурен ли си" на страницата не бива да блокира затварянето
+  win.webContents.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown') return;
+    if (i.key === 'F11' || (i.alt && i.key === 'Enter')) { win.setFullScreen(!win.isFullScreen()); e.preventDefault(); }
+    else if (i.key === 'F12') win.webContents.toggleDevTools();
+  });
+  win.webContents.on('render-process-gone', (_e, d) => { if (!quitting && d.reason !== 'clean-exit') { dialog.showErrorBox('Играта спря', 'Прозорецът на играта се затвори неочаквано. Пробвай с по-ниско качество на графиката.'); win.destroy(); } });
+  win.on('closed', async () => {
+    gameWin = null;
+    if (quitting) return;
+    if (server?.mode === 'solo') await stopLocal();
+    showLauncher();
+  });
+  try { await win.loadURL(origin + '/'); } catch (e) { win.destroy(); throw new Error('Играта не можа да се зареди от този адрес.', { cause: e }); }
+  if (win.isDestroyed()) return;
+  win.maximize(); win.show();
+  if (server?.mode !== 'host') launcher?.hide();
+}
+
+// Всяка команда идва само от началния екран и връща {ok, …} или {ok:false, error}.
+let busy = false;
+function handle(name, fn, exclusive = false) {
+  ipcMain.handle(name, async (e, arg) => {
+    if (e.senderFrame?.url !== LAUNCHER) return { ok: false, error: 'Отказан достъп.' };
+    if (exclusive && busy) return { ok: false, error: 'Изчакай малко…' };
+    if (exclusive) busy = true;
+    try { return { ok: true, ...(await fn(arg)) }; } catch (err) { console.error(`[${name}]`, err); return { ok: false, error: err.message }; } finally { if (exclusive) busy = false; }
+  });
+}
+const hostInfo = () => (server?.mode === 'host' && server.ready ? { port: server.port, addresses: lanAddresses() } : null);
+handle('info', () => ({ version: app.getVersion(), recent: readPrefs().recent || [], port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
+handle('solo', async () => { const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
+handle('host', async (arg) => {
+  const port = Number(arg) || DEFAULT_PORT;
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Портът трябва да е число между 1024 и 65535.');
+  await startLocal('host', await freePort(port));
+  writePrefs({ port });
+  return { hosting: hostInfo() };
+}, true);
+handle('stopHost', async () => { gameWin?.destroy(); await stopLocal(); }, true);
+handle('enterHosted', async () => { if (!hostInfo()) throw new Error('Сървърът не работи.'); await openGame(`http://127.0.0.1:${server.port}`); }, true);
+handle('join', async (address) => {
+  const origin = serverOrigin(address);
+  try {
+    const r = await session.defaultSession.fetch(origin + '/', { signal: AbortSignal.timeout(8000), cache: 'no-store' });
+    if (!r.ok) throw new Error(String(r.status));
+  } catch (e) { throw new Error('Няма отговор от този адрес. Провери дали сървърът е пуснат, дали адресът и портът са верни и дали сте в една мрежа.', { cause: e }); }
+  await openGame(origin);
+  const shown = origin.replace(/^http:\/\//, '');
+  writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
+}, true);
+handle('copy', (text) => { clipboard.writeText(String(text).slice(0, 200)); });
+handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.openPath(SAVES); });
+
+// Две копия на приложението биха писали в един и същ запис.
+if (!app.requestSingleInstanceLock()) app.quit();
+else {
+  app.on('second-instance', () => { const w = gameWin || launcher; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  app.whenReady().then(async () => {
+    Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
+    const ok = new Set(['pointerLock', 'fullscreen', 'clipboard-sanitized-write', 'keyboardLock']);
+    session.defaultSession.setPermissionRequestHandler((_w, perm, cb) => cb(ok.has(perm)));
+    session.defaultSession.setPermissionCheckHandler((_w, perm) => ok.has(perm));
+    // Файловете са на диска: кешът на PWA само би показал стара версия след обновяване.
+    await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
+    showLauncher();
+  });
+  app.on('activate', () => { if (!gameWin) showLauncher(); });
+  app.on('window-all-closed', () => { if (!launcher && !gameWin) app.quit(); });
+  app.on('before-quit', (e) => {
+    quitting = true;
+    if (server) { e.preventDefault(); stopLocal().then(() => app.quit()); }
+  });
+}

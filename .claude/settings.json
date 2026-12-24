@@ -26,5 +26,6 @@
       "mcp__claude-code-remote__request_computer_folder",
       "mcp__claude-code-remote__list_computer_folders"
     ]
-  }
+  },
+  "autoContinueAtUsageLimit": true
 }

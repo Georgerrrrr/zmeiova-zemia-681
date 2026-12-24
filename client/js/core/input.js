@@ -1,0 +1,79 @@
+// Клавиатура, мишка и тъч → намерения. Не знае нищо за играта.
+export function createInput(canvas, h) {
+  // h: {key(code, e), click(ndcX, ndcY, button), wheel(d), typing(), look(dx, dy)}
+  const keys = new Set(), move = { x: 0, y: 0 }, held = {};
+  addEventListener('keydown', (e) => {
+    if (h.typing()) { keys.clear(); if (e.code === 'Escape') h.key('Escape', e); return; }
+    if (['Tab', 'Space', 'F1', 'Slash'].includes(e.code) || (e.ctrlKey && !e.metaKey && /^Key[SDWAQ]$/.test(e.code))) e.preventDefault();
+    if (!e.repeat) h.key(e.code, e);
+    keys.add(e.code);
+  });
+  addEventListener('keyup', (e) => { keys.delete(e.code); h.keyup?.(e.code); });
+  addEventListener('blur', () => { keys.clear(); for (const k in held) held[k] = false; });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  const ndc = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
+  const mouse = { x: 0, y: 0 }; let drag = null, joy = null, cam = null, pinch = 0;
+  const touches = new Map();
+  canvas.addEventListener('pointerdown', (e) => {
+    document.activeElement?.blur?.();
+    try { canvas.setPointerCapture(e.pointerId); } catch { /* синтетично събитие */ }
+    if (e.pointerType === 'touch') {
+      touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      const p = { id: e.pointerId, sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), moved: 0 };
+      if (!joy && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.35) { joy = p; stick(true, p); } else cam = p;
+      return;
+    }
+    drag = { b: e.button, x: e.clientX, y: e.clientY, moved: 0 };
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    [mouse.x, mouse.y] = ndc(e);
+    if (e.pointerType === 'touch') {
+      if (touches.has(e.pointerId)) touches.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (joy?.id === e.pointerId) {
+        const dx = e.clientX - joy.sx, dy = e.clientY - joy.sy, d = Math.hypot(dx, dy) || 1, m = Math.min(1, d / 52);
+        move.x = dx / d * m; move.y = -dy / d * m; knob.style.transform = `translate(${dx / d * m * 38}px,${dy / d * m * 38}px)`;
+      } else if (cam?.id === e.pointerId) {
+        const dx = e.clientX - cam.x, dy = e.clientY - cam.y; cam.x = e.clientX; cam.y = e.clientY; cam.moved += Math.abs(dx) + Math.abs(dy);
+        if (!joy && touches.size === 2) {
+          const [a, b] = [...touches.values()], d = Math.hypot(a.x - b.x, a.y - b.y);
+          if (pinch) h.wheel((pinch - d) * 2); pinch = d;
+        } else h.look(dx * 1.6, dy * 1.6);
+      }
+      return;
+    }
+    if (!drag) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.moved > 5) { h.look(dx, dy); canvas.style.cursor = 'grabbing'; }
+  });
+  const up = (e) => {
+    if (e.pointerType === 'touch') {
+      touches.delete(e.pointerId); pinch = 0;
+      if (joy?.id === e.pointerId) { joy = null; move.x = move.y = 0; stick(false); }
+      else if (cam?.id === e.pointerId) { if (cam.moved < 12 && performance.now() - cam.t < 350 && e.type === 'pointerup') h.click(...ndc(e), 0); cam = null; }
+      return;
+    }
+    if (drag && drag.moved <= 5 && e.type === 'pointerup') h.click(...ndc(e), drag.b);
+    drag = null; canvas.style.cursor = '';
+  };
+  canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
+  canvas.addEventListener('wheel', (e) => { e.preventDefault(); h.wheel(e.deltaY); }, { passive: false });
+
+  const base = document.createElement('div'); base.id = 'stick';
+  base.style.cssText = 'position:fixed;width:112px;height:112px;margin:-56px 0 0 -56px;border-radius:50%;border:2px solid #e9d9a877;background:#1a120a55;pointer-events:none;display:none;z-index:5';
+  const knob = document.createElement('div');
+  knob.style.cssText = 'position:absolute;left:32px;top:32px;width:48px;height:48px;border-radius:50%;background:#e9d9a8aa';
+  base.append(knob); document.body.append(base);
+  function stick(on, p) { base.style.display = on ? 'block' : 'none'; if (on) { base.style.left = p.sx + 'px'; base.style.top = p.sy + 'px'; knob.style.transform = ''; } }
+
+  return {
+    mouse, held,
+    axis() {
+      const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0);
+      let x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + move.x, y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + move.y;
+      const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } return { x, y };
+    },
+    down: (c) => keys.has(c),
+    clear() { keys.clear(); },
+  };
+}

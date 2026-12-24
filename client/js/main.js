@@ -1,0 +1,358 @@
+// Главен цикъл: свързва мрежа, вход, физика, камера, рендер, интерфейс и звук.
+import * as THREE from 'three';
+import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
+import { net, connect, setSnapSink } from './core/net.js';
+import { interp } from './core/interp.js';
+import { createInput } from './core/input.js';
+import { step, groundAt } from './core/physics.js';
+import { placement } from './core/build.js';
+import { heightAt, waterAt, regionAt, inSafeZone, nodesNear, NODE_TYPES, POIS } from '../shared/world.js';
+import * as K from '../shared/constants.js';
+import { ABILITIES } from '../shared/data/abilities.js';
+import { AURAS } from '../shared/data/auras.js';
+import { MOBS } from '../shared/data/mobs.js';
+import { NPCS } from '../shared/data/npcs.js';
+import { ITEMS } from '../shared/data/items.js';
+import { PIECES } from '../shared/data/pieces.js';
+import { createWorldRenderer } from './render/world.js';
+import { createEntityRenderer } from './render/entities.js';
+import { createStructureRenderer } from './render/structures.js';
+import { createUI } from './ui/index.js';
+import { createAudio } from './audio/index.js';
+
+const $ = (id) => document.getElementById(id);
+state.solo = !!window.__SOLO__;
+const canvas = $('view'), S = state.settings;
+
+// ---------- рендер ----------
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: S.quality !== 'low', powerPreference: 'high-performance', stencil: false });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 4000);
+let pixelScale = 1, composer = null;
+const maxPR = () => Math.min(devicePixelRatio || 1, { low: 1, medium: 1.5, high: 2 }[S.quality]);
+function resize() {
+  const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 72 : 60; camera.updateProjectionMatrix();
+  renderer.setPixelRatio(maxPR() * pixelScale); renderer.setSize(w, h, false);
+  composer?.setPixelRatio(maxPR() * pixelScale); composer?.setSize(w, h);
+}
+async function setupComposer() {
+  composer?.dispose?.(); composer = null;
+  if (S.quality !== 'high') return;
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }] = await Promise.all([
+    import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
+    import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js')]);
+  if (S.quality !== 'high') return;
+  const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4 });
+  composer = new EffectComposer(renderer, rt);
+  composer.addPass(new RenderPass(scene, camera));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.28, 0.6, 0.92));
+  composer.addPass(new OutputPass()); resize();
+}
+addEventListener('resize', resize);
+
+const world = createWorldRenderer({ scene, renderer, camera, quality: S.quality });
+const ents = createEntityRenderer({ scene, camera, heightAt, quality: S.quality });
+const structs = createStructureRenderer({ scene });
+const audio = createAudio();
+setSnapSink((m) => interp.onSnap(m, state.ents));
+
+// ---------- локален играч ----------
+const body = { x: 0, y: 0, z: 0, vy: 0, grounded: true, swimming: false };
+const cam = { yaw: Math.PI, pitch: 0.28, dist: 8, want: 8, y: 0 };
+let faceUntil = 0, dodge = null, blocking = false, gathering = null, lastGather = 0, attacking = false, anim = 'idle', speedNow = 0, lastMove = 0, lastSent = '', emoteSit = false;
+const me = () => state.me;
+const now = () => performance.now();
+
+function playerAsEnt() {
+  const m = me(), equip = {};
+  for (const k in m.equipment || {}) if (m.equipment[k]) equip[k] = m.equipment[k].item;
+  return { id: m.id, kind: 'player', self: true, name: m.name, race: m.race, classId: m.classId, look: m.look, equip, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.pos.yaw,
+    anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, pvp: m.pvp };
+}
+function auraMods() {
+  let speed = me().stats?.speed ?? 1, stop = false, root = false;
+  for (const a of me().auras || []) { const d = AURAS[a.aura]; if (!d) continue; if (d.mods?.speed) speed *= d.mods.speed; stop ||= d.stun; root ||= d.root; }
+  return { speed, stop, root };
+}
+const myStamina = () => me().stamina ?? 100;
+
+function updatePlayer(dt) {
+  const m = me(), typing = ui.isTyping();
+  const a = typing ? { x: 0, y: 0 } : input.axis(), mods = auraMods(), t = now();
+  if (m.dead) a.x = a.y = 0;
+  const wish = Math.hypot(a.x, a.y) > 0.12;
+  if (wish) { emoteSit = false; if (gathering) stopGather(); if (m.cast && !casting.moveSent) { casting.moveSent = true; net.send({ t: 'cancelCast' }); } }
+  let vx = 0, vz = 0, spd = 0, sprint = false;
+  const stuck = mods.stop || mods.root || m.dead;
+  if (wish && !stuck) {
+    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), dx = s * a.y - c * a.x, dz = c * a.y + s * a.x, mag = Math.min(1, Math.hypot(a.x, a.y));
+    sprint = !blocking && !m.mounted && myStamina() > 2 && (input.down('ShiftLeft') || input.down('ShiftRight') || input.held.sprint);
+    spd = body.swimming ? K.SPEED.swim : m.mounted ? K.SPEED.mount : blocking ? K.SPEED.walk : sprint ? K.SPEED.sprint : K.SPEED.run;
+    if (!m.mounted && mag < 0.55) spd = K.SPEED.walk;
+    spd *= mods.speed;
+    const l = Math.hypot(dx, dz); vx = dx / l * spd; vz = dz / l * spd;
+    if (t > faceUntil && !blocking) turnTo(Math.atan2(vx, vz), dt * 12);
+  }
+  if (blocking || t < faceUntil) { const e = state.ents.get(state.targetId); if (e) turnTo(Math.atan2(e.x - body.x, e.z - body.z), dt * 16); else if (blocking) turnTo(cam.yaw, dt * 12); }
+  if (dodge) {
+    const k = (t - dodge.t0) / K.DODGE.ms;
+    if (k >= 1) dodge = null; else { const v = K.DODGE.distance / (K.DODGE.ms / 1000) * (1.6 - 1.2 * k); vx = dodge.dx * v; vz = dodge.dz * v; spd = v; }
+  }
+  // плавно ускорение
+  const acc = body.grounded || body.swimming ? 14 : 4;
+  body.vx = (body.vx || 0) + (vx - (body.vx || 0)) * Math.min(1, dt * acc); body.vz = (body.vz || 0) + (vz - (body.vz || 0)) * Math.min(1, dt * acc);
+  const ox = body.x, oz = body.z;
+  step(body, body.vx, body.vz, dt);
+  speedNow += (Math.hypot(body.x - ox, body.z - oz) / Math.max(dt, 1e-3) - speedNow) * Math.min(1, dt * 12);
+  const p = state.pos; p.x = body.x; p.y = body.y; p.z = body.z;
+  anim = m.dead ? 'dead' : body.swimming ? 'swim' : m.mounted ? 'ride' : !body.grounded && Math.abs(body.vy) > 1.2 ? 'jump' : blocking ? 'block'
+    : emoteSit ? 'sit' : !wish || speedNow < 0.4 ? 'idle' : sprint ? 'sprint' : spd <= K.SPEED.walk + 0.1 ? 'walk' : 'run';
+  ents.setTransform(m.id, p.x, p.y, p.z, p.yaw, anim, speedNow);
+  if (t - lastMove > 66) {
+    const f = (v) => Math.round(v * 100) / 100, msg = { t: 'move', x: f(p.x), y: f(p.y), z: f(p.z), yaw: f(p.yaw), anim: anim === 'dead' ? 'idle' : anim }, sig = JSON.stringify(msg);
+    if (sig !== lastSent || t - lastMove > 1000) { lastSent = sig; lastMove = t; if (!m.dead) net.send(msg); }
+  }
+}
+function turnTo(yaw, k) { let d = (yaw - state.pos.yaw) % (Math.PI * 2); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; state.pos.yaw += d * Math.min(1, k); }
+
+function updateCamera(dt) {
+  cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 10);
+  const p = state.pos, h = (me().mounted ? 2.5 : 1.75); cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
+  const cp = Math.cos(cam.pitch), dx = -Math.sin(cam.yaw) * cp, dz = -Math.cos(cam.yaw) * cp, dy = Math.sin(cam.pitch);
+  const off = Math.min(0.55, cam.dist * 0.06), sx = p.x - Math.cos(cam.yaw) * off, sz = p.z + Math.sin(cam.yaw) * off;
+  let d = cam.dist;
+  for (let t = 0.6; t <= cam.dist; t += 0.5) { const g = Math.max(heightAt(sx + dx * t, sz + dz * t), waterAt(sx + dx * t, sz + dz * t)) + 0.35; if (cam.y + dy * t < g) { d = Math.max(0.6, t - 0.5); break; } }
+  camera.position.set(sx + dx * d, cam.y + dy * d, sz + dz * d);
+  const g = Math.max(heightAt(camera.position.x, camera.position.z), waterAt(camera.position.x, camera.position.z)) + 0.3; if (camera.position.y < g) camera.position.y = g;
+  camera.lookAt(sx, cam.y, sz);
+}
+
+// ---------- действия ----------
+const casting = { moveSent: false };
+const hostile = (e) => e && !e.dead && e.anim !== 'dead' && (e.kind === 'mob' ? MOBS[e.mob]?.behavior !== 'passive' || e.id === state.targetId : e.kind === 'player' && e.pvp && me().pvp && !state.party?.some((q) => q.id === e.id));
+const dist = (e) => Math.hypot(e.x - body.x, e.z - body.z);
+let tabSeen = [];
+function tabTarget() {
+  const c = [...state.ents.values()].filter((e) => hostile(e) && dist(e) < 40).filter((e) => {
+    const ang = Math.atan2(e.x - camera.position.x, e.z - camera.position.z) - cam.yaw; return Math.cos(ang) > 0.4 || dist(e) < 8;
+  }).sort((a, b) => dist(a) - dist(b));
+  if (!c.length) return null;
+  let e = c.find((q) => !tabSeen.includes(q.id)); if (!e) { tabSeen = []; e = c[0]; }
+  tabSeen.push(e.id); pickTarget(e.id); return e;
+}
+function pickTarget(id) { setTarget(id); net.send({ t: 'target', id }); }
+function setAttack(on) { attacking = on; if (on) { if (!hostile(state.ents.get(state.targetId)) && !tabTarget()) { attacking = false; return; } faceUntil = now() + 1200; } net.send({ t: 'attack', on: attacking }); }
+function cast(slot) {
+  const m = me(); if (!m || m.dead) return; const b = m.bar?.[slot]; if (!b) return;
+  if (b.startsWith('item:')) { const id = b.slice(5), i = m.inventory.findIndex((q) => q?.item === id); if (i >= 0) net.send({ t: 'use', inv: i }); return; }
+  castAbility(b);
+}
+function castAbility(id) {
+  const ab = ABILITIES[id]; if (!ab) return; let tgt = state.targetId;
+  if (ab.target === 'enemy' && !hostile(state.ents.get(tgt))) tgt = tabTarget()?.id;
+  if (ab.target !== 'self' && tgt) faceUntil = now() + 900 + (ab.castTime || 0) * 1000;
+  stopGather(); casting.moveSent = false;
+  net.send({ t: 'cast', ability: id, tgt: tgt ?? null });
+}
+function jump() { if (me()?.dead) return; emoteSit = false; if ((body.grounded || body.swimming) && myStamina() > K.STAMINA.jump && !auraMods().stop) { body.vy = K.JUMP_V; body.grounded = false; if (body.swimming) { body.vy = 4; body.swimming = false; body.y += 0.3; } } }
+function doDodge() {
+  const m = me(); if (!m || m.dead || dodge || m.mounted || !body.grounded || myStamina() < K.STAMINA.dodge || auraMods().stop || auraMods().root) return;
+  const a = input.axis(); let dx, dz;
+  if (Math.hypot(a.x, a.y) > 0.1) { const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); dx = s * a.y - c * a.x; dz = c * a.y + s * a.x; } else { dx = -Math.sin(state.pos.yaw); dz = -Math.cos(state.pos.yaw); }
+  const l = Math.hypot(dx, dz); dodge = { t0: now(), dx: dx / l, dz: dz / l }; net.send({ t: 'dodge', dx: dodge.dx, dz: dodge.dz });
+}
+function setBlock(on) { if (blocking === on || me()?.dead) return; blocking = on; net.send({ t: 'block', on }); }
+function gatherTick() {
+  if (!gathering || now() - lastGather < 700) return;
+  const n = gathering; if (state.nodesDown.has(n.id) || Math.hypot(n.x - body.x, n.z - body.z) > K.INTERACT_RANGE + 1) { stopGather(); return; }
+  lastGather = now(); turnTo(Math.atan2(n.x - body.x, n.z - body.z), 1); net.send({ t: 'gather', node: n.id });
+  if (!NODE_TYPES[n.type].tool) stopGather();
+}
+function startGather(n) { if (me().mounted) net.send({ t: 'mount', on: false }); gathering = n; gatherTick(); }
+function stopGather() { gathering = null; }
+bus.on('msg:toast', (m) => { if (m.kind === 'error') stopGather(); });
+
+const FN = { workbench: 'Работилница', forge: 'Ковачница', cooking: 'Огнище', cauldron: 'Казан', loom: 'Стан', chest: 'Сандък', bed: 'Легло', door: 'Врата' };
+function findNear() {
+  let best = null, bd = Infinity;
+  const put = (kind, id, d, label, ref) => { if (d < bd) { bd = d; best = { kind, id, label, ref }; } };
+  for (const e of state.ents.values()) {
+    const d = dist(e); if (d > K.INTERACT_RANGE) continue;
+    if (e.kind === 'npc') put('npc', e.id, d - 1.5, `Говори с ${e.name}`); else if (e.kind === 'grave') put('grave', e.id, d - 1, `Претърси гроба: ${e.name}`);
+  }
+  for (const n of nodesNear(body.x, body.z, K.INTERACT_RANGE)) {
+    if (state.nodesDown.has(n.id)) continue; const t = NODE_TYPES[n.type], d = Math.hypot(n.x - body.x, n.z - body.z) - (t.radius || 0) * (n.scale || 1);
+    if (d < 2.3) put('node', n.id, d, `${t.tool === 'axe' ? 'Сечи' : t.tool === 'pickaxe' ? 'Копай' : n.type === 'fish_spot' ? 'Лови риба' : 'Събери'}: ${t.name}`, n);
+  }
+  for (const s of state.structs.values()) {
+    if (Math.abs(s.x - body.x) > 4 || Math.abs(s.z - body.z) > 4) continue; const p = PIECES[s.piece]; if (!p || !FN[p.fn]) continue;
+    const d = Math.hypot(s.x - body.x, s.z - body.z, s.y - body.y); if (d < 3.4) put('struct', s.id, d - 0.5, p.fn === 'door' ? (s.open ? 'Затвори вратата' : 'Отвори вратата') : p.fn === 'bed' ? 'Спи тук (точка на прераждане)' : `Използвай: ${p.name || FN[p.fn]}`, s);
+  }
+  for (const id in POIS) { const p = POIS[id]; if (p.kind === 'altar') { const d = Math.hypot(p.x - body.x, p.z - body.z); if (d < 7) put('altar', id, d - 2, `Принеси дар: ${p.name}`); } }
+  return best;
+}
+function interact() {
+  const n = state.near; if (!n || me().dead) return;
+  if (n.kind === 'npc' || n.kind === 'grave') net.send({ t: 'interact', id: n.id });
+  else if (n.kind === 'node') { if (gathering?.id === n.id) stopGather(); else startGather(n.ref); }
+  else if (n.kind === 'altar') net.send({ t: 'altar', poi: n.id });
+  else {
+    const fn = PIECES[n.ref.piece].fn;
+    if (fn === 'door' || fn === 'bed' || fn === 'chest') net.send({ t: 'useStruct', id: n.id }); else ui.toggle('crafting');
+  }
+}
+let ghost = null;
+const ray = new THREE.Raycaster(), v2 = new THREE.Vector2(), dir = new THREE.Vector3();
+function place() { if (ghost?.valid) net.send({ t: 'build', piece: state.buildPiece, x: ghost.x, y: ghost.y, z: ghost.z, rot: ghost.rot }); }
+function cancelBuild() { state.buildPiece = null; ghost = null; structs.ghost(null); bus.emit('buildMode', null); }
+
+function click(x, y, button) {
+  if (state.phase !== 'game') return;
+  if (state.buildPiece) { if (button === 2) cancelBuild(); else if (button === 1) demolish(x, y); else place(); return; }
+  v2.set(x, y); ray.setFromCamera(v2, camera);
+  const id = ents.pick(ray);
+  if (id != null && id !== me().id) {
+    const e = state.ents.get(id), same = state.targetId === id; pickTarget(id);
+    if (e?.kind === 'npc' || e?.kind === 'grave') { if (dist(e) <= K.INTERACT_RANGE + 1) net.send({ t: 'interact', id }); } else if ((same || button === 2) && hostile(e)) setAttack(true);
+    return;
+  }
+  const n = world.pickNode(ray, 30);
+  if (n && Math.hypot(n.x - body.x, n.z - body.z) < K.INTERACT_RANGE) { startGather(n); return; }
+  const sid = structs.pick(ray); if (sid && state.near?.id === sid) interact();
+}
+function demolish(x = 0, y = 0) { v2.set(x, y); ray.setFromCamera(v2, camera); const id = structs.pick(ray); if (id) net.send({ t: 'demolish', id }); }
+
+const WIN = { KeyI: 'inventory', KeyC: 'character', KeyK: 'crafting', KeyB: 'build', KeyL: 'quests', KeyN: 'talents', KeyP: 'spells', KeyM: 'map', KeyO: 'social', KeyJ: 'professions', F1: 'help' };
+const input = createInput(canvas, {
+  typing: () => ui.isTyping(),
+  look(dx, dy) { const k = 0.0045 * S.sensitivity; cam.yaw -= dx * k; cam.pitch = Math.max(-0.5, Math.min(1.35, cam.pitch + dy * k)); },
+  wheel(d) { cam.want = Math.max(2, Math.min(18, cam.want + d * 0.006)); },
+  click,
+  key(code) {
+    if (state.phase !== 'game') return;
+    if (code === 'Escape') { if (state.buildPiece) cancelBuild(); else if (!ui.closeAll()) { if (state.targetId) pickTarget(null); else ui.toggle('menu'); } return; }
+    if (WIN[code]) return ui.toggle(WIN[code]);
+    if (/^Digit\d$/.test(code)) return cast((+code[5] + 9) % 10);
+    switch (code) {
+      case 'Enter': ui.focusChat?.(); break;
+      case 'Tab': tabTarget(); break;
+      case 'KeyE': interact(); break;
+      case 'KeyF': setAttack(!attacking); break;
+      case 'Space': jump(); break;
+      case 'KeyQ': case 'ControlLeft': case 'ControlRight': doDodge(); break;
+      case 'KeyX': setBlock(true); break;
+      case 'KeyH': net.send({ t: 'mount', on: !me().mounted }); break;
+      case 'KeyR': if (state.buildPiece) state.buildRot = (state.buildRot + 1) % 8; break;
+      case 'Delete': if (state.buildPiece) demolish(input.mouse.x, input.mouse.y); break;
+    }
+  },
+  keyup(code) { if (code === 'KeyX') setBlock(false); },
+});
+
+const actions = {
+  async login(mode, user, pass, server) {
+    audio.resume(); if (server !== undefined) try { localStorage.setItem('z681.server', server || ''); } catch { /* */ }
+    try { await connect(server); net.send({ t: 'auth', mode, user, pass }); } catch (e) { bus.emit('msg:error', { t: 'error', msg: e.message }); }
+  },
+  createChar: (c) => net.send({ t: 'createChar', ...c }), deleteChar: (charId) => net.send({ t: 'deleteChar', charId }),
+  enter: (charId) => { audio.resume(); net.send({ t: 'enter', charId }); }, leave: () => net.send({ t: 'leave' }),
+  logout() { net.close(); setPhase('login'); },
+  cast, castAbility, useItem: (inv) => net.send({ t: 'use', inv }), setTarget: pickTarget, interact,
+  startBuild(id) { ui.closeAll(); state.buildPiece = id; state.buildRot = 0; structs.ghost(id); bus.emit('buildMode', id); }, cancelBuild, placeBuild: place, rotateBuild() { state.buildRot = (state.buildRot + 1) % 8; },
+  setSetting(k, v) {
+    S[k] = v; saveSettings();
+    if (k === 'quality') { world.setQuality(v); ents.setQuality?.(v); structs.setQuality?.(v); pixelScale = 1; setupComposer().then(resize); }
+    if (k === 'volume' || k === 'music' || k === 'voice') audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });
+    bus.emit('settings', k);
+  },
+  emote(id) { emoteSit = id === 'sit'; net.send({ t: 'emote', id }); },
+  touch(name, down) {
+    if (name === 'block') return setBlock(down); if (name === 'sprint') { input.held.sprint = down; return; } if (!down) return;
+    ({ jump, dodge: doDodge, attack: () => setAttack(!attacking), interact, target: tabTarget, mount: () => net.send({ t: 'mount', on: !me().mounted }), place, rotate: actions.rotateBuild, menu: () => ui.toggle('menu') })[name]?.();
+  },
+  audio,
+};
+const ui = createUI({ root: $('ui'), state, bus, net, actions });
+
+// ---------- събития ----------
+bus.on('enter', () => {
+  Object.assign(body, state.pos, { vy: 0, vx: 0, vz: 0, grounded: true, swimming: false }); cam.y = body.y + 1.75; cam.yaw = state.pos.yaw;
+  dodge = null; gathering = null; attacking = false; blocking = false; emoteSit = false;
+  ents.spawn(playerAsEnt()); for (const s of state.structs.values()) structs.add(s); for (const id of state.nodesDown) world.setNodeAlive(id, false);
+});
+const live = new Set();
+bus.on('entAdd', (e) => { if (live.has(e.id)) ents.remove(e.id); live.add(e.id); ents.spawn(e); if (e.dead) e.anim = 'dead'; });
+bus.on('entUpd', (u) => ents.patch(u.id, u));
+bus.on('entDel', (id) => { live.delete(id); ents.remove(id); interp.remove(id); });
+let myId = null, downSeen = new Set();
+bus.on('reset', () => { for (const id of live) ents.remove(id); live.clear(); interp.clear(); if (myId != null) ents.remove(myId); for (const id of structIds) structs.remove(id); structIds.clear(); for (const id of downSeen) world.setNodeAlive(id, true); downSeen.clear(); });
+const structIds = new Set();
+bus.on('enter', () => { myId = me().id; for (const id of state.structs.keys()) structIds.add(id); downSeen = new Set(state.nodesDown); });
+bus.on('ev:structAdd', (e) => { structIds.add(e.s.id); structs.add(e.s); }); bus.on('ev:structDel', (e) => { structIds.delete(e.id); structs.remove(e.id); });
+bus.on('ev:structOpen', (e) => structs.setOpen(e.id, e.open)); bus.on('ev:structHp', (e) => structs.setHp(e.id, e.hp));
+bus.on('ev:nodeDown', (e) => { downSeen.add(e.node); world.setNodeAlive(e.node, false); }); bus.on('ev:nodeUp', (e) => { downSeen.delete(e.node); world.setNodeAlive(e.node, true); });
+bus.on('ev:nodeHit', (e) => world.hitNode(e.node));
+bus.on('ev', (e) => {
+  if (!e.k.startsWith('struct')) ents.event(e); audio.event(e, state);
+  if (e.k === 'swing' && e.src === me()?.id) faceUntil = now() + 500;
+  if (e.k === 'death' && e.id === state.targetId) setAttack(false);
+  if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
+});
+const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead']);
+bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead') && !me().dead) attacking = false; });
+bus.on('msg:correct', (m) => { Object.assign(body, { x: m.x, y: m.y, z: m.z, vy: 0 }); if (Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 30) cam.y = m.y + 1.75; dodge = null; });
+bus.on('target', (id) => ents.setTarget(id));
+// говор
+const speak = (o) => { try { return audio.speak?.(o); } catch { return null; } };
+bus.on('msg:npc', (m) => { const d = NPCS[m.npc]; speak({ who: 'npc', def: m.npc, race: d?.race, sex: d?.voice?.sex, when: m.turnins?.length || m.offers?.length ? 'quest' : m.vendor ? 'vendor' : 'greet', pos: state.ents.get(m.id) }); });
+bus.on('ev:level', (e) => { if (e.id === me()?.id) speak({ who: 'self', race: me().race, sex: me().look?.sex, when: 'levelup' }); });
+bus.on('ev:boss', (e) => speak({ who: 'mob', def: e.mob, when: 'aggro', pos: state.ents.get(e.id) }));
+
+// ---------- меню: камерата обикаля Плиска ----------
+const home = POIS.pliska || Object.values(POIS)[0]; let menuT = 0;
+function menuCamera(dt) {
+  menuT += dt; const a = 0.6 + menuT * 0.03, r = 78, x = home.x + Math.sin(a) * r, z = home.z + Math.cos(a) * r;
+  camera.position.set(x, Math.max(heightAt(x, z) + 12, heightAt(home.x, home.z) + 20), z); camera.lookAt(home.x, heightAt(home.x, home.z) + 5, home.z);
+}
+
+// ---------- цикъл ----------
+let last = now(), slow = 0, fps = 60, fpsT = 0, frames = 0;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.1, Math.max(0.0001, (t - last) / 1000)); last = t; frames++;
+  if (t - fpsT > 1000) { fps = frames * 1000 / (t - fpsT); fpsT = t; frames = 0; state.fps = Math.round(fps); adapt(); }
+  const playing = state.phase === 'game' && me();
+  const timeMs = playing ? state.serverTime() : K.DAY_MS * 0.33;
+  let focus = home;
+  if (playing) {
+    updatePlayer(dt); gatherTick();
+    interp.update(dt, state.serverTime(), (id, x, y, z, yaw, sp) => { const e = state.ents.get(id); if (e) ents.setTransform(id, x, y, z, yaw, e.dead ? 'dead' : e.anim || 'idle', sp); });
+    updateCamera(dt); focus = state.pos;
+    if (t > slow) {
+      slow = t + 200;
+      const n = findNear(); if (n?.id !== state.near?.id || n?.label !== state.near?.label) { state.near = n; bus.emit('nearInteract', n); }
+      const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
+      audio.ambience({ region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
+      audio.setListener({ x: body.x, y: body.y, z: body.z, yaw: cam.yaw });
+    }
+    if (state.buildPiece) { ray.setFromCamera(state.isTouch ? v2.set(0, 0) : v2.set(input.mouse.x, input.mouse.y), camera); dir.copy(ray.ray.direction); ghost = placement(camera, dir); if (ghost) structs.placeGhost(ghost.x, ghost.y, ghost.z, ghost.rot, ghost.valid); }
+  } else menuCamera(dt);
+  camera.updateMatrixWorld();
+  world.update(dt, focus, timeMs); ents.update(dt, timeMs); structs.update(dt, timeMs, focus); ui.update(dt);
+  if (composer) composer.render(dt); else renderer.render(scene, camera);
+}
+/** Динамична резолюция за слаби машини. */
+function adapt() {
+  if (!S.dynamicRes || document.hidden) return;
+  const lo = S.quality === 'low' ? 26 : 40, old = pixelScale;
+  if (fps < lo) pixelScale = Math.max(0.55, pixelScale - 0.1); else if (fps > 56 && pixelScale < 1) pixelScale = Math.min(1, pixelScale + 0.05);
+  if (old !== pixelScale) resize();
+}
+audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });
+addEventListener('pointerdown', () => audio.resume(), { once: true });
+await setupComposer(); resize();
+requestAnimationFrame((t) => { last = t; frame(t); setTimeout(() => { const b = $('boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 700); }, 300); });
+if ('serviceWorker' in navigator && !state.solo && (location.protocol === 'https:' || location.hostname === 'localhost') && !navigator.userAgent.includes('Electron')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+window.__game = { state, net, actions, body, cam, world, ents, structs, renderer, ui, bus, scene, camera, get fps() { return fps; } };

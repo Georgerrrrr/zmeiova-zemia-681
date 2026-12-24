@@ -1,0 +1,92 @@
+// Соло версия: цялата игра (клиент + сървърна логика) като статична папка dist/solo, без сървър и външни заявки.
+//   node tools/build-solo.mjs [--root=папка на репото] [--out=папка]
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
+
+const MAX_BYTES = 60 * 1024 * 1024, MAX_FILES = 250;
+const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
+const ROOT = path.resolve(arg('root', path.join(path.dirname(fileURLToPath(import.meta.url)), '..')));
+const OUT = path.resolve(arg('out', path.join(ROOT, 'dist', 'solo')));
+const CLIENT = path.join(ROOT, 'client');
+const VENDOR = /[\\/]node_modules[\\/]/;
+const slash = (p) => p.split(path.sep).join('/');
+const inside = (dir, p) => p === dir || p.startsWith(dir + path.sep);
+if ([ROOT, CLIENT, path.parse(OUT).root].includes(OUT) || inside(OUT, ROOT)) throw new Error(`Отказвам да изтрия ${OUT}`);
+
+/** Път на файл в URL пространството на играта: client/ е коренът, а shared/ и server/ стоят до него. */
+const urlPath = (file) => slash(inside(CLIENT, file) ? path.relative(CLIENT, file) : path.relative(ROOT, file));
+
+const gameUrls = {
+  name: 'game-urls',
+  setup(b) {
+    b.onResolve({ filter: /^(\.\.?\/|\/(js|shared|server|assets)\/)/ }, (a) => {
+      if (a.kind === 'entry-point' || VENDOR.test(a.resolveDir)) return;
+      // Излишните „../" над корена се изяждат, както в браузъра.
+      const from = inside(CLIENT, a.resolveDir) ? path.relative(CLIENT, a.resolveDir) : path.relative(ROOT, a.resolveDir);
+      const url = path.posix.join('/', a.path.startsWith('/') ? '' : slash(from), a.path).slice(1);
+      const file = path.join(/^(shared|server)\//.test(url) ? ROOT : CLIENT, url);
+      return fs.existsSync(file) ? { path: file } : { errors: [{ text: `Няма такъв файл: ${file}` }] };
+    });
+    // Всички парчета лягат в js/, затова import.meta.url се връща към мястото на изходния файл.
+    b.onLoad({ filter: /\.m?js$/ }, (a) => {
+      if (VENDOR.test(a.path)) return;
+      const src = fs.readFileSync(a.path, 'utf8');
+      return { loader: 'js', contents: src.replaceAll('import.meta.url', `(new URL(${JSON.stringify('../' + urlPath(a.path))}, import.meta.url).href)`) };
+    });
+  },
+};
+
+fs.rmSync(OUT, { recursive: true, force: true });
+fs.mkdirSync(path.join(OUT, 'js'), { recursive: true });
+
+const result = await build({
+  absWorkingDir: ROOT, entryPoints: { main: path.join(CLIENT, 'js', 'main.js') }, outdir: path.join(OUT, 'js'),
+  bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, legalComments: 'eof',
+  charset: 'utf8', chunkNames: 'c-[hash]', metafile: true, plugins: [gameUrls], logLevel: 'warning',
+});
+
+// Парчетата с импорти от node биха счупили браузъра; абсолютните пътища биха счупили подпапката.
+const problems = [];
+for (const f of Object.keys(result.metafile.inputs)) {
+  if (VENDOR.test('/' + f)) continue;
+  const src = fs.readFileSync(path.join(ROOT, f), 'utf8');
+  if (/["'`(]\/(assets|css|js|shared|vendor)\//.test(src)) problems.push(`${f}: абсолютен път („/assets/…") не работи от подпапка`);
+}
+
+const skip = (f) => path.basename(f).startsWith('.');
+for (const dir of ['assets', 'css']) {
+  const from = path.join(CLIENT, dir);
+  if (fs.existsSync(from)) fs.cpSync(from, path.join(OUT, dir), { recursive: true, filter: (f) => !skip(f) });
+}
+fs.copyFileSync(path.join(CLIENT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
+
+// Строгата CSP спира вградените скриптове, затова всички стават файлове.
+let html = fs.readFileSync(path.join(CLIENT, 'index.html'), 'utf8'), n = 0;
+html = html.replace(/<script\b([^>]*)>([\s\S]*?)<\/script>/g, (all, attrs, body) => {
+  if (/type=["']?importmap/.test(attrs)) return '';
+  if (/\bsrc=/.test(attrs) || !body.trim()) return all;
+  if (/type=["']?module/.test(attrs) && /\bimport\b/.test(body)) problems.push('index.html: вграден модул с import не се пакетира');
+  const name = `js/inline-${++n}.js`;
+  fs.writeFileSync(path.join(OUT, name), body);
+  return `<script${attrs} src="./${name}"></script>`;
+});
+html = html.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => {
+  const name = `css/inline-${++n}.css`;
+  fs.mkdirSync(path.join(OUT, 'css'), { recursive: true });
+  fs.writeFileSync(path.join(OUT, name), css);
+  return `<link rel="stylesheet" href="./${name}">`;
+});
+fs.writeFileSync(path.join(OUT, 'js', 'solo-flag.js'), 'window.__SOLO__=true;\n');
+html = html.replace(/<\/head>/, '<script src="./js/solo-flag.js"></script>\n</head>');
+if (!/src=["']\.?\/?js\/main\.js["']/.test(html)) problems.push('index.html: липсва <script src="./js/main.js">');
+if (/(src|href)=["'](\/|https?:)/.test(html)) problems.push('index.html: абсолютен или външен адрес');
+fs.writeFileSync(path.join(OUT, 'index.html'), html);
+
+const files = fs.readdirSync(OUT, { recursive: true, withFileTypes: true }).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
+const bytes = files.reduce((s, f) => s + fs.statSync(f).size, 0);
+if (files.length > MAX_FILES) problems.push(`${files.length} файла (таванът е ${MAX_FILES})`);
+if (bytes > MAX_BYTES) problems.push(`${(bytes / 1048576).toFixed(1)} MB (таванът е ${MAX_BYTES / 1048576})`);
+console.log(`dist/solo: ${files.length} файла, ${(bytes / 1048576).toFixed(1)} MB → ${OUT}`);
+if (problems.length) { console.error('Проблеми:\n- ' + problems.join('\n- ')); process.exitCode = 1; }

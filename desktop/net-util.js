@@ -1,0 +1,43 @@
+// Адреси и портове: чисти функции без Electron, за да се проверяват отделно.
+import net from 'node:net';
+import os from 'node:os';
+
+export const DEFAULT_PORT = 8080;
+
+/** „192.168.1.5", „host:9000", „https://…" → origin за зареждане; хвърля Error с текст за играча. */
+export function serverOrigin(input) {
+  const s = String(input || '').trim().replace(/^ws(s?):\/\//i, 'http$1://');
+  if (!s) throw new Error('Напиши адреса на сървъра.');
+  let u;
+  try { u = new URL(/^https?:\/\//i.test(s) ? s : `http://${s}`); } catch { throw new Error('Този адрес не изглежда верен. Пример: 192.168.1.20:8080'); }
+  if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password) throw new Error('Този адрес не изглежда верен. Пример: 192.168.1.20:8080');
+  // Изрично написан :80 изчезва от URL, затова се гледа и самият текст.
+  const explicit = u.port || /^[^/]*:80(\/|$)/.test(s.replace(/^https?:\/\//i, ''));
+  if (u.protocol === 'http:' && !explicit) u.port = String(DEFAULT_PORT);
+  return u.origin;
+}
+
+/** Адресите на този компютър, най-полезните първи. */
+export function lanAddresses(ifaces = os.networkInterfaces()) {
+  const out = [];
+  for (const [name, list] of Object.entries(ifaces)) for (const a of list || []) {
+    if (a.internal || (a.family !== 'IPv4' && a.family !== 4) || a.address.startsWith('169.254.')) continue;
+    const [p, q] = a.address.split('.').map(Number);
+    const vpn = (p === 100 && q >= 64 && q < 128) || /tailscale|zerotier|radmin|hamachi|wireguard|^wg/i.test(name);
+    const virtual = /docker|veth|vethernet|virtualbox|vmware|vmnet|^br-|wsl/i.test(name);
+    out.push({ address: a.address, kind: vpn ? 'vpn' : virtual ? 'virtual' : 'lan' });
+  }
+  const rank = { lan: 0, vpn: 1, virtual: 2 };
+  return out.sort((a, b) => rank[a.kind] - rank[b.kind]);
+}
+
+const canListen = (port, host) => new Promise((ok) => {
+  const s = net.createServer();
+  s.once('error', () => ok(false));
+  s.listen({ port, host, exclusive: true }, () => s.close(() => ok(true)));
+});
+/** Първият свободен порт от preferred нагоре (браузърните настройки са по порт, затова го пазим постоянен). */
+export async function freePort(preferred = DEFAULT_PORT, tries = 20) {
+  for (let p = preferred; p < preferred + tries && p < 65536; p++) if (await canListen(p, '0.0.0.0') && await canListen(p, '127.0.0.1')) return p;
+  throw new Error(`Няма свободен порт между ${preferred} и ${preferred + tries - 1}. Затвори другия сървър и опитай пак.`);
+}

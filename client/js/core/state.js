@@ -1,0 +1,32 @@
+// Състояние на клиента и шина за събития.
+const listeners = new Map();
+export const bus = {
+  on(ev, fn) { if (!listeners.has(ev)) listeners.set(ev, new Set()); listeners.get(ev).add(fn); return () => listeners.get(ev)?.delete(fn); },
+  emit(ev, data) { const set = listeners.get(ev); if (!set) return; for (const fn of [...set]) { try { fn(data); } catch (e) { console.error('[bus]', ev, e); } } },
+};
+
+const SETTINGS_KEY = 'z681.settings';
+function guessQuality() {
+  const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
+  if (cores <= 2 || mem <= 3) return 'low';
+  return matchMedia('(pointer: coarse)').matches ? 'low' : 'medium';
+}
+function loadSettings() {
+  const def = { quality: guessQuality(), volume: 0.8, music: 0.5, voice: 0.9, sensitivity: 1, dynamicRes: true };
+  try { return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return def; }
+}
+export function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch { /* без localStorage */ } }
+
+export const state = {
+  phase: 'login', me: null, ents: new Map(), structs: new Map(), nodesDown: new Set(),
+  party: null, chars: [], online: 0, ping: 0, timeOffset: 0,
+  serverTime() { return Date.now() + this.timeOffset; },
+  targetId: null, hover: null, near: null, buildPiece: null, buildRot: 0,
+  isTouch: matchMedia('(pointer: coarse)').matches, settings: loadSettings(),
+  pos: { x: 0, y: 0, z: 0, yaw: 0 }, solo: false,
+};
+export function setPhase(p) { if (state.phase !== p) { state.phase = p; bus.emit('phase', p); } }
+export function setTarget(id) {
+  id = id ?? null; if (state.targetId === id) return;
+  state.targetId = id; bus.emit('target', id);
+}

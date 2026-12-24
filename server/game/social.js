@@ -1,0 +1,116 @@
+// Чат, емоции, групи, PvP.
+import { PARTY_MAX } from './refs.js';
+import { bucket } from './util.js';
+
+const EMOTES = new Set(['wave', 'dance', 'cheer', 'bow', 'sit']);
+const SAY_RANGE = 40, INVITE_MS = 60e3;
+
+export function installSocial(G) {
+  const { world } = G;
+  const parties = new Map(); // id → {id, leader:charId, members:[charId], cache:Map(charId→последно известно)}
+  let nextParty = 1;
+  G.parties = parties;
+  const byChar = (id) => G.byChar.get(id) || null;
+  const byName = (n) => { const id = typeof n === 'string' ? G.names.get(n.trim().toLowerCase()) : null; return id ? byChar(id) : null; };
+  const partyOf = (p) => parties.get(p.party) || null;
+
+  world.sameParty = (a, b) => !!a && !!b && (a === b || (!!a.party && a.party === b.party));
+  G.inPartyWith = (p, charId) => p.charId === charId || !!partyOf(p)?.members.includes(charId);
+
+  const info = (pt, id) => {
+    const p = byChar(id);
+    if (p) pt.cache.set(id, { id: p.id, charId: id, name: p.name, classId: p.classId, level: p.level, hp: Math.ceil(p.hp), maxHp: p.maxHp, res: Math.round(p.res), maxRes: p.maxRes, x: Math.round(p.x), z: Math.round(p.z), dead: p.dead });
+    return { ...pt.cache.get(id), online: !!p, leader: pt.leader === id };
+  };
+  const pushParty = (pt) => {
+    const msg = { t: 'party', members: pt.members.map((id) => info(pt, id)) }, sig = JSON.stringify(msg);
+    if (sig === pt.sig) return; pt.sig = sig;
+    for (const id of pt.members) { const p = byChar(id); if (p) world.send(p, msg); }
+  };
+  const system = (pt, text) => { for (const id of pt.members) { const p = byChar(id); if (p) world.send(p, { t: 'chat', ch: 'system', text }); } };
+  function removeMember(pt, id) {
+    pt.members = pt.members.filter((x) => x !== id); pt.cache.delete(id);
+    const p = byChar(id); if (p) { p.party = null; world.send(p, { t: 'party', members: null }); }
+    if (pt.members.length < 2 || !pt.members.some(byChar)) {
+      for (const x of pt.members) { const q = byChar(x); if (q) { q.party = null; world.send(q, { t: 'party', members: null }); world.send(q, { t: 'chat', ch: 'system', text: 'Дружината се разпусна.' }); } }
+      parties.delete(pt.id); return;
+    }
+    if (pt.leader === id) pt.leader = pt.members.find(byChar);
+    pushParty(pt);
+  }
+  G.partyTick = () => { for (const pt of parties.values()) pushParty(pt); };
+  G.partyEnter = (p) => { p.party = null; for (const pt of parties.values()) if (pt.members.includes(p.charId)) { p.party = pt.id; pt.sig = null; } };
+  G.partyLeaveWorld = (p) => { // вика се, след като героят вече не е в света
+    const pt = partyOf(p); if (!pt) return;
+    if (!pt.members.some(byChar)) { parties.delete(pt.id); return; }
+    if (pt.leader === p.charId) pt.leader = pt.members.find(byChar);
+    pt.sig = null; pushParty(pt);
+  };
+
+  G.on('party', { state: 'game', dead: true }, (s, m) => {
+    const p = s.player, pt = partyOf(p);
+    if (m.op === 'invite') {
+      const q = byName(m.name);
+      if (!q) return s.error('Няма такъв герой в играта.');
+      if (q === p) return s.error('Не можеш да поканиш себе си.');
+      if (q.party) return s.error(`${q.name} вече е в дружина.`);
+      if (pt && pt.leader !== p.charId) return s.error('Само водачът кани.');
+      if (pt && pt.members.length >= PARTY_MAX) return s.error('Дружината е пълна.');
+      if (q.invite && q.invite.from !== p.charId && q.invite.until > world.now) return s.error(`${q.name} вече обмисля друга покана.`);
+      q.invite = { from: p.charId, until: world.now + INVITE_MS };
+      world.send(q, { t: 'partyInvite', from: p.name });
+      world.send(p, { t: 'chat', ch: 'system', text: `Покани ${q.name} в дружината.` });
+    } else if (m.op === 'accept' || m.op === 'decline') {
+      const inv = p.invite; p.invite = null;
+      if (!inv || inv.until < world.now) return s.error('Поканата е изтекла.');
+      const q = byChar(inv.from);
+      if (!q) return s.error('Този, който те покани, вече не е в играта.');
+      if (m.op === 'decline') return world.send(q, { t: 'chat', ch: 'system', text: `${p.name} отказа поканата.` });
+      if (p.party) return s.error('Вече си в дружина.');
+      let g = partyOf(q);
+      if (g && g.leader !== q.charId) return s.error('Поканата вече не важи.');
+      if (g && g.members.length >= PARTY_MAX) return s.error('Дружината е пълна.');
+      if (!g) { g = { id: nextParty++, leader: q.charId, members: [q.charId], cache: new Map() }; parties.set(g.id, g); q.party = g.id; }
+      g.members.push(p.charId); p.party = g.id;
+      system(g, `${p.name} се присъедини към дружината.`); pushParty(g);
+    } else if (m.op === 'leave') {
+      if (!pt) return s.error('Не си в дружина.');
+      system(pt, `${p.name} напусна дружината.`); removeMember(pt, p.charId);
+    } else if (m.op === 'kick') {
+      if (!pt || pt.leader !== p.charId) return s.error('Само водачът може да гони.');
+      const id = typeof m.name === 'string' ? G.names.get(m.name.trim().toLowerCase()) : null;
+      if (!id || id === p.charId || !pt.members.includes(id)) return s.error('Няма такъв член.');
+      system(pt, `${pt.cache.get(id)?.name || 'Един от вас'} беше изгонен от дружината.`); removeMember(pt, id);
+    }
+  });
+
+  G.on('chat', { state: 'game', dead: true }, (s, m) => {
+    const p = s.player;
+    if (typeof m.text !== 'string') return;
+    // eslint-disable-next-line no-control-regex
+    const text = m.text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').trim().slice(0, 240);
+    if (!text) return;
+    if (!(s.chatB ||= bucket(0.8, 6))(world.now)) return s.error('Говориш твърде бързо.', 'rate');
+    const msg = { t: 'chat', ch: m.ch, from: p.name, text, id: p.id };
+    if (m.ch === 'say') { for (const q of world.nearby(p.x, p.z, SAY_RANGE, (e) => e.kind === 'player')) world.send(q, msg); }
+    else if (m.ch === 'world') { for (const q of world.players.values()) world.send(q, msg); }
+    else if (m.ch === 'party') {
+      const pt = partyOf(p); if (!pt) return s.error('Не си в дружина.');
+      for (const id of pt.members) { const q = byChar(id); if (q) world.send(q, msg); }
+    } else if (m.ch === 'whisper') {
+      const q = byName(m.to); if (!q) return s.error('Няма такъв герой в играта.');
+      msg.to = q.name; world.send(q, msg); if (q !== p) world.send(p, msg);
+    }
+  });
+  G.on('emote', { state: 'game' }, (s, m) => {
+    if (!EMOTES.has(m.id) || !(s.emoteB ||= bucket(1, 3))(world.now)) return;
+    world.emit({ k: 'emote', id: s.player.id, emote: m.id }, s.player.x, s.player.z);
+  });
+  G.on('pvp', { state: 'game' }, (s, m) => {
+    const p = s.player, on = m.on === true;
+    if (on === p.pvp) return;
+    if (p.combatUntil > world.now) return s.error('Не може по време на бой.');
+    p.pvp = on; world.dirty(p, 'pvp');
+    world.toast(p, on ? 'Вече можеш да се биеш с други играчи.' : 'Вече си в мир с другите играчи.', 'info');
+  });
+}

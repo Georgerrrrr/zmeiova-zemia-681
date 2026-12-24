@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="bg">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<title>681: Земя на змейове</title>
+<link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+<header>
+  <img src="icon.svg" alt="" width="148" height="148">
+  <div><h1>681: Земя на змейове</h1><p>Лето 681. Хан Аспарух пази новата земя, а змейовете будуват.</p></div>
+</header>
+<p id="error" role="alert" hidden></p>
+<main id="home">
+  <button class="card" id="solo"><b>Играй сам</b><span>Светът е само твой и се пази на този компютър. Не иска интернет.</span></button>
+  <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Приятелите ти влизат при теб и играете в група. Светът е същият като в „Играй сам“.</span></button>
+  <button class="card" id="joinOpen"><b>Влез в сървър</b><span>Приятел вече е пуснал сървър и ти е дал адрес.</span></button>
+</main>
+<section id="join" hidden>
+  <h2>Влез в сървър</h2>
+  <form id="joinForm">
+    <label for="address">Адрес от приятеля ти</label>
+    <div class="row"><input id="address" placeholder="192.168.1.20:8080" autocomplete="off" spellcheck="false" list="recent"><button class="gold">Влез</button></div>
+    <datalist id="recent"></datalist>
+  </form>
+  <div id="recentList" class="row"></div>
+  <p class="note">Влизай само при хора, на които вярваш, и не ползвай парола, която имаш другаде.</p>
+  <button class="back">Назад</button>
+</section>
+<section id="hostSetup" hidden>
+  <h2>Пусни сървър за приятели</h2>
+  <form id="hostForm">
+    <label for="port">Порт (остави го така, ако не знаеш какво е)</label>
+    <div class="row"><input id="port" inputmode="numeric" maxlength="5"><button class="gold">Пусни сървъра</button></div>
+  </form>
+  <p class="note">Ако Windows попита за достъп до мрежата, избери „Разреши“ за частни мрежи.</p>
+  <button class="back">Назад</button>
+</section>
+<section id="hosting" hidden>
+  <h2>Сървърът работи</h2>
+  <p>Дай на приятелите си един от тези адреси. Те избират „Влез в сървър“ или го отварят в браузър.</p>
+  <ul id="addresses"></ul>
+  <div class="row"><button class="gold" id="enter">Влез в играта</button><button id="stop">Спри сървъра</button></div>
+  <h3>Как да влязат</h3>
+  <dl>
+    <dt>В една къща, на една и съща мрежа</dt><dd>Адресът „домашна мрежа“ стига.</dd>
+    <dt>През интернет, най-лесно: Tailscale</dt><dd>Безплатна програма, която прави частна мрежа между вас. Инсталирайте я всички, сподели компютъра си с тях и им дай адреса, който започва със 100.</dd>
+    <dt>През интернет, без програма: пренасочване на порт</dt><dd>В настройките на рутера (port forwarding) прати TCP порт <b id="fwPort"></b> към този компютър. Приятелите пишат външния ти IP адрес и порта. Така сървърът е видим за всички и връзката не е шифрована, затова предпочети Tailscale.</dd>
+  </dl>
+  <p class="note">Дръж това приложение отворено, докато играете.</p>
+</section>
+<footer><span id="version"></span><button id="saves">Папка със записите</button></footer>
+<div id="busy" hidden><p id="busyText"></p></div>
+<script src="launcher.js"></script>
+</body>
+</html>
