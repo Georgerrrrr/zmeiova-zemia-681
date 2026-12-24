@@ -1,0 +1,155 @@
+// Звук на „681: Земя на змейове“: музика, околен звук, ефекти, говор. Собственик: audio-bard. Договор: раздел 7.
+// Всичко се синтезира в worker до готови буфери; в аудио графа има само възпроизвеждане, затова товарът е нищожен.
+import { createPool } from './pool.js';
+import { createMusic } from './music.js';
+import { createAmbience, nearestCity } from './ambience.js';
+import { createVoice } from './voice.js';
+import { createEvents } from './events.js';
+import { SFX_NAMES, BED_NAMES, SHAPES } from './sfx.js';
+
+const KNOWN = new Set(SFX_NAMES), BEDS = new Set(BED_NAMES), CREATURE = new RegExp(`^(${SHAPES.join('|')})_`);
+const ALIAS = {
+  levelup: 'level', level_up: 'level', buy: 'coin', sell: 'coin', gold: 'coin', trade: 'coin', vendor: 'coin', select: 'target', quest: 'quest_progress', quest_ready: 'quest_progress', quest_done: 'quest_complete', questAccept: 'quest_accept', questComplete: 'quest_complete',
+  info: 'chat', message: 'chat', party: 'invite', party_invite: 'invite', partyInvite: 'invite', boss: 'boss_spawn', learn: 'talent', skill: 'talent', achievement: 'discover', map: 'page', book: 'page', scroll: 'page', window_open: 'open', window_close: 'close', toggle: 'open', tab: 'page',
+  button: 'click', press: 'click', confirm: 'click', cancel: 'close', deny: 'error', fail: 'error', cant: 'error', drop: 'unequip', move: 'unequip', pickup: 'loot', item: 'loot', use: 'equip', craft_done: 'craft', place: 'build', chest: 'chest_open', door: 'door_open', hit: 'hit_flesh', footstep: 'step_grass', step: 'step_grass', mount: 'horse', water: 'splash', gather: 'pick', demolish: 'destroy', dance: 'whistle_dance', arrow: 'bow',
+};
+const VARIANTS = 3, UI_GAP = 0.03;
+// мин. интервал между еднакви звуци (сек)
+const gapOf = (n) => (/^(level|quest_complete|discover|boss_|death_self|respawn)/.test(n) ? 3 : /^(step_|hoof)/.test(n) ? 0.09 : /_(aggro|death)$/.test(n) ? 0.35 : 0.055);
+const FIXED = /^(level|quest_|discover|boss_|death_self|respawn|talent|invite|whisper|coin|kaval_far|cuckoo|cast_holy|rel_holy|heal)/; // без случайна промяна на тона
+const PREWARM = ['click', 'open', 'close', 'hover', 'error', 'coin', 'loot', 'equip', 'page', 'target', 'step_grass', 'step_stone', 'step_sand', 'step_snow', 'step_wood', 'step_water', 'jump', 'land', 'roll', 'swing_sword', 'swing_axe', 'swing_mace', 'swing_dagger', 'swing_staff', 'swing_claw', 'bow', 'hit_flesh', 'crit', 'block', 'dodge', 'chop', 'mine', 'pick', 'effort_m', 'effort_f', 'hurt_m', 'hurt_f', 'quest_accept', 'quest_progress', 'quest_complete', 'level', 'heal', 'hoof', 'build', 'cast_fire', 'rel_fire', 'hit_fire', 'cast_frost', 'rel_frost', 'hit_frost', 'cast_holy', 'rel_holy', 'hit_holy', 'cast_nature', 'rel_nature', 'hit_nature', 'rel_physical', 'buff', 'debuff', 'telegraph', 'boss_spawn', 'shout', 'spin', 'charge'];
+const STEP_BY = { rila: 'step_snow', coast: 'step_sand', sea: 'step_water' };
+
+export function createAudio() {
+  let ctx = null, bus = null, pool = null, music = null, ambient = null, amb = null, lastState = null, data = null, timer = 0, quality = 'medium', combatOff = -99, active = 0, duckOn = false, stepAcc = 0, lastAnim = 'idle';
+  const vol = { master: 0.8, music: 0.6, voice: 1, sfx: 1, ambience: 0.8 }, L = { x: 0, y: 0, z: 0, yaw: 0 }, lastAt = new Map(), lastVar = new Map();
+  import('../../../shared/data/index.js').then((d) => { data = d; }).catch(() => {});
+  const curve = (v) => Math.max(0, Math.min(1, v)) ** 1.5;
+
+  // ---- банка с буфери (LRU до ~24 MB) ----
+  const bufs = new Map(), loading = new Map(); let bytes = 0; const CAP = 24e6;
+  const bank = {
+    peek(name, v) { const k = name + ':' + v, e = bufs.get(k); if (e) { bufs.delete(k); bufs.set(k, e); } return e; },
+    get(name, v = 0) {
+      const k = name + ':' + v, hit = bank.peek(name, v); if (hit) return Promise.resolve(hit); if (loading.has(k)) return loading.get(k);
+      const p = pool.sfx(name, v).then((s) => {
+        loading.delete(k); if (!s) return null;
+        const b = ctx.createBuffer(1, s.b.length, s.sr); b.copyToChannel(s.b, 0); bufs.set(k, b); bytes += s.b.length * 4;
+        for (const [q, x] of bufs) { if (bytes <= CAP) break; if (q === k) continue; bufs.delete(q); bytes -= x.length * 4; }
+        return b;
+      });
+      loading.set(k, p); return p;
+    },
+  };
+
+  /** Сила и панорама спрямо слушателя. ref = разстояние, на което силата е ~половина. */
+  function spatial(pos, ref = 11) {
+    if (!pos || !Number.isFinite(pos.x)) return { g: 1, pan: 0, d: 0 };
+    const dx = pos.x - L.x, dy = (pos.y ?? L.y) - L.y, dz = pos.z - L.z, d = Math.hypot(dx, dy, dz), max = ref * 6;
+    if (d > max) return { g: 0, pan: 0, d };
+    const right = (-dx * Math.cos(L.yaw) + dz * Math.sin(L.yaw)) / (d || 1), edge = Math.min(1, (max - d) / (max * 0.25));
+    return { g: edge / (1 + (d / ref) ** 1.7), pan: right * Math.min(1, d / 4) * 0.85, d };
+  }
+
+  function start(buf, name, sp, o, out) {
+    const t = ctx.currentTime + Math.max(0, o.delay || 0), src = ctx.createBufferSource(), g = ctx.createGain(), nodes = [src, g]; let tail = src;
+    src.buffer = buf; src.playbackRate.value = (o.rate || 1) * (FIXED.test(name) || o.ui ? 1 : 0.95 + Math.random() * 0.1);
+    if (sp.d > 24 && quality !== 'low') { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(900, 9000 - sp.d * 110); tail.connect(f); tail = f; nodes.push(f); }
+    g.gain.value = sp.g * (o.gain ?? 1); tail.connect(g); tail = g;
+    if (Math.abs(sp.pan) > 0.03) { const p = ctx.createStereoPanner(); p.pan.value = sp.pan; tail.connect(p); tail = p; nodes.push(p); }
+    tail.connect(out); active++;
+    src.onended = () => { active--; for (const n of nodes) n.disconnect(); src.onended = null; };
+    src.start(t);
+    return { stop(f = 0.1) { const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, f / 3); try { src.stop(n + f * 1.7); } catch { /* свършил е */ } } };
+  }
+
+  /** Пуска звук. pos = null/undefined → без посока. → {stop(fade)} или null */
+  function play(name, pos = null, o = {}) {
+    if (!ctx || ctx.state !== 'running') return null;
+    name = KNOWN.has(name) ? name : ALIAS[name] || name; if (!KNOWN.has(name)) return null;
+    const now = ctx.currentTime, big = o.far || /^(boss_|thunder|zmey_|lamya_|tree_fall|slam|wolf_howl)/.test(name), sp = spatial(pos, o.ref || (big ? 26 : 11));
+    if (sp.g * (o.gain ?? 1) < 0.012) return null;
+    if (now - (lastAt.get(name) ?? -9) < (o.ui ? UI_GAP : gapOf(name))) return null;
+    if (active >= (quality === 'low' ? 18 : 32) && sp.g < 0.9) return null;
+    lastAt.set(name, now);
+    const count = FIXED.test(name) || o.ui ? 1 : VARIANTS; let v = Math.floor(Math.random() * count); if (count > 1 && v === lastVar.get(name)) v = (v + 1) % count; lastVar.set(name, v);
+    const out = bus.sfx; let buf = bank.peek(name, v);
+    if (!buf) { for (let k = 0; k < count && !buf; k++) buf = bank.peek(name, k); bank.get(name, v); } // друг вариант сега, този за следващия път
+    if (buf) return start(buf, name, sp, o, out);
+    // първо срещане: рендира се (няколко ms) и тръгва, ако не е закъсняло осезаемо
+    let h = null, stopped = false; const long = gapOf(name) >= 3 || CREATURE.test(name) || /^cast_/.test(name) ? 0.8 : 0.22;
+    bank.get(name, v).then((b) => { if (b && !stopped && ctx.currentTime - now < long + (o.delay || 0)) h = start(b, name, sp, { ...o, delay: Math.max(0, (o.delay || 0) - (ctx.currentTime - now)) }, out); });
+    return { stop(f) { stopped = true; h?.stop(f); } };
+  }
+
+  function applyVolumes(tc = 0.05) {
+    if (!bus) return; const t = ctx.currentTime;
+    bus.master.gain.setTargetAtTime(curve(vol.master), t, tc); bus.music.gain.setTargetAtTime(curve(vol.music) * 0.95 * (duckOn ? 0.42 : 1), t, duckOn ? 0.12 : 0.6);
+    bus.voice.gain.setTargetAtTime(curve(vol.voice), t, tc); bus.sfx.gain.setTargetAtTime(curve(vol.sfx) * 0.8, t, tc); bus.amb.gain.setTargetAtTime(curve(vol.ambience) * 0.75, t, tc);
+  }
+  const voice = createVoice({ getCtx: () => ctx, out: () => bus.voice, spatial, getData: () => data, volume: () => curve(vol.master) * curve(vol.voice), duck: (on) => { duckOn = on; applyVolumes(); } });
+  const events = createEvents({ play, getData: () => data });
+
+  function build() {
+    const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return false;
+    ctx = new AC({ latencyHint: 'interactive' }); pool = createPool();
+    const G = () => ctx.createGain(); bus = { master: G(), music: G(), sfx: G(), amb: G(), voice: G() };
+    for (const k of ['music', 'sfx', 'amb', 'voice']) { bus[k].gain.value = 0; bus[k].connect(bus.master); } bus.master.gain.value = 0;
+    // мек компресор, после твърда граница 0.92 (WaveShaper): изходът никога не реже
+    const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.18;
+    const trim = G(); trim.gain.value = 0.72; const clip = ctx.createWaveShaper(), n = 2049, c = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.22 * Math.tanh((a - 0.7) / 0.22)); } clip.curve = c;
+    bus.master.connect(comp).connect(trim).connect(clip).connect(ctx.destination); bus.out = clip;
+    music = createMusic({ ctx, out: bus.music, pool });
+    ambient = createAmbience({ ctx, out: bus.amb, bank, playAt: (n2, p, g) => play(n2, p, { gain: g, ref: 30 }), getListener: () => L, getState: () => lastState, quality: () => quality });
+    if (amb) ambience(amb); applyVolumes();
+    PREWARM.reduce((p, n2) => p.then(() => bank.get(n2, 0)), Promise.resolve());
+    timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); }, 250); timer?.unref?.();
+    return true;
+  }
+
+  function ambience(a) {
+    amb = a; if (!ctx) return; ambient.set(a); const now = ctx.currentTime;
+    if (!a?.region) { music.set('title'); return; }
+    if (a.boss) { music.set('boss'); combatOff = now; return; }
+    if (a.combat) { music.set('combat'); combatOff = now; return; }
+    if (now - combatOff < 5) return; // кратко задържане след бой
+    const night = a.night ?? false, style = a.inTown ? nearestCity(L.x, L.z).city?.style || 'bulgar' : null;
+    music.set(style ? 'town_' + style : night ? 'night' : a.region, music.info().want.startsWith('combat') || style ? 0 : 3.5);
+  }
+
+  const api = {
+    /** Вика се при първия жест на играча; може да се вика многократно. */
+    async resume() { if (!ctx && !build()) return false; if (ctx.state !== 'running') { try { await ctx.resume(); } catch { return false; } } return ctx.state === 'running'; },
+    play: (name, pos, o) => play(name, pos, o),
+    event(ev, state) { if (state) lastState = state; if (ctx) events(ev, state || lastState); },
+    ui(name) { play(KNOWN.has(name) || ALIAS[name] ? name : 'click', null, { ui: true }); },
+    /** По желание: anim ('run'…) + mounted включват автоматични стъпки. */
+    setListener(p) {
+      if (!p) return; const dx = p.x - L.x, dz = p.z - L.z, dy = p.y - L.y, d = Math.hypot(dx, dz);
+      L.x = p.x; L.y = p.y; L.z = p.z; if (Number.isFinite(p.yaw)) L.yaw = p.yaw;
+      if (p.anim === undefined || !ctx) return;
+      if (p.anim !== lastAnim) { if (p.anim === 'jump') play('jump', null, { gain: 0.8 }); else if (lastAnim === 'jump') play('land', null, { gain: dy < -0.02 ? 1 : 0.7 }); lastAnim = p.anim; stepAcc = 0.6; }
+      const stride = { walk: 1.35, run: 2.1, sprint: 2.7, swim: 2.4, ride: 1.7 }[p.mounted ? 'ride' : p.anim]; if (!stride || d > 3) return;
+      stepAcc += d; if (stepAcc >= stride) { stepAcc %= stride; api.step({ mounted: p.mounted, anim: p.anim, surface: p.surface }); }
+    },
+    /** Една стъпка; surface: grass|stone|wood|snow|sand|water. */
+    step({ pos = null, mounted = false, anim = 'run', surface } = {}) {
+      const s = surface ? 'step_' + surface : amb?.inTown && ['roman', 'port'].includes(nearestCity(L.x, L.z).city?.style) ? 'step_stone' : amb?.region === 'rila' && L.y < 70 ? 'step_grass' : STEP_BY[amb?.region] || 'step_grass';
+      play(mounted ? 'hoof' : anim === 'swim' ? 'swim' : s, pos, { gain: anim === 'walk' ? 0.6 : anim === 'sprint' ? 1.1 : 0.85 });
+    },
+    ambience,
+    setVolumes(v = {}) { for (const k of Object.keys(vol)) if (Number.isFinite(v[k])) vol[k] = v[k]; applyVolumes(); },
+    setQuality(q) { quality = q; },
+    speak(q = {}) {
+      const r = voice.speak(q);
+      if (q.who === 'mob' && ['aggro', 'boss_phase', 'death'].includes(q.when)) { const s = data?.MOBS?.[q.def]?.model?.shape; if (s) play(`${s}_${q.when === 'death' ? 'death' : 'aggro'}`, q.pos || null, { gain: 0.6, far: true }); }
+      return r;
+    },
+    say: (text, o) => voice.say(text, o), stopSpeech: () => voice.stop(),
+    names: () => [...SFX_NAMES], beds: () => [...BEDS],
+    stats: () => ({ state: ctx?.state || 'off', active, buffers: bufs.size, mb: +(bytes / 1e6).toFixed(1), music: music?.info(), ambience: ambient?.info(), voice: voice.status() }),
+    get _debug() { return { ctx, bus, bank }; },
+  };
+  return api;
+}

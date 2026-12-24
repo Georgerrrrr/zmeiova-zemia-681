@@ -44,8 +44,7 @@ export function createGame({ storage, now }) {
     dirty(p, ...keys) { if (p?.dirtyKeys) for (const k of keys) p.dirtyKeys.add(k); },
     place(p, x, y, z) {
       p.x = x; p.y = y; p.z = z; grids.ents.put(p);
-      p.sync = { x, y, z, at: world.now }; p.budget = SYNC_RADIUS; p.airAt = 0;
-      world.send(p, { t: 'correct', x: r2(x), y: r2(y), z: r2(z) });
+      p.budget = SYNC_RADIUS; p.lastMove = world.now; p.airAt = 0; resync(p);
     },
     recalc, gainXp, onMobKilled, onPlayerDied,
   };
@@ -57,6 +56,12 @@ export function createGame({ storage, now }) {
   };
   for (const a of data.accounts || []) G.accounts.set(a.key, a);
   for (const c of data.chars || []) { G.chars.set(c.id, c); G.names.set(c.name.toLowerCase(), c.id); }
+
+  /** Връща клиента там, където е според сървъра, и чака потвърждение. */
+  function resync(p) {
+    p.sync = { x: p.x, y: p.y, z: p.z, at: world.now };
+    world.send(p, { t: 'correct', x: r2(p.x), y: r2(p.y), z: r2(p.z) });
+  }
 
   // ---------- характеристики, опит, смърт ----------
   function recalc(p) {
@@ -194,8 +199,8 @@ export function createGame({ storage, now }) {
     const p = s.player, t = world.now;
     if (!isNum(m.x) || !isNum(m.y) || !isNum(m.z) || !isNum(m.yaw)) return;
     if (p.sync) { // стари съобщения отпреди телепорта не важат
-      if (Math.hypot(m.x - p.sync.x, m.z - p.sync.z) > SYNC_RADIUS) { if (t - p.sync.at > SYNC_MS) world.place(p, p.sync.x, p.sync.y, p.sync.z); return; }
-      p.sync = null; p.lastMove = t;
+      if (Math.hypot(m.x - p.sync.x, m.z - p.sync.z) > SYNC_RADIUS) { if (t - p.sync.at > SYNC_MS) resync(p); return; }
+      p.sync = null;
     }
     let anim = ANIMS.has(m.anim) ? m.anim : 'idle';
     if (p.mounted) anim = 'ride'; else if (anim === 'ride') anim = 'run';
@@ -204,8 +209,8 @@ export function createGame({ storage, now }) {
     const max = stuck ? 0 : (p.mounted ? SPEED.mount : anim === 'sprint' || p.anim === 'sprint' || anim === 'jump' ? SPEED.sprint : SPEED.run) * (p.stats.speed || 1) * (mods.speed ?? 1) * 1.2;
     p.budget = Math.min(Math.max(max, 2), p.budget + max * Math.min(1, (t - p.lastMove) / 1000)); p.lastMove = t;
     const d = Math.hypot(m.x - p.x, m.z - p.z);
-    if (d > p.budget + 0.3 || !inBounds(m.x, m.z)) return world.place(p, p.x, p.y, p.z);
-    p.budget = Math.max(0, p.budget - d);
+    if (d > p.budget + 0.3 || !inBounds(m.x, m.z)) return resync(p); // без нов запас: отказът не бива да печели път
+    p.budget -= d; // може и малко под нулата: толерансът не се подарява на всяка стъпка
     const ground = heightAt(m.x, m.z), water = waterAt(m.x, m.z), floor = Math.max(ground, water - 1.6);
     let y = m.y;
     if (y < ground - 1.5) y = ground;

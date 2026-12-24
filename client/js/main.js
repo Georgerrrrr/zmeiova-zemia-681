@@ -308,7 +308,7 @@ bus.on('target', (id) => ents.setTarget(id));
 const speak = (o) => { try { return audio.speak?.(o); } catch { return null; } };
 bus.on('msg:npc', (m) => { const d = NPCS[m.npc]; speak({ who: 'npc', def: m.npc, race: d?.race, sex: d?.voice?.sex, when: m.turnins?.length || m.offers?.length ? 'quest' : m.vendor ? 'vendor' : 'greet', pos: state.ents.get(m.id) }); });
 bus.on('ev:level', (e) => { if (e.id === me()?.id) speak({ who: 'self', race: me().race, sex: me().look?.sex, when: 'levelup' }); });
-bus.on('ev:boss', (e) => speak({ who: 'mob', def: e.mob, when: 'aggro', pos: state.ents.get(e.id) }));
+bus.on('ev:boss', (e) => speak({ who: 'mob', def: e.mob, when: e.phase > 1 ? 'boss_phase' : 'aggro', pos: state.ents.get(e.id) }));
 
 // ---------- меню: камерата обикаля Плиска ----------
 const home = POIS.pliska || Object.values(POIS)[0]; let menuT = 0;

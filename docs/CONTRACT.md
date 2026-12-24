@@ -150,7 +150,7 @@ EVENT kind(k): castStart{src,ability,dur(ms),tgt} castStop{src} cast{src,ability
    swing{src,tgt,weapon} dmg{src,tgt,amount,school,ability|null,crit?,result:'hit'|'dodge'|'block'|'absorb'} heal{src,tgt,amount,crit?,ability}
    aura{tgt,aura,on,until,stacks} death{id,by} respawn{id} dodge{id,dx,dz} telegraph{src,ability,x,y,z,radius,dur,color} level{id,level} emote{id,emote}
    nodeHit{node,by,hp01} nodeDown{node} nodeUp{node}        // nodeDown/Up и struct* се пращат на всички
-   structAdd{s:STRUCT} structDel{id} structHp{id,hp} structOpen{id,open} boss{id,mob,poi}
+   structAdd{s:STRUCT} structDel{id} structHp{id,hp} structOpen{id,open} boss{id,mob,poi,phase?:2|3}(без phase = призован)
 ```
 Скоростите и кулдауните се проверяват на сървъра. Движението е от клиента, с проверка (макс. скорост с толеранс; иначе `correct`).
 

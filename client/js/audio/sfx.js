@@ -239,7 +239,7 @@ function sweptPink(r, n, fc, q, type = 'bp') { // fc: масив честоти
 const BEDS = {
   wind: [0.34, 9, (r, n) => { const b = sweptPink(r, n, slow(r, n, 220, 700, 1.7), 0.9), a = slow(r, n, 0.3, 1, 1.3); for (let i = 0; i < n; i++) b[i] *= a[i]; return b; }],
   wind_high: [0.42, 10, (r, n) => { const b = sweptPink(r, n, slow(r, n, 350, 1300, 1.4), 3.5), c = sweptPink(r, n, slow(r, n, 120, 320, 2), 0.8), a = slow(r, n, 0.2, 1, 1.6); for (let i = 0; i < n; i++) b[i] = b[i] * a[i] * 1.3 + c[i]; return b; }],
-  waves: [0.42, 14, (r, n) => { const b = sweptPink(r, n, slow(r, n, 500, 1200, 1.5), 0.6, 'lp'), P = 7 * SR; for (let i = 0; i < n; i++) { const x = (i % P) / P, y = ((i + P * 0.45) % P) / P, e = (z) => (z < 0.35 ? (z / 0.35) ** 2 : Math.exp(-(z - 0.35) * 5)); b[i] *= 0.16 + e(x) + 0.55 * e(y); } return b; }, 0],
+  waves: [0.42, 14, (r, n) => { const b = sweptPink(r, n, slow(r, n, 500, 1200, 1.5), 0.6, 'lp'), P = 7 * SR; for (let i = 0; i < n; i++) { const x = (i % P) / P, y = ((i + P * 0.45) % P) / P, e = (z) => (z < 0.35 ? (z / 0.35) ** 2 : Math.exp(-(z - 0.35) * 5)); b[i] *= 0.16 + e(x) + 0.55 * e(y); } return b; }],
   river: [0.3, 7, (r, n) => { const b = sweptPink(r, n, slow(r, n, 700, 1300, 0.7), 0.7); const s = new Snd(n / SR, r); s.b = b; for (let i = 0; i < n / SR * 26; i++) { const f = r.range(380, 1300); s.tone({ t: r() * (n / SR - 0.1), d: 0.06, f: [f, f * r.range(1.1, 1.6)], a: 0.01, dec: 0.02, g: r.range(0.01, 0.055) }); } return s.b; }],
   leaves: [0.22, 9, (r, n) => { const b = sweptPink(r, n, slow(r, n, 2200, 4200, 1.1), 0.7), a = slow(r, n, 0.1, 1, 0.9); for (let i = 0; i < n; i++) b[i] *= a[i] * a[i]; return b; }],
   crickets: [0.12, 8, (r, n) => { const o = new Float32Array(n); for (let c = 0; c < 5; c++) { const f = r.range(3900, 4900), rate = r.range(1.4, 2.6), g = r.range(0.3, 1), ph = r(); for (let i = 0; i < n; i++) { const t = i / SR, x = (t * rate + ph) % 1; if (x < 0.42) o[i] += g * Math.sin(TAU * f * t) * Math.max(0, Math.sin(TAU * 31 * t + c)) * Math.sin((x / 0.42) * Math.PI); } } return o; }],
@@ -256,7 +256,7 @@ export const hasSfx = (n) => n in R;
 export function renderSfx(name, variant = 0) {
   const rng = rngOf(hashStr(name) + variant * 7919);
   if (BEDS[name]) {
-    const [g, dur, fn, fade = 1] = BEDS[name], f = fade || 0.02;
+    const [g, dur, fn] = BEDS[name], f = 1;
     return { b: softLimit(loudness(loopify(fn(rng, Math.floor((dur + f) * SR)), f), g * 0.25)), sr: SR, loop: true };
   }
   const [g, dur, fn] = R[name], s = new Snd(dur, rng); fn(s, rng);

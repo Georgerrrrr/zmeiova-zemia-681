@@ -5,6 +5,7 @@ const INTRO_MS = 3000;
 const ENRAGE_MS = 7 * 60 * 1000;         // след толкова бой босът побеснява
 const IDLE_DESPAWN_MS = 180000;          // ако никой не се върне, си отива
 const TEMPO = [1, 0.82, 0.66];           // интервал между уменията по фази
+const EXTRA_HP = 0.15, BASE_GROUP = 3;     // над трима участници всеки следващ дава още кръв на боса
 const RAGE_DAMAGE = 1.15, RAGE_HASTE = 1.25;
 
 const poiOf = (ctx, e) => { let id = null, bd = 80; for (const p of Object.values(ctx.deps.POIS || {})) { const d = dist2d(p, e); if (d < bd && (p.boss === e.mob || !p.boss)) { bd = d; id = p.id; } } return id; };
@@ -14,6 +15,7 @@ export function startBoss(ctx, e, byPlayer, reset) {
   e.phase = 1; e._tempo = 1; e._rage = false; e._enraged = 0; e._fightStart = 0; e._abil = null;
   e._base ||= { power: e.stats.power, damage: [...e.stats.weapon.damage], speed: e.def.attackSpeed };
   setPower(e, 1, 1);
+  e._base.hp ||= e.maxHp; e.maxHp = e._base.hp; e.hp = Math.min(e.hp, e.maxHp); e._group = BASE_GROUP;
   e.expires = world.now + IDLE_DESPAWN_MS;
   if (reset) return;
   e._introUntil = world.now + INTRO_MS;
@@ -27,11 +29,11 @@ function setPower(e, dmg, haste) {
   if (haste !== e._haste) { e._haste = haste; e.def = { ...e.def, attackSpeed: e._base.speed / haste }; }
 }
 
-/** Помощници: каквото босът призовава с умение, иначе обикновени същества от неговата област. */
+/** Помощници при смяна на фаза: обикновени същества от областта. Босовете с умение за призоваване си викат сами. */
 function helperFor(ctx, e) {
   if (e._helper !== undefined) return e._helper;
   const { MOBS, ABILITIES } = ctx.deps;
-  for (const a of e.def.abilities || []) for (const f of ABILITIES[a.id]?.effects || []) if (f.kind === 'summon') return (e._helper = f.mob);
+  for (const a of e.def.abilities || []) for (const f of ABILITIES[a.id]?.effects || []) if (f.kind === 'summon') return (e._helper = null);
   const shape = e.def.model?.shape;
   const list = Object.values(MOBS).filter((m) => !m.boss && !m.elite && m.behavior === 'hostile' && (m.regions || []).some((r) => (e.def.regions || []).includes(r)) && Math.abs(m.level[1] - e.level) <= 5)
     .sort((a, b) => (b.model?.shape === shape) - (a.model?.shape === shape) || Math.abs(a.level[1] - e.level) - Math.abs(b.level[1] - e.level) || a.hp - b.hp);
@@ -43,13 +45,18 @@ export function thinkBoss(ctx, e, target) {
   if (now < e._introUntil) return;
   if (!e._fightStart) { e._fightStart = now; e._abil ||= freshTimers(ctx, e); }
   e.expires = now + IDLE_DESPAWN_MS;
+  const fighters = ctx.threatList(e).filter(([t]) => t.kind === 'player').length;
+  if (fighters > e._group) {
+    const k = e.hp / e.maxHp;
+    e._group = fighters; e.maxHp = Math.round(e._base.hp * (1 + EXTRA_HP * (fighters - BASE_GROUP))); e.hp = Math.max(1, Math.round(e.maxHp * k));
+  }
   const hp = e.hp / e.maxHp, phase = hp <= 0.33 ? 3 : hp <= 0.66 ? 2 : 1;
   if (phase > e.phase) {
     e.phase = phase; e._tempo = TEMPO[phase - 1];
     world.emitAll({ k: 'boss', id: e.id, mob: e.mob, poi: e._poi, phase });
-    const helper = helperFor(ctx, e), fighters = ctx.threatList(e).filter(([t]) => t.kind === 'player').length;
+    const helper = helperFor(ctx, e);
     if (helper) ctx.summonAdds(e, helper, Math.min(4, 1 + Math.floor(fighters / 2)));
-    if (phase === 3) { e._rage = true; tell(ctx, e, `${e.name} побеснява!`); } else tell(ctx, e, `${e.name} зове помощници!`);
+    if (phase === 3) { e._rage = true; tell(ctx, e, `${e.name} побеснява!`); } else tell(ctx, e, helper ? `${e.name} зове помощници!` : `${e.name} се разярява!`);
   }
   const over = now - e._fightStart - ENRAGE_MS, enraged = over > 0 ? 1 + Math.floor(over / 15000) : 0;
   if (enraged && !e._enraged) tell(ctx, e, `Търпението на ${e.name} свърши!`);

@@ -1,0 +1,192 @@
+// Терен: дърво от плочки (CDLOD) с плавно преливане между нивата. Ниво 0 съвпада точно с heightAt.
+import * as THREE from 'three';
+import { heightRaw, heightTile, HTILE, HCELL, regionIndexAt, forestAt, seaDist, roadDist, riverDist, boundaryDist, poiAt } from '../../shared/world.js';
+import { WORLD_W, WORLD_D } from '../../shared/constants.js';
+import { noise2, hash2, smooth, clamp } from '../../shared/noise.js';
+import { atmo, U } from './world-atmo.js';
+
+const HX = WORLD_W / 2, HZ = WORLD_D / 2, N = HTILE, V = N + 1, LEVELS = 5; // 64, 128, 256, 512, 1024 м
+const refl = (v, h) => (v > h ? 2 * h - v : v < -h ? -2 * h - v : v);
+const H = (x, z) => heightRaw(refl(x, HX - 0.01), refl(z, HZ - 0.01));
+
+// ---------- цвят на земята по области (sRGB 0..1), замъглен по границите
+//               лудогорие   море       дунав      балкан     тракия     странджа   родопи     рила       дъно
+const TINT = ['#7fa63c', '#a4aa55', '#b2ab48', '#5f8f38', '#b7a049', '#5a8436', '#5c8a40', '#6d9448', '#8f8a5a'].map((c) => { const q = new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace); return [q.r, q.g, q.b]; });
+const TC = 16, TNX = Math.ceil(WORLD_W / TC) + 1, TNZ = Math.ceil(WORLD_D / TC) + 1, TMAP = new Float32Array(TNX * TNZ * 3);
+{
+  for (let j = 0, k = 0; j < TNZ; j++) for (let i = 0; i < TNX; i++, k += 3) { const c = TINT[regionIndexAt(-HX + i * TC, -HZ + j * TC)]; TMAP[k] = c[0]; TMAP[k + 1] = c[1]; TMAP[k + 2] = c[2]; }
+  const B = new Float32Array(TMAP.length);
+  for (let p = 0; p < 4; p++) {
+    for (let j = 0; j < TNZ; j++) for (let i = 0; i < TNX; i++) for (let c = 0; c < 3; c++) { const k = (j * TNX + i) * 3 + c, a = i ? k - 3 : k, b = i < TNX - 1 ? k + 3 : k, u = j ? k - TNX * 3 : k, d = j < TNZ - 1 ? k + TNX * 3 : k; B[k] = (TMAP[k] * 2 + TMAP[a] + TMAP[b] + TMAP[u] + TMAP[d]) / 6; }
+    TMAP.set(B);
+  }
+}
+/** Ниви в равнините: 0 няма, 1 жито, 2 оран, 3 лавандула, 4 макове, 5 рози. */
+export function fieldAt(x, z) {
+  const r = regionIndexAt(x, z); if (r !== 0 && r !== 2 && r !== 4 && r !== 1) return 0;
+  const a = noise2(x / 420, z / 420) > 0 ? 0.42 : -0.27, u = x + z * a, v = z - x * a, cu = Math.floor(u / 52), cv = Math.floor(v / 36), fu = u / 52 - cu, fv = v / 36 - cv;
+  if (fu < 0.05 || fu > 0.95 || fv < 0.07 || fv > 0.93) return 0;
+  const h = hash2(cu, cv, 5), cx = (cu + 0.5) * 52, cz = (cv + 0.5) * 36, q = 1 / (1 + a * a), wx = (cx - cz * a) * q, wz = (cz + cx * a) * q;
+  if (h > [0.3, 0.12, 0.52, 0, 0.42][r] || noise2(wx / 170 + 9, wz / 170) < -0.1) return 0;
+  if (forestAt(wx, wz) > 0.12 || forestAt(x, z) > 0.2 || riverDist(x, z) < 6 || roadDist(x, z) < 1.6 || seaDist(x, z) < 40) return 0;
+  const p = poiAt(x, z); if (p) return 0;
+  const g = hash2(cu, cv, 9); return r === 4 ? (g < 0.3 ? 3 : g < 0.5 ? 5 : g < 0.78 ? 1 : 2) : g < 0.55 ? 1 : g < 0.72 ? 2 : g < 0.9 ? 4 : 0;
+}
+const mix3 = (o, r, g, b, t) => { o[0] += (r - o[0]) * t; o[1] += (g - o[1]) * t; o[2] += (b - o[2]) * t; };
+const G = { c: [0, 0, 0], dirt: 0, sand: 0, forest: 0, field: 0, f: 0 };
+/** Цвят и слоеве на земята в точка. Връща общ обект (без заделяне). */
+export function groundAt(x, z, y, fine = true) {
+  x = refl(x, HX - 0.01); z = refl(z, HZ - 0.01);
+  const fx = clamp((x + HX) / TC, 0, TNX - 1.001), fz = clamp((z + HZ) / TC, 0, TNZ - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = (j * TNX + i) * 3, w = TNX * 3, c = G.c;
+  for (let q = 0; q < 3; q++) c[q] = (TMAP[k + q] * (1 - u) + TMAP[k + 3 + q] * u) * (1 - v) + (TMAP[k + w + q] * (1 - u) + TMAP[k + w + 3 + q] * u) * v;
+  const n1 = noise2(x / 75, z / 75 + 3), n2 = noise2(x / 19, z / 19), n = n1 * 0.6 + n2 * 0.4;
+  c[0] *= 1 + n * 0.3; c[1] *= 1 + n * 0.13; c[2] *= 1 - n * 0.12;
+  const alp = smooth(66, 86, y + n2 * 6); if (alp > 0) mix3(c, 0.6, 0.62, 0.36, alp * 0.75);
+  const fo = forestAt(x, z); G.forest = smooth(0.18, 0.75, fo + n2 * 0.12); mix3(c, 0.2, 0.32, 0.12, G.forest * 0.55);
+  const sd = seaDist(x, z); G.sand = y < -0.1 && sd < 12 ? 1 : smooth(30, 9, sd + n2 * 9) * smooth(2.6, 1.0, y);
+  const rd = riverDist(x, z); if (rd < 5) { const s = smooth(3.4, 0.2, rd + n2 * 1.2); G.sand = Math.max(G.sand, s * 0.75); }
+  let dirt = 0; const ro = roadDist(x, z); if (ro < 3) dirt = smooth(1.1, -0.9, ro + n2 * 0.8);
+  const p = poiAt(x, z);
+  if (p) {
+    const d = Math.hypot(x - p.x, z - p.z) / p.radius, m = noise2(x / 6.5, z / 6.5) * 0.5 + 0.5;
+    if (p.kind === 'city') { G.forest *= smooth(0.8, 1, d); dirt = Math.max(dirt, smooth(0.95, 0.2, d) * (0.42 + m * 0.75)); }
+    else if (p.kind !== 'landmark') dirt = Math.max(dirt, smooth(0.95, 0.35, d) * m * 1.1);
+  }
+  G.dirt = Math.min(1, dirt); G.field = 0; G.f = 0;
+  if (fine || true) { const f = fieldAt(x, z); G.f = f; if (f) { if (f === 1) { mix3(c, 0.86, 0.68, 0.26, 0.85); G.field = 0.35; } else if (f === 2) { G.field = 1; } else if (f === 3) { mix3(c, 0.5, 0.4, 0.66, 0.62); G.field = 0.4; } else if (f === 4) { mix3(c, 0.72, 0.42, 0.2, 0.42); } else { mix3(c, 0.62, 0.42, 0.34, 0.4); G.field = 0.35; } G.forest = 0; } }
+  const bd = boundaryDist(x, z); if (bd < 0) mix3(c, 0.45, 0.47, 0.38, clamp(-bd / 260, 0, 0.35));
+  return G;
+}
+
+// ---------- материал
+function material(tex, noiseTex, quality) {
+  const m = atmo(new THREE.MeshLambertMaterial({ color: 0xffffff }), (s) => {
+    s.uniforms.uG = { value: tex }; s.uniforms.uNoise = { value: noiseTex }; s.uniforms.uMorph = m.userData.morph;
+    s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
+      attribute float aMorph; attribute vec4 aTint; attribute vec4 aSplat; varying vec4 vTint; varying vec4 vSplat; varying vec3 vN; uniform vec3 uCam; uniform vec2 uMorph;`)
+      .replace('#include <begin_vertex>', `vec3 transformed = position; { vec2 wp = (modelMatrix * vec4(position, 1.0)).xz; float r = uMorph.x * modelMatrix[0][0];
+        float k = clamp((distance(wp, uCam.xz) / r - 0.68) / 0.27, 0.0, 1.0); transformed.y = mix(position.y, aMorph, k); }
+        vTint = aTint; vSplat = aSplat; vN = normal;`)
+      .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;')
+      .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(objectNormal, 0.0)).xyz);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      precision highp sampler2DArray; uniform sampler2DArray uG; uniform sampler2D uNoise; varying vec4 vTint; varying vec4 vSplat; varying vec3 vN;
+      vec3 gt(vec2 u, float l, vec2 a, vec2 b){ return textureGrad(uG, vec3(u, l), a, b).rgb; }`)
+      .replace('#include <map_fragment>', /* glsl */`
+      vec3 nW = normalize(vN); vec2 p = vWPos.xz, dx = dFdx(p), dy = dFdy(p); float dist = distance(vWPos, cameraPosition);
+      vec4 nz = texture2D(uNoise, p * 0.021), nf = texture2D(uNoise, p * 0.0043);
+      float far = smoothstep(18.0, 130.0, dist);
+      vec3 g1 = gt(p * 0.19, 0.0, dx * 0.19, dy * 0.19);
+      #ifndef LOWQ
+      vec3 g2 = gt(p.yx * 0.043, 0.0, dx.yx * 0.043, dy.yx * 0.043); g1 = mix(g1, g2, far * 0.75 + 0.18);
+      #endif
+      float lum = dot(g1, vec3(0.333)) * 4.9;
+      vec3 col = vTint.rgb * vTint.rgb * lum * (0.82 + nf.r * 0.36);
+      float h = lum * 0.5;
+      float wF = clamp(vSplat.z * 1.25 - 0.1 + (nz.g - 0.5) * 0.5, 0.0, 1.0) * (1.0 - far * 0.6);
+      if (wF > 0.01) col = mix(col, gt(p * 0.17, 5.0, dx * 0.17, dy * 0.17) * 0.95, wF * 0.8);
+      if (vSplat.w > 0.01) { vec2 q = vec2(p.x * 0.92 + p.y * 0.39, p.y * 0.92 - p.x * 0.39) * 0.11; vec3 f = gt(q, 6.0, dx * 0.11, dy * 0.11); col = mix(col, vSplat.w > 0.8 ? f * 0.85 : col * (0.55 + dot(f, vec3(1.1))), smoothstep(0.0, 0.3, vSplat.w)); }
+      float wS = smoothstep(0.3, 0.7, vSplat.y + (nz.g - 0.5) * 0.5);
+      if (wS > 0.01) col = mix(col, gt(p * 0.12, 3.0, dx * 0.12, dy * 0.12), wS);
+      float wD = smoothstep(0.32, 0.62, vSplat.x + (nz.a - 0.5) * 0.35 + (0.5 - h) * 0.25);
+      if (wD > 0.01) col = mix(col, gt(p * 0.21, 1.0, dx * 0.21, dy * 0.21) * 1.05, wD);
+      float st = nW.y + (nz.r - 0.5) * 0.2 + (nz.a - 0.5) * 0.06;
+      float wR = 1.0 - smoothstep(0.72, 0.84, st);
+      if (wR > 0.01) {
+        float ax = step(abs(nW.z), abs(nW.x)); vec2 q = mix(vWPos.xy, vWPos.zy, ax) * 0.085; vec2 qa = dFdx(q), qb = dFdy(q);
+        if (ax != ax) q = q; vec3 r = gt(q, 2.0, clamp(qa, -0.2, 0.2), clamp(qb, -0.2, 0.2));
+        #ifndef LOWQ
+        r = mix(r, gt(q * 0.23, 2.0, clamp(qa * 0.23, -0.2, 0.2), clamp(qb * 0.23, -0.2, 0.2)), 0.45);
+        #endif
+        r *= mix(vec3(1.22, 1.1, 0.92), vec3(1.0, 1.04, 1.12), smoothstep(35.0, 85.0, vWPos.y)) * (0.8 + 0.4 * nf.g) * 1.15;
+        r = mix(r, r * vec3(0.8, 0.95, 0.6), smoothstep(0.55, 0.75, st) * 0.5 * (1.0 - smoothstep(70.0, 90.0, vWPos.y)));
+        col = mix(col, r, wR);
+      }
+      float wN = smoothstep(86.0, 101.0, vWPos.y + (nz.r - 0.5) * 22.0 + (nf.r - 0.5) * 16.0 + (nW.y - 0.8) * 30.0) * smoothstep(0.45, 0.66, st);
+      if (wN > 0.01) col = mix(col, gt(p * 0.1, 4.0, dx * 0.1, dy * 0.1), wN);
+      if (vWPos.y < 0.12) col *= mix(1.0, 0.72, smoothstep(0.12, -0.25, vWPos.y));
+      float cl = smoothstep(0.5, 0.72, texture2D(uNoise, p * 0.0011 + vec2(uTime * 0.0016, uTime * 0.0007)).r) * (1.0 - uNight);
+      diffuseColor.rgb = col * (1.0 - 0.34 * cl);`);
+  }, 'terr' + quality);
+  m.userData.morph = { value: new THREE.Vector2(100, 0) };
+  if (quality === 'low') m.defines = { LOWQ: 1 };
+  return m;
+}
+
+// ---------- обща топология + поли срещу пролуки
+const INDEX = (() => {
+  const o = [], id = (i, j) => j * V + i;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = id(i, j), b = a + 1, c = a + V, d = c + 1; o.push(a, c, b, b, c, d); }
+  let s = V * V; const edge = (f) => { for (let i = 0; i < N; i++) { const a = f(i), b = f(i + 1); o.push(a, b, s + i, b, s + i + 1, s + i); } s += V; };
+  edge((i) => id(N - i, 0)); edge((i) => id(i, N)); edge((i) => id(0, i)); edge((i) => id(N, N - i));
+  return new THREE.BufferAttribute(new Uint16Array(o), 1);
+})();
+const EDGE = [(i) => [N - i, 0], (i) => [i, N], (i) => [0, i], (i) => [N, N - i]];
+
+export function createTerrain({ scene, tex, noiseTex, quality }) {
+  const group = new THREE.Group(); group.name = 'terrain'; scene.add(group);
+  const chunks = new Map(); let mat, base = 100, sel = [], px = 1e9, pz = 1e9, stamp = 0, pending = [];
+  const setQuality = (q) => { mat?.dispose(); mat = material(tex, noiseTex, q); base = { low: 78, medium: 104, high: 150 }[q]; mat.userData.morph.value.x = base; for (const c of chunks.values()) c.mesh.material = mat; px = 1e9; };
+  function build(l, ci, cj) {
+    const size = 64 << l, cell = size / N, x0 = -HX + ci * size, z0 = -HZ + cj * size, W = V + 2, h = new Float32Array(W * W);
+    if (l === 0) for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) { // общи точки с плочките на heightAt
+      const gx = ci * N + a - 1, gz = cj * N + b - 1, ti = Math.floor(gx / N), tj = Math.floor(gz / N);
+      h[b * W + a] = ti < 0 || tj < 0 || ti >= HX * 2 / 64 || tj >= Math.ceil(HZ * 2 / 64) ? H(-HX + gx * HCELL, -HZ + gz * HCELL) : heightTile(ti, tj)[(gz - tj * N) * V + gx - ti * N];
+    } else for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) h[b * W + a] = H(x0 + (a - 1) * cell, z0 + (b - 1) * cell);
+    const n = V * V + V * 4, pos = new Float32Array(n * 3), mor = new Float32Array(n), nor = new Int8Array(n * 4), tint = new Uint8Array(n * 4), spl = new Uint8Array(n * 4);
+    let lo = 1e9, hi = -1e9; const at = (a, b) => h[(b + 1) * W + a + 1], e = Math.min(cell, 8) / 2;
+    for (let b = 0, k = 0; b < V; b++) for (let a = 0; a < V; a++, k++) {
+      const y = at(a, b), x = x0 + a * cell, z = z0 + b * cell; pos[k * 3] = a * cell; pos[k * 3 + 1] = y; pos[k * 3 + 2] = b * cell; if (y < lo) lo = y; if (y > hi) hi = y;
+      mor[k] = a & 1 ? (b & 1 ? (at(a + 1, b - 1) + at(a - 1, b + 1)) / 2 : (at(a - 1, b) + at(a + 1, b)) / 2) : b & 1 ? (at(a, b - 1) + at(a, b + 1)) / 2 : y;
+      let dx, dz; if (l > 1) { dx = (H(x + e, z) - H(x - e, z)) / (2 * e); dz = (H(x, z + e) - H(x, z - e)) / (2 * e); } else { dx = (at(a + 1, b) - at(a - 1, b)) / (2 * cell); dz = (at(a, b + 1) - at(a, b - 1)) / (2 * cell); }
+      const s = 127 / Math.sqrt(1 + dx * dx + dz * dz); nor[k * 4] = -dx * s; nor[k * 4 + 1] = s; nor[k * 4 + 2] = -dz * s;
+      const g = groundAt(x, z, y); // леко засенчване в падините
+      const ao = clamp(1 - ((at(a - 1, b) + at(a + 1, b) + at(a, b - 1) + at(a, b + 1)) / 4 - y) / cell * 0.55, 0.72, 1.12);
+      for (let q = 0; q < 3; q++) tint[k * 4 + q] = clamp(g.c[q] * ao * 255, 0, 255); tint[k * 4 + 3] = 255;
+      spl[k * 4] = g.dirt * 255; spl[k * 4 + 1] = g.sand * 255; spl[k * 4 + 2] = g.forest * 255; spl[k * 4 + 3] = g.field * 255;
+    }
+    let k = V * V; for (const f of EDGE) for (let i = 0; i < V; i++, k++) { const [a, b] = f(i), s = b * V + a; pos[k * 3] = pos[s * 3]; pos[k * 3 + 1] = pos[s * 3 + 1] - cell * 1.4; pos[k * 3 + 2] = pos[s * 3 + 2]; mor[k] = mor[s] - cell * 1.4; for (let q = 0; q < 4; q++) { nor[k * 4 + q] = nor[s * 4 + q]; tint[k * 4 + q] = tint[s * 4 + q]; spl[k * 4 + q] = spl[s * 4 + q]; } }
+    const g = new THREE.BufferGeometry(); g.setIndex(INDEX); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aMorph', new THREE.BufferAttribute(mor, 1)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('aTint', new THREE.BufferAttribute(tint, 4, true)); g.setAttribute('aSplat', new THREE.BufferAttribute(spl, 4, true));
+    const r = size * 0.71; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, (lo + hi) / 2, size / 2), Math.hypot(r, (hi - lo) / 2 + cell * 1.4)); g.boundingBox = new THREE.Box3(new THREE.Vector3(0, lo - cell, 0), new THREE.Vector3(size, hi, size));
+    const m = new THREE.Mesh(g, mat); m.position.set(x0, 0, z0); m.receiveShadow = true; m.castShadow = l === 0; m.matrixAutoUpdate = false; m.updateMatrix(); m.matrix.elements[1] = 0; m.userData.range = 1 << l; m.visible = false;
+    group.add(m); return { mesh: m, l, stamp: 0 };
+  }
+  // множителят на обхвата на преливане пътува в uniform преди всяко рисуване
+  const before = function (r, s, c, g, m) { const u = m.userData.morph.value; const v = base * this.userData.range; if (u.x !== v) { u.x = v; m.uniformsNeedUpdate = true; } };
+  const key = (l, i, j) => l * 1e8 + (i + 500) * 1e4 + (j + 500);
+  const boxDist = (l, i, j) => { const s = 64 << l, x = -HX + i * s, z = -HZ + j * s, dx = Math.max(x - px, 0, px - x - s), dz = Math.max(z - pz, 0, pz - z - s); return Math.sqrt(dx * dx + dz * dz); };
+  function get(l, i, j, d) { const k = key(l, i, j), c = chunks.get(k); if (c) return c; pending.push({ l, i, j, k, d }); return null; }
+  function visit(l, i, j, out) { // връща true, ако областта е покрита с готови плочки
+    if (l > 0 && boxDist(l, i, j) < base * (1 << (l - 1))) {
+      const t = []; let ok = true; for (let q = 0; q < 4; q++) ok = visit(l - 1, i * 2 + (q & 1), j * 2 + (q >> 1), t) && ok;
+      if (ok) { for (const c of t) out.push(c); return true; }
+      const own = chunks.get(key(l, i, j)); if (own) { out.push(own); return true; }
+    }
+    const c = get(l, i, j, boxDist(l, i, j)); if (c) { out.push(c); return true; } return false;
+  }
+  const TOP = LEVELS - 1, S = 64 << TOP, RI = [-1, Math.ceil(WORLD_W / S)], RJ = [-1, Math.ceil(WORLD_D / S)];
+  function select() {
+    pending = []; stamp++; const out = [];
+    for (let j = RJ[0]; j <= RJ[1]; j++) for (let i = RI[0]; i <= RI[1]; i++) visit(TOP, i, j, out);
+    for (const c of sel) c.mesh.visible = false; for (const c of out) { c.mesh.visible = true; c.stamp = stamp; } sel = out;
+  }
+  setQuality(quality);
+  return {
+    group, setQuality, count: () => sel.length,
+    update(cam, budgetMs = 5) {
+      const jump = Math.hypot(cam.x - px, cam.z - pz);
+      if (jump > 5 || pending.length) {
+        if (jump > 5) { px = cam.x; pz = cam.z; select(); }
+        if (pending.length) {
+          const t0 = performance.now(), limit = jump > 200 ? 2500 : budgetMs; // при телепорт се догонва наведнъж
+          do {
+            pending.sort((a, b) => b.l - a.l || a.d - b.d);
+            for (const p of pending) { if (!chunks.has(p.k)) { const c = build(p.l, p.i, p.j); c.mesh.onBeforeRender = before; chunks.set(p.k, c); } if (performance.now() - t0 > limit) break; }
+            select();
+          } while (pending.length && performance.now() - t0 < limit);
+        }
+        if (chunks.size > 420) for (const [k, c] of chunks) if (c.stamp < stamp - 60 && c.l < TOP) { group.remove(c.mesh); c.mesh.geometry.dispose(); chunks.delete(k); if (chunks.size < 340) break; }
+      }
+    },
+  };
+}

@@ -1,13 +1,11 @@
 import { RECIPES, PIECES, PROFESSIONS, NPCS } from '../../../shared/data/index.js';
 import { STATION_RANGE, PROF_MAX, MAIN_PROFS } from '../../../shared/constants.js';
 import { profXpFor } from '../../../shared/formulas.js';
-import { POIS } from '../../../shared/geo.js';
 import { h, ico, fill, btn } from '../dom.js';
 import { itemIcon, cost } from '../slots.js';
 import { itemCard } from '../tips.js';
 import { item, STATION, STATION_ICON, countItem, profName, pick, npcCity } from '../names.js';
 
-const inTown = (s) => Object.values(POIS).some((p) => p.kind === 'city' && Math.hypot(p.x - s.pos.x, p.z - s.pos.z) < p.radius);
 export function nearStation(state, fn) { for (const s of state.structs.values()) if (pick(PIECES, s.piece)?.fn === fn && Math.hypot(s.x - state.pos.x, s.z - state.pos.z) <= STATION_RANGE) return true; return false; }
 const canPay = (me, list, n = 1) => (list || []).every((c) => countItem(me, c.item) >= c.qty * n);
 const lvl = (me, prof) => me.profs?.[prof]?.level ?? (pick(PROFESSIONS, prof)?.kind === 'craft' ? -1 : 0);
@@ -20,7 +18,7 @@ export const crafting = {
     const find = h('input', { class: 'inp', type: 'search', placeholder: 'Търси рецепта…', 'aria-label': 'Търси рецепта', oninput: () => { text = find.value.toLowerCase(); render(); } });
     const chk = h('label', { class: 'check' }, h('input', { type: 'checkbox', onchange: (e) => { only = e.target.checked; render(); } }), 'Само възможните');
     const known = (r) => !r.prof || lvl(state.me, r.prof) >= 0;
-    const why = (r) => !known(r) ? `Първо научи занаята „${profName(r.prof)}“` : r.prof && lvl(state.me, r.prof) < r.profLevel ? `Нужно е умение ${r.profLevel} (${profName(r.prof)})` : r.level > state.me.level ? `Нужно е ниво ${r.level}` : r.station && !nearStation(state, r.station) && !inTown(state) ? `Застани до: ${STATION[r.station]}` : !canPay(state.me, r.cost) ? 'Не ти стигат суровините' : '';
+    const why = (r) => !known(r) ? `Първо научи занаята „${profName(r.prof)}“` : r.prof && lvl(state.me, r.prof) < r.profLevel ? `Нужно е умение ${r.profLevel} (${profName(r.prof)})` : r.level > state.me.level ? `Нужно е ниво ${r.level}` : r.station && !nearStation(state, r.station) ? `Застани до: ${STATION[r.station]}` : !canPay(state.me, r.cost) ? 'Не ти стигат суровините' : '';
     function render() {
       const me = state.me; if (!me) return; const T = [['all', 'Всички', 'gear'], ['hand', 'На ръка', 'hand'], ...Object.keys(STATION).map((k) => [k, STATION[k], STATION_ICON[k]])];
       fill(tabs, T.map(([k, t, ic]) => h('button', { class: 'chip' + (tab === k ? ' on' : '') + (STATION[k] && nearStation(state, k) ? ' lit' : ''), title: t, 'aria-label': t, onclick: () => { tab = k; render(); } }, ico(ic), h('span', null, t))));
@@ -46,8 +44,8 @@ export const build = {
   id: 'build', title: 'Строеж', icon: 'house', cls: 'w-build',
   build(ctx) {
     const { state, actions } = ctx; let cat = 'structure', sel = null; const tabs = h('div', { class: 'chips' }), grid = h('div', { class: 'scroll pieces' }), det = h('div', { class: 'detail parch' });
-    const hammer = () => (state.me.inventory || []).some((s) => s && item(s.item).tool?.kind === 'hammer'), bl = () => lvl(state.me, 'building');
-    const why = (p) => !hammer() ? 'Нужен ти е чук за строеж в раницата' : (p.level || 0) > bl() && (p.level || 0) > 1 ? `Нужно е умение Строителство ${p.level}` : !canPay(state.me, p.cost) ? 'Не ти стигат суровините' : '';
+    const hammer = () => (state.me.inventory || []).some((s) => s && item(s.item).tool?.kind === 'hammer');
+    const why = (p) => !hammer() ? 'Нужен ти е чук за строеж в раницата' : (p.level || 1) > state.me.level ? `Нужно е ниво ${p.level}` : !canPay(state.me, p.cost) ? 'Не ти стигат суровините' : '';
     const start = (p) => { ctx.close('build'); actions.startBuild(p.id); };
     function render() {
       if (!state.me) return; fill(tabs, Object.entries(CAT).map(([k, [t, ic]]) => h('button', { class: 'chip' + (k === cat ? ' on' : ''), title: t, 'aria-label': t, onclick: () => { cat = k; sel = null; render(); } }, ico(ic), h('span', null, t))));

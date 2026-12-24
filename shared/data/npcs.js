@@ -1,1 +1,106 @@
-export const NPCS = {};
+// NPC и търговци. Стоят в полукръг около площада на всяко селище, с лице към центъра.
+import { byId } from './util.js';
+import { POIS } from '../geo.js';
+import { ITEMS } from './items.js';
+/** Цена при търговец: материали и храна 2×, екипировка 2×, поне 2 злато. */
+const sell = (...ids) => ids.map((item) => ({ item, price: Math.max(2, Math.round(ITEMS[item].value * 2)) }));
+const LOOKS = { bulgar: ['#2f2119', '#e3b48f'], slav: ['#c79a52', '#f1cfae'], thracian: ['#8c3b1f', '#cf9a72'], romei: ['#3b281c', '#e3b48f'], zmey: ['#7a1f12', '#c4785a'], samodiva: ['#e8d49a', '#fbeee2'] };
+const N = (id, name, title, city, role, race, sex, classId, greeting, o = {}) => {
+  const { hair = 1, beard = sex === 'm' ? 1 : 0, hairColor = LOOKS[race][0], skin = LOOKS[race][1], pitch, rate = 1, ...rest } = o;
+  return { id, name, title, city, role, race, classId, greeting, look: { hair, hairColor, skin, beard, sex }, voice: { sex, pitch: pitch ?? (sex === 'm' ? 0.9 : 1.1), rate }, ...rest };
+};
+const GREY = { hairColor: '#c8c4bc', pitch: 0.8, rate: 0.9 };
+const BASIC = ['bread', 'potion_heal_1', 'potion_res_1', 'grain', 'milk', 'thread', 'vial', 'salt'];
+const weapons = (t) => ['sword', 'axe', 'mace', 'dagger', 'staff', 'bow'].map((f) => `${f}_${t}`);
+const offhands = (t) => ['shield', 'bells', 'amulet'].map((f) => `${f}_${t}`);
+const armor = (t) => ['heavy', 'leather', 'cloth'].flatMap((f) => ['head', 'chest', 'legs'].map((s) => `${f}_${s}_${t}`));
+const travel = (id, name, city, race, sex, greeting, o) => N(id, name, 'Кервани и коне под наем', city, 'travel', race, sex, 'ranger', greeting, o);
+
+const LIST = [
+  // ===== Плиска =====
+  N('asparuh', 'Хан Аспарух', 'Владетел на българите', 'pliska', 'quest', 'bulgar', 'm', 'warrior', 'Стъпи по-близо. Земята под теб вече е наша и аз искам да знам кой ще я пази.', { hair: 3, beard: 3, pitch: 0.75, rate: 0.9 }),
+  N('boyana', 'Бояна', 'Пазителка на огнището', 'pliska', 'quest', 'slav', 'f', 'priest', 'Добре дошъл край огъня. Гладен ли си, или само изгубен?', { hair: 4 }),
+  N('kolobar_irtish', 'Иртиш', 'Върховен колобър', 'pliska', 'trainer', 'bulgar', 'm', 'priest', 'Тангра вижда всичко. Аз виждам само половината, но помня по-добре.', { ...GREY, beard: 3, trains: ['runes', 'alchemy'] }),
+  N('kovach_chok', 'Чок', 'Ковач на хана', 'pliska', 'trainer', 'bulgar', 'm', 'warrior', 'Говори бързо, желязото изстива.', { beard: 2, pitch: 0.82, trains: ['smithing', 'leatherworking'] }),
+  N('rada_tkach', 'Рада', 'Тъкачка и резбарка', 'pliska', 'trainer', 'slav', 'f', 'mage', 'Всяка шевица е дума. Какво искаш да кажеш?', { hair: 5, trains: ['tailoring', 'woodcarving'] }),
+  N('targovets_mitra', 'Митра', 'Търговка', 'pliska', 'vendor', 'thracian', 'f', 'rogue', 'Гледай, пипай, плащай. В този ред.', { vendor: sell(...BASIC, 'axe_flint', 'pickaxe_flint', 'hammer', ...weapons(1), ...offhands(1), ...armor(1)) }),
+  N('konyar_altsek', 'Алцек', 'Главен коняр', 'pliska', 'stable', 'bulgar', 'm', 'ranger', 'Човек без кон е половин човек. Ела да те направим цял.', { beard: 2, vendor: sell('saddle_horse', 'milk', 'hide') }),
+  travel('vodach_pliska', 'Домета', 'pliska', 'bulgar', 'f', 'Пътят е дълъг, но конете ми са по-бързи от лошата вест.'),
+  // ===== Одесос =====
+  N('kapitan_diza', 'Диза', 'Стара мореплавателка', 'odesos', 'quest', 'thracian', 'f', 'ranger', 'Морето дава и взема. Напоследък повече взема.', { hair: 2, hairColor: '#b0a8a0' }),
+  N('solar_velko', 'Велко', 'Солар', 'odesos', 'quest', 'slav', 'm', 'rogue', 'Солта е бяло злато, момче. Само дето щипе.', { beard: 2 }),
+  N('targovka_zoya', 'Зоя', 'Търговка на пристана', 'odesos', 'vendor', 'romei', 'f', 'mage', 'Стоки от три морета и цени от четири.', { vendor: sell(...BASIC, 'honey', 'cooked_fish', 'copper_ore', 'copper_ingot', 'potion_heal_2', 'cape_1', ...weapons(2)) }),
+  N('kozhar_grod', 'Грод', 'Кожар и дърворезбар', 'odesos', 'trainer', 'slav', 'm', 'berserker', 'Кожата помни ножа. Дървото помни ръката.', { trains: ['leatherworking', 'woodcarving'] }),
+  travel('vodach_odesos', 'Орхан', 'odesos', 'bulgar', 'm', 'Накъде ще ви носят копитата?'),
+  // ===== Доростол =====
+  N('boila_telets', 'Боила Телец', 'Пазител на Дунав', 'dorostol', 'quest', 'bulgar', 'm', 'warrior', 'Отвъд реката гледат хазарите, отсам гледам аз.', { beard: 3, pitch: 0.8 }),
+  N('ribar_nestor', 'Нестор', 'Рибар', 'dorostol', 'quest', 'romei', 'm', 'ranger', 'Тихо. Рибата те слуша.', { ...GREY, beard: 2 }),
+  N('targovets_maksim', 'Максим', 'Търговец от крепостта', 'dorostol', 'vendor', 'romei', 'm', 'priest', 'Империята си тръгна. Търговията остана.', { vendor: sell(...BASIC, 'fish', 'cooked_fish', 'copper_ore', 'potion_stamina', ...armor(2), ...offhands(2)) }),
+  travel('vodach_dorostol', 'Умора', 'dorostol', 'bulgar', 'f', 'Качвай се, докато конят е в настроение.'),
+  // ===== Сексагинта Приста =====
+  N('knyaz_slavun', 'Славун', 'Княз на северите', 'prista', 'quest', 'slav', 'm', 'warrior', 'Ханът ни остави земята и ни даде дума. Ще видим коя тежи повече.', { beard: 3, pitch: 0.82 }),
+  N('bilyarka_vida', 'Вида', 'Билкарка', 'prista', 'trainer', 'slav', 'f', 'priest', 'Не настъпвай това. То лекува тъкмо настъпено.', { ...GREY, pitch: 1.05, hair: 4, trains: ['alchemy', 'tailoring'] }),
+  N('targovets_kalist', 'Калист', 'Търговец по реката', 'prista', 'vendor', 'romei', 'm', 'rogue', 'Дошло е от Рим, минало е през три пожара. Затова е евтино.', { vendor: sell(...BASIC, 'honey', 'copper_ingot', 'reed', 'potion_heal_2', 'cape_2', ...weapons(2), ...armor(2)) }),
+  travel('vodach_prista', 'Борил', 'prista', 'slav', 'm', 'Керванът тръгва, щом се качиш.'),
+  // ===== Сторгозия =====
+  N('dyado_radoy', 'Дядо Радой', 'Старейшина на мизите', 'storgozia', 'quest', 'slav', 'm', 'mage', 'Седни, чедо. Приказката е дълга, а блатото е близо.', { ...GREY, beard: 3, pitch: 0.75 }),
+  N('kovach_onegavon', 'Онегавон', 'Ковач', 'storgozia', 'trainer', 'bulgar', 'm', 'warrior', 'Аварите ковяха добре. Ние ковем по-добре.', { beard: 2, trains: ['smithing', 'runes'] }),
+  N('targovka_neda', 'Неда', 'Търговка на жито', 'storgozia', 'vendor', 'slav', 'f', 'priest', 'Житото е добро тази година. Който оцелее, ще яде.', { vendor: sell(...BASIC, 'honey', 'honey_porridge', 'kumis', 'iron_ore', 'potion_heal_2', 'potion_res_2', ...offhands(2), ...weapons(3)) }),
+  travel('vodach_storgozia', 'Цвета', 'storgozia', 'slav', 'f', 'Дръж се за гривата, не за мен.'),
+  // ===== Бонония =====
+  N('tribun_marcel', 'Марцел', 'Последният трибун', 'bononia', 'quest', 'romei', 'm', 'warrior', 'Пазя тази стена от трийсет години. Никой не ми каза да спра.', { ...GREY, beard: 1 }),
+  N('kamenar_mukapor', 'Мукапор', 'Каменар', 'bononia', 'trainer', 'thracian', 'm', 'berserker', 'Камъкът говори. Великаните на юг оттук направо викат.', { beard: 2, trains: ['smithing', 'woodcarving', 'runes'] }),
+  N('targovets_apolinar', 'Аполинар', 'Търговец', 'bononia', 'vendor', 'romei', 'm', 'mage', 'Купуваш ли, или пазиш сянка?', { vendor: sell(...BASIC, 'honey', 'iron_ore', 'iron_ingot', 'potion_heal_2', 'pastarma', ...armor(3), ...offhands(3)) }),
+  travel('vodach_bononia', 'Ратиарий', 'bononia', 'romei', 'm', 'Римски път, български коне. По-добро няма.'),
+  // ===== Зикидева =====
+  N('strazhar_kardam', 'Кардам', 'Страж на проходите', 'zikideva', 'quest', 'bulgar', 'm', 'ranger', 'През прохода минават три неща: вятър, вълци и неприятности.', { beard: 2 }),
+  N('vrachka_yana', 'Яна', 'Гледачка на жар', 'zikideva', 'quest', 'thracian', 'f', 'mage', 'Въгленът каза, че ще дойдеш. Каза и още нещо, но то струва злато.', { hair: 5, pitch: 1.0 }),
+  N('kozhuhar_mostich', 'Мостич', 'Кожухар', 'zikideva', 'trainer', 'bulgar', 'm', 'rogue', 'Мечката е съгласна. Попитах я.', { beard: 3, trains: ['leatherworking', 'tailoring'] }),
+  N('targovka_elena', 'Елена', 'Търговка', 'zikideva', 'vendor', 'romei', 'f', 'priest', 'Качвай се по стръмното, долу няма нищо хубаво.', { vendor: sell(...BASIC, 'honey', 'iron_ore', 'potion_heal_2', 'potion_res_2', 'elixir_swift', 'cape_3', ...weapons(3), ...armor(3)) }),
+  travel('vodach_zikideva', 'Живко', 'zikideva', 'slav', 'm', 'Пътят е стръмен, но конят го знае.'),
+  // ===== Месемврия =====
+  N('letopisets_teofan', 'Теофан', 'Летописец', 'mesemvria', 'quest', 'romei', 'm', 'priest', 'Пиша, че нов народ е дошъл отвъд Дунав. Помогни ми да го напиша вярно.', { hair: 0, beard: 2 }),
+  N('alhimik_evdokia', 'Евдокия', 'Алхимичка', 'mesemvria', 'trainer', 'romei', 'f', 'mage', 'Не вдишвай дълбоко. Всъщност, не вдишвай.', { trains: ['alchemy', 'runes'] }),
+  N('targovets_fotii', 'Фотий', 'Морски търговец', 'mesemvria', 'vendor', 'romei', 'm', 'rogue', 'Законно е. Почти всичко.', { vendor: sell(...BASIC, 'honey', 'fish_soup', 'iron_ore', 'potion_heal_2', 'potion_stamina', 'cape_2', ...weapons(2), ...offhands(3)) }),
+  travel('vodach_mesemvria', 'Калина', 'mesemvria', 'slav', 'f', 'Покрай морето е най-красиво. И най-ветровито.'),
+  // ===== Деултум =====
+  N('nestinarka_stana', 'Стана', 'Главна нестинарка', 'deultum', 'quest', 'thracian', 'f', 'priest', 'Огънят не гори онзи, който го обича. Другите гори.', { hair: 5 }),
+  N('tkachka_marula', 'Марула', 'Майсторка на платове', 'deultum', 'trainer', 'thracian', 'f', 'mage', 'Паякът е първият тъкач. Аз съм втората.', { trains: ['tailoring', 'leatherworking'] }),
+  N('targovets_vasil', 'Василий', 'Търговец по митницата', 'deultum', 'vendor', 'romei', 'm', 'warrior', 'Мито няма. Засега.', { vendor: sell(...BASIC, 'honey', 'rose', 'iron_ingot', 'potion_heal_3', 'potion_res_2', 'kurban', 'cape_3', ...weapons(4)) }),
+  travel('vodach_deultum', 'Ситалк', 'deultum', 'thracian', 'm', 'През Странджа ли? Плащаш предварително.'),
+  // ===== Берое =====
+  N('tsarkinya_zia', 'Зия', 'Пазителка на могилите', 'beroe', 'quest', 'thracian', 'f', 'mage', 'Под всеки хълм тук спи цар. Проблемът е, че спря да спи.', { hair: 4, pitch: 1.0 }),
+  N('bagatur_onglal', 'Онгъл', 'Багатур от южния строй', 'beroe', 'quest', 'bulgar', 'm', 'warrior', 'Ромеите подписаха мир. Някой да каже и на войниците им.', { beard: 2, pitch: 0.82 }),
+  N('kovach_teres', 'Терес', 'Оръжейник', 'beroe', 'trainer', 'thracian', 'm', 'warrior', 'Ковем по стар обичай: с вино и ругатни.', { beard: 3, trains: ['smithing', 'woodcarving'] }),
+  N('targovka_bendida', 'Бендида', 'Търговка на рози', 'beroe', 'vendor', 'thracian', 'f', 'priest', 'Розата е за любовта. Шишето е за след нея.', { vendor: sell(...BASIC, 'honey', 'rose', 'rose_honey', 'potion_heal_3', 'elixir_power', 'elixir_armor', ...armor(4)) }),
+  travel('vodach_beroe', 'Котис', 'beroe', 'thracian', 'm', 'Тракийски коне. Омир е писал за тях.'),
+  // ===== Филипопол =====
+  N('arhont_irina', 'Ирина', 'Градска управителка', 'philipopol', 'quest', 'romei', 'f', 'priest', 'Този град е видял Филип, Траян и готите. Ще види и вас.', { hair: 4 }),
+  N('uchitel_simokat', 'Симокат', 'Учител по всички занаяти', 'philipopol', 'trainer', 'romei', 'm', 'mage', 'Ръката учи по-бързо от главата, но я слушай и нея.', { ...GREY, beard: 2, trains: ['smithing', 'leatherworking', 'tailoring', 'alchemy', 'woodcarving', 'runes'] }),
+  N('targovets_lav', 'Лъв', 'Търговец на едро', 'philipopol', 'vendor', 'romei', 'm', 'rogue', 'На седемте хълма всичко се продава. Освен хълмовете.', { vendor: sell(...BASIC, 'honey', 'iron_ingot', 'banitsa', 'potion_heal_3', 'potion_res_2', 'rune_storm', 'cape_4', ...weapons(4), ...offhands(4)) }),
+  travel('vodach_philipopol', 'Епифан', 'philipopol', 'romei', 'm', 'Сердика, Берое, Онгъла? Казвай.'),
+  // ===== Сердика =====
+  N('kavhan_mavar', 'Кавхан Мавър', 'Дясна ръка на хана', 'serdika', 'quest', 'bulgar', 'm', 'warrior', 'Говоря от името на хана. А той не обича да чака.', { beard: 3, pitch: 0.78 }),
+  N('zmeyova_nevesta', 'Марена', 'Змейова невяста', 'serdika', 'quest', 'zmey', 'f', 'mage', 'Девет години живях в гнездото. Не го мразя. Но трябва да бъде спрян.', { hair: 5, pitch: 0.95 }),
+  N('lechitel_urban', 'Урбан', 'Лечител при топлите извори', 'serdika', 'trainer', 'romei', 'm', 'priest', 'Топла вода, чиста превръзка и по-малко геройства.', { beard: 2, trains: ['alchemy', 'runes', 'tailoring'] }),
+  N('targovets_serd', 'Дентур', 'Търговец при форума', 'serdika', 'vendor', 'thracian', 'm', 'berserker', 'Купи две неща, третото пак се плаща.', { vendor: sell(...BASIC, 'honey', 'edelweiss', 'potion_heal_3', 'potion_heal_4', 'potion_res_3', 'kurban', 'rune_wrath', ...armor(4), ...weapons(4)) }),
+  travel('vodach_serdika', 'Първан', 'serdika', 'slav', 'm', 'Оттук тръгват всички пътища. И малко се връщат.'),
+  // ===== Пауталия =====
+  N('ovchar_stamen', 'Стамен', 'Планински овчар', 'pautalia', 'quest', 'slav', 'm', 'ranger', 'Имах триста овце. Сега имам двеста и един много сит вълк.', { beard: 3, hair: 2 }),
+  N('samodivka_denitsa', 'Деница', 'Девойка без було', 'pautalia', 'quest', 'samodiva', 'f', 'priest', 'Откраднаха ми булото. Оттогава ходя, вместо да летя.', { hair: 5, pitch: 1.2 }),
+  N('rezbar_stroil', 'Строил', 'Резбар и кожар', 'pautalia', 'trainer', 'slav', 'm', 'ranger', 'Дървото знае какво иска да стане.', { beard: 2, trains: ['woodcarving', 'leatherworking', 'smithing'] }),
+  N('targovka_iskra', 'Искра', 'Търговка при извора', 'pautalia', 'vendor', 'slav', 'f', 'mage', 'Горещ извор, горещи питки, хладни цени.', { vendor: sell(...BASIC, 'honey', 'edelweiss', 'samodiva_tea', 'wedding_roast', 'potion_heal_4', 'potion_res_3', ...offhands(4), 'cape_4') }),
+  travel('vodach_pautalia', 'Горан', 'pautalia', 'slav', 'm', 'Нагоре са само орлите. Аз карам надолу.'),
+];
+// Подреждане: дъга от 270° около площада; най-важните срещу входа (юг), водачът накрая.
+const seat = {};
+for (const n of LIST) (seat[n.city] ||= []).push(n);
+for (const city in seat) {
+  const list = seat[city], r = Math.min(16, POIS[city].radius * 0.26);
+  list.forEach((n, i) => {
+    const a = Math.PI + (list.length > 1 ? i / (list.length - 1) - 0.5 : 0) * Math.PI * 1.5;
+    n.x = Math.round(Math.sin(a) * r * 10) / 10; n.z = Math.round(Math.cos(a) * r * 10) / 10;
+    n.yaw = Math.round(Math.atan2(-n.x, -n.z) * 1000) / 1000;
+  });
+}
+export const NPCS = byId(LIST);
