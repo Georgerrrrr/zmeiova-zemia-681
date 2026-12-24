@@ -1,0 +1,226 @@
+# 681: Земя на змейове. Технически договор
+
+Българско браузърно 3D MMORPG. **Годината е 681**: хан Аспарух е разбил ромеите при Онгъла, договорът с Константин IV е пресен, ражда се България със столица Плиска. Реалната карта на България (релеф, реки, граница, градове) в мащаб 1:120. До прабългари, славяни, траки и ромеи живеят и съществата от българския фолклор: змейове, лами, хали, самодиви, караконджули, вампири, таласъми, кукери.
+Усещане: класове, умения, таланти, куестове, групи и босове (в духа на WoW) + събиране, крафт, строеж, храна, умения, растящи с употреба, и призоваване на босове с дарове (в духа на Valheim). **Не** копирай имена, текстове, герои, икони или лога от тези игри: взимаме механики, не съдържание.
+Тон на епохата: Тангра, конска опашка (знамето), юрти, каменни крепости на Рим, славянски землянки. Без анахронизми (няма домати, пушки, царевица, картофи, „България от 1300 г."). Ханът е „хан" или „кан", ромеите са „ромеи". Кирилица във видимия текст на интерфейса, в света: руни/знаци (ıYı).
+
+## Общи правила
+- Чист JavaScript, ES modules, **без build стъпка**. Клиентът ползва `three` през importmap (`import * as THREE from 'three'`; `three/addons/...` също е наличен). Никакви други npm зависимости и CDN-и по време на игра.
+- **Асети**: в `client/assets/**`, зареждани с относителни пътища (`new URL('../../assets/…', import.meta.url)` или `./assets/…`), общо ≤ 30 MB. Свалени източници (само за четене) са в `/tmp/claude-0/s/362199905616/scratchpad/dl/`: KayKit герои/скелети (CC0, GLB с общ скелет и 76-95 анимации), KayKit Medieval Hexagon и Dungeon (CC0, сгради и реквизит), game-icons.net (CC BY 3.0). Друго сваляй само със свободен лиценз (CC0/CC BY/PD) и записвай автор, лиценз и URL в `client/assets/<твоята папка>/CREDITS.md`. Липсва ли готово, правиш процедурно. Играта трябва да тръгва и ако асет не се зареди (резервен вариант).
+- **Фолклор навсякъде**: шевици, пафти, калпаци, ямурлуци, кожуси, кукерски маски и хлопки, мартеници, конска опашка, нестинари, самодиви, билки от Еньовден, хоро (emote `dance` е хоро), гайда, гъдулка, кавал, тъпан.
+- Всички видими текстове са на **правилен български**. Кодът/идентификаторите са на английски.
+- **Пиши само в своите файлове** (виж „Собственост"). Не пипай този договор и чужди файлове. Липсва ли ти нещо от чужд модул, следвай договора и работи защитно; несъответствията опиши в крайния си отчет.
+- `shared/**` и `server/game/**` не внасят node модули и не ползват DOM: същият код върви и в браузъра (соло демо). Без `Buffer`, `process`, `setInterval` там. Час: `world.now` / подаден `now()`.
+- y е нагоре. yaw в радиани, посока напред = `(sin(yaw), 0, cos(yaw))`; моделите гледат към +z при yaw 0. Метри, секунди за def данни (`cooldown`, `castTime`, `duration`), **милисекунди** за времеви печати (`until`, `time`).
+- Не прави git commit; lead го прави. Не пускай други агенти. Временни скриптове дръж извън репото.
+- `shared/constants.js` и `shared/formulas.js` са готови: прочети ги.
+
+## Собственост
+| Роля | Файлове |
+|---|---|
+| lead | `shared/constants.js`, `shared/formulas.js`, `client/index.html`, `client/js/main.js`, `client/js/core/**`, `docs/**`, `package.json` |
+| world-smith | `client/assets/world/**`, `shared/world.js`, `shared/noise.js`, `client/js/render/world*.js` |
+| content-designer | `docs/DESIGN.md`, `shared/data/**`, `tests/data.test.js` |
+| server-core | `server/index.js`, `server/storage.js`, `server/game/game.js` и останалите в `server/game/` без combat/ai, `tests/server.test.js` |
+| combat-ai | `server/game/combat*.js`, `server/game/ai*.js`, `tests/combat.test.js` |
+| character-artist | `client/assets/models/**`, `client/js/render/entities*.js`, `models*.js`, `structures*.js`, `vfx*.js` (в `render/`) |
+| ui-designer | `client/assets/icons/**`, `client/js/ui/**`, `client/css/**` |
+| audio-bard | `client/assets/audio/**`, `client/assets/voice/**`, `tools/voice/**`, `client/js/audio/**` |
+
+## 1. Свят: `shared/geo.js` (готов: `project`, `BORDER`, `RIVERS`, `POIS`, `CITIES`, `START_CITY`) + `shared/world.js`
+`shared/geodata.js` държи DEM решетка (Int16 LE в base64, реални метри, стъпка 8 игрови м; декодирай с `atob`, има го и в node, и в браузъра). Север е **-z**, изток **+x**.
+```js
+heightAt(x,z) → y            // DEM*HEIGHT_SCALE (бикубично/изгладено) + детайлен шум според областта; море < 0; речни корита врязани по RIVERS; площадки при POIS изравнени. Бързо!
+waterAt(x,z) → y|-Infinity   // повърхност на водата: 0 за морето, наклонена надолу по течението за реките, езера (Сребърна, Рилските). Плува се при waterAt-heightAt > 1.2
+regionAt(x,z) → ключ от REGIONS  // по реалната география: rila=Рила+Пирин+Витоша+Осогово+Софийско и Кюстендилско поле; rhodope; strandzha=югоизток под Бургас; coast=ивица ~250 м край морето; balkan=билото; danube=на север от него, на запад от ~Русе/В.Търново; ludogorie=североизток; thrace=останалото на юг. Меки граници.
+slopeAt(x,z) → 0..1
+inBounds(x,z) → bool         // вътре в BORDER (+~40 м толеранс; Дунав е преплаваем до средата) или в морето до ~350 м от брега. Извън = гранична мъгла, непроходимо
+POIS (ре-експорт от geo.js с добавено y)
+RESOURCE_NODES: Array<{id:int(=индекс), type, x,y,z, rot, scale}>    // ~12000-16000, само inBounds, генерирани при import (<2.5s общо)
+NODE_TYPES: { [type]: {name, tool:'axe'|'pickaxe'|null, tier:0..4, hp, radius(колизия, 0=няма), respawn(сек), drops:[{item,min,max,chance}], xp, prof:'woodcutting'|'mining'|'herbalism'|'fishing'|null, profLevel} }
+   // типове: tree_oak, tree_beech, tree_pine, tree_spruce, tree_birch, tree_dead, rock, flint, branch, copper_vein, iron_vein, silver_vein, obsidian_vein(„змейово стъкло"), bush_berry, mushroom, herb_sage(чубрица/риган), herb_edelweiss(еделвайс), herb_rose(дива роза), reed, salt, fish_spot(във вода)
+   // tool:null = бере се с ръце наведнъж. drops ползват САМО тези item id: wood finewood stone flint resin copper_ore iron_ore silver_ore dragonglass raspberry mushroom sage edelweiss rose reed salt fish honey
+nodesNear(x,z,r) → node[]
+inSafeZone(x,z) → bool       // в radius на селище
+townColliders() → [{x,z,r}|{x,z,w,d,rot,h}]  // за всички селища/POI; съвпада с рисуваното; без three
+isWalkable(x,z)              // за AI: inBounds, не дълбока вода, не отвесно, не в колайдер
+```
+
+### Рендер: `client/js/render/world.js`
+```js
+createWorldRenderer({scene, renderer, camera, quality:'low'|'high'}) → {
+  update(dt, focus:{x,y,z}, timeMs),      // терен (chunk/LOD), вода, небе, слънце/луна + сенки около focus, мъгла по област, облаци, частици (сняг/пепел/светулки)
+  setNodeAlive(id, bool), hitNode(id),    // hitNode = разклащане
+  pickNode(raycaster, maxDist) → node|null, // три-д избор; ползвай груба математика, не mesh raycast върху всичко
+  setQuality(q)
+}
+```
+Рисува и статичното по POIS: 13 селища според `style` (юрти и дървен палат в Плиска, крепостни стени и бани в Сердика/Филипопол, пристан в Одесос...), олтари, могили, лагери, Мадара с Конника, Побитите камъни, Белоградчишки скали, Беглик Таш, езера. Растителност по област: житни поля и макове в Мизия, рози и лавандула в Тракия, букови гори в Балкана, дъбрави в Странджа, ели и сняг в Рила. Видимост до хоризонта: планинските силуети се виждат отдалеч. Цел: 60 fps на интегрирана графика (InstancedMesh, LOD, ≤250 draw calls). Осветлението (sun/hemi/ambient) е единствено тук.
+
+## 2. Данни: `shared/data/{races,classes,professions,abilities,auras,items,recipes,mobs,npcs,quests,pieces,talents,voice}.js`, `index.js` ре-експортва всичко
+Всяко е обект по id, като id-то е и вътре: `RACES, CLASSES, PROFESSIONS, ABILITIES, AURAS, ITEMS, RECIPES, MOBS, NPCS, QUESTS, PIECES, TALENTS, VOICE`. `icon` навсякъде е **id на икона** (низ; виж ICONS в §6), `color` е '#rrggbb'.
+```js
+RACE   {id,name,desc,icon,trait:{name,desc},stats:{ключове от deriveStats},prof?:{id:+бонус},look:{skins:['#'],hairColors:['#'],feature?:'horns'|'glow'|'none',eye?:'#'},abilityId?}
+   // раси: bulgar (прабългарин), slav (славянин), thracian (тракиец), romei (ромей), zmey (змейова кръв: люспи/рогца), samodiva (самодивска кръв: сияние). Всеки клас е за всяка раса; всяка раса има 1 расово умение (ABILITY с classId null, race:id)
+PROF   {id,name,desc,icon,kind:'gather'|'craft'|'common'}
+   // gather: woodcutting, mining, herbalism, fishing (растат с употреба, за всички); common: cooking, building; craft (учат се до 2, при NPC): smithing, leatherworking, tailoring, alchemy, woodcarving (лъкове, жезли, щитове), runes (амулети/зачароване)
+CLASS  {id,name,desc,role:'tank'|'dps'|'healer',color,icon,resource:'rage'|'mana'|'energy'|'focus',
+        base:{hp,res,power,armor,crit}, perLevel:{hp,res,power,armor}, resRegen(за сек; rage е отрицателно извън бой),
+        weapons:[weaponKinds], startEquip:{slot:itemId}, startItems:[{item,qty}], abilities:[ids по реда на лентата]}
+   // класове: warrior Багатур (rage,tank), berserker Кукер (rage,dps), mage Вълхв (mana), ranger Стрелец (focus), priest Колобър (mana,healer), rogue Съгледвач (energy). Всеки 8 умения, на нива 1,1,3,5,8,11,14,18
+ABILITY{id,name,desc,icon,classId|null(моб),level,school:'physical'|'fire'|'frost'|'holy'|'nature'|'shadow'|'arcane',
+        cost,cooldown,castTime(0=мигновено),gcd:bool,range,target:'enemy'|'ally'|'self',
+        area:null|{radius,center:'target'|'caster',cone?:градуси}, telegraph?:сек (кръг на земята, удря само който е вътре при края),
+        effects:[ {kind:'damage',base,power(множител),weapon?:множител на оръжието}, {kind:'heal',base,power},
+                  {kind:'aura',aura,to:'target'|'self'}, {kind:'charge'}, {kind:'blink',distance}, {kind:'knockback',distance},
+                  {kind:'taunt'}, {kind:'resource',amount}, {kind:'interrupt'}, {kind:'summon',mob,count} ],
+        anim:'slash'|'slam'|'stab'|'shoot'|'cast'|'channel'|'shout'|'spin'|'bite',
+        vfx:'melee'|'projectile'|'nova'|'beam'|'buff'|'strike'(от небето)|'rain'|'cone'|'charge'|'none', color}
+   // щети = base + power*stats.power + weapon*случайно(weapon.damage); по подразбиране ефектите damage/heal засягат target или всички в area; target 'ally' без цел → самия себе си
+AURA   {id,name,desc,icon,debuff:bool,duration,maxStacks,color, tick?:{every,damage|heal,power,school},
+        mods?:{damageDealt,damageTaken,speed,attackSpeed,healingDone}(множители), add?:{armor,crit,power,hpRegen}, stun?,root?,stealth?,absorb?:{base,power}}
+ITEM   {id,name,desc,icon,color,type:'weapon'|'armor'|'tool'|'food'|'potion'|'material'|'trophy'|'misc',slot?,quality:0-4,stack,level,classes?:[ids],
+        stats?:{hp,res,power,armor,crit,stamina}, weapon?:{kind:'sword'|'axe'|'mace'|'dagger'|'staff'|'bow',damage:[a,b],speed(сек),range},
+        tool?:{kind:'axe'|'pickaxe'|'hammer',tier,damage}, food?:{hp,stamina,res,regen,duration}, potion?:{hp?,res?,stamina?,aura?,cooldown}, value(злато)}
+   // инструментите се ползват от инвентара (най-добрият); строежът иска 'hammer' в инвентара. Щит = slot offhand
+RECIPE {id,out:{item,qty},cost:[{item,qty}],station:null|'workbench'|'forge'|'cooking'|'cauldron'|'loom',prof:null|professionId,profLevel(0-100),xp,level}   // prof null = знае го всеки
+PIECE  {id,name,desc,icon,category:'structure'|'station'|'furniture'|'defense',cost:[{item,qty}],size:[w,h,d],hp,
+        shape:'floor'|'wall'|'halfwall'|'doorway'|'window'|'roof'|'stairs'|'pillar'|'fence'|'gate'|'campfire'|'workbench'|'forge'|'cauldron'|'loom'|'chest'|'bed'|'torch'|'table'|'banner'|'ward',
+        fn?:'workbench'|'forge'|'cooking'|'cauldron'|'loom'|'chest'|'bed'|'door'|'ward'|'light', material:'wood'|'stone'|'iron', level}
+   // решетка 2м: floor 2x0.2x2, wall 2x2x0.2, halfwall 2x1x0.2, roof 2x1x2 (наклон, ниско при +z), stairs 2x2x2; начало = център долу. ward пази радиус 20м от чужд строеж
+MOB    {id,name,level:[a,b],hp,damage,attackSpeed(сек),range,speed,aggro(м; 0=пасивен/неутрален),behavior:'hostile'|'neutral'|'passive',leash,xp,gold:[a,b],
+        regions:[ключове от REGIONS],count(в целия свят),pack:[a,b],night?:bool,poi?:[poiIds],elite?,boss?,abilities?:[{id,every(сек),hpBelow?:0..1}],
+        offering?:{item,qty} (босове),loot:[{item,chance,min,max}],
+        model:{shape:'boar'|'deer'|'wolf'|'bear'|'spider'|'humanoid'|'skeleton'|'troll'|'golem'|'wraith'|'drake'|'slime'|'treant'|'stag'|'crab'|'horse'|'eagle'|'lamya'(триглава)|'zmey'(крилат змей)|'karakondzhul'|'samodiva',color,color2,scale,weapon?:weaponKind}}
+   // босове по POIS[*].boss: boss_karakondzhul(5) boss_lamya(9) boss_hala(12) boss_strateg(14) boss_vampir(17) boss_zmey(20); ~34 моба общо (~600 бройки): животни, разбойници, ромеи, авари, пирати и фолклорни същества по области. Дарът се събира в същата област
+NPC    {id,name,title,city:poiId,x,z (отместване от центъра му),yaw,role:'quest'|'vendor'|'trainer'|'travel'|'stable',trains?:[professionIds],race,look:{...като player},classId,vendor?:[{item,price}],greeting}
+QUEST  {id,name,text,done(текст при предаване),giver,turnIn,level,requires:[ids],
+        objectives:[{kind:'kill',mob,count}|{kind:'collect',item,count}|{kind:'craft',item,count}|{kind:'build',piece,count}|{kind:'visit',poi}|{kind:'talk',npc}],
+        rewards:{xp,gold,items:[{item,qty}]}}    // ~36 куеста: главна сага (Аспарух, договорът от 681, Седемте славянски племена, ромейският стратег, Змеят) + странични във всички области; първите учат на бране, крафт, строеж, кон
+TALENT {id,classId,branch:0|1|2,tier:0..3,name,desc,icon,maxRank,level,perRank:{ключове от deriveStats: hp,res,power,armor,crit,stamina,hpRegen,speed,damageDealt(+0.02),damageTaken(-0.02),healingDone,cooldown(-0.03),attackSpeed(+0.03)}}   // по 12 на клас: 3 клона × 4 реда; ред t иска 3*t точки в клона; CLASS.branches:[{name,desc,icon}×3]
+```
+
+VOICE  {id,npc?:npcId,mob?:mobId,race?,sex?,when:'greet'|'bye'|'vendor'|'quest'|'idle'|'aggro'|'death'|'boss_phase'|'levelup'|'low_hp'|'no_mana'|'cant',text}   // къси реплики на български (~140), по 3+ на важен NPC, 3 на бос, общи за расите/половете
+NPC += voice:{sex:'m'|'f',pitch:0.7-1.3,rate:0.8-1.15}
+
+## 3. Мрежов протокол (JSON, `{t:...}`)
+### Клиент → сървър
+```
+auth {mode:'login'|'register',user,pass}      createChar {name,race,classId,look}   deleteChar {charId}   enter {charId}   leave {}
+move {x,y,z,yaw,anim}                         // ~15/сек; anim: idle|walk|run|sprint|jump|swim|block|sit|ride
+target {id|null}   attack {on:bool}           // автоатака по целта
+cast {ability,tgt?}   cancelCast {}   dodge {dx,dz}   block {on}
+gather {node}                                 // един удар; клиентът го праща на ~0.7сек
+interact {id}                                 // NPC, гроб
+equip {inv:индекс}  unequip {slot}  use {inv}  moveItem {from,to,qty?}  dropItem {inv,qty}  (унищожава)
+craft {recipe,qty}   build {piece,x,y,z,rot}   demolish {id}   useStruct {id}   // врата, легло (точка на прераждане), сандък
+chest {id,op:'put'|'take',slot,qty}
+altar {poi}                                   // призовава боса срещу дара
+quest {op:'accept'|'complete'|'abandon',id}   vendor {npc,op:'buy'|'sell',item?|inv?,qty}
+travel {npc,to:cityId}   mount {on}   learnProf {npc,prof}   forgetProf {prof}   talent {id}   resetTalents {}   setBar {bar:[abilityId|'item:<id>'|null × 10]}   respawn {}
+chat {ch:'say'|'world'|'party'|'whisper',text,to?}   emote {id:'wave'|'dance'|'cheer'|'bow'|'sit'}
+party {op:'invite'|'accept'|'decline'|'leave'|'kick',name?}   pvp {on}   ping {c}
+```
+### Сървър → клиент
+```
+authOk {token,chars:[{id,name,race,classId,level,look}]}   error {msg, code?}   (човешки текст на български)
+chars {chars}                                  // след createChar/deleteChar/leave
+welcome {id, time, you:SELF, down:[nodeIds], structs:[STRUCT], online}
+self {…частичен SELF}                          // плитко сливане по ключ
+snap {time, add:[ENT], upd:[{id,…променени полета}], del:[ids]}     // не включва самия играч
+ev {list:[EVENT]}                              // събития, видими наоколо (вкл. самия играч)
+correct {x,y,z}                                // телепорт/връщане на самия играч (вкл. при blink/charge/knockback/respawn)
+chat {ch:'say'|'world'|'party'|'whisper'|'system'|'loot'|'combat',from?,text,id?}
+npc {id,npc:npcDefId,offers:[questIds],turnins:[questIds],vendor:bool,travel?:[{to,cost}],trains?:[profIds]}   discover {poi}(първо посещение: XP + надпис)      chestOpen {id,items:[24×null|{item,qty}]}
+party {members:[{id,name,classId,level,hp,maxHp,res,maxRes,x,z,online,leader}]|null}     partyInvite {from}
+loot {items:[{item,qty}],gold,xp}   toast {text,kind:'info'|'quest'|'level'|'boss'|'error'}   pong {c,time,online}
+```
+```
+SELF {id,charId,name,race,classId,mounted,visited:[cityIds],profs:{profId:{level,xp}},region,look,level,xp,xpNext,gold,hp,maxHp,res,maxRes,stamina,maxStamina,stats(от deriveStats),x,y,z,dead,combat:bool,rested:bool,
+      inventory:[40×null|{item,qty}],equipment:{slot:null|{item}},foods:[{item,until}],cooldowns:{abilityId|'item:<id>':until},gcdUntil,
+      quests:{active:[{id,progress:[n…],ready:bool}],done:[ids]},talents:{id:rank},talentPoints,bar:[10],auras:[{aura,until,stacks}],cast:null|{ability,start,end},bind:null|{x,y,z},pvp,target}
+ENT  {id,kind:'player'|'mob'|'npc'|'grave',name,x,y,z,yaw,anim(+'dead'),hp,maxHp,level,auras,cast,target,
+      player: race,classId,look,mounted,equip:{slot:itemId},res,maxRes,pvp,guildless | mob: mob:mobDefId,boss?,elite? | npc: npc:npcDefId, quest?:'!'|'?' (само за този играч) | grave: owner}
+look {hair:0-5,hairColor,skin:'#',beard:0-3,sex:'m'|'f'}
+STRUCT {id:'s12',piece,x,y,z,rot,hp,owner(charId),ownerName,open?:bool}
+EVENT kind(k): castStart{src,ability,dur(ms),tgt} castStop{src} cast{src,ability,tgt,x,y,z(точка на ефекта),travel(ms)}
+   swing{src,tgt,weapon} dmg{src,tgt,amount,school,ability|null,crit?,result:'hit'|'dodge'|'block'|'absorb'} heal{src,tgt,amount,crit?,ability}
+   aura{tgt,aura,on,until,stacks} death{id,by} respawn{id} dodge{id,dx,dz} telegraph{src,ability,x,y,z,radius,dur,color} level{id,level} emote{id,emote}
+   nodeHit{node,by,hp01} nodeDown{node} nodeUp{node}        // nodeDown/Up и struct* се пращат на всички
+   structAdd{s:STRUCT} structDel{id} structHp{id,hp} structOpen{id,open} boss{id,mob,poi}
+```
+Скоростите и кулдауните се проверяват на сървъра. Движението е от клиента, с проверка (макс. скорост с толеранс; иначе `correct`).
+
+## 4. Сървър
+`server/index.js`: http статика (`/` → client, `/shared`, `/vendor/three` → node_modules/three) + ws на `/ws`; PORT или 8080. `server/storage.js`: JSON файлове в `save/`, атомарен запис на 30 сек и при спиране; пароли със scrypt.
+```js
+// server/game/game.js
+createGame({storage, now:()=>ms}) → {connect(send:(obj)=>void) → {receive(msg), close()}, tick(), save(), world}
+// storage: {load() → data|null, save(data), hash(pass) → str, verify(pass,str) → bool}  (синхронни)
+```
+### Вътрешен интерфейс core ↔ combat/ai
+```js
+world = { now, dt, entities:Map<id,E>, players:Map<id,E>, structures:Map, newId(),
+  nearby(x,z,r,filter?) → E[], add(E), remove(id),
+  emit(ev, x, z), emitAll(ev), send(player,msg), toast(player,text,kind), dirty(player, ...selfKeys),   // dirty → ще прати тези ключове със self
+  place(player,x,y,z)  // мести + correct
+  gainXp(player,n), onMobKilled(mob, creditedPlayers:E[]) /*лут,злато,xp,куестове; core*/, onPlayerDied(player, killer) /*гроб; core*/,
+  recalc(player) /*deriveStats + аури.add → player.stats*/, damageStructure(id,n), structuresNear(x,z,r), sameParty(a,b) }
+E (общо) {id,kind,name,x,y,z,yaw,anim,hp,maxHp,level,auras:[{aura,until,stacks,src,nextTick,absorb?}],cast:null|{ability,start,end,tgt},target,dead,
+          combatUntil(ms)}
+E player += {classId,stats,res,maxRes,stamina,maxStamina,cooldowns,gcdUntil,attacking,nextSwing,blocking,dodgeUntil,pvp,session, …SELF полета}
+E mob    += {mob:defId,def,spawn:{x,z},threat:Map<id,n>,state,respawnAt}
+// server/game/combat.js
+createCombat(world) → {tick(), cast(player,abilityId,tgtId), cancelCast(e), setAttack(p,on), dodge(p,dx,dz), setBlock(p,on), canAttack(a,b),
+  dealDamage(src,tgt,amount,{school,ability,crit}), heal(src,tgt,amount,ability), addAura(src,tgt,auraId), removeAura(tgt,auraId), modsOf(e) → {damageDealt,…,speed,stunned,rooted,stealth}, useMobAbility(mob,abilityId,tgt)}
+   // combat притежава: hp/res/stamina възстановяване, cooldowns, gcd, аури, смърт (dead=true, death ev, после world.onX)
+   // stamina: sprint се таксува в combat.tick по player.anim==='sprint'
+// server/game/ai.js
+createAI(world, combat) → {tick(), spawnAll(), summon(mobId,x,z,byPlayer) → E, onDamaged(mob,src,amount)}
+   // ai притежава: популация и респаун, блуждаене, агро, преследване, leash, босове/фази, мобовете чупят структури, ако пречат; нощни мобове. Далечни мобове (без играч <150м) „спят"
+```
+core: на всеки tick() → `world.now`, combat.tick(), ai.tick(), после (на SNAP_HZ) snap/self. combat вика `world.ai?.onDamaged`. core задава `world.combat`, `world.ai`.
+
+## 5. Клиентско ядро (lead): `client/js/core/state.js`
+```js
+state = { phase:'login'|'chars'|'game', me:SELF|null, ents:Map<id,ENT>, structs:Map, nodesDown:Set, party, chars, online, ping, serverTime(), // текущ ms по сървъра
+          targetId, hover, buildPiece:null|pieceId, buildRot, isTouch, settings:{quality,volume,music,sensitivity}, pos:{x,y,z,yaw} (локалната предсказана позиция) }
+bus.on(event, fn) / bus.emit(event, data)     // всяко сървърно съобщение се излъчва като 'msg:<t>' СЛЕД прилагане в state; всеки EVENT като 'ev:<k>'
+   // други: 'phase', 'self'(ключове), 'target', 'buildMode', 'settings', 'nearInteract' {kind:'npc'|'node'|'struct'|'altar'|'grave',id,label}|null
+net.send(obj)
+```
+### `client/js/render/entities.js`
+```js
+createEntityRenderer({scene, camera, heightAt, quality}) → {
+  spawn(ENT), patch(id, полета), remove(id),
+  setTransform(id,x,y,z,yaw,anim,speed),      // ядрото интерполира и го вика всеки кадър (вкл. за самия играч)
+  event(EVENT),                               // анимации, снаряди, нови, телеграфи, цифри за щети (DOM/спрайт), смърт, ниво нагоре
+  setTarget(id|null), update(dt, timeMs), pick(raycaster) → id|null, position(id) → Vector3|null }
+createCharacterPreview(canvas) → {set({classId,look,equip}), dispose()}      // за екрана за създаване на герой
+```
+Герои и хуманоиди: KayKit скелет + `AnimationMixer` с плавно преливане (idle→walk→run→sprint по реалната скорост, без пързаляне на краката; скок = начало/въздух/приземяване; претъркулване; блок; удари по горната част на тялото, докато краката тичат). Дишане: видимо в покой (гърди/рамене), по-учестено след спринт и при ниска кръв. Наклон при завой, пара от устата в планината. Зверове: процедурна анимация със същото качество.
+### `client/js/render/structures.js`
+```js
+createStructureRenderer({scene}) → {add(STRUCT), remove(id), setOpen(id,b), setHp(id,hp), pick(raycaster) → id|null, update(dt,timeMs,focus),
+  ghost(pieceId|null), placeGhost(x,y,z,rot,valid) }
+```
+Имена над героите: `entities.js` (спрайтове; HP лента при ранени/цел, цвят по враждебност, `!`/`?` над NPC).
+
+## 6. Интерфейс: `client/js/ui/index.js`, `client/js/ui/icons.js`, `client/css/ui.css`
+```js
+createUI({root, state, bus, net, actions}) → {update(dt), isTyping() → bool, anyWindowOpen() → bool, toggle(windowId), closeAll() → bool(дали е затворено нещо)}
+actions = {login(mode,user,pass), createChar, deleteChar, enter(charId), leave(), cast(slot 0-9), useItem(inv), setTarget(id), interact(), startBuild(pieceId), cancelBuild(), setSetting(k,v)}  // от lead
+windowId: 'inventory'|'character'|'crafting'|'build'|'quests'|'talents'|'professions'|'spells'|'map'|'social'|'menu'|'help'
+iconHTML(iconId, {size,color}) → низ с inline SVG     // icons.js; непознато id → четлив резервен глиф
+```
+ICONS (списък, от който content избира, а ui рисува): sword axe greataxe mace dagger staff bow shield arrow helmet armor legs cape hammer pickaxe wood finewood stone flint copper iron silver obsidian ore ingot coal leather hide bone feather cloth thread resin berry mushroom herb meat cooked_meat stew bread potion_red potion_blue potion_green coin trophy_stag trophy_elder trophy_bog trophy_frost trophy_ash rune gem egg heart eye skull flame fireball frost snowflake lightning wind leaf root poison sun holy moon shadow star blink charge slash cleave spin shout taunt stun bleed rage speed trap multishot mark stealth heal shield_magic totem house wall roof floor door stairs fence campfire workbench forge cauldron chest bed torch table banner scroll book quest map bag person people gear help claw fang web horn horse saddle yurt fish salt rose honey pearl feather_eagle dragonglass amulet ring loom needle anvil mortar yoke_yi(ıYı) crown wings fire_ember thunder river mountain sea city altar_stone mask_kuker bell
+Клавиши (обработва ги ядрото и вика `toggle`): I инвентар, C герой, K крафт, B строеж, L куестове, N таланти, P умения, M карта, O социално, J професии, H кон, Esc меню, Enter чат, 1-0 лента, Tab цел, E взаимодействие, F автоатака, Shift спринт, Space скок, Ctrl/Q претъркулване, X/десен бутон в бой = блок. Тъч: ядрото прави джойстик/камера; UI показва бутони за скок, претъркулване, атака, взаимодействие, меню при `state.isTouch` (`actions.touch(name, down)`).
+
+## 7. Звук: `client/js/audio/index.js`
+```js
+createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name), setListener({x,y,z,yaw}), ambience({region,night,combat,boss,inTown,dayFraction}), setVolumes({master,music,voice}),
+  speak({who:'npc'|'mob'|'self', def?, race?, sex?, when, pos?}),    // избира реплика от VOICE; файл от assets/voice/manifest.json, иначе speechSynthesis с bg глас, иначе тишина. → {text} за балонче/субтитри
+  say(text,{sex,pitch,rate}) }
+```
+
+Прозорецът `map` рисува истинската карта на България (релеф от DEM, реки, граница, морето, селищата с името от епохата и днешното в скоби, „мъгла" над непосетените области, позиция, група). Отделна миникарта в HUD. Езда: `mount` иска предмет `saddle_horse` в инвентара, ниво 5, извън бой; скорост SPEED.mount; удар/умение/удар по играча сваля от коня. Бързо пътуване: само между посетени селища (`visited`), от NPC с role 'travel', срещу злато.

@@ -1,0 +1,52 @@
+// Общи константи за клиент и сървър. Собственик: lead.
+export const WORLD_SEED = 1337;
+export const WORLD_W = 4800, WORLD_D = 3104; // м; x: -2400..2400 (запад→изток), z: -1552..1552 (СЕВЕР = -z)
+export const HEIGHT_SCALE = 0.045;       // реални метри → игрови метри (Мусала ≈ 124)
+export const WATER_LEVEL = 0;            // Черно море
+export const DAY_MS = 20 * 60 * 1000;    // едно денонощие
+export const TICK_HZ = 20;               // симулация
+export const SNAP_HZ = 10;               // снимки към клиента
+export const VIEW_RADIUS = 110;          // interest radius за същества
+export const MAX_LEVEL = 20;
+export const INV_SIZE = 40;
+export const CHEST_SIZE = 24;
+export const PARTY_MAX = 5;
+export const FOOD_SLOTS = 3;
+export const GCD_MS = 1000;
+export const MELEE_RANGE = 3.2;
+export const INTERACT_RANGE = 4.5;
+export const BUILD_RANGE = 12;
+export const STATION_RANGE = 12;         // колко близо трябва да е станцията
+export const SPEED = { walk: 2.6, run: 6, sprint: 9, swim: 3, back: 3.5, mount: 12 }; // м/с
+export const STAMINA = { base: 100, regen: 14, sprint: 9, jump: 8, dodge: 22, gather: 4, block: 12 };
+export const DODGE = { ms: 550, iframesMs: 400, distance: 5 };
+export const JUMP_V = 7.5;
+export const GRAVITY = 20;
+export const PLAYER_RADIUS = 0.4;
+export const PLAYER_HEIGHT = 1.8;
+export const EQUIP_SLOTS = ['weapon', 'offhand', 'head', 'chest', 'legs', 'cape'];
+// Области (зони). Нивата са ориентир за мобове/ресурси.
+export const REGIONS = {
+  ludogorie: { name: 'Лудогорие', sub: 'Земята на Аспарух', level: [1, 5], color: '#6fae4a' },
+  coast:     { name: 'Черноморие', sub: 'Понтийският бряг', level: [4, 9], color: '#e0c878' },
+  danube:    { name: 'Дунавска равнина', sub: 'Долна Мизия', level: [6, 11], color: '#b6b04a' },
+  balkan:    { name: 'Стара планина', sub: 'Хемус', level: [9, 13], color: '#3f7a4a' },
+  thrace:    { name: 'Тракия', sub: 'Земя на ромеи и рози', level: [11, 15], color: '#d59a4e' },
+  strandzha: { name: 'Странджа', sub: 'Гората на огньовете', level: [13, 16], color: '#2f6b52' },
+  rhodope:   { name: 'Родопи', sub: 'Планината на Орфей', level: [15, 18], color: '#4a6f8a' },
+  rila:      { name: 'Рила и Пирин', sub: 'Царството на змея', level: [17, 20], color: '#cfe0ee' },
+  sea:       { name: 'Черно море', sub: 'Понт Евксински', level: [1, 20], color: '#2f6fa8' },
+};
+export const QUALITY = [
+  { name: 'Обикновен', color: '#b8b8b8' },
+  { name: 'Добър', color: '#4fd154' },
+  { name: 'Рядък', color: '#4a9bff' },
+  { name: 'Епичен', color: '#b45cff' },
+  { name: 'Легендарен', color: '#ff9a2e' },
+];
+/** 0..1; 0 = полунощ, 0.25 = изгрев, 0.5 = обяд, 0.75 = залез. */
+export const dayFraction = (timeMs) => ((timeMs / DAY_MS) % 1 + 1) % 1;
+export const isNight = (timeMs) => { const f = dayFraction(timeMs); return f < 0.23 || f > 0.77; };
+export const MOUNT_CAST_MS = 1500;
+export const PROF_MAX = 100;             // макс. ниво на професия/умение
+export const MAIN_PROFS = 2;             // колко занаята (kind:'craft') може да учи герой; събирателските и готварството са за всички

@@ -1,0 +1,48 @@
+// География: проекция, селища и места. Собственик: lead.
+// Реалната карта на България в мащаб 1:120; имената са от епохата (681 г.), modern = днешното име.
+import { GEO } from './geodata.js';
+export { GEO, BORDER, RIVERS } from './geodata.js';
+export const project = (lon, lat) => ({ x: (lon - GEO.lon0) * GEO.kx, z: -(lat - GEO.lat0) * GEO.kz });
+export const unproject = (x, z) => ({ lon: GEO.lon0 + x / GEO.kx, lat: GEO.lat0 - z / GEO.kz });
+const P = (id, name, modern, kind, lon, lat, radius, extra) => [id, { id, name, modern, kind, ...project(lon, lat), radius, ...extra }];
+export const POIS = Object.fromEntries([
+  // --- селища (безопасна зона = radius); style: bulgar (юрти, вал, дърво), slav (землянки, плетове), roman (камък, крепостни стени), port
+  P('pliska', 'Плиска', 'Плиска', 'city', 27.12, 43.39, 70, { style: 'bulgar', level: 1, start: true }),
+  P('odesos', 'Одесос', 'Варна', 'city', 27.87, 43.21, 55, { style: 'port', level: 5 }),
+  P('dorostol', 'Доростол', 'Силистра', 'city', 27.22, 44.07, 45, { style: 'roman', level: 4 }),
+  P('prista', 'Сексагинта Приста', 'Русе', 'city', 25.98, 43.81, 45, { style: 'roman', level: 7 }),
+  P('storgozia', 'Сторгозия', 'Плевен', 'city', 24.61, 43.40, 45, { style: 'slav', level: 9 }),
+  P('bononia', 'Бонония', 'Видин', 'city', 22.86, 43.95, 45, { style: 'roman', level: 11 }),
+  P('zikideva', 'Зикидева', 'Велико Търново', 'city', 25.65, 43.08, 50, { style: 'roman', level: 10 }),
+  P('mesemvria', 'Месемврия', 'Несебър', 'city', 27.70, 42.68, 45, { style: 'port', level: 8 }),
+  P('deultum', 'Деултум', 'Бургас', 'city', 27.36, 42.46, 50, { style: 'port', level: 13 }),
+  P('beroe', 'Берое', 'Стара Загора', 'city', 25.63, 42.43, 45, { style: 'roman', level: 12 }),
+  P('philipopol', 'Филипопол', 'Пловдив', 'city', 24.75, 42.15, 55, { style: 'roman', level: 13 }),
+  P('serdika', 'Сердика', 'София', 'city', 23.32, 42.70, 60, { style: 'roman', level: 17 }),
+  P('pautalia', 'Пауталия', 'Кюстендил', 'city', 22.72, 42.28, 45, { style: 'slav', level: 18 }),
+  // --- олтари на босовете
+  P('altar_madara', 'Капището при Мадара', 'Мадара', 'altar', 27.17, 43.27, 18, { boss: 'boss_karakondzhul', level: 5 }),
+  P('altar_kaliakra', 'Нос Тиризис', 'Калиакра', 'altar', 28.40, 43.40, 18, { boss: 'boss_lamya', level: 9 }),
+  P('altar_botev', 'Гръмоносният връх', 'връх Ботев', 'altar', 24.92, 42.72, 18, { boss: 'boss_hala', level: 12 }),
+  P('altar_trajan', 'Траяновите врата', 'Траянови врата', 'altar', 23.95, 42.36, 18, { boss: 'boss_strateg', level: 14 }),
+  P('altar_dyavolsko', 'Дяволското гърло', 'Дяволското гърло', 'altar', 24.38, 41.64, 18, { boss: 'boss_vampir', level: 17 }),
+  P('altar_musala', 'Гнездото на змея', 'връх Мусала', 'altar', 23.585, 42.18, 20, { boss: 'boss_zmey', level: 20 }),
+  // --- елитни зони, лагери, забележителности
+  P('barrow_sveshtari', 'Гетската гробница', 'Свещари', 'barrow', 26.77, 43.75, 30, { level: 8 }),
+  P('barrow_kazanlak', 'Долината на тракийските царе', 'Казанлък', 'barrow', 25.40, 42.60, 30, { level: 13 }),
+  P('camp_avar', 'Аварски стан', 'край Оряхово', 'camp', 23.90, 43.62, 28, { level: 10 }),
+  P('camp_romei_south', 'Ромейски лагер', 'край Ямбол', 'camp', 26.50, 42.48, 30, { level: 13 }),
+  P('camp_razboinici', 'Разбойническо леговище', 'край Шумен', 'camp', 26.82, 43.17, 24, { level: 4 }),
+  P('camp_pirati', 'Пиратски залив', 'край Каварна', 'camp', 28.18, 43.45, 24, { level: 7 }),
+  P('camp_nestinari', 'Огнището на нестинарите', 'Българи', 'camp', 27.65, 42.09, 24, { level: 15 }),
+  P('perperikon', 'Перперикон', 'Перперикон', 'ruin', 25.46, 41.72, 30, { level: 16 }),
+  P('belogradchik', 'Каменните великани', 'Белоградчишки скали', 'landmark', 22.75, 43.62, 35, { level: 11 }),
+  P('pobiti_kamani', 'Побитите камъни', 'Побити камъни', 'landmark', 27.68, 43.24, 25, { level: 5 }),
+  P('srebarna', 'Сребърното езеро', 'Сребърна', 'landmark', 27.02, 44.08, 30, { level: 5 }),
+  P('beglik_tash', 'Беглик Таш', 'Беглик Таш', 'landmark', 27.70, 42.29, 22, { level: 14 }),
+  P('rila_lakes', 'Самодивските езера', 'Седемте рилски езера', 'landmark', 23.33, 42.21, 32, { level: 19 }),
+  P('vihren', 'Елтепе', 'връх Вихрен', 'landmark', 23.40, 41.77, 22, { level: 19 }),
+  P('vitosha', 'Скомброс', 'Витоша', 'landmark', 23.28, 42.56, 25, { level: 18 }),
+]);
+export const CITIES = Object.values(POIS).filter((p) => p.kind === 'city');
+export const START_CITY = 'pliska';
