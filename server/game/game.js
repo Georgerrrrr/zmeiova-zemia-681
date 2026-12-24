@@ -1,0 +1,437 @@
+// Ядро на играта: свят, сесии, движение, снимки. Без node и DOM: върви и в браузъра (соло).
+import { TICK_HZ, SNAP_HZ, VIEW_RADIUS, MAX_LEVEL, SPEED, STAMINA, DODGE, INTERACT_RANGE, POIS_, CITIES_ } from './refs.js';
+import { heightAt, waterAt, inBounds, inSafeZone, isWalkable, regionAt } from '../../shared/world.js';
+import { deriveStats, xpForLevel, mobXp } from '../../shared/formulas.js';
+import { ITEMS } from '../../shared/data/items.js';
+import { NPCS } from '../../shared/data/npcs.js';
+import { CLASSES } from '../../shared/data/classes.js';
+import { AURAS } from '../../shared/data/auras.js';
+import { ABILITIES } from '../../shared/data/abilities.js';
+import { PIECES } from '../../shared/data/pieces.js';
+import { Grid, bucket, isNum, r2, randInt, within, dist2, wrapAngle } from './util.js';
+import { createCombat } from './combat.js';
+import { createAI } from './ai.js';
+import { installAccounts, abilitiesOf, knowsAbility } from './accounts.js';
+import { installQuests } from './quests.js';
+import { installItems, SADDLE } from './items.js';
+import { installBuild } from './build.js';
+import { installSocial } from './social.js';
+import { sanitizeInv } from './inventory.js';
+
+const ANIMS = new Set(['idle', 'walk', 'run', 'sprint', 'jump', 'swim', 'block', 'sit', 'ride']);
+const NEVER_DROPPED = new Set([SADDLE]);
+const DROPPED_TYPES = new Set(['material', 'food', 'trophy']);
+const FAR = 60 * 60;                   // отвъд 60 м стига половината честота
+const SYNC_RADIUS = 3, SYNC_MS = 1000; // след телепорт чакаме клиента да потвърди мястото
+
+export function createGame({ storage, now }) {
+  const data = storage.load() || {};
+  const grids = { ents: new Grid(32), structs: new Grid(16) };
+  const handlers = new Map(), sessions = new Set();
+  let events = [], tickNo = 0, seq = 0, lastWarn = 0;
+
+  const world = {
+    now: now(), dt: 1 / TICK_HZ, entities: new Map(), players: new Map(), structures: new Map(), combat: null, ai: null,
+    nextId: 1, newId: () => 'e' + world.nextId++,
+    nearby: (x, z, r, filter) => grids.ents.query(x, z, r, filter, 3),
+    add(e) { world.entities.set(e.id, e); if (e.kind === 'player') world.players.set(e.id, e); grids.ents.put(e); return e; },
+    remove(id) { const e = world.entities.get(id); if (!e) return; world.entities.delete(id); world.players.delete(id); grids.ents.del(e); },
+    moved: (e) => grids.ents.put(e),
+    emit(ev, x, z) { events.push({ ev, x, z, all: false }); },
+    emitAll(ev) { events.push({ ev, x: 0, z: 0, all: true }); },
+    send(p, msg) { p.session?.send(msg); },
+    toast(p, text, kind = 'info') { world.send(p, { t: 'toast', text, kind }); },
+    dirty(p, ...keys) { if (p?.dirtyKeys) for (const k of keys) p.dirtyKeys.add(k); },
+    place(p, x, y, z) {
+      p.x = x; p.y = y; p.z = z; grids.ents.put(p);
+      p.sync = { x, y, z, at: world.now }; p.budget = SYNC_RADIUS; p.airAt = 0;
+      world.send(p, { t: 'correct', x: r2(x), y: r2(y), z: r2(z) });
+    },
+    recalc, gainXp, onMobKilled, onPlayerDied,
+  };
+
+  const G = {
+    world, storage, grids, npcByDef: new Map(), byChar: new Map(), ownCount: new Map(),
+    accounts: new Map(), chars: new Map(), names: new Map(), meta: { nextChar: data.nextChar || 1, nextStruct: data.nextStruct || 1 },
+    on: (t, opts, fn) => handlers.set(t, { ...opts, fn }),
+  };
+  for (const a of data.accounts || []) G.accounts.set(a.key, a);
+  for (const c of data.chars || []) { G.chars.set(c.id, c); G.names.set(c.name.toLowerCase(), c.id); }
+
+  // ---------- характеристики, опит, смърт ----------
+  function recalc(p) {
+    const s = deriveStats(p), old = p.maxHp;
+    for (const a of p.auras) {
+      const add = Object.hasOwn(AURAS, a.aura) && AURAS[a.aura].add;
+      if (add) for (const k in add) if (typeof s[k] === 'number') s[k] += add[k] * (a.stacks || 1);
+    }
+    p.stats = s; p.maxHp = Math.max(1, s.maxHp); p.maxRes = s.maxRes; p.maxStamina = s.maxStamina;
+    if (old && p.hp > p.maxHp) p.hp = p.maxHp;
+    if (p.res > p.maxRes) p.res = p.maxRes;
+    if (p.stamina > p.maxStamina) p.stamina = p.maxStamina;
+    world.dirty(p, 'stats', 'hp', 'maxHp', 'res', 'maxRes', 'stamina', 'maxStamina');
+  }
+  function gainXp(p, n) {
+    n = Math.round(n);
+    if (!(n > 0) || p.level >= MAX_LEVEL) return;
+    p.xp += n; let up = false;
+    while (p.level < MAX_LEVEL && p.xp >= xpForLevel(p.level)) { p.xp -= xpForLevel(p.level); p.level++; up = true; }
+    if (p.level >= MAX_LEVEL) p.xp = 0;
+    world.dirty(p, 'xp');
+    if (!up) return;
+    recalc(p);
+    if (!p.dead) { p.hp = p.maxHp; p.stamina = p.maxStamina; if (!isRage(p)) p.res = p.maxRes; }
+    for (const id of abilitiesOf(p)) if (!p.knew.has(id) && knowsAbility(p, id)) { // новите умения сами кацат на лентата
+      p.knew.add(id); const free = p.bar.indexOf(null);
+      if (!p.bar.includes(id) && free >= 0) p.bar[free] = id;
+      world.toast(p, `Ново умение: ${ABILITIES[id].name}`, 'level');
+    }
+    p.questVer++;
+    world.dirty(p, 'level', 'xpNext', 'talentPoints', 'bar');
+    world.emit({ k: 'level', id: p.id, level: p.level }, p.x, p.z);
+    world.toast(p, `Достигна ниво ${p.level}!`, 'level');
+  }
+  const isRage = (p) => CLASSES[p.classId].resource === 'rage';
+
+  function onMobKilled(mob, credited) {
+    const def = mob.def, list = (credited || []).filter((p) => p && world.players.has(p.id));
+    if (!def || !list.length) return;
+    const n = list.length, share = def.boss || n === 1 ? 1 : (1 + 0.25 * (n - 1)) / n;
+    for (const p of list) {
+      const xp = p.level >= MAX_LEVEL ? 0 : Math.round(mobXp(def.xp || 0, mob.level, p.level) * share);
+      const gold = Math.round(randInt(def.gold?.[0] || 0, def.gold?.[1] || 0) * (def.boss ? 1 : 1 / n));
+      const items = G.rollLoot(def.loot); // всеки хвърля за себе си: никой не краде плячка
+      p.gold += gold; if (gold) world.dirty(p, 'gold');
+      if (items.length) G.give(p, items, mob);
+      if (items.length || gold || xp) world.send(p, { t: 'loot', items, gold, xp });
+      G.questEvent(p, 'kill', mob.mob);
+      gainXp(p, xp);
+    }
+    if (def.boss) for (const p of world.players.values()) world.toast(p, `${def.name} е повален от ${list.map((q) => q.name).join(', ')}!`, 'boss');
+  }
+  function onPlayerDied(p, killer) {
+    p.diedAt = world.now; p.sync = null; G.dismount(p);
+    world.dirty(p, 'dead', 'hp');
+    if (killer?.kind === 'player' && killer !== p) return; // при двубой нищо не се губи
+    const items = [];
+    p.inventory.forEach((s, i) => { if (s && DROPPED_TYPES.has(ITEMS[s.item].type) && !NEVER_DROPPED.has(s.item)) { items.push(s); p.inventory[i] = null; } });
+    if (!items.length) return;
+    G.playerGrave(p, items); G.invChanged(p);
+    world.toast(p, 'Гробът ти пази нещата, които носеше. Върни се за тях.', 'info');
+  }
+
+  // ---------- места ----------
+  /** Свободно място близо до точка (не в стена, не във вода). */
+  G.findSpot = (x, z) => {
+    for (let r = 4; r < 60; r += 3) for (let i = 0, a = Math.random() * 7; i < 8; i++, a += Math.PI / 4) {
+      const px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+      if (isWalkable(px, pz)) return { x: px, y: heightAt(px, pz), z: pz };
+    }
+    return { x, y: heightAt(x, z), z };
+  };
+  const pois = Object.values(POIS_);
+  G.poiAt = (p) => { let best = null; for (const o of pois) if (within(p, o, o.radius) && (!best || o.radius < best.radius)) best = o; return best; };
+  const respawnPoint = (p) => {
+    if (p.bind && G.bedAt(p.bind)) return p.bind;
+    if (p.bind) { p.bind = null; world.dirty(p, 'bind'); world.toast(p, 'Леглото ти вече го няма.', 'info'); }
+    let best = CITIES_[0], bd = Infinity;
+    for (const c of CITIES_) if (p.visited.includes(c.id) && dist2(p, c) < bd) { bd = dist2(p, c); best = c; }
+    return G.findSpot(best.x, best.z);
+  };
+
+  // ---------- SELF ----------
+  const netAuras = (e) => e.auras.map((a) => ({ aura: a.aura, until: a.until, stacks: a.stacks || 1 }));
+  const netCast = (c) => (c ? { ability: c.ability, start: c.start, end: c.end } : null);
+  const SELF = {
+    id: (p) => p.id, charId: (p) => p.charId, name: (p) => p.name, race: (p) => p.race, classId: (p) => p.classId, look: (p) => p.look,
+    mounted: (p) => p.mounted, visited: (p) => p.visited, discovered: (p) => [...p.discovered], profs: (p) => p.profs, region: (p) => p.region,
+    level: (p) => p.level, xp: (p) => p.xp, xpNext: (p) => xpForLevel(p.level), gold: (p) => p.gold,
+    hp: (p) => Math.ceil(p.hp), maxHp: (p) => p.maxHp, res: (p) => Math.round(p.res), maxRes: (p) => p.maxRes, stamina: (p) => Math.round(p.stamina), maxStamina: (p) => p.maxStamina,
+    stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
+    inventory: (p) => p.inventory, equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, gcdUntil: (p) => p.gcdUntil,
+    quests: (p) => p.quests, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
+    auras: netAuras, cast: (p) => netCast(p.cast), bind: (p) => p.bind, pvp: (p) => p.pvp, target: (p) => p.target,
+  };
+  const SELF_KEYS = Object.keys(SELF);
+  const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
+
+  // ---------- влизане и излизане ----------
+  G.enterWorld = (s, d) => {
+    const { savedHp, savedRes, wasDead, ...rest } = d;
+    const p = {
+      id: world.newId(), kind: 'player', ...rest, session: s, dirtyKeys: new Set(), known: new Map(), questVer: 1, evFrom: 0,
+      anim: 'idle', auras: [], cast: null, target: null, dead: false, combatUntil: 0, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0,
+      mounted: false, mountAt: 0, rested: false, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, airAt: 0, airY: 0, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
+    };
+    p.knew = new Set(abilitiesOf(p).filter((a) => knowsAbility(p, a)));
+    p.bar = p.bar.map((b) => (typeof b === 'string' && (b.startsWith('item:') ? G.itemOk(b.slice(5)) : knowsAbility(p, b)) ? b : null));
+    recalc(p);
+    p.hp = Math.max(1, Math.min(p.maxHp, savedHp ?? p.maxHp)); p.res = isRage(p) ? 0 : Math.min(p.maxRes, savedRes ?? p.maxRes); p.stamina = p.maxStamina;
+    if (wasDead || !isNum(p.x) || !isNum(p.z) || !inBounds(p.x, p.z)) {
+      if (!isNum(p.x) || !isNum(p.z)) { p.x = CITIES_[0].x; p.z = CITIES_[0].z; }
+      Object.assign(p, pickXYZ(respawnPoint(p))); if (wasDead) p.hp = Math.ceil(p.maxHp / 2);
+    }
+    p.y = Math.max(isNum(p.y) ? p.y : -1e4, heightAt(p.x, p.z));
+    p.region = regionAt(p.x, p.z);
+    p.rested = isRested(p); if (p.rested) recalc(p);
+    s.player = p; world.add(p); G.byChar.set(p.charId, p); G.partyEnter(p); G.refreshQuests(p, true);
+    p.evFrom = events.length; p.dirtyKeys.clear();
+    s.send({ t: 'welcome', id: p.id, time: world.now, you: selfOf(p), down: [...G.down.keys()], structs: [...world.structures.values()].map(G.netStruct), online: world.players.size });
+    for (const q of world.players.values()) if (q !== p) world.send(q, { t: 'chat', ch: 'system', text: `${p.name} влезе в играта.` });
+  };
+  const pickXYZ = ({ x, y, z }) => ({ x, y, z });
+  G.leaveWorld = (s) => {
+    const p = s.player; if (!p) return;
+    world.combat.setAttack(p, false); if (p.cast) world.combat.cancelCast(p);
+    G.chars.set(p.charId, G.toSave(p));
+    world.remove(p.id); G.byChar.delete(p.charId); G.partyLeaveWorld(p);
+    s.player = null;
+    for (const q of world.players.values()) world.send(q, { t: 'chat', ch: 'system', text: `${p.name} напусна играта.` });
+  };
+
+  // ---------- движение ----------
+  G.on('move', { state: 'game' }, (s, m) => {
+    const p = s.player, t = world.now;
+    if (!isNum(m.x) || !isNum(m.y) || !isNum(m.z) || !isNum(m.yaw)) return;
+    if (p.sync) { // стари съобщения отпреди телепорта не важат
+      if (Math.hypot(m.x - p.sync.x, m.z - p.sync.z) > SYNC_RADIUS) { if (t - p.sync.at > SYNC_MS) world.place(p, p.sync.x, p.sync.y, p.sync.z); return; }
+      p.sync = null; p.lastMove = t;
+    }
+    let anim = ANIMS.has(m.anim) ? m.anim : 'idle';
+    if (p.mounted) anim = 'ride'; else if (anim === 'ride') anim = 'run';
+    if (anim === 'sprint' && p.stamina < 1) anim = 'run';
+    const mods = world.combat.modsOf(p), stuck = mods.stunned || mods.rooted;
+    const max = stuck ? 0 : (p.mounted ? SPEED.mount : anim === 'sprint' || p.anim === 'sprint' || anim === 'jump' ? SPEED.sprint : SPEED.run) * (p.stats.speed || 1) * (mods.speed ?? 1) * 1.2;
+    p.budget = Math.min(Math.max(max, 2), p.budget + max * Math.min(1, (t - p.lastMove) / 1000)); p.lastMove = t;
+    const d = Math.hypot(m.x - p.x, m.z - p.z);
+    if (d > p.budget + 0.3 || !inBounds(m.x, m.z)) return world.place(p, p.x, p.y, p.z);
+    p.budget = Math.max(0, p.budget - d);
+    const ground = heightAt(m.x, m.z), water = waterAt(m.x, m.z), floor = Math.max(ground, water - 1.6);
+    let y = m.y;
+    if (y < ground - 1.5) y = ground;
+    if (y > floor + 2.6 && !world.structuresNear(m.x, m.z, 4).some((o) => o.y + PIECES[o.piece].size[1] > y - 3)) {
+      if (!p.airAt) { p.airAt = t; p.airY = y; }
+      else if (t - p.airAt > 1500 && y > p.airY - 2) return world.place(p, m.x, floor, m.z); // виси във въздуха
+    } else p.airAt = 0;
+    if (anim === 'jump' && p.anim !== 'jump') { if (p.stamina < STAMINA.jump * 0.5) anim = 'run'; else { p.stamina = Math.max(0, p.stamina - STAMINA.jump); world.dirty(p, 'stamina'); } }
+    p.x = m.x; p.y = y; p.z = m.z; p.yaw = wrapAngle(m.yaw); p.anim = anim; grids.ents.put(p);
+  });
+
+  // ---------- бой: само предаване към combat ----------
+  G.on('target', { state: 'game', dead: true }, (s, m) => {
+    const p = s.player, e = typeof m.id === 'string' ? world.entities.get(m.id) : null;
+    p.target = e && within(p, e, VIEW_RADIUS + 20) ? e.id : null;
+    if (!p.target) world.combat.setAttack(p, false);
+    world.dirty(p, 'target');
+  });
+  G.on('attack', { state: 'game' }, (s, m) => { if (m.on === true) G.dismount(s.player); world.combat.setAttack(s.player, m.on === true); });
+  G.on('cast', { state: 'game' }, (s, m) => {
+    if (!knowsAbility(s.player, m.ability)) return s.error('Още не владееш това умение.');
+    G.dismount(s.player);
+    world.combat.cast(s.player, m.ability, typeof m.tgt === 'string' ? m.tgt : undefined);
+  });
+  G.on('cancelCast', { state: 'game' }, (s) => { if (s.player.mountAt) s.player.mountAt = 0; world.combat.cancelCast(s.player); });
+  G.on('dodge', { state: 'game' }, (s, m) => {
+    const p = s.player, before = p.dodgeUntil;
+    world.combat.dodge(p, isNum(m.dx) ? m.dx : 0, isNum(m.dz) ? m.dz : 0);
+    if (p.dodgeUntil !== before) p.budget += DODGE.distance + 1;
+  });
+  G.on('block', { state: 'game' }, (s, m) => { if (m.on === true) G.dismount(s.player); world.combat.setBlock(s.player, m.on === true); });
+  G.on('respawn', { state: 'game', dead: true }, (s) => {
+    const p = s.player;
+    if (!p.dead || world.now - (p.diedAt || 0) < 2000) return;
+    p.dead = false; p.auras = []; p.cast = null; p.target = null; p.attacking = false; p.combatUntil = 0; p.anim = 'idle';
+    recalc(p); p.hp = Math.ceil(p.maxHp / 2); p.res = isRage(p) ? 0 : Math.ceil(p.maxRes / 2); p.stamina = p.maxStamina;
+    const at = respawnPoint(p); world.place(p, at.x, at.y, at.z);
+    world.emit({ k: 'respawn', id: p.id }, p.x, p.z); world.dirty(p, 'dead', 'auras', 'cast', 'target', 'combat');
+  });
+
+  // ---------- NPC ----------
+  G.sendNpc = (p, e) => {
+    if (!e) return;
+    const d = e.def, msg = { t: 'npc', id: e.id, npc: d.id, offers: G.offersOf(p, d.id), turnins: G.turninsOf(p, d.id), vendor: !!d.vendor?.length };
+    if (d.role === 'travel') msg.travel = G.travelList(p, e);
+    if (d.trains?.length) msg.trains = d.trains;
+    world.send(p, msg);
+  };
+  G.on('interact', { state: 'game' }, (s, m) => {
+    const p = s.player, e = typeof m.id === 'string' ? world.entities.get(m.id) : null;
+    if (!e) { if (typeof m.id === 'string' && world.structures.has(m.id)) G.useStructById(s, m.id); return; }
+    if (!within(p, e, INTERACT_RANGE + 0.5)) return s.error('Твърде далеч си.');
+    if (e.kind === 'grave') return G.openGrave(s, e);
+    if (e.kind !== 'npc') return;
+    G.questEvent(p, 'talk', e.npc); G.sendNpc(p, e);
+  });
+  G.on('ping', { state: 'any', dead: true }, (s, m) => s.send({ t: 'pong', c: isNum(m.c) || Number.isFinite(m.c) ? m.c : null, time: world.now, online: world.players.size }));
+
+  installAccounts(G); installQuests(G); installItems(G); installBuild(G); installSocial(G);
+
+  for (const d of Object.values(NPCS)) {
+    const c = Object.hasOwn(POIS_, d.city) ? POIS_[d.city] : null;
+    if (!c) { console.warn('NPC без място:', d.id); continue; }
+    const x = c.x + d.x, z = c.z + d.z;
+    const e = world.add({ id: world.newId(), kind: 'npc', npc: d.id, def: d, name: d.name, x, y: heightAt(x, z), z, yaw: d.yaw || 0, anim: 'idle', hp: 100, maxHp: 100, level: d.level || 20, auras: [], cast: null, target: null, dead: false, combatUntil: 0 });
+    G.npcByDef.set(d.id, e);
+  }
+  for (const st of data.structs || []) G.loadStruct(st);
+  for (const g of data.graves || []) { const items = sanitizeInv(g.items, 400).filter(Boolean); if (items.length && isNum(g.x) && isNum(g.z)) G.spawnGrave({ ...g, items }); }
+  for (const [id, at] of data.down || []) if (Number.isInteger(id) && at > world.now) G.down.set(id, at);
+
+  world.combat = createCombat(world);
+  world.ai = createAI(world, world.combat);
+  world.ai.spawnAll();
+
+  // ---------- бавни проверки (2 пъти в секунда) ----------
+  const isRested = (p) => inSafeZone(p.x, p.z) || world.structuresNear(p.x, p.z, 8).some((o) => PIECES[o.piece].fn === 'cooking');
+  function slowTick(p) {
+    if (p.dead) return;
+    const foods = p.foods.length; let changed = false;
+    if (foods) { p.foods = p.foods.filter((f) => f.until > world.now); if (p.foods.length !== foods) { changed = true; world.dirty(p, 'foods'); } }
+    const rested = isRested(p);
+    if (rested !== p.rested) { p.rested = rested; changed = true; world.dirty(p, 'rested'); }
+    if (changed) recalc(p);
+    const region = regionAt(p.x, p.z);
+    if (region !== p.region) { p.region = region; world.dirty(p, 'region'); }
+    const poi = G.poiAt(p);
+    if (!poi || poi.id === p.poi) { p.poi = poi?.id; return; }
+    p.poi = poi.id;
+    if (!p.discovered.has(poi.id)) {
+      p.discovered.add(poi.id); world.dirty(p, 'discovered');
+      if (poi.kind === 'city' && !p.visited.includes(poi.id)) { p.visited.push(poi.id); world.dirty(p, 'visited'); }
+      world.send(p, { t: 'discover', poi: poi.id }); gainXp(p, 30 + 15 * (poi.level || 1));
+    }
+    G.questEvent(p, 'visit', poi.id);
+  }
+
+  // ---------- снимки ----------
+  const auraKey = (e) => { let k = ''; for (const a of e.auras) k += a.aura + a.until + '/' + a.stacks + ';'; return k; };
+  const equipOf = (p) => { const o = {}; for (const k in p.equipment) if (p.equipment[k]) o[k] = p.equipment[k].item; return o; };
+  const equipKey = (p) => { let k = ''; for (const s in p.equipment) k += (p.equipment[s]?.item || '') + ','; return k; };
+  function set(e, k, key, val) { // key: по какво се познава промяна
+    if (e._key[k] === key) return;
+    e._key[k] = key; e._net[k] = val === undefined ? key : val(e); e._ch[k] = seq; (e._delta ||= { id: e.id })[k] = e._net[k];
+  }
+  /** Обновява мрежовото състояние на същество най-много веднъж на снимка. */
+  function refresh(e) {
+    if (e._seq === seq) return;
+    if (!e._net) { e._key = {}; e._net = {}; e._ch = {}; }
+    e._seq = seq; e._delta = null;
+    set(e, 'x', r2(e.x)); set(e, 'y', r2(e.y)); set(e, 'z', r2(e.z)); set(e, 'yaw', r2(e.yaw || 0));
+    set(e, 'anim', e.dead ? 'dead' : e.blocking ? 'block' : e.anim || 'idle');
+    set(e, 'hp', Math.ceil(e.hp)); set(e, 'maxHp', e.maxHp); set(e, 'level', e.level); set(e, 'target', e.target ?? null);
+    set(e, 'auras', auraKey(e), netAuras); set(e, 'cast', e.cast ? e.cast.ability + e.cast.start : null, (x) => netCast(x.cast));
+    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'pvp', e.pvp); set(e, 'res', Math.round(e.res)); set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
+  }
+  function fullEnt(e, mark) {
+    const o = { id: e.id, kind: e.kind, name: e.name, ...e._net };
+    if (e.kind === 'player') { o.race = e.race; o.classId = e.classId; o.look = e.look; }
+    else if (e.kind === 'mob') { o.mob = e.mob; if (e.def?.boss) o.boss = true; if (e.def?.elite) o.elite = true; if (e.owner != null) o.owner = e.owner; }
+    else if (e.kind === 'npc') { o.npc = e.npc; if (mark) o.quest = mark; }
+    else if (e.kind === 'grave') o.owner = e.owner;
+    return o;
+  }
+  function snapshot(p) {
+    const add = [], upd = [], del = [], known = p.known, near = grids.ents.query(p.x, p.z, VIEW_RADIUS + 12, null, 3), near2 = VIEW_RADIUS * VIEW_RADIUS;
+    for (const e of near) {
+      if (e === p) continue;
+      let k = known.get(e.id); const d = dist2(p, e);
+      if (!k) {
+        if (d > near2) continue; // влиза на 110 м, излиза на 122: без трептене по ръба
+        refresh(e); known.set(e.id, k = { e, seq, seen: seq, qv: p.questVer, mark: e.kind === 'npc' ? G.questMark(p, e.npc) : null });
+        add.push(fullEnt(e, k.mark)); continue;
+      }
+      k.seen = seq;
+      let u = null;
+      if (d < FAR || (seq & 1)) {
+        refresh(e);
+        if (k.seq === seq - 1) u = e._delta;
+        else for (const f in e._ch) if (e._ch[f] > k.seq) (u ||= { id: e.id })[f] = e._net[f];
+        k.seq = seq;
+      }
+      if (e.kind === 'npc' && k.qv !== p.questVer) { k.qv = p.questVer; const mk = G.questMark(p, e.npc); if (mk !== k.mark) { k.mark = mk; u = { ...(u || { id: e.id }), quest: mk }; } }
+      if (u) upd.push(u);
+    }
+    for (const [id, k] of known) if (k.seen !== seq) { known.delete(id); del.push(id); }
+    if (add.length || upd.length || del.length) p.session.send({ t: 'snap', time: world.now, add, upd, del });
+  }
+  function flushEvents() {
+    const list = events; events = [];
+    if (!list.length) return;
+    const rr = VIEW_RADIUS * VIEW_RADIUS;
+    for (const p of world.players.values()) {
+      const out = [];
+      for (let i = p.evFrom; i < list.length; i++) { const e = list[i]; if (e.all || (e.x - p.x) ** 2 + (e.z - p.z) ** 2 < rr) out.push(e.ev); }
+      p.evFrom = 0;
+      if (out.length) p.session.send({ t: 'ev', list: out });
+    }
+  }
+  function flushSelf(p) {
+    if (!p.dirtyKeys.size) return;
+    const o = selfOf(p, p.dirtyKeys); p.dirtyKeys.clear(); o.t = 'self'; p.session.send(o);
+  }
+
+  const warn = (where, e) => { if (Date.now() - lastWarn > 1000) { lastWarn = Date.now(); console.error(`Грешка в ${where}:`, e); } };
+  const safe = (where, fn) => { try { fn(); } catch (e) { warn(where, e); } }; // една грешка не спира сървъра
+
+  function tick() {
+    const t = Math.max(world.now, now());
+    world.dt = Math.min(0.25, Math.max(0.001, (t - (world.lastTick ?? t - 1000 / TICK_HZ)) / 1000)); world.lastTick = world.now = t; tickNo++;
+    for (const e of world.entities.values()) grids.ents.put(e);
+    safe('боя', world.combat.tick); safe('мобовете', world.ai.tick);
+    for (const p of [...world.players.values()]) safe('героя', () => G.mountTick(p));
+    if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => slowTick(p));
+    if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); }
+    if (tickNo % (TICK_HZ * 10) === 0) safe('гробовете', G.graveTick);
+    if (tickNo % Math.round(TICK_HZ / SNAP_HZ) === 0) { seq++; for (const p of [...world.players.values()]) safe('снимката', () => snapshot(p)); }
+    safe('събитията', flushEvents);
+    for (const p of [...world.players.values()]) safe('героя', () => flushSelf(p));
+  }
+
+  // ---------- връзки ----------
+  /** meta: {ip, close()}: незадължително, от транспорта. */
+  function connect(send, meta = {}) {
+    const flood = bucket(60, 150); let strikes = 0, errAt = 0, errMsg = '';
+    const s = {
+      ip: meta.ip || 'local', account: null, player: null, closed: false,
+      send(o) { if (!s.closed) try { send(o); } catch (e) { warn('пращането', e); } },
+      error(msg, code) { // еднакви грешки не заливат клиента
+        if (msg === errMsg && world.now - errAt < 400) return; errMsg = msg; errAt = world.now;
+        s.send(code ? { t: 'error', msg, code } : { t: 'error', msg });
+      },
+      drop() { conn.close(); try { meta.close?.(); } catch { /* вече е затворен */ } },
+    };
+    sessions.add(s);
+    const conn = {
+      receive(m) {
+        if (s.closed) return;
+        world.now = Math.max(world.now, now());
+        if (!flood(world.now)) { if (++strikes > 1000) s.drop(); return; }
+        if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
+        const h = handlers.get(m.t);
+        if (!h) return;
+        if (h.state === 'account' && (!s.account || s.player)) return s.error(s.account ? 'Първо излез от играта.' : 'Първо влез в акаунта си.');
+        if (h.state === 'game') { if (!s.player) return; if (s.player.dead && !h.dead) return; }
+        try { h.fn(s, m); } catch (e) { warn(`съобщение „${m.t.slice(0, 20)}“`, e); s.error('Нещо се обърка. Опитай пак.'); }
+      },
+      close() {
+        if (s.closed) return;
+        s.closed = true; safe('излизането', () => G.leaveWorld(s)); G.logout(s); sessions.delete(s);
+      },
+    };
+    return conn;
+  }
+
+  function snapshotData() {
+    for (const p of world.players.values()) G.chars.set(p.charId, G.toSave(p));
+    const graves = [];
+    for (const e of world.entities.values()) if (e.kind === 'grave') graves.push({ owner: e.owner, name: e.name, items: e.items, x: r2(e.x), y: r2(e.y), z: r2(e.z), until: e.until });
+    return {
+      version: 1, savedAt: world.now, ...G.meta, accounts: [...G.accounts.values()], chars: [...G.chars.values()], graves, down: [...G.down],
+      structs: [...world.structures.values()].map((st) => (st.items ? { ...G.netStruct(st), items: st.items } : G.netStruct(st))),
+    };
+  }
+  /** save(true): във фонов режим, ако хранилището го умее. */
+  const save = (background) => (background && storage.saveAsync ? storage.saveAsync(snapshotData()) : storage.save(snapshotData()));
+
+  return { connect, tick, save, world, closeAll() { for (const s of [...sessions]) s.drop(); } };
+}

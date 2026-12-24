@@ -1,0 +1,160 @@
+// Сървър: статични файлове + WebSocket на /ws. `node server/index.js` или import { startServer } (десктоп приложението).
+import http from 'node:http';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { TICK_HZ } from '../shared/constants.js';
+import { createStorage } from './storage.js';
+import { createGame } from './game/game.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const SAVE_MS = 30e3, MAX_MSG = 16 * 1024, MAX_CONN = 300, MAX_BUFFER = 8 * 1024 * 1024;
+const gzip = promisify(zlib.gzip);
+
+const threeRoot = () => { // в пакетирано приложение node_modules може да е на друго място
+  for (let d = ROOT; ; d = path.dirname(d)) {
+    const p = path.join(d, 'node_modules', 'three');
+    if (fs.existsSync(p)) return p;
+    if (path.dirname(d) === d) return path.join(ROOT, 'node_modules', 'three');
+  }
+};
+// /server/game се дава, защото същият код върви и в браузъра (соло игра)
+const MOUNTS = [['/shared/', path.join(ROOT, 'shared')], ['/vendor/three/', threeRoot()], ['/server/game/', path.join(ROOT, 'server', 'game')], ['/', path.join(ROOT, 'client')]];
+const MIME = {
+  html: 'text/html; charset=utf-8', js: 'text/javascript; charset=utf-8', mjs: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8',
+  json: 'application/json; charset=utf-8', map: 'application/json; charset=utf-8', gltf: 'model/gltf+json', md: 'text/plain; charset=utf-8', txt: 'text/plain; charset=utf-8',
+  svg: 'image/svg+xml', webmanifest: 'application/manifest+json; charset=utf-8',
+  glb: 'model/gltf-binary', bin: 'application/octet-stream', wasm: 'application/wasm', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', avif: 'image/avif', gif: 'image/gif', ico: 'image/x-icon',
+  ktx2: 'image/ktx2', hdr: 'image/vnd.radiance', mp3: 'audio/mpeg', ogg: 'audio/ogg', opus: 'audio/ogg', wav: 'audio/wav', m4a: 'audio/mp4', woff: 'font/woff', woff2: 'font/woff2', ttf: 'font/ttf', otf: 'font/otf',
+};
+const TEXT = new Set(['html', 'js', 'mjs', 'css', 'json', 'map', 'gltf', 'md', 'txt', 'svg', 'webmanifest', 'ttf', 'otf']);
+const CODE = new Set(['html', 'js', 'mjs', 'css', 'json', 'webmanifest', 'map']);
+
+/** URL → файл в позволените папки или null. */
+export function resolveStatic(url) {
+  let p;
+  try { p = decodeURIComponent(url.split(/[?#]/, 1)[0]); } catch { return null; }
+  if (!p.startsWith('/') || p.includes('\0') || p.includes('\\')) return null;
+  if (p.split('/').some((s) => s.startsWith('.'))) return null; // „..“ и скрити файлове
+  if (p.endsWith('/')) p += 'index.html';
+  const [prefix, dir] = MOUNTS.find(([m]) => p.startsWith(m));
+  const f = path.resolve(dir, p.slice(prefix.length));
+  return f.startsWith(dir + path.sep) ? f : null;
+}
+
+function createStatic() {
+  const zipped = new Map(); // файл → {tag, body}
+  return async (req, res) => {
+    const head = { 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' };
+    const end = (code, h, body) => { res.writeHead(code, { ...head, ...h }); res.end(req.method === 'HEAD' ? undefined : body); };
+    const text = (code, msg, h) => end(code, { 'Content-Type': 'text/plain; charset=utf-8', ...h }, msg);
+    if (req.method !== 'GET' && req.method !== 'HEAD') return text(405, 'Само GET.', { Allow: 'GET, HEAD' });
+    const file = resolveStatic(req.url);
+    let st = null;
+    if (file) try { st = await fs.promises.stat(file); } catch { /* няма го */ }
+    if (!st?.isFile()) return text(404, 'Няма такъв файл.');
+    const ext = path.extname(file).slice(1).toLowerCase(), tag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+    const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': CODE.has(ext) ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=86400' };
+    const isText = TEXT.has(ext);
+    if (isText) h.Vary = 'Accept-Encoding';
+    if (req.headers['if-none-match'] === tag) return end(304, h);
+    if (isText && st.size > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
+      let z = zipped.get(file);
+      if (z?.tag !== tag) { z = { tag, body: await gzip(await fs.promises.readFile(file), { level: 6 }) }; zipped.set(file, z); }
+      return end(200, { ...h, 'Content-Encoding': 'gzip', 'Content-Length': z.body.length }, z.body);
+    }
+    if (!isText) h['Accept-Ranges'] = 'bytes';
+    let from = 0, to = st.size - 1, code = 200;
+    const r = !isText && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''); // звукът в Safari иска части
+    if (r && (r[1] || r[2])) {
+      if (r[1]) { from = +r[1]; if (r[2]) to = Math.min(to, +r[2]); } else from = Math.max(0, st.size - +r[2]);
+      if (from > to) return text(416, '', { 'Content-Range': `bytes */${st.size}` });
+      code = 206; h['Content-Range'] = `bytes ${from}-${to}/${st.size}`;
+    }
+    h['Content-Length'] = to - from + 1;
+    if (req.method === 'HEAD' || !st.size) return end(code, h);
+    res.writeHead(code, { ...head, ...h });
+    const stream = fs.createReadStream(file, { start: from, end: to });
+    stream.on('error', () => res.destroy()); res.on('close', () => stream.destroy());
+    stream.pipe(res);
+  };
+}
+
+/** Адресите в домашната мрежа, на които приятелите могат да влязат. */
+export const lanAddresses = () => Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')).map((i) => i.address);
+
+/** → {port, urls, stats(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. */
+export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0' } = {}) {
+  const serve = createStatic();
+  const server = http.createServer((req, res) => { serve(req, res).catch((e) => { console.error('Статика:', e.message); if (!res.headersSent) res.writeHead(500); res.end(); }); });
+  // Първо портът, после светът: втори сървър върху същия запис не бива да тръгва.
+  await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, () => { server.off('error', no); ok(); }); });
+  let game;
+  try { game = createGame({ storage: createStorage(path.resolve(saveDir)), now: Date.now }); } catch (e) { server.close(); throw e; }
+
+  const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG, perMessageDeflate: false }); // всеки Origin е добре: няма бисквитки, входът е с парола
+  wss.on('error', (e) => console.error('WebSocket:', e.message));
+  wss.on('connection', (ws, req) => {
+    ws.on('error', () => {}); // счупена връзка: следва 'close'
+    if (wss.clients.size > MAX_CONN) return ws.close(1013, 'full');
+    ws.alive = true; ws.on('pong', () => { ws.alive = true; });
+    const conn = game.connect((o) => {
+      if (ws.readyState !== ws.OPEN) return;
+      if (ws.bufferedAmount > MAX_BUFFER) return ws.terminate(); // не смогва да приема
+      ws.send(JSON.stringify(o));
+    }, { ip: req.socket.remoteAddress, close: () => ws.close(4000, 'bye') });
+    ws.on('message', (raw, binary) => {
+      if (binary) return;
+      let m; try { m = JSON.parse(raw); } catch { return; }
+      conn.receive(m);
+    });
+    ws.on('close', () => conn.close());
+  });
+
+  const times = new Float32Array(1200); let n = 0; // последната минута
+  const tick = setInterval(() => { const t = performance.now(); game.tick(); times[n++ % times.length] = performance.now() - t; }, 1000 / TICK_HZ);
+  const beat = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, 20e3);
+  const saver = setInterval(() => { Promise.resolve().then(() => game.save(true)).catch((e) => console.error('Записът не успя:', e.message)); }, SAVE_MS);
+
+  const real = server.address().port, lan = host === '0.0.0.0' || host === '::' ? lanAddresses() : [];
+  let closing = null;
+  return {
+    port: real, urls: { local: `http://localhost:${real}`, lan: lan.map((a) => `http://${a}:${real}`) },
+    save: () => game.save(),
+    stats() { // време на tick в ms
+      const a = Array.from(times.subarray(0, Math.min(n, times.length))).sort((x, y) => x - y), at = (q) => a[Math.min(a.length - 1, Math.floor(a.length * q))] || 0;
+      return { ticks: n, avg: a.reduce((x, y) => x + y, 0) / (a.length || 1), p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1), players: game.world.players.size, entities: game.world.entities.size };
+    },
+    close: () => (closing ||= (async () => {
+      clearInterval(tick); clearInterval(beat); clearInterval(saver);
+      game.closeAll();
+      let err = null; try { game.save(); } catch (e) { err = e; }
+      for (const ws of wss.clients) ws.terminate();
+      wss.close(); server.closeAllConnections?.();
+      await new Promise((ok) => server.close(ok));
+      if (err) throw err;
+    })()),
+  };
+}
+
+async function main() {
+  const want = process.env.PORT === undefined || process.env.PORT === '' ? 8080 : Number(process.env.PORT);
+  if (!Number.isInteger(want) || want < 0 || want > 65535) { console.error(`Невалиден PORT: ${process.env.PORT}`); process.exit(1); }
+  let srv;
+  try { srv = await startServer({ port: want, saveDir: process.env.SAVE_DIR || undefined }); } catch (e) {
+    console.error(e.code === 'EADDRINUSE' ? `Порт ${want} е зает. Спри другата програма или избери друг: PORT=8090 npm start` : `Сървърът не тръгна: ${e.message}`);
+    process.exit(1);
+  }
+  console.log(`\n  681: Земя на змейове\n\n  На този компютър:    ${srv.urls.local}`);
+  if (srv.urls.lan.length) srv.urls.lan.forEach((u, i) => console.log(`  ${i ? '                    ' : 'За приятели в мрежата:'} ${u}`)); else console.log('  Няма открита локална мрежа.');
+  console.log('\n  Спиране: Ctrl+C (играта се записва сама)\n');
+  let stopping = false;
+  const stop = async (code) => { if (stopping) return; stopping = true; try { await srv.close(); console.log('Играта е записана. До скоро!'); } catch (e) { console.error('Записът не успя:', e.message); code = 1; } process.exit(code); };
+  process.on('SIGINT', () => stop(0)); process.on('SIGTERM', () => stop(0)); process.on('SIGHUP', () => stop(0));
+  process.on('uncaughtException', (e) => { console.error('Неочаквана грешка:', e); stop(1); });
+}
+if (process.argv[1] && fs.existsSync(process.argv[1]) && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main();

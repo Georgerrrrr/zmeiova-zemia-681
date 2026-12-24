@@ -17,6 +17,7 @@ const SAVES = path.join(DATA, 'save'), PREFS = path.join(DATA, 'prefs.json');
 // По-старите видеокарти често са в черния списък на Chromium, макар да се справят.
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('force_high_performance_gpu');
+app.commandLine.appendSwitch('disable-component-update');
 
 let launcher = null, gameWin = null, quitting = false;
 let server = null; // {proc, port, mode:'solo'|'host', stopping}
@@ -156,6 +157,7 @@ else {
   app.on('second-instance', () => { const w = gameWin || launcher; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
+    session.defaultSession.setSpellCheckerEnabled(false); // иначе Chromium тегли речници
     const ok = new Set(['pointerLock', 'fullscreen', 'clipboard-sanitized-write', 'keyboardLock']);
     session.defaultSession.setPermissionRequestHandler((_w, perm, cb) => cb(ok.has(perm)));
     session.defaultSession.setPermissionCheckHandler((_w, perm) => ok.has(perm));
