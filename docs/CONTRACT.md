@@ -15,6 +15,8 @@
 - Не прави git commit; lead го прави. Не пускай други агенти. Временни скриптове дръж извън репото.
 - `shared/constants.js` и `shared/formulas.js` са готови: прочети ги.
 
+- **Графика и слаби машини**: визуално ниво, сравнимо със стилизираните MMO (богато осветление, меки сенки, мъгла с дълбочина, цветова корекция, трева, частици), но играта ТРЯБВА да върви на 2-4 ядрен процесор, 4-6 GB RAM и видеокарта с ≤ 4 GB. `quality`: `'low'` (≥30 fps на стара интегрирана графика: без сенки/постобработка, къса видимост, ≤120 draw calls, ≤350k триъгълника), `'medium'` (по подразбиране), `'high'` (сенки, трева, bloom, ≤250 draw calls, ≤1.2M триъгълника). JS памет < 500 MB, видеопамет < 700 MB, без заделяне на обекти всеки кадър, текстури ≤ 1024 px. Всеки рендер модул има `setQuality(q)`.
+
 ## Собственост
 | Роля | Файлове |
 |---|---|
@@ -48,7 +50,7 @@ isWalkable(x,z)              // за AI: inBounds, не дълбока вода,
 
 ### Рендер: `client/js/render/world.js`
 ```js
-createWorldRenderer({scene, renderer, camera, quality:'low'|'high'}) → {
+createWorldRenderer({scene, renderer, camera, quality:'low'|'medium'|'high'}) → {
   update(dt, focus:{x,y,z}, timeMs),      // терен (chunk/LOD), вода, небе, слънце/луна + сенки около focus, мъгла по област, облаци, частици (сняг/пепел/светулки)
   setNodeAlive(id, bool), hitNode(id),    // hitNode = разклащане
   pickNode(raycaster, maxDist) → node|null, // три-д избор; ползвай груба математика, не mesh raycast върху всичко
