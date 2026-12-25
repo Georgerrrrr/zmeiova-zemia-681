@@ -55,7 +55,7 @@ const ui = {
   'Герой': 'Hero', 'Раница': 'Bag', 'Умения': 'Abilities', 'Таланти': 'Talents', 'Поръки': 'Quests', 'Карта': 'Map', 'Занаят': 'Crafting', 'Строеж': 'Building', 'Умения на ръцете': 'Professions', 'Дружина': 'Party', 'Меню': 'Menu',
   'Изричане': 'Casting', 'Живот': 'Health', 'Запас': 'Resource', 'Издръжливост': 'Stamina', 'Живот на целта': 'Target health', 'Запас на целта': 'Target resource', 'Махни целта': 'Clear target',
   'Покажи на картата': 'Show on map', 'Поръката е отбелязана на картата (M)': 'Quest marked on your map (M)', 'тук': 'here', '{n} м': '{n} m',
-  'Само нощем': 'Only at night', 'Осветено на картата': 'Highlighted on the map', 'Строежът е с клавиш B, извън селищата': 'Press B to build, outside settlements', 'Занаятите са с клавиш K': 'Press K for crafting',
+  'Само нощем': 'Only at night', 'Изработва се от: {item} (K)': 'Crafted from: {item} (K)', 'Твоят гроб': 'Your grave', 'Осветено на картата': 'Highlighted on the map', 'Строежът е с клавиш B, извън селищата': 'Press B to build, outside settlements', 'Занаятите са с клавиш K': 'Press K for crafting',
   'Връзката прекъсна. Свързвам те отново…': 'Connection lost. Reconnecting…',
   'Картината мина на по-леко качество, за да върви плавно. Сменя се от менюто.': 'Graphics switched to a lighter level to keep the game smooth. You can change it in the menu.',
   'Клавиш {n}': 'Key {n}', 'Клавиш {k}': 'Key {k}', 'Опит {xp} / {nx}': 'Experience {xp} / {nx}', '{fps} кадъра · {ping} мс': '{fps} fps · {ping} ms',

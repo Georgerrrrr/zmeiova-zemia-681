@@ -115,8 +115,8 @@ export function buildAI(world, combat, deps) {
     mob._think = Math.min(mob._think, world.now + 150);
     if (mob.def.abilities) mob._abil = mob._abil || mob.def.abilities.map((a) => world.now + a.every * between(250, 700));
     if (!awake.includes(mob)) awake.push(mob);
-    // глутницата идва на помощ
-    if (!quiet && mob._pack != null) for (const o of packs.get(mob._pack) || []) if (o !== mob && !o.dead && dist2d(o, mob) < 16) engage(o, src, true);
+    // глутницата идва на помощ; неутралните (глигани, смоци) се бият само за себе си
+    if (!quiet && mob.def.behavior !== 'neutral' && mob._pack != null) for (const o of packs.get(mob._pack) || []) if (o !== mob && !o.dead && dist2d(o, mob) < 16) engage(o, src, true);
   }
   function onDamaged(mob, src, amount) {
     if (mob.dead || src === mob || src.dead && src.kind !== 'player') return;

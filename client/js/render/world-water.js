@@ -43,10 +43,10 @@ void main(){
     vec4 nn = mix(n0, n1, bl); vec2 rip = (nn.rg - 0.5) + (texture2D(uNoise, q * 2.7 - fl * t * 0.11 * spd).gr - 0.5) * 0.6;
     float depth = (1.0 - edge * edge) * 2.4;
     vec3 gN = normalize(cross(dFdx(vP), dFdy(vP))); if (gN.y < 0.0) gN = -gN; float steep = smoothstep(0.05, 0.28, length(gN.xz)); // поток по склон: бързеи между камъни, а не гладка лента
-    float rag = steep * (texture2D(uNoise, vP.xz * 0.043).b * 0.5 + nn.b * 0.3 - 0.36);
+    float rag = steep * (nn.a * 0.5 + nn.b * 0.3 - 0.36);
     float foam = smoothstep(0.80, 0.97, edge + (nn.b - 0.45) * 0.22) * 0.75 + smoothstep(0.62, 0.8, nn.g + max(spd - 1.3, 0.0) * 0.18) * smoothstep(1.4, 2.6, spd) * 0.7;
     foam = foam * smoothstep(0.15, 0.9, spd) + smoothstep(0.955, 0.985, edge + (nn.b - 0.5) * 0.05) * 0.3 * (1.0 - smoothstep(0.15, 0.9, spd)); // езерата са тихи: само тънка мокра ивица
-    foam = foam * (1.0 - steep * 0.55) + steep * smoothstep(0.56, 0.78, texture2D(uNoise, vP.xz * 0.19 - fl * t * 0.16 * spd).g * 0.6 + nn.r * 0.45) * 0.75;
+    foam = foam * (1.0 - steep * 0.55) + steep * smoothstep(0.56, 0.78, nn.g * 0.6 + nn.r * 0.45) * 0.75;
     vec3 deep = mix(vec3(0.022, 0.07, 0.062), vec3(0.012, 0.06, 0.085), uClear), shal = vec3(0.10, 0.19, 0.13);
     float alpha = clamp(0.35 + depth * 0.45, 0.0, 0.94) * smoothstep(1.0, 0.93, edge);
   #else

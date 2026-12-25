@@ -96,7 +96,7 @@ export function createHud(ctx) {
     const all = m.quests?.active || [];
     if (known) for (const a of all) if (!known.has(a.id) && questHelp().find((q) => q.id === a.id)) setTimeout(() => { toast(T('Поръката е отбелязана на картата (M)'), 'quest'); arrows.get(a.id)?.n.classList.add('new'); }, 900);
     known = new Set(all.map((a) => a.id));
-    const act = all.filter((q) => isTracked(q.id)).slice(0, 5), s = JSON.stringify([act, all.length]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
+    const act = all.filter((q) => isTracked(q.id)).slice(0, Math.max(2, Math.min(5, Math.floor((innerHeight - 310) / 78)))), s = JSON.stringify([act, all.length]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
     fill(tr, act.map((a) => {
       const q = pick(QUESTS, a.id); if (!q) return null; const c = npcCity(q.turnIn), num = h('i', { class: 'qn' + (a.ready ? ' rd' : '') }, a.ready ? '?' : all.indexOf(a) + 1), ar = h('i', { class: 'qar', hidden: true }), ds = h('em', null, '');
       const n = h('button', { class: 'tq' + (a.ready ? ' rd' : ''), title: T('Покажи на картата'), onclick: () => ctx.open('map', { quest: a.id }) }, h('b', null, num, h('span', null, q.name), h('span', { class: 'qd' }, ar, ds)), a.ready ? h('small', { class: 'good' }, T('Върни се при {name}{name2}', { name: pick(NPCS, q.turnIn)?.name || '', name2: c ? ` (${c.name})` : '' })) : q.objectives.map((o, i) => { const t = objective(o), k = Math.min(t.n, a.progress?.[i] || 0); return h('small', { class: k >= t.n ? 'done' : '' }, `${t.text}${t.n > 1 ? ` ${k}/${t.n}` : ''}`); }));

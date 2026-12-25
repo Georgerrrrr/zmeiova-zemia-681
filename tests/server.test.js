@@ -417,3 +417,15 @@ test('помощник на картата: всяка цел за лов има
   for (const boss of new Set(Object.values(QUESTS).flatMap((q) => q.objectives).filter((o) => o.kind === 'kill' && MOBS[o.mob].boss).map((o) => o.mob))) assert.ok(Object.values(POIS).some((p) => p.boss === boss), boss);
   a.clear(); a.send({ t: 'mobAreas', mobs: ['nyama', 5, '__proto__'] }); assert.deepEqual(a.last('mobAreas').areas, {}); a.send({ t: 'mobAreas' });
 });
+
+test('неутрална глутница не се намесва вкупом, а гробът се вижда на картата, докато не се отвори', () => {
+  const { game, client } = setup(), a = client(); const p = a.enter('nov1', 'Новачко').p; const w = game.world;
+  const packs = new Map(); for (const s of w.ai.slots) if (s.def.id === 'gligan') packs.set(s.pack, [...(packs.get(s.pack) || []), s]);
+  const two = [...packs.values()].find((l) => l.length === 2); a.at(two[0].x + 9, two[0].z); game.tick(); for (let i = 0; i < 40; i++) game.tick();
+  const [x, y] = two.map((s) => s.e || w.entities.get(s.id)); assert.ok(x && y, 'двата глигана са живи наблизо');
+  w.combat.dealDamage(p, x, 1, {}); assert.equal(x.state, 'chase'); assert.notEqual(y.state, 'chase', 'другият не се намесва');
+  a.clear(); addItem(p.inventory, 'wood', 3); w.combat.kill(p, x); game.tick(); game.tick();
+  const g = [...w.entities.values()].find((e) => e.kind === 'grave' && e.owner === p.charId);
+  if (g) assert.deepEqual(a.of('self').findLast((m) => m.graves)?.graves, [[Math.round(g.x), Math.round(g.z)]]);
+  else assert.fail('няма гроб');
+});

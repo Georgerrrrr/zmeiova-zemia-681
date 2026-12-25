@@ -127,10 +127,10 @@ function material(T, noiseTex, quality) {
         wD = hb(clamp((wD - 0.12) * 1.35, 0.0, 1.0), 1.0 - h); col = mix(col, d1 * (0.86 + nz.r * 0.3 + nf.g * 0.2), wD); bump = mix(bump, gn(p * 0.27, 1.0, dx * 0.27, dy * 0.27), wD); }
       if (vTint.a > 0.5 && vSplat.w > 0.02) { float wP = hb(clamp(vSplat.w * 1.3 - 0.15 + (nz.r - 0.5) * 0.5, 0.0, 1.0), 0.5); vec3 q = gt(p * 0.36, 7.0, dx * 0.36, dy * 0.36); col = mix(col, q * vec3(1.03, 0.97, 0.88) * (0.82 + 0.35 * nz.g), wP); bump = mix(bump, gn(p * 0.36, 7.0, dx * 0.36, dy * 0.36) * 1.2, wP); gSpec = max(gSpec, wP * 0.25); }
       gNW = nW + vec3(bump.x, 0.0, bump.y) * nearK * 0.9;
-      float wood = vSplat.z * smoothstep(30.0, 60.0, vWPos.y); if (wood > 0.01) col = mix(col, vec3(0.040, 0.062, 0.026) * (0.55 + 1.1 * nf.g), wood * smoothstep(90.0, 260.0, dist) * 0.72); /* отдалеч склонът се слива в гора */
+      float wood = vSplat.z * smoothstep(30.0, 60.0, vWPos.y); col = mix(col, vec3(0.040, 0.062, 0.026) * (0.55 + 1.1 * nf.g), wood * smoothstep(90.0, 260.0, dist) * 0.72); /* отдалеч склонът се слива в гора */
       float wR = 1.0 - smoothstep(0.7 - wood * 0.17, 0.82 - wood * 0.17, st);
       if (wR > 0.01) {
-        float ax = step(abs(nW.z), abs(nW.x)); vec3 wp = vWPos + (nf.rgb - 0.5) * 16.0 + (nz.rgb - 0.5) * 4.0; vec2 q = mix(wp.xy, wp.zy, ax) * 0.085; /* изкривено: пластовете не вървят по конец */ vec2 qa = clamp(dFdx(q), -0.2, 0.2), qb = clamp(dFdy(q), -0.2, 0.2);
+        float ax = step(abs(nW.z), abs(nW.x)); vec3 wp = vWPos + (nf.rgb - 0.5) * 7.0 + (nz.rgb - 0.5) * 0.8; vec2 q = mix(wp.xy, wp.zy, ax) * 0.085; /* изкривено: пластовете не вървят по конец */ vec2 qa = clamp(dFdx(q), -0.2, 0.2), qb = clamp(dFdy(q), -0.2, 0.2);
         vec3 r = gt(q, 2.0, qa, qb); vec2 rn = gn(q, 2.0, qa, qb);
         #ifndef LOWQ
         r = mix(r, gt(q * 0.27 + 0.4, 2.0, qa * 0.27, qb * 0.27), 0.45); rn = rn * 0.8 + gn(q * 0.27 + 0.4, 2.0, qa * 0.27, qb * 0.27) * 0.9;

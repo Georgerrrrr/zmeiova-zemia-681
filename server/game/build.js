@@ -172,7 +172,7 @@ export function installBuild(G) {
     it.qty -= moved; if (!it.qty) src[m.slot] = null;
     G.invChanged(p);
     const v = viewers.get(st.id) || new Set([p]); v.add(p); viewers.set(st.id, v);
-    for (const q of v) if (world.players.has(q.id) && within(q, st, 8)) sendChest(q, st); else v.delete(q);
+    for (const q of v) if (world.players.has(q.id) && within(q, st, 8) && mayUse(q, st)) sendChest(q, st); else v.delete(q);
   });
 
   world.damageStructure = (id, n) => {
@@ -188,13 +188,16 @@ export function installBuild(G) {
   G.bedAt = (b) => grids.structs.query(b.x, b.z, 0.5, (st) => fnOf(st) === 'bed' && Math.abs(st.y - b.y) < 1).length > 0;
 
   // --- гробове и торби: предметите чакат собственика си
-  G.spawnGrave = ({ owner, name, items, x, y, z, until }) => world.add({ id: world.newId(), kind: 'grave', name: name.text, label: { k: name.k, v: name.v }, owner, items, x, y, z, yaw: 0, anim: 'idle', hp: 1, maxHp: 1, level: 1, auras: [], cast: null, target: null, dead: false, combatUntil: 0, until });
+  const ownerSees = (owner) => { for (const p of world.players.values()) if (p.charId === owner) world.dirty(p, 'graves'); };
+  G.gravesOf = (p) => { const l = []; for (const e of world.entities.values()) if (e.kind === 'grave' && e.owner === p.charId) l.push([Math.round(e.x), Math.round(e.z)]); return l; };
+  const buryAt = ({ owner, name, items, x, y, z, until }) => world.add({ id: world.newId(), kind: 'grave', name: name.text, label: { k: name.k, v: name.v }, owner, items, x, y, z, yaw: 0, anim: 'idle', hp: 1, maxHp: 1, level: 1, auras: [], cast: null, target: null, dead: false, combatUntil: 0, until });
+  G.spawnGrave = (g) => { const e = buryAt(g); ownerSees(g.owner); return e; };
   G.dropBag = (p, items, at, name) => G.spawnGrave({ owner: p.charId, name, items, x: at.x, y: heightAt(at.x, at.z), z: at.z, until: world.now + BAG_MS });
   G.playerGrave = (p, items) => {
     const g = Math.max(heightAt(p.x, p.z), waterAt(p.x, p.z) - 1);
     G.spawnGrave({ owner: p.charId, name: tx('Гробът на {name}', { name: p.name }), items, x: p.x, y: g, z: p.z, until: world.now + GRAVE_MS });
   };
-  G.graveTick = () => { for (const e of world.entities.values()) if (e.kind === 'grave' && e.until < world.now) world.remove(e.id); };
+  G.graveTick = () => { for (const e of world.entities.values()) if (e.kind === 'grave' && e.until < world.now) { world.remove(e.id); ownerSees(e.owner); } };
   G.openGrave = (s, e) => {
     const p = s.player;
     if (e.owner !== p.charId) return s.error(tx('Не е редно да се рови в чужда торба.'));
@@ -205,7 +208,7 @@ export function installBuild(G) {
       if (left) rest.push({ item, qty: left });
     }
     e.items = rest;
-    if (!rest.length) world.remove(e.id); else s.error(tx('Раницата е пълна. Останалото те чака тук.'));
+    if (!rest.length) { world.remove(e.id); ownerSees(e.owner); } else s.error(tx('Раницата е пълна. Останалото те чака тук.'));
     if (got.length) { world.send(p, { t: 'loot', items: got, gold: 0, xp: 0 }); G.invChanged(p); }
   };
   G.useStructById = useStruct;

@@ -2,7 +2,7 @@
 import { state, bus } from './state.js';
 import { net } from './net.js';
 import { POIS } from '../../../shared/geo.js';
-import { ITEMS, MOBS, NPCS, QUESTS } from '../../../shared/data/index.js';
+import { ITEMS, MOBS, NPCS, QUESTS, RECIPES } from '../../../shared/data/index.js';
 
 const areas = {};            // моб → [[x, z, радиус]]: сървърът знае къде живеят
 const asked = new Set();
@@ -21,12 +21,20 @@ export function cluster(points, join = 55, pad = 14, max = 60) {
   }
   return out.map((c) => [Math.round(c.x), Math.round(c.z), Math.round(Math.min(max, pad + Math.max(...c.p.map(([x, z]) => Math.hypot(x - c.x, z - c.z)))))]);
 }
+/** Може ли героят да добие този ресурс сега: има сечиво и умение. */
+function canTake(t) {
+  if (t.tool && !(state.me?.inventory || []).some((s) => { const k = s && ITEMS[s.item]?.tool; return k?.kind === t.tool && k.tier >= t.tier; })) return false;
+  return !(t.prof && t.profLevel > 1 && (state.me?.profs?.[t.prof]?.level ?? 0) < t.profLevel);
+}
 function nodeAreas(item) {
-  if (nodes[item] || !world) return nodes[item] || [];
-  const types = new Set(Object.keys(world.NODE_TYPES).filter((t) => world.NODE_TYPES[t].drops.some((d) => d.item === item && d.chance >= 0.5)));
+  if (!world) return [];
+  const all = Object.keys(world.NODE_TYPES).filter((t) => world.NODE_TYPES[t].drops.some((d) => d.item === item && d.chance >= 0.5)), can = all.filter((t) => canTake(world.NODE_TYPES[t])), list = can.length ? can : all, k = item + list;
+  return nodes[k] ||= areasOf(new Set(list));
+}
+function areasOf(types) {
   // ресурсите са хиляди: стигат квадрати от 64 м, от които после се взимат най-близките
   const cell = new Map(); if (types.size) for (const n of world.RESOURCE_NODES) if (types.has(n.type)) { const k = Math.floor(n.x / 64) + ',' + Math.floor(n.z / 64), c = cell.get(k); if (c) { c[0] += n.x; c[1] += n.z; c[2]++; } else cell.set(k, [n.x, n.z, 1]); }
-  return (nodes[item] = [...cell.values()].filter((c) => c[2] > 1 || cell.size < 12).map(([x, z, n]) => [Math.round(x / n), Math.round(z / n), 32]));
+  return [...cell.values()].filter((c) => c[2] > 1 || cell.size < 12).map(([x, z, n]) => [Math.round(x / n), Math.round(z / n), 32]);
 }
 const npcSpot = (id) => { const n = NPCS[id], c = POIS[n?.city]; return c ? { x: c.x + (n.x || 0), z: c.z + (n.z || 0), r: 0 } : null; };
 const droppers = {}; const dropsOf = (item) => (droppers[item] ||= Object.values(MOBS).filter((m) => !m.boss && m.loot?.some((l) => l.item === item && l.chance >= 0.3)).map((m) => m.id));
@@ -34,6 +42,7 @@ function mobSpots(ids) {
   const need = ids.filter((id) => !areas[id] && !asked.has(id)); if (need.length) { need.forEach((i) => asked.add(i)); net.send({ t: 'mobAreas', mobs: need }); }
   return ids.flatMap((id) => areas[id] || []);
 }
+const recipeOf = (item) => Object.values(RECIPES).find((r) => r.out.item === item);
 function spotsOf(o) {
   if (o.kind === 'visit') { const p = POIS[o.poi]; return p ? [{ x: p.x, z: p.z, r: p.radius || 0 }] : []; }
   if (o.kind === 'talk') { const p = npcSpot(o.npc); return p ? [p] : []; }
@@ -42,6 +51,8 @@ function spotsOf(o) {
   if (o.kind === 'kill') l = mobSpots([o.mob]);
   else if (o.kind === 'collect') {
     l = [...nodeAreas(o.item), ...mobSpots(dropsOf(o.item))];
+    const raw = recipeOf(o.item)?.cost.map((c) => c.item).find((i) => nodeAreas(i).length || dropsOf(i).length);
+    if (raw) return [...nodeAreas(raw), ...mobSpots(dropsOf(raw))].map(([x, z, r]) => ({ x, z, r, raw })); // изработва се: води към суровината
     if (!l.length) return Object.values(NPCS).filter((n) => n.vendor?.some?.((v) => (v.item || v) === o.item)).map((n) => npcSpot(n.id)).filter(Boolean);
   }
   return l.map(([x, z, r]) => ({ x, z, r }));
@@ -50,7 +61,7 @@ const near = (l, x, z) => l.map((s) => ({ ...s, d: Math.hypot(s.x - x, s.z - z) 
 
 /** → [{ id, n (номер), ready, spots:[{ x, z, r, i (коя цел), main, night }] }], най-близкото място на всяка поръка е първо. */
 export function questHelp() {
-  const act = state.me?.quests?.active || [], { x, z } = state.pos, k = ver + JSON.stringify(act);
+  const act = state.me?.quests?.active || [], { x, z } = state.pos, k = ver + JSON.stringify(act) + JSON.stringify(state.me?.profs || 0) + (state.me?.inventory || []).map((s) => (s && ITEMS[s.item]?.tool ? s.item : '')).join('');
   if (k === key && Math.hypot(x - ox, z - oz) < 12) return cache;
   key = k; ox = x; oz = z;
   cache = act.map((a, n) => {

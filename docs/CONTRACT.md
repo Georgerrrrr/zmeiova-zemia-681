@@ -142,7 +142,7 @@ loot {items:[{item,qty}],gold,xp}   toast {text,kind:'info'|'quest'|'level'|'bos
 ```
 SELF {id,charId,name,race,classId,mounted,visited:[cityIds],profs:{profId:{level,xp}},region,look,level,xp,xpNext,gold,hp,maxHp,res,maxRes,stamina,maxStamina,stats(от deriveStats),x,y,z,dead,combat:bool,rested:bool,
       inventory:[40×null|{item,qty}],equipment:{slot:null|{item}},foods:[{item,until}],cooldowns:{abilityId|'item:<id>':until},gcdUntil,
-      quests:{active:[{id,progress:[n…],ready:bool}],done:[ids]},talents:{id:rank},talentPoints,bar:[10],auras:[{aura,until,stacks}],cast:null|{ability,start,end},bind:null|{x,y,z},pvp,target}
+      quests:{active:[{id,progress:[n…],ready:bool}],done:[ids]},talents:{id:rank},talentPoints,bar:[10],auras:[{aura,until,stacks}],cast:null|{ability,start,end},bind:null|{x,y,z},graves:[[x,z]…],pvp,target}
 ENT  {id,kind:'player'|'mob'|'npc'|'grave',name,x,y,z,yaw,anim(+'dead'),hp,maxHp,level,auras,cast,target,
       player: race,classId,look,mounted,equip:{slot:itemId},res,maxRes,pvp,guildless | mob: mob:mobDefId,boss?,elite? | npc: npc:npcDefId, quest?:'!'|'?' (само за този играч) | grave: owner}
 look {hair:0-5,hairColor,skin:'#',beard:0-3,sex:'m'|'f'}
