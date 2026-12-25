@@ -45,7 +45,8 @@ async function open(server) {
   }
   await new Promise((ok, fail) => {
     let ws; try { ws = new WebSocket(wsUrl(server)); } catch { fail(new Error(T('Невалиден адрес на сървър.'))); return; }
-    const timer = setTimeout(() => { ws.close(); fail(new Error(T('Сървърът не отговаря.'))); }, 8000);
+    // На слаба машина първото рисуване спира страницата за секунди: преди отказ даваме ход на вече дошлия отговор
+    const timer = setTimeout(() => setTimeout(() => { if (ws.readyState === 1) return; ws.close(); fail(new Error(T('Сървърът не отговаря.'))); }, 1000), 20000);
     ws.onopen = () => { clearTimeout(timer); ok(); };
     ws.onerror = () => { clearTimeout(timer); fail(new Error(T('Няма връзка със сървъра.'))); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } receive(m); };
