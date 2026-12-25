@@ -5,7 +5,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import dns from 'node:dns/promises';
 
-const URL_RE = /https:\/\/[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com/;
+// Понякога има и междинна част: https://a-b-c-d.z1.trycloudflare.com. Служебният api.trycloudflare.com няма тире.
+const URL_RE = /https:\/\/[a-z0-9]+(?:-[a-z0-9]+)+(?:\.[a-z0-9-]+)*\.trycloudflare\.com/;
 /** Чете изхода на cloudflared: адрес и готова връзка. */
 export function parseTunnel(state, text) {
   const url = URL_RE.exec(text)?.[0];

@@ -54,7 +54,7 @@ try {
   let link = null;
   if (!process.env.NO_LINK) {
     await home.waitForSelector('#linkRow:not([hidden])', { timeout: 120000 }); link = await home.textContent('#link');
-    must(/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(link), 'линкът за приятели е готов');
+    must(/^https:\/\/[a-z0-9.-]+\.trycloudflare\.com$/.test(link), 'линкът за приятели е готов');
     await until(async () => (await fetch(link + '/').catch(() => null))?.ok, 'играта се отваря през интернет от линка', 90000);
     await shot(home, '2-link');
   }

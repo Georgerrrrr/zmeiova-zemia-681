@@ -393,6 +393,7 @@ test('линк за приятели: адресът се разпознава �
   const { parseTunnel, openTunnel } = await import('../desktop/tunnel.js'), { serverOrigin } = await import('../desktop/net-util.js'), { clientIp } = await import('../server/index.js');
   const st = parseTunnel({ url: null, up: false }, 'INF |  https://red-fox-jumps-high.trycloudflare.com  |'); assert.equal(st.url, 'https://red-fox-jumps-high.trycloudflare.com'); assert.equal(st.up, false);
   assert.equal(parseTunnel(st, 'INF Registered tunnel connection connIndex=0').up, true); assert.equal(parseTunnel({}, 'https://api.trycloudflare.com/tunnel').url, undefined);
+  assert.equal(parseTunnel({}, '|  https://allen-popular-beans-weather.z1.trycloudflare.com   |').url, 'https://allen-popular-beans-weather.z1.trycloudflare.com');
   assert.equal(serverOrigin(st.url + '/'), st.url);
   const req = (remoteAddress, h) => ({ socket: { remoteAddress }, headers: h ? { 'cf-connecting-ip': h } : {} });
   assert.equal(clientIp(req('::ffff:127.0.0.1', '5.6.7.8')), '5.6.7.8'); assert.equal(clientIp(req('9.9.9.9', '5.6.7.8')), '9.9.9.9', 'чужда връзка не може да се представи за друга');
