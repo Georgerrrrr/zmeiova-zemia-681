@@ -51,7 +51,7 @@ $('copyLink').onclick = async () => { if (await run('', () => api.copy($('link')
 $('retryLink').onclick = () => run('', api.retryLink);
 function showUpdate(s) {
   $('update').hidden = !s || s.state === 'none'; $('updateGo').hidden = !['found', 'failed'].includes(s?.state); if ($('update').hidden) return;
-  $('updateText').textContent = { found: `Има нова версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия${s.mb ? ` (${s.mb} MB)` : ''}… ${s.percent || 0}%`, ready: 'Инсталирам. Играта ще се пусне сама.', failed: 'Обновяването не стана. Провери интернета си и опитай пак.' }[s.state];
+  $('updateText').textContent = { found: `Има нова версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия${s.mb ? ` (${s.mb} MB)` : ''}… ${s.percent || 0}%`, ready: 'Инсталирам: около минута. Иконата няма да работи, докато не свърши. Играта ще се пусне сама.', failed: 'Обновяването не стана. Провери интернета си и опитай пак.' }[s.state];
 }
 // Докладите са само за собственика: при играчите разделът не се вижда. Ctrl+Shift+F2 го отваря; с въведен ключ стои открит.
 let owner = false;

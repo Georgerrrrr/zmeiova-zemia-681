@@ -23,6 +23,8 @@ await w.click('#updateGo'); const gone = new Promise((r) => app.on('close', r));
 step(`изтегли ${(sent / 1e6).toFixed(1)} MB от ${(fs.statSync(path.join(NEW, setup(NEW))).size / 1e6).toFixed(0)} MB`);
 const running = () => spawnSync('tasklist', ['/FI', 'IMAGENAME eq ZemiaNaZmeiove.exe']).stdout.toString().includes('ZemiaNaZmeiove.exe');
 await sleep(5000); await until(() => running() && find(), 'след обновяването играта се пуска сама', 180000); await sleep(4000); spawnSync('taskkill', ['/F', '/T', '/IM', 'ZemiaNaZmeiove.exe']); await sleep(3000);
+const lnk = spawnSync('powershell', ['-NoProfile', '-Command', "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $d=[Environment]::GetFolderPath('Desktop'); $w=New-Object -ComObject WScript.Shell; Get-ChildItem $d -Filter '681*.lnk' | ForEach-Object { $t=$w.CreateShortcut($_.FullName).TargetPath; \"$t|$(Test-Path -LiteralPath $t)\" }"], { encoding: 'utf8' }).stdout.trim();
+if (!/ZemiaNaZmeiove\.exe\|True/.test(lnk)) throw new Error('НЕ МИНА: прекият път на работния плот след обновяване: „' + lnk + '“'); step('прекият път на работния плот работи: ' + lnk);
 const [app2, w2] = await launch(); await w2.waitForFunction(() => document.getElementById('version').textContent); const after = await w2.textContent('#version');
 if (!after.includes(want)) throw new Error(`НЕ МИНА: беше „${before}“, чаках ${want}, а е „${after}“`); step(`${before} → ${after}`);
 await sleep(4000); if (await w2.isVisible('#update')) throw new Error('НЕ МИНА: новата версия пак иска обновяване'); step('новата версия не иска обновяване');

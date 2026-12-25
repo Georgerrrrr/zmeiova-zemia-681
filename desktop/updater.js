@@ -22,7 +22,7 @@ export function createUpdater({ app, onState }) {
     async check() { if (busy) return; try { const r = await u.checkForUpdates(); if (r?.isUpdateAvailable) { version = r.updateInfo.version; set({ state: 'found', version }); } } catch (e) { console.warn('[обновяване] проверката не стана:', e.message.slice(0, 200)); } },
     async install(before) {
       if (busy || last.state === 'none') return; busy = true;
-      try { set({ state: 'loading', version, percent: 0 }); await u.downloadUpdate(); set({ state: 'ready', version }); await before(); u.quitAndInstall(true, true); } // тихо и после пуска новата версия
+      try { set({ state: 'loading', version, percent: 0 }); await u.downloadUpdate(); set({ state: 'ready', version }); await before(); u.quitAndInstall(false, true); } // видим прозорец с напредък: докато файловете се сменят, прекият път не работи и без него изглежда, че играта е изтрита
       catch (e) { console.error('[обновяване]', e); set({ state: 'failed', version }); } finally { busy = false; }
     },
   };

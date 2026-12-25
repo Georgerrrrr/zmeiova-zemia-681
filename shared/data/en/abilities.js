@@ -105,7 +105,7 @@ export default {
     rune_storm: E('Rune of the Storm', '+6% critical strike chance.'), rune_life: E('Rune of the Clan', '+4 health per second.'), rune_wrath: E('Rune of Wrath', '+14 power.'),
     gift_karakondzhul: E('Gift: Night Step', '+10% speed.'), gift_lamya: E('Gift: Lamya Scales', '+60 armor.'), gift_hala: E('Gift: Eye of the Storm', '+8% critical strike chance.'),
     gift_strateg: E('Gift: Imperial Discipline', '-8% damage taken.'), gift_vampir: E('Gift: Hot Blood', '+8 health per second.'), gift_zmey: E('Gift: Heart of the Zmey', '+12% damage.'),
-    horo_blessing: E('Strength of the Horo', '+10% to all stats for 30 minutes. Not lost on death.'),
+    horo_blessing: E('Strength of the Horo', '+10% to all stats for 30 minutes after dancing a whole horo. Not lost on death.'),
     mob_bleed: E('Mauled', 'Losing blood.'), mob_poison: E('Poisoned', 'The poison gnaws.'), mob_burn: E('Ablaze', 'Burning.'), mob_web: E('Entangled', 'Cannot move.'), mob_charm: E('Bewitched', 'Deals 20% less damage and moves slower.'),
     mob_frenzy: E('Frenzied', 'Strikes faster.'), mob_guard: E('Behind the Shield', 'Takes less damage.'), mob_leech: E('Thirsty Blood', 'Is healing.'), boss_leech: E('Stolen Strength', "Heals from the victim's wounds."),
   },

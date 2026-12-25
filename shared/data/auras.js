@@ -51,7 +51,7 @@ export const AURAS = byId([
   U('gift_vampir', 'Дар: Гореща кръв', 'heart', '#c02a3a', 1200, { add: { hpRegen: 8 }, desc: '+8 живот в секунда.' }),
   U('gift_zmey', 'Дар: Змейово сърце', 'fire_ember', '#ff9a2e', 1200, { mods: { damageDealt: 1.12 }, desc: '+12% щети.' }),
   // Хоро: множителят ×1.10 върху показателите е във formulas.js (HORO_MULT)
-  U('horo_blessing', 'Сила от хорото', 'people', '#ffcf5a', 1800, { desc: '+10% на всички показатели за 30 минути. Не се губи при смърт.' }),
+  U('horo_blessing', 'Сила от хорото', 'people', '#ffcf5a', 1800, { desc: '+10% на всички показатели за 30 минути за изиграно докрай хоро. Не се губи при смърт.' }),
   // Мобове: щетите на тик са power * mob.damage
   D('mob_bleed', 'Разкъсан', 'bleed', '#d13a2e', 6, { tick: tick(2, 0, 0.2, 'physical'), desc: 'Губи кръв.' }),
   D('mob_poison', 'Отровен', 'poison', '#7fd45a', 8, { tick: tick(2, 0, 0.2, 'nature'), desc: 'Отровата гложди.' }),

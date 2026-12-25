@@ -3,7 +3,7 @@ import { HORO_MS, HORO_JOIN, ringRadius } from '../../shared/horo.js';
 import { tx } from './text.js';
 import { isWalkable, heightAt } from '../../shared/world.js';
 
-const BLESS_MS = 30e3, BLESSING = 'horo_blessing'; // толкова непрекъснато с някого от дружината носи сила
+const BLESSING = 'horo_blessing';
 
 export function installHoro(G) {
   const { world } = G, rings = new Set();
@@ -29,6 +29,7 @@ export function installHoro(G) {
     if (p.dead || p.mounted || p.cast || p.combatUntil > world.now) return false;
     p.horoUntil = world.now + HORO_MS; p.horoAt = world.now;
     if (p.ring) return true; // още една минута
+    p.horoFrom = p.horoSeen = world.now; p.horoWith = 0;
     let best = null, bd = Infinity;
     for (const R of rings) { const d = Math.hypot(R.x - p.x, R.z - p.z); if (!R.still && d < R.r + HORO_JOIN && d < bd && R.list.length < 30) { best = R; bd = d; } }
     p.horoYaw = p.yaw; p.ring = best || start(p); if (best) best.list.push(p);
@@ -36,19 +37,20 @@ export function installHoro(G) {
   };
   G.horoStop = (p) => {
     const R = p.ring; if (!R) return;
-    p.ring = null; p.horo = null; p.blessAt = 0; world.dirty(p, 'horo'); R.list.splice(R.list.indexOf(p), 1);
+    p.ring = null; p.horo = null; world.dirty(p, 'horo'); R.list.splice(R.list.indexOf(p), 1);
     if (p.anim === 'dance') p.anim = 'idle';
     if (R.list.length) publish(R); else rings.delete(R);
   };
-  /** 30 секунди без прекъсване с поне още един от дружината: „Сила от хорото“. Щом продължат, даровете се подновяват. */
+  /** Изиграно докрай хоро: „Сила от хорото“ за всеки участник, ако поне половината време не е бил сам в кръга. Натисне ли пак преди края, следващата минута носи нова сила. */
   function bless(p) {
-    if (!p.ring.list.some((q) => q !== p && world.sameParty(p, q))) { p.blessAt = 0; return; }
-    p.blessAt ||= world.now; if (world.now - p.blessAt < BLESS_MS) return;
-    p.blessAt = world.now; const had = p.auras.some((a) => a.aura === BLESSING);
-    if (world.combat.addAura(p, p, BLESSING) && !had) world.toast(p, tx('Хорото ти даде сила!'), 'info');
+    if (p.ring.list.length > 1) p.horoWith += world.now - p.horoSeen;
+    p.horoSeen = world.now; if (world.now - p.horoFrom < HORO_MS) return;
+    const together = p.horoWith >= HORO_MS / 2; p.horoFrom = world.now; p.horoWith = 0;
+    if (!together) world.toast(p, tx('Изиграй хорото докрай с поне още един играч и ще получите сила.'), 'info');
+    else if (world.combat.addAura(p, p, BLESSING)) world.toast(p, tx('Хорото ти даде сила!'), 'info');
   }
   /** На всяка бавна проверка. */
-  G.horoTick = (p) => { if (!p.ring) return; if ((world.now >= p.horoUntil || p.dead || p.mounted || p.cast || p.combatUntil > world.now || p.linger)) G.horoStop(p); else bless(p); };
+  G.horoTick = (p) => { if (!p.ring) return; if (p.dead || p.mounted || p.cast || p.combatUntil > world.now || p.linger) return G.horoStop(p); bless(p); if (world.now >= p.horoUntil) G.horoStop(p); };
   /** Тръгне ли нанякъде, излиза от хорото; половин секунда за първите съобщения. Далеч от кръга също не се танцува. */
   G.horoMove = (p, anim) => { const R = p.ring; if (R && world.now - p.horoAt > 500 && (anim !== 'dance' && anim !== 'idle' || !R.still && Math.hypot(R.x - p.x, R.z - p.z) > R.r + HORO_JOIN + 3)) G.horoStop(p); };
 }

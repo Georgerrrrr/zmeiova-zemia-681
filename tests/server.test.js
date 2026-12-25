@@ -551,10 +551,11 @@ test('поръка за съпровождане: напредък за близ
   } finally { base.objectives = old; world.ai.startEscort = start; }
 });
 
-test('хорото дава сила след 30 секунди с някого от дружината; трае през смърт и рестарт', () => {
+test('изиграно докрай хоро дава сила на участниците, и без дружина; трае през смърт и рестарт', () => {
   assert.ok(AURAS.horo_blessing, 'content: липсва аурата horo_blessing');
   const { run, client, game, storage, world } = setup(), a = client().enter('igrach1', 'Кубрат').at(wild.x, wild.z), b = client().enter('igrach2', 'Тервел').at(wild.x + 3, wild.z), has = (p) => p.auras.find((x) => x.aura === 'horo_blessing'), dance = (...l) => l.forEach((q) => q.send({ t: 'emote', id: 'dance' })); const hp = a.p.maxHp, pw = a.p.stats.power;
-  dance(a, b); run(40000); assert.ok(!has(a.p), 'без дружина няма'); a.send({ t: 'party', op: 'invite', name: 'Тервел' }); b.send({ t: 'party', op: 'accept' }); run(15000); dance(a, b); run(10000); assert.ok(!has(a.p)); run(6500); assert.ok(has(a.p) && has(b.p));
+  dance(a); run(61500); assert.ok(!a.p.horo && !has(a.p), 'сам няма'); dance(a); run(5000); dance(b); run(20000); b.send({ t: 'emote', id: 'wave' }); run(37000); assert.ok(!a.p.horo && !has(a.p) && !has(b.p), 'прекъснато няма');
+  dance(a); run(4000); dance(b); run(53000); assert.ok(!has(a.p) && !has(b.p), 'преди края няма'); run(4500); assert.ok(has(a.p) && !has(b.p)); run(4000); assert.ok(has(b.p) && !b.p.horo);
   assert.equal(a.p.maxHp, Math.round(hp * 1.1)); assert.ok(Math.abs(a.p.stats.power - pw * 1.1) < 0.01); assert.ok(has(a.p).until - world.now > 29 * 60e3); a.send({ t: 'emote', id: 'wave' });
   run(300e3); world.combat.kill(a.p, a.p); run(2500); a.send({ t: 'respawn' }); assert.ok(has(a.p)); assert.equal(a.p.maxHp, Math.round(hp * 1.1)); game.save();
   const s2 = setup(storage), c = s2.client(); c.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: 'tayna1' }).send({ t: 'enter', charId: a.p.charId }); const w = c.last('welcome'), left = w.you.auras.find((x) => x.aura === 'horo_blessing').until - w.time; assert.ok(left > 20 * 60e3 && left < 26 * 60e3); assert.equal(w.you.maxHp, Math.round(hp * 1.1));
