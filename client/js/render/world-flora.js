@@ -32,7 +32,7 @@ function broad(cell, H, blobs, trunkR, bark, cards, size, seed, bend = 0.5) {
   const tot = blobs.reduce((s, b) => s + b[3] ** 2, 0);
   for (const [X, Y, Z, r, ry = 0.8] of blobs) { const n = Math.round(cards * r * r / tot);
     for (let i = 0; i < n; i++) { // точки по спирала върху кълбото
-      const t = (i + 0.5) / n, yy = 1 - t * 1.75, q = Math.sqrt(Math.max(0, 1 - yy * yy)), a = i * 2.39996 + R(), d = [Math.sin(a) * q, yy, Math.cos(a) * q], rr = r * (0.72 + R() * 0.3), c = [X + d[0] * rr, Y + d[1] * rr * ry, Z + d[2] * rr], S = size * (0.8 + R() * 0.5);
+      const t = (i + 0.5) / n, yy = 1 - t * 1.75, q = Math.sqrt(Math.max(0, 1 - yy * yy)), a = i * 2.39996 + R(), d = [Math.sin(a) * q, yy, Math.cos(a) * q], rr = r * (R() < 0.16 ? 1.12 + R() * 0.22 : 0.62 + R() * 0.4), c = [X + d[0] * rr, Y + d[1] * rr * ry, Z + d[2] * rr], S = size * (0.8 + R() * 0.5);
       // картата гледа навън, леко разбъркана
       const hueK = 0.86 + R() * 0.28, w = new THREE.Vector3(d[0] + (R() - 0.5) * 0.9, d[1] * 0.7 + (R() - 0.5) * 0.9, d[2] + (R() - 0.5) * 0.9).normalize(), up = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3().crossVectors(up, w).normalize(), B = new THREE.Vector3().crossVectors(w, A), g = R() * TAU, ca = Math.cos(g) * S, sa = Math.sin(g) * S;
       const ax = A.clone().multiplyScalar(ca).addScaledVector(B, sa), bb = B.multiplyScalar(ca).addScaledVector(A, -sa);
@@ -76,20 +76,22 @@ function createImpostors(renderer, atlas) {
   const mk = () => { const t = new THREE.WebGLRenderTarget(4, 4, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); t.texture.anisotropy = 2; return t; }, rt = mk(), rn = mk();
   const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: atlas }, uN: { value: 0 } }, vertexShader: 'attribute vec4 aCol; varying vec2 vU; varying vec3 vC; varying vec3 vN; void main(){ vU = uv; vC = aCol.rgb * aCol.rgb * 2.0; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
     fragmentShader: 'uniform sampler2D map; uniform float uN; varying vec2 vU; varying vec3 vC; varying vec3 vN; void main(){ vec4 t = texture2D(map, vU); if (t.a < 0.4) discard; gl_FragColor = uN > 0.5 ? vec4(normalize(vN) * 0.5 + 0.5, 1.0) : vec4(sqrt(clamp(t.rgb * vC, 0.0, 1.0)), 1.0); }' });
-  const scene = new THREE.Scene(), mesh = new THREE.Mesh(new THREE.BufferGeometry(), m), cam = new THREE.OrthographicCamera(), cc = new THREE.Color(), bg = new THREE.Color(), size = TREES.map(() => new THREE.Vector2(1, 1)); mesh.frustumCulled = false; scene.add(mesh);
-  const BG = ['#565e30', '#54642f', '#6f7a3c', '#4c5a38', '#36482f', '#7a6c58'];
+  const scene = new THREE.Scene(), mesh = new THREE.Mesh(new THREE.BufferGeometry(), m), cam = new THREE.OrthographicCamera(), cc = new THREE.Color(), bg = new THREE.Color(), size = Array.from({ length: 8 }, () => new THREE.Vector2(1, 1)); mesh.frustumCulled = false; scene.add(mesh);
+  // фон с цвета на листата и прозрачност 0 (clear не става: умножава цвета по алфата и прави черен контур в mip нивата)
+  const fill = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, blending: THREE.NoBlending, uniforms: { c: { value: bg } }, vertexShader: 'void main(){ gl_Position = vec4(position.xy, 0.5, 1.0); }', fragmentShader: 'uniform vec3 c; void main(){ gl_FragColor = vec4(c, 0.0); }' })); fill.frustumCulled = false; fill.renderOrder = -1; scene.add(fill);
+  const BG = ['#565e30', '#54642f', '#6f7a3c', '#4c5a38', '#36482f', '#7a6c58', '#565e30', '#54642f'];
   function bake(geos, C) {
     const old = renderer.getRenderTarget(), ac = renderer.autoClear, ca = renderer.getClearAlpha(), sh = renderer.shadowMap.enabled, tm = renderer.toneMapping; renderer.getClearColor(cc); renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = false; renderer.autoClear = false;
     for (const [t, isN] of [[rt, 0], [rn, 1]]) { t.setSize(C * 4, C * 2); t.scissorTest = true; m.uniforms.uN.value = isN;
-      geos.forEach((g, i) => { const b = g.boundingBox, h = b.max.y * 1.02, w = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * 2.05, q = Math.max(w, h); size[i].set(q, q); mesh.geometry = g; cam.left = -q / 2; cam.right = q / 2; cam.bottom = -0.1; cam.top = q - 0.1; cam.near = 0.1; cam.far = 200; cam.position.set(0, q * 0.22, 60); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); t.viewport.set((i % 4) * C, (i >> 2) * C, C, C); t.scissor.copy(t.viewport); renderer.setRenderTarget(t); renderer.setClearColor(isN ? bg.setRGB(0.5, 0.6, 0.85) : bg.setStyle(BG[i], THREE.LinearSRGBColorSpace), 0); renderer.clear(); renderer.render(scene, cam); }); }
+      geos.forEach((g, i) => { const b = g.boundingBox, h = b.max.y * 1.02, w = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * 2.05, q = Math.max(w, h); size[i].set(q, q); mesh.geometry = g; cam.left = -q / 2; cam.right = q / 2; cam.bottom = -0.1; cam.top = q - 0.1; cam.near = 0.1; cam.far = 200; cam.position.set(0, q * 0.22, 60); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); t.viewport.set((i % 4) * C, (i >> 2) * C, C, C); t.scissor.copy(t.viewport); renderer.setRenderTarget(t); if (isN) bg.setRGB(0.5, 0.6, 0.85); else bg.setStyle(BG[i], THREE.LinearSRGBColorSpace); renderer.setClearColor(0, 0); renderer.clear(); renderer.render(scene, cam); }); }
     renderer.setRenderTarget(old); renderer.autoClear = ac; renderer.setClearColor(cc, ca); renderer.toneMapping = tm; renderer.shadowMap.enabled = sh;
   }
   return { map: rt.texture, nor: rn.texture, size, bake };
 }
-const IMP_V = /* glsl */`attribute vec4 iP; attribute vec4 iD; uniform vec4 uNear; uniform vec2 uSz[6]; varying vec2 vU; varying vec3 vW; varying vec4 vTi; varying vec3 vR; uniform float uTime;
-void main(){ vec3 b = iP.xyz; float d = distance(b.xz, uNear.xz); int ty = int(iD.x + 0.5); vec2 sz = uSz[ty] * iP.w * vec2(0.92 + 0.2 * fract(iD.y * 7.3), 0.92 + 0.16 * iD.y); vec2 to = normalize(cameraPosition.xz - b.xz); vec3 r = vec3(to.y, 0.0, -to.x); vR = vec3(to.x, 0.0, to.y);
+const IMP_V = /* glsl */`attribute vec4 iP; attribute vec4 iD; uniform vec4 uNear; uniform vec2 uSz[8]; varying vec2 vU; varying vec3 vW; varying vec4 vTi; varying vec3 vR; uniform float uTime;
+void main(){ vec3 b = iP.xyz; float d = distance(b.xz, uNear.xz); int ty = int(iD.x + 0.5); vec2 sz = uSz[ty] * iP.w * vec2(0.84 + 0.38 * fract(iD.y * 7.3), 0.86 + 0.3 * iD.y); vec2 to = normalize(cameraPosition.xz - b.xz); vec3 r = vec3(to.y, 0.0, -to.x); vR = vec3(to.x, 0.0, to.y);
   float keep = step(uNear.w, d) * step(0.5, iD.z); vec2 q = position.xy; float fl = iD.w > 0.5 ? -1.0 : 1.0; vec3 w = b + (r * q.x * sz.x * fl + vec3(0.0, (q.y - 0.02) * sz.y, 0.0)) * keep; vU = (vec2(q.x + 0.5, q.y) * 0.985 + 0.0075 + vec2(mod(iD.x, 4.0), floor(iD.x / 4.0 + 0.01))) / vec2(4.0, 2.0);
-  vW = w; vTi = vec4(0.74 + 0.46 * iD.y, 0.82 + 0.3 * iD.y, 0.86, fl); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
+  vW = w; { float hh = fract(iD.y * 13.7); vTi = vec4(mix(vec3(0.62, 0.74, 0.70), vec3(1.22, 1.10, 0.84), hh) * (0.8 + 0.4 * iD.y), fl); } gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
 const IMP_F = /* glsl */`precision highp float; uniform sampler2D map, uNor; uniform vec3 uLightDir, uLightCol, uAmb; varying vec2 vU; varying vec3 vW; varying vec4 vTi; varying vec3 vR; ${ATMO_GLSL}
 void main(){ vec4 t = texture2D(map, vU); float dist = distance(vW, cameraPosition); if (t.a * (1.0 + dist * 0.0016) < 0.45) discard; vec3 e = t.rgb; vec3 c = e * e * vTi.rgb;
   vec2 f = fract(vU * vec2(4.0, 2.0)); vec3 k = texture2D(uNor, vU).rgb * 2.0 - 1.0; vec3 n = normalize(vec3(vR.z, 0.0, -vR.x) * k.x * vTi.w + vec3(0.0, k.y, 0.0) + vR * max(k.z, 0.0));
@@ -112,10 +114,10 @@ const FIELD = { 1: 'wheat', 3: 'lavender', 4: 'poppy', 5: 'rose' };
 
 /** Моделите: на ниско с толкова карти, колкото и преди; на средно и високо с по-плътни корони. */
 function makeGeos(q) {
-  const k = { low: 0.95, medium: 1.35, high: 1.9 }[q], c = (n) => Math.round(n * k), z = { low: 1.12, medium: 1, high: 0.94 }[q], tier = { low: 0, medium: 1, high: 4 }[q];
+  const k = { low: 0.86, medium: 1.35, high: 1.9 }[q], c = (n) => Math.round(n * k), z = { low: 1.12, medium: 1, high: 0.94 }[q], tier = { low: 0, medium: 1, high: 4 }[q];
   return {
     tree_oak: broad('oak', 9.5, [[0, 6.3, 0, 2.9, 0.78], [2.2, 5.4, 0.7, 2.1], [-1.9, 5.6, 1.1, 2.1], [0.2, 5.2, -2.1, 2.1], [0.3, 8.0, 0.2, 1.9], [-1.6, 7.2, -1.2, 1.5]], 0.42, BROWN, c(96), 2.35 * z, 3),
-    tree_beech: broad('beech', 12, [[0, 7.6, 0, 2.5, 1.05], [1.4, 6.1, 1.0, 1.9], [-1.5, 6.4, -0.6, 1.9], [0.6, 9.0, -0.9, 1.6], [0.1, 10.2, 0, 1.9, 1.1]], 0.36, GREY, c(88), 2.3 * z, 7, 0.25),
+    tree_beech: broad('beech', 12, [[0.2, 7.2, 0, 2.4, 0.95], [2.1, 5.4, 1.0, 1.7], [-2.2, 5.9, -0.6, 1.8], [1.1, 8.9, -0.9, 1.6], [-0.7, 10.2, 0.3, 1.5, 1.15], [-0.6, 4.4, 1.7, 1.3]], 0.36, GREY, c(88), 2.3 * z, 7, 0.25),
     tree_birch: broad('birch', 10, [[0, 6.6, 0, 1.55, 1.35], [0.8, 5.2, 0.4, 1.2, 1.1], [-0.7, 5.6, -0.5, 1.2, 1.1], [0, 8.6, 0, 1.15, 1.2]], 0.2, WHITE, c(64), 1.8 * z, 12, 0.5),
     tree_pine: conifer('pine', 12.5, 3.1, 9 + tier, q === 'low' ? 8 : 9, 0.1, 5.2, 0.34, [1.35, 0.85, 0.55], 21, 1), tree_spruce: conifer('spruce', 14.5, 3.6, 15 + tier, 9 + (q === 'high' ? 2 : 0), 0.5, 1.1, 0.34, DARK, 33), tree_dead: dead(9),
     branch: branchGeo(), bush_berry: bushGeo('berry', 1.7, 1.35, 7, 5), herb_rose: bushGeo('rose', 1.5, 1.2, 6, 8), mushroom: cross('mushroom', 0.55, 0.5, 3, 2), herb_sage: cross('sage', 0.75, 0.75, 4, 3), herb_edelweiss: cross('edelweiss', 0.6, 0.55, 4, 4), reed: cross('reed', 1.9, 2.5, 4, 6), fish_spot: fishGeo(), stump: stumpGeo(),
@@ -123,6 +125,8 @@ function makeGeos(q) {
     rock: rockGeo('rock', 4), flint: rockGeo('flint', 5), salt: rockGeo('salt', 6), copper_vein: rockGeo('copper_vein', 7), iron_vein: rockGeo('iron_vein', 8), silver_vein: rockGeo('silver_vein', 9), obsidian_vein: rockGeo('obsidian_vein', 10),
   };
 }
+/** Още два силуета (разлят дъб и двувърх бук), само за далечината. */
+const makeVariants = (q) => { const c = q === 'low' ? 90 : 170, L = [broad('oak', 9, [[-1.6, 5.0, 0.4, 2.3, 0.62], [2.4, 6.0, -0.6, 2.0, 0.7], [0.6, 7.4, 0.8, 1.7], [3.4, 4.6, 0.6, 1.3], [-3.1, 4.3, -0.8, 1.2]], 0.42, BROWN, c, 2.1, 43), broad('beech', 12, [[-0.9, 6.6, 0.3, 1.9, 1.2], [1.4, 7.6, -0.4, 1.7, 1.3], [-1.5, 9.4, 0, 1.3, 1.2], [1.7, 10.2, 0.3, 1.1, 1.2], [0.5, 4.6, 0.8, 1.5]], 0.36, GREY, c, 1.9, 57)]; for (const g of L) g.computeBoundingBox(); return L; };
 export function createFlora({ scene, renderer, atlas, quality }) {
   const rad = { tree: 80, small: 60, grass: 40 }; let G = {}, rockMat = null, leafMat = null, grassMat = null, texOk = false;
   const isRock = new Set(['rock', 'flint', 'salt', 'copper_vein', 'iron_vein', 'silver_vein', 'obsidian_vein', 'x_pebble', 'x_crag']), M = {};
@@ -157,10 +161,11 @@ export function createFlora({ scene, renderer, atlas, quality }) {
 
   // ---- импостори
   const imp = createImpostors(renderer, atlas), slot = new Map(), all = RESOURCE_NODES.filter((n) => n.type.startsWith('tree_')).concat(decor);
-  const iP = new Float32Array(all.length * 4), iD = new Float32Array(all.length * 4); all.forEach((n, i) => { iP.set([n.x, n.y - 0.15, n.z, n.scale], i * 4); iD.set([TREES.indexOf(n.type), hash2(i, 3), 1, n.rot > Math.PI ? 1 : 0], i * 4); if (n.id >= 0) slot.set(n.id, i); });
+  const iP = new Float32Array(all.length * 4), iD = new Float32Array(all.length * 4); all.forEach((n, i) => { iP.set([n.x, n.y - 0.15, n.z, n.scale], i * 4); iD.set([(n.type === 'tree_oak' || n.type === 'tree_beech') && hash2(i, 8) > 0.5 ? TREES.indexOf(n.type) + 6 : TREES.indexOf(n.type), hash2(i, 3), 1, n.rot > Math.PI ? 1 : 0], i * 4); if (n.id >= 0) slot.set(n.id, i); });
   const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); ig.setIndex([0, 1, 2, 0, 2, 3]); ig.setAttribute('iP', new THREE.InstancedBufferAttribute(iP, 4)); const dAttr = new THREE.InstancedBufferAttribute(iD, 4); ig.setAttribute('iD', dAttr); ig.instanceCount = all.length;
   const im = new THREE.ShaderMaterial({ vertexShader: IMP_V, fragmentShader: IMP_F, side: THREE.DoubleSide, uniforms: { ...U, map: { value: imp.map }, uNor: { value: imp.nor }, uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uSz: { value: imp.size } } }), iMesh = new THREE.Mesh(ig, im); iMesh.frustumCulled = false; iMesh.name = 'impostors'; scene.add(iMesh);
 
+  const tw = (t) => t.startsWith('tree_');
   // ---- близки модели
   const dead_ = new Set(), shakes = new Map(), falls = new Map(), mat = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(); let cx = 1e9, cz = 1e9, dirty = true; const bins = {};
   function refill(x, z) {
@@ -168,7 +173,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
     for (const n of L) { const tree = n.type.startsWith('tree_'); if (n.id >= 0 && dead_.has(n.id)) { if (tree) { bins.stump.push(n); if (falls.has(n.id)) bins[n.type].push(n); } continue; } if (!tree && n.type !== 'x_crag' && (n.x - x) ** 2 + (n.z - z) ** 2 > r2) continue; bins[n.type]?.push(n); }
     for (const t in bins) { let m = M[t]; const b = bins[t]; if (b.length > m.instanceMatrix.count) m = mk(t, Math.ceil(b.length * 1.4)); const inst = m.geometry.attributes.aInst;
       for (let i = 0; i < b.length; i++) { const n = b[i], f = t !== 'stump' && falls.get(n.id); q.setFromAxisAngle(Y, n.rot); if (f) { const k = Math.min(1, (U.uTime.value - f.t) / 1.5); ax.set(Math.cos(f.a), 0, -Math.sin(f.a)); q.premultiply(q2.setFromAxisAngle(ax, k * k * 1.5)); }
-        const sc = n.scale; p.set(n.x, n.y - (f ? Math.max(0, U.uTime.value - f.t - 2) * 1.5 : 0) - (isRock.has(t) ? 0.12 * sc : 0), n.z); s.set(sc, sc * (0.92 + 0.16 * hash2(n.x * 10 | 0, n.z * 10 | 0, 2)), sc); m.setMatrixAt(i, mat.compose(p, q, s)); inst.array[i * 2] = shakes.get(n.id) ?? -99; inst.array[i * 2 + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); }
+        const sc = n.scale; p.set(n.x, n.y - (f ? Math.max(0, U.uTime.value - f.t - 2) * 1.5 : 0) - (isRock.has(t) ? 0.12 * sc : 0), n.z); { const h1 = hash2(n.x * 10 | 0, n.z * 10 | 0, 2), h3 = tw(t) ? hash2(n.x * 10 | 0, n.z * 10 | 0, 6) : 0.4; s.set(sc * (0.86 + 0.34 * h3), sc * (tw(t) ? 0.86 + 0.3 * h1 : 0.92 + 0.16 * h1), sc * (0.86 + 0.34 * h3)); } m.setMatrixAt(i, mat.compose(p, q, s)); inst.array[i * 2] = shakes.get(n.id) ?? -99; inst.array[i * 2 + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); }
       m.count = b.length; m.visible = b.length > 0; m.instanceMatrix.needsUpdate = true; inst.needsUpdate = true; }
     im.uniforms.uNear.value.set(x, 0, z, R); cx = x; cz = z; dirty = false;
   }
@@ -193,7 +198,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
       let kind, lo = 0.8, hi = 1.1; const r = regionIndexAt(x, z);
       if (g.f === 2) continue; if (g.f && (g.f !== 4 || u < 0.6)) { kind = FIELD[g.f]; if (g.f === 3 || g.f === 5) { if (Math.abs(((x * 0.39 + z * 0.92) / 1.5) % 1) > 0.45) continue; lo = 0.7; hi = 0.95; } }
       else { const patch = noise2(x / 13, z / 13); if (patch < -0.55 + v * 0.2) continue; const F = FLOW[r]; let t = 0; for (const f of F) t += f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); let k = v * t; for (const f of F) { k -= f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); kind = f[0]; lo = f[2]; hi = f[3]; if (k <= 0) break; } if (g.forest > 0.5 && kind !== 'fern' && u < g.forest * 0.55) continue; }
-      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (lo + (hi - lo) * w) * (y > 70 ? 0.72 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5));
+      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (g.city ? 0.62 : 1) * (lo + (hi - lo) * w) * (y > 70 ? 0.72 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5));
       const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; C[k + 3] = tint ? 0 : 1; D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
     }
     for (let k = (b + n) * 4; k < (b + per) * 4; k += 4) P[k + 3] = 0;
@@ -215,7 +220,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
     ({ rock: rockMat, leaf: leafMat, grass: grassMat } = mats); quality = qq; for (const t in M) M[t].geometry.dispose(); GB.fine = qq !== 'low'; G = makeGeos(qq); for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32); if (texOk) bake();
     mkGrass(); dirty = true;
   }
-  const bake = () => { texOk = true; imp.bake(TREES.map((t) => G[t]), { low: 256, medium: 384, high: 512 }[quality]); };
+  const bake = () => { texOk = true; imp.bake([...TREES.map((t) => G[t]), ...makeVariants(quality)], { low: 256, medium: 384, high: 512 }[quality]); };
   return {
     setQuality, bake,
     update(cam, focus, first) {

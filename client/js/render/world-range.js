@@ -27,7 +27,7 @@ export function createRange({ scene, noiseTex }) {
     fragmentShader: /* glsl */`precision highp float; varying vec3 vP; varying vec3 vN; uniform sampler2D uNoise; uniform vec3 uLightDir, uLightCol, uAmb; ${ATMO_GLSL}
     void main(){
       vec4 a = texture2D(uNoise, vP.xz * 0.0021), b = texture2D(uNoise, vP.xz * 0.0093 + vP.y * 0.004); vec3 n = normalize(normalize(vN) + vec3(b.r - 0.5, 0.0, b.g - 0.5) * 0.9); float y = vP.y + (a.r - 0.5) * 70.0 + (b.r - 0.5) * 40.0;
-      vec3 c = mix(vec3(0.030, 0.052, 0.024), vec3(0.105, 0.11, 0.055), smoothstep(120.0, 175.0, y)); c = mix(c, vec3(0.20, 0.19, 0.175) * (0.7 + 0.6 * b.b), smoothstep(0.82, 0.66, n.y) * smoothstep(90.0, 170.0, y)); c = mix(c, vec3(0.74, 0.79, 0.86), smoothstep(205.0, 250.0, y - n.z * 18.0) * smoothstep(0.52, 0.74, n.y));
+      vec3 c = mix(vec3(0.030, 0.052, 0.024), vec3(0.105, 0.11, 0.055), smoothstep(120.0, 175.0, y)); c = mix(c, vec3(0.20, 0.19, 0.175) * (0.7 + 0.6 * b.b), smoothstep(0.82, 0.66, n.y) * smoothstep(90.0, 170.0, y)); c = mix(c, vec3(0.74, 0.79, 0.86), smoothstep(235.0, 300.0, y - n.z * 26.0) * smoothstep(0.62, 0.84, n.y));
       vec3 l = uLightCol * max(dot(n, uLightDir), 0.0) + uAmb * (0.6 + 0.4 * n.y);
       gl_FragColor = vec4(atmoFog(c * l, vP, cameraPosition), 1.0);
       #include <tonemapping_fragment>

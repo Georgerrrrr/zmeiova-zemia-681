@@ -33,7 +33,7 @@ export function fieldAt(x, z) {
   const g = hash2(cu, cv, 9); return r === 4 ? (g < 0.3 ? 3 : g < 0.5 ? 5 : g < 0.78 ? 1 : 2) : g < 0.55 ? 1 : g < 0.72 ? 2 : g < 0.9 ? 4 : 0;
 }
 const mix3 = (o, r, g, b, t) => { o[0] += (r - o[0]) * t; o[1] += (g - o[1]) * t; o[2] += (b - o[2]) * t; };
-const G = { c: [0, 0, 0], dirt: 0, sand: 0, forest: 0, field: 0, f: 0 };
+const G = { c: [0, 0, 0], dirt: 0, sand: 0, forest: 0, field: 0, f: 0, pave: 0, city: 0 };
 /** Цвят и слоеве на земята в точка. Връща общ обект (без заделяне). */
 export function groundAt(x, z, y, fine = true) {
   x = refl(x, HX - 0.01); z = refl(z, HZ - 0.01);
@@ -45,13 +45,14 @@ export function groundAt(x, z, y, fine = true) {
   const fo = forestAt(x, z); G.forest = smooth(0.18, 0.75, fo + n2 * 0.12); mix3(c, 0.27, 0.315, 0.18, G.forest * 0.55);
   const sd = seaDist(x, z); G.sand = y < -0.1 && sd < 12 ? 1 : smooth(30, 9, sd + n2 * 9) * smooth(2.6, 1.0, y);
   const rd = riverDist(x, z); if (rd < 5) { const s = smooth(3.4, 0.2, rd + n2 * 1.2); G.sand = Math.max(G.sand, s * 0.75); }
-  let dirt = 0; const ro = roadDist(x, z); if (ro < 3) dirt = smooth(1.1, -0.9, ro + n2 * 0.8);
+  let dirt = 0; G.pave = G.city = 0; const ro = roadDist(x, z); if (ro < 3) dirt = smooth(1.1, -0.9, ro + n2 * 0.8);
   const p = poiAt(x, z);
   if (p) {
     const d = Math.hypot(x - p.x, z - p.z) / p.radius, m = noise2(x / 6.5, z / 6.5) * 0.5 + 0.5;
     if (p.kind === 'city') { G.forest *= smooth(0.8, 1, d); 
-      const w1 = noise2(x / 11 + 3, z / 11) * 0.5 + 0.5, path = smooth(3.4, -0.6, ro + n2 * 1.6 + (m - 0.5)), core = smooth(0.34, 0.12, d + (w1 - 0.5) * 0.14), ring = smooth(0.09, 0.02, Math.abs(d - 0.5 + n2 * 0.05)) * 0.75;
-      dirt = Math.max(dirt, path, core * (0.36 + w1 * 0.55), ring * (0.35 + m * 0.6), smooth(0.95, 0.5, d) * (m * 0.6 + w1 * 0.45 - 0.34)); }
+      // утъпкан площад, калдъръм край пътя и в средата на римските градове; трева само по краищата и на петна
+      const w1 = noise2(x / 11 + 3, z / 11) * 0.5 + 0.5, path = smooth(3.4, -0.6, ro + n2 * 1.6 + (m - 0.5)), e = d + (w1 - 0.5) * 0.3 + (m - 0.5) * 0.12, stone = p.style === 'roman' || p.style === 'port';
+      dirt = Math.max(dirt, path, smooth(0.92, 0.62, e)); G.city = 1; G.pave = Math.max(smooth(stone ? 0.52 : 0.2, stone ? 0.36 : 0.12, d + (w1 - 0.5) * 0.12), stone ? smooth(1.6, -0.2, ro + (m - 0.5)) * smooth(1.05, 0.9, d) : 0); dirt = Math.max(dirt, G.pave); }
     else if (p.kind !== 'landmark') dirt = Math.max(dirt, smooth(0.95, 0.35, d) * m * 1.1);
   }
   G.dirt = Math.min(1, dirt); G.field = 0; G.f = 0;
@@ -66,9 +67,9 @@ function material(T, noiseTex, quality) {
     s.uniforms.uG = { value: T.ground }; s.uniforms.uGN = { value: T.groundN }; s.uniforms.uNoise = { value: noiseTex }; s.uniforms.uMorph = m.userData.morph;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute float aMorph; attribute vec4 aTint; attribute vec4 aSplat; varying vec4 vTint; varying vec4 vSplat; varying vec3 vN; uniform vec3 uCam; uniform vec2 uMorph;`)
-      .replace('#include <begin_vertex>', `vec3 transformed = position; { vec2 wp = (modelMatrix * vec4(position, 1.0)).xz; float r = uMorph.x * exp2(floor(aTint.a * 255.0 / 40.0 + 0.5));
+      .replace('#include <begin_vertex>', `vec3 transformed = position; { vec2 wp = (modelMatrix * vec4(position, 1.0)).xz; float r = uMorph.x * exp2(floor(aTint.a * 255.0 / 40.0 + 0.2));
         float k = clamp((distance(wp, uCam.xz) / r - 0.68) / 0.27, 0.0, 1.0); transformed.y = mix(position.y, aMorph, k); }
-        vTint = aTint; vSplat = aSplat; vN = normal;`)
+        vTint = aTint; { float L = floor(aTint.a * 255.0 / 40.0 + 0.2); vTint.a = (aTint.a * 255.0 - L * 40.0) / 15.0; } vSplat = aSplat; vN = normal;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;')
       .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(objectNormal, 0.0)).xyz);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
@@ -97,7 +98,7 @@ function material(T, noiseTex, quality) {
       float h = lum * 0.5;
       float wF = clamp(vSplat.z * 1.35 - 0.12 + (nz.g - 0.5) * 0.7, 0.0, 1.0);
       if (wF > 0.01) { vec3 f = gt(p * 0.23, 5.0, dx * 0.23, dy * 0.23); wF = hb(wF, 1.0 - h) * (1.0 - far * 0.45); col = mix(col, f * (0.8 + 0.4 * nz.r), wF); bump = mix(bump, gn(p * 0.23, 5.0, dx * 0.23, dy * 0.23), wF); }
-      if (vSplat.w > 0.01) { mat2 rt = mat2(0.92, -0.39, 0.39, 0.92); vec2 q = rt * p * 0.11, qa = rt * dx * 0.11, qb = rt * dy * 0.11; vec3 f = gt(q, 6.0, qa, qb); float k = smoothstep(0.0, 0.3, vSplat.w); col = mix(col, vSplat.w > 0.8 ? f : mix(col, f, 0.45), k); bump = mix(bump, transpose(rt) * gn(q, 6.0, qa, qb), k * 0.8); }
+      if (vSplat.w > 0.01 && vTint.a < 0.5) { mat2 rt = mat2(0.92, -0.39, 0.39, 0.92); vec2 q = rt * p * 0.11, qa = rt * dx * 0.11, qb = rt * dy * 0.11; vec3 f = gt(q, 6.0, qa, qb); float k = smoothstep(0.0, 0.3, vSplat.w); col = mix(col, vSplat.w > 0.8 ? f : mix(col, f, 0.45), k); bump = mix(bump, transpose(rt) * gn(q, 6.0, qa, qb), k * 0.8); }
       // високопланински тревник с камъни и сипеи
       float hy = vWPos.y + (nz.r - 0.5) * 16.0 + (nf.g - 0.5) * 14.0, st = nW.y + (nz.r - 0.5) * 0.14 + (nz.a - 0.5) * 0.06, dry1 = 1.0 - clamp(vSplat.x * 1.6 + vSplat.y * 1.6, 0.0, 1.0);
       float wA = smoothstep(44.0, 72.0, hy) * smoothstep(0.98, 0.9, nW.y + (nf.r - 0.5) * 0.12) * dry1;
@@ -114,6 +115,7 @@ function material(T, noiseTex, quality) {
         d1 = mix(d1, gt(p.yx * 0.06, 1.0, dx.yx * 0.06, dy.yx * 0.06), 0.3 + far * 0.4);
         #endif
         wD = hb(clamp((wD - 0.12) * 1.35, 0.0, 1.0), 1.0 - h); col = mix(col, d1 * (0.86 + nz.r * 0.3 + nf.g * 0.2), wD); bump = mix(bump, gn(p * 0.27, 1.0, dx * 0.27, dy * 0.27), wD); }
+      if (vTint.a > 0.5 && vSplat.w > 0.02) { float wP = hb(clamp(vSplat.w * 1.3 - 0.15 + (nz.r - 0.5) * 0.5, 0.0, 1.0), 0.5); vec3 q = gt(p * 0.36, 7.0, dx * 0.36, dy * 0.36); col = mix(col, q * vec3(1.03, 0.97, 0.88) * (0.82 + 0.35 * nz.g), wP); bump = mix(bump, gn(p * 0.36, 7.0, dx * 0.36, dy * 0.36) * 1.2, wP); gSpec = max(gSpec, wP * 0.25); }
       gNW = nW + vec3(bump.x, 0.0, bump.y) * nearK * 0.9;
       float wR = 1.0 - smoothstep(0.7, 0.82, st);
       if (wR > 0.01) {
@@ -174,7 +176,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
       let ao = clamp(1 - ((at(a - 1, b) + at(a + 1, b) + at(a, b - 1) + at(a, b + 1)) / 4 - y) / cell * 0.55, 0.66, 1.12);
       if (shade.length) { let w = 0; for (const q of shade) { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < 16) w = Math.max(w, 1 - d / 16); } if (w) { ao *= 1 - w * 0.34; g.forest = Math.max(g.forest, w * 0.62); } }
       if (l < 2 && poiAt(x, z) && colliderAt(x, z, 1.6)) { ao *= colliderAt(x, z, 0.5) ? 0.55 : 0.74; g.dirt = Math.max(g.dirt, 0.42); }
-      for (let q = 0; q < 3; q++) tint[k * 4 + q] = clamp(g.c[q] * ao * 255, 0, 255); tint[k * 4 + 3] = l * 40;
+      for (let q = 0; q < 3; q++) tint[k * 4 + q] = clamp(g.c[q] * ao * 255, 0, 255); tint[k * 4 + 3] = l * 40 + (g.city ? 15 : 0); if (g.city) g.field = g.pave;
       spl[k * 4] = g.dirt * 255; spl[k * 4 + 1] = g.sand * 255; spl[k * 4 + 2] = g.forest * 255; spl[k * 4 + 3] = g.field * 255;
     }
     let k = V * V; for (const f of EDGE) for (let i = 0; i < V; i++, k++) { const [a, b] = f(i), s = b * V + a; pos[k * 3] = pos[s * 3]; pos[k * 3 + 1] = pos[s * 3 + 1] - cell * 1.4; pos[k * 3 + 2] = pos[s * 3 + 2]; mor[k] = mor[s] - cell * 1.4; for (let q = 0; q < 4; q++) { nor[k * 4 + q] = nor[s * 4 + q]; tint[k * 4 + q] = tint[s * 4 + q]; spl[k * 4 + q] = spl[s * 4 + q]; } }

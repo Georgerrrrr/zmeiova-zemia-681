@@ -56,7 +56,7 @@ function paint(k, g, R) {
     case L.bark: fill('#a0a0a0'); for (let i = 0; i < 260; i++) { const x = R() * S, y = R() * S, l = (20 + R() * 60) * s; g.strokeStyle = R() < 0.55 ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.3)'; g.lineWidth = (1 + R() * 4) * s; wrap(() => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 8 * s, y + l); g.stroke(); }); } break;
     case L.hide: { fill('#dadada'); for (let i = 0; i < 9000; i++) { const x = R() * S, y = R() * S, l = (5 + R() * 9) * s; g.strokeStyle = R() < 0.5 ? `rgba(0,0,0,${0.05 + R() * 0.14})` : `rgba(255,255,255,${0.08 + R() * 0.25})`; g.lineWidth = (0.6 + R() * 0.7) * s; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 3 * s, y + l); g.stroke(); } break; }
     case L.strand: case L.furc: { // кичури: корен при v=0, връх при v=1
-      g.clearRect(0, 0, S, S); const fur = k === L.furc, n = fur ? 210 : 150; for (let i = 0; i < n; i++) { const x0 = (0.06 + 0.88 * R()) * S, l = fur ? S * (0.45 + R() * 0.52) : S * (0.72 + R() * 0.27), v = Math.round(105 + R() * 150), c = (x0 / S - 0.5), x1 = S * (0.5 + c * (fur ? 1.0 : 0.62)) + (R() - 0.5) * 26 * s, mx = x0 + (R() - 0.5) * 22 * s; const w = (fur ? 5.5 : 6.5) * s * (0.6 + R() * 0.7); const px = -(l) / Math.hypot(l, x1 - x0) * w / 2;
+      g.clearRect(0, 0, S, S); const fur = k === L.furc, n = fur ? 210 : 230; for (let i = 0; i < n; i++) { const x0 = (0.06 + 0.88 * R()) * S, l = fur ? S * (0.45 + R() * 0.52) : S * (0.72 + R() * 0.27), v = Math.round((fur ? 125 : 165) + R() * (fur ? 120 : 75)), c = (x0 / S - 0.5), x1 = S * (0.5 + c * (fur ? 1.0 : 0.62)) + (R() - 0.5) * 26 * s, mx = x0 + (R() - 0.5) * 22 * s; const w = (fur ? 5.5 : 4.2) * s * (0.6 + R() * 0.7); const px = -(l) / Math.hypot(l, x1 - x0) * w / 2;
         const q = g.createLinearGradient(0, 0, 0, l), t = (u) => { const z = Math.min(255, v * u) | 0; return `rgb(${z},${z},${z})`; }; q.addColorStop(0, t(0.55)); q.addColorStop(0.4, t(1)); q.addColorStop(1, t(1.12)); g.fillStyle = q; g.beginPath(); g.moveTo(x0 + px, 0); g.quadraticCurveTo(mx + px, l * 0.55, x1, l); g.quadraticCurveTo(mx - px, l * 0.55, x0 - px, 0); g.fill(); } break; }
     case L.web: { fill('#d0d0d0'); for (let i = 0; i < 16; i++) { let x = R() * S, y = S; g.strokeStyle = `rgba(0,0,0,${0.18 + R() * 0.2})`; let w = (2 + R() * 4) * s; for (let j = 0; j < 10; j++) { const X = x + (R() - 0.5) * 34 * s, Y = y - S / 10; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); if (R() < 0.6) { g.lineWidth = w * 0.4; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + (R() - 0.5) * 70 * s, Y - 26 * s); g.stroke(); } x = X; y = Y; w *= 0.86; } } speck(3500, 0.12, 3 * s); break; }
     default: fill('#ffffff');
@@ -107,7 +107,7 @@ function patch(sh, ghost) {
     .replace('#include <color_fragment>', `#include <color_fragment>
     if (vMt.z < .99 && vMt.z < bayer4(gl_FragCoord.xy)) discard;
     vec4 dt = texture(tDetail, vec3(vDuv, vLay)); bool card = vLay > ${CARD}.0 - .5 && vLay < ${CARD}.0 + 1.5;
-    if (card && dt.a < .34) discard;
+    if (card && dt.a < .16 + .40 * bayer4(gl_FragCoord.xy)) discard; bool soft = vLay == ${L.fur}. || vLay == ${L.fleece}. || vLay == ${L.furc}.;
     diffuseColor.rgb *= dt.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, vTn.rgb * (.25 + dot(diffuseColor.rgb, vec3(.6))), vTn.a);
     bool metal = vLay == ${L.mail}. || vLay == ${L.lamellar}. || vLay == ${L.metal}.; bool skin = vLay == ${L.skin}.;
     float gl = vMt.x, cav = 1.;
@@ -123,19 +123,19 @@ function patch(sh, ghost) {
     .replace('#include <lights_phong_fragment>', `
       float sm = metal ? clamp(1.15 - rg * 1.35, .08, .95) : clamp(gl * .85 + (1. - rg) * .35 - .12, 0., .95);
       BlinnPhongMaterial material; material.diffuseColor = diffuseColor.rgb * (metal ? .62 : 1.) * mix(1., cav, .8);
-      material.specularColor = metal ? diffuseColor.rgb * (.35 + .75 * gl) : vec3(.035 + .16 * gl * gl) * cav; material.specularShininess = exp2(1.5 + 6. * sm); material.specularStrength = 1.;`)
+      material.specularColor = metal ? diffuseColor.rgb * (.35 + .75 * gl) : vec3(.035 + .16 * gl * gl) * cav * (soft ? .2 : 1.); material.specularShininess = exp2(1.5 + 6. * sm); material.specularStrength = 1.;`)
     .replace('#include <opaque_fragment>', `
       vec3 vd = normalize(vViewPosition); float nv = 1. - saturate(dot(normal, vd)), ao = vAo * cav, r3 = nv * nv * nv;
       vec3 amb = reflectedLight.indirectDiffuse; vec3 upv = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
       outgoingLight = reflectedLight.directDiffuse * mix(.62, 1., vAo) + reflectedLight.directSpecular * vAo + totalEmissiveRadiance + amb * 1.5 * ao;
-      outgoingLight += (amb * 1.1 + dot(amb, vec3(.35)) * vec3(.9,1.,1.12)) * r3 * uRim * (.35 + .55 * ao);
+      outgoingLight += (amb * 1.1 + dot(amb, vec3(.35)) * vec3(.9,1.,1.12)) * r3 * uRim * (.35 + .55 * ao) * (soft ? .25 : 1.);
       #if NUM_HEMI_LIGHTS > 0
         if (gl > .02) { vec3 rf = reflect(-vd, normal); float u = dot(rf, upv), w = .06 + rg * .55; vec3 sk = hemisphereLights[0].skyColor, gr = hemisphereLights[0].groundColor;
-          vec3 ev = mix(gr * .22, sk * .62, smoothstep(-w, w, u)) + sk * .55 * exp(-u * u * (14. - 10. * rg)); outgoingLight += ev * ao * (metal ? diffuseColor.rgb * (.45 + .75 * gl) : vec3(.05 + .5 * r3) * gl * gl) * (1.1 - .5 * rg); }
+          vec3 ev = mix(gr * .22, sk * .62, smoothstep(-w, w, u)) + sk * .55 * exp(-u * u * (14. - 10. * rg)); if (metal) ev = mix(ev, vec3(dot(ev, vec3(.33))) * vec3(1.03, 1., .96), .75); outgoingLight += ev * ao * (metal ? diffuseColor.rgb * (.45 + .75 * gl) : vec3(.05 + .5 * r3) * gl * gl) * (1.1 - .5 * rg); }
       #endif
       #if NUM_DIR_LIGHTS > 0
         if (skin) { float nl = dot(normal, directionalLights[0].direction); outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(.105, .026, .012) * smoothstep(-.45, .12, nl) * (1. - smoothstep(.12, .7, nl)) * vAo; }
-        if (card || vLay == ${L.hair}.) { vec3 hv = normalize(vd + directionalLights[0].direction); float s = dot(hv, normal); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (.10 * pow(max(s, 0.), 18.)) * vAo * dt.g; }
+        if (card || vLay == ${L.hair}.) { vec3 hv = normalize(vd + directionalLights[0].direction); float s = dot(hv, normal); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (.10 * pow(max(s, 0.), 18.)) * vAo * dt.g * (soft ? .15 : 1.); }
       #endif
       outgoingLight = mix(outgoingLight, vFx.rgb, vFx.a);
       #include <opaque_fragment>`);

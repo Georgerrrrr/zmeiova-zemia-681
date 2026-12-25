@@ -41,7 +41,9 @@ export function buildMaterial(T, quality, defines = {}) {
         if (w.z > 0.06) { tB += textureGrad(uB, vec3(q3.xy, lay), qx.xy, qy.xy) * w.z; n2 = textureGrad(uBN, vec3(q3.xy, lay), qx.xy, qy.xy).rg * 2.0 - 1.0; gN += vec3(n2.x, n2.y, 0.0) * w.z; }
         tB /= tB.a; tB.rgb = mix(tB.rgb, tB.rgb * vec3(0.72, 0.86, 0.5), smoothstep(0.55, 0.95, normalize(vNO).y) * 0.55 * step(9.5, lay) * step(lay, 10.5)); // мъх отгоре
       } else tB = textureGrad(uB, vec3(vT, lay), dux, duy);
-      vec3 bC = tB.rgb * vC; float bL = dot(tB.rgb, vec3(0.333));
+      if (lay == 9.0) tB.rgb = mix(vec3(0.66, 0.64, 0.59), tB.rgb * 1.25, 0.42); // мрамор: светъл, с бледи жилки
+      vec3 bC = tB.rgb * vC; if (lay >= 1.0 && lay <= 4.0) { float bl = dot(bC, vec3(0.3, 0.55, 0.15)); bC = mix(vec3(bl) * vec3(1.06, 1.0, 0.92), bC, 0.66); } // печена глина и дърво без наситено червено
+      float bL = dot(tB.rgb, vec3(0.333));
       #ifndef LOWQ
         bC *= 0.86 + 0.28 * (0.5 + 0.5 * sin(vWPos.x * 0.31 + vWPos.y * 0.9 + sin(vWPos.z * 0.27) * 2.0)); // едри петна от времето
       #endif
@@ -57,7 +59,7 @@ export function buildMaterial(T, quality, defines = {}) {
         if (lay == 10.0 && em > 0.005 && em < 0.6) totalEmissiveRadiance += vec3(3.2, 0.62, 0.08) * smoothstep(0.17, 0.02, bL) * em * (0.75 + 0.35 * sin(uTime * 1.3 + vWPos.y * 1.5 + vWPos.x)) * mix(0.8, 1.6, uNight); // жар в пукнатините
         else totalEmissiveRadiance += eC * em * mix(mix(0.5, 0.0, lampM), 2.2, uNight); }`)
       .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
-        material.specularStrength = clamp(bL * 1.6, 0.1, 1.0) * (lay == 9.0 || lay == 2.0 ? 2.2 : 1.0);`);
+        material.specularStrength = clamp(bL * 1.6, 0.1, 1.0) * (lay == 9.0 ? 3.0 : lay == 2.0 ? 1.8 : 1.0); if (lay == 9.0) material.specularShininess = 38.0;`);
   }, 'build' + quality + JSON.stringify(m.defines));
 }
 /** Листа: сферични нормали, вятър, просветване срещу слънцето. */

@@ -1,6 +1,6 @@
 // Вода: Черно море с прибой и пяна, реки по течението, езера. Един шейдър, без отражателни проходи.
 import * as THREE from 'three';
-import { heightRaw, waterAt, RIVER_PATHS, LAKES } from '../../shared/world.js';
+import { heightAt, heightRaw, waterAt, RIVER_PATHS, LAKES } from '../../shared/world.js';
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { noise2, clamp } from '../../shared/noise.js';
 import { U, ATMO_GLSL } from './world-atmo.js';
@@ -112,8 +112,8 @@ function riverGeo() {
     }
   }
   for (const l of LAKES) {
-    const c = pos.length / 3, n = 40, R = [0, 0.35, 0.65, 0.86, 1];
-    for (const r of R) for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, s = Math.sin(a), co = Math.cos(a); let q = 1; for (let k = 0; k < 4; k++) q = 1 / (1 + 0.13 * noise2((l.x + s * l.rx * q) / 9 + l.rx, (l.z + co * l.rz * q) / 9)); pos.push(l.x + s * l.rx * r * q, l.level, l.z + co * l.rz * r * q); fl.push(0.25, 0.1, 0.35, 0); ed.push(r); }
+    const c = pos.length / 3, n = 40, R = [0, 0.3, 0.5, 0.66, 0.8, 0.9, 1]; // където брегът пропада, водата прелива на водоскок, вместо да виси
+    for (const r of R) for (let i = 0; i <= n; i++) { const a = i / n * Math.PI * 2, s = Math.sin(a), co = Math.cos(a); let q = 1; for (let k = 0; k < 4; k++) q = 1 / (1 + 0.13 * noise2((l.x + s * l.rx * q) / 9 + l.rx, (l.z + co * l.rz * q) / 9)); let top = -1e9; for (let t = r; t <= 1.21; t += 0.05) top = Math.max(top, heightAt(l.x + s * l.rx * t * q, l.z + co * l.rz * t * q)); const y = Math.min(l.level, top + 0.1), sp = l.level - y > 0.25; pos.push(l.x + s * l.rx * r * q, y, l.z + co * l.rz * r * q); if (sp) fl.push(s, co, 2.6, r * 9); else fl.push(0.25, 0.1, 0.35, 0); ed.push(r); }
     for (let j = 0; j < R.length - 1; j++) for (let i = 0; i < n; i++) { const a = c + j * (n + 1) + i, b = a + 1, d = a + n + 1; ix.push(a, d, b, b, d, d + 1); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(fl, 4)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(ed, 1)); g.setIndex(ix); return g;
