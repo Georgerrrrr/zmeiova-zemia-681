@@ -29,8 +29,8 @@ export async function published(host) {
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** onState({state:'starting'|'ready'|'failed', url?}); stop() спира и не пуска наново. */
-export function openTunnel({ bin, port, onState, log = null, exists = published, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.ok) }) {
-  let proc = null, stopped = false, tries = 0, timer = null;
+export function openTunnel({ bin, port, onState, waitMs = 12000, log = null, exists = published, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.ok) }) {
+  let proc = null, stopped = false, tries = 0, dead = 0, timer = null;
   const say = (s) => { if (!stopped) onState(s); };
   function run() {
     if (stopped) return;
@@ -46,23 +46,27 @@ export function openTunnel({ bin, port, onState, log = null, exists = published,
       if (!st.url || !st.up || checking) return;
       checking = true;
       const note = (s) => { if (log) fs.appendFile(log, `[играта] ${s}\n`, () => {}); };
-      const end = Date.now() + 20000; let there = false;
-      while (!there && Date.now() < end && proc === p && !stopped) {
-        there = await exists(new URL(st.url).hostname).catch((e) => { note('адрес: ' + (e.code || e.message)); return false; });
-        if (!there) await pause(1000);
+      const host = new URL(st.url).hostname, end = Date.now() + waitMs; let there = false, blind = false;
+      while (!there && !blind && Date.now() < end && proc === p && !stopped) {
+        // ENOTFOUND/ENODATA: още го няма. Друга грешка: тази мрежа не пуска такива въпроси, значи остава само обикновената проба.
+        there = await exists(host).catch((e) => { blind = !/ENOTFOUND|ENODATA/.test(e.code || e.message); if (blind) note('адрес: ' + (e.code || e.message)); return false; });
+        if (!there && !blind) await pause(1000);
       }
-      note(there ? 'адресът съществува' : 'адресът не е потвърден');
-      for (let i = 0; i < 3 && proc === p && !stopped; i++) {
-        if (await check(st.url).catch((e) => { note('проба: ' + (e.cause?.code || e.message)); return false; })) { tries = 0; return say({ state: 'ready', url: st.url }); }
+      note(`${host}: ${there ? 'съществува' : blind ? 'не може да се провери' : 'не се появи'}`);
+      if (blind) await pause(6000);
+      for (let i = 0; i < 3 && (there || blind) && proc === p && !stopped; i++) {
+        if (await check(st.url).catch((e) => { note('проба: ' + (e.cause?.code || e.message)); return false; })) { tries = dead = 0; return say({ state: 'ready', url: st.url }); }
         await pause(1500);
       }
-      // Домашният DNS понякога бави отговора, а за приятелите линкът вече работи
-      if (proc === p) say({ state: 'ready', url: st.url, unchecked: true });
+      if (proc !== p || stopped) return;
+      // Понякога Cloudflare дава адрес, който така и не се появява: искаме друг, вместо да покажем мъртъв линк
+      if (!there && !blind && ++dead < 5) { note('искам нов адрес'); proc = null; p.kill(); return run(); }
+      say({ state: 'ready', url: st.url, unchecked: true }); // домашният DNS може да бави отговора, а за приятелите линкът да работи
     };
     p.stdout.on('data', read); p.stderr.on('data', read);
     const again = () => { if (proc !== p) return; proc = null; if (stopped) return; if (++tries > 4) return say({ state: 'failed' }); timer = setTimeout(run, 2000 * tries); };
     p.on('error', again); p.on('exit', again);
   }
   run();
-  return { retry() { if (!proc && !stopped) { clearTimeout(timer); tries = 0; run(); } }, stop() { stopped = true; clearTimeout(timer); proc?.kill(); proc = null; } };
+  return { retry() { if (!proc && !stopped) { clearTimeout(timer); tries = dead = 0; run(); } }, stop() { stopped = true; clearTimeout(timer); proc?.kill(); proc = null; } };
 }

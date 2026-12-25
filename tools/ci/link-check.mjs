@@ -6,10 +6,12 @@ const win = process.platform === 'win32', bin = path.resolve('desktop/bin', win 
 const srv = await startServer({ port: 0, saveDir: fs.mkdtempSync(path.join(os.tmpdir(), 'link-')) }); let bad = 0;
 for (let n = 1; n <= 5; n++) {
   const log = path.join(os.tmpdir(), `link-${n}.log`), t0 = Date.now(); let t;
-  const s = await new Promise((ok) => { t = openTunnel({ bin, port: srv.port, log, onState: (x) => x.state !== 'starting' && ok(x) }); setTimeout(() => ok({ state: 'бави се' }), 90000); });
+  const s = await new Promise((ok) => { t = openTunnel({ bin, port: srv.port, log, onState: (x) => x.state !== 'starting' && ok(x) }); setTimeout(() => ok({ state: 'бави се' }), 150000); });
   const opened = s.url && await fetch(s.url + '/').then((r) => r.ok, (e) => e.cause?.code || e.message);
   console.log(`${n}: ${s.state}${s.unchecked ? ' (непотвърден)' : ''} за ${((Date.now() - t0) / 1000).toFixed(1)} s, отваря се: ${opened}`);
+  await new Promise((r) => setTimeout(r, 100));
   if (s.state !== 'ready' || s.unchecked || opened !== true) { bad++; console.log(fs.readFileSync(log, 'utf8').split('\n').filter((l) => /играта|ERR|trycloudflare|Registered/.test(l)).join('\n')); }
+  else console.log('   ' + (fs.readFileSync(log, 'utf8').match(/\[играта\] .*/g) || []).join('; '));
   t.stop();
 }
 await srv.close(); process.exit(bad ? 1 : 0);
