@@ -46,7 +46,7 @@ export function weaponSpec(it, classId, hasOff) {
  * → пълно описание за buildHuman + ключ за кеша.
  */
 export function resolveLook(s) {
-  const race = RACECOL[s.race] ? s.race : 'bulgar', cls = s.classId || 'none', k = s.look || {}, eq = s.equip || {}, f = k.sex === 'f', RC = RACECOL[race], it = (x) => ITEMS[eq[x]] || null; const R = RACES[race];
+  const race = RACECOL[s.race] ? s.race : 'bulgar', cls = s.classId || 'none', k = s.look || {}, eq = s.equip || {}, f = k.sex === 'f', RC = RACECOL[race], it = (x) => (x !== 'weapon' && x !== 'offhand' && /^start_/.test(eq[x] || '')) ? null : ITEMS[eq[x]] || null; const R = RACES[race];
   const a = { race, classId: cls, f, skin: k.skin || SKIN[race], hairC: k.hairColor || '#3a2618', style: (k.hair ?? 0) % 6, beard: f ? 0 : (k.beard ?? 0), eye: (R && R.look && R.look.eye) || EYE[race], stubble: !f && !(k.beard > 0) && race !== 'samodiva', marten: true, linen: { slav: '#f6efe0', romei: '#e8dcc4', samodiva: '#fbf8f2', zmey: '#d8d0b8' }[race] };
   const poturi = { kind: 'poturi', col: { bulgar: '#4a3424', slav: '#d8ceb8', thracian: '#5a4632', romei: '#7a6a58', zmey: '#33403a', samodiva: '#b8c8cc' }[race], cord: '#2a1c14', shoe: '#6a4326' }; a.legs = poturi; a.torso = { style: 'shirt' };
   switch (cls) { // класов облик по подразбиране
@@ -67,8 +67,8 @@ export function resolveLook(s) {
     if (cls === 'berserker') a.head = { kind: 'maskUp', v: race.length, col: { bulgar: '#8a2418', slav: '#a8542a', thracian: '#5a2a18', romei: '#5a2a5a', zmey: '#1f5a3a', samodiva: '#3a6a9a' }[race], fur: a.torso.col }; else if (cls === 'rogue') a.hood = shade(a.torso.col, 0.9); else if (cls === 'mage') a.head = { kind: 'felt', col: shade(a.torso.col, 1.15), trim: L.shev3 };
     else if (cls === 'priest') a.head = { kind: 'felt', col: '#f2ead8', fur: '#efe8d8' }; else if (cls === 'ranger') a.head = race === 'thracian' ? { kind: 'alopekis' } : { kind: 'kalpak', fur: '#4a3422', feather: true, top: RC[2] }; else if (cls === 'warrior') { if (race === 'bulgar' && !f) a.head = { kind: 'kalpak', fur: '#2e2018', top: '#a81c1c' }; else a.headband = L.shev1; } else if (race !== 'samodiva') a.headband = L.shev2;
   }
-  if (cp) { const c = cp.color || RC[0], q = cp.quality || 0; a.cape = { col: c, trim: [L.shev1, L.shev2, L.shev3][hash(cp.id) % 3], fur: has(cp, /fur|кож|вълч|мечеш|козин|wolf|bear/) || q >= 2 ? '#c8b494' : null, hoodDown: has(cp, /ямурлук|hood/) }; if (q >= 3) a.cape.trim2 = L.rug; }
-  a.weapon = weaponSpec(wp, cls, !!of); if (of) a.offhand = (of.weapon && of.slot === 'weapon') || of.weapon ? weaponSpec(of, cls, true) : { kind: 'shield', col: of.color || RC[2], q: of.quality || 0, v: hash(of.id) };
+  if (cp) { const c = cp.color || RC[0], q = cp.quality || 0; a.cape = { col: c, trim: [L.shev1, L.shev2, L.shev3][hash(cp.id) % 3], fur: has(cp, /fur|кож|вълч|мечеш|козин|wolf|bear/) || q >= 2 ? '#c8b494' : null, hoodDown: has(cp, /ямурлук|hood/) }; if (q >= 3) a.cape.trim2 = L.rug; if (cp.icon === 'wings') a.cape = { wings: cp.color || '#a82a1a', col: cp.color || '#a82a1a', trim: L.scales }; }
+  a.weapon = weaponSpec(wp, cls, !!of); if (of) a.offhand = (of.weapon && of.slot === 'weapon') || of.weapon ? weaponSpec(of, cls, true) : of.icon === 'bell' ? { kind: 'bell', col: of.color || '#b8842c', q: of.quality || 0, v: 0 } : of.icon === 'scroll' ? { kind: 'scroll', q: 0, v: 0 } : of.icon === 'amulet' ? null : { kind: 'shield', col: of.color || RC[2], q: of.quality || 0, v: hash(of.id) }; if (of && of.icon === 'amulet') a.amulet = 'sun';
   if (f && cls === 'none') a.beads = true; if (f && (cls === 'warrior' || cls === 'ranger')) a.beads = false;
   if (s.over) { for (const x in s.over) a[x] = s.over[x]; }
   if (a.head) a.covers = /^(mask|helm|helm2|roman|scarf|alopekis)$/.test(a.head.kind) ? 'full' : 'top'; if (a.hood) { a.covers = 'full'; } if (a.head && a.headband) a.headband = null;

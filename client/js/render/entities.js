@@ -82,9 +82,20 @@ function animateHuman(o, dt) {
     const roll = clamp(-o.yawRate * 0.045 * Math.min(1, sp / 5), -0.24, 0.24), pit = clamp(o.accel * 0.014, -0.16, 0.16); o.lean = damp(o.lean, roll, 7, dt); o.pitch = damp(o.pitch, pit, 7, dt); if (!o.wSwim) { P.addE(0, o.pitch, 0, o.lean); P.addE(3, -o.pitch * 0.6, 0, -o.lean * 0.6); }
     o.look = damp(o.look, o.lookYaw, 5, dt); o.lookP = damp(o.lookP, o.lookPitch, 5, dt); const lk = o.look * (o.act?.full ? 0 : 1); P.addE(2, 0, lk * 0.25, 0); P.addE(3, o.lookP, lk * 0.6 + 0.0, 0);
   }
+  if (hum) { P.t[10] -= 0.020; const wp = M.a.weapon; if (wp && !dead) { const w = (1 - o.wCombat) * (1 - o.wCast) * (1 - o.wBlock) * (o.act ? 0 : 1); o.wAim = damp(o.wAim || 0, w, 10, dt); const kd = wp.kind === 'staff' ? 'staff' : wp.kind === 'spear' ? 'spear' : wp.kind === 'bow' ? 'bow' : 'blade', pole = kd === 'staff' || kd === 'spear'; if (pole) { P.addE(8, -0.42 * o.wAim * (1 - o.wMove * 0.6), 0, 0.10 * o.wAim); } aimWeapon(P, kd, wp.kind === 'bow', o.wAim); if (wp.dual) aimWeapon(P, 'blade', true, o.wAim); } }
   if (!hum) { P.t[1] *= k; if (M.float) wraithExtras(o, P, dt); else bipedExtras(o, P); }
   else humanExtras(o, P, dt, dead);
 }
+/** Насочва оръжието, когато ръката почива: тоягите стоят изправени, остриетата сочат надолу и напред. */
+const AIM = { staff: [-0.05, 1, 0.12], spear: [-0.04, 1, 0.10], bow: [0.10, 0.62, 0.78], blade: [-0.10, -0.72, 0.69] }, CH_R = [0, 1, 2, 8, 9, 10], CH_L = [0, 1, 2, 4, 5, 6];
+function qm(o, a0, a1, a2, a3, b0, b1, b2, b3) { o[0] = a3 * b0 + a0 * b3 + a1 * b2 - a2 * b1; o[1] = a3 * b1 - a0 * b2 + a1 * b3 + a2 * b0; o[2] = a3 * b2 + a0 * b1 - a1 * b0 + a2 * b3; o[3] = a3 * b3 - a0 * b0 - a1 * b1 - a2 * b2; }
+const q1 = [0, 0, 0, 1], q2 = [0, 0, 0, 1];
+function aimWeapon(P, kind, left, w) {
+  if (w < 0.02) return; const T = AIM[kind] || AIM.blade, ch = left ? CH_L : CH_R, q = P.q, sl = (left ? 7 : 11) * 4, hd = ch[5]; q1[0] = q1[1] = q1[2] = 0; q1[3] = 1; for (let i = 0; i < 5; i++) { const a = ch[i] * 4; qm(q2, q1[0], q1[1], q1[2], q1[3], q[a], q[a + 1], q[a + 2], q[a + 3]); q1[0] = q2[0]; q1[1] = q2[1]; q1[2] = q2[2]; q1[3] = q2[3]; }
+  const p0 = q1[0], p1 = q1[1], p2 = q1[2], p3 = q1[3], h = hd * 4; qm(q2, p0, p1, p2, p3, q[h], q[h + 1], q[h + 2], q[h + 3]); qm(q1, q2[0], q2[1], q2[2], q2[3], q[sl], q[sl + 1], q[sl + 2], q[sl + 3]); const x = q1[0], y = q1[1], z = q1[2], ww = q1[3];
+  v1.set(2 * (x * z + ww * y), 2 * (y * z - ww * x), 1 - 2 * (x * x + y * y)); v2.set(T[0] * (left ? -1 : 1), T[1], T[2]).normalize(); if (kind === 'staff' || kind === 'spear' || kind === 'bow') { if (v1.y < -0.2 && kind === 'bow') v2.negate(); } QA.setFromUnitVectors(v1, v2); QB.identity().slerp(QA, w); QC.set(p0, p1, p2, p3); QA.copy(QC).invert().multiply(QB).multiply(QC); P.preQ(hd, QA.x, QA.y, QA.z, QA.w);
+}
+const QA = new THREE.Quaternion(), QB = new THREE.Quaternion(), QC = new THREE.Quaternion();
 const fwd = (P, i) => { const q = P.q, a = i * 4, x = q[a], y = q[a + 1], z = q[a + 2], w = q[a + 3]; return Math.atan2(-2 * (y * z + w * x), 1 - 2 * (x * x + z * z)); }; // ъгъл напред на бедрото
 /** Пружини: плащ, коса, поли; клепачи. */
 function humanExtras(o, P, dt, dead) {

@@ -40,9 +40,10 @@ export function createVfx({ scene, heightAt, quality = 'medium' }) {
         if (sp>8.5 && sp<9.5) { vec2 d=(viewMatrix*vec4(iV,0.)).xy; float l=length(d); vec2 u=l>.01?d/l:vec2(0.,1.); q=vec2(q.x*.35,q.y*(1.+min(l*.16,2.4))); q=vec2(u.y*q.x+u.x*q.y,-u.x*q.x+u.y*q.y); } else { float c=cos(r),n=sin(r); q=vec2(c*q.x-n*q.y,n*q.x+c*q.y); }
         mv.xy+=q*s; vF=-mv.z; gl_Position=projectionMatrix*mv; vU=(vec2(mod(sp,4.),3.-floor(sp/4.))+position.xy*.98+.5)/4.; }`,
     fragmentShader: `uniform sampler2D t; varying vec4 vC; varying vec2 vU; varying float vA; varying float vF; uniform float fogNear,fogFar,fogDensity;
-      void main(){ vec4 x=texture2D(t,vU); float a=x.a*vC.a; if(a<.004) discard; vec3 c=vC.rgb*x.rgb; float near=smoothstep(.3,1.1,vF); a*=near; gl_FragColor=vec4(c*a*(1.+vA*.6),a*(1.-vA));
+      void main(){ vec4 x=texture2D(t,vU); float a=x.a*vC.a; if(a<.004) discard; vec3 c=vC.rgb*x.rgb; float near=smoothstep(.3,1.1,vF); a*=near; gl_FragColor=vec4(c*(1.+vA*.8),1.);
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
+      gl_FragColor=vec4(gl_FragColor.rgb*a,a*(1.-vA));
       }` }); mat.uniforms.t.value = atlasTex();
   const pts = new THREE.Mesh(g, mat); pts.frustumCulled = false; pts.renderOrder = 20; scene.add(pts);
   /** Частица. */

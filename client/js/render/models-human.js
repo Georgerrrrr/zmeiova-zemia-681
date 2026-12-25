@@ -62,7 +62,7 @@ function hem(G, f, yTop, y1, d, flare, h, uvn, o = {}) {
 
 // ---- ръце ----
 const armPt = (s, t, off = [0, 0, 0]) => { const a = P['uarm' + s], b = P['farm' + s], c = P['hand' + s]; const q = t < 1 ? [0, 1, 2].map((k) => lerp(a[k], b[k], t)) : [0, 1, 2].map((k) => lerp(b[k], c[k], t - 1)); return [q[0] + off[0], q[1] + off[1], q[2] + off[2]]; };
-const armW = (s, t) => { const k = smooth(0.82, 1.18, t), h = smooth(1.93, 2.06, t), sh = (1 - smooth(-0.05, 0.3, t)) * 0.45; return [[B['uarm' + s], (1 - k) * (1 - sh)], [B['farm' + s], k * (1 - h)], [B['hand' + s], h], [B.chest, (1 - k) * sh]]; };
+const armW = (s, t) => { const k = smooth(0.82, 1.18, t), h = smooth(1.93, 2.06, t), sh = 1 - smooth(-0.10, 0.24, t); return [[B['uarm' + s], (1 - k) * (1 - sh)], [B['farm' + s], k * (1 - h)], [B['hand' + s], h], [B.chest, (1 - k) * sh]]; };
 /** Ръкав: list [[t, r, цвят?]] t: 0 рамо, 1 лакът, 2 китка */
 function sleeve(G, s, list, o = {}) {
   G.loft(list.map(([t, r, col, layer]) => ({ c: armPt(s, t), rx: r, rz: r * (o.fz || 1), w: armW(s, t), col, layer })), { n: 12, front: [0, 0, 1], uv: o.uv || [2, 1], vlen: true, ...o });

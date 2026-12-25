@@ -364,4 +364,9 @@ addEventListener('pointerdown', () => audio.resume(), { once: true });
 await setupComposer(); resize();
 requestAnimationFrame((t) => { last = t; frame(t); setTimeout(() => { const b = $('boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 700); }, 300); });
 if ('serviceWorker' in navigator && !state.solo && (location.protocol === 'https:' || location.hostname === 'localhost') && !navigator.userAgent.includes('Electron')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+// Соло: влиза се направо, без акаунт (данните са само в този браузър)
+if (state.solo) {
+  let tried = false; bus.on('msg:error', () => { if (state.phase === 'login' && !tried) { tried = true; actions.login('register', 'solo', 'solo-681'); } });
+  actions.login('login', 'solo', 'solo-681');
+}
 window.__game = { state, net, actions, body, cam, world, ents, structs, renderer, ui, bus, scene, camera, get fps() { return fps; } };

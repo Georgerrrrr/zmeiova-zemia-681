@@ -42,6 +42,8 @@ export function weaponInHand(G, w, B, def) {
 /** Щит (умбон, кожа, шарка) или второ оръжие в лявата ръка. */
 export function offhandInHand(G, o, B, def) {
   G.push(def.bind('slotL')).bone(B.slotL);
+  if (o.kind === 'bell') { G.set('#4a2c1a', L.leather, 0.1).tube([[0, 0, -0.05], [0, 0, 0.05]], 0.016, { n: 6 }); G.at(0, 0, 0.06, -Math.PI / 2, 0, 0); const k = 1.1 + (o.q || 0) * 0.08; G.set(mix('#b8842c', o.col, 0.35), L.metal, 0.9).loft([[0.0, 0.02], [0.02, 0.045], [0.07, 0.055], [0.12, 0.075], [0.13, 0.08]].map(([y, r]) => ({ c: [0, -y * k, 0], r: r * k, t: [0, -1, 0] })), { n: 12, two: true, cap0: true }); G.set('#3a2a20', L.metal, 0.5).ball([0, -0.13 * k, 0], 0.018, { n: 6, h: 4 }); G.pop(); G.pop(); return; }
+  if (o.kind === 'scroll') { G.set('#e8d8b0', L.felt, 0).tube([[0, 0, -0.16], [0, 0, 0.16]], 0.028, { n: 8 }); G.set('#6a3a20', L.wood, 0.2).tube([[0, 0, -0.20], [0, 0, 0.20]], 0.012, { n: 6 }); G.set('#a01c1c', L.sash).torus([0, 0, 0], 0.03, 0.007, { ax: 'z', n: 8, m: 4 }); G.pop(); return; }
   if (o.kind !== 'shield') { weapon(G, o); G.pop(); return; }
   const q = o.q || 0, c = o.col || '#a02020', R = o.r || 0.30; G.at(-0.03, 0.085, 0.01, 0, 0, -0.06); const big = o.v % 3 === 2; const def2 = (d) => 1; void def2;
   G.push(new THREE.Matrix4().makeScale(big ? 0.86 : 1, 1, big ? 1.22 : 1)); const prof = [[0, 0.075], [0.25, 0.070], [0.6, 0.045], [0.92, 0.010], [1, 0]]; const n = G.seg(24, 10); const paint = (a, r) => { const k = Math.floor((a / 6.2832) * 8 + 0.25) & 1; if (r > 0.88) return shade(c, 0.6); if (o.v % 2) return k ? c : mix(c, '#efe4c8', 0.85); const ring = Math.abs(r - 0.62) < 0.10; return ring ? '#e6c878' : c; };
