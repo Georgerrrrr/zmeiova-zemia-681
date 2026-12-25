@@ -1,20 +1,20 @@
 // Етикети, форматиране на числа, цели и характеристики.
-import { ITEMS, MOBS, NPCS, PIECES, CLASSES, PROFESSIONS } from '../../shared/data/index.js';
+import { ITEMS, MOBS, NPCS, CLASSES, PROFESSIONS } from '../../shared/data/index.js';
 import { POIS } from '../../shared/geo.js';
 import { T, LANG } from '../i18n/index.js';
 export const RES = { rage: { name: T('Гняв'), color: '#c8392b' }, mana: { name: T('Мана'), color: '#3f7fd6' }, energy: { name: T('Енергия'), color: '#e0bd3c' }, focus: { name: T('Съсредоточие'), color: '#d98436' } };
 export const SLOT = { weapon: T('Оръжие'), offhand: T('Лява ръка'), head: T('Глава'), chest: T('Гърди'), legs: T('Крака'), cape: T('Наметало') };
 export const SLOT_ICON = { weapon: 'sword', offhand: 'shield', head: 'helmet', chest: 'armor', legs: 'legs', cape: 'cape' };
 export const WEAPON = { sword: T('Меч'), axe: T('Брадва'), mace: T('Боздуган'), dagger: T('Кинжал'), staff: T('Тояга'), bow: T('Лък'), unarmed: T('Голи ръце') };
-export const TYPE = { weapon: T('Оръжие'), armor: T('Снаряжение'), tool: T('Сечиво'), food: T('Храна'), potion: T('Отвара'), material: T('Суровина'), trophy: T('Трофей'), misc: T('Разни') };
-export const TOOL = { axe: T('Брадва за сеч'), pickaxe: T('Кирка'), hammer: T('Чук за строеж') };
+export const TYPE = { weapon: T('Оръжие'), armor: T('Снаряжение'), tool: T('Сечиво'), food: T('Храна'), potion: T('Отвара'), material: T('Суровина'), trophy: T('Трофей'), bag: T('Чанта'), misc: T('Разни') };
+export const TOOL = { axe: T('Брадва за сеч'), pickaxe: T('Кирка'), hammer: T('Чук') };
 export const STATION = { workbench: T('Работилница'), forge: T('Ковачница'), cooking: T('Огнище'), cauldron: T('Казан'), loom: T('Стан') };
 export const STATION_ICON = { workbench: 'workbench', forge: 'forge', cooking: 'campfire', cauldron: 'cauldron', loom: 'loom' };
 export const SCHOOL = { physical: T('физически'), fire: T('огън'), frost: T('лед'), holy: T('свещени'), nature: T('природни'), shadow: T('сенчести'), arcane: T('тайнствени') };
 export const SCHOOL_COLOR = { physical: '#e9dcc0', fire: '#ff9a4a', frost: '#8fd0ff', holy: '#ffe48a', nature: '#9ade6a', shadow: '#c08cff', arcane: '#e59bff' };
 export const ROLE = { tank: T('Защитник'), dps: T('Нападател'), healer: T('Лечител') };
-export const STAT = { hp: T('живот'), res: T('запас'), power: T('сила'), armor: T('броня'), crit: T('критичен удар'), stamina: T('издръжливост'), hpRegen: T('възстановяване'), speed: T('скорост'), damageDealt: T('нанесени щети'), damageTaken: T('понесени щети'), healingDone: T('лечение'), cooldown: T('презареждане'), attackSpeed: T('бързина на удара') };
-const PCT = new Set(['crit', 'speed', 'damageDealt', 'damageTaken', 'healingDone', 'cooldown', 'attackSpeed']);
+export const STAT = { hp: T('живот'), res: T('запас'), power: T('сила'), armor: T('броня'), crit: T('критичен удар'), stamina: T('издръжливост'), hpRegen: T('възстановяване'), speed: T('скорост'), damageDealt: T('нанесени щети'), damageTaken: T('понесени щети'), healingDone: T('лечение'), cooldown: T('презареждане'), attackSpeed: T('бързина на удара'), block: T('блок'), parry: T('париране') };
+const PCT = new Set(['crit', 'block', 'parry', 'speed', 'damageDealt', 'damageTaken', 'healingDone', 'cooldown', 'attackSpeed']);
 export const num = (v) => { const r = Math.round(v * 10) / 10; return String(r).replace('.', LANG === 'bg' ? ',' : '.').replace('-', '−'); };
 export const statText = (k, v) => `${v > 0 ? '+' : ''}${num(PCT.has(k) ? v * 100 : v)}${PCT.has(k) ? '%' : ''} ${STAT[k] || k}`;
 
@@ -28,10 +28,9 @@ export function objective(o) {
   switch (o.kind) {
     case 'kill': return { text: own(MOBS, o.mob)?.name || o.mob, icon: 'swords', n: o.count || 1 };
     case 'collect': return { text: item(o.item).name, icon: item(o.item).icon, n: o.count || 1 };
-    case 'craft': return { text: T('Изработи: ') + item(o.item).name, icon: 'hammer', n: o.count || 1 };
-    case 'build': return { text: T('Построй: ') + (own(PIECES, o.piece)?.name || o.piece), icon: 'house', n: o.count || 1 };
     case 'visit': return { text: T('Стигни до: ') + poiName(o.poi), icon: 'road', n: 1 };
     case 'talk': return { text: T('Говори с ') + (own(NPCS, o.npc)?.name || o.npc), icon: 'talk', n: 1 };
+    case 'escort': return { text: T('Преведи {name} до {poi}', { name: own(MOBS, o.mob)?.name || own(NPCS, o.npc)?.name || '', poi: poiName(o.to) }), icon: 'person', n: 1 };
     default: return { text: '', icon: 'quest', n: 1 };
   }
 }
@@ -39,3 +38,5 @@ export const resOf = (classId) => RES[own(CLASSES, classId)?.resource] || RES.ma
 export const profName = (id) => own(PROFESSIONS, id)?.name || id;
 export const countItem = (me, id) => { let n = 0; for (const s of me?.inventory || []) if (s && s.item === id) n += s.qty; return n; };
 export const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+/** Пътникът, който сега водя по тази поръка (същество от света), или undefined. */
+export const escortOf = (state, quest) => { for (const e of state.ents.values()) if (e.escort === quest && (e.owner == null || e.owner === state.me?.id) && !e.dead) return e; };

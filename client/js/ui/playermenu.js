@@ -1,0 +1,29 @@
+// Меню върху друг играч: от света (bus 'playerMenu') и от портретите в дружината.
+import { CLASSES } from '../../shared/data/index.js';
+import { h, ico } from './dom.js';
+import { pick } from './names.js';
+import { T } from '../i18n/index.js';
+
+export function createPlayerMenu(ctx, root) {
+  const { state, bus, net } = ctx, el = h('div', { class: 'pmenu', role: 'menu', hidden: true, onkeydown: key }); root.append(el); let back = null;
+  const items = () => [...el.querySelectorAll('button:not(:disabled)')];
+  function key(e) { const l = items(), i = l.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length]?.focus(); } else if (e.key === 'Escape') { e.stopPropagation(); hide(); } }
+  function hide() { if (el.hidden) return false; el.hidden = true; if (el.contains(document.activeElement)) back?.focus?.(); return true; }
+  function show({ id, x, y }) {
+    const P = state.party || [], m = P.find((q) => q.id === id), e = state.ents.get(id), name = m?.name ?? e?.name; if (!name || id === state.me?.id) return;
+    const lead = P.find((q) => q.id === state.me.id)?.leader, pos = e || m, d = pos?.x != null ? Math.hypot(pos.x - state.pos.x, pos.z - state.pos.z) : 1e9, off = m?.online === false;
+    const why = !m ? T('само в дружина') : off ? T('не е тук') : state.me.combat ? T('не и в бой') : d > 10 ? T('ела до 10 м') : '';
+    const it = (ic, t, fn, no) => h('button', { type: 'button', role: 'menuitem', disabled: !!no, onclick: () => { hide(); fn(); } }, ico(ic), h('span', null, t), no ? h('small', null, no) : null);
+    const c = pick(CLASSES, m?.classId ?? e?.classId), lvl = m?.level ?? e?.level;
+    el.textContent = ''; el.append(h('header', null, h('b', null, name), h('small', null, [c?.name, lvl ? T('ниво {level}', { level: lvl }) : ''].filter(Boolean).join(' · '))),
+      it('trade', T('Търгувай'), () => net.send({ t: 'trade', op: 'ask', id }), why),
+      m ? (lead ? it('exit', T('Изгони'), () => ctx.confirm(T('Да изгониш {name} от дружината?', { name }), () => net.send({ t: 'party', op: 'kick', name }), T('Изгони'))) : '') : it('people', T('Покани в дружина'), () => net.send({ t: 'party', op: 'invite', name }), P.length && !lead ? T('само водачът') : ''),
+      it('talk', T('Прошепни'), () => { ctx.closeAll(); ctx.whisper(name); }, off ? T('не е тук') : ''));
+    el.hidden = false; const w = el.offsetWidth, hh = el.offsetHeight; el.style.left = Math.max(6, Math.min(innerWidth - w - 6, x)) + 'px'; el.style.top = Math.max(6, Math.min(innerHeight - hh - 6, y)) + 'px'; ctx.tips.hide(); ctx.sfx('click');
+  }
+  addEventListener('pointerdown', (e) => { if (!el.hidden && !el.contains(e.target)) hide(); }, true); addEventListener('blur', hide);
+  bus.on('playerMenu', show); bus.on('phase', hide);
+  /** Десен бутон (или бутонът ⋮ при тъч) върху портрет. */
+  const attach = (n, id) => { n.addEventListener('contextmenu', (e) => { e.preventDefault(); back = null; const i = typeof id === 'function' ? id() : id; if (i != null) show({ id: i, x: e.clientX + 2, y: e.clientY + 2 }); }); return n; };
+  return { show, hide, attach, el };
+}

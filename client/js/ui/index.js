@@ -7,16 +7,19 @@ import { createLogin } from './login.js';
 import { itemIcon } from './slots.js';
 import { item } from './names.js';
 import { inventory, character } from './win/bag.js';
-import { crafting, build, professions } from './win/craft.js';
+import { crafting, professions } from './win/craft.js';
 import { quests, talents, spells } from './win/hero.js';
-import { npc, chest } from './win/town.js';
+import { npc } from './win/town.js';
 import { social, menu, help, credits } from './win/misc.js';
 import { admin } from './win/admin.js';
+import { loot } from './win/loot.js';
+import { trade } from './win/trade.js';
+import { createPlayerMenu } from './playermenu.js';
 import map from './win/map.js';
 import { T } from '../i18n/index.js';
 
-const DEFS = Object.fromEntries([inventory, character, crafting, build, professions, quests, talents, spells, npc, chest, social, menu, help, credits, map, admin].map((d) => [d.id, d]));
-const PAIR = new Set(['inventory>character', 'character>inventory']); // тези могат да стоят отворени заедно
+const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, credits, map, admin].map((d) => [d.id, d]));
+const PAIR = new Set(['inventory>character', 'character>inventory', 'inventory>loot', 'loot>inventory', 'character>loot', 'loot>character']); // тези могат да стоят отворени заедно
 
 export function createUI({ root, state, bus, net, actions }) {
   if (!document.querySelector('link[href*="css/ui.css"]')) document.head.append(h('link', { rel: 'stylesheet', href: new URL('../../css/ui.css', import.meta.url).href }));
@@ -28,31 +31,33 @@ export function createUI({ root, state, bus, net, actions }) {
     bar: () => Array.from({ length: 10 }, (_, i) => state.me?.bar?.[i] ?? null),
     setBar(b) { state.me.bar = b; net.send({ t: 'setBar', bar: b }); mark(['bar']); },
     toBar(id) { const b = ctx.bar(); if (b.includes(id)) return ctx.toast(T('Вече е в лентата.')); const i = b.lastIndexOf(null); if (i < 0) return ctx.toast(T('Лентата е пълна. Извлечи нещо навън.'), 'error'); b[i] = id; ctx.setBar(b); },
-    useInv(i, st) { const d = item(st.item); if (d.slot) { net.send({ t: 'equip', inv: i }); ctx.sfx('equip'); } else if (st.item === 'saddle_horse') net.send({ t: 'mount', on: !state.me.mounted }); else if (d.type === 'food' || d.type === 'potion') actions.useItem(i); else if (d.type === 'tool') ctx.toast(T('Сечивото работи само, докато е в раницата.')); },
+    useInv(i, st) { const d = item(st.item); if (d.type === 'bag') { net.send({ t: 'equipBag', inv: i }); ctx.sfx('bag_on'); } else if (d.slot) { net.send({ t: 'equip', inv: i }); ctx.sfx('equip'); } else if (st.item === 'saddle_horse') net.send({ t: 'mount', on: !state.me.mounted }); else if (d.type === 'food' || d.type === 'potion') actions.useItem(i); else if (d.type === 'tool') ctx.toast(T('Сечивото работи само, докато е в раницата.')); },
     dropItem(i, st) { confirm(T('Да хвърлиш {name}{qty}? Няма връщане.', { name: item(st.item).name, qty: st.qty > 1 ? ` ×${st.qty}` : '' }), () => net.send({ t: 'dropItem', inv: i, qty: st.qty }), T('Хвърли'), st.item); } };
-  ctx.tips = createTips(root); ctx.dnd = createDnd(root);
+  ctx.tips = createTips(root); ctx.dnd = createDnd(root); ctx.pmenu = createPlayerMenu(ctx, root); ctx.whisper = (n) => hud.chat.whisper(n);
+  let ptr = { x: 0, y: 0, t: -1e9 }; addEventListener('pointerdown', (e) => { ptr = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
 
   // ---------- прозорци ----------
   function make(id) {
     const d = DEFS[id], x = h('button', { class: 'ib close', 'aria-label': T('Затвори'), onclick: () => close(id) }, h('b', null, '×')), head = h('header', { class: 'wh' }, h('span', { class: 'wi' }, ico(d.icon)), h('h2', null, d.title), x), body = h('div', { class: 'wb' }), el = h('section', { class: 'win ' + (d.cls || ''), role: 'dialog', 'aria-label': d.title, hidden: true }, head, body);
     const w = { d, el, api: d.build(ctx) }; body.append(w.api.el); layer.append(el); wins[id] = w; el.addEventListener('pointerdown', () => { el.style.zIndex = ++z; }, true);
-    let g = null, W0 = 0; new ResizeObserver(() => { const W = el.offsetWidth; if (W && W0 && W !== W0 && !g && open.has(id)) place(w); W0 = W; }).observe(el); // магазинът е по-широк от разговора
-    head.addEventListener('pointerdown', (e) => { if (small() || e.target.closest('button') || e.button) return; const r = el.getBoundingClientRect(); g = { x: e.clientX - r.left, y: e.clientY - r.top }; head.setPointerCapture(e.pointerId); });
-    head.addEventListener('pointermove', (e) => { if (g) at(w, e.clientX - g.x, e.clientY - g.y); }); const end = () => { if (g) { g = null; store.set('pos.' + id, w.pos); } }; head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+    let g = null, W0 = 0; new ResizeObserver(() => { const W = el.offsetWidth, H = el.offsetHeight; if (W && W0 && W !== W0 && !g && open.has(id)) place(w); else if (H && !g && w.pos && !small() && w.pos[1] + H > innerHeight - 4) at(w, w.pos[0], Math.max(4, innerHeight - H - 4)); W0 = W; }).observe(el); // магазинът е по-широк от разговора
+    head.addEventListener('pointerdown', (e) => { if ((small() && !d.float) || e.target.closest('button') || e.button) return; const r = el.getBoundingClientRect(); g = { x: e.clientX - r.left, y: e.clientY - r.top }; head.setPointerCapture(e.pointerId); });
+    head.addEventListener('pointermove', (e) => { if (g) at(w, e.clientX - g.x, e.clientY - g.y); }); const end = () => { if (g) { g = null; if (d.float) w.at = w.pos; else store.set('pos.' + id, w.pos); } }; head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
     return w;
   }
   function at(w, x, y) { x = Math.round(Math.max(60 - w.el.offsetWidth, Math.min(innerWidth - 60, x))); y = Math.round(Math.max(0, Math.min(innerHeight - 50, y))); w.pos = [x, y]; w.el.style.left = x + 'px'; w.el.style.top = y + 'px'; }
   function place(w) {
-    if (small()) { w.el.style.left = w.el.style.top = ''; return; } const p = store.get('pos.' + w.d.id, null), W = w.el.offsetWidth, H = w.el.offsetHeight, y = Math.max(8, Math.min(90, (innerHeight - H) / 2 - 20));
+    if (small() && !w.d.float) { w.el.style.left = w.el.style.top = ''; return; }
+    if (w.d.float) { if (w.at) return at(w, Math.min(w.at[0], innerWidth - w.el.offsetWidth - 4), Math.min(w.at[1], innerHeight - w.el.offsetHeight - 4)); const c = performance.now() - ptr.t < 1500, W = w.el.offsetWidth, H = w.el.offsetHeight; w.at = [Math.max(4, c ? ptr.x + 14 : innerWidth / 2 + 40), Math.max(4, c ? ptr.y - 60 : (innerHeight - H) / 2)]; return at(w, Math.min(w.at[0], innerWidth - W - 4), Math.min(w.at[1], innerHeight - H - 4)); } const p = store.get('pos.' + w.d.id, null), W = w.el.offsetWidth, H = w.el.offsetHeight, y = Math.max(8, Math.min(90, (innerHeight - H) / 2 - 20));
     if (p) return at(w, Math.min(p[0], innerWidth - W), Math.min(p[1], Math.max(0, innerHeight - H))); const mid = (innerWidth - W) / 2; at(w, w.d.side === 'left' ? Math.min(Math.max(20, Math.min(mid, innerWidth * 0.06)), Math.max(0, mid * 2 - 4)) : w.d.side === 'right' ? innerWidth - W - Math.max(20, innerWidth * 0.06) : mid, w.d.side ? Math.max(8, (innerHeight - H) / 2 - 20) : y);
   }
   function openW(id, o, swap) {
     if (!DEFS[id] || state.phase !== 'game' || id === 'admin' && !state.admin) return; const w = wins[id] || make(id); if (swap) close('menu', true);
-    if (!open.has(id)) { for (const k of [...open]) if (small() || !PAIR.has(id + '>' + k)) close(k, true); open.add(id); w.el.hidden = false; w.el.style.zIndex = ++z; root.classList.add('has-win'); w.api.open?.(o); place(w); w.el.classList.remove('in'); void w.el.offsetWidth; w.el.classList.add('in'); ctx.sfx('open'); } else w.api.open?.(o);
+    if (!open.has(id)) { w.at = null; for (const k of [...open]) if ((small() && !w.d.float) || !PAIR.has(id + '>' + k)) close(k, true); open.add(id); w.el.hidden = false; w.el.style.zIndex = ++z; root.classList.add('has-win'); w.api.open?.(o); place(w); w.el.classList.remove('in'); void w.el.offsetWidth; w.el.classList.add('in'); ctx.sfx(w.d.snd || 'open'); } else w.api.open?.(o);
   }
-  function close(id, quiet) { if (!open.delete(id)) return; const w = wins[id]; ctx.tips.hide(); w.el.hidden = true; w.api.close?.(); root.classList.toggle('has-win', open.size > 0); if (w.el.contains(document.activeElement)) document.activeElement.blur(); if (!quiet) ctx.sfx('close'); }
+  function close(id, quiet) { if (!open.delete(id)) return; const w = wins[id]; ctx.tips.hide(); if (id === 'loot') shut = { id: w.api.id, t: performance.now() }; w.el.hidden = true; w.api.close?.(); root.classList.toggle('has-win', open.size > 0); if (w.el.contains(document.activeElement)) document.activeElement.blur(); if (!quiet && !w.d.snd) ctx.sfx('close'); }
   function toggle(id) { if (id === 'chat') return hud.chat.focus(); if (open.has(id)) close(id); else openW(id); }
-  function closeAll() { if (modal) { modal(); return true; } const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
+  function closeAll() { if (modal) { modal(); return true; } if (ctx.pmenu.hide()) return true; const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
 
   // ---------- питания ----------
   function dialog(content, onOk, okText, danger) {
@@ -65,17 +70,23 @@ export function createUI({ root, state, bus, net, actions }) {
 
   // ---------- обновяване ----------
   function mark(keys) { for (const k of keys) pending.add(k); hud.dirty(keys); }
-  const front = createLogin(ctx), hud = createHud(ctx); root.append(hud.el, layer, front.el, ctx.tips.el);
+  const front = createLogin(ctx), hud = createHud(ctx); root.append(hud.el, layer, front.el, ctx.pmenu.el, ctx.tips.el);
   bus.on('self', (k) => mark(Array.isArray(k) ? k : Object.keys(k || {}))); bus.on('phase', () => { modal?.(); for (const k of [...open]) close(k, true); });
   bus.on('msg:npc', (m) => openW('npc', m)); 
-  // Сандъкът се отваря само ако ние сме го поискали; пипне ли го друг, само обновяваме вече отворения прозорец.
-  let want = null, shown = null; bus.on('useStruct', (id) => { want = { id, t: performance.now() }; });
-  bus.on('msg:chestOpen', (m) => { const mine = want?.id === m.id && performance.now() - want.t < 6000; if (mine) want = null; if (mine || (open.has('chest') && shown === m.id)) { shown = m.id; openW('chest', m); } });
+  // Плячка: списъкът идва след lootOpen и след всяко взимане; закъснял отговор за вече затворен труп не отваря прозореца пак.
+  let shut = null; bus.on('msg:lootList', (m) => { if (!open.has('loot') && shut?.id === m.id && performance.now() - shut.t < 700) return; openW('loot', m); });
+  bus.on('msg:lootClose', (m) => { if (open.has('loot') && (m.id == null || wins.loot.api.is(m.id))) close('loot'); });
+  bus.on('msg:trade', (m) => openW('trade', m)); bus.on('msg:tradeEnd', (m) => { if (open.has('trade')) { wins.trade.api.end(); close('trade', true); } hud.toast(m.done ? T('Размяната е готова.') : T('Размяната пропадна.'), 'info'); ctx.sfx(m.done ? 'trade_done' : 'trade_cancel'); });
   addEventListener('resize', () => { for (const k of open) place(wins[k]); });
   root.addEventListener('contextmenu', (e) => { if (!e.target.matches?.('input')) e.preventDefault(); });
   root.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b) { ctx.sfx('click'); if (state.phase === 'game' && e.detail > 0 && !b.closest('.modal')) b.blur(); } });
   let acc = 1;
+  // Курсорът в света: ядрото казва какво има под мишката; прозорците имат свои правила в ui.css.
+  let cur = null; const cursor = (n) => { n = /^[a-z]+$/.test(n || '') ? n : 'default'; if (n === cur) return; if (cur) document.body.classList.remove('cur-' + cur); document.body.classList.add('cur-' + n); cur = n; };
+  cursor('default'); bus.on('cursor', cursor);
   return {
+    /** E при отворена плячка: взима всичко. */
+    lootAll() { if (!open.has('loot')) return false; wins.loot.api.takeAll(); return true; },
     isOpen: (id) => open.has(id),
     update(dt) {
       if (state.phase !== 'game') return; acc += dt; if (acc < 0.1) { if (open.has('map')) wins.map.api.tick(); return; } acc = 0;

@@ -26,7 +26,7 @@ export function createMinimap(ctx) {
       if (now - nodeT > 1500) { nodeT = now; nodes = world.nodesNear(p.x, p.z, Math.min(R, 90)).filter((n) => { const t = world.NODE_TYPES[n.type]; return t && t.prof !== 'woodcutting' && t.prof && n.type !== 'rock'; }); }
       for (const n of nodes) { if (state.nodesDown.has(n.id)) continue; const [x, y] = P(n.x, n.z), t = world.NODE_TYPES[n.type].prof; g.fillStyle = t === 'mining' ? '#ffb066' : t === 'fishing' ? '#9fe0ff' : '#b6f07a'; g.strokeStyle = '#1a0f07'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.fill(); g.stroke(); }
     }
-    g.fillStyle = '#5b3a20'; for (const s of state.structs.values()) if (Math.abs(s.x - p.x) < R && Math.abs(s.z - p.z) < R) { const [x, y] = P(s.x, s.z), q = Math.max(4, 2 * k); g.fillRect(x - q / 2, y - q / 2, q, q); }
+    g.fillStyle = '#5b3a20'; for (const s of world?.STATIONS || []) if (Math.abs(s.x - p.x) < R && Math.abs(s.z - p.z) < R) { const [x, y] = P(s.x, s.z), q = Math.max(4, 2 * k); g.fillRect(x - q / 2, y - q / 2, q, q); }
     const Q = questHelp().filter((q) => isTracked(q.id)), want = wantedMobs();
     for (const q of Q) for (const s of q.spots) if (s.r && Math.abs(s.x - p.x) < R + s.r && Math.abs(s.z - p.z) < R + s.r) { const [x, y] = P(s.x, s.z); g.beginPath(); g.arc(x, y, s.r * k, 0, TAU); g.fillStyle = 'rgba(255,200,40,.2)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,214,70,.85)'; g.stroke(); }
     const late = [];

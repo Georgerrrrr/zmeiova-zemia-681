@@ -8,13 +8,14 @@ import { T } from '../i18n/index.js';
 export const coins = (n) => h('span', { class: 'coins' }, ico('coin'), String(Math.round(n || 0)));
 const line = (t, cls) => h('p', { class: cls }, t);
 
-export function itemCard(id, { me, qty, price, compare = true } = {}) {
+export function itemCard(id, { me, qty, price, compare = true, worn } = {}) {
   const d = item(id), q = QUALITY[d.quality || 0] || QUALITY[0], cur = me?.equipment?.[d.slot]?.item, old = compare && cur && cur !== id ? item(cur) : null, out = [];
   if (d.weapon) {
     const w = d.weapon, dps = (w.damage[0] + w.damage[1]) / 2 / w.speed;
     out.push(h('p', { class: 'row' }, h('b', null, T('{damage}–{damage2} щети', { damage: w.damage[0], damage2: w.damage[1] })), h('span', null, T('Бързина {speed} сек', { speed: num(w.speed) }))), line(T('{dps} щети в секунда{range}', { dps: num(dps), range: w.range > 4 ? T(', обхват {range} м', { range: w.range }) : '' }), 'dim'));
     if (old?.weapon) { const diff = dps - (old.weapon.damage[0] + old.weapon.damage[1]) / 2 / old.weapon.speed; if (Math.abs(diff) > 0.05) out.push(line(T('{diff}{diff2} щети в секунда спрямо носеното', { diff: diff > 0 ? '▲ +' : '▼ −', diff2: num(Math.abs(diff)) }), diff > 0 ? 'good' : 'bad')); }
   }
+  if (d.type === 'bag') out.push(line(T('{n} места за вещи', { n: d.slots || 0 }), 'good'), line(worn ? T('Десен бутон я сваля. Предметите в нея трябва да се поберат другаде.') : T('Десен бутон я слага. Могат да се носят пет.'), 'dim'));
   if (d.tool) out.push(line(T('{kind}, степен {tier}', { kind: TOOL[d.tool.kind] || T('Сечиво'), tier: d.tool.tier ?? 0 })), line(T('Действа от раницата.'), 'dim'));
   const keys = new Set([...Object.keys(d.stats || {}), ...(old ? Object.keys(old.stats || {}) : [])]);
   for (const k of keys) {
@@ -54,13 +55,14 @@ export const profOf = (id) => pick(PROFESSIONS, id);
 export function createTips(root) {
   const el = h('div', { class: 'tip', hidden: true, role: 'tooltip' }); root.append(el);
   let owner = null, pinned = false, timer = 0;
-  function place(r) {
-    const w = el.offsetWidth, hh = el.offsetHeight, m = 8; let x = r.right + m, y = r.top;
-    if (innerWidth < 620) { x = Math.max(m, Math.min(innerWidth - w - m, r.left + r.width / 2 - w / 2)); y = r.top - hh - m; if (y < m) y = r.bottom + m; }
-    else if (x + w > innerWidth - m) x = r.left - w - m;
-    el.style.left = Math.max(m, Math.min(innerWidth - w - m, x)) + 'px'; el.style.top = Math.max(m, Math.min(innerHeight - hh - m, y)) + 'px';
+  function place(r, side) {
+    // първото място, което се събира, без да закрива самия предмет: вдясно, вляво, отгоре, отдолу; иначе страната с най-много място
+    const w = el.offsetWidth, hh = el.offsetHeight, m = 8, W = innerWidth, H = innerHeight, cx = (x) => Math.max(m, Math.min(W - w - m, x)), cy = (y) => Math.max(m, Math.min(H - hh - m, y)), mid = r.left + r.width / 2 - w / 2;
+    const room = { r: W - r.right - m - w, l: r.left - m - w, t: r.top - m - hh, b: H - r.bottom - m - hh }, at = { r: [r.right + m, cy(r.top)], l: [r.left - w - m, cy(r.top)], t: [cx(mid), r.top - hh - m], b: [cx(mid), r.bottom + m] };
+    const k = (side || W < 620 ? ['t', 'b', 'r', 'l'] : ['r', 'l', 't', 'b']).find((q) => room[q] >= m) || Object.keys(room).sort((a, b) => room[b] - room[a])[0], [x, y] = at[k];
+    el.style.left = cx(x) + 'px'; el.style.top = cy(y) + 'px';
   }
-  function show(anchor, content, pin) { clearTimeout(timer); el.textContent = ''; el.append(content); el.hidden = false; el.classList.toggle('pinned', !!pin); owner = anchor; pinned = !!pin; place(anchor.getBoundingClientRect()); }
+  function show(anchor, content, pin) { clearTimeout(timer); el.textContent = ''; el.append(content); el.hidden = false; el.classList.toggle('pinned', !!pin); owner = anchor; pinned = !!pin; place(anchor.getBoundingClientRect(), anchor._tipTop); }
   function hide(force) { if (pinned && !force) return; el.hidden = true; owner = null; pinned = false; clearTimeout(timer); }
   addEventListener('pointerdown', (e) => { if (!el.hidden && !el.contains(e.target) && !owner?.contains(e.target)) hide(true); }, true);
   /** make() връща елемент или null */
