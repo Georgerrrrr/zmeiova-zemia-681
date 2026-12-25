@@ -19,6 +19,8 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm --prefix desktop ci
+      - name: Линкът за приятели, пет пъти поред
+        run: node desktop/fetch-tunnel.mjs win; node tools/ci/link-check.mjs
       - name: Сглобяване
         run: npm --prefix desktop run build:win
       - name: Проверка на инсталатора

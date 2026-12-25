@@ -84,7 +84,7 @@ try {
   await again.evaluate(() => __game.actions.login('login', 'domakin', 'parola123'));
   await again.waitForFunction(() => __game.state.chars[0]?.name === 'Домакин', null, { timeout: 150000 }); step('след ново пускане героят е там (' + world.chars.length + ' записани)');
   await app.close();
-} catch (e) { for (const [i, w] of app.windows().entries()) await shot(w, 'greshka-' + i).catch(() => {}); try { console.log(fs.readFileSync(path.join(DATA, 'link.log'), 'utf8').slice(-4000)); } catch { /* няма */ } await app.close().catch(() => {}); throw e; }
+} catch (e) { for (const [i, w] of app.windows().entries()) await shot(w, 'greshka-' + i).catch(() => {}); try { console.log(fs.readFileSync(path.join(DATA, 'link.log'), 'utf8').split('\n').filter((l) => !/precheck|ICMP|\| {2}/.test(l)).join('\n').slice(-6000)); } catch { /* няма */ } await app.close().catch(() => {}); throw e; }
 
 if (dir) {
   const un = fs.readdirSync(dir).find((f) => /^Uninstall.*\.exe$/i.test(f)); execFileSync(path.join(dir, un), ['/S'], { timeout: 120000 });

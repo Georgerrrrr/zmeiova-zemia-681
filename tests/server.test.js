@@ -398,8 +398,8 @@ test('линк за приятели: адресът се разпознава �
   assert.equal(clientIp(req('::ffff:127.0.0.1', '5.6.7.8')), '5.6.7.8'); assert.equal(clientIp(req('9.9.9.9', '5.6.7.8')), '9.9.9.9', 'чужда връзка не може да се представи за друга');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tun-')), mark = path.join(dir, 'n'), bin = path.join(dir, 'cf');
   if (process.platform !== 'win32') { // първото пускане пада, второто дава линк
-    fs.writeFileSync(bin, `#!/bin/sh\nif [ ! -f "${mark}" ]; then touch "${mark}"; exit 1; fi\necho "https://a-b-c.trycloudflare.com" >&2; echo "Registered tunnel connection" >&2; exec sleep 30\n`, { mode: 0o755 });
-    let t; const url = await new Promise((ok, no) => { t = openTunnel({ bin, port: 1, check: async () => true, onState: (s) => { if (s.state === 'ready') ok(s.url); if (s.state === 'failed') no(new Error('failed')); } }); }); assert.equal(url, 'https://a-b-c.trycloudflare.com'); t.stop();
+    fs.writeFileSync(bin, `#!/bin/sh\nif [ ! -f "${mark}" ]; then touch "${mark}"; exit 1; fi\nprintf "https://a-b-c.trycl" >&2; sleep 0.2; echo "oudflare.com" >&2; echo "Registered tunnel connection" >&2; exec sleep 30\n`, { mode: 0o755 });
+    let t, asked = 0; const url = await new Promise((ok, no) => { t = openTunnel({ bin, port: 1, exists: async () => { if (!asked++) throw new Error('ENOTFOUND'); return true; }, check: async () => true, onState: (s) => { if (s.state === 'ready') ok(s.url); if (s.state === 'failed') no(new Error('failed')); } }); }); assert.equal(url, 'https://a-b-c.trycloudflare.com'); t.stop();
   }
   const none = await new Promise((ok) => openTunnel({ bin: path.join(dir, 'nyama'), port: 1, onState: (s) => s.state !== 'starting' && ok(s.state) })); assert.equal(none, 'failed'); fs.rmSync(dir, { recursive: true, force: true });
 });

@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
+import dns from 'node:dns/promises';
 
 const URL_RE = /https:\/\/[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com/;
 /** Чете изхода на cloudflared: адрес и готова връзка. */
@@ -13,8 +14,21 @@ export function parseTunnel(state, text) {
   return state;
 }
 
+/** Има ли вече такъв адрес: питаме направо сървърите на trycloudflare.com. Домашният DNS (и Windows)
+ *  помнят отговора „няма такъв адрес" с минути, затова не го питаме, преди адресът наистина да съществува. */
+let NS = null;
+export async function published(host) {
+  if (!NS) {
+    const ips = await Promise.all((await dns.resolveNs('trycloudflare.com')).map((n) => dns.resolve4(n).catch(() => [])));
+    NS = ips.flat(); if (!NS.length) { NS = null; throw new Error('няма DNS'); }
+  }
+  const r = new dns.Resolver({ timeout: 2000, tries: 1 }); r.setServers(NS);
+  return (await r.resolve4(host)).length > 0;
+}
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
 /** onState({state:'starting'|'ready'|'failed', url?}); stop() спира и не пуска наново. */
-export function openTunnel({ bin, port, onState, log = null, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(6000) }).then((r) => r.ok) }) {
+export function openTunnel({ bin, port, onState, log = null, exists = published, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.ok) }) {
   let proc = null, stopped = false, tries = 0, timer = null;
   const say = (s) => { if (!stopped) onState(s); };
   function run() {
@@ -22,19 +36,24 @@ export function openTunnel({ bin, port, onState, log = null, check = (u) => fetc
     say({ state: 'starting' });
     if (!fs.existsSync(bin)) return say({ state: 'failed' });
     // Играта може да заеме целия процесор; връзката с приятелите има предимство
-    const st = { url: null, up: false }; let checking = false;
+    const st = { url: null, up: false }; let checking = false, text = '';
     const p = proc = spawn(bin, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     if (p.pid) try { os.setPriority(p.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* без права: остава обикновен */ }
     const read = async (d) => {
       if (log) fs.appendFile(log, d, () => {});
-      parseTunnel(st, String(d));
+      text = (text + d).slice(-8000); parseTunnel(st, text); // адресът може да дойде на две парчета
       if (!st.url || !st.up || checking) return;
       checking = true;
-      // Името се разнася за няколко секунди; твърде ранно питане се запомня като „няма такъв адрес"
-      await new Promise((r) => setTimeout(r, 4000));
-      for (let i = 0; i < 12 && proc === p && !stopped; i++) {
-        if (await check(st.url).catch(() => false)) { tries = 0; return say({ state: 'ready', url: st.url }); }
-        await new Promise((r) => setTimeout(r, 3000));
+      const note = (s) => { if (log) fs.appendFile(log, `[играта] ${s}\n`, () => {}); };
+      const end = Date.now() + 20000; let there = false;
+      while (!there && Date.now() < end && proc === p && !stopped) {
+        there = await exists(new URL(st.url).hostname).catch((e) => { note('адрес: ' + (e.code || e.message)); return false; });
+        if (!there) await pause(1000);
+      }
+      note(there ? 'адресът съществува' : 'адресът не е потвърден');
+      for (let i = 0; i < 3 && proc === p && !stopped; i++) {
+        if (await check(st.url).catch((e) => { note('проба: ' + (e.cause?.code || e.message)); return false; })) { tries = 0; return say({ state: 'ready', url: st.url }); }
+        await pause(1500);
       }
       // Домашният DNS понякога бави отговора, а за приятелите линкът вече работи
       if (proc === p) say({ state: 'ready', url: st.url, unchecked: true });
