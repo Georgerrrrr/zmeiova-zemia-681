@@ -53,8 +53,11 @@ function showUpdate(s) {
   $('update').hidden = !s || s.state === 'none'; $('updateGo').hidden = !['found', 'failed'].includes(s?.state); if ($('update').hidden) return;
   $('updateText').textContent = { found: `Има нова версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия${s.mb ? ` (${s.mb} MB)` : ''}… ${s.percent || 0}%`, ready: 'Инсталирам. Играта ще се пусне сама.', failed: 'Обновяването не стана. Провери интернета си и опитай пак.' }[s.state];
 }
+// Докладите са само за собственика: при играчите разделът не се вижда. Ctrl+Shift+F2 го отваря; с въведен ключ стои открит.
+let owner = false;
+addEventListener('keydown', async (e) => { if (e.code !== 'F2' || !e.ctrlKey || !e.shiftKey || e.repeat) return; e.preventDefault(); owner = !owner; const r = await api.reports(); if (r.ok) showReports(r); if (owner) $('reports').scrollIntoView({ block: 'end' }); });
 function showReports(s) {
-  if (!s) return; const n = s.pending;
+  if (!s) return; const n = s.pending; $('reports').hidden = !owner && !s.connected;
   $('repCount').textContent = n === 1 ? 'Доклади: 1 чака' : `Доклади: ${n} чакат`; $('repRun').hidden = !s.connected || !n; $('repRun').disabled = s.working; $('repOff').hidden = !s.connected;
   $('repSetup').textContent = s.connected ? 'Смени ключа' : 'Свържи с GitHub'; if (s.repo && !$('repRepo').value) $('repRepo').value = s.repo;
   const link = s.connected ? `Свързано с ${s.repo}.${s.saved ? '' : ' Този компютър не може да пази ключа шифрован, затова той не е записан: след затваряне на приложението го въведи пак.'}` : 'Когато играч натисне F2, докладът идва в папката на този компютър.';
