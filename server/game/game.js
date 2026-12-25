@@ -1,13 +1,11 @@
 // Ядро на играта: свят, сесии, движение, снимки. Без node и DOM: върви и в браузъра (соло).
-import { TICK_HZ, SNAP_HZ, VIEW_RADIUS, MAX_LEVEL, SPEED, STAMINA, DODGE, INTERACT_RANGE, POIS_, CITIES_ } from './refs.js';
+import { BREATH_MS, TICK_HZ, SNAP_HZ, VIEW_RADIUS, MAX_LEVEL, SPEED, STAMINA, DODGE, INTERACT_RANGE, POIS_, CITIES_ } from './refs.js';
 import { heightAt, waterAt, inBounds, inSafeZone, isWalkable, regionAt, slopeAt, MAX_WALK_SLOPE } from '../../shared/world.js';
-import { settleStructs } from './settle.js';
 import { deriveStats, xpForLevel, mobXp } from '../../shared/formulas.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { NPCS } from '../../shared/data/npcs.js';
 import { CLASSES } from '../../shared/data/classes.js';
 import { AURAS } from '../../shared/data/auras.js';
-import { PIECES } from '../../shared/data/pieces.js';
 import { Grid, bucket, isNum, r2, randInt, within, dist2, wrapAngle } from './util.js';
 import { createCombat } from './combat.js';
 import { createAI } from './ai.js';
@@ -16,22 +14,27 @@ import { installQuests } from './quests.js';
 import { installAdmin } from './admin.js';
 import { installHoro } from './horo.js';
 import { installItems, SADDLE } from './items.js';
-import { installBuild } from './build.js';
+import { installGather } from './gather.js';
+import { installLoot } from './loot.js';
+import { installTrade } from './trade.js';
+import { installDive } from './dive.js';
+import { refundStructs } from './migrate.js';
 import { installSocial } from './social.js';
-import { sanitizeInv } from './inventory.js';
+import { cleanItems, merge } from './inventory.js';
 import { tx } from './text.js';
 
-const ANIMS = new Set(['idle', 'walk', 'run', 'sprint', 'jump', 'swim', 'block', 'sit', 'ride', 'dance']);
+const ANIMS = new Set(['idle', 'walk', 'run', 'sprint', 'jump', 'swim', 'dive', 'block', 'sit', 'ride', 'dance', 'chop', 'mine', 'pick']);
 const NEVER_DROPPED = new Set([SADDLE]);
 const DROPPED_TYPES = new Set(['material', 'food', 'trophy']);
 const FAR = 60 * 60;                   // отвъд 60 м стига половината честота
 const JUMP_MS = 700;                   // един скок (0.75 сек във въздуха) се плаща веднъж
 const LINGER_MS = 8000;                // излезе ли по време на бой, героят остава толкова в света
+const REFUND_MS = 365 * 24 * 3600e3;   // вързопът със старите вещи чака една година
 const SYNC_RADIUS = 3, SYNC_MS = 1000; // след телепорт чакаме клиента да потвърди мястото
 
 export function createGame({ storage, now }) {
   const data = storage.load() || {};
-  const grids = { ents: new Grid(32), structs: new Grid(16) };
+  const grids = { ents: new Grid(32) };
   const handlers = new Map(), sessions = new Set();
   let events = [], tickNo = 0, seq = 0, lastWarn = 0;
 
@@ -59,8 +62,8 @@ export function createGame({ storage, now }) {
 
   const NOBODY = { send() {}, error() {} }; // сесия на герой, чийто играч си е тръгнал
   const G = {
-    world, storage, grids, npcByDef: new Map(), byChar: new Map(), ownCount: new Map(),
-    accounts: new Map(), chars: new Map(), names: new Map(), meta: { nextChar: data.nextChar || 1, nextStruct: data.nextStruct || 1 },
+    world, storage, grids, npcByDef: new Map(), byChar: new Map(), refunds: new Map(),
+    accounts: new Map(), chars: new Map(), names: new Map(), meta: { nextChar: data.nextChar || 1 },
     on: (t, opts, fn) => handlers.set(t, { ...opts, fn }),
   };
   for (const a of data.accounts || []) G.accounts.set(a.key, a);
@@ -109,22 +112,21 @@ export function createGame({ storage, now }) {
 
   function onMobKilled(mob, credited) {
     const def = mob.def, list = (credited || []).filter((p) => p && world.players.has(p.id));
-    if (!def || !list.length) return;
+    if (!def || !list.length || mob.escort) return;
     const n = list.length, share = def.boss || n === 1 ? 1 : (1 + 0.25 * (n - 1)) / n;
     for (const p of list) {
       const xp = p.level >= MAX_LEVEL ? 0 : Math.round(mobXp(def.xp || 0, mob.level, p.level) * share);
       const gold = Math.round(randInt(def.gold?.[0] || 0, def.gold?.[1] || 0) * (def.boss ? 1 : 1 / n));
       const items = G.rollLoot(def.loot); // всеки хвърля за себе си: никой не краде плячка
-      p.gold += gold; if (gold) world.dirty(p, 'gold');
-      if (items.length) G.give(p, items, mob);
-      if (items.length || gold || xp) world.send(p, { t: 'loot', items, gold, xp });
+      G.leaveLoot(mob, p, items, gold); // чака в трупа
+      if (xp) world.send(p, { t: 'loot', items: [], gold: 0, xp });
       G.questEvent(p, 'kill', mob.mob);
       gainXp(p, xp);
     }
     if (def.boss) for (const p of world.players.values()) world.toast(p, tx('{mob} е повален от {names}!', { mob: ['MOBS', def.id], names: list.map((q) => q.name).join(', ') }), 'boss');
   }
   function onPlayerDied(p, killer) {
-    p.diedAt = world.now; p.sync = null; G.dismount(p);
+    p.diedAt = world.now; p.sync = null; G.dismount(p); G.tradeStop(p);
     world.dirty(p, 'dead', 'hp');
     if (killer?.kind === 'player' && killer !== p) return; // при двубой нищо не се губи
     const items = [];
@@ -146,8 +148,6 @@ export function createGame({ storage, now }) {
   const pois = Object.values(POIS_);
   G.poiAt = (p) => { let best = null; for (const o of pois) if (within(p, o, o.radius) && (!best || o.radius < best.radius)) best = o; return best; };
   const respawnPoint = (p) => {
-    if (p.bind && G.bedAt(p.bind)) return p.bind;
-    if (p.bind) { p.bind = null; world.dirty(p, 'bind'); world.toast(p, tx('Леглото ти вече го няма.'), 'info'); }
     let best = CITIES_[0], bd = Infinity;
     for (const c of CITIES_) if (p.visited.includes(c.id) && dist2(p, c) < bd) { bd = dist2(p, c); best = c; }
     return G.findSpot(best.x, best.z);
@@ -162,9 +162,9 @@ export function createGame({ storage, now }) {
     level: (p) => p.level, xp: (p) => p.xp, xpNext: (p) => xpForLevel(p.level), gold: (p) => p.gold,
     hp: (p) => Math.ceil(p.hp), maxHp: (p) => p.maxHp, res: (p) => Math.round(p.res), maxRes: (p) => p.maxRes, stamina: (p) => Math.round(p.stamina), maxStamina: (p) => p.maxStamina,
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
-    inventory: (p) => p.inventory, equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, gcdUntil: (p) => p.gcdUntil,
+    inventory: (p) => p.inventory, bags: (p) => p.bags, baseSlots: (p) => p.baseSlots, breath: (p) => G.breathOf(p), equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
-    auras: netAuras, cast: (p) => netCast(p.cast), bind: (p) => p.bind, graves: (p) => G.gravesOf(p), god: (p) => !!p.god, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
+    auras: netAuras, cast: (p) => netCast(p.cast), bind: () => null, graves: (p) => G.gravesOf(p), god: (p) => !!p.god, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
   };
   const SELF_KEYS = Object.keys(SELF);
   const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
@@ -175,7 +175,7 @@ export function createGame({ storage, now }) {
     const p = {
       id: world.newId(), kind: 'player', ...rest, session: s, dirtyKeys: new Set(), known: new Map(), questVer: 1, evFrom: 0,
       anim: 'idle', auras: (rest.auras || []).map((a) => ({ ...a })), cast: null, target: null, dead: false, combatUntil: 0, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0,
-      mounted: false, mountAt: 0, rested: false, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
+      mounted: false, mountAt: 0, rested: false, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, trade: null, tradeAsk: null, breathLeft: BREATH_MS, riseBudget: 1, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
     };
     p.knew = new Set(abilitiesOf(p).filter((a) => knowsAbility(p, a)));
     p.bar = p.bar.map((b) => (typeof b === 'string' && (b.startsWith('item:') ? G.itemOk(b.slice(5)) : knowsAbility(p, b)) ? b : null));
@@ -186,25 +186,24 @@ export function createGame({ storage, now }) {
       Object.assign(p, pickXYZ(respawnPoint(p))); if (wasDead) p.hp = Math.ceil(p.maxHp / 2);
     }
     { // релефът може да се е променил от последния запис: никой не влиза под земята, във въздуха или на отвесна скала
-      const near = world.structuresNear(p.x, p.z, 6); if (!near.length && slopeAt(p.x, p.z) > MAX_WALK_SLOPE) Object.assign(p, pickXYZ(G.findSpot(p.x, p.z)));
-      const ground = heightAt(p.x, p.z), floor = Math.max(ground, waterAt(p.x, p.z) - 1.25); if (!isNum(p.y) || p.y < ground || (!near.length && p.y > floor + 3)) p.y = floor;
-      const bed = p.bind && world.structuresNear(p.bind.x, p.bind.z, 0.5).find((o) => PIECES[o.piece].fn === 'bed'); if (bed && Math.abs(bed.y - p.bind.y) >= 1) p.bind = { ...p.bind, y: bed.y };
+      if (slopeAt(p.x, p.z) > MAX_WALK_SLOPE) Object.assign(p, pickXYZ(G.findSpot(p.x, p.z)));
+      const ground = heightAt(p.x, p.z), floor = Math.max(ground, waterAt(p.x, p.z) - 1.25); if (!isNum(p.y) || p.y < ground || p.y > floor + 3) p.y = floor;
     }
     p.region = regionAt(p.x, p.z);
     p.rested = isRested(p); if (p.rested) recalc(p);
     s.player = p; world.add(p); G.byChar.set(p.charId, p); G.partyEnter(p); G.refreshQuests(p, true);
-    welcome(s, p);
+    welcome(s, p); G.payRefund(p);
     for (const q of world.players.values()) if (q !== p) world.system(q, tx('{name} влезе в играта.', { name: p.name }));
   };
   function welcome(s, p) {
     p.evFrom = events.length; p.dirtyKeys.clear();
-    s.send({ t: 'welcome', id: p.id, time: world.now, you: selfOf(p), down: [...G.down.keys()], structs: [...world.structures.values()].map(G.netStruct), online: world.players.size, admin: s.admin });
+    s.send({ t: 'welcome', id: p.id, time: world.now, you: selfOf(p), down: [...G.down.keys()], structs: [], online: world.players.size, admin: s.admin });
   }
   const pickXYZ = ({ x, y, z }) => ({ x, y, z });
   G.leaveWorld = (s) => {
     const p = s.player; if (!p) return;
     world.combat.setAttack(p, false); world.combat.setBlock(p, false); world.combat.cancelCast(p);
-    s.player = null; G.stopViewing(p);
+    G.tradeStop(p); world.ai.stopEscort?.(p); s.player = null;
     if (p.dead || p.combatUntil <= world.now) return removePlayer(p);
     // бягство от бой: героят остава без стопанин и може да загине
     p.session = NOBODY; p.linger = world.now + LINGER_MS; p.anim = 'idle'; p.mountAt = 0; p.sync = null;
@@ -238,18 +237,20 @@ export function createGame({ storage, now }) {
     if (jumps && p.stamina < STAMINA.jump * 0.5) anim = 'run';
     const mods = world.combat.modsOf(p), stuck = mods.stunned || mods.rooted;
     const k = stuck ? 0 : (p.stats.speed || 1) * (mods.speed ?? 1) * 1.2, dt = Math.min(1, (t - p.lastMove) / 1000);
-    const run = (p.mounted ? SPEED.mount : SPEED.run) * k, sprint = SPEED.sprint * k;
+    const under = G.isUnder(p) && G.isUnder(m); if (under) { anim = 'dive'; G.dismount(p); } else if (anim === 'dive') anim = 'swim';
+    const run = under ? SPEED.swim * k * 1.15 : (p.mounted ? SPEED.mount : SPEED.run) * k, sprint = under ? run : SPEED.sprint * k;
     // над бягане се стига само срещу издръжливост: платен скок, време, таксувано от боя (sprintPaid), или каквото е останало
     const fast = !p.mounted && (anim === 'sprint' || p.anim === 'sprint' || anim === 'jump'), leap = anim === 'jump' && (jumps || t < p.jumpUntil);
     const fastT = !fast ? 0 : leap ? dt : Math.min(dt, p.sprintPaid + p.stamina / STAMINA.sprint);
     p.budget = Math.min(Math.max(fast ? sprint : run, 2), p.budget + run * dt + (sprint - run) * fastT); p.lastMove = t;
     const d = Math.hypot(m.x - p.x, m.z - p.z);
     if (d > p.budget + 0.3 || !inBounds(m.x, m.z)) return resync(p); // без нов запас: отказът не бива да печели път
+    if (!G.mayRise(p, m, dt)) return resync(p);
     p.budget -= d; // може и малко под нулата: толерансът не се подарява на всяка стъпка
     const ground = heightAt(m.x, m.z), water = waterAt(m.x, m.z), floor = Math.max(ground, water - 1.6);
     let y = m.y;
-    if (y < ground - 1.5) y = ground;
-    if (y > floor + 2.6 && !world.structuresNear(m.x, m.z, 4).some((o) => o.y + PIECES[o.piece].size[1] > y - 3)) {
+    if (y < ground - (under ? 0 : 1.5)) y = ground;
+    if (y > floor + 2.6) {
       if (!p.airAt) { p.airAt = t; p.airY = y; }
       else if (t - p.airAt > 1500 && y > p.airY - 2) return world.place(p, m.x, floor, m.z); // виси във въздуха
     } else p.airAt = 0;
@@ -301,7 +302,7 @@ export function createGame({ storage, now }) {
   };
   G.on('interact', { state: 'game' }, (s, m) => {
     const p = s.player, e = typeof m.id === 'string' ? world.entities.get(m.id) : null;
-    if (!e) { if (typeof m.id === 'string' && world.structures.has(m.id)) G.useStructById(s, m.id); return; }
+    if (!e) return; if (e.kind === 'mob') return G.openLoot(s, e);
     if (!within(p, e, INTERACT_RANGE + 0.5)) return s.error(tx('Твърде далеч си.'));
     if (e.kind === 'grave') return G.openGrave(s, e);
     if (e.kind !== 'npc') return;
@@ -309,7 +310,7 @@ export function createGame({ storage, now }) {
   });
   G.on('ping', { state: 'any', dead: true }, (s, m) => s.send({ t: 'pong', c: isNum(m.c) || Number.isFinite(m.c) ? m.c : null, time: world.now, online: world.players.size }));
 
-  installAccounts(G); installQuests(G); installAdmin(G); installHoro(G); installItems(G); installBuild(G); installSocial(G);
+  installAccounts(G); installQuests(G); installAdmin(G); installHoro(G); installItems(G); installGather(G); installSocial(G); installLoot(G); installTrade(G); installDive(G);
 
   for (const d of Object.values(NPCS)) {
     const c = Object.hasOwn(POIS_, d.city) ? POIS_[d.city] : null;
@@ -318,13 +319,20 @@ export function createGame({ storage, now }) {
     const e = world.add({ id: world.newId(), kind: 'npc', npc: d.id, def: d, name: d.name, x, y: heightAt(x, z), z, yaw: d.yaw || 0, anim: 'idle', hp: 100, maxHp: 100, level: d.level || 20, auras: [], cast: null, target: null, dead: false, combatUntil: 0 });
     G.npcByDef.set(d.id, e);
   }
-  settleStructs(data.structs);
-  for (const st of data.structs || []) G.loadStruct(st);
+  G.refund = (owner, items) => { const all = merge([...(G.refunds.get(owner) || []), ...items]); if (all.length) G.refunds.set(owner, all); };
+  /** Дължимото от стария свят: излиза от списъка и влиза във вързопа в една стъпка, затова идва точно веднъж. */
+  G.payRefund = (p) => {
+    const items = G.refunds.get(p.charId); if (!items) return;
+    G.refunds.delete(p.charId); G.dropBag(p, items, p, tx('Вързоп от стария дом'), REFUND_MS);
+    world.toast(p, tx('Вещите и материалите от стария ти дом са във вързопа до теб.'), 'info');
+  };
+  for (const [owner, items] of data.refunds || []) if (G.chars.has(owner)) G.refund(owner, cleanItems(items));
+  for (const [owner, items] of refundStructs(data.structs)) if (G.chars.has(owner)) G.refund(owner, items); // стар запис: в новия structs го няма
   const graveName = (g) => { // стар запис: само готовият текст
     if (typeof g.k === 'string') return { text: g.name, k: g.k, v: g.v || {} };
     const m = /^Гробът на (.+)$/.exec(g.name); return m ? tx('Гробът на {name}', { name: m[1] }) : tx(String(g.name));
   };
-  for (const g of data.graves || []) { const items = sanitizeInv(g.items, 400).filter(Boolean); if (items.length && isNum(g.x) && isNum(g.z)) G.spawnGrave({ ...g, y: world.structuresNear(g.x, g.z, 5).length ? Math.max(g.y, heightAt(g.x, g.z)) : Math.max(heightAt(g.x, g.z), waterAt(g.x, g.z)), name: graveName(g), items }); }
+  for (const g of data.graves || []) { const items = cleanItems(g.items); if (items.length && isNum(g.x) && isNum(g.z)) G.spawnGrave({ ...g, y: Math.max(heightAt(g.x, g.z), waterAt(g.x, g.z)), name: graveName(g), items }); }
   for (const [id, at] of data.down || []) if (Number.isInteger(id) && at > world.now) G.down.set(id, at);
 
   world.combat = createCombat(world);
@@ -332,9 +340,9 @@ export function createGame({ storage, now }) {
   world.ai.spawnAll();
 
   // ---------- бавни проверки (2 пъти в секунда) ----------
-  const isRested = (p) => inSafeZone(p.x, p.z) || world.structuresNear(p.x, p.z, 8).some((o) => PIECES[o.piece].fn === 'cooking');
+  const isRested = (p) => inSafeZone(p.x, p.z);
   function slowTick(p) {
-    G.horoTick(p);
+    G.horoTick(p); G.tradeTick(p); G.breathTick(p);
     if (p.dead) return;
     const foods = p.foods.length; let changed = false;
     if (foods) { p.foods = p.foods.filter((f) => f.until > world.now); if (p.foods.length !== foods) { changed = true; world.dirty(p, 'foods'); } }
@@ -373,10 +381,10 @@ export function createGame({ storage, now }) {
     set(e, 'auras', auraKey(e), netAuras); set(e, 'cast', e.cast ? e.cast.ability + e.cast.start : null, (x) => netCast(x.cast));
     if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'pvp', e.pvp); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); set(e, 'res', Math.round(e.res)); set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
   }
-  function fullEnt(e, mark) {
+  function fullEnt(e, mark, loot) {
     const o = { id: e.id, kind: e.kind, name: e.name, ...e._net };
     if (e.kind === 'player') { o.race = e.race; o.classId = e.classId; o.look = e.look; }
-    else if (e.kind === 'mob') { o.mob = e.mob; if (e.def?.boss) o.boss = true; if (e.def?.elite) o.elite = true; if (e.owner != null) o.owner = e.owner; }
+    else if (e.kind === 'mob') { o.mob = e.mob; if (e.def?.boss) o.boss = true; if (e.def?.elite) o.elite = true; if (e.escort) o.escort = e.escort; if (loot) o.loot = true; if (e.owner != null) o.owner = e.owner; }
     else if (e.kind === 'npc') { o.npc = e.npc; if (mark) o.quest = mark; }
     else if (e.kind === 'grave') { o.owner = e.owner; Object.assign(o, e.label); }
     return o;
@@ -388,8 +396,8 @@ export function createGame({ storage, now }) {
       let k = known.get(e.id); const d = dist2(p, e);
       if (!k) {
         if (d > near2) continue; // влиза на 110 м, излиза на 122: без трептене по ръба
-        refresh(e); known.set(e.id, k = { e, seq, seen: seq, qv: p.questVer, mark: e.kind === 'npc' ? G.questMark(p, e.npc) : null });
-        add.push(fullEnt(e, k.mark)); continue;
+        refresh(e); known.set(e.id, k = { e, seq, seen: seq, qv: p.questVer, mark: e.kind === 'npc' ? G.questMark(p, e.npc) : null, loot: G.hasLoot(p, e) });
+        add.push(fullEnt(e, k.mark, k.loot)); continue;
       }
       k.seen = seq;
       let u = null;
@@ -400,6 +408,7 @@ export function createGame({ storage, now }) {
         k.seq = seq;
       }
       if (e.kind === 'npc' && k.qv !== p.questVer) { k.qv = p.questVer; const mk = G.questMark(p, e.npc); if (mk !== k.mark) { k.mark = mk; u = { ...(u || { id: e.id }), quest: mk }; } }
+      if (e.loot && k.loot !== G.hasLoot(p, e)) u = { ...(u || { id: e.id }), loot: k.loot = !k.loot };
       if (u) upd.push(u);
     }
     for (const [id, k] of known) if (k.seen !== seq) { known.delete(id); del.push(id); }
@@ -478,8 +487,7 @@ export function createGame({ storage, now }) {
     const graves = [];
     for (const e of world.entities.values()) if (e.kind === 'grave') graves.push({ owner: e.owner, name: e.name, ...e.label, items: e.items, x: r2(e.x), y: r2(e.y), z: r2(e.z), until: e.until });
     return {
-      version: 1, savedAt: world.now, ...G.meta, accounts: [...G.accounts.values()], chars: [...G.chars.values()], graves, down: [...G.down],
-      structs: [...world.structures.values()].map((st) => (st.items ? { ...G.netStruct(st), items: st.items } : G.netStruct(st))),
+      version: 2, savedAt: world.now, ...G.meta, accounts: [...G.accounts.values()], chars: [...G.chars.values()], graves, down: [...G.down], refunds: [...G.refunds],
     };
   }
   /** save(true): във фонов режим, ако хранилището го умее. */

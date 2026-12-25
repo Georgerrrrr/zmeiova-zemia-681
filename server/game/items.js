@@ -1,16 +1,16 @@
-// Раница, екипировка, храна и отвари, занаяти, таланти, търговци, пътуване, кон.
-import { INV_SIZE, EQUIP_SLOTS, FOOD_SLOTS, STATION_RANGE, INTERACT_RANGE, PROF_MAX, MAIN_PROFS, MOUNT_CAST_MS, POIS_ } from './refs.js';
+// Раница, чанти, екипировка, храна и отвари, занаяти, таланти, търговци, пътуване, кон.
+import { EQUIP_SLOTS, FOOD_SLOTS, STATION_RANGE, INTERACT_RANGE, PROF_MAX, MAIN_PROFS, MOUNT_CAST_MS, POIS_ } from './refs.js';
 import { talentPointsAt, profXpFor } from '../../shared/formulas.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { RECIPES } from '../../shared/data/recipes.js';
-import { PIECES } from '../../shared/data/pieces.js';
+import * as W from '../../shared/world.js';
 import { NPCS } from '../../shared/data/npcs.js';
 import { PROFESSIONS } from '../../shared/data/professions.js';
 import { RACES } from '../../shared/data/races.js';
 import { CLASSES } from '../../shared/data/classes.js';
 import { TALENTS } from '../../shared/data/talents.js';
 import { own, isInt, within, dist2, randInt } from './util.js';
-import { addItem, countItem, exchange, moveSlot } from './inventory.js';
+import { addAll, addItem, bagSlots, cloneInv, countItem, exchange, moveSlot, resizeSection } from './inventory.js';
 import { knowsAbility } from './accounts.js';
 import { tx } from './text.js';
 
@@ -32,7 +32,7 @@ export function installItems(G) {
   const sellPrice = (it) => Math.min(Math.max(it.value > 0 ? 1 : 0, Math.floor((it.value || 0) * SELL_RATE)), Math.floor((minBuy.get(it.id) ?? Infinity) / 2));
   G.sellPrice = sellPrice;
 
-  G.invChanged = (p) => { world.dirty(p, 'inventory'); G.refreshQuests(p); };
+  G.invChanged = (p) => { world.dirty(p, 'inventory'); G.refreshQuests(p); G.tradeCheck(p); };
   /** Дава предмети; каквото не се побере, пада в торба на земята (нищо не изчезва). */
   G.give = (p, items, where = p) => {
     const rest = [];
@@ -51,12 +51,12 @@ export function installItems(G) {
     world.dirty(p, 'profs');
   };
 
-  const slotAt = (p, i) => (isInt(i, 0, INV_SIZE - 1) ? p.inventory[i] : null);
+  const slotAt = (p, i) => (isInt(i, 0, p.inventory.length - 1) ? p.inventory[i] : null);
 
   G.on('moveItem', { state: 'game' }, (s, m) => {
     const p = s.player;
-    if (!isInt(m.from, 0, INV_SIZE - 1) || !isInt(m.to, 0, INV_SIZE - 1)) return;
-    if (moveSlot(p.inventory, m.from, p.inventory, m.to, m.qty ?? undefined)) world.dirty(p, 'inventory');
+    if (!isInt(m.from, 0, p.inventory.length - 1) || !isInt(m.to, 0, p.inventory.length - 1)) return;
+    if (moveSlot(p.inventory, m.from, p.inventory, m.to, m.qty ?? undefined)) { world.dirty(p, 'inventory'); G.tradeCheck(p); }
   });
   G.on('dropItem', { state: 'game' }, (s, m) => {
     const p = s.player, it = slotAt(p, m.inv);
@@ -89,11 +89,38 @@ export function installItems(G) {
     world.recalc(p); world.dirty(p, 'equipment'); G.invChanged(p);
   });
 
+  // --- чанти: клетките им се редят след основните, в реда на местата
+  const sectionAt = (p, slot) => { let n = p.baseSlots; for (let i = 0; i < slot; i++) if (p.bags[i]) n += bagSlots(p.bags[i].item); return n; };
+  /** Сменя чантата на едно място като една сделка: или всичко се побира, или нищо не се променя. */
+  function swapBag(p, slot, next, inv) {
+    const old = p.bags[slot], r = resizeSection(inv, sectionAt(p, slot), old ? bagSlots(old.item) : 0, next ? bagSlots(next) : 0);
+    if (!addAll(r.inv, old ? [...r.spill, { item: old.item, qty: 1 }] : r.spill)) return false;
+    p.inventory = r.inv; p.bags[slot] = next ? { item: next } : null;
+    world.dirty(p, 'bags'); G.invChanged(p); return true;
+  }
+  function equipBag(s, i, want) {
+    const p = s.player, st = slotAt(p, i), it = st && ITEMS[st.item];
+    if (!it) return;
+    if (!bagSlots(it.id)) return s.error(tx('Това не е чанта.'));
+    if ((it.level || 1) > p.level) return s.error(tx('Нужно е ниво {level}.', { level: it.level }));
+    const slot = want ?? p.bags.indexOf(null);
+    if (!isInt(slot, 0, p.bags.length - 1)) return s.error(tx('Нямаш свободно място за чанта.'));
+    const inv = cloneInv(p.inventory); if (--inv[i].qty <= 0) inv[i] = null;
+    if (!swapBag(p, slot, it.id, inv)) s.error(tx('Предметите няма да се поберат. Първо освободи място.'));
+  }
+  G.on('equipBag', { state: 'game' }, (s, m) => equipBag(s, m.inv, m.slot));
+  G.on('unequipBag', { state: 'game' }, (s, m) => {
+    const p = s.player;
+    if (!isInt(m.slot, 0, p.bags.length - 1) || !p.bags[m.slot]) return;
+    if (!swapBag(p, m.slot, null, p.inventory)) s.error(tx('Предметите няма да се поберат. Първо освободи място.'));
+  });
+
   const consume = (p, i) => { const st = p.inventory[i]; if (--st.qty <= 0) p.inventory[i] = null; G.invChanged(p); };
   G.on('use', { state: 'game' }, (s, m) => {
     const p = s.player, now = world.now, st = slotAt(p, m.inv), it = st && ITEMS[st.item];
     if (!it) return;
     if (it.id === SADDLE) return mount(s, !p.mounted);
+    if (bagSlots(it.id)) return equipBag(s, m.inv);
     if (it.slot) return equip(s, m.inv);
     if (world.combat?.modsOf(p)?.stunned) return s.error(tx('Зашеметен си.'));
     if (it.food) {
@@ -115,7 +142,7 @@ export function installItems(G) {
   });
 
   // --- занаяти
-  G.stationNear = (p, fn) => world.structuresNear(p.x, p.z, STATION_RANGE).some((st) => PIECES[st.piece].fn === fn && Math.abs(st.y - p.y) < STATION_RANGE);
+  G.stationNear = (p, fn) => (W.STATIONS || []).some((st) => st.fn === fn && within(p, st, STATION_RANGE));
   G.on('craft', { state: 'game' }, (s, m) => {
     const p = s.player, r = own(RECIPES, m.recipe), qty = m.qty ?? 1;
     if (!r || !G.itemOk(r.out.item)) return s.error(tx('Няма такава рецепта.'));
@@ -129,7 +156,7 @@ export function installItems(G) {
     const err = exchange(p.inventory, r.cost.map((c) => ({ item: c.item, qty: c.qty * qty })), [{ item: r.out.item, qty: r.out.qty * qty }]);
     if (err) return s.error(err === 'cost' ? tx('Не ти стигат материали.') : tx('Раницата е пълна.'));
     if (r.prof) G.gainProf(p, r.prof, (r.xp || 0) * qty); else world.gainXp(p, (r.xp || 0) * qty);
-    G.invChanged(p); G.questEvent(p, 'craft', r.out.item, r.out.qty * qty);
+    G.invChanged(p);
     world.send(p, { t: 'loot', items: [{ item: r.out.item, qty: r.out.qty * qty }], gold: 0, xp: 0 });
   });
 
@@ -219,7 +246,7 @@ export function installItems(G) {
     if (!countItem(p.inventory, SADDLE)) return s.error(tx('Трябва ти оседлан кон. Питай коняря.'));
     if (p.level < MOUNT_LEVEL) return s.error(tx('Нужно е ниво {level}.', { level: MOUNT_LEVEL }));
     if (p.combatUntil > world.now || p.cast) return s.error(tx('Не може по време на бой.'));
-    if (p.anim === 'swim') return s.error(tx('Конят не иска във водата.'));
+    if (p.anim === 'swim' || p.anim === 'dive') return s.error(tx('Конят не иска във водата.'));
     G.horoStop(p); p.mountAt = world.now + MOUNT_CAST_MS; p.mountPos = { x: p.x, z: p.z };
   }
   G.on('mount', { state: 'game' }, (s, m) => mount(s, m.on === true));

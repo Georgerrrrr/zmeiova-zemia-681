@@ -35,9 +35,9 @@ export function installAdmin(G) {
   }
   function gear(p) {
     const best = bestGear(p.classId, p.level);
-    for (const k of EQUIP_SLOTS) if (best[k] && p.equipment[k]?.item !== best[k].id) { if (p.equipment[k]) addItem(p.inventory, p.equipment[k].item, 1); p.equipment[k] = { item: best[k].id }; }
+    for (const k of EQUIP_SLOTS) if (best[k] && p.equipment[k]?.item !== best[k].id) { if (p.equipment[k]) G.give(p, [{ item: p.equipment[k].item, qty: 1 }]); p.equipment[k] = { item: best[k].id }; }
     const top = (test) => Object.values(ITEMS).filter((i) => test(i) && (i.level || 1) <= p.level).sort((a, b) => worth(b) - worth(a) || (b.value || 0) - (a.value || 0))[0];
-    for (const it of [top((i) => i.type === 'potion' && i.id.startsWith('potion_heal')), top((i) => i.type === 'potion' && i.id.startsWith('potion_res')), top((i) => i.type === 'food')]) if (it && countItem(p.inventory, it.id) < 10) addItem(p.inventory, it.id, 10);
+    for (const it of [top((i) => i.type === 'potion' && i.id.startsWith('potion_heal')), top((i) => i.type === 'potion' && i.id.startsWith('potion_res')), top((i) => i.type === 'food')]) if (it && countItem(p.inventory, it.id) < 10) G.give(p, [{ item: it.id, qty: 10 }]);
     world.recalc(p); world.dirty(p, 'equipment'); G.invChanged(p); refill(p);
   }
   function profs(p) { for (const id of Object.keys(PROFESSIONS)) p.profs[id] = { level: PROF_MAX, xp: 0 }; world.dirty(p, 'profs'); }
@@ -51,7 +51,7 @@ export function installAdmin(G) {
     world.emit({ k: 'respawn', id: p.id }, p.x, p.z); world.dirty(p, 'dead', 'auras', 'cast', 'target', 'combat');
   }
   const OPS = {
-    max(s, p) { setLevel(s, p, MAX_LEVEL); profs(p); gear(p); if (!countItem(p.inventory, 'saddle_horse')) addItem(p.inventory, 'saddle_horse', 1); p.gold = Math.max(p.gold, 10000); G.invChanged(p); world.dirty(p, 'gold'); },
+    max(s, p) { setLevel(s, p, MAX_LEVEL); profs(p); gear(p); if (!countItem(p.inventory, 'saddle_horse')) G.give(p, [{ item: 'saddle_horse', qty: 1 }]); p.gold = Math.max(p.gold, 10000); G.invChanged(p); world.dirty(p, 'gold'); },
     level(s, p, m) { if (isInt(m.level, 1, MAX_LEVEL)) setLevel(s, p, m.level); },
     gear: (s, p) => gear(p),
     profs: (s, p) => profs(p),
@@ -71,7 +71,7 @@ export function installAdmin(G) {
     item(s, p, m) { if (!own(ITEMS, m.item)) return; if (addItem(p.inventory, m.item, isInt(m.qty, 1, 100) ? m.qty : 1)) s.error(tx('Раницата е пълна.')); G.invChanged(p); },
     quest(s, p, m) {
       const a = p.quests.active.find((k) => k.id === m.id); if (!a) return;
-      QUESTS[a.id].objectives.forEach((o, i) => { const n = o.count || 1; if (o.kind === 'collect') { const miss = n - countItem(p.inventory, o.item); if (miss > 0) addItem(p.inventory, o.item, miss); } else a.progress[i] = n; });
+      QUESTS[a.id].objectives.forEach((o, i) => { const n = o.count || 1; if (o.kind === 'collect') { const miss = n - countItem(p.inventory, o.item); if (miss > 0) G.give(p, [{ item: o.item, qty: miss }]); } else a.progress[i] = n; });
       G.invChanged(p); G.refreshQuests(p); p.questVer++; world.dirty(p, 'quests');
     },
   };

@@ -10,10 +10,13 @@ import { createGame } from '../server/game/game.js';
 import { createStorage } from '../server/storage.js';
 import { startServer, resolveStatic } from '../server/index.js';
 import { addItem, countItem, exchange, moveSlot } from '../server/game/inventory.js';
-import { ITEMS, RECIPES, PIECES, NPCS, QUESTS, MOBS, PROFESSIONS, TALENTS, CLASSES, ABILITIES } from '../shared/data/index.js';
+import { ITEMS, RECIPES, NPCS, QUESTS, MOBS, PROFESSIONS, TALENTS, CLASSES, ABILITIES, AURAS } from '../shared/data/index.js';
 import { POIS, RESOURCE_NODES, NODE_TYPES, heightAt, isWalkable, inSafeZone, inBounds, slopeAt } from '../shared/world.js';
+import * as W from '../shared/world.js';
 import { INV_SIZE, VIEW_RADIUS } from '../shared/constants.js';
-import { profXpFor } from '../shared/formulas.js';
+import { BASE_SLOTS, BREATH_MS } from '../server/game/refs.js';
+import { refundStructs } from '../server/game/migrate.js';
+import { restoreQuests } from '../server/game/quests.js';
 
 const memory = (json = null) => ({ json, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p });
 
@@ -49,8 +52,9 @@ function setup(storage = memory()) {
   };
   return { game, clock, run, client, storage, world: game.world };
 }
-const hammer = Object.values(ITEMS).find((i) => i.tool?.kind === 'hammer').id;
-const pieceBy = (fn) => Object.values(PIECES).filter((p) => p.fn === fn).sort((a, b) => a.level - b.level)[0];
+const hammer = 'axe_flint'; // неделим предмет
+const WALL = Object.fromEntries(refundStructs([{ piece: 'wood_wall', owner: 'x' }]).get('x').map((c) => [c.item, c.qty])).wood;
+const material = Object.values(ITEMS).find((i) => i.type === 'material' && i.stack >= 20).id;
 /** Равно място далеч от селища. */
 const wild = (() => {
   const c = POIS.pliska;
@@ -61,13 +65,6 @@ const wild = (() => {
   }
   throw new Error('няма равно място');
 })();
-function build(c, piece, dx = 3, dz = 0) {
-  const d = PIECES[piece], x = c.p.x + dx, z = c.p.z + dz;
-  c.p.level = Math.max(c.p.level, d.level || 1); c.p.nextBuild = 0;
-  if (!c.count(hammer)) c.give(hammer, 1);
-  for (const k of d.cost) c.give(k.item, k.qty);
-  c.send({ t: 'build', piece, x, y: heightAt(x, z), z, rot: 0 });
-}
 const noItem = (c) => c.p.inventory.concat(Object.values(c.p.equipment)).filter(Boolean);
 
 test('раница: нищо не се губи и не се множи', () => {
@@ -95,7 +92,7 @@ test('регистрация, вход, герои', () => {
   const c = client(); c.send({ t: 'auth', mode: 'login', user: 'крум', pass: 'друга1' }); assert.match(c.err(), /Грешно/);
   c.send({ t: 'enter', charId: ch.id }); assert.equal(world.players.size, 0);
   b.send({ t: 'enter', charId: ch.id }); assert.equal(world.players.size, 1);
-  const w = b.last('welcome'); assert.equal(w.you.inventory.length, INV_SIZE); assert.equal(w.you.bar.length, 10); assert.ok(w.you.bar[0]); assert.ok(w.you.stats.power > 0); assert.ok(inSafeZone(w.you.x, w.you.z));
+  const w = b.last('welcome'); assert.equal(w.you.inventory.length, BASE_SLOTS); assert.deepEqual(w.you.bags, [null, null, null, null, null]); assert.equal(w.you.bar.length, 10); assert.ok(w.you.bar[0]); assert.ok(w.you.stats.power > 0); assert.ok(inSafeZone(w.you.x, w.you.z));
   assert.ok(!JSON.stringify(b.log).includes('h:tayna1'));
   // вход от друго място изхвърля първия: един герой не може да е в света два пъти
   c.send({ t: 'auth', mode: 'token', token: tk }); assert.ok(b.closed); assert.equal(world.players.size, 0);
@@ -156,32 +153,9 @@ test('събиране и крафт', () => {
   const s = Object.values(RECIPES).filter((x) => x.prof && PROFESSIONS[x.prof].kind === 'craft' && x.station).sort((p, q) => p.profLevel - q.profLevel)[0];
   a.at(wild.x, wild.z).empty(); a.p.level = 20; a.send({ t: 'craft', recipe: s.id, qty: 1 }); assert.match(a.err(), /учиш/);
   a.p.profs[s.prof] = { level: Math.max(1, s.profLevel), xp: 0 }; run(500); a.send({ t: 'craft', recipe: s.id, qty: 1 }); assert.match(a.err(), /наблизо/);
-  build(a, pieceBy(s.station).id); assert.equal(world.structures.size, 1, a.err());
+  assert.equal(world.structures.size, 0); const st = (W.STATIONS || []).find((x) => x.fn === s.station); assert.ok(st, 'няма станция ' + s.station); a.at(st.x, st.z);
   for (const c of s.cost) a.give(c.item, c.qty);
   a.send({ t: 'craft', recipe: s.id, qty: 1 }); assert.equal(a.count(s.out.item), s.out.qty, a.err());
-});
-
-test('строеж, сандък, врата, легло, събаряне', () => {
-  const { client, run, world } = setup(), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел'); a.at(wild.x, wild.z).empty(); b.at(wild.x, wild.z).empty(); run(500); a.clear(); b.clear();
-  const chest = pieceBy('chest'), door = pieceBy('door'), bed = pieceBy('bed');
-  build(a, chest.id); run(100); assert.equal(world.structures.size, 1, a.err()); for (const c of chest.cost) assert.equal(a.count(c.item), 0);
-  const st = b.events('structAdd')[0].s; assert.equal(st.owner, a.p.charId); assert.equal(st.items, undefined, 'съдържанието не се издава');
-  build(a, chest.id); assert.match(a.err(), /вече има/); run(500);
-  const mat = chest.cost[0].item; a.empty().give(hammer, 1).give(mat, 10); const slot = a.p.inventory.findIndex((s) => s?.item === mat);
-  a.send({ t: 'useStruct', id: st.id }); assert.equal(a.last('chestOpen').items.length, 24);
-  for (const q of [0, -3, 11, 2.5, '4', NaN]) a.send({ t: 'chest', id: st.id, op: 'put', slot, qty: q === NaN ? 0 : q });
-  assert.equal(a.count(mat), 10);
-  a.send({ t: 'chest', id: st.id, op: 'put', slot, qty: 7 }); assert.equal(a.count(mat), 3); assert.equal(a.last('chestOpen').items[0].qty, 7);
-  a.send({ t: 'demolish', id: st.id }); assert.match(a.err(), /изпразни/);
-  b.send({ t: 'chest', id: st.id, op: 'take', slot: 0, qty: 7 }); assert.match(b.err(), /заключен/); b.send({ t: 'demolish', id: st.id }); assert.match(b.err(), /твое/);
-  a.send({ t: 'chest', id: st.id, op: 'take', slot: 0, qty: 7 }).send({ t: 'chest', id: st.id, op: 'take', slot: 0, qty: 7 }); assert.equal(a.count(mat), 10);
-  a.empty().give(hammer, 1).send({ t: 'demolish', id: st.id }).send({ t: 'demolish', id: st.id }); for (const c of chest.cost) assert.equal(a.count(c.item), c.qty, 'пълно връщане веднъж');
-  a.empty(); build(a, door.id); run(100); const d = [...world.structures.values()][0]; a.send({ t: 'useStruct', id: d.id }); run(100); assert.equal(b.events('structOpen')[0].open, true);
-  build(a, bed.id, -3); a.send({ t: 'useStruct', id: [...world.structures.values()].find((s) => s.piece === bed.id).id }); assert.ok(a.p.bind, a.err());
-  world.damageStructure(d.id, 1e9); assert.equal(world.structures.has(d.id), false);
-  const n = world.structures.size; for (const c of door.cost) a.give(c.item, c.qty); a.p.nextBuild = 0;
-  for (const m of [{ x: NaN }, { x: a.p.x + 90 }, { y: 1e4 }, { rot: 'x' }, { piece: 'toString' }, { y: a.p.y + 9 }]) a.send({ t: 'build', piece: door.id, x: a.p.x, y: a.p.y, z: a.p.z + 4, rot: 0, ...m });
-  a.at(POIS.pliska.x, POIS.pliska.z); a.send({ t: 'build', piece: door.id, x: a.p.x, y: a.p.y, z: a.p.z, rot: 0 }); assert.match(a.err(), /не може да се строи/); assert.equal(world.structures.size, n);
 });
 
 test('смърт, гроб и прераждане', () => {
@@ -207,7 +181,6 @@ test('куест: приемане, напредък, награда веднъ�
     if (o.kind === 'talk') { const e = a.npc(o.npc); a.send({ t: 'interact', id: e.id }); }
     if (o.kind === 'kill') for (let i = 0; i < o.count; i++) world.onMobKilled({ mob: o.mob, def: MOBS[o.mob], level: 1, x: a.p.x, z: a.p.z }, [a.p]);
     if (o.kind === 'visit') { a.at(POIS[o.poi].x, POIS[o.poi].z); run(1100); }
-    if (o.kind === 'craft' || o.kind === 'build') a.p.quests.active[0].progress[q.objectives.indexOf(o)] = o.count;
   }
   a.npc(q.turnIn || q.giver); run(600); const gold = a.p.gold;
   a.send({ t: 'quest', op: 'complete', id: q.id }).send({ t: 'quest', op: 'complete', id: q.id });
@@ -265,15 +238,15 @@ test('бой: истински удар по моб дава опит', () => {
   const { client, run, world } = setup(), a = client().enter('igrach1', 'Кубрат'), m = [...world.entities.values()].filter((e) => e.kind === 'mob' && !e.def.boss && !e.def.elite).sort((x, y) => x.level - y.level)[0];
   a.p.level = 15; world.recalc(a.p); a.p.level = 15;
   for (let i = 0; i < 400 && !m.dead; i++) { if (Math.hypot(a.p.x - m.x, a.p.z - m.z) > 2) a.at(m.x + 1, m.z); a.send({ t: 'target', id: m.id }).send({ t: 'attack', on: true }); if (i % 5 === 0) a.send({ t: 'cast', ability: CLASSES.warrior.abilities[0], tgt: m.id }); run(200); }
-  assert.ok(m.dead, a.err()); assert.ok(a.events('dmg').length); assert.ok(a.events('death').some((e) => e.id === m.id)); assert.ok(a.of('loot').length);
+  assert.ok(m.dead, a.err()); assert.ok(a.events('dmg').length); assert.ok(a.events('death').some((e) => e.id === m.id)); assert.ok(a.of('loot').some((l) => l.xp > 0));
   a.p.level = 1; a.clear(); const late = Object.values(ABILITIES).find((x) => x.classId === 'warrior' && x.level > 5); a.send({ t: 'cast', ability: late.id }).send({ t: 'cast', ability: 'constructor' }); assert.match(a.err(), /владееш/);
 });
 
 test('запис и зареждане', () => {
-  const s1 = setup(), a = s1.client().enter('igrach1', 'Кубрат'); a.at(wild.x, wild.z).empty(); const chest = pieceBy('chest'); s1.run(500); build(a, chest.id); a.empty(); const mat = chest.cost[0].item; a.give(mat, 12); a.p.gold = 777; a.p.level = 7;
-  const st = [...s1.world.structures.values()][0]; a.send({ t: 'chest', id: st.id, op: 'put', slot: 0, qty: 5 }); s1.game.save();
+  const s1 = setup(), a = s1.client().enter('igrach1', 'Кубрат'); a.at(wild.x, wild.z).empty(); const mat = material; a.give(mat, 7); a.p.gold = 777; a.p.level = 7;
+  s1.game.save();
   const s2 = setup(s1.storage), b = s2.client(); b.send({ t: 'auth', mode: 'login', user: 'IGRACH1', pass: 'tayna1' }); const c = b.last('authOk').chars[0]; assert.equal(c.level, 7);
-  b.send({ t: 'enter', charId: c.id }); const w = b.last('welcome'); assert.equal(w.you.gold, 777); assert.equal(w.you.inventory[0].qty, 7); assert.ok(Math.abs(w.you.x - wild.x) < 0.1); assert.equal(w.structs.length, 1); assert.equal(s2.world.structures.get(st.id).items[0].qty, 5);
+  b.send({ t: 'enter', charId: c.id }); const w = b.last('welcome'); assert.equal(w.you.gold, 777); assert.equal(w.you.inventory[0].qty, 7); assert.ok(Math.abs(w.you.x - wild.x) < 0.1); assert.deepEqual(w.structs, []); assert.equal(w.you.inventory.length, BASE_SLOTS);
   const j = JSON.parse(s2.storage.json); j.chars[0].inventory[1] = { item: 'nyama_takova', qty: 5 }; j.chars[0].inventory[2] = { item: mat, qty: -5 }; j.chars[0].x = null; j.chars[0].bar = null; delete j.chars[0].foods; // повреден запис
   const s3 = setup(memory(JSON.stringify(j))), d = s3.client(); d.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: 'tayna1' }).send({ t: 'enter', charId: c.id }); assert.equal(d.last('welcome').you.inventory[1], null); assert.equal(d.last('welcome').you.inventory[2], null); assert.ok(Number.isFinite(d.last('welcome').you.x));
 });
@@ -333,16 +306,6 @@ test('издръжливост: никой вид движение не спри
   assert.ok(far < 7.6 * a.p.stats.speed * 10 + 3, 'без дъх няма спринт: ' + far);
 });
 
-test('строеж и събаряне с пълно връщане не дават опит до безкрай', () => {
-  const { client, run, world, storage, game } = setup(), a = client().enter('igrach1', 'Кубрат'); a.at(wild.x, wild.z).empty(); run(500);
-  const door = pieceBy('door').id, total = () => { let n = a.p.profs.building.xp; for (let l = 1; l < a.p.profs.building.level; l++) n += profXpFor(l); return n; };
-  const cycle = () => { a.empty(); build(a, door); const st = [...world.structures.values()].at(-1); assert.ok(st, a.err()); a.send({ t: 'demolish', id: st.id }); run(200); };
-  cycle(); const once = total(); assert.ok(once > 0); for (let i = 0; i < 30; i++) cycle(); assert.equal(total(), once); assert.equal(world.structures.size, 0);
-  game.save(); assert.ok(JSON.parse(storage.json).chars[0].buildDebt > 0, 'и след ново влизане');
-  a.empty(); build(a, door); assert.equal(total(), once, 'същите материали'); run(200); a.empty(); build(a, door, -3); assert.equal(total(), once * 2, 'новите материали учат');
-  const st = [...world.structures.values()].at(-1); run(121e3); a.empty().give(hammer, 1).send({ t: 'demolish', id: st.id }); a.empty(); build(a, door, -3); assert.equal(total(), once * 3, 'след половинчато връщане опитът се полага');
-});
-
 test('бягство от бой: героят остава 8 сек, може да умре и се поема отново', () => {
   const { client, run, world, clock } = setup(), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел'); a.at(wild.x, wild.z); b.at(wild.x + 4, wild.z); run(300);
   const p = a.p, id = p.charId, fight = () => { p.combatUntil = clock.t + 5000; };
@@ -364,7 +327,7 @@ test('бягство от бой: героят остава 8 сек, може �
 
 test('произволен боклук не чупи нищо', () => {
   const { client, run, game, world } = setup(), a = client().enter('igrach1', 'Кубрат'), other = client().enter('igrach2', 'Тервел'); const errs = [], old = console.error; console.error = (...x) => errs.push(x.join(' '));
-  const types = 'auth createChar deleteChar enter leave move target attack cast cancelCast dodge block gather interact equip unequip use moveItem dropItem craft build demolish useStruct chest altar quest vendor travel mount learnProf forgetProf talent resetTalents setBar respawn chat emote party pvp ping __proto__ toString'.split(' ').filter((t) => t !== 'leave');
+  const types = 'auth createChar deleteChar enter leave move target attack cast cancelCast dodge block gather interact equip unequip use moveItem dropItem craft build demolish useStruct chest equipBag unequipBag lootOpen lootTake trade altar quest vendor travel mount learnProf forgetProf talent resetTalents setBar respawn chat emote party pvp ping __proto__ toString'.split(' ').filter((t) => t !== 'leave');
   const keys = 'x y z yaw anim id on ability tgt dx dz node inv slot from to qty item recipe piece rot op poi npc prof bar ch text name mode user pass race classId look charId c'.split(' ');
   const vals = [null, undefined, NaN, Infinity, -1, 0, 1, 39, 40, 1.5, 1e308, '', 'x', '__proto__', 'constructor', 'accept', 'buy', 'sell', 'put', 'take', 'invite', 'say', {}, [], [null], true, { toString: null }, 'item:__proto__', a.p.id, 'weapon', 's1', hammer, new Array(10).fill('__proto__')];
   let seed = 7; const rnd = (n) => (seed = (seed * 16807) % 2147483647) % n;
@@ -462,4 +425,148 @@ test('хоро: минута, хващане в общ кръг, излизан�
   a.send({ t: 'emote', id: 'dance' }); b.send({ t: 'emote', id: 'dance' }); assert.ok(a.p.horo && b.p.horo); b.at(wild.x + 200, wild.z); assert.equal(b.p.horo, null, 'пътуване вади от хорото'); assert.equal(a.p.horo.n, 1);
   run(1000); a.p.x += 20; a.send({ t: 'move', x: a.p.x, y: heightAt(a.p.x, a.p.z), z: a.p.z, yaw: 0, anim: 'dance' }); assert.equal(a.p.horo, null, 'далеч от кръга не се танцува');
   a.p.dead = true; a.send({ t: 'emote', id: 'dance' }); assert.equal(a.p.horo, null);
+});
+
+const bagOf = (n) => Object.values(ITEMS).find((i) => i.type === 'bag' && i.slots === n)?.id;
+/** Всичко, което съществува в света: раници, екипировка, чанти, гробове. */
+const census = (world, id) => { let n = 0; for (const e of world.entities.values()) { if (e.kind === 'player') n += countItem(e.inventory, id) + Object.values(e.equipment).concat(e.bags).filter((x) => x?.item === id).length; if (e.kind === 'grave') n += countItem(e.items, id); if (e.loot) for (const l of e.loot.values()) n += countItem(l.items, id); } return n; };
+const goldOf = (world) => [...world.players.values()].reduce((n, p) => n + p.gold, 0);
+
+test('стар запис: постройки и сандъци се връщат точно веднъж, раницата остава 40 места', () => {
+  const s1 = setup(), a = s1.client().enter('igrach1', 'Кубрат'); s1.client().enter('igrach2', 'Тервел'); a.at(wild.x, wild.z).empty(); a.p.gold = 55; s1.game.save();
+  const j = JSON.parse(s1.storage.json), c = j.chars.find((x) => x.name === 'Кубрат'), piece = { id: 'wood_wall' }, cost = { item: 'wood', qty: WALL }, max = ITEMS[material].stack;
+  j.version = 1; delete j.refunds; delete c.baseSlots; delete c.bags; c.bind = { x: wild.x, y: 0, z: wild.z }; c.buildDebt = 5; c.inventory = new Array(40).fill(null); c.inventory[39] = { item: material, qty: 3 };
+  const st = (id, owner, items) => ({ id, piece: piece.id, x: wild.x, y: 0, z: wild.z, rot: 0, hp: 5, owner, ownerName: 'x', ...(items ? { items } : {}) });
+  j.structs = [st('s1', c.id), st('s2', c.id, [{ item: hammer, qty: 1 }, null, ...new Array(20).fill({ item: material, qty: max }), { item: 'nyama', qty: 3 }]), st('s3', 'nyama'), null, { piece: '__proto__', owner: c.id }];
+  let store = memory(JSON.stringify(j)); const sum = () => cost.item === material ? cost.qty * 2 : 0;
+  { const s = setup(store); s.game.save(); const k = JSON.parse(store.json); assert.equal(k.structs, undefined); assert.equal(k.refunds.length, 1, 'запис преди да е влязъл'); }
+  for (let round = 0; round < 3; round++) { // влиза, записва, пуска наново
+    const s = setup(store), b = s.client(); b.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: 'tayna1' }).send({ t: 'enter', charId: c.id }); b.p = [...s.world.players.values()][0];
+    const w = b.last('welcome').you; assert.equal(w.inventory.length, INV_SIZE); assert.equal(w.inventory[39].qty, 3); assert.equal(w.gold, 55); assert.equal(w.bind, null); assert.equal(s.world.structures.size, 0);
+    assert.equal(census(s.world, material), 3 + 20 * max + sum(), 'кръг ' + round); assert.equal(census(s.world, hammer), 1 + (cost.item === hammer ? 2 * cost.qty : 0)); if (cost.item !== material) assert.equal(census(s.world, cost.item), cost.qty * 2);
+    const g = [...s.world.entities.values()].filter((e) => e.kind === 'grave'); assert.equal(g.length, 1); assert.equal(g[0].owner, c.id);
+    b.send({ t: 'leave' }).send({ t: 'enter', charId: c.id }); assert.equal(census(s.world, material), 3 + 20 * max + sum(), 'второ влизане');
+    if (round === 2) { b.p = [...s.world.players.values()][0]; b.at(g[0].x, g[0].z).send({ t: 'interact', id: g[0].id }).send({ t: 'interact', id: g[0].id }); assert.equal(census(s.world, material), 3 + 20 * max + sum()); assert.equal(b.count(hammer) >= 1, true); }
+    s.game.save(); store = memory(store.json);
+  }
+});
+
+test('стари поръки: махнати цели, сменени цели и непозната поръка не чупят героя', () => {
+  const two = Object.values(QUESTS).find((q) => q.objectives.filter((o) => o.kind === 'kill').length === 2 && q.objectives.length === 2), [x, y] = two.objectives;
+  const back = restoreQuests([{ id: two.id, progress: [1, 1, 2], keys: ['b:wood_wall', 'k:' + y.mob, 'k:' + x.mob] }, { id: 'nyama_takava', progress: [3] }, null, { id: two.id, progress: [] }]);
+  assert.equal(back.length, 1); assert.deepEqual(back[0].progress, [Math.min(2, x.count), 1], 'напредъкът следва целта, не мястото ѝ');
+  assert.deepEqual(restoreQuests([{ id: two.id, progress: [1e5, -4], keys: ['k:' + x.mob, 'k:' + y.mob] }])[0].progress, [x.count, 0]); assert.deepEqual(restoreQuests('x'), []);
+  const s1 = setup(), a = s1.client().enter('igrach1', 'Кубрат'); s1.game.save(); const j = JSON.parse(s1.storage.json); j.chars[0].quests = { active: [{ id: 'q_nyama', progress: [1] }, { id: two.id, progress: [1] }], done: ['q_iztrita', two.id === 'q_gligani' ? 'q_khan' : 'q_gligani'] };
+  const st = memory(JSON.stringify(j)), s2 = setup(st), b = s2.client(); b.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: 'tayna1' }).send({ t: 'enter', charId: a.p.charId }); assert.equal(b.last('welcome').you.quests.active.length, 1); s2.run(300); s2.game.save(); assert.ok(JSON.parse(st.json).chars[0].quests.done.includes('q_iztrita'));
+});
+
+test('чанти: сваляне, смяна и препълване не губят и не множат', () => {
+  const small = bagOf(6), big = bagOf(16); assert.ok(small && big, 'content: трябват чанти (type bag, slots 6 и 16)');
+  const { client, world, storage, game } = setup(), a = client().enter('igrach1', 'Кубрат'), max = ITEMS[material].stack; a.empty().p.level = 20; a.give(small, 1).give(big, 1);
+  a.send({ t: 'equipBag', inv: 0 }); assert.equal(a.p.inventory.length, BASE_SLOTS + 6, a.err()); assert.equal(a.p.bags[0].item, small); assert.equal(a.count(small), 0); a.send({ t: 'equipBag', inv: 0 }); assert.equal(a.count(small), 0);
+  for (const m of [{ slot: 5 }, { slot: -1 }, { slot: '0' }, { slot: 1.5 }, { inv: 999 }, { inv: '__proto__' }]) a.send({ t: 'equipBag', inv: 1, ...m }); assert.equal(census(world, big), 1); assert.equal(a.count(big), 1);
+  // пълна раница: чантата не се сваля, нищо не мърда
+  a.p.inventory.fill(null, 2); a.p.inventory.forEach((x, i) => { if (!x) a.p.inventory[i] = { item: material, qty: max }; }); const full = a.count(material);
+  a.send({ t: 'unequipBag', slot: 0 }); assert.match(a.err(), /поберат/); assert.equal(a.p.inventory.length, BASE_SLOTS + 6); assert.equal(census(world, small), 1); assert.equal(a.count(material), full);
+  a.send({ t: 'equipBag', inv: 1, slot: 0 }); assert.equal(a.p.inventory.length, BASE_SLOTS + 16, a.err()); assert.equal(a.p.bags[0].item, big); assert.equal(a.count(small), 1); assert.equal(a.count(material), full);
+  a.send({ t: 'equipBag', inv: a.p.inventory.findIndex((x) => x?.item === small), slot: 1 }); assert.equal(a.p.inventory.length, BASE_SLOTS + 22);
+  const last = a.p.inventory.length - 1; a.p.inventory[last] = { item: hammer, qty: 1 }; // в шестместната; маха се голямата преди нея
+  a.send({ t: 'unequipBag', slot: 0 }); assert.match(a.err(), /поберат/); a.p.inventory.fill(null, 3, last); const keep = a.count(material); a.p.inventory[BASE_SLOTS + 2] = { item: material, qty: 5 };
+  a.send({ t: 'unequipBag', slot: 0 }).send({ t: 'unequipBag', slot: 0 }); assert.equal(a.p.inventory.length, BASE_SLOTS + 6); assert.equal(a.count(material), keep + 5); assert.equal(a.count(big), 1); assert.equal(a.p.inventory.at(-1).item, hammer);
+  for (const bad of ['constructor', null, 9, 1.2]) a.send({ t: 'unequipBag', slot: bad }); assert.equal(census(world, small), 1);
+  a.send({ t: 'moveItem', from: a.p.inventory.length - 1, to: a.p.inventory.length }); assert.equal(a.count(hammer), 1);
+  game.save(); const s2 = setup(storage), b = s2.client(); b.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: 'tayna1' }).send({ t: 'enter', charId: a.p.charId }); const w = b.last('welcome').you; assert.deepEqual(w.inventory, a.p.inventory); assert.deepEqual(w.bags, a.p.bags);
+  // чантата е изчезнала от данните: съдържанието ѝ идва във вързоп
+  const j = JSON.parse(storage.json); j.chars[0].bags[1] = { item: 'nyama_chanta' }; const s3 = setup(memory(JSON.stringify(j))), c = s3.client(); c.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: 'tayna1' }).send({ t: 'enter', charId: a.p.charId }); assert.equal(census(s3.world, hammer), 1);
+});
+
+test('плячка от трупа: лична, веднъж, пълната раница я оставя', () => {
+  const { client, run, world } = setup(), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел'), c = client().enter('igrach3', 'Омуртаг');
+  a.send({ t: 'party', op: 'invite', name: 'Тервел' }); b.send({ t: 'party', op: 'accept' });
+  const mob = [...world.entities.values()].filter((e) => e.kind === 'mob' && !e.def.boss).sort((p, q) => p.level - q.level)[0], old = mob.def, max = ITEMS[material].stack; mob.def = { ...old, gold: [10, 10], loot: [{ item: material, chance: 1, min: 4, max: 4 }, { item: hammer, chance: 1, min: 1, max: 1 }] };
+  for (const q of [a, b, c]) q.empty().at(mob.x + 1, mob.z); a.p.gold = b.p.gold = 0; a.clear(); b.clear(); c.clear();
+  a.send({ t: 'lootOpen', id: mob.id }); assert.equal(a.of('lootList').length, 0, 'живият не се обира'); world.combat.dealDamage(a.p, mob, mob.maxHp * 9, {}); assert.ok(mob.dead); run(200);
+  assert.ok(a.last('loot').xp > 0); assert.equal(a.count(material), 0, 'първо в трупа');
+  const flag = (q) => q.of('snap').flatMap((m) => [...m.add, ...m.upd]).findLast((e) => e.id === mob.id && 'loot' in e)?.loot; assert.equal(flag(a), true); assert.equal(flag(b), true); assert.equal(flag(c), undefined);
+  c.send({ t: 'lootOpen', id: mob.id }).send({ t: 'lootTake', id: mob.id, i: 'all' }); assert.equal(c.of('lootList').length, 0); assert.equal(noItem(c).filter((x) => x.item === material).length, 0);
+  a.send({ t: 'lootOpen', id: mob.id }); const l = a.last('lootList'); assert.deepEqual(l.items.map((x) => [x.i, x.item, x.qty]), [[0, material, 4], [1, hammer, 1]]); assert.equal(l.gold, 5);
+  for (const i of [-1, 2, '0', NaN, null, 1.5, '__proto__', undefined]) a.send({ t: 'lootTake', id: mob.id, i }); assert.equal(a.count(material), 0);
+  a.send({ t: 'lootTake', id: mob.id, i: 0 }).send({ t: 'lootTake', id: mob.id, i: 0 }); assert.equal(a.count(material), 4); a.send({ t: 'lootTake', id: mob.id, i: 'gold' }).send({ t: 'lootTake', id: mob.id, i: 'gold' }); assert.equal(a.p.gold, 5);
+  a.p.inventory.forEach((x, i) => { if (!x) a.p.inventory[i] = { item: material, qty: max }; }); a.send({ t: 'lootTake', id: mob.id, i: 'all' }); assert.match(a.err(), /пълна/); assert.equal(a.count(hammer), 0); a.p.inventory[3] = null;
+  const at = [a.p.x, a.p.z]; a.at(mob.x + 30, mob.z).send({ t: 'lootTake', id: mob.id, i: 'all' }); assert.match(a.err(), /далеч/); a.at(...at); run(30000); assert.ok(world.entities.has(mob.id), 'трупът чака');
+  a.send({ t: 'lootTake', id: mob.id, i: 'all' }).send({ t: 'lootTake', id: mob.id, i: 'all' }); assert.equal(a.count(hammer), 1); assert.equal(a.last('lootClose').id, mob.id); run(200); assert.equal(flag(a), false);
+  b.send({ t: 'lootTake', id: mob.id, i: 'all' }); assert.equal(b.p.gold, 5); assert.equal(b.count(material), 4); run(6000); assert.ok(!world.entities.has(mob.id), 'обраният труп изчезва');
+});
+
+/** Двама в дружина, един до друг, с отворена размяна. */
+function traders() {
+  const s = setup(), a = s.client().enter('igrach1', 'Кубрат'), b = s.client().enter('igrach2', 'Тервел'); a.send({ t: 'party', op: 'invite', name: 'Тервел' }); b.send({ t: 'party', op: 'accept' });
+  a.at(wild.x, wild.z).empty(); b.at(wild.x + 2, wild.z).empty(); a.give(material, 10).give(hammer, 1); b.give('saddle_horse', 1); a.p.gold = 100; b.p.gold = 50;
+  const T = (c, op, m = {}) => c.send({ t: 'trade', op, ...m }), open = () => { s.run(8000); T(a, 'ask', { id: b.p.id }); T(b, 'yes'); assert.ok(a.p.trade && a.p.trade === b.p.trade, a.err() + ' ' + b.err()); };
+  const intact = (why) => { assert.equal(census(s.world, material), 10, why); assert.equal(census(s.world, hammer), 1, why); assert.equal(census(s.world, 'saddle_horse'), 1, why); assert.equal(goldOf(s.world), 150, why); };
+  return { ...s, a, b, T, open, intact };
+}
+test('размяна: атомарна, веднъж и само с потвърждение на видяното', () => {
+  const { a, b, T, open, intact, run, client } = traders(), c = client().enter('igrach3', 'Омуртаг'); c.empty().at(wild.x + 1, wild.z).p.gold = 0;
+  T(a, 'ask', { id: c.p.id }); assert.match(a.err(), /дружина/); for (const id of [a.p.id, 'x', null, '__proto__']) T(a, 'ask', { id }); T(b, 'yes'); assert.ok(!b.p.trade);
+  T(a, 'ask', { id: b.p.id }); assert.deepEqual([b.last('tradeAsk').from, b.last('tradeAsk').id], ['Кубрат', a.p.id]); T(b, 'no'); T(b, 'yes'); assert.ok(!b.p.trade); open();
+  for (const m of [{ slot: 8, inv: 0 }, { slot: 0, inv: 5 }, { slot: 0, inv: 0, qty: 11 }, { slot: 0, inv: 0, qty: -1 }, { slot: 0, inv: 0, qty: 1.5 }, { slot: '0', inv: 0 }, { slot: 0, inv: 'x' }]) T(a, 'put', m); assert.ok(a.p.trade.side.get(a.p).items.every((x) => !x));
+  for (const g of [-5, 101, 1.5, NaN, '5']) T(a, 'gold', { gold: g }); assert.equal(a.p.trade.side.get(a.p).gold, 0);
+  T(a, 'put', { slot: 0, inv: 0, qty: 7 }); T(a, 'put', { slot: 1, inv: 0, qty: 7 }); assert.deepEqual(a.last('trade').mine.items.filter(Boolean), [{ inv: 0, item: material, qty: 7 }], 'една клетка не се предлага два пъти'); T(a, 'gold', { gold: 30 });
+  assert.deepEqual(b.last('trade').theirs.items.filter(Boolean), [{ item: material, qty: 7 }]); T(b, 'ok'); assert.match(b.err(), /промени/); assert.equal(b.last('trade').mine.ok, false);
+  run(1000); T(b, 'ok'); assert.equal(a.last('trade').theirs.ok, true); T(a, 'put', { slot: 2, inv: 1 }); assert.equal(b.last('trade').mine.ok, false, 'промяна сваля потвържденията'); T(a, 'ok'); assert.ok(a.p.trade); T(b, 'put', { slot: 0, inv: 0 }); run(1000);
+  intact('преди края'); T(a, 'ok'); T(b, 'ok'); T(a, 'ok'); T(b, 'ok'); assert.equal(a.last('tradeEnd').done, true); assert.equal(b.last('tradeEnd').done, true); intact('след края');
+  assert.equal(b.count(material), 7); assert.equal(b.count(hammer), 1); assert.equal(a.count('saddle_horse'), 1); assert.equal(a.count(material), 3); assert.deepEqual([a.p.gold, b.p.gold], [70, 80]); assert.ok(!a.p.trade && !b.p.trade);
+});
+test('размяна: прекъсване, смърт, продажба, местене, раздяла и пълна раница не множат', () => {
+  const cases = {
+    връзка: ({ a }) => a.close(), изход: ({ b }) => b.send({ t: 'leave' }), отказ: ({ b, T }) => T(b, 'cancel'), телепорт: ({ b }) => b.at(wild.x + 40, wild.z),
+    смърт: ({ a, world }) => world.combat.kill(a.p, a.p), бой: ({ a, clock }) => { a.p.combatUntil = clock.t + 5000; }, раздяла: ({ b }) => b.send({ t: 'party', op: 'leave' }),
+  };
+  for (const [why, fn] of Object.entries(cases)) {
+    const s = traders(), { a, b, T, open, intact, run } = s; open(); T(a, 'put', { slot: 0, inv: 0 }); T(a, 'put', { slot: 1, inv: 1 }); T(a, 'gold', { gold: 100 }); T(b, 'put', { slot: 0, inv: 0 }); run(1000); T(a, 'ok'); fn(s); T(b, 'ok');
+    const left = [a.p, b.p].filter((p) => s.world.players.has(p.id)); if (left.length === 2) intact(why); run(1000); T(b, 'ok'); T(a, 'ok'); assert.ok(!a.p.trade && !b.p.trade, why); if (left.length === 2) intact(why); else { assert.equal(b.p.inventory.concat(a.p.inventory).filter((x) => x?.item === material).reduce((n, x) => n + x.qty, 0), 10); assert.equal(a.p.gold + b.p.gold, 150); }
+  }
+  // предложеното се мести, хвърля, харчи
+  const s = traders(), { a, b, T, open, intact, run } = s; open(); T(a, 'put', { slot: 0, inv: 0 }); T(b, 'put', { slot: 0, inv: 0 }); run(1000); T(b, 'ok');
+  a.send({ t: 'moveItem', from: 0, to: 9 }); assert.equal(a.last('trade').mine.items[0], null); assert.equal(b.last('trade').mine.ok, false); T(a, 'put', { slot: 0, inv: 9, qty: 10 }); run(1000); T(b, 'ok');
+  a.send({ t: 'moveItem', from: 9, to: 2, qty: 4 }); assert.equal(a.last('trade').mine.items[0], null); T(a, 'gold', { gold: 100 }); a.p.gold = 60; b.p.gold = 90; run(1500); assert.equal(a.last('trade').mine.gold, 60); intact('местене');
+  a.send({ t: 'moveItem', from: 0, to: 0 }); T(a, 'put', { slot: 0, inv: 9 }); T(a, 'put', { slot: 1, inv: 2 }); run(1000); T(b, 'ok'); a.send({ t: 'dropItem', inv: 2, qty: 4 }); T(a, 'ok'); assert.ok(b.p.trade, 'не се изпълнява'); assert.equal(b.count(material), 0); a.p.inventory[2] = { item: material, qty: 4 };
+  // продажба на предложеното
+  const v = Object.values(NPCS).find((n) => n.vendor?.length), e = a.npc(v.id); b.at(e.x + 2, e.z); open(); const sold = a.p.inventory.findIndex((x) => x?.item === material); T(a, 'put', { slot: 0, inv: sold }); const n = a.p.inventory[sold].qty; run(1000); T(b, 'ok'); a.send({ t: 'vendor', npc: e.id, op: 'sell', inv: sold, qty: 1 }); T(a, 'ok'); assert.equal(b.count(material), 0); assert.equal(census(s.world, material), 9); assert.ok(n >= 1); T(a, 'cancel');
+  // пълна раница при другия
+  a.at(wild.x, wild.z); b.at(wild.x + 2, wild.z); open(); b.p.inventory.forEach((x, i) => { if (!x) b.p.inventory[i] = { item: hammer, qty: 1 }; }); const h = census(s.world, hammer), m = census(s.world, material); T(a, 'put', { slot: 0, inv: a.p.inventory.findIndex((x) => x?.item === material) }); T(a, 'gold', { gold: 10 }); run(1000); const g = [a.p.gold, b.p.gold]; T(b, 'ok'); T(a, 'ok');
+  assert.match(a.last('toast').text, /няма място/); assert.deepEqual([a.p.gold, b.p.gold], g); assert.equal(b.count(material), 0); assert.equal(census(s.world, material), m); assert.equal(census(s.world, hammer), h);
+});
+
+test('поръка за съпровождане: напредък за близката дружина, нов опит от даващия', () => {
+  const { client, world } = setup(), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел'), c = client().enter('igrach3', 'Омуртаг'), calls = [], base = Object.values(QUESTS).find((q) => !(q.requires || []).length && q.level <= 1);
+  a.send({ t: 'party', op: 'invite', name: 'Тервел' }); b.send({ t: 'party', op: 'accept' }); const old = base.objectives, start = world.ai.startEscort; base.objectives = [{ kind: 'escort', npc: base.giver, mob: 'gligan', from: 'pliska', to: 'altar_madara', ambush: [] }];
+  try {
+    world.ai.startEscort = (p, id, o) => { calls.push([p.name, id, o.kind]); world.add({ id: world.newId(), kind: 'mob', mob: 'gligan', def: MOBS.gligan, name: 'x', x: p.x, y: p.y, z: p.z, yaw: 0, hp: 5, maxHp: 5, level: 1, auras: [], dead: false, escort: id, owner: p.id }); };
+    for (const q of [c, b, a]) { q.npc(base.giver); q.send({ t: 'quest', op: 'accept', id: base.id }); } assert.equal(calls.length, 3); a.send({ t: 'quest', op: 'escort', id: base.id }); assert.equal(calls.length, 3); assert.match(a.err(), /вече върви/);
+    for (const e of [...world.entities.values()]) if (e.escort && e.owner === a.p.id) world.remove(e.id); world.escortDone(a.p, base.id, false); assert.equal(a.p.quests.active[0].progress[0], 0); assert.match(a.last('toast').text, /не стигна/); a.send({ t: 'quest', op: 'escort', id: base.id }); assert.equal(calls.length, 4);
+    a.at(wild.x, wild.z).send({ t: 'quest', op: 'escort', id: base.id }); b.at(wild.x + 5, wild.z); c.at(wild.x + 5, wild.z); world.escortDone(a.p, base.id, true); assert.ok(a.p.quests.active[0].ready); assert.ok(b.p.quests.active[0].ready); assert.equal(c.p.quests.active[0].ready, false, 'чужд не получава');
+    for (const id of [null, 'x', '__proto__']) { world.escortDone(a.p, id, true); a.send({ t: 'quest', op: 'escort', id }); }
+  } finally { base.objectives = old; world.ai.startEscort = start; }
+});
+
+test('хорото дава сила след 30 секунди с някого от дружината; трае през смърт и рестарт', () => {
+  assert.ok(AURAS.horo_blessing, 'content: липсва аурата horo_blessing');
+  const { run, client, game, storage, world } = setup(), a = client().enter('igrach1', 'Кубрат').at(wild.x, wild.z), b = client().enter('igrach2', 'Тервел').at(wild.x + 3, wild.z), has = (p) => p.auras.find((x) => x.aura === 'horo_blessing'), dance = (...l) => l.forEach((q) => q.send({ t: 'emote', id: 'dance' })); const hp = a.p.maxHp, pw = a.p.stats.power;
+  dance(a, b); run(40000); assert.ok(!has(a.p), 'без дружина няма'); a.send({ t: 'party', op: 'invite', name: 'Тервел' }); b.send({ t: 'party', op: 'accept' }); run(15000); dance(a, b); run(10000); assert.ok(!has(a.p)); run(6500); assert.ok(has(a.p) && has(b.p));
+  assert.equal(a.p.maxHp, Math.round(hp * 1.1)); assert.ok(Math.abs(a.p.stats.power - pw * 1.1) < 0.01); assert.ok(has(a.p).until - world.now > 29 * 60e3); a.send({ t: 'emote', id: 'wave' });
+  run(300e3); world.combat.kill(a.p, a.p); run(2500); a.send({ t: 'respawn' }); assert.ok(has(a.p)); assert.equal(a.p.maxHp, Math.round(hp * 1.1)); game.save();
+  const s2 = setup(storage), c = s2.client(); c.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: 'tayna1' }).send({ t: 'enter', charId: a.p.charId }); const w = c.last('welcome'), left = w.you.auras.find((x) => x.aura === 'horo_blessing').until - w.time; assert.ok(left > 20 * 60e3 && left < 26 * 60e3); assert.equal(w.you.maxHp, Math.round(hp * 1.1));
+  s2.run(left + 1500); assert.equal([...s2.world.players.values()][0].maxHp, hp, 'и свършва');
+});
+
+test('гмуркане: до дъното, с дъх, без телепорт до повърхността', () => {
+  const { client, run, world } = setup(), a = client().enter('igrach1', 'Кубрат'); let sea = null;
+  for (let r = 0; !sea && r < 340; r += 10) for (let k = 0; !sea && k < 6.28; k += 0.2) { const x = POIS.odesos.x + Math.sin(k) * r, z = POIS.odesos.z + Math.cos(k) * r; if (inBounds(x, z) && W.waterAt(x, z) - heightAt(x, z) > 5) sea = { x, z }; } assert.ok(sea);
+  const top = W.waterAt(sea.x, sea.z) - 1.25, bottom = heightAt(sea.x, sea.z), go = (y, anim = 'dive') => { a.send({ t: 'move', x: sea.x, y, z: sea.z, yaw: 0, anim }); }; world.place(a.p, sea.x, top, sea.z); run(300); a.clear(); let y = top;
+  while (y > bottom + 0.2) { y = Math.max(bottom + 0.1, y - 0.3); go(y); run(100); } assert.equal(a.last('correct'), undefined, 'честното гмуркане минава'); assert.equal(a.p.anim, 'dive'); assert.ok(Math.abs(a.p.y - y) < 0.01); go(bottom - 1); assert.ok(a.p.y >= bottom);
+  go(bottom + 0.1); run(1000); go(top, 'swim'); assert.ok(a.last('correct')); assert.ok(a.p.y < top - 1, 'от дъното не се диша'); go(a.p.y); a.clear();
+  a.p.mortal = true; const until = BREATH_MS; run(until); assert.equal(a.of('self').findLast((m) => 'breath' in m).breath, 0); const hp = a.p.hp; run(2000); assert.ok(hp - a.p.hp > a.p.maxHp * 0.07 && hp - a.p.hp < a.p.maxHp * 0.14, 'дави се ' + (hp - a.p.hp));
+  y = a.p.y; a.clear(); while (y < top) { y = Math.min(top, y + 0.3); go(y, y < top ? 'dive' : 'swim'); run(100); } assert.equal(a.last('correct'), undefined); run(6000); assert.equal(a.of('self').findLast((m) => 'breath' in m).breath, 1); go(top, 'dive'); assert.equal(a.p.anim, 'swim');
 });

@@ -1,5 +1,5 @@
 // Акаунти, герои и преобразуване герой ↔ запис.
-import { INV_SIZE, EQUIP_SLOTS, START_CITY, POIS_, MAX_LEVEL, PROF_MAX } from './refs.js';
+import { INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, START_CITY, POIS_, MAX_LEVEL, PROF_MAX } from './refs.js';
 import { RACES } from '../../shared/data/races.js';
 import { CLASSES } from '../../shared/data/classes.js';
 import { ITEMS } from '../../shared/data/items.js';
@@ -9,7 +9,8 @@ import { PROFESSIONS } from '../../shared/data/professions.js';
 import { QUESTS } from '../../shared/data/quests.js';
 import { TALENTS } from '../../shared/data/talents.js';
 import { own, isInt, isNum, bucket, r2 } from './util.js';
-import { addItem, sanitizeInv } from './inventory.js';
+import { addItem, bagSlots, sanitizeInv } from './inventory.js';
+import { questKeys, restoreQuests } from './quests.js';
 import { tx } from './text.js';
 
 export const MAX_CHARS = 5;
@@ -55,14 +56,14 @@ export function installAccounts(G) {
   G.sendChars = (s) => s.send({ t: 'chars', chars: summary(s.account) });
 
   function newChar(acc, { name, race, classId, look }) {
-    const cls = CLASSES[classId], city = POIS_[START_CITY], inv = new Array(INV_SIZE).fill(null), equipment = {};
+    const cls = CLASSES[classId], city = POIS_[START_CITY], inv = new Array(BASE_SLOTS).fill(null), equipment = {};
     for (const s of EQUIP_SLOTS) equipment[s] = own(ITEMS, cls.startEquip?.[s]) ? { item: cls.startEquip[s] } : null;
     for (const { item, qty } of cls.startItems || []) addItem(inv, item, qty);
     const spot = G.findSpot(city.x, city.z);
     const c = {
       id: 'c' + G.meta.nextChar++, user: acc.key, name, race, classId, look: sanitizeLook(look, race), level: 1, xp: 0, gold: 10,
-      hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: 0, inventory: inv, equipment, foods: [], cooldowns: {},
-      quests: { active: [], done: [] }, talents: {}, bar: new Array(10).fill(null), bind: null, visited: [START_CITY], discovered: [START_CITY],
+      hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
+      quests: { active: [], done: [] }, talents: {}, bar: new Array(10).fill(null), visited: [START_CITY], discovered: [START_CITY],
       profs: startProfs(), pvp: false, created: world.now,
     };
     abilitiesOf(c).filter((a) => knowsAbility(c, a)).slice(0, 10).forEach((a, i) => { c.bar[i] = a; });
@@ -77,16 +78,20 @@ export function installAccounts(G) {
     for (const id in c.profs || {}) if (own(PROFESSIONS, id) && isInt(c.profs[id]?.level, 0, PROF_MAX)) profs[id] = { level: c.profs[id].level, xp: Math.max(0, c.profs[id].xp | 0) };
     const cooldowns = {};
     for (const id in c.cooldowns || {}) if (isNum(c.cooldowns[id] / 1000)) cooldowns[id] = now + c.cooldowns[id];
-    const active = (c.quests?.active || []).filter((q) => own(QUESTS, q.id)).map((q) => ({ id: q.id, progress: QUESTS[q.id].objectives.map((_, i) => (isInt(q.progress?.[i], 0, 1e6) ? q.progress[i] : 0)), ready: false }));
+    const done = [...new Set(c.quests?.done || [])].filter((id) => typeof id === 'string');
+    const baseSlots = isInt(c.baseSlots, 1, INV_SIZE) ? c.baseSlots : INV_SIZE, spill = []; // без baseSlots е герой отпреди чантите
+    const bags = Array.from({ length: BAG_SLOTS }, (_, i) => (bagSlots(c.bags?.[i]?.item) ? { item: c.bags[i].item } : null));
+    const inventory = sanitizeInv(c.inventory, bags.reduce((n, b) => n + (b ? bagSlots(b.item) : 0), baseSlots), spill);
+    if (spill.length) G.refund(c.id, spill); // чанта или куп са се смалили в данните: излишното идва във вързоп
     return {
       charId: c.id, user: c.user, name: c.name, race: c.race, classId: c.classId, look: c.look, level: Math.max(1, Math.min(MAX_LEVEL, c.level | 0)), xp: Math.max(0, c.xp | 0), gold: Math.max(0, Math.floor(c.gold) || 0),
-      x: c.x, y: c.y, z: c.z, yaw: c.yaw || 0, inventory: sanitizeInv(c.inventory, INV_SIZE), equipment, talents, profs, cooldowns,
+      x: c.x, y: c.y, z: c.z, yaw: c.yaw || 0, baseSlots, bags, inventory, equipment, talents, profs, cooldowns,
       foods: (c.foods || []).filter((f) => own(ITEMS, f.item)?.food && f.left > 0).map((f) => ({ item: f.item, until: now + f.left })),
-      quests: { active, done: (c.quests?.done || []).filter((id) => own(QUESTS, id)) },
-      bar: Array.from({ length: 10 }, (_, i) => c.bar?.[i] ?? null), bind: c.bind && isNum(c.bind.x) && isNum(c.bind.z) ? c.bind : null,
+      quests: { active: restoreQuests(c.quests?.active), done: done.filter((id) => own(QUESTS, id)) }, oldDone: done.filter((id) => !own(QUESTS, id)),
+      bar: Array.from({ length: 10 }, (_, i) => c.bar?.[i] ?? null),
       visited: (c.visited || []).filter((id) => own(POIS_, id)), discovered: new Set((c.discovered || []).filter((id) => own(POIS_, id))), pvp: !!c.pvp,
       auras: (Array.isArray(c.auras) ? c.auras : []).filter((a) => keepsAura(a) && a.left > 0).map((a) => ({ aura: a.aura, until: now + Math.min(a.left, AURAS[a.aura].duration * 1000), stacks: isInt(a.stacks, 1, AURAS[a.aura].maxStacks || 1) ? a.stacks : 1, src: null, nextTick: 0 })),
-      savedHp: c.hp, savedRes: c.res, wasDead: !!c.dead, created: c.created, buildDebt: isInt(c.buildDebt, 0, 1e9) ? c.buildDebt : 0,
+      savedHp: c.hp, savedRes: c.res, wasDead: !!c.dead, created: c.created,
     };
   }
   G.toSave = (p) => {
@@ -94,10 +99,10 @@ export function installAccounts(G) {
     for (const id in p.cooldowns) if (p.cooldowns[id] > now) cooldowns[id] = p.cooldowns[id] - now;
     return {
       id: p.charId, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, level: p.level, xp: p.xp, gold: p.gold,
-      hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw), inventory: p.inventory, equipment: p.equipment,
-      foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: p.quests,
-      auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar, bind: p.bind,
-      visited: p.visited, discovered: [...p.discovered], profs: p.profs, pvp: p.pvp, created: p.created, buildDebt: p.buildDebt,
+      hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw), baseSlots: p.baseSlots, bags: p.bags, inventory: p.inventory, equipment: p.equipment,
+      foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: { active: p.quests.active.map((q) => ({ id: q.id, progress: q.progress, keys: questKeys(q.id) })), done: [...p.quests.done, ...p.oldDone] },
+      auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar,
+      visited: p.visited, discovered: [...p.discovered], profs: p.profs, pvp: p.pvp, created: p.created,
     };
   };
 
@@ -154,7 +159,7 @@ export function installAccounts(G) {
     if (i < 0) return s.error(tx('Няма такъв герой.'));
     if (G.byChar.has(m.charId)) return s.error(tx('Героят ти още е в света. Изчакай малко.'));
     const c = chars.get(m.charId);
-    s.account.chars.splice(i, 1); chars.delete(c.id); names.delete(c.name.toLowerCase());
+    s.account.chars.splice(i, 1); chars.delete(c.id); G.refunds.delete(c.id); names.delete(c.name.toLowerCase());
     for (const e of [...world.entities.values()]) if (e.kind === 'grave' && e.owner === c.id) world.remove(e.id);
     G.sendChars(s);
   });

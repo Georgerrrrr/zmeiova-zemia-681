@@ -2,12 +2,28 @@
 import { INTERACT_RANGE, POIS_ } from './refs.js';
 import { QUESTS } from '../../shared/data/quests.js';
 import { MOBS } from '../../shared/data/mobs.js';
-import { own, within } from './util.js';
+import { own, isInt, within } from './util.js';
 import { countItem, exchange } from './inventory.js';
 import { tx } from './text.js';
 
 export const MAX_ACTIVE = 20;
+const ESCORT_SHARE = 60;
 const need = (o) => o.count || 1;
+
+const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e' }; // събирането се смята от раницата
+const keyOf = (o) => (LETTER[o.kind] ? LETTER[o.kind] + ':' + (o.mob ?? o.poi ?? o.npc) : '-');
+export const questKeys = (id) => QUESTS[id].objectives.map(keyOf);
+/** Целите отпреди записът да ги помни сам (версия 1): по тях старият напредък намира мястото си. */
+const V1 = 'q_gligani k:gligan|q_khan t:asparuh|q_wolves k:valk|q_madara v:altar_madara k:nava|q_bandits k:razboinik|q_dragul k:voivoda_dragul|q_fish v:srebarna -|q_dorostol t:boila_telets|q_kk_hunt k:karakondzhulche|q_kk_boss k:boss_karakondzhul|q_odesos t:kapitan_diza|q_salt v:pobiti_kamani -|q_vodnici k:vodnik|q_pirates k:pirat k:kapitan_kosta|q_chronicle t:letopisets_teofan|q_getae v:barrow_sveshtari k:getski_mrtvets|q_lamya k:boss_lamya|q_severi t:knyaz_slavun|q_swamp k:blatnik -|q_plain_wolves k:stepen_valk|q_tribes t:dyado_radoy t:strazhar_kardam|q_getae_king k:getski_tsar|q_avars k:avarin k:avarski_kapkan|q_giants v:belogradchik k:kamenen_velikan|q_pass k:mechka|q_talasum k:talasum|q_storm k:vihrushka|q_hala k:boss_hala|q_treaty t:letopisets_teofan t:bagatur_onglal|q_jackals k:chakal -|q_stratioti k:stratiot k:romeiski_strelets|q_barrows v:barrow_kazanlak k:trakiiska_syanka|q_yudi k:yuda|q_kentarh k:kentarh_leontii|q_strateg k:boss_strateg|q_spiders k:payak -|q_leshnik k:leshnik|q_nestinari v:beglik_tash k:cheren_nestinar|q_zmeitsa k:zmeitsa|q_orpheus v:perperikon k:orfeeva_syanka|q_werewolves k:valkolak|q_vampires k:vampir|q_vampir_boss k:boss_vampir|q_serdika t:kavhan_mavar|q_white_wolf k:snezhen_valk|q_ice_halas k:ledena_hala|q_veil v:rila_lakes -|q_giants_ice v:vihren k:ispolin|q_bride v:altar_musala k:zmeyche|q_zmey k:boss_zmey|q_681 t:kavhan_mavar t:asparuh';
+const v1 = new Map(V1.split('|').map((l) => { const [id, ...k] = l.split(' '); return [id, k]; }));
+/** Записани активни поръки → сегашните: махнатите изчезват, сменените цели започват отначало, останалите пазят напредъка. */
+export function restoreQuests(raw) {
+  const seen = new Set();
+  return (Array.isArray(raw) ? raw : []).filter((q) => q && own(QUESTS, q.id) && !seen.has(q.id) && seen.add(q.id)).map((q) => {
+    const keys = Array.isArray(q.keys) ? q.keys : v1.get(q.id) || [];
+    return { id: q.id, progress: QUESTS[q.id].objectives.map((o) => { const i = keyOf(o) === '-' ? -1 : keys.indexOf(keyOf(o)), n = i < 0 ? 0 : q.progress?.[i]; return isInt(n, 0, 1e6) ? Math.min(n, need(o)) : 0; }), ready: false };
+  });
+}
 
 export function installQuests(G) {
   const { world } = G;
@@ -36,14 +52,28 @@ export function installQuests(G) {
     }
     if (changed) { p.questVer++; world.dirty(p, 'quests'); }
   };
-  /** kind: kill|craft|build|visit|talk; id: моб/предмет/част/място/npc */
+  /** kind: kill|visit|talk; id: моб/място/npc */
   G.questEvent = (p, kind, id, n = 1) => {
     let changed = false;
     for (const a of p.quests.active) QUESTS[a.id].objectives.forEach((o, i) => {
-      if (o.kind !== kind || (o.mob ?? o.item ?? o.piece ?? o.poi ?? o.npc) !== id || a.progress[i] >= need(o)) return;
+      if (o.kind !== kind || (o.mob ?? o.poi ?? o.npc) !== id || a.progress[i] >= need(o)) return;
       a.progress[i] = Math.min(need(o), a.progress[i] + n); changed = true;
     });
     if (changed) { world.dirty(p, 'quests'); G.refreshQuests(p); }
+  };
+
+  // --- съпровождане: пътникът е на мобовете, поръката е тук
+  const escortOf = (q) => q.objectives.find((o) => o.kind === 'escort');
+  const walking = (p, id) => { for (const e of world.entities.values()) if (e.escort === id && e.owner === p.id && !e.dead) return e; return null; };
+  const startEscort = (p, q) => { const o = escortOf(q); if (o && !walking(p, q.id)) world.ai?.startEscort?.(p, q.id, o); };
+  /** Вика го world.ai: пътникът стигна (и дружината наблизо получава напредъка) или загина/изостана. */
+  G.escortDone = world.escortDone = (p, id, ok) => {
+    const q = own(QUESTS, id), o = q && escortOf(q); if (!p || !o) return;
+    if (!ok) { if (activeOf(p, id)) world.toast(p, tx('{npc} не стигна. Върни се и тръгнете отново.', { npc: ['NPCS', o.npc] }), 'error'); return; }
+    for (const e of world.players.values()) {
+      const a = (e === p || world.sameParty(p, e) && within(p, e, ESCORT_SHARE)) && activeOf(e, id); if (!a) continue;
+      q.objectives.forEach((x, i) => { if (x.kind === 'escort') a.progress[i] = 1; }); world.dirty(e, 'quests'); G.refreshQuests(e);
+    }
   };
 
   /** Къде живее всеки вид: групите се смятат веднъж, местата не се менят. За помощника на картата. */
@@ -74,7 +104,12 @@ export function installQuests(G) {
       p.quests.active.push({ id: q.id, progress: q.objectives.map(() => 0), ready: false });
       q.objectives.forEach((o) => { if (o.kind === 'visit' && G.poiAt(p)?.id === o.poi) G.questEvent(p, 'visit', o.poi); });
       p.questVer++; world.dirty(p, 'quests'); world.toast(p, tx('Нова задача: {quest}', { quest: ['QUESTS', q.id] }), 'quest'); G.refreshQuests(p);
-      G.sendNpc(p, G.npcByDef.get(q.giver));
+      startEscort(p, q); G.sendNpc(p, G.npcByDef.get(q.giver));
+    } else if (m.op === 'escort') { // пак на път, след като първия път не е стигнал
+      const a = activeOf(p, q.id), o = escortOf(q); if (!a || !o || a.progress[q.objectives.indexOf(o)]) return;
+      if (!nearNpc(p, q.giver)) return s.error(tx('Твърде далеч си.'));
+      if (walking(p, q.id)) return s.error(tx('{npc} вече върви с теб.', { npc: ['NPCS', o.npc] }));
+      startEscort(p, q);
     } else if (m.op === 'complete') {
       const a = activeOf(p, q.id), turnIn = q.turnIn || q.giver;
       if (!a) return s.error(tx('Нямаш тази задача.'));
@@ -91,7 +126,7 @@ export function installQuests(G) {
       world.gainXp(p, xp); G.sendNpc(p, G.npcByDef.get(turnIn));
     } else if (m.op === 'abandon') {
       const a = activeOf(p, q.id);
-      if (!a) return;
+      if (!a) return; world.ai?.stopEscort?.(p, q.id);
       p.quests.active.splice(p.quests.active.indexOf(a), 1); p.questVer++; world.dirty(p, 'quests');
     }
   });

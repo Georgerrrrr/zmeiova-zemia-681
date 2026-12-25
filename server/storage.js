@@ -26,7 +26,11 @@ export function createStorage(dir) {
     file,
     load() {
       if (!fs.existsSync(file) && !fs.existsSync(bak)) return null;
-      try { return read(file); } catch (e) {
+      try {
+        const d = read(file), old = `${file}.v1`;
+        if ((d.version || 1) < 2 && d.chars && !fs.existsSync(old)) fs.copyFileSync(file, old); // преди да се премине към новия вид: записът остава и както си беше
+        return d;
+      } catch (e) {
         console.error('Записът е повреден или липсва:', e.message);
         if (fs.existsSync(file)) fs.renameSync(file, `${file}.broken-${Date.now()}`);
         if (!fs.existsSync(bak)) throw new Error(`Записът в ${dir} е повреден и няма резервно копие. Повреденият файл е запазен до него.`);
