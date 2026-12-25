@@ -2,7 +2,7 @@ appId: bg.zmeiova.zemia681
 productName: 681 Земя на змейове
 artifactName: Zemia-na-zmeiove-${version}-${os}-${arch}.${ext}
 directories: { output: ../dist/desktop, buildResources: build }
-files: [main.js, server-host.js, net-util.js, tunnel.js, local-assets.js, preload.cjs, ui/**]
+files: [main.js, server-host.js, net-util.js, tunnel.js, local-assets.js, updater.js, preload.cjs, ui/**]
 # Играта стои извън asar, за да я чете сървърът като обикновени файлове.
 extraResources:
   - { from: ../client, to: game/client }
@@ -13,7 +13,7 @@ extraResources:
   - { from: ../node_modules/ws, to: game/node_modules/ws, filter: ["**/*"] }
   - { from: licenses, to: licenses }
 toolsets: { appimage: 1.0.3 }
-publish: null
+publish: { provider: generic, url: 'https://localhost/' } # само за да се създаде latest.yml; истинският адрес е в updater.js
 electronLanguages: [bg, en-US]
 linux:
   extraResources: [{ from: bin/linux/cloudflared, to: cloudflared }]

@@ -22,11 +22,21 @@ jobs:
       - name: Линкът за приятели, пет пъти поред
         run: node desktop/fetch-tunnel.mjs win; node tools/ci/link-check.mjs
       - name: Сглобяване
-        run: npm --prefix desktop run build:win
+        shell: bash
+        run: |
+          npm --prefix desktop version --no-git-tag-version 0.3.$GITHUB_RUN_NUMBER
+          npm --prefix desktop run build:win
       - name: Проверка на инсталатора
         run: |
           npm install --no-save --no-package-lock playwright-core
           node tools/ci/windows-check.mjs
+      - name: Проверка на обновяването
+        shell: bash
+        run: |
+          echo '// нова версия' >> client/js/main.js
+          (cd desktop && npx electron-builder --win nsis --publish never -c.directories.output=../dist/update -c.extraMetadata.version=0.3.99999)
+          git checkout client/js/main.js
+          node tools/ci/update-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: snimki, path: dist/ci/*, retention-days: 14, if-no-files-found: ignore }

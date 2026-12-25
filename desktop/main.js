@@ -1,5 +1,6 @@
 // 681: Земя на змейове. Приложение за компютър: сам, сървър за приятели или влизане в чужд сървър.
 import { randomUUID } from 'node:crypto';
+import { createUpdater } from './updater.js';
 import { useLocalAssets } from './local-assets.js';
 import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, session, shell, utilityProcess } from 'electron';
 import fs from 'node:fs';
@@ -143,7 +144,7 @@ function handle(name, fn, exclusive = false) {
   });
 }
 const hostInfo = () => (server?.mode === 'host' && server.ready ? { port: server.port, addresses: lanAddresses(), link } : null);
-handle('info', () => ({ version: app.getVersion(), recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
+handle('info', () => ({ version: app.getVersion(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
 handle('solo', async () => { const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
 handle('host', async (arg) => {
   const port = Number(arg) || DEFAULT_PORT;
@@ -167,6 +168,8 @@ handle('join', async (address) => {
   const shown = origin.replace(/^http:\/\//, '');
   if (!/trycloudflare\.com$|^(127\.|localhost)/.test(shown)) writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
 }, true);
+const updater = createUpdater({ app, onState: (s) => launcher?.webContents.send('update', s) });
+handle('update', async () => { if (gameWin || server) throw new Error('Първо излез от играта и спри сървъра, после обнови.'); await updater.install(stopLocal); });
 handle('paste', async () => ({ text: String(await clipboard.readText()).slice(0, 2000) }));
 handle('copy', async (text) => { await clipboard.writeText(String(text).slice(0, 200)); });
 handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.openPath(SAVES); });
@@ -183,7 +186,7 @@ else {
     session.defaultSession.setPermissionCheckHandler((_w, perm) => ok.has(perm));
     // Файловете са на диска: кешът на PWA само би показал стара версия след обновяване.
     await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
-    showLauncher();
+    showLauncher(); updater.check(); setInterval(() => { if (!gameWin) updater.check(); }, 3600e3).unref?.();
   });
   app.on('activate', () => { if (!gameWin) showLauncher(); });
   app.on('window-all-closed', () => { if (!launcher && !gameWin) app.quit(); });

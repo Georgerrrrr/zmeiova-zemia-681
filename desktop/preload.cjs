@@ -11,6 +11,8 @@ contextBridge.exposeInMainWorld('app681', {
   copy: (text) => ipcRenderer.invoke('copy', text),
   openSaves: () => ipcRenderer.invoke('openSaves'),
   retryLink: () => ipcRenderer.invoke('retryLink'),
+  update: () => ipcRenderer.invoke('update'),
+  onUpdate: (fn) => ipcRenderer.on('update', (_e, s) => fn(s)),
   onLink: (fn) => ipcRenderer.on('link', (_e, s) => fn(s)),
   onServerDied: (fn) => ipcRenderer.on('serverDied', (_e, msg) => fn(msg)),
 });

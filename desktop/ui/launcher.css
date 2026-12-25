@@ -21,3 +21,5 @@ ul{list-style:none;padding:0;margin:0 0 12px}li{display:flex;align-items:center;
 dt{margin-top:8px;font-weight:bold}dd{margin:0;color:var(--dim)}
 footer{display:flex;justify-content:space-between;align-items:center;margin-top:18px;color:var(--dim);font-size:14px}footer button{padding:5px 12px}
 #busy{position:fixed;inset:0;display:grid;place-items:center;background:#120706d9;font-size:24px;color:var(--gold)}
+#update{display:flex;align-items:center;gap:16px;justify-content:space-between;margin:0 0 16px;padding:12px 16px;border:1px solid #c9a24a;border-radius:6px;background:#3a2408}
+#update[hidden]{display:none}

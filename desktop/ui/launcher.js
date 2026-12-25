@@ -30,7 +30,7 @@ const join = async (a) => { if (await run('Търся сървъра…', () => 
 async function refresh() {
   const i = await api.info();
   if (!i.ok) return fail(i.error);
-  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port;
+  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update);
   $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
   $('recentList').replaceChildren(...i.recent.map((a) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => join(a); return b; }));
   if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
@@ -48,6 +48,12 @@ $('stop').onclick = async () => { if (await run('Записвам и спира�
 $('saves').onclick = () => run('', api.openSaves);
 $('copyLink').onclick = async () => { if (await run('', () => api.copy($('link').textContent))) { $('copyLink').textContent = 'Копирано'; setTimeout(() => { $('copyLink').textContent = 'Копирай линка'; }, 1500); } };
 $('retryLink').onclick = () => run('', api.retryLink);
+function showUpdate(s) {
+  $('update').hidden = !s || s.state === 'none'; $('updateGo').hidden = !['found', 'failed'].includes(s?.state); if ($('update').hidden) return;
+  $('updateText').textContent = { found: `Има нова версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия${s.mb ? ` (${s.mb} MB)` : ''}… ${s.percent || 0}%`, ready: 'Инсталирам. Играта ще се пусне сама.', failed: 'Обновяването не стана. Провери интернета си и опитай пак.' }[s.state];
+}
+$('updateGo').onclick = () => run('', api.update);
+api.onUpdate(showUpdate);
 api.onLink(showLink);
 api.onServerDied((msg) => { show('home'); fail(msg); });
 refresh();
