@@ -34,19 +34,22 @@ def tkey(j):
 
 
 def say_rules(lang):
-    """say.json: {"bg": {"дума": "изписване само за синтеза"}}. Цели думи, с пазене на главната буква."""
-    p = HERE / "say.json"
-    return json.loads(p.read_text("utf-8")).get(lang, {}) if p.exists() else {}
+    """say.json → {"words": {дума: изписване за синтеза}, "texts": {реплика: какво да се каже}}. Моделът чете знака за ударение."""
+    r = json.loads((HERE / "say.json").read_text("utf-8"))[lang]
+    return {"words": {**{w.replace("\u0301", "").lower(): w for w in r["stress"]}, **{k.lower(): v for k, v in r["words"].items()}}, "texts": r["texts"]}
 
 
 def spoken(text, lang, rules):
     """Текстът, който получава моделът: без кавички и тирета, които го объркват, и с поправките от say.json."""
+    if text in rules["texts"]:
+        return rules["texts"][text]
     t = re.sub(r"[„“”«»\"]", "", text)
-    t = re.sub(r"\s*[–—]\s*", ", ", t)
-    for w, s in rules.items():
-        t = re.sub(rf"(?<!\w){re.escape(w)}(?!\w)", s, t)
-        t = re.sub(rf"(?<!\w){re.escape(w[:1].upper() + w[1:])}(?!\w)", s[:1].upper() + s[1:], t)
-    return t
+    t = re.sub(r"\s+[–—-]\s+|—", ", ", t)
+
+    def one(m):
+        s = rules["words"].get(m[0].lower())
+        return m[0] if not s else s[:1].upper() + s[1:] if m[0][0].isupper() else s[:1].lower() + s[1:]
+    return re.sub(r"[^\W\d_]+", one, t)
 
 
 def plan(j, lang, rules, tk):
@@ -156,18 +159,18 @@ class Ears:
 
     def text(self, x, lang):
         """x: float32 на 16 kHz."""
-        s, _ = self.m.transcribe(x, language=lang, beam_size=5, condition_on_previous_text=False, without_timestamps=True)
+        s, _ = self.m.transcribe(x, language=lang, beam_size=5, condition_on_previous_text=False, without_timestamps=True, temperature=0.0, max_new_tokens=160)
         return " ".join(q.text.strip() for q in s)
 
 
-EN_NUM = {"1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten", "12": "twelve", "20": "twenty", "30": "thirty", "100": "hundred", "1000": "thousand"}
-BG_NUM = {"1": "един", "2": "два", "3": "три", "4": "четири", "5": "пет", "6": "шест", "7": "седем", "8": "осем", "9": "девет", "10": "десет", "12": "дванайсет", "20": "двайсет", "30": "трийсет", "100": "сто", "1000": "хиляда"}
+EN_NUM = {"15": "fifteen", "16": "sixteen", "40": "forty", "200": "two hundred", "300": "three hundred", "681": "six hundred and eighty one", "1": "one", "2": "two", "3": "three", "4": "four", "5": "five", "6": "six", "7": "seven", "8": "eight", "9": "nine", "10": "ten", "12": "twelve", "20": "twenty", "30": "thirty", "100": "hundred", "1000": "thousand"}
+BG_NUM = {"15": "петнайсет", "16": "шестнайсет", "40": "четирийсет", "200": "двеста", "300": "триста", "681": "шестстотин осемдесет и първа", "1": "един", "2": "два", "3": "три", "4": "четири", "5": "пет", "6": "шест", "7": "седем", "8": "осем", "9": "девет", "10": "десет", "12": "дванайсет", "20": "двайсет", "30": "трийсет", "100": "сто", "1000": "хиляда"}
 
 
 def words(s, lang):
     s = unicodedata.normalize("NFC", s.lower()).replace("’", "'").replace("ѝ", "и").replace("'", "")
     num = EN_NUM if lang == "en" else BG_NUM
-    return [num.get(w, w) for w in re.sub(r"[^а-яa-z0-9]+", " ", s).split()]
+    return " ".join(num.get(w, w) for w in re.sub(r"[^а-яa-z0-9]+", " ", s).split()).split()
 
 
 def sound(s, lang):

@@ -30,7 +30,7 @@ def main():
     ap.add_argument("--lang", required=True, choices=["bg", "en"])
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--threads", type=int, default=2, help="нишки на процес")
-    ap.add_argument("--quality", default="5", help="VBR качество на LAME (0 най-добро)")
+    ap.add_argument("--quality", default="6", help="VBR качество на LAME (0 най-добро)")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     out, rules, tk = OUT / a.lang, say_rules(a.lang), takes(a.lang)
