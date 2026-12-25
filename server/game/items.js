@@ -12,12 +12,16 @@ import { TALENTS } from '../../shared/data/talents.js';
 import { own, isInt, within, dist2, randInt } from './util.js';
 import { addItem, countItem, exchange, moveSlot } from './inventory.js';
 import { knowsAbility } from './accounts.js';
+import { tx } from './text.js';
 
 export const SELL_RATE = 1;              // част от value, която търговецът плаща (той продава на 2 × value)
 export const SADDLE = 'saddle_horse';
 export const MOUNT_LEVEL = 5;
 export const travelCost = (a, b) => Math.ceil(5 + Math.sqrt(dist2(a, b)) / 60);
-const STATION_NAMES = { workbench: 'тезгях', forge: 'ковачница', cooking: 'огнище', cauldron: 'казан', loom: 'стан' };
+const NEED_STATION = { // цели изречения: на други езици думата се мени според предмета
+  workbench: tx('Трябва ти тезгях наблизо.'), forge: tx('Трябва ти ковачница наблизо.'), cooking: tx('Трябва ти огнище наблизо.'),
+  cauldron: tx('Трябва ти казан наблизо.'), loom: tx('Трябва ти стан наблизо.'),
+};
 
 export function installItems(G) {
   const { world } = G;
@@ -33,7 +37,7 @@ export function installItems(G) {
   G.give = (p, items, where = p) => {
     const rest = [];
     for (const { item, qty } of items) { const left = addItem(p.inventory, item, qty); if (left) rest.push({ item, qty: left }); }
-    if (rest.length) { G.dropBag(p, rest, where, 'Торба с плячка'); world.toast(p, 'Раницата е пълна! Останалото е в торба на земята.', 'error'); }
+    if (rest.length) { G.dropBag(p, rest, where, tx('Торба с плячка')); world.toast(p, tx('Раницата е пълна! Останалото е в торба на земята.'), 'error'); }
     G.invChanged(p);
   };
   G.profLevel = (p, id) => (p.profs[id] ? p.profs[id].level + (RACES[p.race]?.prof?.[id] || 0) : -1);
@@ -43,7 +47,7 @@ export function installItems(G) {
     pr.xp += Math.round(xp); let up = false;
     while (pr.level < PROF_MAX && pr.xp >= profXpFor(pr.level)) { pr.xp -= profXpFor(pr.level); pr.level++; up = true; }
     if (pr.level >= PROF_MAX) pr.xp = 0;
-    if (up) world.toast(p, `${PROFESSIONS[id].name}: ${pr.level}`, 'info');
+    if (up) world.toast(p, tx('{prof}: {level}', { prof: ['PROFESSIONS', id], level: pr.level }), 'info');
     world.dirty(p, 'profs');
   };
 
@@ -64,13 +68,13 @@ export function installItems(G) {
   function equip(s, i) {
     const p = s.player, st = slotAt(p, i), it = st && ITEMS[st.item];
     if (!it) return;
-    if (!it.slot || !EQUIP_SLOTS.includes(it.slot)) return s.error('Това не може да се облече.');
-    if ((it.level || 1) > p.level) return s.error(`Нужно е ниво ${it.level}.`);
-    if (it.classes && !it.classes.includes(p.classId)) return s.error('Твоят клас не може да носи това.');
-    if (it.weapon && it.slot === 'weapon' && !CLASSES[p.classId].weapons.includes(it.weapon.kind)) return s.error('Не умееш да си служиш с такова оръжие.');
+    if (!it.slot || !EQUIP_SLOTS.includes(it.slot)) return s.error(tx('Това не може да се облече.'));
+    if ((it.level || 1) > p.level) return s.error(tx('Нужно е ниво {level}.', { level: it.level }));
+    if (it.classes && !it.classes.includes(p.classId)) return s.error(tx('Твоят клас не може да носи това.'));
+    if (it.weapon && it.slot === 'weapon' && !CLASSES[p.classId].weapons.includes(it.weapon.kind)) return s.error(tx('Не умееш да си служиш с такова оръжие.'));
     const old = p.equipment[it.slot];
     if (st.qty > 1) { // от куп: старото отива на свободно място
-      if (old && !p.inventory.includes(null)) return s.error('Раницата е пълна.');
+      if (old && !p.inventory.includes(null)) return s.error(tx('Раницата е пълна.'));
       st.qty--; if (old) addItem(p.inventory, old.item, 1);
     } else p.inventory[i] = old ? { item: old.item, qty: 1 } : null;
     p.equipment[it.slot] = { item: it.id };
@@ -80,7 +84,7 @@ export function installItems(G) {
   G.on('unequip', { state: 'game' }, (s, m) => {
     const p = s.player;
     if (!EQUIP_SLOTS.includes(m.slot) || !p.equipment[m.slot]) return;
-    if (addItem(p.inventory, p.equipment[m.slot].item, 1)) return s.error('Раницата е пълна.');
+    if (addItem(p.inventory, p.equipment[m.slot].item, 1)) return s.error(tx('Раницата е пълна.'));
     p.equipment[m.slot] = null;
     world.recalc(p); world.dirty(p, 'equipment'); G.invChanged(p);
   });
@@ -91,39 +95,39 @@ export function installItems(G) {
     if (!it) return;
     if (it.id === SADDLE) return mount(s, !p.mounted);
     if (it.slot) return equip(s, m.inv);
-    if (world.combat?.modsOf(p)?.stunned) return s.error('Зашеметен си.');
+    if (world.combat?.modsOf(p)?.stunned) return s.error(tx('Зашеметен си.'));
     if (it.food) {
       const same = p.foods.find((f) => f.item === it.id);
-      if (same && same.until - now > it.food.duration * 500) return s.error('Още си сит от това.');
-      if (!same && p.foods.length >= FOOD_SLOTS) return s.error('Не можеш да хапнеш повече.');
+      if (same && same.until - now > it.food.duration * 500) return s.error(tx('Още си сит от това.'));
+      if (!same && p.foods.length >= FOOD_SLOTS) return s.error(tx('Не можеш да хапнеш повече.'));
       if (same) same.until = now + it.food.duration * 1000; else p.foods.push({ item: it.id, until: now + it.food.duration * 1000 });
       consume(p, m.inv); world.recalc(p); world.dirty(p, 'foods');
     } else if (it.potion) {
       const key = 'item:' + it.id, po = it.potion;
-      if (p.cooldowns[key] > now) return s.error('Още не можеш да пиеш това.');
+      if (p.cooldowns[key] > now) return s.error(tx('Още не можеш да пиеш това.'));
       p.cooldowns[key] = now + (po.cooldown || 0) * 1000;
       consume(p, m.inv); world.dirty(p, 'cooldowns');
       if (po.hp) { const n = Math.min(po.hp, p.maxHp - p.hp); p.hp += n; world.emit({ k: 'heal', src: p.id, tgt: p.id, amount: Math.round(n), ability: null }, p.x, p.z); }
       if (po.res) p.res = Math.min(p.maxRes, p.res + po.res);
       if (po.stamina) p.stamina = Math.min(p.maxStamina, p.stamina + po.stamina);
       if (po.aura) world.combat?.addAura(p, p, po.aura);
-    } else s.error('Това не се ползва така.');
+    } else s.error(tx('Това не се ползва така.'));
   });
 
   // --- занаяти
   G.stationNear = (p, fn) => world.structuresNear(p.x, p.z, STATION_RANGE).some((st) => PIECES[st.piece].fn === fn && Math.abs(st.y - p.y) < STATION_RANGE);
   G.on('craft', { state: 'game' }, (s, m) => {
     const p = s.player, r = own(RECIPES, m.recipe), qty = m.qty ?? 1;
-    if (!r || !G.itemOk(r.out.item)) return s.error('Няма такава рецепта.');
+    if (!r || !G.itemOk(r.out.item)) return s.error(tx('Няма такава рецепта.'));
     if (!isInt(qty, 1, 50)) return;
-    if ((r.level || 1) > p.level) return s.error(`Нужно е ниво ${r.level}.`);
+    if ((r.level || 1) > p.level) return s.error(tx('Нужно е ниво {level}.', { level: r.level }));
     if (r.prof) {
-      if (!p.profs[r.prof]) return s.error(`Трябва да учиш „${PROFESSIONS[r.prof]?.name}“.`);
-      if (G.profLevel(p, r.prof) < (r.profLevel || 0)) return s.error(`Нужно е умение ${r.profLevel} по „${PROFESSIONS[r.prof].name}“.`);
+      if (!p.profs[r.prof]) return s.error(tx('Трябва да учиш „{prof}“.', { prof: ['PROFESSIONS', r.prof] }));
+      if (G.profLevel(p, r.prof) < (r.profLevel || 0)) return s.error(tx('Нужно е умение {level} по „{prof}“.', { level: r.profLevel, prof: ['PROFESSIONS', r.prof] }));
     }
-    if (r.station && !G.stationNear(p, r.station)) return s.error(`Трябва ти ${STATION_NAMES[r.station] || 'станция'} наблизо.`);
+    if (r.station && !G.stationNear(p, r.station)) return s.error(NEED_STATION[r.station] || tx('Трябва ти станция наблизо.'));
     const err = exchange(p.inventory, r.cost.map((c) => ({ item: c.item, qty: c.qty * qty })), [{ item: r.out.item, qty: r.out.qty * qty }]);
-    if (err) return s.error(err === 'cost' ? 'Не ти стигат материали.' : 'Раницата е пълна.');
+    if (err) return s.error(err === 'cost' ? tx('Не ти стигат материали.') : tx('Раницата е пълна.'));
     if (r.prof) G.gainProf(p, r.prof, (r.xp || 0) * qty); else world.gainXp(p, (r.xp || 0) * qty);
     G.invChanged(p); G.questEvent(p, 'craft', r.out.item, r.out.qty * qty);
     world.send(p, { t: 'loot', items: [{ item: r.out.item, qty: r.out.qty * qty }], gold: 0, xp: 0 });
@@ -132,9 +136,9 @@ export function installItems(G) {
   // --- NPC услуги. npc = id на съществото или id от NPCS
   const npcFor = (s, ref, role) => {
     const e = typeof ref === 'string' ? world.entities.get(ref) || G.npcByDef.get(ref) : null;
-    if (!e || e.kind !== 'npc') { s.error('Няма такъв човек тук.'); return null; }
-    if (!within(s.player, e, INTERACT_RANGE + 1.5)) { s.error('Твърде далеч си.'); return null; }
-    if (role && !role(e.def)) { s.error('Този човек не може да ти помогне с това.'); return null; }
+    if (!e || e.kind !== 'npc') { s.error(tx('Няма такъв човек тук.')); return null; }
+    if (!within(s.player, e, INTERACT_RANGE + 1.5)) { s.error(tx('Твърде далеч си.')); return null; }
+    if (role && !role(e.def)) { s.error(tx('Този човек не може да ти помогне с това.')); return null; }
     return e;
   };
   G.on('vendor', { state: 'game' }, (s, m) => {
@@ -142,16 +146,16 @@ export function installItems(G) {
     if (!e) return;
     if (m.op === 'buy') {
       const v = e.def.vendor.find((x) => x.item === m.item), qty = m.qty ?? 1;
-      if (!v || !G.itemOk(v.item) || !isInt(qty, 1, 100)) return s.error('Не го продава.');
+      if (!v || !G.itemOk(v.item) || !isInt(qty, 1, 100)) return s.error(tx('Не го продава.'));
       const cost = v.price * qty;
-      if (p.gold < cost) return s.error('Нямаш достатъчно злато.');
-      if (exchange(p.inventory, [], [{ item: v.item, qty }])) return s.error('Раницата е пълна.');
+      if (p.gold < cost) return s.error(tx('Нямаш достатъчно злато.'));
+      if (exchange(p.inventory, [], [{ item: v.item, qty }])) return s.error(tx('Раницата е пълна.'));
       p.gold -= cost; world.dirty(p, 'gold'); G.invChanged(p);
     } else if (m.op === 'sell') {
       const st = slotAt(p, m.inv), qty = m.qty ?? st?.qty;
       if (!st || !isInt(qty, 1, st.qty)) return;
       const price = sellPrice(ITEMS[st.item]);
-      if (!(price > 0)) return s.error('Търговецът не иска това.');
+      if (!(price > 0)) return s.error(tx('Търговецът не иска това.'));
       st.qty -= qty; if (!st.qty) p.inventory[m.inv] = null;
       p.gold += price * qty; world.dirty(p, 'gold'); G.invChanged(p);
     }
@@ -161,19 +165,19 @@ export function installItems(G) {
     const p = s.player, e = npcFor(s, m.npc, (d) => d.role === 'travel');
     if (!e) return;
     const o = G.travelList(p, e).find((x) => x.to === m.to);
-    if (!o) return s.error('Не познаваш пътя дотам. Първо го извърви сам.');
-    if (p.combatUntil > world.now) return s.error('Не може по време на бой.');
-    if (p.gold < o.cost) return s.error('Нямаш достатъчно злато.');
+    if (!o) return s.error(tx('Не познаваш пътя дотам. Първо го извърви сам.'));
+    if (p.combatUntil > world.now) return s.error(tx('Не може по време на бой.'));
+    if (p.gold < o.cost) return s.error(tx('Нямаш достатъчно злато.'));
     p.gold -= o.cost; world.dirty(p, 'gold');
     const c = POIS_[m.to], at = G.findSpot(c.x, c.z);
-    world.place(p, at.x, at.y, at.z); world.toast(p, `Пристигна в ${c.name}.`, 'info');
+    world.place(p, at.x, at.y, at.z); world.toast(p, tx('Пристигна в {poi}.', { poi: ['POIS', c.id] }), 'info');
   });
   G.on('learnProf', { state: 'game' }, (s, m) => {
     const p = s.player, pr = own(PROFESSIONS, m.prof), e = npcFor(s, m.npc, (d) => d.trains?.includes(m.prof));
     if (!e || !pr) return;
-    if (p.profs[pr.id]) return s.error('Вече го умееш.');
-    if (pr.kind === 'craft' && Object.keys(p.profs).filter((id) => PROFESSIONS[id].kind === 'craft').length >= MAIN_PROFS) return s.error(`Можеш да учиш най-много ${MAIN_PROFS} занаята.`);
-    p.profs[pr.id] = { level: 1, xp: 0 }; world.dirty(p, 'profs'); world.toast(p, `Научи занаят: ${pr.name}`, 'level'); G.sendNpc(p, e);
+    if (p.profs[pr.id]) return s.error(tx('Вече го умееш.'));
+    if (pr.kind === 'craft' && Object.keys(p.profs).filter((id) => PROFESSIONS[id].kind === 'craft').length >= MAIN_PROFS) return s.error(tx('Можеш да учиш най-много {n} занаята.', { n: MAIN_PROFS }));
+    p.profs[pr.id] = { level: 1, xp: 0 }; world.dirty(p, 'profs'); world.toast(p, tx('Научи занаят: {prof}', { prof: ['PROFESSIONS', pr.id] }), 'level'); G.sendNpc(p, e);
   });
   G.on('forgetProf', { state: 'game' }, (s, m) => {
     const p = s.player, pr = own(PROFESSIONS, m.prof);
@@ -186,17 +190,17 @@ export function installItems(G) {
   G.talentPoints = (p) => talentPointsAt(p.level) - Object.values(p.talents).reduce((a, b) => a + b, 0);
   G.on('talent', { state: 'game' }, (s, m) => {
     const p = s.player, t = own(TALENTS, m.id);
-    if (!t || t.classId !== p.classId) return s.error('Няма такъв талант.');
-    if (G.talentPoints(p) < 1) return s.error('Нямаш свободни точки.');
-    if ((t.level || 1) > p.level) return s.error(`Нужно е ниво ${t.level}.`);
-    if ((p.talents[t.id] || 0) >= t.maxRank) return s.error('Талантът е на най-високо ниво.');
-    if (branchPoints(p, t.branch) < 3 * t.tier) return s.error(`Нужни са ${3 * t.tier} точки в този клон.`);
+    if (!t || t.classId !== p.classId) return s.error(tx('Няма такъв талант.'));
+    if (G.talentPoints(p) < 1) return s.error(tx('Нямаш свободни точки.'));
+    if ((t.level || 1) > p.level) return s.error(tx('Нужно е ниво {level}.', { level: t.level }));
+    if ((p.talents[t.id] || 0) >= t.maxRank) return s.error(tx('Талантът е на най-високо ниво.'));
+    if (branchPoints(p, t.branch) < 3 * t.tier) return s.error(tx('Нужни са {n} точки в този клон.', { n: 3 * t.tier }));
     p.talents[t.id] = (p.talents[t.id] || 0) + 1;
     world.recalc(p); world.dirty(p, 'talents', 'talentPoints');
   });
   G.on('resetTalents', { state: 'game' }, (s) => {
     const p = s.player;
-    if (p.combatUntil > world.now) return s.error('Не може по време на бой.');
+    if (p.combatUntil > world.now) return s.error(tx('Не може по време на бой.'));
     p.talents = {}; world.recalc(p); world.dirty(p, 'talents', 'talentPoints');
   });
   G.on('setBar', { state: 'game', dead: true }, (s, m) => {
@@ -212,10 +216,10 @@ export function installItems(G) {
     const p = s.player;
     if (!on) return G.dismount(p);
     if (p.mounted || p.mountAt) return;
-    if (!countItem(p.inventory, SADDLE)) return s.error('Трябва ти оседлан кон. Питай коняря.');
-    if (p.level < MOUNT_LEVEL) return s.error(`Нужно е ниво ${MOUNT_LEVEL}.`);
-    if (p.combatUntil > world.now || p.cast) return s.error('Не може по време на бой.');
-    if (p.anim === 'swim') return s.error('Конят не иска във водата.');
+    if (!countItem(p.inventory, SADDLE)) return s.error(tx('Трябва ти оседлан кон. Питай коняря.'));
+    if (p.level < MOUNT_LEVEL) return s.error(tx('Нужно е ниво {level}.', { level: MOUNT_LEVEL }));
+    if (p.combatUntil > world.now || p.cast) return s.error(tx('Не може по време на бой.'));
+    if (p.anim === 'swim') return s.error(tx('Конят не иска във водата.'));
     p.mountAt = world.now + MOUNT_CAST_MS; p.mountPos = { x: p.x, z: p.z };
   }
   G.on('mount', { state: 'game' }, (s, m) => mount(s, m.on === true));

@@ -1,6 +1,7 @@
 // Боен двигател: умения, аури, автоатака, ресурси, стамина, претъркулване, блок, смърт. Без node/DOM зависимости.
 import { GCD_MS, STAMINA, DODGE, MELEE_RANGE } from '../../shared/constants.js';
 import { dist2d, clamp, angDiff, yawTo, bodyRadius, structureAt } from './combat-util.js';
+import { tx } from './text.js';
 
 export const COMBAT_MS = 5000;        // толкова след последния удар героят е „в бой"
 export const CRIT_MULT = 1.5;
@@ -27,8 +28,8 @@ export function buildCombat(world, deps) {
   const ownerOf = (e) => (e.owner != null ? world.entities.get(e.owner) : null) || null;
   const inWorld = (e) => e && world.entities.get(e.id) === e;
 
-  function fail(p, msg, code) {
-    if (p.kind === 'player' && world.now - (p._errAt || 0) > 700) { p._errAt = world.now; world.send(p, { t: 'error', msg, code }); }
+  function fail(p, { text: msg, k, v }, code) {
+    if (p.kind === 'player' && world.now - (p._errAt || 0) > 700) { p._errAt = world.now; world.send(p, { t: 'error', msg, k, v, code }); }
     return false;
   }
 
@@ -342,19 +343,19 @@ export function buildCombat(world, deps) {
     const ab = ABILITIES[abilityId];
     if (!ab || p.dead || !knows(p, ab)) return false;
     const m = modsOf(p);
-    if (m.stunned) return fail(p, 'Вцепенен си!', 'stunned');
+    if (m.stunned) return fail(p, tx('Вцепенен си!'), 'stunned');
     const now = world.now, wait = Math.max(ab.gcd === false ? 0 : (p.gcdUntil || 0) - now, (p.cooldowns[abilityId] || 0) - now, p.cast ? p.cast.end - now : 0);
     if (wait > 0) {
       if (wait <= QUEUE_MS) { p._queued = { ability: abilityId, tgt: tgtId, until: now + QUEUE_MS + 100 }; return true; }
-      return fail(p, p.cast ? 'Вече правиш заклинание.' : 'Умението още не е готово.', 'cooldown');
+      return fail(p, p.cast ? tx('Вече правиш заклинание.') : tx('Умението още не е готово.'), 'cooldown');
     }
-    if ((ab.cost || 0) > p.res) return fail(p, { rage: 'Нямаш достатъчно гняв.', mana: 'Нямаш достатъчно мана.', energy: 'Нямаш достатъчно енергия.', focus: 'Нямаш достатъчно съсредоточие.' }[CLASSES[p.classId]?.resource] || 'Нямаш достатъчно сили.', 'no_mana');
+    if ((ab.cost || 0) > p.res) return fail(p, { rage: tx('Нямаш достатъчно гняв.'), mana: tx('Нямаш достатъчно мана.'), energy: tx('Нямаш достатъчно енергия.'), focus: tx('Нямаш достатъчно съсредоточие.') }[CLASSES[p.classId]?.resource] || tx('Нямаш достатъчно сили.'), 'no_mana');
     const tgt = pickTarget(p, ab, tgtId ?? p.target);
-    if (needsTarget(ab) && !tgt) return fail(p, 'Нямаш подходяща цел.', 'no_target');
-    if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !inRange(p, tgt, ab.range)) return fail(p, 'Целта е твърде далеч.', 'range');
-    if (tgt && tgt !== p && modsOf(tgt).stealth && canAttack(p, tgt) && dist2d(p, tgt) > 5) return fail(p, 'Не виждаш целта.', 'no_target');
-    if (m.rooted && ab.effects.some((f) => f.kind === 'charge' || f.kind === 'blink')) return fail(p, 'Прикован си към земята.', 'rooted');
-    if (p.combatUntil > now && (ab.cooldown || 0) < 30 && ab.effects.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) return fail(p, 'Не можеш да се скриеш по време на бой.', 'cant');
+    if (needsTarget(ab) && !tgt) return fail(p, tx('Нямаш подходяща цел.'), 'no_target');
+    if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !inRange(p, tgt, ab.range)) return fail(p, tx('Целта е твърде далеч.'), 'range');
+    if (tgt && tgt !== p && modsOf(tgt).stealth && canAttack(p, tgt) && dist2d(p, tgt) > 5) return fail(p, tx('Не виждаш целта.'), 'no_target');
+    if (m.rooted && ab.effects.some((f) => f.kind === 'charge' || f.kind === 'blink')) return fail(p, tx('Прикован си към земята.'), 'rooted');
+    if (p.combatUntil > now && (ab.cooldown || 0) < 30 && ab.effects.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) return fail(p, tx('Не можеш да се скриеш по време на бой.'), 'cant');
     dismount(p);
     if (p.blocking) setBlock(p, false);
     p._queued = null;
@@ -392,7 +393,7 @@ export function buildCombat(world, deps) {
     const lost = needsTarget(ab) && (!tgt || !canAttack(e, tgt));
     if (lost || (tgt && tgt !== e && needsTarget(ab) && !inRange(e, tgt, (ab.range || 0) * 1.25 + 2))) {
       emit({ k: 'castStop', src: e.id }, e);
-      if (e.kind === 'player') fail(e, lost ? 'Целта вече я няма.' : 'Целта е твърде далеч.', 'range');
+      if (e.kind === 'player') fail(e, lost ? tx('Целта вече я няма.') : tx('Целта е твърде далеч.'), 'range');
       return;
     }
     if (e.kind === 'player') { if ((ab.cost || 0) > e.res) { emit({ k: 'castStop', src: e.id }, e); return; } pay(e, ab); }
@@ -562,7 +563,7 @@ export function buildCombat(world, deps) {
     if (p.dead || p.mounted || p._dodgeEnd > world.now) return false;
     const m = modsOf(p);
     if (m.stunned || m.rooted) return false;
-    if (p.stamina < STAMINA.dodge) return fail(p, 'Нямаш дъх за претъркулване.', 'stamina');
+    if (p.stamina < STAMINA.dodge) return fail(p, tx('Нямаш дъх за претъркулване.'), 'stamina');
     p.stamina -= STAMINA.dodge;
     cancelCast(p);
     if (p.blocking) setBlock(p, false);
@@ -614,7 +615,7 @@ export function buildCombat(world, deps) {
     // стамина
     const before = p.stamina;
     if (p._lastStam != null && before < p._lastStam - 0.01) p._stamAt = now + 700;   // току-що похарчена (и от ядрото: скок, бране)
-    if (p.anim === 'sprint' && !p.mounted) { p.stamina = Math.max(0, before - STAMINA.sprint * dt); p._stamAt = now + 500; }
+    if (p.anim === 'sprint' && !p.mounted) { p.stamina = Math.max(0, before - STAMINA.sprint * dt); p.sprintPaid = Math.min(1, (p.sprintPaid || 0) + dt); p._stamAt = now + 500; }
     else if (before < p.maxStamina && now >= (p._stamAt || 0)) p.stamina = Math.min(p.maxStamina, before + STAMINA.regen * dt * (p.blocking ? 0.35 : 1));
     if (p.stamina > p.maxStamina) p.stamina = p.maxStamina;
     p._lastStam = p.stamina;

@@ -236,3 +236,4 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 - Сървърът (server-core) праща видим текст като `{…, msg|text: 'готов български', k: 'шаблон с {x}', v: { x: … }}`. Име от данните във `v` е препратка `['ITEMS', id]` (също MOBS, NPCS, QUESTS, POIS, ABILITIES, PIECES, PROFESSIONS…), клиентът я превежда. Имена на същества: клиентът ги взема по `mob`/`npc` id.
 - Говор: `client/assets/voice/bg/` и `client/assets/voice/en/`, всеки със свой `manifest.json` (audio-bard). Ключът по текст е хеш на текста на съответния език.
 - Имената от фолклора се пазят и на английски: Kuker, Samodiva, Karakondzhul, Zmey, Lamya, Khan Asparuh, Pliska.
+- ENT с `kind:'grave'` също носи `k` и `v` за `name`; клиентът показва `trMsg(e, 'name')`.

@@ -10,6 +10,7 @@ import { QUESTS } from '../../shared/data/quests.js';
 import { TALENTS } from '../../shared/data/talents.js';
 import { own, isInt, isNum, bucket, r2 } from './util.js';
 import { addItem, sanitizeInv } from './inventory.js';
+import { tx } from './text.js';
 
 export const MAX_CHARS = 5;
 const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u;
@@ -78,31 +79,31 @@ export function installAccounts(G) {
     for (const id in c.cooldowns || {}) if (isNum(c.cooldowns[id] / 1000)) cooldowns[id] = now + c.cooldowns[id];
     const active = (c.quests?.active || []).filter((q) => own(QUESTS, q.id)).map((q) => ({ id: q.id, progress: QUESTS[q.id].objectives.map((_, i) => (isInt(q.progress?.[i], 0, 1e6) ? q.progress[i] : 0)), ready: false }));
     return {
-      charId: c.id, name: c.name, race: c.race, classId: c.classId, look: c.look, level: Math.max(1, Math.min(MAX_LEVEL, c.level | 0)), xp: Math.max(0, c.xp | 0), gold: Math.max(0, Math.floor(c.gold) || 0),
+      charId: c.id, user: c.user, name: c.name, race: c.race, classId: c.classId, look: c.look, level: Math.max(1, Math.min(MAX_LEVEL, c.level | 0)), xp: Math.max(0, c.xp | 0), gold: Math.max(0, Math.floor(c.gold) || 0),
       x: c.x, y: c.y, z: c.z, yaw: c.yaw || 0, inventory: sanitizeInv(c.inventory, INV_SIZE), equipment, talents, profs, cooldowns,
       foods: (c.foods || []).filter((f) => own(ITEMS, f.item)?.food && f.left > 0).map((f) => ({ item: f.item, until: now + f.left })),
       quests: { active, done: (c.quests?.done || []).filter((id) => own(QUESTS, id)) },
       bar: Array.from({ length: 10 }, (_, i) => c.bar?.[i] ?? null), bind: c.bind && isNum(c.bind.x) && isNum(c.bind.z) ? c.bind : null,
       visited: (c.visited || []).filter((id) => own(POIS_, id)), discovered: new Set((c.discovered || []).filter((id) => own(POIS_, id))), pvp: !!c.pvp,
       auras: (Array.isArray(c.auras) ? c.auras : []).filter((a) => keepsAura(a) && a.left > 0).map((a) => ({ aura: a.aura, until: now + Math.min(a.left, AURAS[a.aura].duration * 1000), stacks: isInt(a.stacks, 1, AURAS[a.aura].maxStacks || 1) ? a.stacks : 1, src: null, nextTick: 0 })),
-      savedHp: c.hp, savedRes: c.res, wasDead: !!c.dead, created: c.created,
+      savedHp: c.hp, savedRes: c.res, wasDead: !!c.dead, created: c.created, buildDebt: isInt(c.buildDebt, 0, 1e9) ? c.buildDebt : 0,
     };
   }
   G.toSave = (p) => {
     const now = world.now, cooldowns = {};
     for (const id in p.cooldowns) if (p.cooldowns[id] > now) cooldowns[id] = p.cooldowns[id] - now;
     return {
-      id: p.charId, user: p.session.account.key, name: p.name, race: p.race, classId: p.classId, look: p.look, level: p.level, xp: p.xp, gold: p.gold,
+      id: p.charId, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, level: p.level, xp: p.xp, gold: p.gold,
       hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw), inventory: p.inventory, equipment: p.equipment,
       foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: p.quests,
       auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar, bind: p.bind,
-      visited: p.visited, discovered: [...p.discovered], profs: p.profs, pvp: p.pvp, created: p.created,
+      visited: p.visited, discovered: [...p.discovered], profs: p.profs, pvp: p.pvp, created: p.created, buildDebt: p.buildDebt,
     };
   };
 
   function login(s, acc) {
     const old = online.get(acc.key);
-    if (old && old !== s) { old.send({ t: 'error', msg: 'Влязоха в акаунта ти от друго място.', code: 'replaced' }); old.drop(); }
+    if (old && old !== s) { old.error(tx('Влязоха в акаунта ти от друго място.'), 'replaced'); old.drop(); }
     s.account = acc; online.set(acc.key, s);
     const tk = token(); tokens.set(tk, acc.key);
     if (tokens.size > 5000) tokens.delete(tokens.keys().next().value);
@@ -111,54 +112,56 @@ export function installAccounts(G) {
   G.logout = (s) => { if (s.account && online.get(s.account.key) === s) online.delete(s.account.key); s.account = null; };
 
   G.on('auth', { state: 'any' }, (s, m) => {
-    if (s.player) return s.error('Вече си в играта.');
+    if (s.player) return s.error(tx('Вече си в играта.'));
     if (failed.size > 5000) failed.clear();
     let b = failed.get(s.ip); if (!b) failed.set(s.ip, b = bucket(1, 15)); // scrypt е нарочно бавен: без ограничение спира играта
-    if (!b(world.now)) return s.error('Твърде много опити. Изчакай малко и пробвай пак.', 'rate');
+    if (!b(world.now)) return s.error(tx('Твърде много опити. Изчакай малко и пробвай пак.'), 'rate');
     if (m.mode === 'token') {
       const acc = typeof m.token === 'string' && accounts.get(tokens.get(m.token));
-      if (!acc) return s.error('Сесията е изтекла. Влез отново.', 'auth');
+      if (!acc) return s.error(tx('Сесията е изтекла. Влез отново.'), 'auth');
       tokens.delete(m.token); return login(s, acc);
     }
-    if (typeof m.user !== 'string' || typeof m.pass !== 'string') return s.error('Въведи име и парола.', 'auth');
+    if (typeof m.user !== 'string' || typeof m.pass !== 'string') return s.error(tx('Въведи име и парола.'), 'auth');
     const user = m.user.trim().normalize('NFC'), key = user.toLowerCase();
-    if (!USER_RE.test(user)) return s.error('Името на акаунта е от 3 до 20 букви, цифри, _ или -.', 'auth');
-    if (m.pass.length < 4 || m.pass.length > 100) return s.error('Паролата е от 4 до 100 знака.', 'auth');
+    if (!USER_RE.test(user)) return s.error(tx('Името на акаунта е от 3 до 20 букви, цифри, _ или -.'), 'auth');
+    if (m.pass.length < 4 || m.pass.length > 100) return s.error(tx('Паролата е от 4 до 100 знака.'), 'auth');
     const acc = accounts.get(key);
     if (m.mode === 'register') {
-      if (acc) return s.error('Този акаунт вече съществува.', 'auth');
+      if (acc) return s.error(tx('Този акаунт вече съществува.'), 'auth');
       const a = { key, user, pass: storage.hash(m.pass), chars: [], created: world.now };
       accounts.set(key, a); return login(s, a);
     }
-    if (m.mode !== 'login') return s.error('Непознат вид вход.', 'auth');
-    if (!acc || !storage.verify(m.pass, acc.pass)) return s.error('Грешно име или парола.', 'auth');
+    if (m.mode !== 'login') return s.error(tx('Непознат вид вход.'), 'auth');
+    if (!acc || !storage.verify(m.pass, acc.pass)) return s.error(tx('Грешно име или парола.'), 'auth');
     login(s, acc);
   });
 
   G.on('createChar', { state: 'account' }, (s, m) => {
     const acc = s.account;
-    if (acc.chars.length >= MAX_CHARS) return s.error(`Можеш да имаш най-много ${MAX_CHARS} герои.`);
+    if (acc.chars.length >= MAX_CHARS) return s.error(tx('Можеш да имаш най-много {n} герои.', { n: MAX_CHARS }));
     const name = typeof m.name === 'string' ? m.name.trim().normalize('NFC') : '';
-    if (!NAME_RE.test(name)) return s.error('Името е от 2 до 16 букви, само на кирилица или само на латиница.', 'name');
-    if (!own(RACES, m.race)) return s.error('Избери раса.');
-    if (!own(CLASSES, m.classId)) return s.error('Избери клас.');
+    if (!NAME_RE.test(name)) return s.error(tx('Името е от 2 до 16 букви, само на кирилица или само на латиница.'), 'name');
+    if (!own(RACES, m.race)) return s.error(tx('Избери раса.'));
+    if (!own(CLASSES, m.classId)) return s.error(tx('Избери клас.'));
     const low = name.toLowerCase();
-    if (names.has(low)) return s.error('Това име вече е заето.', 'name');
+    if (names.has(low)) return s.error(tx('Това име вече е заето.'), 'name');
     const c = newChar(acc, { name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: m.race, classId: m.classId, look: m.look });
     chars.set(c.id, c); names.set(low, c.id); acc.chars.push(c.id);
     G.sendChars(s);
   });
   G.on('deleteChar', { state: 'account' }, (s, m) => {
     const i = s.account.chars.indexOf(m.charId);
-    if (i < 0) return s.error('Няма такъв герой.');
+    if (i < 0) return s.error(tx('Няма такъв герой.'));
+    if (G.byChar.has(m.charId)) return s.error(tx('Героят ти още е в света. Изчакай малко.'));
     const c = chars.get(m.charId);
     s.account.chars.splice(i, 1); chars.delete(c.id); names.delete(c.name.toLowerCase());
     for (const e of [...world.entities.values()]) if (e.kind === 'grave' && e.owner === c.id) world.remove(e.id);
     G.sendChars(s);
   });
   G.on('enter', { state: 'account' }, (s, m) => {
-    if (!s.account.chars.includes(m.charId)) return s.error('Няма такъв герой.');
-    G.enterWorld(s, fromSave(chars.get(m.charId)));
+    if (!s.account.chars.includes(m.charId)) return s.error(tx('Няма такъв герой.'));
+    const live = G.byChar.get(m.charId);
+    if (live) G.resumePlayer(s, live); else G.enterWorld(s, fromSave(chars.get(m.charId)));
   });
   G.on('leave', { state: 'game', dead: true }, (s) => { G.leaveWorld(s); G.sendChars(s); });
 }

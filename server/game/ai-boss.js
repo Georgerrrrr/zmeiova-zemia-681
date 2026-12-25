@@ -1,5 +1,6 @@
 // Босове: появяване, три фази с ускоряване на темпото, помощници и гняв.
 import { dist2d } from './combat-util.js';
+import { tx } from './text.js';
 
 const INTRO_MS = 3000;
 const ENRAGE_MS = 7 * 60 * 1000;         // след толкова бой босът побеснява
@@ -56,10 +57,10 @@ export function thinkBoss(ctx, e, target) {
     world.emitAll({ k: 'boss', id: e.id, mob: e.mob, poi: e._poi, phase });
     const helper = helperFor(ctx, e);
     if (helper) ctx.summonAdds(e, helper, Math.min(4, 1 + Math.floor(fighters / 2)));
-    if (phase === 3) { e._rage = true; tell(ctx, e, `${e.name} побеснява!`); } else tell(ctx, e, helper ? `${e.name} зове помощници!` : `${e.name} се разярява!`);
+    if (phase === 3) { e._rage = true; tell(ctx, e, tx('{mob} побеснява!', { mob: ['MOBS', e.mob] })); } else tell(ctx, e, helper ? tx('{mob} зове помощници!', { mob: ['MOBS', e.mob] }) : tx('{mob} се разярява!', { mob: ['MOBS', e.mob] }));
   }
   const over = now - e._fightStart - ENRAGE_MS, enraged = over > 0 ? 1 + Math.floor(over / 15000) : 0;
-  if (enraged && !e._enraged) tell(ctx, e, `Търпението на ${e.name} свърши!`);
+  if (enraged && !e._enraged) tell(ctx, e, tx('Търпението на {mob} свърши!', { mob: ['MOBS', e.mob] }));
   e._enraged = enraged;
   setPower(e, (e._rage ? RAGE_DAMAGE : 1) * (1 + enraged * 0.4), e._rage ? RAGE_HASTE : 1);
 }

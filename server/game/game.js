@@ -6,7 +6,6 @@ import { ITEMS } from '../../shared/data/items.js';
 import { NPCS } from '../../shared/data/npcs.js';
 import { CLASSES } from '../../shared/data/classes.js';
 import { AURAS } from '../../shared/data/auras.js';
-import { ABILITIES } from '../../shared/data/abilities.js';
 import { PIECES } from '../../shared/data/pieces.js';
 import { Grid, bucket, isNum, r2, randInt, within, dist2, wrapAngle } from './util.js';
 import { createCombat } from './combat.js';
@@ -17,11 +16,14 @@ import { installItems, SADDLE } from './items.js';
 import { installBuild } from './build.js';
 import { installSocial } from './social.js';
 import { sanitizeInv } from './inventory.js';
+import { tx } from './text.js';
 
 const ANIMS = new Set(['idle', 'walk', 'run', 'sprint', 'jump', 'swim', 'block', 'sit', 'ride']);
 const NEVER_DROPPED = new Set([SADDLE]);
 const DROPPED_TYPES = new Set(['material', 'food', 'trophy']);
 const FAR = 60 * 60;                   // отвъд 60 м стига половината честота
+const JUMP_MS = 700;                   // един скок (0.75 сек във въздуха) се плаща веднъж
+const LINGER_MS = 8000;                // излезе ли по време на бой, героят остава толкова в света
 const SYNC_RADIUS = 3, SYNC_MS = 1000; // след телепорт чакаме клиента да потвърди мястото
 
 export function createGame({ storage, now }) {
@@ -40,7 +42,9 @@ export function createGame({ storage, now }) {
     emit(ev, x, z) { events.push({ ev, x, z, all: false }); },
     emitAll(ev) { events.push({ ev, x: 0, z: 0, all: true }); },
     send(p, msg) { p.session?.send(msg); },
-    toast(p, text, kind = 'info') { world.send(p, { t: 'toast', text, kind }); },
+    /** Видимият текст идва от tx(...). */
+    toast(p, { text, k, v }, kind = 'info') { world.send(p, { t: 'toast', text, k, v, kind }); },
+    system(p, { text, k, v }) { world.send(p, { t: 'chat', ch: 'system', text, k, v }); },
     dirty(p, ...keys) { if (p?.dirtyKeys) for (const k of keys) p.dirtyKeys.add(k); },
     place(p, x, y, z) {
       p.x = x; p.y = y; p.z = z; grids.ents.put(p);
@@ -49,6 +53,7 @@ export function createGame({ storage, now }) {
     recalc, gainXp, onMobKilled, onPlayerDied,
   };
 
+  const NOBODY = { send() {}, error() {} }; // сесия на герой, чийто играч си е тръгнал
   const G = {
     world, storage, grids, npcByDef: new Map(), byChar: new Map(), ownCount: new Map(),
     accounts: new Map(), chars: new Map(), names: new Map(), meta: { nextChar: data.nextChar || 1, nextStruct: data.nextStruct || 1 },
@@ -89,12 +94,12 @@ export function createGame({ storage, now }) {
     for (const id of abilitiesOf(p)) if (!p.knew.has(id) && knowsAbility(p, id)) { // новите умения сами кацат на лентата
       p.knew.add(id); const free = p.bar.indexOf(null);
       if (!p.bar.includes(id) && free >= 0) p.bar[free] = id;
-      world.toast(p, `Ново умение: ${ABILITIES[id].name}`, 'level');
+      world.toast(p, tx('Ново умение: {ability}', { ability: ['ABILITIES', id] }), 'level');
     }
     p.questVer++;
     world.dirty(p, 'level', 'xpNext', 'talentPoints', 'bar');
     world.emit({ k: 'level', id: p.id, level: p.level }, p.x, p.z);
-    world.toast(p, `Достигна ниво ${p.level}!`, 'level');
+    world.toast(p, tx('Достигна ниво {level}!', { level: p.level }), 'level');
   }
   const isRage = (p) => CLASSES[p.classId].resource === 'rage';
 
@@ -112,7 +117,7 @@ export function createGame({ storage, now }) {
       G.questEvent(p, 'kill', mob.mob);
       gainXp(p, xp);
     }
-    if (def.boss) for (const p of world.players.values()) world.toast(p, `${def.name} е повален от ${list.map((q) => q.name).join(', ')}!`, 'boss');
+    if (def.boss) for (const p of world.players.values()) world.toast(p, tx('{mob} е повален от {names}!', { mob: ['MOBS', def.id], names: list.map((q) => q.name).join(', ') }), 'boss');
   }
   function onPlayerDied(p, killer) {
     p.diedAt = world.now; p.sync = null; G.dismount(p);
@@ -122,7 +127,7 @@ export function createGame({ storage, now }) {
     p.inventory.forEach((s, i) => { if (s && DROPPED_TYPES.has(ITEMS[s.item].type) && !NEVER_DROPPED.has(s.item)) { items.push(s); p.inventory[i] = null; } });
     if (!items.length) return;
     G.playerGrave(p, items); G.invChanged(p);
-    world.toast(p, 'Гробът ти пази нещата, които носеше. Върни се за тях.', 'info');
+    world.toast(p, tx('Гробът ти пази нещата, които носеше. Върни се за тях.'), 'info');
   }
 
   // ---------- места ----------
@@ -138,7 +143,7 @@ export function createGame({ storage, now }) {
   G.poiAt = (p) => { let best = null; for (const o of pois) if (within(p, o, o.radius) && (!best || o.radius < best.radius)) best = o; return best; };
   const respawnPoint = (p) => {
     if (p.bind && G.bedAt(p.bind)) return p.bind;
-    if (p.bind) { p.bind = null; world.dirty(p, 'bind'); world.toast(p, 'Леглото ти вече го няма.', 'info'); }
+    if (p.bind) { p.bind = null; world.dirty(p, 'bind'); world.toast(p, tx('Леглото ти вече го няма.'), 'info'); }
     let best = CITIES_[0], bd = Infinity;
     for (const c of CITIES_) if (p.visited.includes(c.id) && dist2(p, c) < bd) { bd = dist2(p, c); best = c; }
     return G.findSpot(best.x, best.z);
@@ -166,7 +171,7 @@ export function createGame({ storage, now }) {
     const p = {
       id: world.newId(), kind: 'player', ...rest, session: s, dirtyKeys: new Set(), known: new Map(), questVer: 1, evFrom: 0,
       anim: 'idle', auras: (rest.auras || []).map((a) => ({ ...a })), cast: null, target: null, dead: false, combatUntil: 0, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0,
-      mounted: false, mountAt: 0, rested: false, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, airAt: 0, airY: 0, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
+      mounted: false, mountAt: 0, rested: false, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
     };
     p.knew = new Set(abilitiesOf(p).filter((a) => knowsAbility(p, a)));
     p.bar = p.bar.map((b) => (typeof b === 'string' && (b.startsWith('item:') ? G.itemOk(b.slice(5)) : knowsAbility(p, b)) ? b : null));
@@ -180,19 +185,33 @@ export function createGame({ storage, now }) {
     p.region = regionAt(p.x, p.z);
     p.rested = isRested(p); if (p.rested) recalc(p);
     s.player = p; world.add(p); G.byChar.set(p.charId, p); G.partyEnter(p); G.refreshQuests(p, true);
+    welcome(s, p);
+    for (const q of world.players.values()) if (q !== p) world.system(q, tx('{name} влезе в играта.', { name: p.name }));
+  };
+  function welcome(s, p) {
     p.evFrom = events.length; p.dirtyKeys.clear();
     s.send({ t: 'welcome', id: p.id, time: world.now, you: selfOf(p), down: [...G.down.keys()], structs: [...world.structures.values()].map(G.netStruct), online: world.players.size });
-    for (const q of world.players.values()) if (q !== p) world.send(q, { t: 'chat', ch: 'system', text: `${p.name} влезе в играта.` });
-  };
+  }
   const pickXYZ = ({ x, y, z }) => ({ x, y, z });
   G.leaveWorld = (s) => {
     const p = s.player; if (!p) return;
-    world.combat.setAttack(p, false); if (p.cast) world.combat.cancelCast(p);
+    world.combat.setAttack(p, false); world.combat.setBlock(p, false); world.combat.cancelCast(p);
+    s.player = null; G.stopViewing(p);
+    if (p.dead || p.combatUntil <= world.now) return removePlayer(p);
+    // бягство от бой: героят остава без стопанин и може да загине
+    p.session = NOBODY; p.linger = world.now + LINGER_MS; p.anim = 'idle'; p.mountAt = 0; p.sync = null;
+    s.send({ t: 'toast', ...tx('Героят ти е в бой и остава в света още {n} секунди.', { n: LINGER_MS / 1000 }), kind: 'error' });
+  };
+  /** Стопанинът се върна навреме: поема същия герой, както го е заварил. */
+  G.resumePlayer = (s, p) => {
+    p.session = s; s.player = p; p.linger = 0; p.known = new Map(); p.lastMove = world.now; p.airAt = 0;
+    G.partyEnter(p); welcome(s, p);
+  };
+  function removePlayer(p) {
     G.chars.set(p.charId, G.toSave(p));
     world.remove(p.id); G.byChar.delete(p.charId); G.partyLeaveWorld(p);
-    s.player = null;
-    for (const q of world.players.values()) world.send(q, { t: 'chat', ch: 'system', text: `${p.name} напусна играта.` });
-  };
+    for (const q of world.players.values()) world.system(q, tx('{name} напусна играта.', { name: p.name }));
+  }
 
   // ---------- движение ----------
   G.on('move', { state: 'game' }, (s, m) => {
@@ -205,9 +224,15 @@ export function createGame({ storage, now }) {
     let anim = ANIMS.has(m.anim) ? m.anim : 'idle';
     if (p.mounted) anim = 'ride'; else if (anim === 'ride') anim = 'run';
     if (anim === 'sprint' && p.stamina < 1) anim = 'run';
+    const jumps = anim === 'jump' && p.anim !== 'jump' && t >= p.jumpUntil;
+    if (jumps && p.stamina < STAMINA.jump * 0.5) anim = 'run';
     const mods = world.combat.modsOf(p), stuck = mods.stunned || mods.rooted;
-    const max = stuck ? 0 : (p.mounted ? SPEED.mount : anim === 'sprint' || p.anim === 'sprint' || anim === 'jump' ? SPEED.sprint : SPEED.run) * (p.stats.speed || 1) * (mods.speed ?? 1) * 1.2;
-    p.budget = Math.min(Math.max(max, 2), p.budget + max * Math.min(1, (t - p.lastMove) / 1000)); p.lastMove = t;
+    const k = stuck ? 0 : (p.stats.speed || 1) * (mods.speed ?? 1) * 1.2, dt = Math.min(1, (t - p.lastMove) / 1000);
+    const run = (p.mounted ? SPEED.mount : SPEED.run) * k, sprint = SPEED.sprint * k;
+    // над бягане се стига само срещу издръжливост: платен скок, време, таксувано от боя (sprintPaid), или каквото е останало
+    const fast = !p.mounted && (anim === 'sprint' || p.anim === 'sprint' || anim === 'jump'), leap = anim === 'jump' && (jumps || t < p.jumpUntil);
+    const fastT = !fast ? 0 : leap ? dt : Math.min(dt, p.sprintPaid + p.stamina / STAMINA.sprint);
+    p.budget = Math.min(Math.max(fast ? sprint : run, 2), p.budget + run * dt + (sprint - run) * fastT); p.lastMove = t;
     const d = Math.hypot(m.x - p.x, m.z - p.z);
     if (d > p.budget + 0.3 || !inBounds(m.x, m.z)) return resync(p); // без нов запас: отказът не бива да печели път
     p.budget -= d; // може и малко под нулата: толерансът не се подарява на всяка стъпка
@@ -218,7 +243,12 @@ export function createGame({ storage, now }) {
       if (!p.airAt) { p.airAt = t; p.airY = y; }
       else if (t - p.airAt > 1500 && y > p.airY - 2) return world.place(p, m.x, floor, m.z); // виси във въздуха
     } else p.airAt = 0;
-    if (anim === 'jump' && p.anim !== 'jump') { if (p.stamina < STAMINA.jump * 0.5) anim = 'run'; else { p.stamina = Math.max(0, p.stamina - STAMINA.jump); world.dirty(p, 'stamina'); } }
+    if (anim === 'jump' && jumps) { p.jumpUntil = t + JUMP_MS; p.stamina = Math.max(0, p.stamina - STAMINA.jump); world.dirty(p, 'stamina'); }
+    else if (fast && !leap && d > run * dt) { // колкото е спринтирал, без това, което боят вече е взел
+      const need = d / sprint * 1.2, short = Math.max(0, need - p.sprintPaid);
+      p.sprintPaid = Math.max(0, p.sprintPaid - need);
+      if (short) { p.stamina = Math.max(0, p.stamina - short * STAMINA.sprint); world.dirty(p, 'stamina'); }
+    }
     p.x = m.x; p.y = y; p.z = m.z; p.yaw = wrapAngle(m.yaw); p.anim = anim; grids.ents.put(p);
   });
 
@@ -231,7 +261,7 @@ export function createGame({ storage, now }) {
   });
   G.on('attack', { state: 'game' }, (s, m) => { if (m.on === true) G.dismount(s.player); world.combat.setAttack(s.player, m.on === true); });
   G.on('cast', { state: 'game' }, (s, m) => {
-    if (!knowsAbility(s.player, m.ability)) return s.error('Още не владееш това умение.');
+    if (!knowsAbility(s.player, m.ability)) return s.error(tx('Още не владееш това умение.'));
     G.dismount(s.player);
     world.combat.cast(s.player, m.ability, typeof m.tgt === 'string' ? m.tgt : undefined);
   });
@@ -262,7 +292,7 @@ export function createGame({ storage, now }) {
   G.on('interact', { state: 'game' }, (s, m) => {
     const p = s.player, e = typeof m.id === 'string' ? world.entities.get(m.id) : null;
     if (!e) { if (typeof m.id === 'string' && world.structures.has(m.id)) G.useStructById(s, m.id); return; }
-    if (!within(p, e, INTERACT_RANGE + 0.5)) return s.error('Твърде далеч си.');
+    if (!within(p, e, INTERACT_RANGE + 0.5)) return s.error(tx('Твърде далеч си.'));
     if (e.kind === 'grave') return G.openGrave(s, e);
     if (e.kind !== 'npc') return;
     G.questEvent(p, 'talk', e.npc); G.sendNpc(p, e);
@@ -279,7 +309,11 @@ export function createGame({ storage, now }) {
     G.npcByDef.set(d.id, e);
   }
   for (const st of data.structs || []) G.loadStruct(st);
-  for (const g of data.graves || []) { const items = sanitizeInv(g.items, 400).filter(Boolean); if (items.length && isNum(g.x) && isNum(g.z)) G.spawnGrave({ ...g, items }); }
+  const graveName = (g) => { // стар запис: само готовият текст
+    if (typeof g.k === 'string') return { text: g.name, k: g.k, v: g.v || {} };
+    const m = /^Гробът на (.+)$/.exec(g.name); return m ? tx('Гробът на {name}', { name: m[1] }) : tx(String(g.name));
+  };
+  for (const g of data.graves || []) { const items = sanitizeInv(g.items, 400).filter(Boolean); if (items.length && isNum(g.x) && isNum(g.z)) G.spawnGrave({ ...g, name: graveName(g), items }); }
   for (const [id, at] of data.down || []) if (Number.isInteger(id) && at > world.now) G.down.set(id, at);
 
   world.combat = createCombat(world);
@@ -332,7 +366,7 @@ export function createGame({ storage, now }) {
     if (e.kind === 'player') { o.race = e.race; o.classId = e.classId; o.look = e.look; }
     else if (e.kind === 'mob') { o.mob = e.mob; if (e.def?.boss) o.boss = true; if (e.def?.elite) o.elite = true; if (e.owner != null) o.owner = e.owner; }
     else if (e.kind === 'npc') { o.npc = e.npc; if (mark) o.quest = mark; }
-    else if (e.kind === 'grave') o.owner = e.owner;
+    else if (e.kind === 'grave') { o.owner = e.owner; Object.assign(o, e.label); }
     return o;
   }
   function snapshot(p) {
@@ -387,7 +421,8 @@ export function createGame({ storage, now }) {
     if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => slowTick(p));
     if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); }
     if (tickNo % (TICK_HZ * 10) === 0) safe('гробовете', G.graveTick);
-    if (tickNo % Math.round(TICK_HZ / SNAP_HZ) === 0) { seq++; for (const p of [...world.players.values()]) safe('снимката', () => snapshot(p)); }
+    if (tickNo % Math.round(TICK_HZ / SNAP_HZ) === 0) { seq++; for (const p of [...world.players.values()]) if (!p.linger) safe('снимката', () => snapshot(p)); }
+    for (const p of [...world.players.values()]) if (p.linger && t >= p.linger) safe('излизането', () => removePlayer(p));
     safe('събитията', flushEvents);
     for (const p of [...world.players.values()]) safe('героя', () => flushSelf(p));
   }
@@ -399,9 +434,9 @@ export function createGame({ storage, now }) {
     const s = {
       ip: meta.ip || 'local', account: null, player: null, closed: false,
       send(o) { if (!s.closed) try { send(o); } catch (e) { warn('пращането', e); } },
-      error(msg, code) { // еднакви грешки не заливат клиента
+      error({ text: msg, k, v }, code) { // еднакви грешки не заливат клиента
         if (msg === errMsg && world.now - errAt < 400) return; errMsg = msg; errAt = world.now;
-        s.send(code ? { t: 'error', msg, code } : { t: 'error', msg });
+        s.send(code ? { t: 'error', msg, k, v, code } : { t: 'error', msg, k, v });
       },
       drop() { conn.close(); try { meta.close?.(); } catch { /* вече е затворен */ } },
     };
@@ -414,9 +449,9 @@ export function createGame({ storage, now }) {
         if (!m || typeof m !== 'object' || typeof m.t !== 'string') return;
         const h = handlers.get(m.t);
         if (!h) return;
-        if (h.state === 'account' && (!s.account || s.player)) return s.error(s.account ? 'Първо излез от играта.' : 'Първо влез в акаунта си.');
+        if (h.state === 'account' && (!s.account || s.player)) return s.error(s.account ? tx('Първо излез от играта.') : tx('Първо влез в акаунта си.'));
         if (h.state === 'game') { if (!s.player) return; if (s.player.dead && !h.dead) return; }
-        try { h.fn(s, m); } catch (e) { warn(`съобщение „${m.t.slice(0, 20)}“`, e); s.error('Нещо се обърка. Опитай пак.'); }
+        try { h.fn(s, m); } catch (e) { warn(`съобщение „${m.t.slice(0, 20)}“`, e); s.error(tx('Нещо се обърка. Опитай пак.')); }
       },
       close() {
         if (s.closed) return;
@@ -429,7 +464,7 @@ export function createGame({ storage, now }) {
   function snapshotData() {
     for (const p of world.players.values()) G.chars.set(p.charId, G.toSave(p));
     const graves = [];
-    for (const e of world.entities.values()) if (e.kind === 'grave') graves.push({ owner: e.owner, name: e.name, items: e.items, x: r2(e.x), y: r2(e.y), z: r2(e.z), until: e.until });
+    for (const e of world.entities.values()) if (e.kind === 'grave') graves.push({ owner: e.owner, name: e.name, ...e.label, items: e.items, x: r2(e.x), y: r2(e.y), z: r2(e.z), until: e.until });
     return {
       version: 1, savedAt: world.now, ...G.meta, accounts: [...G.accounts.values()], chars: [...G.chars.values()], graves, down: [...G.down],
       structs: [...world.structures.values()].map((st) => (st.items ? { ...G.netStruct(st), items: st.items } : G.netStruct(st))),
