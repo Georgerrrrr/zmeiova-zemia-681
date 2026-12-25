@@ -5,25 +5,28 @@ import { createMusic } from './music.js';
 import { createAmbience, nearestCity } from './ambience.js';
 import { createVoice } from './voice.js';
 import { createEvents } from './events.js';
+import { createSong } from './song.js';
 import { SFX_NAMES, BED_NAMES, SHAPES } from './sfx.js';
 
 const KNOWN = new Set(SFX_NAMES), BEDS = new Set(BED_NAMES), CREATURE = new RegExp(`^(${SHAPES.join('|')})_`);
 const ALIAS = {
-  levelup: 'level', level_up: 'level', buy: 'coin', sell: 'coin', gold: 'coin', trade: 'coin', vendor: 'coin', select: 'target', quest: 'quest_progress', quest_ready: 'quest_progress', quest_done: 'quest_complete', questAccept: 'quest_accept', questComplete: 'quest_complete',
+  levelup: 'level', level_up: 'level', buy: 'coin', sell: 'coin', gold: 'coin', trade: 'trade_open', trade_item: 'trade_put', trade_ask: 'invite', trade_take: 'unequip', trade_gold: 'coin', trade_end: 'trade_done', loot_all: 'loot', loot_gold: 'coin', loot_close: 'close', bag: 'bag_on', bag_equip: 'bag_on', bag_unequip: 'bag_off', dive: 'dive_in', vendor: 'coin', select: 'target', quest: 'quest_progress', quest_ready: 'quest_progress', quest_done: 'quest_complete', questAccept: 'quest_accept', questComplete: 'quest_complete',
   info: 'chat', message: 'chat', party: 'invite', party_invite: 'invite', partyInvite: 'invite', boss: 'boss_spawn', learn: 'talent', skill: 'talent', achievement: 'discover', map: 'page', book: 'page', scroll: 'page', window_open: 'open', window_close: 'close', toggle: 'open', tab: 'page',
   button: 'click', press: 'click', confirm: 'click', cancel: 'close', deny: 'error', fail: 'error', cant: 'error', drop: 'unequip', move: 'unequip', pickup: 'loot', item: 'loot', use: 'equip', craft_done: 'craft', place: 'build', chest: 'chest_open', door: 'door_open', hit: 'hit_flesh', footstep: 'step_grass', step: 'step_grass', mount: 'horse', water: 'splash', gather: 'pick', demolish: 'destroy', dance: 'whistle_dance', arrow: 'bow',
 };
 // колко се отдръпват другите звуци: [без говор, вик в боя, разговор]
+const OPEN = 20000; // честота на филтъра на сухо
 const DUCK = { music: [1, 0.55, 0.28], sfx: [1, 0.8, 0.55], amb: [1, 0.7, 0.45] };
 const VARIANTS = 3, UI_GAP = 0.03;
 // мин. интервал между еднакви звуци (сек)
-const gapOf = (n) => (/^(level|quest_complete|discover|boss_|death_self|respawn)/.test(n) ? 3 : /^(step_|hoof)/.test(n) ? 0.09 : /_(aggro|death)$/.test(n) ? 0.35 : 0.055);
-const FIXED = /^(level|quest_|discover|boss_|death_self|respawn|talent|invite|whisper|coin|kaval_far|cuckoo|cast_holy|rel_holy|heal)/; // без случайна промяна на тона
-const PREWARM = ['click', 'open', 'close', 'hover', 'error', 'coin', 'loot', 'equip', 'page', 'target', 'step_grass', 'step_stone', 'step_sand', 'step_snow', 'step_wood', 'step_water', 'jump', 'land', 'roll', 'swing_sword', 'swing_axe', 'swing_mace', 'swing_dagger', 'swing_staff', 'swing_claw', 'bow', 'hit_flesh', 'crit', 'block', 'dodge', 'chop', 'mine', 'pick', 'effort_m', 'effort_f', 'hurt_m', 'hurt_f', 'quest_accept', 'quest_progress', 'quest_complete', 'level', 'heal', 'hoof', 'build', 'cast_fire', 'rel_fire', 'hit_fire', 'cast_frost', 'rel_frost', 'hit_frost', 'cast_holy', 'rel_holy', 'hit_holy', 'cast_nature', 'rel_nature', 'hit_nature', 'rel_physical', 'buff', 'debuff', 'telegraph', 'boss_spawn', 'shout', 'spin', 'charge'];
+const gapOf = (n) => (/^(level|horo_|quest_complete|discover|boss_|death_self|respawn)/.test(n) ? 3 : /^(step_|hoof)/.test(n) ? 0.09 : /_(aggro|death)$/.test(n) ? 0.35 : 0.055);
+const FIXED = /^(level|quest_|discover|boss_|death_self|respawn|talent|trade_|horo_|invite|whisper|coin|kaval_far|cuckoo|cast_holy|rel_holy|heal)/; // без случайна промяна на тона
+const PREWARM = ['click', 'open', 'close', 'hover', 'error', 'coin', 'loot', 'equip', 'page', 'target', 'step_grass', 'step_stone', 'step_sand', 'step_snow', 'step_wood', 'step_water', 'jump', 'land', 'roll', 'swing_sword', 'swing_axe', 'swing_mace', 'swing_dagger', 'swing_staff', 'swing_claw', 'bow', 'hit_flesh', 'crit', 'block', 'dodge', 'chop', 'mine', 'pick', 'effort_m', 'effort_f', 'hurt_m', 'hurt_f', 'quest_accept', 'quest_progress', 'quest_complete', 'level', 'heal', 'hoof', 'build', 'cast_fire', 'rel_fire', 'hit_fire', 'cast_frost', 'rel_frost', 'hit_frost', 'cast_holy', 'rel_holy', 'hit_holy', 'cast_nature', 'rel_nature', 'hit_nature', 'rel_physical', 'buff', 'debuff', 'telegraph', 'boss_spawn', 'shout', 'spin', 'charge', 'chop_soft', 'mine_ore', 'swim', 'dive_in', 'surface', 'bubbles', 'swim_under', 'arrow_hit', 'staff_shot', 'staff_hit', 'parry', 'loot_open', 'loot_take', 'bag_on', 'trade_open', 'trade_put', 'trade_ok', 'trade_done', 'trade_cancel', 'horo_blessing'];
+const WET = /^(bubbles|swim_under|dive_in|surface)$/; // минават покрай подводния филтър
 const STEP_BY = { rila: 'step_snow', coast: 'step_sand', sea: 'step_water' };
 
 export function createAudio() {
-  let ctx = null, bus = null, pool = null, music = null, ambient = null, amb = null, lastState = null, data = null, timer = 0, quality = 'medium', combatOff = -99, active = 0, duck = 0, stepAcc = 0, lastAnim = 'idle';
+  let ctx = null, bus = null, pool = null, music = null, ambient = null, amb = null, lastState = null, data = null, timer = 0, quality = 'medium', combatOff = -99, active = 0, duck = 0, stepAcc = 0, lastAnim = 'idle', depth = 0, told = false, bubbleAt = 0;
   const vol = { master: 0.8, music: 0.6, voice: 1, sfx: 1, ambience: 0.8 }, L = { x: 0, y: 0, z: 0, yaw: 0 }, lastAt = new Map(), lastVar = new Map();
   import('../../../shared/data/index.js').then((d) => { data = d; }).catch(() => {});
   const curve = (v) => Math.max(0, Math.min(1, v)) ** 1.5;
@@ -75,7 +78,7 @@ export function createAudio() {
     if (active >= (quality === 'low' ? 18 : 32) && sp.g < 0.9) return null;
     lastAt.set(name, now);
     const count = FIXED.test(name) || o.ui ? 1 : VARIANTS; let v = Math.floor(Math.random() * count); if (count > 1 && v === lastVar.get(name)) v = (v + 1) % count; lastVar.set(name, v);
-    const out = bus.sfx; let buf = bank.peek(name, v);
+    const out = o.ui || WET.test(name) ? bus.dry : bus.sfx; let buf = bank.peek(name, v);
     if (!buf) { for (let k = 0; k < count && !buf; k++) buf = bank.peek(name, k); bank.get(name, v); } // друг вариант сега, този за следващия път
     if (buf) return start(buf, name, sp, o, out);
     // първо срещане: рендира се (няколко ms) и тръгва, ако не е закъсняло осезаемо
@@ -87,7 +90,7 @@ export function createAudio() {
   function applyVolumes(tc = 0.05) {
     if (!bus) return; const t = ctx.currentTime, dt = duck ? 0.09 : 0.5;
     bus.master.gain.setTargetAtTime(curve(vol.master), t, tc); bus.music.gain.setTargetAtTime(curve(vol.music) * 0.95 * DUCK.music[duck], t, dt);
-    bus.voice.gain.setTargetAtTime(curve(vol.voice) * curve(vol.master), t, tc); bus.sfx.gain.setTargetAtTime(curve(vol.sfx) * 0.8 * DUCK.sfx[duck], t, dt); bus.amb.gain.setTargetAtTime(curve(vol.ambience) * 0.75 * DUCK.amb[duck], t, dt);
+    bus.voice.gain.setTargetAtTime(curve(vol.voice) * curve(vol.master), t, tc); for (const k of ['sfx', 'dry']) bus[k].gain.setTargetAtTime(curve(vol.sfx) * 0.8 * DUCK.sfx[duck], t, dt); bus.amb.gain.setTargetAtTime(curve(vol.ambience) * 0.75 * DUCK.amb[duck], t, dt);
   }
   const voice = createVoice({ getCtx: () => ctx, out: () => bus.voice, spatial, getData: () => data, volume: () => curve(vol.master) * curve(vol.voice), duck: (n) => { if (duck !== n) { duck = n; applyVolumes(); } } });
   /** Реплика по собствена инициатива на звука (бой); стига и до api.onLine за субтитри. */
@@ -97,8 +100,10 @@ export function createAudio() {
   function build() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return false;
     ctx = new AC({ latencyHint: 'interactive' }); pool = createPool();
-    const G = () => ctx.createGain(); bus = { master: G(), music: G(), sfx: G(), amb: G(), voice: G() };
-    for (const k of ['music', 'sfx', 'amb', 'voice']) { bus[k].gain.value = 0; if (k !== 'voice') bus[k].connect(bus.master); } bus.master.gain.value = 0;
+    const G = () => ctx.createGain(); bus = { master: G(), music: G(), sfx: G(), amb: G(), dry: G(), voice: G(), water: G() };
+    // под вода светът минава през филтър: два стъпаловидни нископропускащи, на сухо са отворени (без чуваема промяна)
+    const lp = [0, 1].map(() => { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = OPEN; f.Q.value = 0.6; return f; }); bus.water.connect(lp[0]).connect(lp[1]).connect(bus.master); bus.lp = lp;
+    for (const k of ['music', 'sfx', 'amb', 'dry', 'voice']) { bus[k].gain.value = 0; if (k !== 'voice') bus[k].connect(k === 'dry' ? bus.master : bus.water); } bus.master.gain.value = 0;
     // музика и ефекти: мек компресор. Говорът го заобикаля (иначе всеки удар го притиска и замъглява) и се събира накрая.
     // Обща граница 0.97 (WaveShaper, права до 0.85): изходът никога не реже
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.18;
@@ -107,9 +112,9 @@ export function createAudio() {
     bus.master.connect(comp).connect(trim).connect(clip).connect(ctx.destination); bus.voice.connect(clip); bus.out = clip;
     music = createMusic({ ctx, out: bus.music, pool });
     ambient = createAmbience({ ctx, out: bus.amb, bank, playAt: (n2, p, g) => play(n2, p, { gain: g, ref: 30 }), getListener: () => L, getState: () => lastState, quality: () => quality });
-    if (amb) ambience(amb); applyVolumes();
+    music.setSong(songs.song); if (amb) ambience(amb); applyVolumes(); if (depth) submerge(depth, true);
     PREWARM.reduce((p, n2) => p.then(() => bank.get(n2, 0)), Promise.resolve());
-    timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); }, 250); timer?.unref?.();
+    timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); if (depth && ctx.currentTime > bubbleAt) { bubbleAt = ctx.currentTime + 1.6 + Math.random() * 3.2; play('bubbles', null, { gain: 0.5 + Math.random() * 0.4 }); } }, 250); timer?.unref?.();
     return true;
   }
 
@@ -121,7 +126,16 @@ export function createAudio() {
     if (a.horo) { music.set('horo', 0, a.horo); return; } // функция: секунди от началото на хорото
     if (now - combatOff < 5) return; // кратко задържане след бой
     const night = a.night ?? false, style = a.inTown ? nearestCity(L.x, L.z).city?.style || 'bulgar' : null;
-    music.set(style ? 'town_' + style : night ? 'night' : a.region, music.info().want.startsWith('combat') || style ? 0 : 3.5);
+    music.set(style ? 'town_' + style : night ? 'night' : a.region, /^(combat|horo)/.test(music.info().want) || style ? 0 : 3.5);
+  }
+
+  const songs = createSong((s) => music?.setSong(s));
+  /** Приглушава света според дълбочината (м); 0 = на сухо. */
+  function submerge(d, quiet) {
+    const was = depth; depth = d; if (!ctx) return; const t = ctx.currentTime;
+    if (!!d !== !!was || Math.abs(d - was) > 0.4 || quiet) for (const f of bus.lp) f.frequency.setTargetAtTime(d ? Math.max(320, 900 - d * 45) : OPEN, t, d ? 0.07 : 0.1);
+    if (!!d === !!was && !quiet) return;
+    ambient.under(!!d); if (d) bubbleAt = t + 1; if (!quiet) play(d ? 'dive_in' : 'surface', null, { gain: 0.9 });
   }
 
   const api = {
@@ -135,16 +149,26 @@ export function createAudio() {
       if (!p) return; const dx = p.x - L.x, dz = p.z - L.z, dy = p.y - L.y, d = Math.hypot(dx, dz);
       L.x = p.x; L.y = p.y; L.z = p.z; if (Number.isFinite(p.yaw)) L.yaw = p.yaw;
       if (p.anim === undefined || !ctx) return;
-      if (p.anim !== lastAnim) { if (p.anim === 'jump') play('jump', null, { gain: 0.8 }); else if (lastAnim === 'jump') play('land', null, { gain: dy < -0.02 ? 1 : 0.7 }); lastAnim = p.anim; stepAcc = 0.6; }
-      const stride = { walk: 1.35, run: 2.1, sprint: 2.7, swim: 2.4, ride: 1.7 }[p.mounted ? 'ride' : p.anim]; if (!stride || d > 3) return;
+      if (p.anim !== lastAnim) { if (p.anim === 'swim' && lastAnim !== 'dive') play('splash', null, { gain: lastAnim === 'jump' ? 0.9 : 0.45 }); else if (p.anim === 'jump') play('jump', null, { gain: 0.8 }); else if (lastAnim === 'jump') play('land', null, { gain: dy < -0.02 ? 1 : 0.7 }); lastAnim = p.anim; stepAcc = 0.6; }
+      if (!told && (p.anim === 'dive') !== !!depth) submerge(p.anim === 'dive' ? 1.5 : 0);
+      const stride = { walk: 1.35, run: 2.1, sprint: 2.7, swim: 2.4, dive: 2.6, ride: 1.7 }[p.mounted ? 'ride' : p.anim]; if (!stride || d > 3) return;
       stepAcc += d; if (stepAcc >= stride) { stepAcc %= stride; api.step({ mounted: p.mounted, anim: p.anim, surface: p.surface }); }
     },
     /** Една стъпка; surface: grass|stone|wood|snow|sand|water. */
     step({ pos = null, mounted = false, anim = 'run', surface } = {}) {
       const s = surface ? 'step_' + surface : amb?.inTown && ['roman', 'port'].includes(nearestCity(L.x, L.z).city?.style) ? 'step_stone' : amb?.region === 'rila' && L.y < 70 ? 'step_grass' : STEP_BY[amb?.region] || 'step_grass';
-      play(mounted ? 'hoof' : anim === 'swim' ? 'swim' : s, pos, { gain: anim === 'walk' ? 0.6 : anim === 'sprint' ? 1.1 : 0.85 });
+      play(mounted ? 'hoof' : anim === 'swim' ? 'swim' : anim === 'dive' ? 'swim_under' : s, pos, { gain: anim === 'walk' ? 0.6 : anim === 'sprint' ? 1.1 : 0.85 });
     },
     ambience,
+    /** Под вода: true/false или дълбочина в метри. Може да се вика всеки кадър. Докато не е викано, важи anim 'dive' от setListener. */
+    setUnderwater(d) { told = true; d = d === true ? 1.5 : Math.max(0, +d || 0); if (d !== depth && (!d || !depth || Math.abs(d - depth) > 0.4)) submerge(d); },
+    /** Своя песен за хорото (File | Blob | null). → Promise с името, или Error с готов за показване текст (.code). */
+    setHoroSong: (file) => songs.set(file),
+    get horoSong() { return songs.name; },
+    /** false: песента свири, но не се е побрала в хранилището и ще изчезне след затваряне. */
+    get horoSongSaved() { return songs.saved; },
+    /** Готово е, щом запазената песен е прочетена. → Promise с името или null */
+    horoSongReady: songs.ready,
     /** По желание: fn({text,id,dur,src,who,def}) за реплики, изречени в боя (балонче над src). */
     onLine: null,
     setVolumes(v = {}) { for (const k of Object.keys(vol)) if (Number.isFinite(v[k])) vol[k] = v[k]; applyVolumes(); },

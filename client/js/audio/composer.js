@@ -1,6 +1,7 @@
 // Генеративна музика в български размери и ладове. Чиста функция: (тема, номер, зърно) → готов стерео откъс.
 // Мелодиите са оригинални, в духа на съответните хора и безмензурни песни.
 import { SR, rngOf, hashStr, reverb, softLimit, rmsOf, biquad, mtof } from './dsp.js';
+import { composeHoro } from './horo.js';
 import { play, drone, pluck, drum, bell, mix } from './instruments.js';
 
 const SCALES = {
@@ -43,12 +44,6 @@ export const THEMES = {
       B: ['7 - 6 5 - 4 | 5* - 6 4 - - | 4 - 3 2 - 3 | 1 - 0 0 - -', '4 5 6 7 - - | 6 - 5 4 - 5 | 3 - 4 2 - 1 | 0 - - - - -'] },
     perc: ['', 'D . . . . s', 'D . s d . t', 'D . t D s t'],
     form: [['-', '', '', 1, 1, 'bass'], ['A', 'gadulka', '', 1, 1, ''], ['A', 'gadulka', 'kaval', 1, 1, ''], ['B', 'kaval', '', 1, 1, ''], ['-', '', '', 1, 1, ''], ['B', 'gaida', '', 2, 1, ''], ['A', 'gaida', 'gadulka', 2, 1, ''], ['A', 'kaval', '', 0, 1, 'choir']] },
-  // Право хоро за играчите: 6/8, такт точно 1 s, за да съвпада със стъпките (shared/horo.js)
-  horo: { p: 1 / 6, m: [3, 3], scale: 'dorian', root: 69, loud: 0.09, wet: 0.24, drone: 'gaida',
-    ph: { A: ['4 - 4 4 - 3 | 2 3 4 3 - 2 | 1 - 1 2 - 3 | 2 1 0 0 - -', '0 1 2 2 - 3 | 4* - 3 2 - 1 | 2 3 2 1 - -1 | 0 - 0 0 - -', '4* - 5 4 - 3 | 4 - 5 4 3 2 | 3 - 2 1 - 2 | 0 - - 0 - -'],
-      B: ['7 - 7 7 - 6 | 5 6 7 6 - 5 | 4 - 5 6 - 5 | 4 - 4 4 - -', '7* - 8 7 6 5 | 6 - 5 4 - 3 | 2 3 4 3 - 1 | 0 - 0 0 - -'] },
-    perc: ['', 'D . s d . s', 'D . t D . s', 'D s t D t t'],
-    form: [['A', 'gaida', '', 2, 1, ''], ['A', 'gaida', 'gadulka', 3, 1, ''], ['B', 'kaval', 'gadulka', 2, 1, ''], ['B', 'gaida', 'gadulka', 3, 1, ''], ['A', 'gadulka', 'kaval', 2, 1, ''], ['A', 'gaida', 'choir', 3, 1, ''], ['B', 'gaida', '', 3, 1, 'men'], ['A', 'kaval', 'gadulka', 2, 1, '']] },
   // Странджа: нестинарско хоро, 2/4 с настойчив тъпан
   strandzha: { p: 0.185, m: [2, 2, 2, 2], scale: 'phryg', root: 69, loud: 0.078, wet: 0.36, drone: 'gaida',
     ph: { A: ['0 - 1 2 1 - 0 - | 0 - 1 2 3* - 2 - | 3 - 2 1 2 - 1 0 | 1 - 0 -1 0 - - -', '4* - - 3 2 - 3 - | 3 - - 2 1 - 2 - | 2 3 2 1 0 - 1 - | 1 0 -1 - 0 - - -'],
@@ -155,6 +150,7 @@ export function themeInfo(name) { const T = THEMES[name]; return T ? { bar: T.p 
  * → {L,R,sr,body} — body е продължителността до следващия откъс; остатъкът е опашка, която се застъпва.
  */
 export function compose(name, index = 0, seed = 681) {
+  if (name === 'horo') return composeHoro(index); // за всички еднакво: който чува същото хоро, чува същия такт
   const T = THEMES[name] || THEMES.ludogorie, rng = rngOf(hashStr(name) ^ Math.imul(index + 1, 2654435761) ^ seed);
   const pulses = T.m.reduce((a, b) => a + b, 0), bar = pulses * T.p, per = bar < 1.7 ? 4 : 2, F = T.form;
   const blocks = Array.from({ length: per }, (_, i) => F[(index * per + i) % F.length]);

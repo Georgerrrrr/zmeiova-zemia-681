@@ -1,10 +1,12 @@
 // Игрови събития (EVENT от договора) → звуци.
+/** Според вида: звънка руда, стъкло, иглолистно, сухо дърво. */
+const HITS = { tree_pine: 'chop_soft', tree_spruce: 'chop_soft', tree_dead: 'chop_dry', copper_vein: 'mine_ore', iron_vein: 'mine_ore', silver_vein: 'mine_ore', obsidian_vein: 'mine_glass', branch: 'snap' };
 const TREE = /^tree_/, STONE = /rock|flint|vein|salt/;
 const SCHOOLS = ['physical', 'fire', 'frost', 'holy', 'nature', 'shadow', 'arcane'];
 const MAT = { skeleton: 'hit_bone', golem: 'hit_stone', treant: 'hit_wood', crab: 'hit_bone' };
 
 export function createEvents({ play, getData, line = () => {} }) {
-  const casts = new Map(), structs = new Map(), heard = new Map(); let nodes = null, types = null;
+  const casts = new Map(), shots = new Map(), structs = new Map(), heard = new Map(); let nodes = null, types = null;
   import('../../../shared/world.js').then((w) => { nodes = w.RESOURCE_NODES; types = w.NODE_TYPES; }).catch(() => {});
   const school = (s) => (SCHOOLS.includes(s) ? s : 'physical');
   const once = (k, sec) => { const n = performance.now(); if (n - (heard.get(k) ?? -1e9) < sec * 1000) return false; if (heard.size > 400) heard.clear(); heard.set(k, n); return true; };
@@ -34,21 +36,23 @@ export function createEvents({ play, getData, line = () => {} }) {
       }
       case 'swing': {
         const e = ent(ev.src), s = !mine(ev.src) && shape(e), claw = s && s !== 'humanoid' && s !== 'skeleton';
-        at(ev.weapon === 'bow' ? 'bow' : claw ? 'swing_claw' : 'swing_' + (['sword', 'axe', 'mace', 'dagger', 'staff'].includes(ev.weapon) ? ev.weapon : 'mace'), ev.src);
+        const far = ev.travel > 40; if (shots.size > 80) shots.clear(); shots.set(ev.src, far ? ev.weapon : null);
+        at(ev.weapon === 'bow' ? 'bow' : far && !claw ? 'staff_shot' : claw ? 'swing_claw' : 'swing_' + (['sword', 'axe', 'mace', 'dagger', 'staff'].includes(ev.weapon) ? ev.weapon : 'mace'), ev.src);
+        if (far && ev.travel > 250 && ev.weapon === 'bow') at('arrow_fly', ev.src, { delay: 0.06, gain: 0.8 });
         if (s && once('a' + ev.src, 18)) { cry(ev.src, 'aggro', 1); if (!e.boss && Math.random() < 0.6) line({ who: 'mob', def: e.mob, when: 'aggro', pos: pos(ev.src) }, ev.src); } else if (!s && Math.random() < 0.16) cry(ev.src, 'aggro', 0.6);
         break;
       }
       case 'dmg': {
-        if (ev.result === 'dodge') { at('dodge', ev.tgt); break; } if (ev.result === 'block') { at('block', ev.tgt); break; } if (ev.result === 'absorb') { at('absorb', ev.tgt); break; }
-        const e = ent(ev.tgt), mat = MAT[!mine(ev.tgt) && shape(e)], s2 = school(ev.school);
-        at(s2 !== 'physical' ? 'hit_' + s2 : ev.ability == null && ent(ev.src)?.equip?.weapon && /bow|лък/.test(String(D.ITEMS?.[ent(ev.src).equip.weapon]?.weapon?.kind)) ? 'arrow_hit' : mat || (e?.equip?.offhand && Math.random() < 0.3 ? 'hit_metal' : 'hit_flesh'), ev.tgt, { gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.7 });
+        if (ev.result === 'dodge') { at('dodge', ev.tgt); break; } if (ev.result === 'parry') { at('parry', ev.tgt); break; } if (ev.result === 'block') { at('block', ev.tgt); break; } if (ev.result === 'absorb') { at('absorb', ev.tgt); break; }
+        const e = ent(ev.tgt), mat = MAT[!mine(ev.tgt) && shape(e)], s2 = school(ev.school), shot = ev.ability == null && shots.get(ev.src);
+        at(shot === 'bow' ? 'arrow_hit' : shot ? 'staff_hit' : s2 !== 'physical' ? 'hit_' + s2 : mat || (e?.equip?.offhand && Math.random() < 0.3 ? 'hit_metal' : 'hit_flesh'), ev.tgt, { gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.7 });
         if (mine(ev.tgt) && me.maxHp && me.hp - (ev.amount || 0) < me.maxHp * 0.25 && me.hp > 0 && once('low', 25)) line({ who: 'self', race: me.race, sex: me.look?.sex, when: 'low_hp' }, ev.tgt);
         if (ev.crit) at('crit', ev.tgt, { gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.5 });
         if ((ev.crit || Math.random() < 0.3) && once('h' + ev.tgt, 1.1)) cry(ev.tgt, 'hurt', 0.85);
         break;
       }
       case 'heal': if (once('e' + ev.tgt, ev.crit ? 0.3 : 0.9)) at('heal', ev.tgt, { gain: mine(ev.tgt) || mine(ev.src) ? 0.9 : 0.5 }); break;
-      case 'aura': { const a = D.AURAS?.[ev.aura]; if (!ev.on || !a || (ev.stacks || 1) > 1 || !once('u' + ev.tgt + ev.aura, 3)) break; at(a.stun ? 'stun' : a.debuff ? 'debuff' : 'buff', ev.tgt, { gain: mine(ev.tgt) ? 0.8 : 0.45 }); break; }
+      case 'aura': { const a = D.AURAS?.[ev.aura]; if (!ev.on || !a || (ev.stacks || 1) > 1 || !once('u' + ev.tgt + ev.aura, 3)) break; if (ev.aura === 'horo_blessing') { at('horo_blessing', ev.tgt, { gain: mine(ev.tgt) ? 1 : 0.35 }); break; } at(a.stun ? 'stun' : a.debuff ? 'debuff' : 'buff', ev.tgt, { gain: mine(ev.tgt) ? 0.8 : 0.45 }); break; }
       case 'death': { const e = ent(ev.id); cry(ev.id, 'death', 1); if (mine(ev.id)) play('death_self', null, { delay: 0.4 }); else if (e?.boss) { play('boss_win', null, { delay: 1.2 }); line({ who: 'mob', def: e.mob, when: 'death', pos: pos(ev.id) }, ev.id); } casts.get(ev.id)?.stop(0.1); casts.delete(ev.id); break; }
       case 'respawn': if (mine(ev.id) || ent(ev.id)?.kind === 'player') at('respawn', ev.id); break;
       case 'dodge': at('roll', ev.id); break;
@@ -57,7 +61,7 @@ export function createEvents({ play, getData, line = () => {} }) {
       case 'emote': if (ev.emote === 'dance') at('whistle_dance', ev.id); else if (ev.emote === 'cheer') at('cheer', ev.id); break;
       case 'nodeHit': case 'nodeDown': {
         const n = nodes?.[ev.node]; if (!n) break; const T = types?.[n.type], p = { x: n.x, y: n.y, z: n.z }, down = ev.k === 'nodeDown';
-        play(n.type === 'fish_spot' ? 'splash' : TREE.test(n.type) && T?.tool ? (down ? 'tree_fall' : 'chop') : STONE.test(n.type) && T?.tool ? (down ? 'rock_break' : 'mine') : 'pick', p, { gain: down && !T?.tool ? 0.6 : 1 }); break;
+        play(!down && HITS[n.type] ? HITS[n.type] : n.type === 'fish_spot' ? 'splash' : TREE.test(n.type) && T?.tool ? (down ? 'tree_fall' : 'chop') : STONE.test(n.type) && T?.tool ? (down ? 'rock_break' : 'mine') : 'pick', p, { gain: down && !T?.tool ? 0.6 : 1 }); break;
       }
       case 'structAdd': if (ev.s) { structs.set(ev.s.id, { x: ev.s.x, y: ev.s.y, z: ev.s.z, piece: ev.s.piece }); if (structs.size > 4000) structs.clear(); play('build', ev.s); } break;
       case 'structDel': { const s = state?.structs?.get?.(ev.id) || structs.get(ev.id); structs.delete(ev.id); if (s) play('destroy', s); break; }

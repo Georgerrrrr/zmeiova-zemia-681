@@ -31,7 +31,7 @@ const SHOTS = [
 ];
 
 export function createAmbience({ ctx, out, bank, playAt, getListener, getState, quality }) {
-  const beds = new Map(); let amb = null, world = null, sea = 0, river = Infinity, fire = 0, slowAt = 0, last = 0;
+  const beds = new Map(); let amb = null, world = null, sea = 0, river = Infinity, fire = 0, under = false, slowAt = 0, last = 0;
   import('../../../shared/world.js').then((w) => { world = w; }).catch(() => {});
   function setBed(name, g) {
     let b = beds.get(name); const t = ctx.currentTime;
@@ -48,17 +48,18 @@ export function createAmbience({ ctx, out, bank, playAt, getListener, getState, 
   }
   return {
     set(a) { amb = a; },
+    under(on) { under = on; },
     tick() {
       if (!amb || !amb.region) { for (const n of beds.keys()) setBed(n, 0); if (!amb) setBed('wind', 0.35); return; }
       const t = ctx.currentTime, L = getListener(), dt = Math.min(1, t - last); last = t;
       if (t > slowAt) { slowAt = t + 1; sense(L); }
-      const r = amb.region, f = amb.dayFraction ?? 0.5, night = amb.night ?? (f < 0.23 || f > 0.77), high = Math.max(0, Math.min(1, (L.y - 45) / 50)), forest = FOREST[r] || 0, town = !!amb.inTown, k = amb.boss ? 0.4 : amb.combat ? 0.65 : 1;
+      const r = amb.region, f = amb.dayFraction ?? 0.5, night = amb.night ?? (f < 0.23 || f > 0.77), high = Math.max(0, Math.min(1, (L.y - 45) / 50)), forest = FOREST[r] || 0, town = !!amb.inTown, k = under ? 0.12 : amb.boss ? 0.4 : amb.combat ? 0.65 : 1;
       setBed('wind', k * (WIND[r] || 0.3) * (1 - high * 0.7) * (town ? 0.5 : 1)); setBed('wind_high', k * Math.max(high, r === 'rila' ? 0.35 : 0) * (town ? 0.4 : 1));
       setBed('leaves', k * forest * (town ? 0.3 : 0.8) * (1 - high)); setBed('waves', k * sea); setBed('river', k * (river < 55 ? (1 - river / 55) ** 1.6 : 0));
       setBed('crickets', k * (night && r !== 'rila' && r !== 'sea' ? (town ? 0.4 : 0.8) * (1 - high) : 0)); setBed('cicadas', k * (!night && f > 0.38 && f < 0.72 && ['thrace', 'coast', 'strandzha'].includes(r) ? (town ? 0.3 : 0.6) : 0));
-      setBed('crowd', town ? (night ? 0.3 : 0.9) * k : 0); setBed('fire', Math.max(fire, town && night ? 0.2 : 0));
+      setBed('crowd', town ? (night ? 0.3 : 0.9) * k : 0); setBed('underwater', under ? 1 : 0); setBed('fire', under ? 0 : Math.max(fire, town && night ? 0.2 : 0));
       const c = { r, f, night, day: !night && f > 0.24 && f < 0.75, forest, town, sea, river, y: L.y, fight: amb.combat || amb.boss };
-      for (const [n, every, ok] of SHOTS) if (Math.random() < (dt / every) * (c.fight ? 0.3 : 1) && ok(c)) { const a = Math.random() * 6.283, d = 14 + Math.random() * 30; playAt(n, { x: L.x + Math.cos(a) * d, y: L.y + 3, z: L.z + Math.sin(a) * d }, 0.75); break; }
+      if (!under) for (const [n, every, ok] of SHOTS) if (Math.random() < (dt / every) * (c.fight ? 0.3 : 1) && ok(c)) { const a = Math.random() * 6.283, d = 14 + Math.random() * 30; playAt(n, { x: L.x + Math.cos(a) * d, y: L.y + 3, z: L.z + Math.sin(a) * d }, 0.75); break; }
     },
     info: () => ({ beds: [...beds.keys()], sea, river, fire }),
   };

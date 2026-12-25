@@ -66,6 +66,12 @@ const INST = {
   men: { // мъжки исон
     o: { key: 'men', harm: (n) => 1 / n ** 0.8, glide: 0.06, attack: 0.2, release: 0.3, vib: 0.004, vibRate: 4.8, voices: [-8, 0, 9], breath: 0.03 },
     fx: (b) => formants(b, [[430, 4, 1.2], [860, 5, 0.8], [2400, 6, 0.3]], 0.12), g: 1.3 },
+  accord: { // акордеон: три леко разстроени езичета, мях с мека атака
+    o: { key: 'accord', harm: (n) => (n % 2 ? 1 : 0.7) / n ** 0.85 * Math.exp(-((n / 16) ** 2)), glide: 0.002, attack: 0.014, release: 0.035, gap: 0.012, grace: 0.034, vib: 0.0015, trem: 0.07, vibRate: 5.6, vibDelay: 0.2, voices: [-8, 0, 9] },
+    fx: (b) => { biquad(b, 'peak', 1500, 1, 4); biquad(b, 'hp', 160); return biquad(b, 'lp', 5000, 0.6); }, g: 0.5 },
+  clarinet: { // сватбарски кларинет: нечетни обертонове, плъзгане между тоновете
+    o: { key: 'clar', harm: (n) => (n % 2 ? 1 / n ** 0.95 : 0.16 / n ** 0.5) * Math.exp(-((n / 13) ** 2)), glide: 0.011, attack: 0.018, release: 0.05, grace: 0.04, vib: 0.007, trem: 0.1, vibRate: 5.9, vibDelay: 0.12, breath: 0.03 },
+    fx: (b) => { biquad(b, 'peak', 1450, 1.6, 4); return biquad(b, 'lp', 4600, 0.7); }, g: 0.55 },
   bass: {
     o: { key: 'bass', harm: (n) => 1 / n ** 1.6, glide: 0.02, attack: 0.06, release: 0.18, voices: [0, 3] },
     fx: (b) => biquad(b, 'lp', 700, 0.7), g: 0.6 },
