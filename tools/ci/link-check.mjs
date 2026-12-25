@@ -7,7 +7,7 @@ const srv = await startServer({ port: 0, saveDir: fs.mkdtempSync(path.join(os.tm
 for (let n = 1; n <= 5; n++) {
   const log = path.join(os.tmpdir(), `link-${n}.log`), t0 = Date.now(); let t;
   const s = await new Promise((ok) => { t = openTunnel({ bin, port: srv.port, log, onState: (x) => x.state !== 'starting' && ok(x) }); setTimeout(() => ok({ state: 'бави се' }), 150000); });
-  const opened = s.url && await fetch(s.url + '/').then((r) => r.ok, (e) => e.cause?.code || e.message);
+  const opened = s.url && await fetch(s.url + '/').then((r) => r.ok || r.status, (e) => e.cause?.code || e.message);
   console.log(`${n}: ${s.state}${s.unchecked ? ' (непотвърден)' : ''} за ${((Date.now() - t0) / 1000).toFixed(1)} s, отваря се: ${opened}`);
   await new Promise((r) => setTimeout(r, 100));
   // „непотвърден“, но отворен линк е бавен DNS на машината, не грешка на играта

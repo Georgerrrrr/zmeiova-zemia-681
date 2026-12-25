@@ -29,7 +29,7 @@ export async function published(host) {
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 /** onState({state:'starting'|'ready'|'failed', url?}); stop() спира и не пуска наново. */
-export function openTunnel({ bin, port, onState, waitMs = 12000, log = null, exists = published, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.ok) }) {
+export function openTunnel({ bin, port, onState, waitMs = 12000, steady = 700, log = null, exists = published, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.ok) }) {
   let proc = null, stopped = false, tries = 0, dead = 0, timer = null;
   const say = (s) => { if (!stopped) onState(s); };
   function run() {
@@ -54,9 +54,10 @@ export function openTunnel({ bin, port, onState, waitMs = 12000, log = null, exi
       }
       note(`${host}: ${there ? 'съществува' : blind ? 'не може да се провери' : 'не се появи'}`);
       if (blind) await pause(6000);
-      for (let i = 0; i < 3 && (there || blind) && proc === p && !stopped; i++) {
-        if (await check(st.url).catch((e) => { note('проба: ' + (e.cause?.code || e.message)); return false; })) { tries = dead = 0; return say({ state: 'ready', url: st.url }); }
-        await pause(1500);
+      // Първите секунди само част от сървърите на Cloudflare знаят адреса: готов е чак след три успешни отваряния поред
+      for (let i = 0, good = 0, miss = 0; miss < 4 && i < 14 && (there || blind) && proc === p && !stopped; i++) {
+        if (await check(st.url).catch((e) => { note('проба: ' + (e.cause?.code || e.message)); return false; })) { if (++good >= 3) { tries = dead = 0; return say({ state: 'ready', url: st.url }); } await pause(steady); }
+        else { good = 0; miss++; await pause(1500); }
       }
       if (proc !== p || stopped) return;
       // Понякога Cloudflare дава адрес, който така и не се появява: искаме друг, вместо да покажем мъртъв линк
