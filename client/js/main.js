@@ -82,7 +82,7 @@ const now = () => performance.now(), srvNow = () => Date.now() + state.timeOffse
 function playerAsEnt() {
   const m = me(), equip = {};
   for (const k in m.equipment || {}) if (m.equipment[k]) equip[k] = m.equipment[k].item;
-  return { id: m.id, kind: 'player', self: true, name: m.name, race: m.race, classId: m.classId, look: m.look, equip, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.pos.yaw,
+  return { id: m.id, kind: 'player', self: true, horo: m.horo || null, name: m.name, race: m.race, classId: m.classId, look: m.look, equip, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.pos.yaw,
     anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, pvp: m.pvp };
 }
 function auraMods() {
@@ -329,7 +329,7 @@ bus.on('ev', (e) => {
   if (e.k === 'death' && e.id === state.targetId) setAttack(false);
   if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
 });
-const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead']);
+const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo']);
 bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; setBlock(false); } });
 bus.on('msg:correct', (m) => { Object.assign(body, { x: m.x, y: m.y, z: m.z, vy: 0 }); if (Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 30) cam.y = m.y + 1.75; dodge = null; });
 bus.on('target', (id) => { ents.setTarget(id); if (id == null) attacking = false; });
