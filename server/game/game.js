@@ -14,13 +14,14 @@ import { createAI } from './ai.js';
 import { installAccounts, abilitiesOf, knowsAbility } from './accounts.js';
 import { installQuests } from './quests.js';
 import { installAdmin } from './admin.js';
+import { installHoro } from './horo.js';
 import { installItems, SADDLE } from './items.js';
 import { installBuild } from './build.js';
 import { installSocial } from './social.js';
 import { sanitizeInv } from './inventory.js';
 import { tx } from './text.js';
 
-const ANIMS = new Set(['idle', 'walk', 'run', 'sprint', 'jump', 'swim', 'block', 'sit', 'ride']);
+const ANIMS = new Set(['idle', 'walk', 'run', 'sprint', 'jump', 'swim', 'block', 'sit', 'ride', 'dance']);
 const NEVER_DROPPED = new Set([SADDLE]);
 const DROPPED_TYPES = new Set(['material', 'food', 'trophy']);
 const FAR = 60 * 60;                   // отвъд 60 м стига половината честота
@@ -162,7 +163,7 @@ export function createGame({ storage, now }) {
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
     inventory: (p) => p.inventory, equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
-    auras: netAuras, cast: (p) => netCast(p.cast), bind: (p) => p.bind, graves: (p) => G.gravesOf(p), god: (p) => !!p.god, pvp: (p) => p.pvp, target: (p) => p.target,
+    auras: netAuras, cast: (p) => netCast(p.cast), bind: (p) => p.bind, graves: (p) => G.gravesOf(p), god: (p) => !!p.god, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
   };
   const SELF_KEYS = Object.keys(SELF);
   const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
@@ -214,6 +215,7 @@ export function createGame({ storage, now }) {
     G.partyEnter(p); welcome(s, p);
   };
   function removePlayer(p) {
+    G.horoStop(p);
     G.chars.set(p.charId, G.toSave(p));
     world.remove(p.id); G.byChar.delete(p.charId); G.partyLeaveWorld(p);
     for (const q of world.players.values()) world.system(q, tx('{name} напусна играта.', { name: p.name }));
@@ -229,6 +231,7 @@ export function createGame({ storage, now }) {
     }
     let anim = ANIMS.has(m.anim) ? m.anim : 'idle';
     if (p.mounted) anim = 'ride'; else if (anim === 'ride') anim = 'run';
+    G.horoMove(p, anim); if (anim === 'dance' && !p.ring) anim = 'idle';
     if (anim === 'sprint' && p.stamina < 1) anim = 'run';
     const jumps = anim === 'jump' && p.anim !== 'jump' && t >= p.jumpUntil;
     if (jumps && p.stamina < STAMINA.jump * 0.5) anim = 'run';
@@ -305,7 +308,7 @@ export function createGame({ storage, now }) {
   });
   G.on('ping', { state: 'any', dead: true }, (s, m) => s.send({ t: 'pong', c: isNum(m.c) || Number.isFinite(m.c) ? m.c : null, time: world.now, online: world.players.size }));
 
-  installAccounts(G); installQuests(G); installAdmin(G); installItems(G); installBuild(G); installSocial(G);
+  installAccounts(G); installQuests(G); installAdmin(G); installHoro(G); installItems(G); installBuild(G); installSocial(G);
 
   for (const d of Object.values(NPCS)) {
     const c = Object.hasOwn(POIS_, d.city) ? POIS_[d.city] : null;
@@ -330,6 +333,7 @@ export function createGame({ storage, now }) {
   // ---------- бавни проверки (2 пъти в секунда) ----------
   const isRested = (p) => inSafeZone(p.x, p.z) || world.structuresNear(p.x, p.z, 8).some((o) => PIECES[o.piece].fn === 'cooking');
   function slowTick(p) {
+    G.horoTick(p);
     if (p.dead) return;
     const foods = p.foods.length; let changed = false;
     if (foods) { p.foods = p.foods.filter((f) => f.until > world.now); if (p.foods.length !== foods) { changed = true; world.dirty(p, 'foods'); } }
@@ -366,7 +370,7 @@ export function createGame({ storage, now }) {
     set(e, 'anim', e.dead ? 'dead' : e.blocking ? 'block' : e.anim || 'idle');
     set(e, 'hp', Math.ceil(e.hp)); set(e, 'maxHp', e.maxHp); set(e, 'level', e.level); set(e, 'target', e.target ?? null);
     set(e, 'auras', auraKey(e), netAuras); set(e, 'cast', e.cast ? e.cast.ability + e.cast.start : null, (x) => netCast(x.cast));
-    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'pvp', e.pvp); set(e, 'res', Math.round(e.res)); set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
+    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'pvp', e.pvp); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); set(e, 'res', Math.round(e.res)); set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
   }
   function fullEnt(e, mark) {
     const o = { id: e.id, kind: e.kind, name: e.name, ...e._net };

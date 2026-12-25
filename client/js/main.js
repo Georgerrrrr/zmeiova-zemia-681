@@ -8,6 +8,7 @@ import { interp } from './core/interp.js';
 import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
 import { step, groundAt } from './core/physics.js';
+import { horoPose } from '../shared/horo.js';
 import { placement } from './core/build.js';
 import { heightAt, waterAt, colliderAt, regionAt, inSafeZone, nodesNear, NODE_TYPES, POIS } from '../shared/world.js';
 import * as K from '../shared/constants.js';
@@ -74,9 +75,9 @@ setSnapSink((m) => interp.onSnap(m, state.ents));
 // ---------- локален играч ----------
 const body = { x: 0, y: 0, z: 0, vy: 0, grounded: true, swimming: false };
 const cam = { yaw: Math.PI, pitch: 0.28, dist: 8, want: 8, y: 0 };
-let faceUntil = 0, dodge = null, blocking = false, gathering = null, lastGather = 0, attacking = false, anim = 'idle', speedNow = 0, lastMove = 0, lastSent = '', emoteSit = false;
+let faceUntil = 0, dodge = null, blocking = false, gathering = null, lastGather = 0, attacking = false, anim = 'idle', speedNow = 0, lastMove = 0, lastSent = '', emoteSit = false, horoOff = 0;
 const me = () => state.me;
-const now = () => performance.now();
+const now = () => performance.now(), srvNow = () => Date.now() + state.timeOffset;
 
 function playerAsEnt() {
   const m = me(), equip = {};
@@ -113,6 +114,10 @@ function updatePlayer(dt) {
     const k = (t - dodge.t0) / K.DODGE.ms;
     if (k >= 1) dodge = null; else { const v = K.DODGE.distance / (K.DODGE.ms / 1000) * (1.6 - 1.2 * k); vx = dodge.dx * v; vz = dodge.dz * v; spd = v; }
   }
+  // хоро: тялото върви по кръга, докато играчът не тръгне сам
+  const h = m.horo; if (!h) horoOff = 0; else if (wish || dodge || blocking || attacking) horoOff = h.t0;
+  const dancing = h && horoOff !== h.t0 && !m.dead && body.grounded;
+  if (dancing) { const q = horoPose(h, srvNow()), dx = q.x - body.x, dz = q.z - body.z, d = Math.hypot(dx, dz), v = Math.min(3, d / Math.max(dt, 0.004)); if (d > 1e-3) { vx = dx / d * v; vz = dz / d * v; } body.vx = vx; body.vz = vz; turnTo(d > 1.2 ? Math.atan2(dx, dz) : q.yaw, dt * 9); }
   // плавно ускорение
   const acc = body.grounded || body.swimming ? 14 : 4;
   body.vx = (body.vx || 0) + (vx - (body.vx || 0)) * Math.min(1, dt * acc); body.vz = (body.vz || 0) + (vz - (body.vz || 0)) * Math.min(1, dt * acc);
@@ -121,13 +126,15 @@ function updatePlayer(dt) {
   speedNow += (Math.hypot(body.x - ox, body.z - oz) / Math.max(dt, 1e-3) - speedNow) * Math.min(1, dt * 12);
   const p = state.pos; p.x = body.x; p.y = body.y; p.z = body.z;
   anim = m.dead ? 'dead' : body.swimming ? 'swim' : m.mounted ? 'ride' : !body.grounded && Math.abs(body.vy) > 1.2 ? 'jump' : blocking ? 'block'
-    : emoteSit ? 'sit' : !wish || speedNow < 0.4 ? 'idle' : sprint ? 'sprint' : spd <= K.SPEED.walk + 0.1 ? 'walk' : 'run';
+    : dancing ? 'dance' : emoteSit ? 'sit' : !wish || speedNow < 0.4 ? 'idle' : sprint ? 'sprint' : spd <= K.SPEED.walk + 0.1 ? 'walk' : 'run';
   ents.setTransform(m.id, p.x, p.y, p.z, p.yaw, anim, speedNow);
   if (t - lastMove > 66) {
     const f = (v) => Math.round(v * 100) / 100, msg = { t: 'move', x: f(p.x), y: f(p.y), z: f(p.z), yaw: f(p.yaw), anim: anim === 'dead' ? 'idle' : anim }, sig = JSON.stringify(msg);
     if (sig !== lastSent || t - lastMove > 1000) { lastSent = sig; lastMove = t; if (!m.dead) net.send(msg); }
   }
 }
+/** Хорото, което играем или чуваме наблизо. */
+function nearHoro() { if (me().horo) return me().horo; for (const e of state.ents.values()) if (e.horo && dist(e) < 28) return e.horo; return null; }
 function turnTo(yaw, k) { let d = (yaw - state.pos.yaw) % (Math.PI * 2); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; state.pos.yaw += d * Math.min(1, k); }
 
 function updateCamera(dt) {
@@ -366,7 +373,8 @@ function frame(t) {
       slow = t + 200;
       const n = findNear(); if (n?.id !== state.near?.id || n?.label !== state.near?.label) { state.near = n; bus.emit('nearInteract', n); }
       const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
-      audio.ambience({ region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
+      const hr = nearHoro();
+      audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
     }
     if (state.buildPiece) { ray.setFromCamera(state.isTouch ? v2.set(0, 0) : v2.set(input.mouse.x, input.mouse.y), camera); dir.copy(ray.ray.direction); ghost = placement(camera, dir); if (ghost) structs.placeGhost(ghost.x, ghost.y, ghost.z, ghost.rot, ghost.valid); }
   } else menuCamera(dt);

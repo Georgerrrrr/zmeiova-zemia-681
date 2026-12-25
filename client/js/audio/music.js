@@ -1,13 +1,13 @@
 // Музикален плейър: реди откъси един след друг, прелива между темите, прави паузи, пуска записите за бос и заглавие.
 import { hashStr } from './dsp.js';
 const REC = { title: 'long_road_ahead', boss: ['black_vortex', null, 'volatile_reaction'] }; // null = собствената генеративна тема
-const FADE = { combat: 0.5, boss: 0.6 };
+const FADE = { combat: 0.5, boss: 0.6, horo: 0.8 };
 
 export function createMusic({ ctx, out, pool }) {
   const seed = (Math.random() * 1e9) | 0, idx = {}, live = new Set();
-  let want = 'title', cur = null, pending = null, tag = 0, restUntil = 0, played = 0, since = ctx.currentTime, wantAt = 0, bossN = hashStr(String(seed)) % 3, spareCombat = null, spareBusy = false;
+  let want = 'title', cur = null, pending = null, tag = 0, restUntil = 0, played = 0, since = ctx.currentTime, wantAt = 0, beatNow = null, bossN = hashStr(String(seed)) % 3, spareCombat = null, spareBusy = false;
 
-  const kind = (t) => (t.startsWith('combat') ? 'combat' : t === 'boss' ? 'boss' : t.startsWith('town') ? 'town' : t === 'title' ? 'title' : 'explore');
+  const kind = (t) => (t.startsWith('combat') ? 'combat' : t === 'boss' ? 'boss' : t === 'horo' ? 'horo' : t.startsWith('town') ? 'town' : t === 'title' ? 'title' : 'explore');
   const next = (t) => (idx[t] = (idx[t] ?? Math.floor(Math.random() * 3)) + 1);
   function toBuffer(s) { const b = ctx.createBuffer(2, s.L.length, s.sr); b.copyToChannel(s.L, 0); b.copyToChannel(s.R, 1); return { b, body: s.body }; }
   function fade(v, sec) {
@@ -20,6 +20,8 @@ export function createMusic({ ctx, out, pool }) {
     if (v.el) { v.el.onended = v.el.onerror = null; v.el.pause(); v.node.disconnect(); v.el.removeAttribute('src'); v.el.load(); }
     v.g.disconnect(); if (cur === v) cur = null;
   }
+  /** Следващият цял такт на хорото, за да пада тъпанът точно на стъпката. */
+  const t0horo = () => { const lead = 0.03 + (ctx.outputLatency || 0), at = (beatNow?.() ?? 0) + lead + 0.05; return ctx.currentTime + 0.05 + Math.ceil(at) - at; };
   const quiet = (sec, except) => { for (const v of live) if (v !== except) fade(v, sec); };
   function startSeg(theme, seg, at, fadeIn) {
     const src = ctx.createBufferSource(), g = ctx.createGain(), t = Math.max(ctx.currentTime + 0.03, at);
@@ -46,7 +48,7 @@ export function createMusic({ ctx, out, pool }) {
     pending = null;
     if (!seg) { restUntil = ctx.currentTime + 10; return; }
     if (chain && cur && cur.theme === theme) { cur.next = true; cur = startSeg(theme, seg, cur.end, 0); }
-    else { const f = FADE[kind(theme)] || 2.5; quiet(f); cur = startSeg(theme, seg, 0, Math.min(f, 1.5)); }
+    else { const f = FADE[kind(theme)] || 2.5; quiet(f); cur = startSeg(theme, seg, theme === 'horo' ? t0horo() : 0, theme === 'horo' ? 0.15 : Math.min(f, 1.5)); }
     played++;
   }
   function tick() {
@@ -73,7 +75,8 @@ export function createMusic({ ctx, out, pool }) {
   return {
     tick,
     /** Избор на тема; delay = секунди изчакване преди смяната (срещу трептене по граници). */
-    set(theme, delay = 0) {
+    set(theme, delay = 0, beat = null) {
+      if (beat) beatNow = beat;
       if (kind(theme) === 'combat' && kind(want) === 'combat') return;
       if (kind(theme) === 'combat' && spareCombat) theme = spareCombat.theme;
       if (theme === want) return;

@@ -118,6 +118,7 @@ export function createAudio() {
     if (!a?.region) { music.set('title'); return; }
     if (a.boss) { music.set('boss'); combatOff = now; return; }
     if (a.combat) { music.set('combat'); combatOff = now; return; }
+    if (a.horo) { music.set('horo', 0, a.horo); return; } // функция: секунди от началото на хорото
     if (now - combatOff < 5) return; // кратко задържане след бой
     const night = a.night ?? false, style = a.inTown ? nearestCity(L.x, L.z).city?.style || 'bulgar' : null;
     music.set(style ? 'town_' + style : night ? 'night' : a.region, music.info().want.startsWith('combat') || style ? 0 : 3.5);

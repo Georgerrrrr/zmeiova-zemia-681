@@ -447,3 +447,16 @@ test('админ: само домакинът, максимален герой �
     for (const bad of ['constructor', '__proto__', 5, null]) c.receive({ t: 'admin', op: bad }); c.close();
   }
 });
+
+test('хоро: минута, хващане в общ кръг, излизане при тръгване', async () => {
+  const { horoPose, HORO_MS, SPACING } = await import('../shared/horo.js'); const { run, client, clock } = setup(), a = client(), b = client(), c = client();
+  a.enter('horo1', 'Първан').at(wild.x, wild.z); b.enter('horo2', 'Вторан').at(wild.x + 3, wild.z); c.enter('horo3', 'Далечко').at(wild.x + 300, wild.z);
+  a.send({ t: 'emote', id: 'dance' }); assert.equal(a.p.horo.slot, 0); assert.equal(a.p.horo.still, false); run(1000); b.send({ t: 'emote', id: 'dance' }); assert.equal(b.p.ring, a.p.ring); assert.equal(b.p.horo.slot, 1); assert.equal(a.p.horo.n, 2);
+  assert.ok(b.of('snap').some((s) => JSON.stringify(s).includes('"horo":{')), 'съседът вижда кръга');
+  const resets = () => a.of('correct').length + b.of('correct').length; run(1500); const r0 = resets();
+  for (let i = 0; i < 300; i++) { for (const q of [a, b]) { const g = horoPose(q.p.horo, clock.t), dx = g.x - q.p.x, dz = g.z - q.p.z, d = Math.hypot(dx, dz), k = Math.min(1, 0.3 / (d || 1)), x = q.p.x + dx * k, z = q.p.z + dz * k; q.send({ t: 'move', x, y: heightAt(x, z), z, yaw: g.yaw, anim: 'dance' }); } run(100); }
+  assert.equal(resets(), r0, 'стъпките не се връщат от сървъра'); assert.equal(a.p.anim, 'dance'); const gap = Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z); assert.ok(Math.abs(gap - SPACING) < 0.15, 'на една ръка: ' + gap);
+  b.send({ t: 'move', x: b.p.x, y: b.p.y, z: b.p.z, yaw: 0, anim: 'run' }); assert.equal(b.p.horo, null); assert.equal(a.p.horo.n, 1);
+  run(HORO_MS - 32600 - 1000); assert.ok(a.p.horo, 'до минутата играе'); run(2500); assert.equal(a.p.horo, null, 'след минута спира');
+  a.p.dead = true; a.send({ t: 'emote', id: 'dance' }); assert.equal(a.p.horo, null);
+});

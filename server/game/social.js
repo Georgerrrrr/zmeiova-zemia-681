@@ -105,6 +105,7 @@ export function installSocial(G) {
   });
   G.on('emote', { state: 'game' }, (s, m) => {
     if (!EMOTES.has(m.id) || !(s.emoteB ||= bucket(1, 3))(world.now)) return;
+    if (m.id === 'dance' ? !G.horoStart(s.player) : (G.horoStop(s.player), false)) return s.error(tx('Сега не е време за хоро.'));
     world.emit({ k: 'emote', id: s.player.id, emote: m.id }, s.player.x, s.player.z);
   });
   G.on('pvp', { state: 'game' }, (s, m) => {
