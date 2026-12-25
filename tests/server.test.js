@@ -370,14 +370,14 @@ test('линк за приятели: адресът се разпознава �
 
 test('помощник на картата: всяка цел за лов има област, в която зверовете наистина живеят', () => {
   const { game, client } = setup(), a = client(); a.enter('karta1', 'Картограф');
-  const mobs = [...new Set(Object.values(QUESTS).flatMap((q) => q.objectives).filter((o) => o.kind === 'kill' && !MOBS[o.mob].boss).map((o) => o.mob))], areas = {};
+  const mobs = [...new Set(Object.values(QUESTS).flatMap((q) => q.objectives).filter((o) => o.kind === 'kill' && !MOBS[o.mob].boss && !MOBS[o.mob].dungeon).map((o) => o.mob))], areas = {};
   for (let i = 0; i < mobs.length; i += 24) { a.send({ t: 'mobAreas', mobs: mobs.slice(i, i + 24) }); Object.assign(areas, a.last('mobAreas').areas); }
   for (const id of mobs) {
     assert.ok(areas[id]?.length, 'няма област за ' + id); const slots = game.world.ai.slots.filter((s) => s.def.id === id);
     for (const [x, z, r] of areas[id]) assert.ok(slots.some((s) => Math.hypot(s.x - x, s.z - z) <= r), `${id}: празна област`);
     assert.ok(slots.filter((s) => areas[id].some(([x, z, r]) => Math.hypot(s.x - x, s.z - z) <= r + 12)).length >= slots.length * 0.9, `${id}: областите пропускат зверове`);
   }
-  for (const boss of new Set(Object.values(QUESTS).flatMap((q) => q.objectives).filter((o) => o.kind === 'kill' && MOBS[o.mob].boss).map((o) => o.mob))) assert.ok(Object.values(POIS).some((p) => p.boss === boss), boss);
+  for (const boss of new Set(Object.values(QUESTS).flatMap((q) => q.objectives).filter((o) => o.kind === 'kill' && MOBS[o.mob].boss && !MOBS[o.mob].dungeon).map((o) => o.mob))) assert.ok(Object.values(POIS).some((p) => p.boss === boss), boss);
   a.clear(); a.send({ t: 'mobAreas', mobs: ['nyama', 5, '__proto__'] }); assert.deepEqual(a.last('mobAreas').areas, {}); a.send({ t: 'mobAreas' });
 });
 

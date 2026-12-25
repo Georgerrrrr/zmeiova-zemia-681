@@ -1,5 +1,5 @@
 // Рисува релефната карта на България (DEM, реки, граница) в платно, което ползват голямата карта и миникартата.
-import { RIVER_PATHS } from '../../../shared/world.js';
+import { RIVER_PATHS, regionAt } from '../../../shared/world.js';
 import * as GD from '../../shared/geodata.js';
 import { store } from './dom.js';
 export const { GEO, BORDER } = GD;
@@ -33,14 +33,13 @@ export function mapArt() {
       for (let x = 0; x < MW; x++) {
         const i = (y * MW + x) * 4, fx = x * kx, fz = y * kz, e = at(fx, fz), inside = px[i] / 255, east = x > MW * 0.72;
         const gr = ((x * 7919 + y * 104729 + x * y * 31) % 17 - 8) * 0.5;
-        if (e <= 0 && east && inside < 0.5) { // море: хоризонтални щрихи и плитчини край брега
-          const d = Math.max(-1, e / 80), w = Math.sin(y * 0.55 + Math.sin(x * 0.05) * 1.6) > 0.93 ? 9 : 0;
-          px[i] = 74 + d * 30 + w + gr; px[i + 1] = 118 + d * 34 + w + gr; px[i + 2] = 132 + d * 30 + w + gr;
+        if (e <= 0 && east && inside < 0.5) { // море: спокойно, с плитчини край брега
+          const d = Math.max(-1, e / 80); px[i] = 58 + d * 22; px[i + 1] = 92 + d * 27; px[i + 2] = 104 + d * 25;
         } else {
           const dx = at(Math.min(nx - 1, fx + 0.7), fz) - at(Math.max(0, fx - 0.7), fz), dz = at(fx, Math.min(nz - 1, fz + 0.7)) - at(fx, Math.max(0, fz - 0.7));
           const s = Math.max(0.5, Math.min(1.45, 1 - (dx * 0.8 + dz) * 0.0011)); ramp(e, o);
-          const l = (o[0] + o[1] + o[2]) / 3 * 0.35 + 118, out = 1 - inside; // чуждите земи избледняват в пергамент
-          px[i] = (o[0] * inside + (l * 1.02) * out) * s + gr; px[i + 1] = (o[1] * inside + (l * 0.88) * out) * s + gr; px[i + 2] = (o[2] * inside + (l * 0.66) * out) * s + gr;
+          const out = 1 - inside, q = 1 + (s - 1) * 0.28; // чуждите земи: тих тъмен фон с бегъл релеф
+          px[i] = (o[0] * s + gr) * inside + 66 * q * out; px[i + 1] = (o[1] * s + gr) * inside + 58 * q * out; px[i + 2] = (o[2] * s + gr) * inside + 45 * q * out;
         }
         px[i + 3] = 255;
       }
@@ -52,24 +51,73 @@ export function mapArt() {
   })();
 }
 
-// ---------- проучени места (мъгла) ----------
-const CELL = 80, CX = Math.ceil(W / CELL), CZ = Math.ceil(D / CELL);
-let seen = null, seenKey = '', fog = null, fogDirty = true, lastSave = 0;
-export function loadSeen(charId) { seenKey = 'seen.' + charId; const s = store.get(seenKey, ''); seen = new Uint8Array(CX * CZ); for (let i = 0; i < s.length && i < seen.length; i++) seen[i] = s.charCodeAt(i) === 49 ? 1 : 0; fogDirty = true; }
-export function reveal(x, z, r = 170) {
-  if (!seen) return; let ch = false;
-  for (let j = Math.max(0, Math.floor((z - r + D / 2) / CELL)); j <= Math.min(CZ - 1, (z + r + D / 2) / CELL); j++) for (let i = Math.max(0, Math.floor((x - r + W / 2) / CELL)); i <= Math.min(CX - 1, (x + r + W / 2) / CELL); i++) {
-    const k = j * CX + i; if (!seen[k] && Math.hypot((i + 0.5) * CELL - W / 2 - x, (j + 0.5) * CELL - D / 2 - z) < r) { seen[k] = 1; ch = true; }
+// ---------- мъгла на войната: земите се разкриват на парчета ----------
+// Всяка област е разделена на 3–8 парчета с неправилни граници. Пази се битова карта на клетките (80 м), а не номера на парчета: така промяна в деленето не губи видяното.
+const CELL = 80, CX = Math.ceil(W / CELL), CZ = Math.ceil(D / CELL), N = CX * CZ, NEAR = 70;
+const cellX = (i) => (i % CX + 0.5) * CELL - W / 2, cellZ = (i) => ((i / CX | 0) + 0.5) * CELL - D / 2;
+const inside = (x, z) => { let c = false; for (let i = 0, j = BORDER.length - 1; i < BORDER.length; j = i++) { const [ax, az] = BORDER[i], [bx, bz] = BORDER[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
+let parts = null, seen = null, shown = null, seenKey = '', onChange = null, from = null, to = null, fog = null, fogK = -1;
+/** → { of: клетка → парче, list: [{ region, cells }] }; еднакво за всички играчи. */
+function build() {
+  if (parts) return parts;
+  const land = new Uint8Array(N), by = {}, of = new Int16Array(N).fill(-1), list = [];
+  for (let i = 0; i < N; i++) if (inside(cellX(i), cellZ(i))) { const r = regionAt(cellX(i), cellZ(i)); if (r === 'sea') continue; land[i] = 1; (by[r] ||= []).push(i); }
+  for (const region of Object.keys(by).sort()) {
+    const C = by[region], n = Math.min(8, Math.max(3, Math.round(C.length / 26))), d2 = (a, b) => (cellX(a) - b[0]) ** 2 + (cellZ(a) - b[1]) ** 2;
+    let S = [[cellX(C[0]), cellZ(C[0])]]; while (S.length < n) { let best = C[0], bd = -1; for (const c of C) { const d = Math.min(...S.map((s) => d2(c, s))); if (d > bd) { bd = d; best = c; } } S.push([cellX(best), cellZ(best)]); }
+    let G = []; for (let k = 0; k < 6; k++) { G = S.map(() => []); for (const c of C) { let b = 0; for (let i = 1; i < S.length; i++) if (d2(c, S[i]) < d2(c, S[b])) b = i; G[b].push(c); } S = G.map((g, i) => (g.length ? [g.reduce((a, c) => a + cellX(c), 0) / g.length, g.reduce((a, c) => a + cellZ(c), 0) / g.length] : S[i])); }
+    for (const g of G) if (g.length) { for (const c of g) of[c] = list.length; list.push({ region, cells: g }); }
   }
-  if (ch) { fogDirty = true; const t = performance.now(); if (t - lastSave > 5000) { lastSave = t; store.set(seenKey, [...seen].join('')); } }
+  // брегът и ивицата край границата следват най-близкото парче
+  const own = of.slice(); for (let i = 0; i < N; i++) if (own[i] < 0) { let b = -1, bd = 9; for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const x = i % CX + dx, z = (i / CX | 0) + dz; if (x < 0 || z < 0 || x >= CX || z >= CZ) continue; const o = own[z * CX + x], d = dx * dx + dz * dz; if (o >= 0 && d < bd) { bd = d; b = o; } } of[i] = b; if (b >= 0) list[b].cells.push(i); }
+  return parts = { of, list };
 }
+const pack = (a) => { let s = ''; for (let i = 0; i < N; i += 8) { let b = 0; for (let k = 0; k < 8; k++) if (a[i + k]) b |= 1 << k; s += String.fromCharCode(b); } return btoa(s); };
+/** Чете битовия низ, както и стария запис от нули и единици. */
+function unpack(str) {
+  const a = new Uint8Array(N); if (typeof str !== 'string' || !str) return a;
+  if (str.length === N && /^[01]+$/.test(str)) { for (let i = 0; i < N; i++) a[i] = +str[i]; for (const p of build().list) if (p.cells.filter((c) => a[c]).length >= p.cells.length * 0.25) for (const c of p.cells) a[c] = 1; return a; }
+  try { const s = atob(str); for (let i = 0; i < N; i++) a[i] = (s.charCodeAt(i >> 3) >> (i & 7)) & 1; } catch { /* развален запис: започва се отначало */ } return a;
+}
+const changed = () => { if (seenKey) store.set('seen.' + seenKey, pack(seen)); onChange?.(pack(seen)); };
+const merge = (b) => { let ch = false; for (let i = 0; i < N; i++) if (b[i] && !seen[i]) { seen[i] = 1; ch = true; } return ch; };
+/** Вика се с низа за запис при всяко ново парче. */
+export const onSeenChange = (fn) => { onChange = fn; };
+export const exportSeen = () => (seen ? pack(seen) : '');
+/** Обединява записа с вече видяното. → true, ако има нещо ново. */
+export function importSeen(str) { if (!seen) return false; const ch = merge(unpack(str)); if (ch) changed(); return ch; }
+export function loadSeen(charId, saved) {
+  seenKey = charId; const mine = store.get('seen.' + charId, ''), was = store.get('shown.' + charId, null); seen = unpack(mine); merge(unpack(saved));
+  shown = was != null ? unpack(was) : mine || saved ? seen.slice() : new Uint8Array(N); from = to = null; fogK = -1; changed();
+}
+/** Героят стъпи на (x, z). → null или { region, n, of }: новото парче и колко от областта вече са открити. */
+export function reveal(x, z) {
+  if (!seen || Math.abs(x) > W / 2 || Math.abs(z) > D / 2) return null; const P = build(); let hit = null;
+  for (const [dx, dz] of [[NEAR, 0], [-NEAR, 0], [0, NEAR], [0, -NEAR], [0, 0]]) { const i = Math.floor((z + dz + D / 2) / CELL) * CX + Math.floor((x + dx + W / 2) / CELL), p = P.list[P.of[i]]; if (p && p.cells.some((c) => !seen[c])) { for (const c of p.cells) seen[c] = 1; hit = p; } }
+  if (!hit) return null; changed(); const all = P.list.filter((p) => p.region === hit.region); return { region: hit.region, n: all.filter((p) => p.cells.every((c) => seen[c])).length, of: all.length };
+}
+export function revealAll() { if (seen && seen.some((v) => !v)) { seen.fill(1); changed(); } }
 export const isSeen = (x, z) => !!seen?.[Math.floor((z + D / 2) / CELL) * CX + Math.floor((x + W / 2) / CELL)];
-export function fogArt() {
-  if (!fog) { fog = document.createElement('canvas'); fog.width = CX * 6; fog.height = CZ * 6; fogDirty = true; }
-  if (fogDirty && seen) {
-    fogDirty = false; const g = fog.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, fog.width, fog.height); g.fillStyle = 'rgba(84,62,36,.46)'; g.fillRect(0, 0, fog.width, fog.height);
-    g.globalCompositeOperation = 'destination-out';
-    for (let j = 0; j < CZ; j++) for (let i = 0; i < CX; i++) if (seen[j * CX + i]) { const x = i * 6 + 3, y = j * 6 + 3, r = g.createRadialGradient(x, y, 1, x, y, 11); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(x - 11, y - 11, 22, 22); }
+
+// Рисуване: клетките се огъват с шум, та ръбът да е като облак, а не като решетка.
+const FW = 400, FH = Math.round(FW * D / W); let warp = null, tone = null, puff = null, img = null;
+const hash = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
+const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
+const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 7, y * 2.1 + 3) * 0.29 + noise(x * 4.3 + 1, y * 4.3 + 9) * 0.16;
+function field(a) { const o = new Float32Array(FW * FH), at = (x, z) => a[Math.max(0, Math.min(CZ - 1, z)) * CX + Math.max(0, Math.min(CX - 1, x))]; for (let i = 0; i < o.length; i++) { const u = warp[i * 2], v = warp[i * 2 + 1], x = Math.floor(u), z = Math.floor(v), p = u - x, q = v - z; o[i] = (at(x, z) * (1 - p) + at(x + 1, z) * p) * (1 - q) + (at(x, z + 1) * (1 - p) + at(x + 1, z + 1) * p) * q; } return o; }
+/** Има ли нови земи, които картата още не е показала; маркира ги като показани. */
+export function takeFresh() { if (!seen) return false; const ch = seen.some((v, i) => v && !shown[i]), old = shown; shown = seen.slice(); if (seenKey) store.set('shown.' + seenKey, pack(shown)); prep(); from = ch ? field(old) : null; to = field(seen); fogK = -1; return ch; }
+function prep() {
+  if (warp) return; warp = new Float32Array(FW * FH * 2); tone = new Float32Array(FW * FH); puff = new Float32Array(FW * FH); const kx = W / CELL / FW, kz = D / CELL / FH;
+  for (let y = 0, i = 0; y < FH; y++) for (let x = 0; x < FW; x++, i++) { warp[i * 2] = x * kx - 0.5 + (fbm(x * 0.055, y * 0.055) - 0.5) * 3; warp[i * 2 + 1] = y * kz - 0.5 + (fbm(x * 0.055 + 40, y * 0.055 + 17) - 0.5) * 3; tone[i] = fbm(x * 0.022 + 5, y * 0.034 + 60); puff[i] = noise(x * 0.09 + 3, y * 0.09 + 80); }
+}
+/** Облаците над неоткритото. k: 0..1 = колко се е разсеяла мъглата над новото. */
+export function fogArt(k = 1) {
+  if (!to) takeFresh(); if (!fog) { fog = document.createElement('canvas'); fog.width = FW; fog.height = FH; img = fog.getContext('2d').createImageData(FW, FH); } if (!to || k === fogK) return fog; fogK = k; const px = img.data;
+  for (let i = 0; i < to.length; i++) {
+    let v = to[i]; if (from && k < 1) { const q = Math.max(0, Math.min(1, k * 1.9 - puff[i] * 0.9)); v = from[i] + (v - from[i]) * q * q * (3 - 2 * q); }
+    const a = Math.max(0, Math.min(1, (v - 0.3) / 0.4)), al = 1 - a * a * (3 - 2 * a), rim = al * (1 - al) * 4, l = 0.84 + tone[i] * 0.34 + rim * 0.14, j = i * 4;
+    px[j] = 150 * l; px[j + 1] = 134 * l; px[j + 2] = 105 * l; px[j + 3] = al * 240;
   }
-  return fog;
+  fog.getContext('2d').putImageData(img, 0, 0); return fog;
 }

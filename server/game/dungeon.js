@@ -2,7 +2,7 @@
 import { INTERACT_RANGE } from './refs.js';
 import { DUNGEONS, DUNGEON_LIST, DUNGEON_X, SLOTS, dungeonAt, dungeonCollider, dungeonOrigin, roomAt } from '../../shared/dungeons.js';
 import { DUNGEON_GATES, heightAt, isWalkable } from '../../shared/world.js';
-import { MOBS } from '../../shared/data/mobs.js';
+import { DUNGEON_SCALE, MOBS } from '../../shared/data/mobs.js';
 import { inRoom, walled } from './dungeon-nav.js';
 import { bucket, own, r2, within } from './util.js';
 import { tx } from './text.js';
@@ -12,8 +12,8 @@ const RECLAIM_MS = 60e3;                 // няма ли свободно, на
 const LEVEL_SLACK = 3;                   // с толкова под нужното ниво още се влиза
 const SIZE_MAX = 5, LEASH = 34;
 const DOORWAY = 6;                       // босът се бие и с онзи, който стои на прага
-/** Сила според броя влезли: сам герой минава с внимание, петима имат работа. */
-export const HP_K = [1, 1.7, 2.35, 3, 3.6], DMG_K = [1, 1.12, 1.24, 1.36, 1.48];
+/** Числата в данните са за петима; множители според броя влезли. */
+const scaleOf = (def) => (def.boss ? DUNGEON_SCALE.boss : DUNGEON_SCALE.mob);
 
 export function installDungeon(G) {
   const { world } = G, copies = new Set();
@@ -40,13 +40,15 @@ export function installDungeon(G) {
       sees: (a, b) => !walled(a, b),
       /** Босът не прекрачва прага; изхвърлен навън, се връща свободно. */
       allows: (e, x, z) => !e.boss || !e._room || inRoom(e._room, x - o.x, z - o.z) || !inRoom(e._room, e.x - o.x, e.z - o.z),
-      fit: (e) => fit(C, e, C.size), died: (e) => died(C, e),
+      fit: (e) => fit(C, e, C.size),
+      /** Повиканият от боса помощник е силен колкото останалите. */
+      adopt: (e) => { e.lair = C; e.leash = 90; raw(e); fit(C, e, C.size); }, died: (e) => died(C, e),
     };
     const put = (mob, x, z, level, pack, room, yaw) => {
       const def = own(MOBS, mob); if (!def) return;              // данните може още да ги няма
       const e = world.ai.settle(C, def, Math.min(def.level[1], Math.max(def.level[0], level)), o.x + x, o.z + z, pack);
       e._room = room; e.leash = def.boss ? 90 : LEASH; if (yaw != null) e.yaw = yaw;
-      e._raw = { hp: e.maxHp, power: e.stats.power, damage: [...e.stats.weapon.damage] }; C.left++;
+      raw(e); C.left++;
       if (def.boss) C.total++;
     };
     d.packs.forEach((k, i) => {
@@ -67,18 +69,19 @@ export function installDungeon(G) {
       const at = door(C.id); e.x = at.x; e.y = at.y; e.z = at.z; world.moved(e); for (const p of world.players.values()) if (p.charId === e.owner) world.dirty(p, 'graves');
     }
   }
+  const raw = (e) => { e._raw = { hp: e.maxHp, power: e.stats.power, damage: [...e.stats.weapon.damage] }; };
   /** Нагажда силата на моб към броя играчи; частта от кръвта му се пази. */
   function fit(C, e, n) {
     if (e.dead || !e._raw || e._size === n) return;
-    const h = HP_K[n - 1], k = DMG_K[n - 1] / (e._size ? DMG_K[e._size - 1] : 1), max = Math.round(e._raw.hp * h), part = e.hp / e.maxHp;
-    e._size = n; e.maxHp = max; e.hp = Math.max(1, Math.round(max * part));
-    e.stats.power *= k; e.stats.weapon.damage = e.stats.weapon.damage.map((v) => v * k);
-    if (e._base) { e._base.hp = max; e._base.power = e._raw.power * DMG_K[n - 1]; e._base.damage = e._raw.damage.map((v) => v * DMG_K[n - 1]); }
+    const S = scaleOf(e.def), k = S.damage[n - 1], max = Math.round(e._raw.hp * S.hp[n - 1]), part = e.hp / e.maxHp, power = e._raw.power * k, damage = e._raw.damage.map((v) => v * k);
+    e._size = n; e.maxHp = max; e.hp = Math.max(1, Math.round(max * part)); e.stats.power = power; e.stats.weapon.damage = damage;
+    if (e._base) Object.assign(e._base, { hp: max, power, damage });   // гневът на боса се смята оттук
   }
   /** Влезе ли още някой, всички стават по-силни веднага; излезе ли, отслабват само онези, които не се бият. */
   function resize(C) {
     const n = Math.min(SIZE_MAX, Math.max(1, C.members.size)), up = n > C.size; C.size = n;
     for (const e of C.mobs) if (up || e.state === 'idle') fit(C, e, n);
+    if (up) for (const e of world.ai.addsOf(C)) fit(C, e, n);
   }
   function died(C, e) {
     if (!C.mobs.has(e) || e._counted) return; e._counted = true; C.left--;

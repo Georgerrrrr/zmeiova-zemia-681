@@ -77,6 +77,7 @@ export function buildAI(world, combat, deps) {
     awake = awake.filter((e) => e.lair !== L);
   }
   function dropLair(L) { for (const e of [...roamers]) if (e.lair === L) drop(e); for (const e of [...L.mobs]) { packs.delete(e._pack); drop(e); } lairs.delete(L); awake = awake.filter((e) => e.lair !== L); }
+  const addsOf = (L) => [...roamers].filter((e) => e.lair === L);
   const petsOf = (p) => [...roamers].filter((e) => e.owner === p.id && !e.escort && !e.dead && dist2d(e, p) < 60);
   function bringPets(p, list) { for (const e of list) { if (world.entities.get(e.id) !== e) continue; e.x = p.x; e.z = p.z; e.y = p.y; e.target = null; e._nav = null; world.moved?.(e); } }
 
@@ -100,7 +101,7 @@ export function buildAI(world, combat, deps) {
       let x = boss.x + Math.sin(a) * r, z = boss.z + Math.cos(a) * r;
       if (!isWalkable(x, z) || boss.lair && !boss.lair.sees(boss, { x, z })) { x = boss.x; z = boss.z; }
       const e = make(def, clamp(boss.level - 1, def.level[0], def.level[1]), x, z);
-      e.summoner = boss.id; e.noReward = true; if (boss.lair) e.lair = boss.lair; e.spawn = { ...boss.spawn };
+      e.summoner = boss.id; e.noReward = true; boss.lair?.adopt(e); e.spawn = { ...boss.spawn };
       roamers.add(e); world.add(e); made++;
       for (const [id] of boss.threat) e.threat.set(id, 1 + rnd() * 20);
       e.state = 'chase';
@@ -429,5 +430,5 @@ export function buildAI(world, combat, deps) {
     }
   }
 
-  return { tick, spawnAll, lairs, settle, calmLair, dropLair, petsOf, bringPets, summon, summonFor, startEscort: escort.start, stopEscort: escort.stop, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
+  return { tick, spawnAll, lairs, settle, calmLair, dropLair, addsOf, petsOf, bringPets, summon, summonFor, startEscort: escort.start, stopEscort: escort.stop, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
 }

@@ -3,7 +3,7 @@ import { questHelp } from '../core/questhelp.js';
 import { ABILITIES, AURAS, CLASSES, MOBS, NPCS, QUESTS } from '../../shared/data/index.js';
 import { REGIONS, GCD_MS, FOOD_SLOTS, dayFraction, isNight } from '../../shared/constants.js';
 import { xpForLevel } from '../../shared/formulas.js';
-import { POIS } from '../../shared/geo.js';
+import { POIS, CITIES } from '../../shared/geo.js';
 import { h, ico, fill, bar, btn, setText, setClass, setVar, setShown, fmtTime, store } from './dom.js';
 import { portrait, npcPortrait } from './portrait.js';
 import { barIcon, barCard, wireBar, itemIcon } from './slots.js';
@@ -13,7 +13,7 @@ import { objective, item, pick, poiName, mobIcon, resOf, countItem, npcCity, esc
 import { isTracked } from './win/hero.js';
 import { createMinimap } from './minimap.js';
 import { createChat } from './chat.js';
-import { loadSeen, reveal } from './mapart.js';
+import { loadSeen, reveal, revealAll, onSeenChange } from './mapart.js';
 import { T, LANG, trMsg } from '../i18n/index.js';
 import { dungeonAt } from '../../shared/dungeons.js';
 
@@ -79,7 +79,7 @@ export function createHud(ctx) {
   function next() { const q = queue.shift(); if (!q) { showing = 0; banner.hidden = true; return; } fill(banner, h('span', { class: 'deco' }), h('h2', null, q[0]), q[1] ? h('p', null, q[1]) : null, h('span', { class: 'shv' })); banner.className = 'banner ' + q[2]; banner.hidden = false; void banner.offsetWidth; banner.classList.add('go'); showing = setTimeout(next, queue.length ? 2600 : 4200); }
   function loot(m) { if (m.items?.length) chat.add({ ch: 'loot', items: m.items }); const add = (...k) => { const n = h('p', null, ...k); feed.append(n); while (feed.childElementCount > 7) feed.firstElementChild.remove(); setTimeout(() => n.remove(), 5200); }; for (const i of m.items || []) { add(itemSlot(i.item, { cls: 'sm', me: state.me }), nameEl(i.item, 'b'), i.qty > 1 ? h('em', null, '×' + i.qty) : null); } if (m.gold) add(ico('coin'), h('b', null, T('{gold} злато', { gold: m.gold }))); if (m.xp) add(ico('star'), h('b', { class: 'xpv' }, T('{xp} опит', { xp: m.xp }))); }
   bus.on('msg:toast', (m) => toast(trMsg(m, 'text'), m.kind)); bus.on('msg:loot', (m) => { if (state.phase === 'game') loot(m); }); bus.on('msg:error', (m) => { if (state.phase === 'game') { toast(trMsg(m), 'error'); ctx.sfx('error'); } });
-  bus.on('msg:discover', (m) => { const p = pick(POIS, m.poi); if (p) { announce(p.name, p.kind === 'city' ? T('днешният град {modern}', { modern: p.modern }) : p.modern !== p.name ? p.modern : T('Ново място'), 'disc'); reveal(p.x, p.z, 260); } });
+  bus.on('msg:discover', (m) => { const p = pick(POIS, m.poi); if (p) { announce(p.name, p.kind === 'city' ? T('днешният град {modern}', { modern: p.modern }) : p.modern !== p.name ? p.modern : T('Ново място'), 'disc'); reveal(p.x, p.z); } });
   bus.on('ev:level', (e) => { if (e.id !== state.me?.id) return; const c = pick(CLASSES, state.me.classId), a = (c?.abilities || []).map((x) => pick(ABILITIES, x)).filter((x) => x?.level === e.level); announce(T('Ниво {level}', { level: e.level }), a.length ? T('Ново умение: ') + a.map((x) => x.name).join(', ') : T('Имаш нова точка за талант'), 'level'); setTimeout(() => { const b = ctx.bar(); let ch = false; for (const x of a) if (!b.includes(x.id)) { const i = b.indexOf(null); if (i >= 0) { b[i] = x.id; ch = true; } } if (ch) ctx.setBar(b); }, 700); });
   // смяната на фаза я обявява сървърът с точен текст (msg:toast, kind boss); тук е само появата
   bus.on('ev:boss', (e) => { if (e.phase > 1) return; const d = pick(MOBS, e.mob); announce(d?.name || T('Страшилище'), T('се пробуди!'), 'boss'); });
@@ -95,7 +95,12 @@ export function createHud(ctx) {
   // ---------- обновяване ----------
   let D = new Set(['all']), region = null, look = '', tSig = '', trSig = '', dead = false, clkN = null, t2 = 0, charId = null;
   const dirty = (k) => { for (const x of k) D.add(x); };
-  bus.on('phase', (p) => { setShown(el, p === 'game'); if (p === 'game') { D.add('all'); region = null; if (state.me && charId !== state.me.charId) { charId = state.me.charId; known = null; loadSeen(charId); chat.clear(); chat.add({ ch: 'system', text: state.isTouch ? T('Добре дошъл в 681 година. Плъзни пръст вляво, за да тръгнеш.') : T('Добре дошъл в 681 година. Enter пише в чата, F1 показва помощта.') }); } for (const id of [...(state.me?.visited || []), ...(state.me?.discovered || [])]) if (POIS[id]) reveal(POIS[id].x, POIS[id].z, 260); } });
+  bus.on('phase', (p) => { setShown(el, p === 'game'); if (p === 'game') { D.add('all'); region = null; if (state.me && charId !== state.me.charId) { charId = state.me.charId; known = null; loadSeen(charId, state.me.seen); chat.clear(); chat.add({ ch: 'system', text: state.isTouch ? T('Добре дошъл в 681 година. Плъзни пръст вляво, за да тръгнеш.') : T('Добре дошъл в 681 година. Enter пише в чата, F1 показва помощта.') }); } lands(); reveal(state.pos.x, state.pos.z); } });
+  // Мъглата на картата: посетените места са открити, новите парчета земя се записват при героя.
+  let seenT = 0; onSeenChange((d) => { clearTimeout(seenT); seenT = setTimeout(() => { if (state.phase === 'game') net.send({ t: 'seen', d }); }, 1500); });
+  function lands() { const v = state.me?.visited || []; if (v.length >= CITIES.length) return revealAll(); for (const id of [...v, ...(state.me?.discovered || [])]) if (POIS[id]) reveal(POIS[id].x, POIS[id].z); }
+  bus.on('self', (k) => { if (state.phase === 'game' && (Array.isArray(k) ? k : Object.keys(k || {})).some((q) => q === 'visited' || q === 'discovered')) lands(); });
+  function explore() { const n = reveal(state.pos.x, state.pos.z); if (n) toast(T('Нови земи: {name}, открити {n} от {of}', { name: REGIONS[n.region].name, n: n.n, of: n.of }), 'info'); }
   function foodsR(m) { const f = (m.foods || []).filter((x) => x.until > now()); fill(foods, Array.from({ length: FOOD_SLOTS }, (_, i) => { const x = f[i], n = h('span', { class: 'food' + (x ? '' : ' empty') }, x ? itemIcon(x.item) : ico('stew'), x ? h('small', { 'data-u': x.until }, fmtTime(x.until - now())) : null); tips.attach(n, () => x ? itemCard(x.item, { me: m }) : textCard(T('Празен стомах'), T('Изяж нещо, за да вдигнеш живота и издръжливостта си.'))); return n; })); }
   const arrows = new Map(), esc = new Map(); let known = null, arT = 0;
   function trackR(m) {
@@ -159,7 +164,7 @@ export function createHud(ctx) {
     D.clear(); deathR(m); cellsR(m); targetR(); partyR(); pAur.tick(m.auras); cast.set(m.ride && state.ride?.end > now() ? { ability: 'ride', to: state.ride.to, start: state.ride.start, end: state.ride.end } : m.cast && m.cast.end > now() ? m.cast : null); mini.tick();
     const t = performance.now(); arrowsR(t); if (t > t2) {
       t2 = t + 1000; const n = now(), night = isNight(n), f = dayFraction(n) * 24; if (night !== clkN) { clkN = night; fill(clkI, ico(night ? 'moon' : 'sun', night ? '#bcd3ff' : '#ffd23e')); } setText(clkT, `${String(Math.floor(f)).padStart(2, '0')}:${f % 1 < 0.5 ? '00' : '30'}`); const fps = store.get('fps', false); setShown(net_, fps); if (fps) setText(net_, T('{fps} кадъра · {ping} мс', { fps: state.fps ?? '–', ping: state.ping || 0 }));
-      for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } reveal(state.pos.x, state.pos.z); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
+      for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } explore(); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
     }
   }
   return { el, tick, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); t2 = 0; } };

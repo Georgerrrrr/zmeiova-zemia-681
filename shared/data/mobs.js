@@ -131,7 +131,7 @@ const BOSSES = [
 // Проверени със симулация: сам герой със зелени предмети бие група от двама-трима, а боса надвива едва-едва и само ако излиза от кръговете.
 export const DUNGEON_SCALE = {
   mob: { hp: [0.23, 0.42, 0.62, 0.82, 1], damage: [0.18, 0.4, 0.62, 0.82, 1] },
-  boss: { hp: [0.2, 0.4, 0.62, 0.82, 1], damage: [0.13, 0.38, 0.62, 0.82, 1] },
+  boss: { hp: [0.2, 0.42, 0.62, 0.82, 1], damage: [0.13, 0.4, 0.62, 0.82, 1] },
 };
 /** Един от списъка, най-много: записите с еднакъв pick делят едно хвърляне (G.rollLoot). Сборът на chance е шансът да падне нещо; 1 = сигурно. */
 const pick = (group, total, ids) => ids.split(' ').map((item, i, l) => ({ item, chance: total / l.length, min: 1, max: 1, pick: group }));
@@ -160,11 +160,11 @@ const DUNGEON = [
   sunk('d_rak', 'Рак от крепостния ров', [15, 17], 'crab', ['#3a6a6a', '#e08a5a'], 'crab_shell:1:2-4 black_pearl:0.5 silver_ingot:0.25 shield_4:0.05 heavy_head_4:0.04 mace_4:0.03', { hp: 1.2, dps: 0.95, as: 2.4, speed: 4.4, armor: 12, model: { scale: 1.5 }, abilities: ab(['mob_pinch', 9], ['d_shell', 15, 0.6]) }),
   sunk('d_grebets', 'Удавен гребец', [15, 17], 'skeleton', ['#a8b8a8', '#4a6a6a'], 'salt:0.8:1-2', { ...minion, model: { weapon: 'unarmed', scale: 0.98 } }),
   lord('grobnica', TOMB)('d_boss_carica', 'Царицата на могилата', 8, 'samodiva', ['#e8e0f0', '#d8b24a'], 'navi_dust:1:3-6 silver_ore:1:3-6 potion_heal_2:0.6:1-2', 'u_carica_veil u_carica_needle u_carica_fibula', 'e_carica_wreath e_carica_bow', 1.35,
-    ab(['d_carica_gaze', 8], ['d_carica_tears', 12], ['d_carica_wail', 17], ['d_carica_call', 36, 0.66]), { armor: 5 }),
+    ab(['d_carica_gaze', 8], ['d_carica_tears', 12], ['d_carica_wail', 17], ['d_carica_call', 36, 0.66]), { armor: 5, hp: 0.92, dps: 0.85 }),
   lord('grobnica', TOMB, true)('d_boss_dromihet', 'Цар Дромихет', 9, 'skeleton', ['#e8d8a8', '#e8b840'], 'silver_ingot:1:2-5 iron_ingot:1:4-8 potion_heal_2:0.8:1-3', 'u_dromihet_shield u_dromihet_bells u_dromihet_vest u_dromihet_staff', 'e_dromihet_falx e_dromihet_mail e_dromihet_ring', 1.6,
-    ab(['d_dromihet_falx', 10], ['d_dromihet_maidens', 13], ['d_dromihet_leap', 18], ['d_dromihet_call', 36, 0.6]), { armor: 8, dps: 0.93, model: { weapon: 'axe' } }),
+    ab(['d_dromihet_falx', 10], ['d_dromihet_maidens', 13], ['d_dromihet_leap', 18], ['d_dromihet_call', 36, 0.6]), { armor: 8, hp: 0.88, dps: 0.8, model: { weapon: 'axe' } }),
   lord('peshtera', CAVE)('d_boss_smokinya', 'Змийската майка', 13, 'drake', ['#4a6a3a', '#e0c860'], 'venom:1:3-6 thick_hide:1:3-6 potion_heal_3:0.6:1-2', 'u_smokinya_legs u_smokinya_egg u_smokinya_cape', 'e_smokinya_staff e_smokinya_fang', 1.9,
-    ab(['d_smokinya_breath', 11], ['d_smokinya_coil', 13], ['d_smokinya_tail', 17], ['d_smokinya_call', 36, 0.66])),
+    ab(['d_smokinya_breath', 11], ['d_smokinya_coil', 13], ['d_smokinya_tail', 17], ['d_smokinya_call', 36, 0.66]), { hp: 0.95, dps: 0.88 }),
   lord('peshtera', CAVE, true)('d_boss_zmeitsa', 'Змеицата от Магурата', 14, 'zmey', ['#7a2a3a', '#ff9a4a'], 'zmey_scale:1:3-6 dragonglass:1:2-5 ember_heart:1:1-2 potion_heal_3:0.8:1-3', 'u_zmeitsa_sword u_zmeitsa_robe u_zmeitsa_bow u_zmeitsa_mace', 'e_zmeitsa_bells e_zmeitsa_shield e_zmeitsa_hood', 1.9,
     ab(['d_zmeitsa_vault', 10], ['d_zmeitsa_breath', 14], ['d_zmeitsa_wings', 19], ['d_zmeitsa_call', 36, 0.6])),
   lord('krepost', SUNK)('d_boss_kastrofilak', 'Комендантът на потъналата порта', 16, 'skeleton', ['#8ab0a0', '#d8a040'], 'silver_ingot:1:3-6 romei_coin:1:2-5 potion_heal_3:0.8:1-3', 'u_kastro_axe u_kastro_helm u_kastro_key', 'e_kastro_mace e_kastro_sword', 1.55,

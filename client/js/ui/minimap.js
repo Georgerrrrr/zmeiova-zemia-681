@@ -4,6 +4,7 @@ import { MOBS } from '../../shared/data/index.js';
 import { h, ico, store } from './dom.js';
 import { iconPath } from './icons.js';
 import { mapArt, riverPaths, borderPath, toMap, SCALE } from './mapart.js';
+import { getMark, setMark, drawSign } from './mapsigns.js';
 import { T } from '../i18n/index.js';
 import { questHelp, wantedMobs } from '../core/questhelp.js';
 import { isTracked } from './win/hero.js';
@@ -46,6 +47,7 @@ export function createMinimap(ctx) {
     const rim = (x, z, c) => { let dx = (x - p.x) * k, dy = (z - p.z) * k; const d = Math.hypot(dx, dy), m = C - 26; if (d > m) { const a = Math.atan2(dy, dx); g.save(); g.translate(C + Math.cos(a) * m, C + Math.sin(a) * m); g.rotate(a); g.beginPath(); g.moveTo(14, 0); g.lineTo(-7, 9); g.lineTo(-3, 0); g.lineTo(-7, -9); g.closePath(); g.fillStyle = c; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#1a0f07'; g.stroke(); g.restore(); } return d <= m; };
     for (const m of state.party || []) if (m.id !== me.id && m.x != null && rim(m.x, m.z, '#6cb8ff')) dot(...P(m.x, m.z), 8, '#6cb8ff', '#fff');
     for (const q of [...Q].reverse()) { const s = q.spots[0]; if (!s) continue; let dx = (s.x - p.x) * k, dy = (s.z - p.z) * k; const d = Math.hypot(dx, dy), m = C - 24; if (d > m) { rim(s.x, s.z, '#ffd23e'); dx *= (m - 26) / d; dy *= (m - 26) / d; } else if (q.ready) continue; dot(C + dx, C + dy, 15, q.ready ? '#2f7d2a' : '#7a1518', '#ffd23e'); g.font = 'bold 22px Madara, Georgia, serif'; g.fillStyle = '#fff6cf'; g.fillText(q.ready ? '?' : q.n, C + dx, C + dy + 1); }
+    const mk = dg ? null : getMark(); if (mk) { if (Math.hypot(mk.x - p.x, mk.z - p.z) < 14) { setMark(null); ctx.toast(T('Стигна до отбелязаното: {name}', { name: mk.name })); } else if (rim(mk.x, mk.z, '#8fe8dc')) drawSign(g, 'mark', ...P(mk.x, mk.z), 30); }
     g.save(); g.translate(C, C); g.rotate(Math.PI - p.yaw); g.beginPath(); g.moveTo(0, -17); g.lineTo(11, 13); g.lineTo(0, 7); g.lineTo(-11, 13); g.closePath(); g.fillStyle = '#ffe9a8'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2a1203'; g.stroke(); g.restore();
   }
   return { el, tick() { const t = performance.now(), p = state.pos, mv = Math.hypot(p.x - lx, p.z - lz); if (t - lt < (mv > 0.4 ? 130 : 500)) return; lt = t; lx = p.x; lz = p.z; draw(t); } };

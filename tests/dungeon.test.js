@@ -6,7 +6,8 @@ import { MOBS, ITEMS, QUESTS } from '../shared/data/index.js';
 import { DUNGEONS, DUNGEON_LIST, SLOTS, dungeonAt, dungeonCollider, dungeonOrigin } from '../shared/dungeons.js';
 import { DUNGEON_GATES, heightAt, isWalkable } from '../shared/world.js';
 import { addItem, countItem } from '../server/game/inventory.js';
-import { HP_K, DMG_K, EMPTY_MS } from '../server/game/dungeon.js';
+import { DUNGEON_SCALE } from '../shared/data/mobs.js';
+import { EMPTY_MS } from '../server/game/dungeon.js';
 import { steer, walled } from '../server/game/dungeon-nav.js';
 
 // докато данните ги няма: заместители със същите id
@@ -124,8 +125,7 @@ test('всичко до края: убиване, плячка, задни вр�
     for (const e of [...C.mobs]) {
       assert.equal(C.done, false); a.in(d.out2.x, d.out2.z).send({ t: 'dungeonLeave' }); assert.ok(a.p.dungeon, 'задният изход е затворен');
       a.at(e.x, e.z); b.at(e.x, e.z); kill(a, e); kills.push(e);
-      if (e.boss) { assert.ok(a.p.charId && e.loot.has(a.p.charId) && e.loot.has(b.p.charId), 'всеки има своя плячка'); if (MOBS[e.mob].loot !== LOOT) assert.ok(e.loot.get(a.p.charId).items.some((i) => (ITEMS[i.item].quality || 0) >= 2), 'син предмет от ' + e.mob); }
-      for (const m of [...C.mobs]) if (!m.dead && m.state === 'chase') { /* другите ги чака същото */ }
+      if (e.boss) { assert.ok(a.p.charId && e.loot.has(a.p.charId) && e.loot.has(b.p.charId), 'всеки има своя плячка'); { const n = (k) => e.loot.get(a.p.charId).items.filter((i) => i.item.startsWith(k)).length; if (MOBS[e.mob].loot !== LOOT) assert.ok(n('u_') === 1 && n('e_') <= 1, 'син предмет от ' + e.mob); } }
     }
     run(200); assert.ok(a.p.quests.active[0].progress[0] >= 1, 'поръката брои'); q.objectives = real; a.p.quests.active = [];
     assert.equal(C.done, true); assert.equal(C.left, 0); assert.deepEqual([...a.self().killed].sort(), d.bosses.map((k) => k.mob).sort()); assert.equal(a.self().done, true);
@@ -157,13 +157,14 @@ test('запис вътре: излизаш пред портала горе; т
   const T = setup(storage), b = T.client('Кубрат'); assert.ok(b.p.x < 2400);
 });
 
+const HP_K = DUNGEON_SCALE.mob.hp.map((v) => v / DUNGEON_SCALE.mob.hp[0]), DMG_K = DUNGEON_SCALE.mob.damage.map((v) => v / DUNGEON_SCALE.mob.damage[0]);
 test('сила според броя: нагоре веднага, надолу само извън бой', () => {
   const { client, run, party, world } = setup(), L = ['Кубрат', 'Тервел', 'Аспарух', 'Крум', 'Омуртаг'].map((n) => client(n)); party(...L);
   L[0].go('grobnica'); run(200); const C = L[0].p.dungeon, e = [...C.mobs][3], hp = e.maxHp, dmg = e.stats.power, boss = [...C.mobs].find((x) => x.boss), bhp = boss.maxHp;
   world.combat.dealDamage(L[0].p, e, hp / 2, { crit: false }); const part = e.hp / e.maxHp;
-  L.slice(1).forEach((c, i) => { c.go('grobnica'); assert.equal(e.maxHp, Math.round(hp * HP_K[i + 1])); assert.ok(Math.abs(e.stats.power - dmg * DMG_K[i + 1]) < 1e-6); assert.ok(Math.abs(e.hp / e.maxHp - part) < 0.02); });
-  assert.equal(boss.maxHp, Math.round(bhp * HP_K[4]));
-  for (const c of L.slice(1)) c.out(); assert.equal(boss.maxHp, bhp); assert.ok(Math.abs(boss.stats.power - boss._raw.power) < 1e-6);
+  L.slice(1).forEach((c, i) => { c.go('grobnica'); assert.ok(Math.abs(e.maxHp - hp * HP_K[i + 1]) <= 3); assert.ok(Math.abs(e.stats.power - dmg * DMG_K[i + 1]) < 1e-6); assert.ok(Math.abs(e.hp / e.maxHp - part) < 0.02); });
+  assert.equal(boss.maxHp, MOBS[boss.mob].hp);
+  for (const c of L.slice(1)) c.out(); assert.equal(boss.maxHp, bhp); assert.ok(Math.abs(boss.stats.power - boss._raw.power * DUNGEON_SCALE.boss.damage[0]) < 1e-6);
   L[0].in(0, 100); run(20000); assert.equal(e.state, 'idle'); assert.equal(e.maxHp, hp); assert.equal(e.hp, hp);
 });
 

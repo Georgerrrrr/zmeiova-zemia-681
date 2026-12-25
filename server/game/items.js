@@ -266,8 +266,9 @@ export function installItems(G) {
 
   // --- плячка от мобове
   G.rollLoot = (table) => {
-    const out = [];
-    for (const l of table || []) if (G.itemOk(l.item) && Math.random() < (l.chance ?? 1)) { const qty = randInt(l.min ?? 1, l.max ?? l.min ?? 1); if (qty > 0) out.push({ item: l.item, qty }); }
+    const out = [], groups = new Map(); // pick: записите с еднаква група делят едно хвърляне, пада най-много един
+    const hit = (l) => { if (!l.pick) return Math.random() < (l.chance ?? 1); const r = (groups.get(l.pick) ?? Math.random()) - (l.chance ?? 1); groups.set(l.pick, r < 1e-9 ? Infinity : r); return r < 1e-9; };
+    for (const l of table || []) if (G.itemOk(l.item) && hit(l)) { const qty = randInt(l.min ?? 1, l.max ?? l.min ?? 1); if (qty > 0) out.push({ item: l.item, qty }); }
     return out;
   };
 }
