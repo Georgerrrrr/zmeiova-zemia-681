@@ -188,6 +188,11 @@ function beard(G, a) {
 }
 
 // ---- облекло ----
+/** Змейови криле на гърба: кокали и ципа, леко мърдат с костите на плаща. */
+function wings(G, o) {
+  const c = o.wings; for (const s of [1, -1]) { const root = [s * 0.07, 1.36, -0.13], el = [s * 0.30, 1.62, -0.26], tips = [[s * 0.86, 1.50, -0.42], [s * 0.74, 1.10, -0.40], [s * 0.48, 0.82, -0.34], [s * 0.18, 0.86, -0.24]]; const w = [[B.chest, 0.6], [B.cape1, 0.4]]; G.bone(w).set(shade(c, 0.6), L.scales, 0.3).tube([root, el], [0.032, 0.022], { n: 6 }); for (const t of tips) G.tube([el, [(el[0] + t[0]) / 2, (el[1] + t[1]) / 2 + 0.04, (el[2] + t[2]) / 2 - 0.03], t], [0.018, 0.012, 0.003], { n: 5 }); G.set('#e8d8b0', L.bone, 0.4).tube([el, [el[0] + s * 0.02, el[1] + 0.10, el[2] + 0.03]], [0.014, 0.001], { n: 5 });
+    G.set(c, L.skin, 0.15); for (let i = 0; i < 3; i++) { const a = tips[i], b = tips[i + 1]; G.sheet(4, 4, (u, v) => { const e = [0, 1, 2].map((k) => lerp(a[k], b[k], u)); const sag = Math.sin(u * Math.PI) * 0.16 * v; return [0, 1, 2].map((k) => lerp(el[k], e[k], v) + (el[k] - e[k]) * sag + (k === 2 ? -0.03 * Math.sin(v * Math.PI) : 0)); }, { uv: [1, 1], two: true, back: shade(c, 0.7) }); } }
+}
 /** Плащ/ямурлук: тегла по костите cape1..3 */
 function cape(G, o) {
   const top = 1.465, len = o.len || 1.02, hw = o.hw || 0.215; const wf = (u, v) => { const t = v * 3.2; const s = Math.abs(u - 0.5) * 2; const a = Math.max(0, 1 - Math.abs(t - 0.75)), b = Math.max(0, 1 - Math.abs(t - 1.85)), c = Math.max(0, Math.min(1, t - 1.95)); return [[B.chest, Math.max(0, 0.8 - t) + s * 0.10], [B.cape1, a], [B.cape2, b], [B.cape3, c]]; };
@@ -275,7 +280,7 @@ export function buildHuman(a, q = 1) {
   if (a.beads) { const cs = ['#b5201c', '#e8e0cc', '#d6a83a']; for (let i = 0; i < 15; i++) { const an = lerp(-1.5, 1.5, i / 14), k = Math.cos(an); G.set(cs[i % 3], L.plain, 0.6).bone(torsoW).ball([Math.sin(an) * 0.082, 1.47 - k * 0.055, 0.03 + k * 0.072], 0.0105, { n: 6, h: 4 }); } }
   if (a.marten) for (const s of ['L']) { G.set('#ffffff', L.wool); sleeve(G, s, [[1.95, .036], [1.965, .046], [1.98, .046], [1.995, .036]], { uv: [1, 1] }); G.set('#c01818', L.wool); sleeve(G, s, [[1.99, .036], [2.0, .043], [2.015, .036]], { uv: [1, 1] }); }
   hair(G, a); beard(G, a);
-  if (a.cape) cape(G, a.cape); if (a.hood) hood(G, a.hood);
+  if (a.cape && a.cape.wings) wings(G, a.cape); else if (a.cape) cape(G, a.cape); if (a.hood) hood(G, a.hood);
   if (a.head) headgear(G, a.head, a, { HC, HR, cap, B, bell });
   if (a.race === 'samodiva' && !a.covers) { const cs = ['#e8506a', '#ffffff', '#f0c030', '#7a4ab8']; for (let i = 0; i < 16; i++) { const an = i / 16 * 6.283, y = HC[1] + 0.062 + 0.012 * Math.cos(an + 3.1); G.bone(B.head).set('#3d7a34', L.plain).at(HC[0] + Math.sin(an) * 0.106, y, HC[2] + Math.cos(an) * 0.118, 0, an); G.ball([0.012, -0.004, 0], [0.02, 0.009, 0.008], { n: 5, h: 3 }); if (i % 2 === 0) { G.set(cs[(i >> 1) % 4], L.plain, 0.1, 0.12).ball([0, 0.004, 0.008], [0.017, 0.017, 0.010], { n: 7, h: 4, def: (d) => 1 + 0.25 * Math.sin(Math.atan2(d.x, d.y) * 5) }); G.set('#f0c030', L.plain).ball([0, 0.004, 0.017], 0.005, { n: 4, h: 3 }); } G.pop(); } }
   if (a.headband) { G.set('#ffffff', a.headband).bone(B.head); const y = HC[1] + 0.05; G.loft([[-0.016, 0.016], [0, 0.0175], [0.016, 0.0145]].map(([dy, e], i) => ({ c: [0, y + dy, HC[2]], rx: HR[0] + e - 0.008, rz: HR[2] + e - 0.006, t: [0, 1, 0], v: i / 2 })), { n: 20, front: [0, 0, 1], uv: [5, 1] }); }

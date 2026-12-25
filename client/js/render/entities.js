@@ -177,7 +177,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
   }
   function update(dt, timeMs) {
     time += dt; frame++; uni.uTime.value = time; void timeMs; const cp = camera.position; pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
-    if (ready && queue.length) { queue.sort((a, b) => a.dist - b.dist); const t0 = performance.now(); while (queue.length && performance.now() - t0 < 7) { const o = queue.shift(); if (o.dirty && ents.has(o.id)) { try { setLod(o, o.dist < 16 || o.id === selfId ? 0 : 1); } catch (err) { console.error('Модел', o.M?.key, err); o.dirty = false; } } } trimCache(); }
+    if (ready && queue.length) { queue.sort((a, b) => a.dist - b.dist); const t0 = performance.now(); while (queue.length && performance.now() - t0 < 7) { const o = queue.shift(); if (o.dirty && ents.has(o.id)) { try { setLod(o, o.id === selfId || o.dist < 15.5 * (Q === 'low' ? 0.6 : Q === 'high' ? 1.4 : 1) ? 0 : 1); } catch (err) { console.error('Модел', o.M?.key, err); o.dirty = false; } } } trimCache(); }
     blob.begin(); const maxShadow = Q === 'high' ? 40 : Q === 'medium' ? 24 : 0;
     for (const o of ents.values()) {
       const p = o.g.position; o.dist = Math.hypot(p.x - cp.x, p.y - cp.y, p.z - cp.z); if (o.M.type === 'grave') { labels.item(o, target === o.id); continue; }

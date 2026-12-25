@@ -81,7 +81,7 @@ let voiceShim = '';
   const list = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.mp3')).sort() : [];
   if (list.length > 40) {
     const index = {}; let chunks = [], size = 0, pack = 0;
-    const flush = () => { if (chunks.length) fs.writeFileSync(path.join(dir, `pack-${pack++}.bin`), Buffer.concat(chunks)); chunks = []; size = 0; };
+    const flush = () => { if (chunks.length) fs.writeFileSync(path.join(dir, `pack-${pack++}.mp3`), Buffer.concat(chunks)); chunks = []; size = 0; };
     for (const f of list) {
       const b = fs.readFileSync(path.join(dir, f));
       if (size && size + b.length > PACK) flush();
@@ -91,9 +91,21 @@ let voiceShim = '';
     flush();
     voiceShim = `(()=>{const I=${JSON.stringify(index)},B=new URL('../assets/voice/',document.currentScript.src).href,P={},F=window.fetch.bind(window);
 window.fetch=async(q,o)=>{const u=new URL(q&&q.url||q,document.baseURI).href,e=u.startsWith(B)&&I[u.slice(B.length)];if(!e)return F(q,o);
-const n=e[0],b=await(P[n]||(P[n]=F(B+'pack-'+n+'.bin').then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).catch(x=>{delete P[n];throw x})));
+const n=e[0],b=await(P[n]||(P[n]=F(B+'pack-'+n+'.mp3').then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).catch(x=>{delete P[n];throw x})));
 return new Response(b.slice(e[1],e[1]+e[2]),{headers:{'Content-Type':'audio/mpeg'}})}})();\n`;
   }
+}
+// Публичен линк не дава .bin на външни хора: двоичните модели се вграждат като base64 в JSON.
+{
+  const dir = path.join(OUT, 'assets', 'models');
+  const bins = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.bin')) : [];
+  for (const f of bins) {
+    fs.writeFileSync(path.join(dir, f.replace(/\.bin$/, '.json')), JSON.stringify({ base64: fs.readFileSync(path.join(dir, f)).toString('base64') }));
+    fs.rmSync(path.join(dir, f));
+  }
+  if (bins.length) voiceShim += `(()=>{const B=new URL('../assets/models/',document.currentScript.src).href,F=window.fetch.bind(window);
+window.fetch=async(q,o)=>{const u=new URL(q&&q.url||q,document.baseURI).href;if(!u.startsWith(B)||!u.endsWith('.bin'))return F(q,o);
+const r=await F(u.replace(/\\.bin$/,'.json'),o);if(!r.ok)return r;const s=atob((await r.json()).base64),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Response(a)}})();\n`;
 }
 fs.copyFileSync(path.join(CLIENT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
 

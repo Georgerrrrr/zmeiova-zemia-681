@@ -83,6 +83,7 @@ function patch(sh, ghost) {
     .replace('#include <opaque_fragment>', `
       float nv = 1. - saturate(dot(normal, normalize(vViewPosition)));
       vec3 amb = reflectedLight.indirectDiffuse;
+      outgoingLight += amb * .55;
       outgoingLight += (amb * .9 + dot(amb, vec3(.35)) * vec3(.9,1.,1.12)) * (nv*nv*nv) * uRim * .75;
       outgoingLight += vMt.x * vMt.x * diffuseColor.rgb * dot(amb,vec3(.6)) * smoothstep(-.2,.9,normal.y) * .9;
       outgoingLight = mix(outgoingLight, vFx.rgb, vFx.a);
