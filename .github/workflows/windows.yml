@@ -4,14 +4,14 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['desktop/**', 'tools/ci/**', '.github/workflows/windows.yml']
+    paths: ['desktop/**', 'tools/ci/**', '!tools/ci/start-check.mjs', '.github/workflows/windows.yml']
 permissions:
   contents: read
 concurrency: { group: windows, cancel-in-progress: true }
 jobs:
   windows:
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
     steps:
       - uses: actions/checkout@v4

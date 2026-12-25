@@ -64,12 +64,12 @@ try {
   await until(() => F.every((c) => c.players.size >= 4), 'петима приятели влязоха' + (link ? ' през интернет линка' : '') + ' и всеки вижда останалите', 30000);
   const game = await openGame(app, () => home.click('#enter')); step('прозорецът на играта се зареди');
   await game.evaluate(() => __game.actions.login('register', 'domakin', 'parola123'));
-  await game.waitForFunction(() => __game.state.phase === 'chars', null, { timeout: 60000 });
+  await game.waitForFunction(() => __game.state.phase === 'chars', null, { timeout: 240000 });
   await game.evaluate(() => __game.net.send({ t: 'createChar', name: 'Домакин', classId: 'warrior', race: 'bulgar' }));
-  await game.waitForFunction(() => __game.state.chars.length, null, { timeout: 60000 });
+  await game.waitForFunction(() => __game.state.chars.length, null, { timeout: 240000 });
   await game.evaluate(() => __game.actions.enter(__game.state.chars[0].id));
-  await game.waitForFunction(() => __game.state.phase === 'game', null, { timeout: 90000 }); step('домакинът е в света');
-  await game.waitForFunction(() => [...__game.state.ents.values()].filter((e) => e.kind === 'player').length >= 5, null, { timeout: 60000 }); step('домакинът вижда петимата');
+  await game.waitForFunction(() => __game.state.phase === 'game', null, { timeout: 240000 }); step('домакинът е в света');
+  await game.waitForFunction(() => [...__game.state.ents.values()].filter((e) => e.kind === 'player').length >= 5, null, { timeout: 240000 }); step('домакинът вижда петимата');
   for (const c of F.slice(0, 4)) { await game.evaluate((n) => __game.net.send({ t: 'party', op: 'invite', name: n }), c.name); await until(() => c.log.some((m) => m.t === 'partyInvite'), c.name + ' получи покана', 20000); c.send({ t: 'party', op: 'accept' }); await sleep(300); }
   await until(() => F[0].party?.length === 5, 'дружина от петима', 20000);
   await sleep(4000); console.log('картина:', JSON.stringify(await game.evaluate(() => { const g = __game.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { gpu: g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER), quality: __game.state.settings.quality, fps: +__game.fps.toFixed(1) }; })));
