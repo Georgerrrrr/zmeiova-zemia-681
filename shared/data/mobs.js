@@ -26,7 +26,7 @@ const passive = { behavior: 'passive', aggro: 0 }, neutral = { behavior: 'neutra
 const ab = (...list) => list.map(([id, every, hpBelow]) => (hpBelow ? { id, every, hpBelow } : { id, every }));
 
 const LUDOGORIE = [
-  mob('kosuta', 'Кошута', [1, 3], ['ludogorie'], 26, 'deer', ['#a8743c', '#f0e4cc'], 'meat:1:1-2 hide:0.9 horn:0.08', { ...passive, hp: 0.6, dps: 0.4, speed: 7.5, pack: [2, 3], xp: 0.6 }),
+  mob('kosuta', 'Кошута', [1, 3], ['ludogorie'], 26, 'deer', ['#a8743c', '#f0e4cc'], 'meat:1:1-2 hide:0.9 horn:0.08', { ...passive, hp: 0.48, dps: 0.4, speed: 5, pack: [2, 3], xp: 0.6 }),
   mob('gligan', 'Млад глиган', [1, 3], ['ludogorie'], 62, 'boar', ['#5a4030', '#8a6a50'], 'meat:0.9:1-2 hide:0.8 fang:0.15 bone:0.4', { ...neutral, dps: 0.78, pack: [1, 2], respawn: 40, model: { scale: 0.85 } }),
   mob('valk', 'Сив вълк', [2, 4], ['ludogorie'], 34, 'wolf', ['#7a7a78', '#c8c4bc'], 'hide:0.7 wool:0.7:1-2 fang:0.3 meat:0.4 bone:0.3', { dps: 1.1, as: 1.7, speed: 6.2, pack: [1, 2] }),
   mob('stopan', 'Смок стопанин', [3, 5], ['ludogorie'], 14, 'drake', ['#5a7a3a', '#d8c860'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4', { ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
