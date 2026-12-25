@@ -165,7 +165,7 @@ class Ears:
 
     def text(self, x, lang):
         """x: float32 на 16 kHz."""
-        s, _ = self.m.transcribe(x, language=lang, beam_size=5, condition_on_previous_text=False, without_timestamps=True, temperature=0.0, max_new_tokens=160)
+        s, _ = self.m.transcribe(x, language=lang, beam_size=5, condition_on_previous_text=False, without_timestamps=True, temperature=0.0, max_new_tokens=min(440, 40 + int(len(x) / 16000 * 12)))
         return " ".join(q.text.strip() for q in s)
 
 

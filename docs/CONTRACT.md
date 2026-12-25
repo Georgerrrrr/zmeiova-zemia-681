@@ -224,7 +224,7 @@ ICONS (списък, от който content избира, а ui рисува): 
 ## 7. Звук: `client/js/audio/index.js`
 ```js
 createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name), setListener({x,y,z,yaw}), ambience({region,night,combat,boss,inTown,dayFraction}), setVolumes({master,music,voice}),
-  speak({who:'npc'|'mob'|'self', def?, race?, sex?, when, pos?}),    // избира реплика от VOICE; файл от assets/voice/manifest.json, иначе speechSynthesis с bg глас, иначе тишина. → {text} за балонче/субтитри
+  speak({who:'npc'|'mob'|'self', def?, race?, sex?, when, pos?}),    // избира реплика от VOICE; файл от assets/voice/<bg|en>/manifest.json, иначе speechSynthesis с bg глас, иначе тишина. → {text} за балонче/субтитри
   say(text,{sex,pitch,rate}) }
 ```
 

@@ -90,7 +90,7 @@ def main():
             for r in pool.imap_unordered(hear, packs(todo, a.lang)):
                 heard.update(r)
                 n += len(r)
-                if n % 50 < len(r):
+                if n % 25 < len(r):
                     cf.write_text(json.dumps(heard, ensure_ascii=False), "utf-8")
                     print(f"  {n}/{len(todo)}  {time.time() - t0:.0f} сек", flush=True)
     for j, p, f in items:  # сметката винаги е по днешните правила

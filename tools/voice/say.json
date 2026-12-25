@@ -197,8 +197,23 @@
   }
  },
  "en": {
-  "stress": [],
-  "words": {},
+  "stress": [
+   "Asparúh",
+   "Tángra",
+   "Musalá",
+   "Dorostól",
+   "Óngal"
+  ],
+  "words": {
+   "karakondzhul": "karakonjool",
+   "karakondzhuls": "karakonjools",
+   "karakondzhuli": "karakonjooli",
+   "zmey": "zmay",
+   "zmeys": "zmays",
+   "zmeitsas": "zmaytsas",
+   "zmeitsa": "zmaytsa",
+   "odesos": "Odessos"
+  },
   "texts": {}
  }
 }

@@ -1,0 +1,96 @@
+{
+ "F2|Tangra grant you good fortune!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "F2|The road is long, but my horses outrun bad news.": {
+  "seed": 3,
+  "steps": 16,
+  "tempo": 0.95
+ },
+ "F4|Tangra grant you good fortune!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M1|Health and good order!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M1|Maidens of stone… arms outstretched… Write, Theophanes, write!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M1|Serdica, Beroe, Ongal? Name it.": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M1|The Khagan… will hear of this…": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M1|Well met!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M2|You are going to burn!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M3|Don't haggle with me, I've a child to feed.": {
+  "seed": 3,
+  "steps": 16,
+  "tempo": 0.95
+ },
+ "M3|Tangra grant you good fortune!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M3|Through Strandzha? You pay in advance.": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M4|At Ongal I stood in the first rank. And the second. It was a long day.": {
+  "seed": 4,
+  "steps": 16,
+  "tempo": 0.95
+ },
+ "M4|Don't haggle with me, I've a child to feed.": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M4|So. Zmeitsas, black fire, and empty graves. It all points to one peak.": {
+  "seed": 3,
+  "steps": 16,
+  "tempo": 0.95
+ },
+ "M4|The warband is ready. Are you?": {
+  "seed": 3,
+  "steps": 16,
+  "tempo": 0.95
+ },
+ "M4|Tribute? To us? Ha! Wonderful. But the Romans over by Kabile clearly haven't read it.": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M4|What? Talk! The iron's going cold!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M5|Lay five karakondzhul claws on the altar at Madara, and he will come. He is huge, he has one eye, and he hates the light. When the earth beneath you turns black, do not stand there. Bring companions.": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M5|Shhh. They're biting.": {
+  "seed": 4,
+  "steps": 16,
+  "tempo": 0.95
+ },
+ "M5|Tangra grant you good fortune!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M5|The Avars still remember that we used to pay them tribute. Their camp is by the Danube, to the west. The kapkhan Bayandur, their warlord, is gathering men for one last raid. Let it truly be the last.": {
+  "seed": 2,
+  "steps": 24
+ }
+}
