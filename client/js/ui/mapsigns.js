@@ -18,6 +18,10 @@ export function drawSign(g, id, x, y, s, on = true, hot = false) {
 }
 export const signEl = (id) => svgEl(`<svg class="ico sign" viewBox="-12 -12 24 24" aria-hidden="true"><path fill-rule="evenodd" fill="${SIGNS[id].c}" d="${SIGNS[id].d}"/></svg>`);
 
+const line = (d) => svgEl(`<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`);
+export const eyeEl = (open) => line(open ? 'M2 12C5 7 8.5 5 12 5S19 7 22 12C19 17 15.5 19 12 19S5 17 2 12ZM9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12' : 'M3 10C6 14 9 15.5 12 15.5S18 14 21 10M6 14L4.5 16.500M12 16V19M18 14L19.5 16.500');
+export const listEl = () => line('M4 6H4.1M4 12H4.1M4 18H4.1M9 6H20M9 12H20M9 18H20');
+
 let mark = null, whose = null;
 const key = () => 'mark.' + state.me?.charId;
 /** Отметката на този герой: { x, z, name, id } или null. */

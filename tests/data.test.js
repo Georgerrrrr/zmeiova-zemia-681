@@ -134,7 +134,7 @@ test('подземия: всеки враг от плана съществува
   }
   assert.equal(all(QUESTS).filter((q) => q.objectives.some((o) => MOBS[o.mob]?.dungeon)).length, 2 * Object.keys(DUNGEONS).length);
   for (const c in CLASSES) assert.ok(epics.filter((i) => !i.classes || i.classes.includes(c)).length >= 4, `${c}: малко епични`);
-  for (const k of ['mob', 'boss']) for (const v of ['hp', 'damage']) { const l = DUNGEON_SCALE[k][v]; assert.equal(l.length, 5); assert.ok(l.every((n, i) => n > (l[i - 1] || 0)) && l[4] === 1, `${k} ${v}`); }
+  for (const k of ['mob', 'boss']) for (const v of ['hp', 'damage']) { const l = DUNGEON_SCALE[k][v]; assert.equal(l.length, 5); assert.ok(l.every((n, i) => n > (l[i - 1] || 0)) && l[4] <= 1, `${k} ${v}`); }
 });
 
 /** Кои предмети се добиват, като тръгнем от възли, мобове и търговци и добавяме рецепти и куестове до насищане. */

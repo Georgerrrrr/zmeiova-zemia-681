@@ -15,7 +15,7 @@ import { createMinimap } from './minimap.js';
 import { createChat } from './chat.js';
 import { loadSeen, reveal, revealAll, onSeenChange } from './mapart.js';
 import { T, LANG, trMsg } from '../i18n/index.js';
-import { dungeonAt } from '../../shared/dungeons.js';
+import { DUNGEONS, dungeonAt } from '../../shared/dungeons.js';
 
 const MICRO = [['character', 'person', T('Герой'), 'C'], ['inventory', 'bag', T('Раница'), 'I'], ['spells', 'book', T('Умения'), 'P'], ['talents', 'star', T('Таланти'), 'N'], ['quests', 'quest', T('Поръки'), 'L'], ['map', 'map', T('Карта'), 'M'], ['crafting', 'anvil', T('Занаят'), 'K'], ['professions', 'sickle', T('Умения на ръцете'), 'J'], ['social', 'people', T('Дружина'), 'O'], ['menu', 'gear', T('Меню'), 'Esc']];
 
@@ -82,6 +82,7 @@ export function createHud(ctx) {
   bus.on('msg:discover', (m) => { const p = pick(POIS, m.poi); if (p) { announce(p.name, p.kind === 'city' ? T('днешният град {modern}', { modern: p.modern }) : p.modern !== p.name ? p.modern : T('Ново място'), 'disc'); reveal(p.x, p.z); } });
   bus.on('ev:level', (e) => { if (e.id !== state.me?.id) return; const c = pick(CLASSES, state.me.classId), a = (c?.abilities || []).map((x) => pick(ABILITIES, x)).filter((x) => x?.level === e.level); announce(T('Ниво {level}', { level: e.level }), a.length ? T('Ново умение: ') + a.map((x) => x.name).join(', ') : T('Имаш нова точка за талант'), 'level'); setTimeout(() => { const b = ctx.bar(); let ch = false; for (const x of a) if (!b.includes(x.id)) { const i = b.indexOf(null); if (i >= 0) { b[i] = x.id; ch = true; } } if (ch) ctx.setBar(b); }, 700); });
   // смяната на фаза я обявява сървърът с точен текст (msg:toast, kind boss); тук е само появата
+  bus.on('ev:dungeonDone', (e) => { const d = DUNGEONS[e.id]; if (d) announce(T('Подземието е превзето!'), LANG === 'en' ? d.en : d.name, 'boss'); });
   bus.on('ev:boss', (e) => { if (e.phase > 1) return; const d = pick(MOBS, e.mob); announce(d?.name || T('Страшилище'), T('се пробуди!'), 'boss'); });
   bus.on('msg:partyInvite', (m) => { const close = () => n.remove(), n = h('div', { class: 'invite win-mini hud-solid' }, h('p', null, h('b', null, m.from), T(' те кани в дружината си.')), h('div', { class: 'acts' }, btn(T('Приемам'), () => { net.send({ t: 'party', op: 'accept' }); close(); }, 'gold small'), btn(T('Отказвам'), () => { net.send({ t: 'party', op: 'decline' }); close(); }, 'small'))); invite.textContent = ''; invite.append(n); setTimeout(close, 45000); });
   bus.on('nearInteract', near); function near(n) { if (!n || state.me?.dead) { setShown(prompt, false); return; } let extra = null; if (n.kind === 'altar') { const o = pick(MOBS, pick(POIS, n.id)?.boss)?.offering; if (o) { const have = countItem(state.me, o.item); extra = h('small', { class: have >= o.qty ? 'good' : 'bad' }, `${item(o.item).name} ${have}/${o.qty}`); } } fill(prompt, state.isTouch ? ico('hand') : h('kbd', null, 'E'), h('span', null, n.label), extra); setShown(prompt, true); }
@@ -107,8 +108,8 @@ export function createHud(ctx) {
     const all = m.quests?.active || [];
     if (known) for (const a of all) if (!known.has(a.id) && questHelp().find((q) => q.id === a.id)) setTimeout(() => { toast(T('Поръката е отбелязана на картата (M)'), 'quest'); arrows.get(a.id)?.n.classList.add('new'); }, 900);
     known = new Set(all.map((a) => a.id));
-    const act = all.filter((q) => isTracked(q.id)).slice(0, Math.max(2, Math.min(5, Math.floor((innerHeight - 310) / 78)))), s = JSON.stringify([act, all.length, act.map((a) => esc.get(a.id))]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
-    fill(tr, act.map((a) => {
+    const act = all.filter((q) => isTracked(q.id)).slice(0, Math.max(2, Math.min(5, Math.floor((innerHeight - 310) / 78)))), dg = m.dungeon && DUNGEONS[m.dungeon.id], s = JSON.stringify([m.dungeon, act, all.length, act.map((a) => esc.get(a.id))]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
+    fill(tr, dg ? h('div', { class: 'tq dgl' }, h('b', null, h('span', null, LANG === 'en' ? dg.en : dg.name)), dg.bosses.map((b) => { const ok = m.dungeon.killed.includes(b.mob); return h('small', { class: ok ? 'good' : '' }, `${ok ? '✓' : '•'} ${pick(MOBS, b.mob)?.name || b.mob}`); }), h('small', { class: m.dungeon.done ? 'good' : 'dim' }, m.dungeon.done ? T('Подземието е превзето. Изходът е отворен.') : T('Останали врагове: {n}', { n: m.dungeon.left }))) : null, act.map((a) => {
       const q = pick(QUESTS, a.id); if (!q) return null; const c = npcCity(q.turnIn), num = h('i', { class: 'qn' + (a.ready ? ' rd' : '') }, a.ready ? '?' : all.indexOf(a) + 1), ar = h('i', { class: 'qar', hidden: true }), ds = h('em', null, '');
       const n = h('button', { class: 'tq' + (a.ready ? ' rd' : ''), title: T('Покажи на картата'), onclick: () => ctx.open('map', { quest: a.id }) }, h('b', null, num, h('span', null, q.name), h('span', { class: 'qd' }, ar, ds)), a.ready ? h('small', { class: 'good' }, T('Върни се при {name}{name2}', { name: pick(NPCS, q.turnIn)?.name || '', name2: c ? ` (${c.name})` : '' })) : q.objectives.map((o, i) => { const t = objective(o), k = Math.min(t.n, a.progress?.[i] || 0); const row = h('small', { class: k >= t.n ? 'done' : '' }, `${t.text}${t.n > 1 ? ` ${k}/${t.n}` : ''}`); if (o.kind !== 'escort' || k >= t.n) return row; const [tx, c2] = escText(a.id); return [row, h('small', { class: 'escl ' + c2 }, tx)]; }));
       arrows.set(a.id, { n, ar, ds }); return n;
@@ -156,7 +157,7 @@ export function createHud(ctx) {
     const m = state.me; if (!m) return; airR(m); escortR(m); const all = D.has('all'), has = (...k) => all || k.some((x) => D.has(x));
     hp.set(m.hp, m.maxHp); res.set(m.res || 0, m.maxRes || 1); sta.set(m.stamina ?? 100, m.maxStamina || 100, ''); setClass(low, 'on', !m.dead && m.hp / m.maxHp < 0.3); setClass(pf, 'combat', m.combat);
     if (has('level', 'look', 'classId', 'xp', 'xpNext', 'name')) { const s = m.name + m.classId + m.race; if (s !== look) { look = s; setText(pName, m.name); fill(pMed, portrait(m)); setVar(res.el, '--rc', resOf(m.classId).color); } setText(pLvl, m.level); const nx = m.xpNext || xpForLevel(m.level); setVar(xpF, '--v', Math.min(1, (m.xp || 0) / nx).toFixed(4)); setText(xpT, T('Опит {xp} / {nx}', { xp: Math.floor(m.xp || 0), nx })); }
-    if (has('foods')) foodsR(m); if (has('quests')) trackR(m);
+    if (has('foods')) foodsR(m); if (has('quests', 'dungeon')) trackR(m);
     if (has('combat', 'rested', 'pvp', 'mounted')) fill(flag, m.combat ? ico('swords', '#ff6a55') : m.rested ? ico('campfire', '#ffb35a') : null, m.pvp ? ico('skull', '#ff8a7a') : null, m.mounted ? ico('horse', '#e8c872') : null);
     if (has('inventory')) near(state.near); if (has('talentPoints')) { const b = micro.querySelector('[data-w=talents]'); setClass(b, 'glow', m.talentPoints > 0); }
     const dg = dungeonAt(state.pos.x, state.pos.z)?.d; if (dg && region !== dg.id) { region = dg.id; const en = LANG === 'en'; setText(reg, en ? dg.en : dg.name); announce(en ? dg.en : dg.name, en ? dg.loreEn : dg.lore, 'reg'); }

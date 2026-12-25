@@ -3,7 +3,8 @@ import { POIS } from '../../../shared/geo.js';
 import { ITEMS, MOBS, QUESTS } from '../../../shared/data/index.js';
 import { h, ico, fill, btn } from '../dom.js';
 import { itemSlot, nameEl } from '../gear.js';
-import { T } from '../../i18n/index.js';
+import { T, LANG } from '../../i18n/index.js';
+import { DUNGEON_LIST } from '../../../shared/dungeons.js';
 
 const cities = Object.values(POIS).filter((p) => p.kind === 'city').sort((a, b) => a.level - b.level);
 const altars = Object.values(POIS).filter((p) => p.boss).sort((a, b) => MOBS[a.boss].level[0] - MOBS[b.boss].level[0]);
@@ -15,7 +16,7 @@ export const admin = {
   id: 'admin', title: T('Админ панел'), icon: 'gear', cls: 'w-admin',
   build(ctx) {
     const { state, net } = ctx, send = (op, o) => net.send({ t: 'admin', op, ...o }), el = h('div', { class: 'col scroll' });
-    const go = (op, o) => { send(op, o); ctx.close('admin'); }, tile = (name, sub, fn, extra) => h('div', { class: 'rowb adm' }, h('span', { class: 'nm' }, name, h('small', null, sub)), extra, btn(T('Отиди'), fn, 'small gold', 'map'));
+    const go = (op, o) => { send(op, o); ctx.close('admin'); }, tile = (name, sub, fn, ...extra) => h('div', { class: 'rowb adm' }, h('span', { class: 'nm' }, name, h('small', null, sub)), extra, btn(T('Отиди'), fn, 'small gold', 'map'));
     const found = h('div', { class: 'rows' }), find = h('input', { class: 'inp', placeholder: T('Търси предмет'), 'aria-label': T('Търси предмет'), oninput: items }), hero = h('div', { class: 'col' }), qs = h('div', { class: 'rows' });
     function items() {
       const q = find.value.trim().toLowerCase(), l = q.length < 2 ? [] : Object.values(ITEMS).filter((i) => i.name.toLowerCase().includes(q)).sort((a, b) => (b.quality || 0) - (a.quality || 0) || (b.level || 0) - (a.level || 0)).slice(0, 12);
@@ -30,6 +31,7 @@ export const admin = {
     }
     const lvl = (n) => T('Ниво {level}', { level: n });
     fill(el, hero, h('h5', null, T('Босове')), h('div', { class: 'admt' }, altars.map((p) => tile(MOBS[p.boss].name, `${p.name} · ${lvl(MOBS[p.boss].level[1])}`, () => go('tp', { poi: p.id }), btn(T('Призови'), () => go('summon', { poi: p.id }), 'small red'))), chiefs.map((m) => tile(m.name, lvl(m.level[1]), () => go('tpMob', { mob: m.id })))),
+      h('h5', null, T('Подземия')), h('div', { class: 'admt' }, DUNGEON_LIST.map((d) => tile(LANG === 'en' ? d.en : d.name, T('нива {level}–{level2}', { level: d.level[0], level2: d.level[1] }), () => go('tpDungeon', { id: d.id, in: true }), d.bosses.map((b, i) => btn(T('Бос {n}', { n: i + 1 }), () => go('tpDungeon', { id: d.id, boss: i }), 'small red'))))),
       h('h5', null, T('Градове')), h('div', { class: 'admt' }, cities.map((p) => tile(p.name, `${p.modern || ''} · ${lvl(p.level)}`, () => go('tp', { poi: p.id })))),
       h('h5', null, T('Други места')), h('div', { class: 'admt' }, places.map((p) => tile(p.name, p.modern || '', () => go('tp', { poi: p.id })))),
       h('h5', null, T('Предмети')), find, found, h('h5', null, T('Поръки')), qs);

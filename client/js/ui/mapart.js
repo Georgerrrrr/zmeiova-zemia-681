@@ -46,14 +46,14 @@ export function mapArt() {
       if (performance.now() - t > 9) { await new Promise((r) => setTimeout(r)); t = performance.now(); }
     }
     g.putImageData(img, 0, 0);
-    g.strokeStyle = '#4d86a0'; riverPaths(g, toMap, SCALE, 1.1);
+    g.strokeStyle = '#46565a'; riverPaths(g, toMap, SCALE * 0.8, 1); g.save(); borderPath(g); g.clip(); g.strokeStyle = '#5a8a9a'; riverPaths(g, toMap, SCALE, 1.1); g.restore(); // чуждите реки са приглушени
     return art = c;
   })();
 }
 
 // ---------- мъгла на войната: земите се разкриват на парчета ----------
 // Всяка област е разделена на 3–8 парчета с неправилни граници. Пази се битова карта на клетките (80 м), а не номера на парчета: така промяна в деленето не губи видяното.
-const CELL = 80, CX = Math.ceil(W / CELL), CZ = Math.ceil(D / CELL), N = CX * CZ, NEAR = 70;
+const CELL = 80, CX = Math.ceil(W / CELL), CZ = Math.ceil(D / CELL), N = CX * CZ, NEAR = 110;
 const cellX = (i) => (i % CX + 0.5) * CELL - W / 2, cellZ = (i) => ((i / CX | 0) + 0.5) * CELL - D / 2;
 const inside = (x, z) => { let c = false; for (let i = 0, j = BORDER.length - 1; i < BORDER.length; j = i++) { const [ax, az] = BORDER[i], [bx, bz] = BORDER[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
 let parts = null, seen = null, shown = null, seenKey = '', onChange = null, from = null, to = null, fog = null, fogK = -1;
@@ -109,15 +109,15 @@ function field(a) { const o = new Float32Array(FW * FH), at = (x, z) => a[Math.m
 export function takeFresh() { if (!seen) return false; const ch = seen.some((v, i) => v && !shown[i]), old = shown; shown = seen.slice(); if (seenKey) store.set('shown.' + seenKey, pack(shown)); prep(); from = ch ? field(old) : null; to = field(seen); fogK = -1; return ch; }
 function prep() {
   if (warp) return; warp = new Float32Array(FW * FH * 2); tone = new Float32Array(FW * FH); puff = new Float32Array(FW * FH); const kx = W / CELL / FW, kz = D / CELL / FH;
-  for (let y = 0, i = 0; y < FH; y++) for (let x = 0; x < FW; x++, i++) { warp[i * 2] = x * kx - 0.5 + (fbm(x * 0.055, y * 0.055) - 0.5) * 3; warp[i * 2 + 1] = y * kz - 0.5 + (fbm(x * 0.055 + 40, y * 0.055 + 17) - 0.5) * 3; tone[i] = fbm(x * 0.022 + 5, y * 0.034 + 60); puff[i] = noise(x * 0.09 + 3, y * 0.09 + 80); }
+  for (let y = 0, i = 0; y < FH; y++) for (let x = 0; x < FW; x++, i++) { warp[i * 2] = x * kx - 0.5 + (fbm(x * 0.05, y * 0.05) - 0.5) * 6; warp[i * 2 + 1] = y * kz - 0.5 + (fbm(x * 0.05 + 40, y * 0.05 + 17) - 0.5) * 6; const q = fbm(x * 0.018 + 5, y * 0.03 + 60), b = (s, o) => 1 - Math.abs(noise(x * s + q * 3 + o, y * s * 1.5 + q * 3) * 2 - 1); tone[i] = b(0.035, 2) * 0.5 + b(0.08, 30) * 0.3 + b(0.17, 70) * 0.2; puff[i] = noise(x * 0.09 + 3, y * 0.09 + 80); }
 }
 /** Облаците над неоткритото. k: 0..1 = колко се е разсеяла мъглата над новото. */
 export function fogArt(k = 1) {
   if (!to) takeFresh(); if (!fog) { fog = document.createElement('canvas'); fog.width = FW; fog.height = FH; img = fog.getContext('2d').createImageData(FW, FH); } if (!to || k === fogK) return fog; fogK = k; const px = img.data;
   for (let i = 0; i < to.length; i++) {
     let v = to[i]; if (from && k < 1) { const q = Math.max(0, Math.min(1, k * 1.9 - puff[i] * 0.9)); v = from[i] + (v - from[i]) * q * q * (3 - 2 * q); }
-    const a = Math.max(0, Math.min(1, (v - 0.3) / 0.4)), al = 1 - a * a * (3 - 2 * a), rim = al * (1 - al) * 4, l = 0.84 + tone[i] * 0.34 + rim * 0.14, j = i * 4;
-    px[j] = 150 * l; px[j + 1] = 134 * l; px[j + 2] = 105 * l; px[j + 3] = al * 240;
+    const a = Math.max(0, Math.min(1, (v - 0.3) / 0.4)), al = 1 - a * a * (3 - 2 * a), rim = al * (1 - al) * 4, l = 0.68 + tone[i] * 0.52 + rim * 0.2, j = i * 4;
+    px[j] = 132 * l; px[j + 1] = 119 * l; px[j + 2] = 95 * l; px[j + 3] = al * 236;
   }
   fog.getContext('2d').putImageData(img, 0, 0); return fog;
 }

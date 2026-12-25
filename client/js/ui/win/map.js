@@ -5,7 +5,7 @@ import { DUNGEONS } from '../../../shared/dungeons.js';
 import { REGIONS } from '../../../shared/constants.js';
 import { MOBS, NPCS, QUESTS, ITEMS } from '../../../shared/data/index.js';
 import { h, ico, fill, btn, store } from '../dom.js';
-import { drawSign, signEl, getMark, setMark } from '../mapsigns.js';
+import { drawSign, signEl, eyeEl, listEl, getMark, setMark } from '../mapsigns.js';
 import { mapArt, fogArt, takeFresh, borderPath, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO } from '../mapart.js';
 import { T, LANG } from '../../i18n/index.js';
 import { questHelp } from '../../core/questhelp.js';
@@ -40,8 +40,8 @@ export default {
     function text(t, x, y, px, col, o = {}) { g.font = `${o.w || ''} ${px}px ${o.f || HEAD}`; g.textAlign = 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = (o.ls || 0) + 'px'; g.lineJoin = 'round'; g.lineWidth = 3; g.strokeStyle = o.halo || 'rgba(24,15,7,.72)'; g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); if ('letterSpacing' in g) g.letterSpacing = '0px'; }
     /** Името до знака: отдолу, отгоре, вдясно или вляво, където е свободно; иначе се пропуска. */
     function label(s, x, y, r, px, col, sub, must) {
-      g.font = `${px}px ${HEAD}`; const w0 = g.measureText(s.name).width; g.font = `${Math.round(px * 0.78)}px ${BODY}`; const w = Math.max(w0, sub ? g.measureText(sub).width : 0) + 8, hh = px + (sub ? px * 0.9 : 0), d = r / 2 + hh / 2 + 1;
-      const at = [[x, y + d], [x, y - d], [x + r / 2 + w / 2 + 1, y], [x - r / 2 - w / 2 - 1, y]], q = at.find(([a, b]) => !hit(a, b, w, hh)) || (must ? at[0] : null); if (!q) return; block(q[0], q[1], w, hh);
+      g.font = `${px}px ${HEAD}`; const w0 = g.measureText(s.name).width; g.font = `${Math.round(px * 0.78)}px ${BODY}`; const w = Math.max(w0, sub ? g.measureText(sub).width : 0) + 8, hh = px + (sub ? px * 0.9 : 0), d = r / 2 + hh / 2 + 3;
+      const at = [[x, y + d], [x, y - d], [x + r / 2 + w / 2 + 3, y], [x - r / 2 - w / 2 - 3, y]], q = at.find(([a, b]) => !hit(a, b, w, hh)) || (must ? at[0] : null); if (!q) return; block(q[0], q[1], w, hh);
       text(s.name, q[0], q[1] - (sub ? px * 0.42 : 0), px, col); if (sub) text(sub, q[0], q[1] + px * 0.55, Math.round(px * 0.78), '#d8c9a4', { f: BODY });
     }
     /** Изкачаща бележка над посоченото място. */
@@ -77,7 +77,7 @@ export default {
       if (state.me) block(mx, my, 24);
       if (show('quest') || fq) for (const q of H) { if (!show('quest') && q.id !== fq) continue; const done = []; for (const s of q.spots.filter((o) => o.main || q.ready)) { let [x, y] = P(s.x, s.z); if (!on(x, y) || (!near && done.some((d) => Math.hypot(d[0] - x, d[1] - y) < 26))) continue; done.push([x, y]); [x, y] = badge(x, y); put(questOf(q), x, y, 20); late.push(() => number(q, x, y, fq && q.id !== fq)); } }
       const mk = getMark(); if (mk) { const [x, y] = P(mk.x, mk.z); if (on(x, y)) { const by = signs.some((o) => Math.hypot(o.x - x, o.y - y) < 16) ? y - 17 : y - 7; block(x + 3, by, 18, 20); late.push(() => drawSign(g, 'mark', x + 3, by, 18)); } }
-      for (const [gx, gz] of state.me?.graves || []) { const [x, y] = P(gx, gz); if (!on(x, y)) continue; block(x, y, 18, 24); late.push(() => cross(x, y)); }
+      for (const [gx, gz] of state.me?.graves || []) { const gs = surfaceAt(gx, gz), [x, y] = P(gs.x, gs.z); if (!on(x, y)) continue; block(x, y, 18, 24); late.push(() => cross(x, y)); }
       const pals = []; for (const m of state.party || []) { if (m.id === state.me?.id || m.x == null) continue; const mp = surfaceAt(m.x, m.z), [x, y] = P(mp.x, mp.z); if (!on(x, y)) continue; block(x, y, 14); pals.push({ name: String(m.name), x, y }); }
       // надписи по важност: избраното, градовете, дружината, после останалото
       const names = signs.filter((o) => o.must || o.s.type === 'city' || (mid && o.s.type !== 'place') || near).sort((a, b) => b.must - a.must || (b.s.type === 'city') - (a.s.type === 'city') || b.kn - a.kn || (a.s.type === 'place') - (b.s.type === 'place') || a.s.level - b.s.level), size = small ? 13 : 15.5;
@@ -86,8 +86,8 @@ export default {
       if (mid) for (const a of AREA) { if (!isSeen(a.x, a.z)) continue; const [x, y] = P(a.x, a.z), r = REGIONS[a.id], px = Math.min(24, 13 + k * 2.4), s = T('нива {level}–{level2}', { level: r.level[0], level2: r.level[1] }); g.font = `${px}px ${HEAD}`; const w = g.measureText(r.name).width + r.name.length * px * 0.16; for (const [dx, dy] of [[0, 0], [0, 45], [0, -45], [90, 0], [-90, 0], [60, 80], [-60, -80]]) if (!hit(x + dx, y + dy + 7, w, px + 20)) { block(x + dx, y + dy + 7, w, px + 20); g.globalAlpha = 0.8; text(r.name, x + dx, y + dy, px, '#f4ead0', { ls: px * 0.16, halo: 'rgba(40,30,14,.45)' }); text(s, x + dx, y + dy + px * 0.5 + 9, 12, '#e6d8b4', { f: BODY, halo: 'rgba(40,30,14,.5)' }); g.globalAlpha = 1; break; } }
       for (const o of names.filter((q) => !q.must && q.s.type !== 'city')) label(o.s, o.x, o.y, o.r, 13.5, o.s.type === 'dungeon' ? '#e6d2fb' : o.s.type === 'boss' ? '#ffd0c4' : '#eadfc0', near && k > 3 && o.s.modern !== o.s.name ? o.s.modern : '');
       { const [x, y] = P(2130, 330); if (!hit(x, y, 130, 16)) text(T('Понт Евксински'), x, y, Math.min(20, 12 + k * 2), '#a9c6cd', { ls: 2, halo: 'rgba(20,44,54,.5)' }); }
-      if (near) for (const r of RIVERS) { const q = r.points.filter((p) => isSeen(p[0], p[1])), p = q[q.length >> 1]; if (!p) continue; const [x, y] = P(p[0], p[1]), n = T(r.name); g.font = `12px ${BODY}`; const w = g.measureText(n).width + 8; if (hit(x, y - 10, w, 14)) continue; block(x, y - 10, w, 14); text(n, x, y - 10, 12, '#b4d6e0', { f: BODY, halo: 'rgba(18,44,56,.75)' }); }
-      for (const o of [...signs].reverse()) drawSign(g, o.sign, o.x, o.y, o.r, o.kn, o.must || o.s.key === hot);
+      const streams = new Set(); if (near) for (const r of RIVERS) { if (streams.has(r.name)) continue; const q = r.points.filter((p) => isSeen(p[0], p[1])), p = q[q.length >> 1]; if (!p) continue; const [x, y] = P(p[0], p[1]), n = T(r.name); g.font = `12px ${BODY}`; const w = g.measureText(n).width + 8; if (hit(x, y - 10, w, 14)) continue; streams.add(r.name); block(x, y - 10, w, 14); text(n, x, y - 10, 12, '#b4d6e0', { f: BODY, halo: 'rgba(18,44,56,.75)' }); }
+      for (const o of [...signs].reverse()) if (o.must || !state.me || Math.hypot(o.x - mx, o.y - my) > 11) drawSign(g, o.sign, o.x, o.y, o.r, o.kn, o.must || o.s.key === hot);
       for (const f of late) f();
       for (const m of pals) { g.beginPath(); g.arc(m.x, m.y, 5.5, 0, 7); g.fillStyle = '#5ab0ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0c1c2b'; g.stroke(); }
       if (state.me) { g.save(); g.translate(mx, my); g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fillStyle = 'rgba(255,226,130,.25)'; g.fill(); g.rotate(Math.PI - state.pos.yaw); g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#2a1203'; g.stroke(); g.fillStyle = '#ffe26b'; g.fill(); g.restore(); }
@@ -102,7 +102,7 @@ export default {
     const ROLE = [['quest', T('поръки')], ['vendor', T('търговци')], ['trainer', T('учители')], ['inn', T('странноприемница')], ['travel', T('превоз')], ['stable', T('коне')]];
     const questNote = (q) => { const d = QUESTS[q.id], s = q.spots[0]; return q.ready ? T('Върни се при {name}{name2}', { name: NPCS[d.turnIn]?.name || '', name2: '' }) : s ? (s.raw ? T('Изработва се от: {item} (K)', { item: ITEMS[s.raw].name }) : s.night ? T('Само нощем') : T('Осветено на картата')) : T('Попитай хората в селищата'); };
     function what(s) {
-      if (s.type === 'city') { const r = new Set(Object.values(NPCS).filter((n) => n.city === s.id).map((n) => n.role)); return [ROLE.filter(([k]) => r.has(k)).map(([, t]) => t).join(', '), state.me?.bind?.city === s.id ? T('Тук ти е домът.') : null, visited(s) ? null : T('Стигни пеш, за да можеш после да пътуваш дотук.')]; }
+      if (s.type === 'city') { const r = new Set(Object.values(NPCS).filter((n) => n.city === s.id).map((n) => n.role)); return [T('Тук има: {names}', { names: ROLE.filter(([k]) => r.has(k)).map(([, t]) => t).join(', ') }), state.me?.bind?.city === s.id ? T('Тук ти е домът.') : null, visited(s) ? null : T('Стигни пеш, за да можеш после да пътуваш дотук.')]; }
       if (!known(s)) return [T('Тези земи още са под мъгла.')];
       if (s.type === 'dungeon') return [T('Босове: {names}', { names: s.d.bosses.map((b) => MOBS[b.mob]?.name).filter(Boolean).join(', ') })];
       const b = s.p.boss && MOBS[s.p.boss]; if (b) return [T('Тук се призовава {name}.', { name: b.name }), b.offering ? T('Дар: {qty} × {name}', { qty: b.offering.qty, name: ITEMS[b.offering.item]?.name || b.offering.item }) : null];
@@ -136,7 +136,7 @@ export default {
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up); cv.addEventListener('pointerleave', () => point(null));
     cv.addEventListener('wheel', (e) => { e.preventDefault(); const mx = (e.offsetX - vw / 2) / z + cx, my = (e.offsetY - vh / 2) / z + cy, o = z; z *= Math.exp(-e.deltaY * 0.0012); clamp(); cx = mx - (mx - cx) * o / z; cy = my - (my - cy) * o / z; clamp(); dirty = true; }, { passive: false });
     const zb = (k) => () => { z *= k; clamp(); dirty = true; };
-    const flip = h('button', { class: 'ib', onclick: () => fold(!body.classList.contains('bare'), true) }, ico('scroll'));
+    const flip = h('button', { class: 'ib', onclick: () => fold(!body.classList.contains('bare'), true) }, listEl());
     function fold(bare, save) { body.classList.toggle('bare', bare); flip.classList.toggle('on', !bare); flip.setAttribute('aria-pressed', String(!bare)); flip.title = bare ? T('Покажи списъка') : T('Скрий списъка'); flip.setAttribute('aria-label', flip.title); if (save && innerWidth >= 760) store.set('map.bare', bare); }
     wrap.append(h('div', { class: 'mapbtns' }, h('button', { class: 'ib', onclick: zb(1.4), 'aria-label': T('Приближи') }, ico('plus')), h('button', { class: 'ib', onclick: zb(1 / 1.4), 'aria-label': T('Отдалечи') }, h('b', null, '–')), h('button', { class: 'ib', onclick: () => center(here().x, here().z, Math.max(z, minZ() * 1.6)), title: T('Покажи ме'), 'aria-label': T('Покажи ме') }, ico('target'))), h('div', { class: 'mapbtns r' }, flip));
 
@@ -152,7 +152,7 @@ export default {
     const listSig = () => questHelp().map((q) => [q.id, q.ready, q.spots[0]?.raw, Math.round((q.spots[0]?.d || 0) / 10)]).join('|');
     function list() {
       shownSig = listSig(); const old = side.querySelector('.mapl')?.scrollTop || 0;
-      fill(side, GROUPS.map(([t, name]) => { const open = tab === t, off = hide.has(t), n = t === 'quest' ? questHelp().length : null; return [h('div', { class: 'mapg' + (open ? ' open' : '') + (off ? ' off' : '') }, h('button', { class: 'mapt', 'aria-expanded': String(open), onclick: () => { tab = open ? '' : t; store.set('map.tab', tab); list(); } }, signEl(t), h('span', null, name), n ? h('em', null, n) : null), h('button', { class: 'mape', 'aria-pressed': String(!off), title: off ? T('Покажи на картата') : T('Скрий от картата'), 'aria-label': (off ? T('Покажи на картата') : T('Скрий от картата')) + ': ' + name, onclick: () => { if (off) hide.delete(t); else hide.add(t); store.set('map.hide', [...hide]); dirty = true; list(); } }, ico('eye'))), open ? h('div', { class: 'mapl scroll' }, rows(t)) : null]; }));
+      fill(side, GROUPS.map(([t, name]) => { const open = tab === t, off = hide.has(t), n = t === 'quest' ? questHelp().length : null; return [h('div', { class: 'mapg' + (open ? ' open' : '') + (off ? ' off' : '') }, h('button', { class: 'mapt', 'aria-expanded': String(open), onclick: () => { tab = open ? '' : t; store.set('map.tab', tab); list(); } }, signEl(t), h('span', null, name), n ? h('em', null, n) : null), h('button', { class: 'mape', 'aria-pressed': String(!off), title: off ? T('Покажи на картата') : T('Скрий от картата'), 'aria-label': (off ? T('Покажи на картата') : T('Скрий от картата')) + ': ' + name, onclick: () => { if (off) hide.delete(t); else hide.add(t); store.set('map.hide', [...hide]); dirty = true; list(); } }, eyeEl(!off))), open ? h('div', { class: 'mapl scroll' }, rows(t)) : null]; }));
       const l = side.querySelector('.mapl'); if (l && old) l.scrollTop = old;
     }
     new ResizeObserver(size).observe(wrap); let last = 0, px = 0, pz = 0, pw = 0, pals = '';

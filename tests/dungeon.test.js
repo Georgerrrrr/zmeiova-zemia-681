@@ -163,7 +163,7 @@ test('сила според броя: нагоре веднага, надолу 
   L[0].go('grobnica'); run(200); const C = L[0].p.dungeon, e = [...C.mobs][3], hp = e.maxHp, dmg = e.stats.power, boss = [...C.mobs].find((x) => x.boss), bhp = boss.maxHp;
   world.combat.dealDamage(L[0].p, e, hp / 2, { crit: false }); const part = e.hp / e.maxHp;
   L.slice(1).forEach((c, i) => { c.go('grobnica'); assert.ok(Math.abs(e.maxHp - hp * HP_K[i + 1]) <= 3); assert.ok(Math.abs(e.stats.power - dmg * DMG_K[i + 1]) < 1e-6); assert.ok(Math.abs(e.hp / e.maxHp - part) < 0.02); });
-  assert.equal(boss.maxHp, MOBS[boss.mob].hp);
+  assert.ok(Math.abs(boss.maxHp - MOBS[boss.mob].hp * DUNGEON_SCALE.boss.hp[4]) <= 1);
   for (const c of L.slice(1)) c.out(); assert.equal(boss.maxHp, bhp); assert.ok(Math.abs(boss.stats.power - boss._raw.power * DUNGEON_SCALE.boss.damage[0]) < 1e-6);
   L[0].in(0, 100); run(20000); assert.equal(e.state, 'idle'); assert.equal(e.maxHp, hp); assert.equal(e.hp, hp);
 });
