@@ -186,9 +186,10 @@ test('строеж, сандък, врата, легло, събаряне', () 
 test('смърт, гроб и прераждане', () => {
   const { client, run, world } = setup(), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел'); a.at(wild.x, wild.z).empty().give(hammer, 1); b.at(wild.x, wild.z);
   const mat = Object.values(ITEMS).find((i) => i.type === 'material').id; a.give(mat, 9); run(300);
+  world.combat.addAura(a.p, a.p, 'gift_lamya'); assert.ok(a.p.stats.armor >= 60);
   world.combat.kill(a.p, a.p); run(100); assert.equal(a.count(mat), 0); assert.equal(a.count(hammer), 1, 'сечивата остават');
   const g = [...world.entities.values()].find((e) => e.kind === 'grave'); assert.equal(g.owner, a.p.charId);
-  a.send({ t: 'interact', id: g.id }); a.send({ t: 'respawn' }); assert.ok(a.p.dead, 'не веднага'); run(2500); a.send({ t: 'respawn' }); assert.ok(!a.p.dead); assert.ok(inSafeZone(a.p.x, a.p.z)); assert.equal(a.count(mat), 0);
+  a.send({ t: 'interact', id: g.id }); a.send({ t: 'respawn' }); assert.ok(a.p.dead, 'не веднага'); run(2500); a.send({ t: 'respawn' }); assert.ok(!a.p.dead); assert.ok(a.p.auras.some((x) => x.aura === 'gift_lamya'), 'дарът от бос остава'); a.send({ t: 'leave' }); a.send({ t: 'enter', charId: a.p.charId }); a.p = [...world.players.values()].find((p) => p.name === 'Кубрат'); assert.ok(a.p.auras.some((x) => x.aura === 'gift_lamya')); assert.ok(a.last('welcome').you.stats.armor >= 60); assert.ok(inSafeZone(a.p.x, a.p.z)); assert.equal(a.count(mat), 0);
   b.send({ t: 'interact', id: g.id }); assert.equal(b.count(mat), 0); a.at(g.x, g.z).send({ t: 'interact', id: g.id }).send({ t: 'interact', id: g.id }); assert.equal(a.count(mat), 9); assert.ok(!world.entities.has(g.id));
 });
 

@@ -13,7 +13,7 @@ import { own, isInt, within, dist2, randInt } from './util.js';
 import { addItem, countItem, exchange, moveSlot } from './inventory.js';
 import { knowsAbility } from './accounts.js';
 
-export const SELL_RATE = 0.25;           // част от value, която търговецът плаща
+export const SELL_RATE = 1;              // част от value, която търговецът плаща (той продава на 2 × value)
 export const SADDLE = 'saddle_horse';
 export const MOUNT_LEVEL = 5;
 export const travelCost = (a, b) => Math.ceil(5 + Math.sqrt(dist2(a, b)) / 60);

@@ -67,7 +67,7 @@ const LEGENDS = [
   R('l_banner_staff', 1, 'trophy_zmey:1 trophy_lamya:1 finewood:10 samodiva_veil:5', 'workbench', null, 0, 0, 20),
   R('l_night_dagger', 1, 'trophy_zmey:1 trophy_vampir:1 dragonglass:8 venom:8', 'forge', null, 0, 0, 20),
 ];
-const cook = (id, qty, mats, profLevel, xp, level) => R(id, qty, mats, 'cooking', 'cooking', profLevel, xp, level);
+const cook = (id, qty, mats, profLevel, xp, level) => R(id, qty, mats, 'cooking', 'cooking', profLevel, Math.round(xp * 1.25), level);
 const COOKING = [
   cook('cooked_meat', 1, 'meat:1', 0, 20, 1), cook('cooked_fish', 1, 'fish:1', 0, 22, 1), cook('bread', 2, 'grain:3', 0, 25, 1),
   cook('mushroom_stew', 2, 'mushroom:4 sage:1', 5, 50, 4), cook('pastarma', 2, 'meat:4 salt:1 sage:1', 10, 70, 5), cook('fish_soup', 2, 'fish:3 sage:1 salt:1', 12, 75, 6),

@@ -165,7 +165,7 @@ export function createGame({ storage, now }) {
     const { savedHp, savedRes, wasDead, ...rest } = d;
     const p = {
       id: world.newId(), kind: 'player', ...rest, session: s, dirtyKeys: new Set(), known: new Map(), questVer: 1, evFrom: 0,
-      anim: 'idle', auras: [], cast: null, target: null, dead: false, combatUntil: 0, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0,
+      anim: 'idle', auras: (rest.auras || []).map((a) => ({ ...a })), cast: null, target: null, dead: false, combatUntil: 0, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0,
       mounted: false, mountAt: 0, rested: false, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, airAt: 0, airY: 0, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
     };
     p.knew = new Set(abilitiesOf(p).filter((a) => knowsAbility(p, a)));
@@ -245,7 +245,7 @@ export function createGame({ storage, now }) {
   G.on('respawn', { state: 'game', dead: true }, (s) => {
     const p = s.player;
     if (!p.dead || world.now - (p.diedAt || 0) < 2000) return;
-    p.dead = false; p.auras = []; p.cast = null; p.target = null; p.attacking = false; p.combatUntil = 0; p.anim = 'idle';
+    p.dead = false; p.cast = null; /* аурите ги чисти combat при смърт: дългите дарове остават */ p.target = null; p.attacking = false; p.combatUntil = 0; p.anim = 'idle';
     recalc(p); p.hp = Math.ceil(p.maxHp / 2); p.res = isRage(p) ? 0 : Math.ceil(p.maxRes / 2); p.stamina = p.maxStamina;
     const at = respawnPoint(p); world.place(p, at.x, at.y, at.z);
     world.emit({ k: 'respawn', id: p.id }, p.x, p.z); world.dirty(p, 'dead', 'auras', 'cast', 'target', 'combat');

@@ -2,9 +2,9 @@
 // Умения на мобове: щети = power * damage (виж abilities.js).
 import { byId } from './util.js';
 /** Живот и щети в секунда на обикновен моб на ниво L. */
-const HP = (L) => 38 + 21 * L + 2.1 * L * L;
-const DPS = (L) => 3.4 + 1.45 * L + 0.05 * L * L;
-const XP = (L) => 20 + 12 * L;
+const HP = (L) => 80 + 36 * L + 2 * L * L;
+const DPS = (L) => 5.5 + 2.1 * L + 0.05 * L * L;
+const XP = (L) => 18 + 10 * L;
 const drop = (text) => text.split(' ').map((p) => { const [item, chance, q = '1'] = p.split(':'), [min, max = min] = q.split('-').map(Number); return { item, chance: +chance, min, max }; });
 
 function mob(id, name, level, regions, count, shape, colors, loot, o = {}) {

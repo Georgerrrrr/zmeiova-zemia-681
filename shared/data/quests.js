@@ -7,7 +7,7 @@ const gifts = (text) => (text ? text.split(' ').map((p) => { const [item, q = 1]
 /** weight: дял от XP за нивото; giver или 'giver>turnIn' */
 const Q = (id, level, name, who, requires, objectives, weight, items, text, done, main = false) => {
   const [giver, turnIn = giver] = who.split('>');
-  return { id, name, text, done, giver, turnIn, level, requires, objectives, main, rewards: { xp: Math.round(xpForLevel(level) * weight / 5) * 5, gold: Math.round((4 + level * 4) * (0.5 + weight)), items: gifts(items) } };
+  return { id, name, text, done, giver, turnIn, level, requires, objectives, main, rewards: { xp: Math.round(xpForLevel(level) * weight * 0.65 / 5) * 5, gold: Math.round((4 + level * 4) * (0.5 + weight)), items: gifts(items) } };
 };
 export const QUESTS = byId([
   // ===== Лудогорие =====
@@ -126,7 +126,7 @@ export const QUESTS = byId([
     'Халата идва с градоносен облак и изяжда плодородието на цяла земя. Пет буреносни пера на олтара и тя ще слезе. Щом видиш кръг от сянка, излез от него. Градът не прощава.',
     'Слънце над Хемус! Старците казват, че не са го виждали толкова чисто от младини.', true),
   // ===== Тракия =====
-  Q('q_treaty', 12, 'Договорът', 'asparuh>bagatur_onglal', ['q_hala', 'q_lamya'], [talk('letopisets_teofan'), talk('bagatur_onglal')], 0.4, 'honey_porridge:4',
+  Q('q_treaty', 12, 'Договорът', 'asparuh>bagatur_onglal', ['q_hala', 'q_lamya', 'q_kk_boss'], [talk('letopisets_teofan'), talk('bagatur_onglal')], 0.4, 'honey_porridge:4',
     'Константин подписа. Империята ще ни плаща данък и ни признава. Мини през Месемврия, да чуеш от Теофан точните думи, и ги занеси на Онгъл в Берое. На юг мирът още не го знае.',
     'Данък? На нас? Ха! Хубаво, но ромеите край Ямбол явно не са го чели.', true),
   Q('q_jackals', 11, 'Градина без ограда', 'tsarkinya_zia', [], [kill('chakal', 10), collect('rose', 4)], 0.5, 'rose_honey:3',

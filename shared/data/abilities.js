@@ -59,7 +59,7 @@ const CLASS_ABILITIES = [
   A('priest', 14, 'p_cleanse', 'Прокуждане', 'star', { school: 'holy', cost: 28, cooldown: 14, target: 'self', range: 0, area: around(8), anim: 'shout', vfx: 'nova', desc: 'Светлина изгаря враговете наоколо, прекъсва ги и ги прави по-слаби за 6 сек.', effects: [dmg(20, 1), { kind: 'interrupt' }, aura('shaken')] }),
   A('priest', 18, 'p_banner', 'Конска опашка', 'banner', { school: 'holy', cost: 55, cooldown: 90, range: 30, target: 'ally', area: around(30), anim: 'shout', vfx: 'buff', color: '#fff0b0', desc: 'Издига знамето на хана: дружината е изцелена, а за 15 сек. удря по-силно и поема по-малко щети.', effects: [heal(50, 1.8), aura('banner')] }),
   // ---------- Съгледвач: енергия, отрова, контрол ----------
-  A('rogue', 1, 'g_stab', 'Пробождане', 'stab', { cost: 28, cooldown: 1, anim: 'stab', desc: 'Бързо пробождане между плочките на бронята.', effects: [dmg(4, 0.36, 1)] }),
+  A('rogue', 1, 'g_stab', 'Пробождане', 'dagger', { cost: 28, cooldown: 1, anim: 'stab', desc: 'Бързо пробождане между плочките на бронята.', effects: [dmg(4, 0.36, 1)] }),
   A('rogue', 1, 'g_gash', 'Разрез', 'bleed', { cost: 25, cooldown: 9, color: '#d13a2e', desc: 'Дълъг разрез, който кърви 9 сек.', effects: [dmg(2, 0.15, 0.5), aura('bleed')] }),
   A('rogue', 3, 'g_shadow', 'Сянка', 'stealth', { cost: 10, cooldown: 30, gcd: false, target: 'self', range: 0, school: 'shadow', anim: 'cast', vfx: 'buff', desc: 'Изчезва от поглед до 15 сек. Нападението разкрива.', effects: [aura('stealth', 'self')] }),
   A('rogue', 5, 'g_poison', 'Отровно острие', 'poison', { cost: 25, cooldown: 11, school: 'nature', anim: 'stab', desc: 'Острие, намазано с бучиниш: трови 12 сек.', effects: [dmg(4, 0.3, 0.6), aura('venom')] }),

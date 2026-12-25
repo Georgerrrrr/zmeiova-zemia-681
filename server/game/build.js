@@ -99,7 +99,7 @@ export function installBuild(G) {
     if (!within(p, { x, z }, BUILD_RANGE) || Math.abs(y - p.y) > BUILD_RANGE) return s.error('Твърде далеч е.');
     if (!inBounds(x, z) || inSafeZone(x, z) || Object.values(POIS_).some((o) => within(o, { x, z }, o.radius))) return s.error('Тук не може да се строи.');
     const ground = heightAt(x, z);
-    if (y < ground - 1.5) return s.error('Не може под земята.');
+    if (y < ground - 1.7) return s.error('Не може под земята.');
     if (Math.max(y, ground) < waterAt(x, z) - 1) return s.error('Не може под водата.');
     if (wardedBy(p, x, z)) return s.error('Тази земя е под чужда закрила.');
     const near = grids.structs.query(x, z, 4);

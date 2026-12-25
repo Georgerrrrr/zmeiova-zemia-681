@@ -4,6 +4,7 @@ import { RACES } from '../../shared/data/races.js';
 import { CLASSES } from '../../shared/data/classes.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { ABILITIES } from '../../shared/data/abilities.js';
+import { AURAS } from '../../shared/data/auras.js';
 import { PROFESSIONS } from '../../shared/data/professions.js';
 import { QUESTS } from '../../shared/data/quests.js';
 import { TALENTS } from '../../shared/data/talents.js';
@@ -26,6 +27,9 @@ export const abilitiesOf = (c) => {
   return out;
 };
 export const knowsAbility = (c, id) => { const a = own(ABILITIES, id); return !!a && (a.level || 1) <= c.level && abilitiesOf(c).includes(id); };
+
+/** Дълготрайните дарове преживяват и излизане от играта (броят само игрово време). */
+const keepsAura = (a) => { const d = own(AURAS, a?.aura); return !!d && d.duration >= 60 && !d.debuff && !d.tick && !d.absorb; };
 
 export function sanitizeLook(raw, race) {
   const l = raw && typeof raw === 'object' ? raw : {}, opt = RACES[race]?.look || {};
@@ -80,6 +84,7 @@ export function installAccounts(G) {
       quests: { active, done: (c.quests?.done || []).filter((id) => own(QUESTS, id)) },
       bar: Array.from({ length: 10 }, (_, i) => c.bar?.[i] ?? null), bind: c.bind && isNum(c.bind.x) && isNum(c.bind.z) ? c.bind : null,
       visited: (c.visited || []).filter((id) => own(POIS_, id)), discovered: new Set((c.discovered || []).filter((id) => own(POIS_, id))), pvp: !!c.pvp,
+      auras: (Array.isArray(c.auras) ? c.auras : []).filter((a) => keepsAura(a) && a.left > 0).map((a) => ({ aura: a.aura, until: now + Math.min(a.left, AURAS[a.aura].duration * 1000), stacks: isInt(a.stacks, 1, AURAS[a.aura].maxStacks || 1) ? a.stacks : 1, src: null, nextTick: 0 })),
       savedHp: c.hp, savedRes: c.res, wasDead: !!c.dead, created: c.created,
     };
   }
@@ -89,7 +94,8 @@ export function installAccounts(G) {
     return {
       id: p.charId, user: p.session.account.key, name: p.name, race: p.race, classId: p.classId, look: p.look, level: p.level, xp: p.xp, gold: p.gold,
       hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(p.x), y: r2(p.y), z: r2(p.z), yaw: r2(p.yaw), inventory: p.inventory, equipment: p.equipment,
-      foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: p.quests, talents: p.talents, bar: p.bar, bind: p.bind,
+      foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: p.quests,
+      auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar, bind: p.bind,
       visited: p.visited, discovered: [...p.discovered], profs: p.profs, pvp: p.pvp, created: p.created,
     };
   };
