@@ -13,6 +13,8 @@ import { createGame } from './game/game.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SAVE_MS = 30e3, MAX_MSG = 16 * 1024, MAX_CONN = 300, MAX_BUFFER = 8 * 1024 * 1024;
+/** През тунела всички идват от този компютър; истинският адрес е в заглавката и се вярва само на местна връзка. */
+export const clientIp = (req) => { const a = req.socket.remoteAddress || ''; return /^(::ffff:)?127\.|^::1$/.test(a) && typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'].slice(0, 45) : a; };
 const gzip = promisify(zlib.gzip);
 
 const threeRoot = () => { // в пакетирано приложение node_modules може да е на друго място
@@ -106,7 +108,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
       if (ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > MAX_BUFFER) return ws.terminate(); // не смогва да приема
       ws.send(JSON.stringify(o));
-    }, { ip: req.socket.remoteAddress, close: () => ws.close(4000, 'bye') });
+    }, { ip: clientIp(req), close: () => ws.close(4000, 'bye') });
     ws.on('message', (raw, binary) => {
       if (binary) return;
       let m; try { m = JSON.parse(raw); } catch { return; }

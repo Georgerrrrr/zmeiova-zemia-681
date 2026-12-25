@@ -4,3 +4,5 @@ __pycache__/
 dist/
 node_modules/
 save/
+desktop/bin/
+tools/ci/.local.mjs

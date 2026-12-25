@@ -21,7 +21,7 @@
   <h2>Влез в сървър</h2>
   <form id="joinForm">
     <label for="address">Адрес от приятеля ти</label>
-    <div class="row"><input id="address" placeholder="192.168.1.20:8080" autocomplete="off" spellcheck="false" list="recent"><button class="gold">Влез</button></div>
+    <div class="row"><input id="address" placeholder="https://….trycloudflare.com или 192.168.1.20:8080" autocomplete="off" spellcheck="false" list="recent"><button class="gold">Влез</button></div>
     <datalist id="recent"></datalist>
   </form>
   <div id="recentList" class="row"></div>
@@ -39,15 +39,18 @@
 </section>
 <section id="hosting" hidden>
   <h2>Сървърът работи</h2>
-  <p>Дай на приятелите си един от тези адреси. Те избират „Влез в сървър“ или го отварят в браузър.</p>
-  <ul id="addresses"></ul>
+  <h3>Линк за приятелите</h3>
+  <p id="linkText" role="status">Правя линк…</p>
+  <div class="row" id="linkRow" hidden><code id="link"></code><button class="gold" id="copyLink">Копирай линка</button></div>
+  <button id="retryLink" hidden>Опитай пак</button>
+  <p class="note">Прати го в чата си. Приятелите го отварят в Chrome или Edge и играят, от която и да е мрежа, без да инсталират нищо. Важи, докато сървърът работи; следващия път линкът е нов, но героите остават. Давай го само на хора, които каниш: всеки с линка може да влезе.</p>
   <div class="row"><button class="gold" id="enter">Влез в играта</button><button id="stop">Спри сървъра</button></div>
-  <h3>Как да влязат</h3>
-  <dl>
-    <dt>В една къща, на една и съща мрежа</dt><dd>Адресът „домашна мрежа“ стига.</dd>
-    <dt>През интернет, най-лесно: Tailscale</dt><dd>Безплатна програма, която прави частна мрежа между вас. Инсталирайте я всички, сподели компютъра си с тях и им дай адреса, който започва със 100.</dd>
-    <dt>През интернет, без програма: пренасочване на порт</dt><dd>В настройките на рутера (port forwarding) прати TCP порт <b id="fwPort"></b> към този компютър. Приятелите пишат външния ти IP адрес и порта. Така сървърът е видим за всички и връзката не е шифрована, затова предпочети Tailscale.</dd>
-  </dl>
+  <details>
+    <summary>Сте в една и съща къща или искате друг начин</summary>
+    <p>В същата мрежа тези адреси са най-бързи:</p>
+    <ul id="addresses"></ul>
+    <p class="note">Другите начини през интернет са <b>Tailscale</b> (частна мрежа между вас) или пренасочване на TCP порт <b id="fwPort"></b> в рутера.</p>
+  </details>
   <p class="note">Дръж това приложение отворено, докато играете.</p>
 </section>
 <footer><span id="version"></span><button id="saves">Папка със записите</button></footer>

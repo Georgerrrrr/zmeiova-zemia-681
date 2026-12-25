@@ -9,5 +9,7 @@ contextBridge.exposeInMainWorld('app681', {
   join: (address) => ipcRenderer.invoke('join', address),
   copy: (text) => ipcRenderer.invoke('copy', text),
   openSaves: () => ipcRenderer.invoke('openSaves'),
+  retryLink: () => ipcRenderer.invoke('retryLink'),
+  onLink: (fn) => ipcRenderer.on('link', (_e, s) => fn(s)),
   onServerDied: (fn) => ipcRenderer.on('serverDied', (_e, msg) => fn(msg)),
 });

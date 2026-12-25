@@ -388,3 +388,18 @@ test('истински сървър: статика, ws, записване пр
     const closed = new Promise((ok) => ws.on('close', ok)); await srv.close(); await closed; assert.equal(JSON.parse(fs.readFileSync(path.join(dir, 'world.json'), 'utf8')).chars[0].name, 'Аспарух');
   } finally { await srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('линк за приятели: адресът се разпознава и падналият тунел тръгва наново', async () => {
+  const { parseTunnel, openTunnel } = await import('../desktop/tunnel.js'), { serverOrigin } = await import('../desktop/net-util.js'), { clientIp } = await import('../server/index.js');
+  const st = parseTunnel({ url: null, up: false }, 'INF |  https://red-fox-jumps-high.trycloudflare.com  |'); assert.equal(st.url, 'https://red-fox-jumps-high.trycloudflare.com'); assert.equal(st.up, false);
+  assert.equal(parseTunnel(st, 'INF Registered tunnel connection connIndex=0').up, true); assert.equal(parseTunnel({}, 'https://api.trycloudflare.com/tunnel').url, undefined);
+  assert.equal(serverOrigin(st.url + '/'), st.url);
+  const req = (remoteAddress, h) => ({ socket: { remoteAddress }, headers: h ? { 'cf-connecting-ip': h } : {} });
+  assert.equal(clientIp(req('::ffff:127.0.0.1', '5.6.7.8')), '5.6.7.8'); assert.equal(clientIp(req('9.9.9.9', '5.6.7.8')), '9.9.9.9', 'чужда връзка не може да се представи за друга');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'tun-')), mark = path.join(dir, 'n'), bin = path.join(dir, 'cf');
+  if (process.platform !== 'win32') { // първото пускане пада, второто дава линк
+    fs.writeFileSync(bin, `#!/bin/sh\nif [ ! -f "${mark}" ]; then touch "${mark}"; exit 1; fi\necho "https://a-b-c.trycloudflare.com" >&2; echo "Registered tunnel connection" >&2; exec sleep 30\n`, { mode: 0o755 });
+    let t; const url = await new Promise((ok, no) => { t = openTunnel({ bin, port: 1, check: async () => true, onState: (s) => { if (s.state === 'ready') ok(s.url); if (s.state === 'failed') no(new Error('failed')); } }); }); assert.equal(url, 'https://a-b-c.trycloudflare.com'); t.stop();
+  }
+  const none = await new Promise((ok) => openTunnel({ bin: path.join(dir, 'nyama'), port: 1, onState: (s) => s.state !== 'starting' && ok(s.state) })); assert.equal(none, 'failed'); fs.rmSync(dir, { recursive: true, force: true });
+});

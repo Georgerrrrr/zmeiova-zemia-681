@@ -2,7 +2,7 @@ appId: bg.zmeiova.zemia681
 productName: 681 Земя на змейове
 artifactName: Zemia-na-zmeiove-${version}-${os}-${arch}.${ext}
 directories: { output: ../dist/desktop, buildResources: build }
-files: [main.js, server-host.js, net-util.js, preload.cjs, ui/**]
+files: [main.js, server-host.js, net-util.js, tunnel.js, preload.cjs, ui/**]
 # Играта стои извън asar, за да я чете сървърът като обикновени файлове.
 extraResources:
   - { from: ../client, to: game/client }
@@ -15,12 +15,14 @@ toolsets: { appimage: 1.0.3 }
 publish: null
 electronLanguages: [bg, en-US]
 linux:
+  extraResources: [{ from: bin/linux/cloudflared, to: cloudflared }]
   target: [AppImage]
   category: Game
   icon: build/icon.png
   executableName: zemia-na-zmeiove
   syncDesktopName: true
 win:
+  extraResources: [{ from: bin/win/cloudflared.exe, to: cloudflared.exe }]
   target: [nsis, portable]
   icon: build/icon.ico
   executableName: ZemiaNaZmeiove

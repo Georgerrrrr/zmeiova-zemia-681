@@ -3,6 +3,7 @@ import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, session, shell, u
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
+import { openTunnel } from './tunnel.js';
 import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin } from './net-util.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -20,6 +21,8 @@ app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('disable-component-update');
 
 let launcher = null, gameWin = null, quitting = false;
+const TUNNEL = path.join(app.isPackaged ? process.resourcesPath : path.join(DIR, 'bin', process.platform === 'win32' ? 'win' : 'linux'), process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+let tunnel = null, link = null; // link: {state, url}
 let server = null; // {proc, port, mode:'solo'|'host', stopping}
 
 const readPrefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } };
@@ -48,7 +51,12 @@ async function startLocal(mode, port) {
   });
   return srv;
 }
+function startTunnel(port) {
+  tunnel?.stop();
+  tunnel = openTunnel({ bin: TUNNEL, port, onState: (s) => { link = s; launcher?.webContents.send('link', s); } });
+}
 function stopLocal() {
+  tunnel?.stop(); tunnel = link = null;
   const srv = server;
   if (!srv) return Promise.resolve();
   srv.stopping = true;
@@ -59,6 +67,7 @@ function stopLocal() {
   });
 }
 function serverDied() {
+  tunnel?.stop(); tunnel = link = null;
   const msg = 'Сървърът спря неочаквано. Героите са записани до последния автоматичен запис. Пусни го отново.';
   gameWin?.destroy();
   showLauncher();
@@ -126,7 +135,7 @@ function handle(name, fn, exclusive = false) {
     try { return { ok: true, ...(await fn(arg)) }; } catch (err) { console.error(`[${name}]`, err); return { ok: false, error: err.message }; } finally { if (exclusive) busy = false; }
   });
 }
-const hostInfo = () => (server?.mode === 'host' && server.ready ? { port: server.port, addresses: lanAddresses() } : null);
+const hostInfo = () => (server?.mode === 'host' && server.ready ? { port: server.port, addresses: lanAddresses(), link } : null);
 handle('info', () => ({ version: app.getVersion(), recent: readPrefs().recent || [], port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
 handle('solo', async () => { const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
 handle('host', async (arg) => {
@@ -134,8 +143,10 @@ handle('host', async (arg) => {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Портът трябва да е число между 1024 и 65535.');
   await startLocal('host', await freePort(port));
   writePrefs({ port });
+  startTunnel(server.port);
   return { hosting: hostInfo() };
 }, true);
+handle('retryLink', () => { if (hostInfo()) tunnel?.retry(); });
 handle('stopHost', async () => { gameWin?.destroy(); await stopLocal(); }, true);
 handle('enterHosted', async () => { if (!hostInfo()) throw new Error('Сървърът не работи.'); await openGame(`http://127.0.0.1:${server.port}`); }, true);
 handle('join', async (address) => {

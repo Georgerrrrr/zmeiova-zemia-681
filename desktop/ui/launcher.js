@@ -10,8 +10,13 @@ async function run(text, call) {
   return r.ok ? r : null;
 }
 const KIND = { lan: 'домашна мрежа', vpn: 'частна мрежа през интернет (VPN)', virtual: 'виртуална мрежа, вероятно не ти трябва' };
+function showLink(s) {
+  const ready = s?.state === 'ready';
+  $('linkRow').hidden = !ready; $('retryLink').hidden = s?.state !== 'failed'; $('link').textContent = ready ? s.url : '';
+  $('linkText').textContent = ready ? 'Готов е:' : s?.state === 'failed' ? 'Линкът не стана. Провери интернета си. Ако антивирусната е спряла „cloudflared“, разреши го.' : 'Правя линк… обикновено отнема до половин минута. През това време можеш да влезеш в играта.';
+}
 function showHosting(h) {
-  show('hosting');
+  show('hosting'); showLink(h.link);
   $('fwPort').textContent = h.port;
   $('addresses').replaceChildren(...(h.addresses.length ? h.addresses : [{ address: '127.0.0.1', kind: null }]).map((a) => {
     const li = document.createElement('li'), code = document.createElement('code'), kind = document.createElement('span'), copy = document.createElement('button');
@@ -40,5 +45,8 @@ $('hostForm').onsubmit = async (e) => { e.preventDefault(); const r = await run(
 $('enter').onclick = () => run('Влизаш…', api.enterHosted);
 $('stop').onclick = async () => { if (await run('Записвам и спирам…', api.stopHost)) show('home'); };
 $('saves').onclick = () => run('', api.openSaves);
+$('copyLink').onclick = async () => { if (await run('', () => api.copy($('link').textContent))) { $('copyLink').textContent = 'Копирано'; setTimeout(() => { $('copyLink').textContent = 'Копирай линка'; }, 1500); } };
+$('retryLink').onclick = () => run('', api.retryLink);
+api.onLink(showLink);
 api.onServerDied((msg) => { show('home'); fail(msg); });
 refresh();

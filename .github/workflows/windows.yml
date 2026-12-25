@@ -1,0 +1,32 @@
+# Сглобява приложението за Windows, инсталира го тихо и играе с него като човек.
+name: Инсталатор за Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['desktop/**', 'tools/ci/**', '.github/workflows/windows.yml']
+permissions:
+  contents: read
+concurrency: { group: windows, cancel-in-progress: true }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm --prefix desktop ci
+      - name: Сглобяване
+        run: npm --prefix desktop run build:win
+      - name: Проверка на инсталатора
+        run: |
+          npm install --no-save --no-package-lock playwright-core
+          node tools/ci/windows-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: snimki, path: dist/ci/*, retention-days: 14, if-no-files-found: ignore }
+      - uses: actions/upload-artifact@v4
+        with: { name: Zemia-na-zmeiove-Windows, path: dist/desktop/*.exe, retention-days: 7, compression-level: 0 }
