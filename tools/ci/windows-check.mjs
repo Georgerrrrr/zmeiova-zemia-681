@@ -31,9 +31,11 @@ const openGame = async (app, click) => { const p = app.waitForEvent('window', { 
 
 const retry = async (f) => { for (let n = 1; ; n++) try { return await f(); } catch (e) { console.log(`опит ${n}: ${e.message}`); if (n >= 8) throw e; await sleep(4000); } };
 const shot = async (page, name) => { const b = await page.screenshot({ type: 'jpeg', quality: 70, timeout: 120000 }); fs.writeFileSync(path.join(OUT, name + '.jpg'), b); if (process.env.CI) console.log(`СНИМКА ${name} ${b.toString('base64')}`); };
+let done = false;
 /** Играч отвън: истинска връзка към мрежовия адрес на домакина. */
 async function friend(addr, i) {
   const c = { players: new Set(), log: [], name: 'Приятел' + 'абвгд'[i] }, ws = c.ws = new WebSocket(addr.replace(/^http/, 'ws') + '/ws');
+  ws.on('close', (code, why) => { if (!done) console.log(`${c.name}: връзката падна, код ${code} ${why}`); });
   c.send = (m) => ws.send(JSON.stringify(m));
   ws.on('message', (d) => { const m = JSON.parse(d); if (m.t !== 'snap') c.log.push(m); for (const e of m.add || []) if (e.kind === 'player') c.players.add(e.name); if (m.t === 'party') c.party = m.members; });
   await new Promise((ok, no) => { ws.on('open', ok); ws.on('error', no); });
@@ -79,7 +81,7 @@ try {
   await sleep(500); await game.close(); await sleep(500);
   await home.evaluate(() => document.getElementById('stop').click());
   const world = await until(() => { try { const w = JSON.parse(fs.readFileSync(path.join(DATA, 'save', 'world.json'), 'utf8')); return w.chars.length === 6 && w; } catch { return null; } }, 'шестимата герои са записани на диска', 30000);
-  await app.close();
+  done = true; await app.close();
   ({ app, home } = await launch()); const again = await openGame(app, () => home.click('#solo'));
   await again.evaluate(() => __game.actions.login('login', 'domakin', 'parola123'));
   await again.waitForFunction(() => __game.state.chars[0]?.name === 'Домакин', null, { timeout: 150000 }); step('след ново пускане героят е там (' + world.chars.length + ' записани)');

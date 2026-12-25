@@ -103,13 +103,14 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
   wss.on('connection', (ws, req) => {
     ws.on('error', () => {}); // счупена връзка: следва 'close'
     if (wss.clients.size > MAX_CONN) return ws.close(1013, 'full');
-    ws.alive = true; ws.on('pong', () => { ws.alive = true; });
+    ws.silent = 0; ws.on('pong', () => { ws.silent = 0; });
     const conn = game.connect((o) => {
       if (ws.readyState !== ws.OPEN) return;
-      if (ws.bufferedAmount > MAX_BUFFER) return ws.terminate(); // не смогва да приема
+      if (ws.bufferedAmount > MAX_BUFFER) { console.log(`Връзка прекъсната: не смогва да приема (${game.world.players.size} играчи)`); return ws.terminate(); }
       ws.send(JSON.stringify(o));
     }, { ip: clientIp(req), close: () => ws.close(4000, 'bye') });
     ws.on('message', (raw, binary) => {
+      ws.silent = 0;
       if (binary) return;
       let m; try { m = JSON.parse(raw); } catch { return; }
       conn.receive(m);
@@ -119,7 +120,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
 
   const times = new Float32Array(1200); let n = 0; // последната минута
   const tick = setInterval(() => { const t = performance.now(); game.tick(); times[n++ % times.length] = performance.now() - t; }, 1000 / TICK_HZ);
-  const beat = setInterval(() => { for (const ws of wss.clients) { if (!ws.alive) ws.terminate(); else { ws.alive = false; ws.ping(); } } }, 20e3);
+  const beat = setInterval(() => { for (const ws of wss.clients) { if (ws.silent >= 4) { console.log('Връзка прекъсната: мълчи над минута'); ws.terminate(); } else { ws.silent++; ws.ping(); } } }, 20e3); // лош интернет или задръстен компютър мълчи и по половин минута
   const saver = setInterval(() => { Promise.resolve().then(() => game.save(true)).catch((e) => console.error('Записът не успя:', e.message)); }, SAVE_MS);
 
   const real = server.address().port, lan = host === '0.0.0.0' || host === '::' ? lanAddresses() : [];

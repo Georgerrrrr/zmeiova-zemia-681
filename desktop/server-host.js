@@ -1,5 +1,9 @@
 // Работи в отделен процес (utilityProcess), за да не насича прозореца и да може да се спре чисто.
+import os from 'node:os';
 import { pathToFileURL } from 'node:url';
+
+// На слаб домакин играта може да заеме целия процесор, а сървърът държи всички играчи
+try { os.setPriority(0, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* без права: остава обикновен */ }
 
 const parent = process.parentPort;
 let server = null;
