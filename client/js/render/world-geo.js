@@ -5,13 +5,13 @@ import { BUILD_LAYERS } from './world-tex.js';
 const L = Object.fromEntries(BUILD_LAYERS.map((n, i) => [n, i]));
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _t = new THREE.Vector3();
 export class GB {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.l = []; this.i = []; this.st = [new THREE.Matrix4()]; this.tex = 0; this.col = [1, 1, 1]; this.em = 0; this.us = 0.25; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.l = []; this.i = []; this.st = [new THREE.Matrix4()]; this.tex = 0; this.col = [1, 1, 1]; this.em = 0; this.us = 0.25; this.fl = 0; }
   get m() { return this.st[this.st.length - 1]; }
   push(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s = 1, sy = s, sz = s) { this.st.push(this.m.clone().multiply(_m.compose(_t.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(s, sy, sz)))); return this; }
   pop() { this.st.pop(); return this; }
   /** Материал: име на слой, цвят, излъчване 0..1, повторения на метър. */
   mat(tex, col = '#ffffff', em = 0, us = 0.25) { this.tex = L[tex] ?? 0; _c.set(col); this.col = [_c.r, _c.g, _c.b]; this.em = em; this.us = us; return this; }
-  vert(x, y, z, nx, ny, nz, u, v, k = 1) { _v.set(x, y, z).applyMatrix4(this.m); _n.set(nx, ny, nz).transformDirection(this.m); this.p.push(_v.x, _v.y, _v.z); this.n.push(_n.x, _n.y, _n.z); this.u.push(u, v); this.c.push(this.col[0] * k, this.col[1] * k, this.col[2] * k); this.l.push(this.tex, this.em); return this.p.length / 3 - 1; }
+  vert(x, y, z, nx, ny, nz, u, v, k = 1) { _v.set(x, y, z).applyMatrix4(this.m); _n.set(nx, ny, nz).transformDirection(this.m); this.p.push(_v.x, _v.y, _v.z); this.n.push(_n.x, _n.y, _n.z); this.u.push(u, v); this.c.push(this.col[0] * k, this.col[1] * k, this.col[2] * k); this.l.push(this.tex, this.em, this.fl); return this.p.length / 3 - 1; }
   /** Четириъгълник a,b,c,d (обратно на часовника); uv по метри. ks = яркост по върхове. */
   quad(a, b, c, d, ks = [1, 1, 1, 1], us = this.us) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
@@ -64,7 +64,7 @@ export class GB {
   build() {
     const g = new THREE.BufferGeometry(), n = this.p.length / 3, N = new Int8Array(n * 4), C = new Uint8Array(n * 4), Q = new Uint8Array(n * 4);
     for (let k = 0; k < n; k++) for (let q = 0; q < 3; q++) { N[k * 4 + q] = Math.round(this.n[k * 3 + q] * 127); C[k * 4 + q] = Math.max(0, Math.min(255, Math.sqrt(Math.max(0, this.c[k * 3 + q]) * 0.5) * 255)); }
-    for (let k = 0; k < n; k++) { Q[k * 4] = this.l[k * 2]; Q[k * 4 + 1] = this.l[k * 2 + 1] * 255; }
+    for (let k = 0; k < n; k++) { Q[k * 4] = this.l[k * 3]; Q[k * 4 + 1] = this.l[k * 3 + 1] * 255; Q[k * 4 + 2] = this.l[k * 3 + 2]; }
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aLay', new THREE.BufferAttribute(Q, 4, false));
     g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }

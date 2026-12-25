@@ -12,7 +12,9 @@ const ROLE = { quest: '', vendor: 'Търговец', trainer: 'Майстор',
 export const npc = {
   id: 'npc', title: 'Разговор', icon: 'talk', cls: 'w-npc', side: 'left', hidden: true,
   build(ctx) {
-    const { state, net, tips, dnd } = ctx; let m = null, view = 'main', quest = null, buyQ = 1, shopSel = null; const root = h('div', { class: 'npc' });
+    const { state, net, tips, dnd } = ctx; let m = null, view = 'main', quest = null, buyQ = 1, shopSel = null; const root = h('div', { class: 'npc' }); let said = null;
+    const hush = () => { if (said) { said = null; try { ctx.actions.audio?.stopSpeech?.(); } catch { /* без звук */ } } };
+    const say = (key, text) => { if (said === key || !text) return; hush(); said = key; const v = def().voice || {}; try { ctx.actions.audio?.say?.(text, { sex: v.sex, pitch: v.pitch, rate: v.rate }); } catch { /* без звук */ } };
     const def = () => pick(NPCS, m?.npc) || { name: '?' };
     const inv = invGrid(ctx, { extra: (i, st) => item(st.item).value ? [['Продай', () => sell(i, st)]] : [], quick: (i, st) => sell(i, st) });
     dnd.target(root, (d) => view === 'shop' && d.kind === 'inv', (d) => sell(d.i, d.st));
@@ -20,8 +22,9 @@ export const npc = {
     function head(back) { const d = def(); return h('div', { class: 'npchead' }, h('div', { class: 'medal' }, npcPortrait(d)), h('div', null, h('h3', null, d.name), h('small', null, [d.title, ROLE[d.role]].filter(Boolean).slice(0, 1).join(''))), back ? btn('Назад', () => { view = 'main'; render(); }, 'small') : null); }
     function render() {
       if (!m) return; const d = def(), me = state.me, Q = me?.quests || { active: [], done: [] };
+      if (view !== 'quest') hush();
       if (view === 'quest') {
-        const q = pick(QUESTS, quest), a = Q.active.find((x) => x.id === quest), turn = m.turnins?.includes(quest); if (!q) { view = 'main'; return render(); }
+        const q = pick(QUESTS, quest), a = Q.active.find((x) => x.id === quest), turn = m.turnins?.includes(quest); if (!q) { view = 'main'; return render(); } say(quest + turn, turn ? q.done : q.text);
         fill(root, head(true), h('div', { class: 'parch say scroll' }, h('h4', { class: 'big' }, q.name), h('p', null, turn ? q.done : q.text), turn ? null : objectives(q, a), rewards(ctx, q)),
           h('div', { class: 'acts end' }, turn ? btn('Предай', () => { net.send({ t: 'quest', op: 'complete', id: quest }); m.turnins = m.turnins.filter((x) => x !== quest); view = 'main'; render(); }, 'gold', 'check') : a ? null : btn('Приемам', () => { net.send({ t: 'quest', op: 'accept', id: quest }); m.offers = m.offers.filter((x) => x !== quest); view = 'main'; render(); ctx.sfx('quest'); }, 'gold', 'check'), btn(turn ? 'По-късно' : a ? 'Назад' : 'Не сега', () => { view = 'main'; render(); }))); return;
       }
@@ -40,7 +43,7 @@ export const npc = {
         (m.turnins || []).map((id) => h('button', { class: 'opt rd', onclick: openQ(id) }, h('i', { class: 'mark rd' }, '?'), h('span', null, pick(QUESTS, id)?.name || id))), (m.offers || []).map((id) => h('button', { class: 'opt q', onclick: openQ(id) }, h('i', { class: 'mark' }, '!'), h('span', null, pick(QUESTS, id)?.name || id))), busy.map((a) => h('button', { class: 'opt off', onclick: openQ(a.id) }, h('i', { class: 'mark gr' }, '?'), h('span', null, pick(QUESTS, a.id)?.name))),
         m.vendor ? opt('trade', 'Покажи ми стоката си', () => { view = 'shop'; render(); }) : null, m.travel ? opt('horse', 'Искам да пътувам', () => { view = 'travel'; render(); }) : null, m.trains?.length ? opt('anvil', 'Научи ме на занаят', () => { view = 'train'; render(); }) : null, opt('exit', 'Сбогом', () => ctx.close('npc'))));
     }
-    return { el: root, open(o) { if (o) { const sameNpc = m?.id === o.id && ['shop', 'train'].includes(view); m = { ...o }; if (!sameNpc) view = 'main'; } render(); }, refresh(k) { if (k.has('inventory') || k.has('gold') || k.has('quests') || k.has('profs')) render(); }, tick() { const e = m && state.ents.get(m.id); if (m && (!e || Math.hypot(e.x - state.pos.x, e.z - state.pos.z) > 9)) ctx.close('npc'); } };
+    return { el: root, open(o) { if (o) { const sameNpc = m?.id === o.id && ['shop', 'train'].includes(view); m = { ...o }; if (!sameNpc) view = 'main'; } render(); }, close: hush, refresh(k) { if (k.has('inventory') || k.has('gold') || k.has('quests') || k.has('profs')) render(); }, tick() { const e = m && state.ents.get(m.id); if (m && (!e || Math.hypot(e.x - state.pos.x, e.z - state.pos.z) > 9)) ctx.close('npc'); } };
   },
 };
 

@@ -9,7 +9,8 @@ import { createWater } from './world-water.js';
 import { createSky } from './world-sky.js';
 import { buildMaterial, leafMaterial } from './world-mats.js';
 import { createFlora } from './world-flora.js';
-//@@IMPORTS@@
+import { createTowns } from './world-towns.js';
+import { createFx } from './world-fx.js';
 
 // настроение на областите: [множител на мъглата, облачност, оттенък на мъглата, сила на оттенъка]
 const MOOD = {
@@ -22,7 +23,8 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   const sky = createSky({ scene, noiseTex }), terrain = createTerrain({ scene, tex: gtex, noiseTex, quality }), water = createWater({ scene, noiseTex });
   const atlas = leafAtlas(), btex = buildTexture(256), rockMat = buildMaterial(btex, { defines: { SHAKE: 1 } });
   const flora = createFlora({ scene, renderer, atlas, leafMat: leafMaterial(atlas), grassMat: leafMaterial(atlas, { GRASS: 1 }), rockMat, quality });
-  //@@CREATE@@
+  const towns = createTowns({ scene, atlas, mat: buildMaterial(btex, { defines: { FLAG: 1 } }), quality });
+  const fx = createFx({ scene, noiseTex, quality });
   const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x888866, 1.5); scene.add(sun, sun.target, hemi);
   scene.fog = new THREE.FogExp2(0xbcdcf2, 0.0012);
   renderer.shadowMap.type = THREE.PCFShadowMap;
@@ -36,7 +38,8 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     if (size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; const c = sun.shadow.camera; c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = 420; c.updateProjectionMatrix(); }
     terrain.setQuality(q); sky.setLow(q === 'low' ? 1 : 0);
     flora.setQuality(q);
-    //@@QUALITY@@
+    towns.setQuality(q);
+    fx.setQuality(q);
     scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   }
   setQuality(quality);
@@ -63,10 +66,11 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
       U.uTime.value = (U.uTime.value + dt) % 36000; U.uFocus.value.copy(foc); U.uCam.value.copy(camera.position);
       light(foc, timeMs, dt); terrain.update(camera.position, q === 'low' ? 3 : 5); water.update(camera.position);
       flora.update(camera.position, foc, first);
-      //@@UPDATE@@
+      towns.update(camera.position, foc, first);
+      fx.update(dt, foc, renderer);
       first = false;
     },
     setNodeAlive(id, alive) { flora.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, pickNode(ray, max = 30) { return flora.pick(ray, max); },
-    setQuality, sun, hemi, terrain, flora, uniforms: U,
+    setQuality, sun, hemi, terrain, flora, towns, uniforms: U,
   };
 }

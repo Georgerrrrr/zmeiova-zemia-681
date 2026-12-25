@@ -55,7 +55,9 @@ export function createHud(ctx) {
   const prompt = h('button', { class: 'prompt', hidden: true, onclick: () => actions.interact() }), toasts = h('div', { class: 'toasts', 'aria-live': 'polite' }), err = h('div', { class: 'err', 'aria-live': 'assertive' }), banner = h('div', { class: 'banner', hidden: true }), feed = h('div', { class: 'feed' }), low = h('div', { class: 'lowhp' }), invite = h('div', { class: 'invites' });
   const bb = h('div', { class: 'buildbar hud-solid', hidden: true });
   const death = h('div', { class: 'death', hidden: true }), touch = h('div', { class: 'touch' });
-  const el = h('div', { class: 'hud', hidden: true }, low, pf, tf, pt, right, chat.el, dock, micro, prompt, touch, bb, toasts, err, feed, banner, invite, death);
+  const subs = h('div', { class: 'subs', hidden: true }); let subT = 0;
+  bus.on('subtitle', (m) => { if (!m?.text || !store.get('subs', true) || state.phase !== 'game' || ctx.isOpen('npc')) return; fill(subs, m.name ? h('b', null, `${m.name}: `) : null, m.text); setShown(subs, true); clearTimeout(subT); subT = setTimeout(() => setShown(subs, false), Math.max(1800, Math.min(12000, (m.dur || 0) + 700))); });
+  const el = h('div', { class: 'hud', hidden: true }, low, subs, pf, tf, pt, right, chat.el, dock, micro, prompt, touch, bb, toasts, err, feed, banner, invite, death);
 
   // ---------- тъч ----------
   function hold(name, ic, t, cls = '') { const n = h('button', { class: 'tb ' + cls, 'aria-label': t }, ico(ic)); const up = () => { if (n.classList.contains('dn')) { n.classList.remove('dn'); actions.touch?.(name, false); } }; n.addEventListener('pointerdown', (e) => { e.preventDefault(); n.setPointerCapture(e.pointerId); n.classList.add('dn'); actions.touch?.(name, true); }); n.addEventListener('pointerup', up); n.addEventListener('pointercancel', up); n.addEventListener('contextmenu', (e) => e.preventDefault()); return n; }

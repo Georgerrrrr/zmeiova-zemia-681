@@ -9,10 +9,10 @@ export const AURAS = byId([
   D('stun', 'Съборен', 'stun', '#ffe07a', 2, { stun: true, desc: 'Не може да действа.' }),
   D('terror', 'Вцепенен от ужас', 'mask_kuker', '#8a5cc8', 2, { stun: true, desc: 'Маската е сковала ума му.' }),
   D('bell_slow', 'Заглушен', 'bell', '#e0a850', 5, { mods: { speed: 0.6 }, desc: 'Движи се с 40% по-бавно.' }),
-  D('chill', 'Премръзнал', 'snowflake', '#8fd8ff', 5, { mods: { speed: 0.55, attackSpeed: 0.9 }, desc: 'Движи се с 45% и удря с 10% по-бавно.' }),
+  D('chill', 'Премръзнал', 'snowflake', '#8fd8ff', 5, { mods: { speed: 0.7, attackSpeed: 0.9 }, desc: 'Движи се с 30% и удря с 10% по-бавно.' }),
   D('frozen_feet', 'Скован в лед', 'frost', '#8fd8ff', 3, { root: true, desc: 'Не може да се движи.' }),
-  D('lame', 'Куца', 'mark', '#c8a070', 5, { mods: { speed: 0.55 }, desc: 'Движи се с 45% по-бавно.' }),
-  D('pit', 'В яма', 'trap', '#a07a48', 3, { root: true, desc: 'Не може да се движи.' }),
+  D('lame', 'Куца', 'mark', '#c8a070', 5, { mods: { speed: 0.65 }, desc: 'Движи се с 35% по-бавно.' }),
+  D('pit', 'В яма', 'trap', '#a07a48', 2, { root: true, desc: 'Не може да се движи.' }),
   D('shaken', 'Разколебан', 'taunt', '#b0a0a0', 6, { mods: { damageDealt: 0.85 }, desc: 'Нанася 15% по-малко щети.' }),
   // Щети във времето от играчи
   D('bleed', 'Кървене', 'bleed', '#d13a2e', 9, { tick: tick(1.5, 1, 0.13, 'physical'), desc: 'Губи кръв на всеки 1,5 сек.' }),
@@ -24,7 +24,7 @@ export const AURAS = byId([
   U('warcry', 'Боен вик', 'shout', '#ffcf5a', 20, { mods: { damageDealt: 1.1 }, add: { armor: 30 }, desc: '+10% щети и +30 броня.' }),
   U('shieldwall', 'Стена от щитове', 'shield_magic', '#d8c08a', 8, { mods: { damageTaken: 0.5 }, desc: 'Поема 50% по-малко щети.' }),
   U('fury', 'Зимна ярост', 'rage', '#ff5a3a', 12, { mods: { damageDealt: 1.2, attackSpeed: 1.25, damageTaken: 1.1 }, desc: '+20% щети, +25% скорост на удара, но и +10% поети щети.' }),
-  U('icebark', 'Ледена кора', 'shield_magic', '#8fd8ff', 15, { absorb: { base: 14, power: 1.1 }, desc: 'Поглъща щети.' }),
+  U('icebark', 'Ледена кора', 'shield_magic', '#8fd8ff', 15, { absorb: { base: 8, power: 0.5 }, desc: 'Поглъща щети.' }),
   U('falcon', 'Соколово око', 'eye', '#ffd873', 12, { add: { crit: 0.2 }, mods: { attackSpeed: 1.2 }, desc: '+20% критичен удар и +20% скорост на стрелба.' }),
   U('swift', 'Бърз като вятър', 'speed', '#a8f0e0', 4, { mods: { speed: 1.35 }, desc: '+35% скорост.' }),
   U('blessing', 'Благослов на Тангра', 'shield_magic', '#ffe08a', 15, { absorb: { base: 14, power: 1.1 }, desc: 'Поглъща щети.' }),
@@ -59,4 +59,5 @@ export const AURAS = byId([
   U('mob_frenzy', 'Озверял', 'rage', '#ff5a3a', 6, { mods: { attackSpeed: 1.3 }, desc: 'Удря по-бързо.' }),
   U('mob_guard', 'Зад щита', 'shield', '#c8b070', 5, { mods: { damageTaken: 0.6 }, desc: 'Поема по-малко щети.' }),
   U('mob_leech', 'Жадна кръв', 'heart', '#c02a3a', 4, { tick: { every: 1, heal: 0, power: 0.4, school: 'shadow' }, desc: 'Лекува се.' }),
+  U('boss_leech', 'Изпита сила', 'heart', '#c02a3a', 4, { tick: { every: 1, heal: 0, power: 0.25, school: 'shadow' }, desc: 'Лекува се от раните на жертвата.' }),
 ]);

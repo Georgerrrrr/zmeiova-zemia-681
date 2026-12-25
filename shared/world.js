@@ -447,7 +447,7 @@ const COLLIDERS = [];
     port: { wall: 'stone', big: ['basilica', 'warehouse', 'forge', 'warehouse'], homes: ['insula', 'fisher', 'domus', 'fisher'], n: 13, props: ['crates', 'barrels', 'crates', 'drying', 'cart'], np: 18, plaza: 13 },
   };
   for (const c of POI_LIST) if (c.kind === 'city') {
-    const R = rng(hash2(Math.round(c.x), Math.round(c.z), 77) * 1e9), plan = PLAN[c.style], Rw = c.radius - 5, taken = [];
+    const R = rng(hash2(Math.round(c.x), Math.round(c.z), 77) * 1e9), plan = { ...PLAN[c.style], plaza: c.radius * 0.265 + 4 }, Rw = c.radius - 5, taken = [];
     let gates = [];
     for (const r of ROADS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], da = Math.hypot(a[0] - c.x, a[1] - c.z) - Rw, db = Math.hypot(b[0] - c.x, b[1] - c.z) - Rw; if (da * db < 0) { const g = Math.atan2(b[0] - c.x, b[1] - c.z); if (!gates.some((q) => near(q, g) < 11 / Rw)) gates.push(g); } }
     // посока към морето
@@ -486,10 +486,10 @@ const COLLIDERS = [];
     for (let i = 0; i < plan.np; i++) place(plan.props[(R() * plan.props.length) | 0], 24);
     // площадът: огън/свещен камък/знамена (извън центъра, където се появяват героите)
     const mark = (t, a, r, w, h, o) => { for (let k = 0; k < 24; k++) { const g = a + k * 0.26 * (k & 1 ? 1 : -1), x = c.x + Math.sin(g) * r, z = c.z + Math.cos(g) * r; if (roadDist(x, z) > w / 2 + 0.4 && heightOnce(x, z) > 0.7 && !taken.some((q) => Math.hypot(q.x - x, q.z - z) < q.r + w / 2)) { taken.push({ x, z, r: w / 2 }); return add(c, t, x, z, g + PI, w, w, h, { round: 1, r: w / 2, v: R(), ...o }); } } };
-    if (c.style === 'bulgar') { mark('campfire', 0.6, 8, 2, 1.2); mark('runestone', PI, 11, 2.2, 5); for (let i = 0; i < 8; i++) mark('horsetail', i * PI / 4 + 0.35, plan.plaza - 1.5, 0.5, 6); }
-    else if (c.style === 'slav') { mark('campfire', 0.6, 7, 2, 1.2); mark('idol', PI, 9, 1.4, 5); mark('horsetail', 1.8, 10, 0.5, 6); }
-    else { mark('statue', PI, 9, 2.4, 6); for (let i = 0; i < 14; i++) mark('column', i * PI / 7 + 0.2, plan.plaza - 0.8, 1, 5.4); for (const g of gates) mark('horsetail', g + 0.35, plan.plaza - 3, 0.5, 6); }
-    for (let i = 0; i < 6; i++) mark('brazier', i * PI / 3, plan.plaza - 4, 0.8, 1.6);
+    if (c.style === 'bulgar') { mark('campfire', 0.6, 7, 2, 1.2); mark('runestone', PI, 9, 2.2, 5); for (let i = 0; i < 8; i++) mark('horsetail', i * PI / 4 + 0.35, plan.plaza - 1.5, 0.5, 6); }
+    else if (c.style === 'slav') { mark('campfire', 0.6, 5.5, 2, 1.2); mark('idol', PI, 6, 1.4, 5); mark('horsetail', 1.8, plan.plaza - 1, 0.5, 6); }
+    else { mark('statue', PI, 6, 2.4, 6); for (let i = 0; i < 14; i++) mark('column', i * PI / 7 + 0.2, plan.plaza - 0.8, 1, 5.4); for (const g of gates) mark('horsetail', g + 0.35, plan.plaza - 1.6, 0.5, 6); }
+    for (let i = 0; i < 6; i++) mark('brazier', i * PI / 3 + 0.1, plan.plaza - 1.2, 0.8, 1.6);
     // пристан: каменен вълнолом (вдигнат терен) + дървен кей, кораби, фар
     if (sea !== null) {
       const ux = Math.sin(sea), uz = Math.cos(sea); let s = c.radius * 0.6; while (s < 260 && raw(c.x + ux * s, c.z + uz * s) > 0.25) s += 1;

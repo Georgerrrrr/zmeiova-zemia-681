@@ -10,10 +10,10 @@ import { inventory, character } from './win/bag.js';
 import { crafting, build, professions } from './win/craft.js';
 import { quests, talents, spells } from './win/hero.js';
 import { npc, chest } from './win/town.js';
-import { social, menu, help } from './win/misc.js';
+import { social, menu, help, credits } from './win/misc.js';
 import map from './win/map.js';
 
-const DEFS = Object.fromEntries([inventory, character, crafting, build, professions, quests, talents, spells, npc, chest, social, menu, help, map].map((d) => [d.id, d]));
+const DEFS = Object.fromEntries([inventory, character, crafting, build, professions, quests, talents, spells, npc, chest, social, menu, help, credits, map].map((d) => [d.id, d]));
 const PAIR = new Set(['inventory>character', 'character>inventory']); // тези могат да стоят отворени заедно
 
 export function createUI({ root, state, bus, net, actions }) {

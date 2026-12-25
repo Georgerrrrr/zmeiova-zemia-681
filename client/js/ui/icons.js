@@ -228,3 +228,4 @@ export function iconPath(id) {
   if (!cache.has(id)) cache.set(id, new Path2D(Object.hasOwn(P, id) ? P[id] : P._));
   return cache.get(id);
 }
+export const ICON_AUTHORS = 'Lorc, Delapouite, Lucasms, Faithtoken, Skoll, Sbed, Caro Asercion, Cathelineau, Felbrigg';
