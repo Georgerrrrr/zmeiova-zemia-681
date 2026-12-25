@@ -11,7 +11,7 @@ const H = (x, z) => heightRaw(refl(x, HX - 0.01), refl(z, HZ - 0.01));
 
 // ---------- цвят на земята по области (sRGB 0..1), замъглен по границите
 //               лудогорие   море       дунав      балкан     тракия     странджа   родопи     рила       дъно
-const TINT = ['#7fa63c', '#a4aa55', '#b2ab48', '#5f8f38', '#b7a049', '#5a8436', '#5c8a40', '#6d9448', '#8f8a5a'].map((c) => { const q = new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace); return [q.r, q.g, q.b]; });
+const TINT = ['#7fa63c', '#97a84c', '#b2ab48', '#5f8f38', '#b09c48', '#5a8436', '#5c8a40', '#6d9448', '#8f8a5a'].map((c) => { const q = new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace); return [q.r, q.g, q.b]; });
 const TC = 16, TNX = Math.ceil(WORLD_W / TC) + 1, TNZ = Math.ceil(WORLD_D / TC) + 1, TMAP = new Float32Array(TNX * TNZ * 3);
 {
   for (let j = 0, k = 0; j < TNZ; j++) for (let i = 0; i < TNX; i++, k += 3) { const c = TINT[regionIndexAt(-HX + i * TC, -HZ + j * TC)]; TMAP[k] = c[0]; TMAP[k + 1] = c[1]; TMAP[k + 2] = c[2]; }
@@ -49,7 +49,9 @@ export function groundAt(x, z, y, fine = true) {
   const p = poiAt(x, z);
   if (p) {
     const d = Math.hypot(x - p.x, z - p.z) / p.radius, m = noise2(x / 6.5, z / 6.5) * 0.5 + 0.5;
-    if (p.kind === 'city') { G.forest *= smooth(0.8, 1, d); dirt = Math.max(dirt, smooth(0.95, 0.2, d) * (0.42 + m * 0.75)); }
+    if (p.kind === 'city') { G.forest *= smooth(0.8, 1, d); 
+      const w1 = noise2(x / 11 + 3, z / 11) * 0.5 + 0.5, path = smooth(3.4, -0.6, ro + n2 * 1.6 + (m - 0.5)), core = smooth(0.34, 0.12, d + (w1 - 0.5) * 0.14), ring = smooth(0.09, 0.02, Math.abs(d - 0.5 + n2 * 0.05)) * 0.75;
+      dirt = Math.max(dirt, path, core * (0.36 + w1 * 0.55), ring * (0.35 + m * 0.6), smooth(0.95, 0.5, d) * (m * 0.6 + w1 * 0.45 - 0.34)); }
     else if (p.kind !== 'landmark') dirt = Math.max(dirt, smooth(0.95, 0.35, d) * m * 1.1);
   }
   G.dirt = Math.min(1, dirt); G.field = 0; G.f = 0;
@@ -89,7 +91,7 @@ function material(tex, noiseTex, quality) {
       float wS = smoothstep(0.3, 0.7, vSplat.y + (nz.g - 0.5) * 0.5);
       if (wS > 0.01) col = mix(col, gt(p * 0.12, 3.0, dx * 0.12, dy * 0.12), wS);
       float wD = smoothstep(0.32, 0.62, vSplat.x + (nz.a - 0.5) * 0.35 + (0.5 - h) * 0.25);
-      if (wD > 0.01) col = mix(col, gt(p * 0.21, 1.0, dx * 0.21, dy * 0.21) * 1.05, wD);
+      if (wD > 0.01) col = mix(col, mix(gt(p * 0.17, 1.0, dx * 0.17, dy * 0.17), gt(p.yx * 0.043, 1.0, dx.yx * 0.043, dy.yx * 0.043), 0.35 + far * 0.5) * (0.72 + nz.r * 0.3 + nf.g * 0.36), wD);
       float st = nW.y + (nz.r - 0.5) * 0.2 + (nz.a - 0.5) * 0.06;
       float wR = 1.0 - smoothstep(0.72, 0.84, st);
       if (wR > 0.01) {
@@ -102,7 +104,7 @@ function material(tex, noiseTex, quality) {
         r = mix(r, r * vec3(0.8, 0.95, 0.6), smoothstep(0.55, 0.75, st) * 0.5 * (1.0 - smoothstep(70.0, 90.0, vWPos.y)));
         col = mix(col, r, wR);
       }
-      float wN = smoothstep(86.0, 101.0, vWPos.y + (nz.r - 0.5) * 22.0 + (nf.r - 0.5) * 16.0 + (nW.y - 0.8) * 30.0) * smoothstep(0.45, 0.66, st);
+      float wN = smoothstep(95.0, 112.0, vWPos.y + (nz.r - 0.5) * 22.0 + (nf.r - 0.5) * 16.0 + (nW.y - 0.8) * 30.0) * smoothstep(0.45, 0.66, st);
       if (wN > 0.01) col = mix(col, gt(p * 0.1, 4.0, dx * 0.1, dy * 0.1), wN);
       if (vWPos.y < 0.12) col *= mix(1.0, 0.72, smoothstep(0.12, -0.25, vWPos.y));
       float cl = smoothstep(0.5, 0.72, texture2D(uNoise, p * 0.0011 + vec2(uTime * 0.0016, uTime * 0.0007)).r) * (1.0 - uNight);

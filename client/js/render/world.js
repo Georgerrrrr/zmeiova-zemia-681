@@ -23,7 +23,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   const sky = createSky({ scene, noiseTex }), terrain = createTerrain({ scene, tex: gtex, noiseTex, quality }), water = createWater({ scene, noiseTex });
   const atlas = leafAtlas(), btex = buildTexture(256), rockMat = buildMaterial(btex, { defines: { SHAKE: 1 } });
   const flora = createFlora({ scene, renderer, atlas, leafMat: leafMaterial(atlas), grassMat: leafMaterial(atlas, { GRASS: 1 }), rockMat, quality });
-  const towns = createTowns({ scene, atlas, mat: buildMaterial(btex, { defines: { FLAG: 1 } }), quality });
+  const towns = createTowns({ scene, atlas, noiseTex, mat: buildMaterial(btex, { defines: { FLAG: 1 } }), quality });
   const fx = createFx({ scene, noiseTex, quality });
   const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x888866, 1.5); scene.add(sun, sun.target, hemi);
   scene.fog = new THREE.FogExp2(0xbcdcf2, 0.0012);
@@ -50,7 +50,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     U.uSunDir.value.copy(D.sun); U.uLightDir.value.copy(D.sun).multiplyScalar(D.moon ? -1 : 1);
     U.uSkyTop.value.copy(D.top); U.uSkyHor.value.copy(D.hor); U.uGlow.value.copy(D.glow); U.uNight.value = D.night; U.uCloud.value = mood.cloud;
     const lum = D.hor.r * 0.3 + D.hor.g * 0.5 + D.hor.b * 0.2; U.uSkyHor.value.lerp(tc.copy(mood.tint).multiplyScalar(lum * 1.15), mood.k);
-    U.uFog.value.set(0.00105 * D.fog * mood.fog, 1.3, 0.011, 0.95);
+    U.uFog.value.set(0.00084 * D.fog * mood.fog, 1.3, 0.011, 0.95);
     U.uLightCol.value.copy(D.light).multiplyScalar(D.li / Math.PI); U.uSunCol.value.copy(D.light); U.uAmb.value.copy(D.hemi).multiplyScalar(D.hi / Math.PI);
     sun.color.copy(D.light); sun.intensity = D.li; hemi.color.copy(D.hemi); hemi.groundColor.copy(D.gnd); hemi.intensity = D.hi;
     scene.fog.color.copy(U.uSkyHor.value); scene.fog.density = U.uFog.value.x * 0.9;

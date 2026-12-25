@@ -41,7 +41,7 @@ export const POIS = Object.fromEntries([
   P('srebarna', 'Сребърното езеро', 'Сребърна', 'landmark', 27.02, 44.08, 30, { level: 5 }),
   P('beglik_tash', 'Беглик Таш', 'Беглик Таш', 'landmark', 27.70, 42.29, 22, { level: 14 }),
   P('rila_lakes', 'Самодивските езера', 'Седемте рилски езера', 'landmark', 23.33, 42.21, 32, { level: 19 }),
-  P('vihren', 'Елтепе', 'връх Вихрен', 'landmark', 23.40, 41.77, 22, { level: 19 }),
+  P('vihren', 'Вихрен', 'връх Вихрен', 'landmark', 23.40, 41.77, 22, { level: 19 }),
   P('vitosha', 'Скомброс', 'Витоша', 'landmark', 23.28, 42.56, 25, { level: 18 }),
 ]);
 export const CITIES = Object.values(POIS).filter((p) => p.kind === 'city');

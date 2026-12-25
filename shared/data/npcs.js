@@ -31,13 +31,13 @@ const LIST = [
   N('solar_velko', 'Велко', 'Солар', 'odesos', 'quest', 'slav', 'm', 'rogue', 'Солта е бяло злато, момче. Само дето щипе.', { beard: 2 }),
   N('targovka_zoya', 'Зоя', 'Търговка на пристана', 'odesos', 'vendor', 'romei', 'f', 'mage', 'Стоки от три морета и цени от четири.', { vendor: sell(...BASIC, 'honey', 'cooked_fish', 'copper_ore', 'copper_ingot', 'potion_heal_2', 'cape_1', ...weapons(2)) }),
   N('kozhar_grod', 'Грод', 'Кожар и дърворезбар', 'odesos', 'trainer', 'slav', 'm', 'berserker', 'Кожата помни ножа. Дървото помни ръката.', { trains: ['leatherworking', 'woodcarving'] }),
-  travel('vodach_odesos', 'Орхан', 'odesos', 'bulgar', 'm', 'Накъде ще ви носят копитата?'),
+  travel('vodach_odesos', 'Органа', 'odesos', 'bulgar', 'm', 'Накъде ще ви носят копитата?'),
   // ===== Доростол =====
   N('boila_telets', 'Боила Телец', 'Пазител на Дунав', 'dorostol', 'quest', 'bulgar', 'm', 'warrior', 'Отвъд реката гледат хазарите, отсам гледам аз.', { beard: 3, pitch: 0.8 }),
   N('ribar_nestor', 'Нестор', 'Рибар', 'dorostol', 'quest', 'romei', 'm', 'ranger', 'Тихо. Рибата те слуша.', { ...GREY, beard: 2 }),
   N('targovets_maksim', 'Максим', 'Търговец от крепостта', 'dorostol', 'vendor', 'romei', 'm', 'priest', 'Империята си тръгна. Търговията остана.', { vendor: sell(...BASIC, 'fish', 'cooked_fish', 'copper_ore', 'potion_stamina', ...armor(2), ...offhands(2)) }),
   N('kozhuhar_kubiar', 'Кубиар', 'Майстор на лъкове и юзди', 'dorostol', 'trainer', 'bulgar', 'm', 'ranger', 'Лъкът се прави за една година. Счупва се за един глупак.', { beard: 2, trains: ['woodcarving', 'leatherworking'] }),
-  travel('vodach_dorostol', 'Умора', 'dorostol', 'bulgar', 'f', 'Качвай се, докато конят е в настроение.'),
+  travel('vodach_dorostol', 'Кубрата', 'dorostol', 'bulgar', 'f', 'Качвай се, докато конят е в настроение.'),
   // ===== Сексагинта Приста =====
   N('knyaz_slavun', 'Славун', 'Княз на северите', 'prista', 'quest', 'slav', 'm', 'warrior', 'Ханът ни остави земята и ни даде дума. Ще видим коя тежи повече.', { beard: 3, pitch: 0.82 }),
   N('bilyarka_vida', 'Вида', 'Билкарка', 'prista', 'trainer', 'slav', 'f', 'priest', 'Не настъпвай това. То лекува тъкмо настъпено.', { ...GREY, pitch: 1.05, hair: 4, trains: ['alchemy', 'tailoring'] }),

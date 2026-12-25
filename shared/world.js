@@ -449,7 +449,7 @@ const COLLIDERS = [];
   for (const c of POI_LIST) if (c.kind === 'city') {
     const R = rng(hash2(Math.round(c.x), Math.round(c.z), 77) * 1e9), plan = { ...PLAN[c.style], plaza: c.radius * 0.265 + 4 }, Rw = c.radius - 5, taken = [];
     let gates = [];
-    for (const r of ROADS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], da = Math.hypot(a[0] - c.x, a[1] - c.z) - Rw, db = Math.hypot(b[0] - c.x, b[1] - c.z) - Rw; if (da * db < 0) { const g = Math.atan2(b[0] - c.x, b[1] - c.z); if (!gates.some((q) => near(q, g) < 11 / Rw)) gates.push(g); } }
+    for (const r of ROADS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], da = Math.hypot(a[0] - c.x, a[1] - c.z) - Rw, db = Math.hypot(b[0] - c.x, b[1] - c.z) - Rw; if (da * db < 0) { let t = da / (da - db), g = 0; for (let k = 0; k < 4; k++) { const x = a[0] + (b[0] - a[0]) * t - c.x, z = a[1] + (b[1] - a[1]) * t - c.z, L = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) || 1; t = clamp(t - (Math.sqrt(x * x + z * z) - Rw) / L * (db > da ? 1 : -1), 0, 1); g = Math.atan2(x, z); } const m = gates.findIndex((q) => near(q, g) < 11 / Rw); if (m < 0) gates.push(g); else gates[m] = Math.atan2(Math.sin(gates[m]) + Math.sin(g), Math.cos(gates[m]) + Math.cos(g)); } }
     // посока към морето
     let sea = null; if (c.style === 'port') { let sx = 0, sz = 0; for (let a = 0; a < 72; a++) for (const e of [15, 35, 55, 80]) { const x = Math.sin(a * PI / 36), z = Math.cos(a * PI / 36); if (isSea(c.x + x * (c.radius + e), c.z + z * (c.radius + e))) { sx += x; sz += z; } } sea = Math.atan2(sx, sz); }
     if (gates.length < 2) { const g = (gates[0] ?? 0) + PI; if (sea === null || near(g, sea) > 0.9) gates.push(g); }
@@ -507,13 +507,16 @@ const COLLIDERS = [];
   for (const p of POI_LIST) {
     if (p.kind === 'altar') off(p, 'altar', 0, -5, 0, 3, 2, 1.5, { boss: p.boss });
     switch (p.id) {
-      case 'altar_madara': off(p, 'madara_cliff', 0, -21, 0, 56, 12, 26); ring(p, 'menhir', 9, 12, 1.4, 1, 3, RND, 0.35); off(p, 'horsetail', -5, -7, 0, 0.5, 0.5, 7, RND); off(p, 'horsetail', 5, -7, 0, 0.5, 0.5, 7, RND); off(p, 'campfire', 0, 3, 0, 2, 2, 1.2, RND); break;
+      case 'altar_madara': off(p, 'madara_cliff', -21, 0, PI / 2, 56, 12, 26); ring(p, 'menhir', 9, 12, 1.4, 1, 3, RND, 0.35); off(p, 'horsetail', -11, -6, 0, 0.5, 0.5, 7, RND); off(p, 'horsetail', -11, 6, 0, 0.5, 0.5, 7, RND); off(p, 'campfire', 0, 3, 0, 2, 2, 1.2, RND); break;
       case 'altar_kaliakra': ring(p, 'ruin_wall', 7, 15, 6, 1.2, 4, {}, 0.3); ring(p, 'column', 6, 9.5, 1, 1, 4.5, RND, 0.2); off(p, 'bones', 7, 4, 0.6, 5, 3, 1.6, { solid: 0 }); break;
       case 'altar_botev': ring(p, 'menhir', 8, 11.5, 1.5, 1.1, 5, RND, 0.2); off(p, 'cairn', 9, 8, 0, 3, 3, 3, RND); off(p, 'horsetail', -7, 5, 0, 0.5, 0.5, 7, RND); break;
       case 'altar_trajan': off(p, 'arch', 0, -14, 0, 14, 4, 13, { boxes: [[-5, 0, 4, 4], [5, 0, 4, 4]] }); ring(p, 'column', 8, 12.5, 1, 1, 5.4, RND, 0.4); ring(p, 'ruin_wall', 5, 17, 7, 1.2, 3.4, {}, 0.9); off(p, 'tent_red', 10, 6, -2, 5, 5, 3.4); break;
-      case 'altar_dyavolsko': off(p, 'cave', 0, -19, 0, 30, 14, 17); ring(p, 'spike', 10, 13, 1.8, 1.8, 5, RND, 0.3); off(p, 'bones', 6, 3, 1, 4, 3, 1.4, { solid: 0 }); break;
+      case 'altar_dyavolsko': off(p, 'cave', 0, 19, PI, 30, 14, 17); ring(p, 'spike', 10, 13, 1.8, 1.8, 5, RND, 0.3); off(p, 'bones', 6, 3, 1, 4, 3, 1.4, { solid: 0 }); break;
       case 'altar_musala': off(p, 'nest', 0, -11, 0, 9, 9, 3, RND); ring(p, 'spike', 11, 16.5, 2.4, 2.4, 8, RND, 0.28); off(p, 'bones', 8, 3, 2, 5, 3, 1.6, { solid: 0 }); off(p, 'bones', -8, 4, 0.5, 4, 3, 1.4, { solid: 0 }); break;
-      case 'barrow_sveshtari': case 'barrow_kazanlak': for (const [dx, dz, w] of [[0, -14, 20], [-19, 3, 12], [18, 5, 13]]) { const rot = Math.atan2(-dx, -dz); off(p, 'barrow', dx, dz, rot, w, w, w * 0.36, { round: 1, r: w * 0.42 }); } ring(p, 'menhir', 7, 8, 1.1, 0.9, 2.4, RND, 0.2); off(p, 'horsetail', 4, -2, 0, 0.5, 0.5, 6, RND); break;
+      case 'barrow_sveshtari': case 'barrow_kazanlak': { // могилите се завъртат около центъра, докато пътят остане свободен
+        const M = [[0, -14, 20], [-19, 3, 12], [18, 5, 13]]; let ba = 0, bs = -1e9; const turn = ([dx, dz], a) => [dx * Math.cos(a) + dz * Math.sin(a), dz * Math.cos(a) - dx * Math.sin(a)];
+        for (let i = 0; i < 24; i++) { const a = i / 24 * 2 * PI; let m = 1e9; for (const q of M) { const [x, z] = turn(q, a); m = Math.min(m, roadDist(p.x + x, p.z + z) - q[2] * 0.5); } if (m > bs + 0.05) { bs = m; ba = a; } }
+        for (const q of M) { const [dx, dz] = turn(q, ba), w = q[2]; const rot = Math.atan2(-dx, -dz); off(p, 'barrow', dx, dz, rot, w, w, w * 0.36, { round: 1, r: w * 0.42 }); } } ring(p, 'menhir', 7, 8, 1.1, 0.9, 2.4, RND, 0.2); off(p, 'horsetail', 4, -2, 0, 0.5, 0.5, 6, RND); break;
       case 'camp_avar': ring(p, 'yurt', 6, 15, 7, 7, 4.2, RND, 0.3); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); ring(p, 'horsetail', 4, 7, 0.5, 0.5, 6, RND, 0.7); ring(p, 'stakes', 12, 25, 6, 1, 1.8, {}, 0.1); break;
       case 'camp_romei_south': ring(p, 'tent_red', 8, 14, 5, 5, 3.4, {}, 0.2); ring(p, 'tent_red', 6, 21, 5, 5, 3.4, {}, 0.7); off(p, 'eagle_standard', 0, -4, 0, 0.6, 0.6, 6, RND); off(p, 'campfire', 3, 3, 0, 2, 2, 1.2, RND); ring(p, 'stakes', 16, 27, 7, 1, 1.8, {}, 0.1); break;
       case 'camp_razboinici': ring(p, 'tent', 5, 11, 4.5, 4.5, 3, {}, 0.5); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'crates', 5, -4, 0.5, 2.4, 2, 1.8); off(p, 'cart', -6, 3, 1, 2.2, 3.6, 1.6); ring(p, 'stakes', 10, 20, 6, 1, 1.8, {}, 0.25); break;
@@ -605,7 +608,7 @@ export function forestAt(x, z) {
   for (let z = Z0 + 40; z < -Z0 - 40; z += G) for (let x = X0 + 40; x < -X0 - 40; x += G) {
     const u = R(), a = R(), b = R(), px = x + (a - 0.5) * G * 0.86, pz = z + (b - 0.5) * G * 0.86, k = gi(px, pz);
     if (BND[k] < 3 || SEA[k]) continue;
-    const f = forestAt(px, pz); if (u > 0.012 + f * 0.36) continue;
+    const f = forestAt(px, pz); if (u > 0.012 + f * 0.338) continue;
     const y = dem(px, pz), s = demSlope(px, pz); if (s > 0.36 || y > 92 || !free(px, pz, 1.5)) continue;
     add(pickTree(REG[k], px, pz, y), px, pz, 0.78 + R() * 0.5);
   }
@@ -631,7 +634,7 @@ export function forestAt(x, z) {
   scatter('herb_sage', 330, (r, x, z) => (1 - forestAt(x, z)) * ([0.9, 0.8, 1, 0.3, 0.8, 0.4, 0.3, 0.1][r] || 0));
   scatter('herb_edelweiss', 130, (r, x, z) => smooth(62, 82, dem(x, z)));
   scatter('herb_rose', 260, (r, x, z) => (r === 4 ? 0.12 + 0.88 * (1 - smooth(120, 330, Math.sqrt((x - POIS.barrow_kazanlak.x) ** 2 + (z - POIS.barrow_kazanlak.z) ** 2))) : 0), 0.8, 1.2, 3);
-  scatter('salt', 90, (r, x, z, k) => (D_SEA[k] < 26 && r !== 8 ? 1 : 0), 0.8, 1.3, 4);
+  scatter('salt', 150, (r, x, z, k) => (D_SEA[k] < 26 && r !== 8 ? 1 : 0), 0.8, 1.3, 4);
   // тръстика по бавните води и езерата
   for (let n = 0, t = 0; n < 300 && t < 9000; t++) {
     const lake = R() < 0.3; let x, z;

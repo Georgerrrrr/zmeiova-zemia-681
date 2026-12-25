@@ -18,6 +18,17 @@ if ([ROOT, CLIENT, path.parse(OUT).root].includes(OUT) || inside(OUT, ROOT)) thr
 /** Път на файл в URL пространството на играта: client/ е коренът, а shared/ и server/ стоят до него. */
 const urlPath = (file) => slash(inside(CLIENT, file) ? path.relative(CLIENT, file) : path.relative(ROOT, file));
 
+// new Worker(new URL('./x.js', import.meta.url)) не се следва от esbuild: всеки worker става отделен вход js/w-….js.
+const WORKER = /(new\s+Worker\(\s*new\s+URL\(\s*)(['"])([^'"]+)\2(\s*,\s*)import\.meta\.url/g;
+const workerFile = (from, spec) => path.resolve(path.dirname(from), spec);
+const workerName = (file) => 'w-' + urlPath(file).replace(/^js\//, '').replace(/\.m?js$/, '').replaceAll('/', '-');
+const workers = {};
+for (const f of fs.readdirSync(path.join(CLIENT, 'js'), { recursive: true })) {
+  if (!/\.m?js$/.test(f)) continue;
+  const from = path.join(CLIENT, 'js', f);
+  for (const m of fs.readFileSync(from, 'utf8').matchAll(WORKER)) { const w = workerFile(from, m[3]); workers[workerName(w)] = w; }
+}
+
 const gameUrls = {
   name: 'game-urls',
   setup(b) {
@@ -33,7 +44,8 @@ const gameUrls = {
     b.onLoad({ filter: /\.m?js$/ }, (a) => {
       if (VENDOR.test(a.path)) return;
       const src = fs.readFileSync(a.path, 'utf8');
-      return { loader: 'js', contents: src.replaceAll('import.meta.url', `(new URL(${JSON.stringify('../' + urlPath(a.path))}, import.meta.url).href)`) };
+      const own = src.replace(WORKER, (_, head, q, spec, sep) => `${head}"./${workerName(workerFile(a.path, spec))}.js"${sep}import.meta\0url`);
+      return { loader: 'js', contents: own.replaceAll('import.meta.url', `(new URL(${JSON.stringify('../' + urlPath(a.path))}, import.meta.url).href)`).replaceAll('import.meta\0url', 'import.meta.url') };
     });
   },
 };
@@ -42,7 +54,7 @@ fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(path.join(OUT, 'js'), { recursive: true });
 
 const result = await build({
-  absWorkingDir: ROOT, entryPoints: { main: path.join(CLIENT, 'js', 'main.js') }, outdir: path.join(OUT, 'js'),
+  absWorkingDir: ROOT, entryPoints: { main: path.join(CLIENT, 'js', 'main.js'), ...workers }, outdir: path.join(OUT, 'js'),
   bundle: true, splitting: true, format: 'esm', platform: 'browser', target: 'es2022', minify: true, legalComments: 'eof',
   charset: 'utf8', chunkNames: 'c-[hash]', metafile: true, plugins: [gameUrls], logLevel: 'warning',
 });
@@ -59,6 +71,29 @@ const skip = (f) => path.basename(f).startsWith('.');
 for (const dir of ['assets', 'css']) {
   const from = path.join(CLIENT, dir);
   if (fs.existsSync(from)) fs.cpSync(from, path.join(OUT, dir), { recursive: true, filter: (f) => !skip(f) });
+}
+
+// Стотиците кратки реплики се събират в пакети по ~1 MB, а fetch ги вади оттам: статичните хостове ограничават броя файлове.
+const PACK = 1 << 20;
+let voiceShim = '';
+{
+  const dir = path.join(OUT, 'assets', 'voice');
+  const list = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.mp3')).sort() : [];
+  if (list.length > 40) {
+    const index = {}; let chunks = [], size = 0, pack = 0;
+    const flush = () => { if (chunks.length) fs.writeFileSync(path.join(dir, `pack-${pack++}.bin`), Buffer.concat(chunks)); chunks = []; size = 0; };
+    for (const f of list) {
+      const b = fs.readFileSync(path.join(dir, f));
+      if (size && size + b.length > PACK) flush();
+      index[f] = [pack, size, b.length]; chunks.push(b); size += b.length;
+      fs.rmSync(path.join(dir, f));
+    }
+    flush();
+    voiceShim = `(()=>{const I=${JSON.stringify(index)},B=new URL('../assets/voice/',document.currentScript.src).href,P={},F=window.fetch.bind(window);
+window.fetch=async(q,o)=>{const u=new URL(q&&q.url||q,document.baseURI).href,e=u.startsWith(B)&&I[u.slice(B.length)];if(!e)return F(q,o);
+const n=e[0],b=await(P[n]||(P[n]=F(B+'pack-'+n+'.bin').then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).catch(x=>{delete P[n];throw x})));
+return new Response(b.slice(e[1],e[1]+e[2]),{headers:{'Content-Type':'audio/mpeg'}})}})();\n`;
+  }
 }
 fs.copyFileSync(path.join(CLIENT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
 
@@ -78,7 +113,7 @@ html = html.replace(/<style>([\s\S]*?)<\/style>/g, (_, css) => {
   fs.writeFileSync(path.join(OUT, name), css);
   return `<link rel="stylesheet" href="./${name}">`;
 });
-fs.writeFileSync(path.join(OUT, 'js', 'solo-flag.js'), 'window.__SOLO__=true;\n');
+fs.writeFileSync(path.join(OUT, 'js', 'solo-flag.js'), 'window.__SOLO__=true;\n' + voiceShim);
 html = html.replace(/<\/head>/, '<script src="./js/solo-flag.js"></script>\n</head>');
 if (!/src=["']\.?\/?js\/main\.js["']/.test(html)) problems.push('index.html: липсва <script src="./js/main.js">');
 if (/(src|href)=["'](\/|https?:)/.test(html)) problems.push('index.html: абсолютен или външен адрес');

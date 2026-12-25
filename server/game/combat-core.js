@@ -348,7 +348,7 @@ export function buildCombat(world, deps) {
       if (wait <= QUEUE_MS) { p._queued = { ability: abilityId, tgt: tgtId, until: now + QUEUE_MS + 100 }; return true; }
       return fail(p, p.cast ? 'Вече правиш заклинание.' : 'Умението още не е готово.', 'cooldown');
     }
-    if ((ab.cost || 0) > p.res) return fail(p, { rage: 'Нямаш достатъчно ярост.', mana: 'Нямаш достатъчно мана.', energy: 'Нямаш достатъчно енергия.', focus: 'Нямаш достатъчно съсредоточеност.' }[CLASSES[p.classId]?.resource] || 'Нямаш достатъчно сили.', 'no_mana');
+    if ((ab.cost || 0) > p.res) return fail(p, { rage: 'Нямаш достатъчно гняв.', mana: 'Нямаш достатъчно мана.', energy: 'Нямаш достатъчно енергия.', focus: 'Нямаш достатъчно съсредоточие.' }[CLASSES[p.classId]?.resource] || 'Нямаш достатъчно сили.', 'no_mana');
     const tgt = pickTarget(p, ab, tgtId ?? p.target);
     if (needsTarget(ab) && !tgt) return fail(p, 'Нямаш подходяща цел.', 'no_target');
     if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !inRange(p, tgt, ab.range)) return fail(p, 'Целта е твърде далеч.', 'range');

@@ -36,7 +36,7 @@ export const CLASSES = byId([
       { name: 'Небесната стълба', desc: 'Мана, бързи заклинания и прозрение.', icon: 'star' }] },
   { id: 'ranger', name: 'Стрелец', role: 'dps', color: '#5f9e45', icon: 'bow', resource: 'focus',
     desc: 'Рогов лък, тетива от жила и око на сокол. Стрелецът държи разстояние, залага ями и пуска партския изстрел, от който бяха разбити цели легиони.',
-    base: { hp: 69, res: 100, power: 11, armor: 7, crit: 0.08 }, perLevel: { hp: 15.5, res: 0, power: 2.4, armor: 3.4 }, resRegen: 6,
+    base: { hp: 66, res: 100, power: 11, armor: 4, crit: 0.08 }, perLevel: { hp: 15.5, res: 0, power: 2.4, armor: 3.7 }, resRegen: 6,
     weapons: ['bow'],
     startEquip: { weapon: 'start_bow', chest: 'start_vest', legs: 'start_pants' },
     startItems: [{ item: 'bread', qty: 5 }, { item: 'potion_heal_1', qty: 2 }],

@@ -42,7 +42,7 @@ const CLASS_ABILITIES = [
   A('mage', 18, 'm_perun', 'Гневът на Перун', 'thunder', { school: 'arcane', cost: 65, cooldown: 25, castTime: 2, range: 28, area: spot(7), anim: 'channel', vfx: 'strike', color: '#e6f0ff', desc: 'Призовава гръмовержеца на славяните: опустошителна мълния върху врага и околните.', effects: [dmg(45, 2.4), aura('stun_short')] }),
   // ---------- Стрелец: разстояние, ями, отрова, партски изстрел ----------
   A('ranger', 1, 'r_aimed', 'Точен изстрел', 'arrow', { cost: 18, cooldown: 3, range: 30, anim: 'shoot', vfx: 'projectile', desc: 'Прицелен изстрел в слабото място.', effects: [dmg(5, 0.4, 1)] }),
-  A('ranger', 1, 'r_lame', 'Куцаща стрела', 'mark', { cost: 12, cooldown: 9, range: 30, anim: 'shoot', vfx: 'projectile', desc: 'Стрела в крака: врагът куца 5 сек.', effects: [dmg(3, 0.3, 0.6), aura('lame')] }),
+  A('ranger', 1, 'r_lame', 'Спъваща стрела', 'mark', { cost: 12, cooldown: 9, range: 30, anim: 'shoot', vfx: 'projectile', desc: 'Стрела в крака: врагът куца 5 сек.', effects: [dmg(3, 0.3, 0.6), aura('lame')] }),
   A('ranger', 3, 'r_pit', 'Вълча яма', 'trap', { cost: 15, cooldown: 18, range: 20, area: spot(4), anim: 'cast', vfx: 'nova', school: 'nature', color: '#a07a48', desc: 'Земята под врага пропада и го приковава за 2 сек.', effects: [dmg(5, 0.3), aura('pit')] }),
   A('ranger', 5, 'r_venom', 'Змийска стрела', 'poison', { cost: 18, cooldown: 10, range: 30, anim: 'shoot', vfx: 'projectile', school: 'nature', desc: 'Стрела, топена в отрова от пепелянка. Трови 12 сек.', effects: [dmg(3, 0.2, 0.4), aura('venom')] }),
   A('ranger', 8, 'r_triple', 'Тройна стрела', 'multishot', { cost: 26, cooldown: 6, range: 22, area: around(22, { cone: 45 }), anim: 'shoot', vfx: 'cone', desc: 'Три стрели наведнъж поразяват всички врагове отпред.', effects: [dmg(6, 0.45, 0.8)] }),
@@ -82,7 +82,7 @@ const RACE_ABILITIES = [
 // Щетите на мобовете са абсолютни: power умножава mob.damage (нивото е отчетено там), base е 0.
 const M = (id, name, icon, o) => A(null, 1, id, name, icon, { gcd: false, cooldown: 8, ...o });
 const MOB_ABILITIES = [
-  M('mob_gore', 'Глиганско боде', 'horn', { range: 12, castTime: 0.4, anim: 'bite', vfx: 'charge', desc: 'Затичва се и боде.', effects: [{ kind: 'charge' }, dmg(0, 1.3)] }),
+  M('mob_gore', 'Промушване', 'horn', { range: 12, castTime: 0.4, anim: 'bite', vfx: 'charge', desc: 'Затичва се и промушва.', effects: [{ kind: 'charge' }, dmg(0, 1.3)] }),
   M('mob_bite', 'Разкъсваща захапка', 'fang', { anim: 'bite', desc: 'Захапка, която кърви.', effects: [dmg(0, 0.8), aura('mob_bleed')] }),
   M('mob_howl', 'Вой на глутницата', 'shout', { target: 'self', range: 0, anim: 'shout', vfx: 'buff', desc: 'Воят озверява вълка.', effects: [aura('mob_frenzy', 'self')] }),
   M('mob_claw', 'Мечешка лапа', 'claw', { castTime: 0.7, anim: 'slam', desc: 'Тежък удар, който отблъсква.', effects: [dmg(0, 1.6), { kind: 'knockback', distance: 3 }] }),
@@ -101,9 +101,9 @@ const MOB_ABILITIES = [
   M('mob_dance', 'Омайно хоро', 'moon', { range: 14, castTime: 1.5, anim: 'channel', vfx: 'nova', school: 'nature', color: '#a8f0e0', desc: 'Омайва и отнема силите на жертвата.', effects: [dmg(0, 0.8), aura('mob_charm')] }),
   // Босове
   M('boss_kk_ride', 'Яхване до петлите', 'horse', { range: 25, castTime: 0.8, anim: 'slam', vfx: 'charge', school: 'shadow', desc: 'Караконджулът скача на гърба на жертвата и я зашеметява.', effects: [{ kind: 'charge' }, dmg(0, 1.5), aura('stun_short')] }),
-  M('boss_kk_stomp', 'Мръсни дни', 'skull', { range: 12, area: around(8), telegraph: 1.8, castTime: 1.8, anim: 'slam', vfx: 'nova', school: 'shadow', desc: 'Тъпче земята: бягай извън кръга!', effects: [dmg(0, 3.4), aura('lame')] }),
+  M('boss_kk_stomp', 'Мръсни дни', 'skull', { range: 12, area: around(8), telegraph: 1.8, castTime: 1.8, anim: 'slam', vfx: 'nova', school: 'shadow', desc: 'Тъпче земята: бягай извън кръга!', effects: [dmg(0, 3.5), aura('lame')] }),
   M('boss_kk_call', 'Зов към сянката', 'shout', { target: 'self', range: 0, anim: 'shout', vfx: 'buff', school: 'shadow', desc: 'Вика малките караконджулчета.', effects: [{ kind: 'summon', mob: 'karakondzhulche', count: 2 }] }),
-  M('boss_lamya_breath', 'Трите паста', 'poison', { range: 14, area: around(14, { cone: 80 }), telegraph: 1.8, castTime: 1.8, anim: 'channel', vfx: 'cone', school: 'nature', desc: 'Трите глави бълват отрова напред.', effects: [dmg(0, 2.2), aura('mob_poison')] }),
+  M('boss_lamya_breath', 'Трите пасти', 'poison', { range: 14, area: around(14, { cone: 80 }), telegraph: 1.8, castTime: 1.8, anim: 'channel', vfx: 'cone', school: 'nature', desc: 'Трите глави бълват отрова напред.', effects: [dmg(0, 2.2), aura('mob_poison')] }),
   M('boss_lamya_tail', 'Удар с опашка', 'wind', { range: 9, area: around(8), telegraph: 1.4, castTime: 1.4, anim: 'spin', vfx: 'nova', desc: 'Опашката помита всичко наоколо.', effects: [dmg(0, 1.8), { kind: 'knockback', distance: 7 }] }),
   M('boss_lamya_thirst', 'Пресушаване', 'heart', { range: 20, castTime: 2, anim: 'channel', vfx: 'beam', school: 'nature', desc: 'Ламята изпива силата на жертвата, както е изпила кладенците.', effects: [dmg(0, 1.4), aura('boss_leech', 'self')] }),
   M('boss_hala_storm', 'Градоносен облак', 'snowflake', { range: 30, area: spot(7), telegraph: 1.8, castTime: 1.8, anim: 'channel', vfx: 'rain', school: 'frost', desc: 'Град с големина на юмрук пада в кръга.', effects: [dmg(0, 2.2), aura('chill')] }),

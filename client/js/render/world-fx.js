@@ -17,8 +17,8 @@ function borderMist(noiseTex) {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, uNoise: { value: noiseTex } },
     vertexShader: 'attribute float aH; varying float vH; varying vec3 vW; void main(){ vH = aH; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: `precision highp float; uniform sampler2D uNoise; varying float vH; varying vec3 vW; ${ATMO_GLSL}
-      void main(){ float d = distance(vW, cameraPosition); float near = smoothstep(120.0, 30.0, d) * smoothstep(0.5, 6.0, d); if (near < 0.01) discard; vec2 q = vec2(vW.x + vW.z, vW.y * 1.6 - (vW.x - vW.z) * 0.4) * 0.011; float n = texture2D(uNoise, q + vec2(uTime * 0.008, -uTime * 0.004)).r * 0.6 + texture2D(uNoise, q * 2.7 - vec2(uTime * 0.012, 0.0)).g * 0.4;
-        float a = smoothstep(0.0, 0.12, vH) * smoothstep(1.0, 0.15, vH + (n - 0.5) * 1.1) * near * smoothstep(0.2, 0.62, n) * 0.92; gl_FragColor = vec4(skyBase(normalize(vec3(vW.x - cameraPosition.x, d * 0.06, vW.z - cameraPosition.z))) * 1.04, a);
+      void main(){ float d = distance(vW, cameraPosition); float near = smoothstep(120.0, 30.0, d) * smoothstep(0.5, 6.0, d); if (near < 0.01) discard; vec2 q = vec2(vW.x + vW.z, vW.y * 2.2 + (vW.x - vW.z) * 0.9) * 0.009; float n = texture2D(uNoise, q + vec2(uTime * 0.008, -uTime * 0.004)).r * 0.6 + texture2D(uNoise, q * 2.7 - vec2(uTime * 0.012, 0.0)).g * 0.4;
+        float a = smoothstep(0.0, 0.12, vH) * smoothstep(1.0, 0.15, vH + (n - 0.5) * 1.1) * near * smoothstep(0.2, 0.62, n) * 0.7 * smoothstep(0.02, 0.3, abs(dot(normalize(cross(dFdx(vW), dFdy(vW))), normalize(vW - cameraPosition)))); gl_FragColor = vec4(skyBase(normalize(vec3(vW.x - cameraPosition.x, d * 0.06, vW.z - cameraPosition.z))) * 1.04, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` })); m.renderOrder = 5; m.frustumCulled = false; m.name = 'border-mist'; return m;
@@ -33,7 +33,7 @@ export function createFx({ scene, noiseTex, quality }) {
       void main(){ vec3 B = vec3(44.0, 20.0, 44.0), q = aS.xyz * B, c; float k = aS.w, s; vec3 w;
         if (k < uMix.x) { q += vec3(uTime * 1.6 + sin(uTime + k * 40.0) * 0.8, -uTime * (2.0 + k * 1.5), uTime * 0.7); s = 0.10; c = (uAmb + uLightCol) * 1.1; vC = vec4(c, 0.9); }
         else if (k < uMix.x + uMix.y) { q += vec3(sin(uTime * 0.5 + aS.x * 30.0), sin(uTime * 0.7 + aS.z * 20.0), cos(uTime * 0.43 + aS.y * 30.0)) * 1.6; B.y = 5.0; s = 0.11; float b = pow(max(sin(uTime * 1.4 + aS.x * 60.0), 0.0), 2.0); vC = vec4(vec3(0.75, 1.0, 0.25) * 2.2, b); }
-        else if (k < uMix.x + uMix.y + uMix.z) { q += vec3(uTime * 0.5 + sin(uTime * 0.6 + aS.y * 20.0) * 1.2, sin(uTime * 0.8 + aS.x * 20.0) * 0.6 - uTime * 0.05, uTime * 0.3); B.y = 9.0; s = 0.045; vC = vec4((uLightCol + uAmb) * vec3(1.2, 1.15, 0.9), 0.55); }
+        else if (k < uMix.x + uMix.y + uMix.z) { q += vec3(uTime * 0.5 + sin(uTime * 0.6 + aS.y * 20.0) * 1.2, sin(uTime * 0.8 + aS.x * 20.0) * 0.6 - uTime * 0.05, uTime * 0.3); B.y = 9.0; s = 0.03; vC = vec4((uLightCol + uAmb) * vec3(1.2, 1.15, 0.9), 0.55); }
         else { gl_Position = vec4(2.0, 2.0, 2.0, 1.0); gl_PointSize = 0.0; vC = vec4(0.0); return; }
         vec3 o = vec3(uCam.x, B.y > 15.0 ? uCam.y : uFocus.y + B.y * 0.5 - 0.3, uCam.z); w = o + mod(q - o, B) - B * 0.5; vec4 p = viewMatrix * vec4(w, 1.0); vC.a *= smoothstep(22.0, 14.0, -p.z) * smoothstep(0.4, 1.5, -p.z); gl_Position = projectionMatrix * p; gl_PointSize = clamp(uPx * s / -p.z, 1.0, 26.0); }`,
     fragmentShader: `varying vec4 vC; void main(){ float d = length(gl_PointCoord - 0.5); float a = smoothstep(0.5, 0.1, d) * vC.a; if (a < 0.01) discard; gl_FragColor = vec4(vC.rgb, a);

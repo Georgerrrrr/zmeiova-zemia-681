@@ -26,24 +26,24 @@ const LUDOGORIE = [
   mob('stopan', 'Смок стопанин', [3, 5], ['ludogorie'], 14, 'drake', ['#5a7a3a', '#d8c860'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4', { ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
   mob('nava', 'Нава', [3, 5], ['ludogorie'], 18, 'wraith', ['#a8a0d0', '#e8e4ff'], 'navi_dust:0.8:1-2 feather:0.5:1-2 bone:0.2', { night: true, hp: 0.85, dps: 0.9, range: 2.6, model: { scale: 0.8 }, abilities: ab(['mob_shadowbolt', 9]) }),
   mob('karakondzhulche', 'Караконджулче', [4, 5], ['ludogorie'], 20, 'karakondzhul', ['#4a3a4a', '#a05a3a'], 'karakondzhul_claw:0.6 wool:0.6:1-2 bone:0.4 honey:0.1', { night: true, pack: [1, 2], as: 1.8, model: { scale: 0.7 }, abilities: ab(['mob_howl', 12, 0.5]) }),
-  mob('razboinik', 'Разбойник', [3, 5], ['ludogorie'], 14, 'humanoid', ['#6a4a30', '#8a2a20'], 'bread:0.25 leather:0.3 copper_ore:0.4:1-2 thread:0.3:1-2', { poi: ['camp_razboinici'], pack: [2, 2], armor: 6, model: { weapon: 'axe' } }),
+  mob('razboinik', 'Разбойник', [3, 5], ['ludogorie'], 14, 'humanoid', ['#6a4a30', '#8a2a20'], 'bread:0.25 leather:0.3 copper_ore:0.4:1-2 thread:0.3:1-2', { poi: ['camp_razboinici'], pack: [1, 2], armor: 6, model: { weapon: 'axe' } }),
   mob('voivoda_dragul', 'Войводата Драгул', [5, 5], ['ludogorie'], 1, 'humanoid', ['#4a3020', '#b8862a'], 'axe_2:0.35 copper_ingot:1:2-4 potion_heal_1:0.6:1-2 heavy_head_2:0.25', { poi: ['camp_razboinici'], elite: true, hp: 2.6, dps: 1.4, as: 2.4, armor: 8, model: { weapon: 'axe', scale: 1.15 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
 ];
 const COAST = [
   mob('rak', 'Скален рак', [4, 6], ['coast'], 26, 'crab', ['#c8603a', '#f0c8a0'], 'crab_shell:0.8 meat:0.6 salt:0.5:1-2', { ...neutral, hp: 1.05, dps: 0.9, speed: 4, armor: 8, abilities: ab(['mob_pinch', 9]) }),
   mob('morski_orel', 'Морски орел', [5, 7], ['coast'], 16, 'eagle', ['#6a5038', '#f4f0e4'], 'feather:1:2-4 meat:0.3 storm_feather:0.05', { ...neutral, hp: 0.8, as: 1.6, speed: 7 }),
   mob('vodnik', 'Водник', [6, 8], ['coast'], 24, 'slime', ['#3a7a8a', '#a0e0d8'], 'black_pearl:0.5 slime:0.8:1-2 fish:0.5 reed:0.4:1-3', { speed: 5.4, abilities: ab(['mob_frostbolt', 10]) }),
-  mob('pirat', 'Понтийски пират', [6, 8], ['coast'], 14, 'humanoid', ['#3a5a7a', '#d8c8a0'], 'pirate_loot:0.35 fish_soup:0.15 linen:0.4 iron_ore:0.4:1-2 salt:0.4:1-2', { poi: ['camp_pirati'], pack: [2, 2], dps: 1.15, as: 1.7, speed: 6.2, armor: 5, model: { weapon: 'sword' } }),
+  mob('pirat', 'Понтийски пират', [6, 8], ['coast'], 14, 'humanoid', ['#3a5a7a', '#d8c8a0'], 'pirate_loot:0.35 fish_soup:0.15 linen:0.4 iron_ore:0.4:1-2 salt:0.4:1-2', { poi: ['camp_pirati'], pack: [1, 2], dps: 1.28, as: 1.7, speed: 6.2, armor: 5, model: { weapon: 'sword' } }),
   mob('kapitan_kosta', 'Капитан Едноухия', [8, 8], ['coast'], 1, 'humanoid', ['#20304a', '#c8a040'], 'dagger_2:0.35 cape_2:0.3 pirate_loot:1:2-4 iron_ingot:0.8:1-3', { poi: ['camp_pirati'], elite: true, hp: 2.6, dps: 1.4, as: 1.8, armor: 7, model: { weapon: 'sword', scale: 1.12 }, abilities: ab(['mob_bite', 8], ['mob_slam', 12]) }),
 ];
 const DANUBE = [
   mob('div_kon', 'Див степен кон', [6, 9], ['danube'], 20, 'horse', ['#a07040', '#3a2a1a'], 'hide:1:1-2 wool:0.8:1-3 meat:0.8:1-3 milk:0.4:1-2', { ...passive, hp: 0.9, dps: 0.6, speed: 8.5, pack: [2, 4] }),
-  mob('stepen_valk', 'Степен вълк', [6, 8], ['danube'], 28, 'wolf', ['#b8a080', '#e8dcc0'], 'hide:0.8 thick_hide:0.2 wool:0.8:1-2 fang:0.5 meat:0.4', { hp: 0.95, dps: 1.15, as: 1.7, speed: 6.4, pack: [2, 2], abilities: ab(['mob_howl', 14, 0.6]) }),
+  mob('stepen_valk', 'Степен вълк', [6, 8], ['danube'], 28, 'wolf', ['#b8a080', '#e8dcc0'], 'hide:0.8 thick_hide:0.2 wool:0.8:1-2 fang:0.5 meat:0.4', { hp: 0.95, dps: 1.28, as: 1.7, speed: 6.4, pack: [1, 2], abilities: ab(['mob_howl', 14, 0.6]) }),
   mob('blatnik', 'Блатник', [7, 9], ['danube'], 22, 'slime', ['#5a6a2a', '#a8b85a'], 'slime:0.9:1-3 reed:0.6:2-4 vial:0.1 mushroom:0.3:1-2', { hp: 1.1, dps: 0.9, speed: 5, abilities: ab(['mob_venom', 9]) }),
   mob('getski_mrtvets', 'Гетски мъртвец', [7, 9], ['danube', 'ludogorie'], 16, 'skeleton', ['#d8ccb0', '#7a6a4a'], 'bone:1:1-3 copper_ingot:0.3 navi_dust:0.4 iron_ore:0.4:1-2', { poi: ['barrow_sveshtari'], armor: 6, model: { weapon: 'sword' } }),
   mob('getski_tsar', 'Незаспалият цар', [9, 9], ['danube', 'ludogorie'], 1, 'skeleton', ['#e8dcb8', '#c8a040'], 'amulet_3:0.3 mace_3:0.3 silver_ore:0.7:2-4 navi_dust:1:2-4', { poi: ['barrow_sveshtari'], elite: true, hp: 2.6, dps: 1.4, as: 2.4, armor: 7, model: { weapon: 'mace', scale: 1.25 }, abilities: ab(['mob_shadowbolt', 9], ['mob_slam', 12]) }),
-  mob('avarin', 'Аварски воин', [9, 11], ['danube'], 16, 'humanoid', ['#7a5a3a', '#c8a040'], 'avar_buckle:0.3 iron_ore:0.6:1-3 leather:0.4 kumis:0.12', { poi: ['camp_avar'], pack: [2, 2], speed: 6.2, armor: 6, model: { weapon: 'sword' }, abilities: ab(['mob_howl', 14, 0.5]) }),
-  mob('avarski_kapkan', 'Капкан Баяндур', [11, 11], ['danube'], 1, 'humanoid', ['#5a3a20', '#e8c050'], 'sword_3:0.35 leather_chest_3:0.3 avar_buckle:1:2-4 iron_ingot:1:2-4', { poi: ['camp_avar'], elite: true, hp: 2.6, dps: 1.4, as: 2.2, armor: 7, model: { weapon: 'sword', scale: 1.15 }, abilities: ab(['mob_gore', 12], ['mob_slam', 11]) }),
+  mob('avarin', 'Аварски воин', [9, 11], ['danube'], 16, 'humanoid', ['#7a5a3a', '#c8a040'], 'avar_buckle:0.3 iron_ore:0.6:1-3 leather:0.4 kumis:0.12', { poi: ['camp_avar'], pack: [1, 2], speed: 6.2, armor: 6, model: { weapon: 'sword' }, abilities: ab(['mob_howl', 14, 0.5]) }),
+  mob('avarski_kapkan', 'Капхан Баяндур', [11, 11], ['danube'], 1, 'humanoid', ['#5a3a20', '#e8c050'], 'sword_3:0.35 leather_chest_3:0.3 avar_buckle:1:2-4 iron_ingot:1:2-4', { poi: ['camp_avar'], elite: true, hp: 2.6, dps: 1.4, as: 2.2, armor: 7, model: { weapon: 'sword', scale: 1.15 }, abilities: ab(['mob_gore', 12], ['mob_slam', 11]) }),
 ];
 const BALKAN = [
   mob('mechka', 'Кафява мечка', [9, 12], ['balkan'], 26, 'bear', ['#5a3a24', '#8a6a48'], 'thick_hide:1:1-2 meat:1:2-4 honey:0.5', { hp: 1.15, dps: 0.9, as: 2.4, abilities: ab(['mob_claw', 10]) }),
@@ -53,9 +53,9 @@ const BALKAN = [
   mob('kamenen_velikan', 'Каменен великан', [11, 12], ['balkan', 'danube'], 7, 'golem', ['#a8583a', '#7a7468'], 'stone_heart:1:1-2 stone:1:4-8 silver_ore:0.6:1-3 mace_3:0.1', { poi: ['belogradchik'], elite: true, hp: 2.4, dps: 1.35, as: 2.8, speed: 4.4, armor: 12, model: { scale: 1.5 }, abilities: ab(['mob_slam', 10]) }),
 ];
 const THRACE = [
-  mob('chakal', 'Чакал', [11, 13], ['thrace'], 28, 'wolf', ['#c09058', '#6a4a30'], 'thick_hide:0.5 fang:0.6 wool:0.6:1-2 meat:0.4', { hp: 0.92, as: 1.5, speed: 6.6, pack: [2, 3], model: { scale: 0.85 }, abilities: ab(['mob_bite', 10]) }),
+  mob('chakal', 'Чакал', [11, 13], ['thrace'], 28, 'wolf', ['#c09058', '#6a4a30'], 'thick_hide:0.5 fang:0.6 wool:0.6:1-2 meat:0.4', { hp: 0.92, as: 1.5, speed: 6.6, pack: [1, 2], model: { scale: 0.85 }, abilities: ab(['mob_bite', 10]) }),
   mob('yuda', 'Полска юда', [12, 14], ['thrace'], 22, 'samodiva', ['#8a9a5a', '#2a2a30'], 'rose:0.5:1-2 silk:0.5 navi_dust:0.6:1-2 venom:0.3', { hp: 0.9, dps: 0.8, range: 12, abilities: ab(['mob_roots', 13], ['mob_shadowbolt', 8]) }),
-  mob('stratiot', 'Ромейски стратиот', [11, 14], ['thrace'], 20, 'humanoid', ['#a02a2a', '#d8b860'], 'imperial_seal:0.55 romei_coin:0.3 iron_ingot:0.4:1-2 bread:0.2', { poi: ['camp_romei_south'], pack: [2, 2], hp: 1.05, armor: 9, model: { weapon: 'sword' }, abilities: ab(['mob_shieldup', 14]) }),
+  mob('stratiot', 'Ромейски стратиот', [11, 14], ['thrace'], 20, 'humanoid', ['#a02a2a', '#d8b860'], 'imperial_seal:0.55 romei_coin:0.3 iron_ingot:0.4:1-2 bread:0.2', { poi: ['camp_romei_south'], pack: [1, 2], hp: 1.05, armor: 9, model: { weapon: 'sword' }, abilities: ab(['mob_shieldup', 14]) }),
   mob('romeiski_strelets', 'Ромейски стрелец', [12, 14], ['thrace'], 10, 'humanoid', ['#8a3a3a', '#c8b080'], 'imperial_seal:0.4 romei_coin:0.3 feather:0.8:2-4 finewood:0.4:1-2', { poi: ['camp_romei_south'], hp: 0.8, dps: 0.85, range: 18, as: 2.4, model: { weapon: 'bow' }, abilities: ab(['mob_arrow', 10]) }),
   mob('kentarh_leontii', 'Кентарх Леонтий', [14, 14], ['thrace'], 1, 'humanoid', ['#c02a2a', '#f0d070'], 'heavy_chest_4:0.25 sword_4:0.3 imperial_seal:1:2-3 romei_coin:1:2-4 silver_ingot:0.8:1-3', { poi: ['camp_romei_south'], elite: true, hp: 2.7, dps: 1.4, as: 2.2, armor: 11, model: { weapon: 'sword', scale: 1.15 }, abilities: ab(['mob_shieldup', 12], ['mob_slam', 10]) }),
   mob('trakiiska_syanka', 'Сянка на тракийски конник', [12, 14], ['thrace'], 16, 'skeleton', ['#c8b890', '#6a3a2a'], 'bone:1:1-3 silver_ore:0.6:1-3 navi_dust:0.7:1-3 silver_ingot:0.12', { poi: ['barrow_kazanlak'], armor: 7, model: { weapon: 'axe' }, abilities: ab(['mob_bite', 11]) }),
@@ -63,7 +63,7 @@ const THRACE = [
 const STRANDZHA = [
   mob('payak', 'Странджански паяк', [13, 15], ['strandzha'], 26, 'spider', ['#3a3028', '#c8a040'], 'silk:0.9:1-3 venom:0.6:1-2', { hp: 0.95, as: 1.7, abilities: ab(['mob_web', 13], ['mob_venom', 9]) }),
   mob('leshnik', 'Лешник', [14, 16], ['strandzha'], 18, 'treant', ['#5a4a2a', '#6a9a3a'], 'living_bark:0.9:1-2 finewood:0.8:1-3 resin:0.6:1-3', { hp: 1.15, dps: 0.85, as: 2.6, speed: 4.6, armor: 7, model: { scale: 1.2 }, abilities: ab(['mob_roots', 13], ['mob_slam', 14]) }),
-  mob('cheren_nestinar', 'Черен нестинар', [14, 16], ['strandzha'], 14, 'humanoid', ['#2a2020', '#ff7a2a'], 'coal:0.9:2-4 ember_heart:0.12 silver_ingot:0.4 rose_honey:0.15', { poi: ['camp_nestinari'], pack: [2, 2], dps: 1, model: { weapon: 'staff' }, abilities: ab(['mob_firespit', 9]) }),
+  mob('cheren_nestinar', 'Черен нестинар', [14, 16], ['strandzha'], 14, 'humanoid', ['#2a2020', '#ff7a2a'], 'coal:0.9:2-4 ember_heart:0.12 silver_ingot:0.4 rose_honey:0.15', { poi: ['camp_nestinari'], pack: [1, 2], dps: 1, model: { weapon: 'staff' }, abilities: ab(['mob_firespit', 9]) }),
   mob('zmeitsa', 'Змеица', [15, 16], ['strandzha'], 6, 'drake', ['#8a3a2a', '#f0a040'], 'zmey_scale:0.8:1-2 dragonglass:0.6:1-2 ember_heart:0.4 thick_hide:0.6', { elite: true, hp: 2.3, dps: 1.3, as: 2.2, armor: 7, model: { scale: 1.1 }, abilities: ab(['mob_firespit', 8], ['mob_gust', 14]) }),
 ];
 const RHODOPE = [
@@ -84,7 +84,7 @@ const boss = (id, name, L, region, shape, colors, loot, offering, scale, abiliti
   mob(id, name, [L, L], [region], 0, shape, colors, loot, { boss: true, hp: 13, dps: 2.1, as: 2.4, range: 4, speed: 5.8, aggro: 25, leash: 60, armor: 7, offering, abilities, ...o, model: { scale, ...o.model } });
 const BOSSES = [
   boss('boss_karakondzhul', 'Караконджулът', 5, 'ludogorie', 'karakondzhul', ['#3a2a3a', '#c8502a'], 'trophy_karakondzhul:1 e_kk_mask:0.34 e_kk_staff:0.34 e_kk_mace:0.34 navi_dust:1:4-8 copper_ingot:1:3-6', { item: 'karakondzhul_claw', qty: 5 }, 1.9,
-    ab(['boss_kk_stomp', 12], ['boss_kk_ride', 15], ['boss_kk_call', 34, 0.6]), { hp: 9, dps: 1.2 }),
+    ab(['boss_kk_stomp', 9], ['boss_kk_ride', 15], ['boss_kk_call', 34, 0.6]), { hp: 9.5, dps: 1.1 }),
   boss('boss_lamya', 'Триглавата ламя', 9, 'coast', 'lamya', ['#3a6a4a', '#d8c050'], 'trophy_lamya:1 e_lamya_shield:0.34 e_lamya_bow:0.34 e_lamya_cape:0.34 venom:1:3-6 iron_ingot:1:4-8', { item: 'black_pearl', qty: 5 }, 2.2,
     ab(['boss_lamya_breath', 15], ['boss_lamya_tail', 19], ['boss_lamya_thirst', 26, 0.5]), { hp: 11, dps: 1.8 }),
   boss('boss_hala', 'Халата от Хемус', 12, 'balkan', 'wraith', ['#5a7a9a', '#f0f8ff'], 'trophy_hala:1 e_hala_staff:0.34 e_hala_crown:0.34 e_hala_axe:0.34 storm_feather:1:4-8 silver_ingot:1:3-6', { item: 'storm_feather', qty: 5 }, 2.6,

@@ -32,8 +32,10 @@ export class GB {
   /** Цилиндър/конус с n страни; flat = без заглаждане. */
   cyl(r0, r1, h, n = 10, x = 0, y = 0, z = 0, { ao = 0.72, cap = true, flat = false, uv = null, a0 = 0, a1 = Math.PI * 2 } = {}) {
     const U = uv ?? Math.max(1, Math.round((r0 + r1) * Math.PI * this.us)), sl = (r0 - r1) / h, q = 1 / Math.hypot(1, sl);
+    const sw = this.tex === L.logs || this.tex === L.planks, b1 = this.p.length / 3; // дъските и трупите вървят по дължината
     if (flat) { for (let i = 0; i < n; i++) { const a = a0 + (a1 - a0) * i / n, b = a0 + (a1 - a0) * (i + 1) / n, s = [Math.sin(a), Math.sin(b)], c = [Math.cos(a), Math.cos(b)]; if (r1 > 0.001) this.quad([x + s[0] * r0, y, z + c[0] * r0], [x + s[1] * r0, y, z + c[1] * r0], [x + s[1] * r1, y + h, z + c[1] * r1], [x + s[0] * r1, y + h, z + c[0] * r1], [ao, ao, 1, 1]); else this.tri([x + s[0] * r0, y, z + c[0] * r0], [x + s[1] * r0, y, z + c[1] * r0], [x, y + h, z], [ao, ao, 1]); } }
     else { const b0 = this.p.length / 3; for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n, s = Math.sin(a), c = Math.cos(a); this.vert(x + s * r0, y, z + c * r0, s * q, sl * q, c * q, i / n * U, 0, ao); this.vert(x + s * r1, y + h, z + c * r1, s * q, sl * q, c * q, i / n * U, Math.hypot(h, r0 - r1) * this.us); } for (let i = 0; i < n; i++) { const k = b0 + i * 2; this.i.push(k, k + 2, k + 3, k, k + 3, k + 1); } }
+    if (sw) for (let k = b1; k < this.p.length / 3; k++) { const t = this.u[k * 2]; this.u[k * 2] = this.u[k * 2 + 1]; this.u[k * 2 + 1] = t; }
     if (cap && r1 > 0.02) { const c = this.vert(x, y + h, z, 0, 1, 0, 0.5, 0.5); for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; this.vert(x + Math.sin(a) * r1, y + h, z + Math.cos(a) * r1, 0, 1, 0, 0.5 + Math.sin(a) * r1 * this.us, 0.5 + Math.cos(a) * r1 * this.us); } for (let i = 1; i <= n; i++) this.i.push(c, c + i, c + i + 1); }
     return this;
   }
@@ -59,6 +61,13 @@ export class GB {
     const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, H = new Map(), s0 = R() * 99;
     const f = (i) => { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = `${X.toFixed(2)},${Y.toFixed(2)},${Z.toFixed(2)}`; if (!H.has(k)) H.set(k, 1 - wob / 2 + wob * Math.abs(Math.sin(X * 12.9 + Y * 78.2 + Z * 37.7 + s0) * 43758.5 % 1)); const q = H.get(k); return [x + X * rx * q, y + Y * ry * q, z + Z * rz * q]; };
     for (let i = 0; i < p.count; i += 3) { const a = f(i), b = f(i + 1), c = f(i + 2), k = (v) => ao + (1.05 - ao) * Math.min(1, Math.max(0, (v[1] - y) / ry * 0.5 + 0.55)); this.tri(a, b, c, [k(a), k(b), k(c)]); } g.dispose(); return this;
+  }
+  /** Скален стълб: пръстени с неправилен контур, плоско осветени. prof(t) = радиус спрямо височината 0..1; sq = сплескване по z. */
+  pillar(r, h, R, { n = 8, m = 6, prof = () => 1, wob = 0.22, sq = 1, y = 0, x = 0, z = 0, ao = 0.55, lean = 0, tops = true } = {}) {
+    const lx = (R() - 0.5) * lean * h, lz = (R() - 0.5) * lean * h, G = [], base = Array.from({ length: n }, () => 1 - wob / 2 + R() * wob), a0 = R() * 6;
+    for (let j = 0; j <= m; j++) { const t = j / m, k = prof(t), o = []; for (let i = 0; i < n; i++) { const a = a0 + (i + (R() - 0.5) * 0.35) / n * Math.PI * 2, q = r * k * base[i] * (1 - wob * 0.25 + R() * wob * 0.5); o.push([x + lx * t + Math.sin(a) * q, y + h * (t + (j && j < m ? (R() - 0.5) * 0.35 / m : 0)), z + lz * t + Math.cos(a) * q * sq]); } G.push(o); }
+    const us = this.us; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const e = (i + 1) % n, k0 = ao + (1 - ao) * Math.min(1, j / m * 3), k1 = ao + (1 - ao) * Math.min(1, (j + 1) / m * 3), v = 0.9 + ((i * 7 + j * 3) % 5) * 0.045; this.quad(G[j][i], G[j][e], G[j + 1][e], G[j + 1][i], [k0 * v, k0 * v, k1 * v, k1 * v], us); }
+    if (tops) { const T = G[m], c = [0, 0, 0]; for (const v of T) for (let q = 0; q < 3; q++) c[q] += v[q] / n; c[1] += r * 0.12; for (let i = 0; i < n; i++) this.tri(T[i], T[(i + 1) % n], c, [1, 1, 1.08]); } return this;
   }
   get tris() { return this.i.length / 3; }
   build() {

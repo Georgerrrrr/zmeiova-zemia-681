@@ -17,7 +17,7 @@ export const PIECES = byId([
   S('doorway', 'wood_doorway', 'Дървен вход', 'door', 'wood', 220, 1, { wood: 3 }, 'Отворен за приятели.'),
   S('doorway', 'wood_door', 'Дървена врата', 'door', 'wood', 260, 1, { wood: 5, resin: 1 }, 'Затваря се отвътре.', 'door'),
   S('window', 'wood_window', 'Дървен прозорец', 'wall', 'wood', 200, 1, { wood: 3 }, 'С капак срещу навите.'),
-  S('roof', 'wood_roof', 'Сламен покрив', 'roof', 'wood', 200, 1, { wood: 2, reed: 2 }, 'Тръстиката държи суша.'),
+  S('roof', 'wood_roof', 'Сламен покрив', 'roof', 'wood', 200, 1, { wood: 4 }, 'Летви и слама. Държи суша.'),
   S('stairs', 'wood_stairs', 'Дървени стълби', 'stairs', 'wood', 220, 1, { wood: 4 }, 'Нагоре, към Тангра.'),
   S('pillar', 'wood_pillar', 'Дървен стълб', 'finewood', 'wood', 260, 1, { wood: 2 }, 'Резбован с тамги.'),
   S('floor', 'stone_floor', 'Каменен под', 'floor', 'stone', 700, 8, { stone: 4 }, 'Дялан камък, като в двореца на Плиска.'),

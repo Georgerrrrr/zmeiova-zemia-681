@@ -16,7 +16,7 @@ export function createSky({ scene, noiseTex }) {
         float ms = dot(d, -uSunDir); vec3 mu = normalize(cross(-uSunDir, vec3(0.0, 1.0, 0.0))); float md = smoothstep(0.99905, 0.9992, ms);
         float cr = texture2D(uNoise, vec2(dot(d, mu), d.y) * 9.0).r; c = mix(c, vec3(0.95, 0.97, 1.0) * (0.85 + 0.55 * cr), md * uNight); c += vec3(0.35, 0.45, 0.75) * (pow(max(ms, 0.0), 500.0) * 0.5 + pow(max(ms, 0.0), 24.0) * 0.16) * uNight;
       }
-      float disc = smoothstep(0.99925, 0.9996, s) * smoothstep(-0.05, 0.02, h); c += uSunCol * disc * 7.0;
+      float disc = smoothstep(0.99958, 0.9998, s) * smoothstep(-0.05, 0.02, h); c += uSunCol * disc * 7.0;
       if (h > 0.005) { // облаци на две височини, осветени към слънцето
         vec2 u = d.xz / (h + 0.16); float fade = smoothstep(0.01, 0.16, h);
         vec2 p1 = u * 0.115 + vec2(uTime * 0.0011, uTime * 0.0005); float n = texture2D(uNoise, p1).r * 0.62 + texture2D(uNoise, p1 * 2.7 + 0.3).g * 0.28 + texture2D(uNoise, p1 * 7.1).r * 0.1;

@@ -52,7 +52,7 @@ export function leafMaterial(atlas, defines = {}) {
           vec3 q = vec3(position.x * c + position.z * sn, position.y, position.z * c - position.x * sn) * k;
           float g = sin(uTime * 1.7 + iPos.x * 0.35 + iPos.z * 0.22) * 0.6 + sin(uTime * 3.9 + iPos.x * 1.3) * 0.25; q.xz += vec2(0.16, 0.10) * g * uWind * uv.y * uv.y * k;
           vec2 fd = iPos.xz - uFocusG.xz; float fl = length(fd); if (fl < 0.9) q.xz += normalize(fd + 1e-4) * (0.9 - fl) * 0.7 * uv.y; // героят приляга тревата
-          transformed = q + iPos.xyz; vC = iCol.rgb * iCol.rgb * mix(0.78, 1.15, uv.y) * 3.3; if (iCol.a > 0.5) vC = vec3(mix(0.7, 1.05, uv.y)); }
+          transformed = q + iPos.xyz; vC = iCol.rgb * iCol.rgb * mix(0.78, 1.15, uv.y) * 2.95; if (iCol.a > 0.5) vC = vec3(mix(0.7, 1.05, uv.y)); }
       #else
         transformed = position; vC = aCol.rgb * aCol.rgb * 2.0 * (vec3(0.86) + vec3(0.30, 0.24, 0.16) * aInst.y);
         #ifdef USE_INSTANCING
@@ -71,7 +71,7 @@ export function leafMaterial(atlas, defines = {}) {
     if (defines.GRASS !== undefined) s.vertexShader = s.vertexShader.replace('wpA = instanceMatrix * wpA;', '');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; uniform vec3 uLightDir, uLightCol;')
       .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= vC;')
-      .replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1.0 + distance(vWPos, cameraPosition) * 0.012; if (diffuseColor.a < 0.42) discard; diffuseColor.a = 1.0;')
+      .replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1.0 + distance(vWPos, cameraPosition) * 0.012; if (diffuseColor.a < 0.42) discard; { float cd = distance(vWPos, cameraPosition); if (cd < 3.2 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.23))) * 43758.5) > (cd - 0.8) / 2.4) discard; } diffuseColor.a = 1.0;')
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float b = pow(max(dot(normalize(vWPos - cameraPosition), uLightDir), 0.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * uLightCol * (0.10 + 0.55 * b); }`);
