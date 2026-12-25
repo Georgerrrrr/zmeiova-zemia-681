@@ -4,7 +4,7 @@ import { createTips } from './tips.js';
 import { createDnd } from './dnd.js';
 import { createHud } from './hud.js';
 import { createLogin } from './login.js';
-import { itemIcon } from './slots.js';
+import { itemSlot } from './gear.js';
 import { item } from './names.js';
 import { inventory, character } from './win/bag.js';
 import { crafting, professions } from './win/craft.js';
@@ -15,12 +15,13 @@ import { admin } from './win/admin.js';
 import { loot } from './win/loot.js';
 import { report } from './win/report.js';
 import { trade } from './win/trade.js';
+import { look, inspect } from './win/look.js';
 import { createPlayerMenu } from './playermenu.js';
 import map from './win/map.js';
 import { T } from '../i18n/index.js';
 
-const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, credits, map, admin, report].map((d) => [d.id, d]));
-const PAIR = new Set(['inventory>character', 'character>inventory', 'inventory>loot', 'loot>inventory', 'character>loot', 'loot>character']); // тези могат да стоят отворени заедно
+const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, credits, map, admin, report, look, inspect].map((d) => [d.id, d]));
+const PAIR = new Set(['inventory>character', 'character>inventory', 'inventory>loot', 'loot>inventory', 'character>loot', 'loot>character', 'inspect>inventory', 'inventory>inspect']); // тези могат да стоят отворени заедно
 
 export function createUI({ root, state, bus, net, actions }) {
   if (!document.querySelector('link[href*="css/ui.css"]')) document.head.append(h('link', { rel: 'stylesheet', href: new URL('../../css/ui.css', import.meta.url).href }));
@@ -34,8 +35,19 @@ export function createUI({ root, state, bus, net, actions }) {
     toBar(id) { const b = ctx.bar(); if (b.includes(id)) return ctx.toast(T('Вече е в лентата.')); const i = b.lastIndexOf(null); if (i < 0) return ctx.toast(T('Лентата е пълна. Извлечи нещо навън.'), 'error'); b[i] = id; ctx.setBar(b); },
     useInv(i, st) { const d = item(st.item); if (d.type === 'bag') { net.send({ t: 'equipBag', inv: i }); ctx.sfx('bag_on'); } else if (d.slot) { net.send({ t: 'equip', inv: i }); ctx.sfx('equip'); } else if (st.item === 'saddle_horse') net.send({ t: 'mount', on: !state.me.mounted }); else if (d.type === 'food' || d.type === 'potion') actions.useItem(i); else if (d.type === 'tool') ctx.toast(T('Сечивото работи само, докато е в раницата.')); },
     dropItem(i, st) { confirm(T('Да хвърлиш {name}{qty}? Няма връщане.', { name: item(st.item).name, qty: st.qty > 1 ? ` ×${st.qty}` : '' }), () => net.send({ t: 'dropItem', inv: i, qty: st.qty }), T('Хвърли'), st.item); } };
-  ctx.tips = createTips(root); ctx.dnd = createDnd(root); ctx.pmenu = createPlayerMenu(ctx, root); ctx.whisper = (n) => hud.chat.whisper(n);
-  let ptr = { x: 0, y: 0, t: -1e9 }; addEventListener('pointerdown', (e) => { ptr = { x: e.clientX, y: e.clientY, t: performance.now() }; }, true);
+  ctx.tips = createTips(root); ctx.dnd = createDnd(root); ctx.pmenu = createPlayerMenu(ctx, root); ctx.whisper = (n) => hud.chat.whisper(n); ctx.chatItem = (id) => hud.chat.item(id);
+  let ptr = { x: 0, y: 0, t: -1e9 }; addEventListener('pointerdown', (e) => { ptr = { x: e.clientX, y: e.clientY, t: performance.now() }; roll = null; }, true);
+  // ---------- Ctrl: преглед на предмет в интерфейса, претъркулване в света ----------
+  let mx = 0, my = 0, roll = null; addEventListener('pointermove', (e) => { if (e.pointerId >= 0) { mx = e.clientX; my = e.clientY; } }, true);
+  const itemAt = (n) => { for (; n && n !== root; n = n.parentElement) if (n._item) return n._item; return null; }, mac = /Mac/.test(navigator.platform || '');
+  function peek(e) {
+    if (!(e.ctrlKey || e.metaKey) || state.phase !== 'game' || !root.contains(e.target) || (e.type === 'contextmenu' ? !mac : e.button !== 0)) return; const id = itemAt(e.target); if (!id) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (e.type === 'click' || e.type === 'contextmenu') { ctx.tips.hide(); openW('look', { item: id }); }
+  }
+  for (const t of ['pointerdown', 'mousedown', 'click', 'dblclick', 'contextmenu']) addEventListener(t, peek, true);
+  /** Натиснат Ctrl. Над прозорец или предмет не е претъркулване; при отворен прозорец се чака пускането, за да може Ctrl да е и за клика. */
+  function ctrl(dodge) { const n = document.elementFromPoint(mx, my); if (modal || n && (n.closest('.win,.tip,.pmenu,.chat.open') || itemAt(n))) return; if (!open.size) return dodge(); roll = { dodge, t: performance.now() }; }
+  addEventListener('keyup', (e) => { if (!/^Control/.test(e.code) || !roll) return; const r = roll; roll = null; if (performance.now() - r.t < 350) r.dodge(); });
 
   // ---------- прозорци ----------
   function make(id) {
@@ -49,16 +61,20 @@ export function createUI({ root, state, bus, net, actions }) {
   function at(w, x, y) { x = Math.round(Math.max(60 - w.el.offsetWidth, Math.min(innerWidth - 60, x))); y = Math.round(Math.max(0, Math.min(innerHeight - 50, y))); w.pos = [x, y]; w.el.style.left = x + 'px'; w.el.style.top = y + 'px'; }
   function place(w) {
     if (small() && !w.d.float) { w.el.style.left = w.el.style.top = ''; return; }
+    if (w.d.over && !w.at) { // до прозореца, от който е отворен, за да остане той под ръка
+      const W = w.el.offsetWidth, H = w.el.offsetHeight, o = [...open].map((k) => wins[k].el).filter((q) => q !== w.el).sort((a, b) => b.style.zIndex - a.style.zIndex)[0]?.getBoundingClientRect(); if (o) { w.at = [o.left - W >= 0 || o.left > innerWidth - o.right ? Math.max(0, o.left - W - 4) : Math.min(innerWidth - W, o.right + 4), Math.max(4, Math.min(o.top, innerHeight - H - 4))]; return at(w, ...w.at); }
+    }
     if (w.d.float) { if (w.at) return at(w, Math.min(w.at[0], innerWidth - w.el.offsetWidth - 4), Math.min(w.at[1], innerHeight - w.el.offsetHeight - 4)); const c = performance.now() - ptr.t < 1500, W = w.el.offsetWidth, H = w.el.offsetHeight; w.at = [Math.max(4, c ? ptr.x + 14 : innerWidth / 2 + 40), Math.max(4, c ? ptr.y - 60 : (innerHeight - H) / 2)]; return at(w, Math.min(w.at[0], innerWidth - W - 4), Math.min(w.at[1], innerHeight - H - 4)); } const p = store.get('pos.' + w.d.id, null), W = w.el.offsetWidth, H = w.el.offsetHeight, y = Math.max(8, Math.min(90, (innerHeight - H) / 2 - 20));
     if (p) return at(w, Math.min(p[0], innerWidth - W), Math.min(p[1], Math.max(0, innerHeight - H))); const mid = (innerWidth - W) / 2; at(w, w.d.side === 'left' ? Math.min(Math.max(20, Math.min(mid, innerWidth * 0.06)), Math.max(0, mid * 2 - 4)) : w.d.side === 'right' ? innerWidth - W - Math.max(20, innerWidth * 0.06) : mid, w.d.side ? Math.max(8, (innerHeight - H) / 2 - 20) : y);
   }
   function openW(id, o, swap) {
-    if (!DEFS[id] || state.phase !== 'game' || id === 'admin' && !state.admin) return; const w = wins[id] || make(id); if (swap) close('menu', true);
-    if (!open.has(id)) { w.at = null; for (const k of [...open]) if ((small() && !w.d.float) || !PAIR.has(id + '>' + k)) close(k, true); open.add(id); w.el.hidden = false; w.el.style.zIndex = ++z; root.classList.add('has-win'); w.api.open?.(o); place(w); w.el.classList.remove('in'); void w.el.offsetWidth; w.el.classList.add('in'); ctx.sfx(w.d.snd || 'open'); } else w.api.open?.(o);
+    if (!DEFS[id] || state.phase !== 'game' || id === 'admin' && !state.admin) return; const w = wins[id] || make(id), d = w.d; if (swap) close('menu', true);
+    if (!open.has(id)) { w.at = null; for (const k of [...open]) if ((small() && !w.d.float) || !PAIR.has(id + '>' + k)) { if (d.over || DEFS[k].over && id !== 'menu') continue; close(k, true); } open.add(id); w.el.hidden = false; w.el.style.zIndex = ++z; root.classList.add('has-win'); w.api.open?.(o); place(w); w.el.classList.remove('in'); void w.el.offsetWidth; w.el.classList.add('in'); ctx.sfx(w.d.snd || 'open'); } else w.api.open?.(o);
   }
   function close(id, quiet) { if (!open.delete(id)) return; const w = wins[id]; ctx.tips.hide(); if (id === 'loot') shut = { id: w.api.id, t: performance.now() }; w.el.hidden = true; w.api.close?.(); root.classList.toggle('has-win', open.size > 0); if (w.el.contains(document.activeElement)) document.activeElement.blur(); if (!quiet && !w.d.snd) ctx.sfx('close'); }
   function toggle(id) { if (id === 'chat') return hud.chat.focus(); if (open.has(id)) close(id); else openW(id); }
-  function closeAll() { if (modal) { modal(); return true; } if (ctx.pmenu.hide()) return true; const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
+  /** step: само най-горното (Esc затваря първо прегледа, после останалото). */
+  function closeAll(step) { if (modal) { modal(); return true; } if (ctx.pmenu.hide()) return true; const o = step === true && [...open].find((k) => DEFS[k].over); if (o) { close(o); return true; } const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
 
   // ---------- питания ----------
   function dialog(content, onOk, okText, danger) {
@@ -66,7 +82,7 @@ export function createUI({ root, state, bus, net, actions }) {
     const bg = h('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', onpointerdown: (e) => { if (e.target === bg) done(false); }, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Escape') done(false); if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') done(true); if (e.key === 'Tab') { const f = [...bg.querySelectorAll('button,input')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); } } }, h('div', { class: 'win-mini' }, content, h('div', { class: 'acts end' }, btn(T('Отказ'), () => done(false)), ok)));
     root.append(bg); modal = () => done(false); (bg.querySelector('input') || ok).focus();
   }
-  function confirm(text, fn, okText = T('Да'), icon) { dialog(h('p', null, icon ? h('span', { class: 'slot full' }, itemIcon(icon)) : null, text), fn, okText, true); }
+  function confirm(text, fn, okText = T('Да'), icon) { dialog(h('p', null, icon ? itemSlot(icon) : null, text), fn, okText, true); }
   function askQty(title, max, val, fn) { let v = Math.max(1, val); const n = h('b', { class: 'n' }, v), i = h('input', { type: 'range', min: 1, max, value: v, 'aria-label': T('Брой'), oninput: () => { v = +i.value; n.textContent = v; } }); dialog(h('div', null, h('p', null, title), h('div', { class: 'buy' }, i, n)), () => fn(v), T('Готово')); }
 
   // ---------- обновяване ----------
@@ -77,6 +93,7 @@ export function createUI({ root, state, bus, net, actions }) {
   // Плячка: списъкът идва след lootOpen и след всяко взимане; закъснял отговор за вече затворен труп не отваря прозореца пак.
   let shut = null; bus.on('msg:lootList', (m) => { if (!open.has('loot') && shut?.id === m.id && performance.now() - shut.t < 700) return; openW('loot', m); });
   bus.on('msg:lootClose', (m) => { if (open.has('loot') && (m.id == null || wins.loot.api.is(m.id))) close('loot'); });
+  bus.on('msg:inspect', (m) => openW('inspect', m));
   bus.on('msg:trade', (m) => openW('trade', m)); bus.on('msg:tradeEnd', (m) => { if (open.has('trade')) { wins.trade.api.end(); close('trade', true); } hud.toast(m.done ? T('Размяната е готова.') : T('Размяната пропадна.'), 'info'); ctx.sfx(m.done ? 'trade_done' : 'trade_cancel'); });
   addEventListener('resize', () => { for (const k of open) place(wins[k]); });
   root.addEventListener('contextmenu', (e) => { if (!e.target.matches?.('input')) e.preventDefault(); });
@@ -94,6 +111,6 @@ export function createUI({ root, state, bus, net, actions }) {
       hud.tick(); if (!ctx.dnd.active && pending.size) { const p = pending; pending = new Set(); for (const id of open) wins[id].api.refresh?.(p); } for (const id of [...open]) wins[id].api.tick?.(); ctx.tips.check();
     },
     isTyping() { const a = document.activeElement; return !!modal || !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|range)$/.test(a.type)); },
-    anyWindowOpen: () => open.size > 0 || !!modal, toggle, open: openW, close, closeAll, focusChat: () => hud.chat.focus(), toast: (t, k) => hud.toast(t, k), announce: (a, b, k) => hud.announce(a, b, k),
+    anyWindowOpen: () => open.size > 0 || !!modal, toggle, open: openW, close, closeAll: () => closeAll(true), ctrl, focusChat: () => hud.chat.focus(), toast: (t, k) => hud.toast(t, k), announce: (a, b, k) => hud.announce(a, b, k),
   };
 }

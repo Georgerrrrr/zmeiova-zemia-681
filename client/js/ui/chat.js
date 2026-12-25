@@ -1,7 +1,13 @@
+import { ITEMS } from '../../shared/data/index.js';
 import { h, ico, setClass } from './dom.js';
+import { nameEl } from './gear.js';
+import { itemCard } from './tips.js';
 import { T, trMsg } from '../i18n/index.js';
 const CH = { say: [T('Наблизо'), '#f3ead2'], world: [T('Свят'), '#ffcf8a'], party: [T('Дружина'), '#8fc6ff'], whisper: [T('Тайно'), '#f09cf0'], system: ['', '#e8d068'], loot: ['', '#9ade6a'], combat: ['', '#d9897a'] };
 const EMO = { хоро: 'dance', махай: 'wave', поклон: 'bow', викни: 'cheer', седни: 'sit', dance: 'dance', wave: 'wave', bow: 'bow', cheer: 'cheer', sit: 'sit' };
+/** Предмет в чата се пише като [Име]. Познато име става цветно и с Ctrl + клик отваря прегледа; останалото си е текст. */
+let byName = null;
+const idOf = (name) => (byName ||= new Map(Object.values(ITEMS).map((i) => [i.name.toLowerCase(), i.id]))).get(name.toLowerCase());
 export function createChat(ctx) {
   const { state, bus, net, actions } = ctx; let ch = 'say', to = '', lastTo = '', open = false; const hist = []; let hi = 0;
   const log = h('div', { class: 'log', role: 'log', 'aria-live': 'off' }), chBtn = h('button', { class: 'chbtn', type: 'button', onclick: () => { const o = ['say', 'world', 'party']; set(o[(o.indexOf(ch) + 1) % o.length]); input.focus(); } });
@@ -16,12 +22,15 @@ export function createChat(ctx) {
   }
   function key(e) { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); send(); } else if (e.key === 'Escape') { input.value = ''; input.blur(); setOpen(false); } else if (e.key === 'ArrowUp' && hi > 0) { input.value = hist[--hi]; e.preventDefault(); } else if (e.key === 'ArrowDown') { input.value = hist[++hi] || ''; hi = Math.min(hi, hist.length); } }
   function whisper(n) { set('whisper', n); input.focus(); }
+  const link = (id) => { const n = h('button', { class: 'lnk', type: 'button' }, '[', nameEl(id), ']'); n._item = id; n._ownTap = true; n.addEventListener('click', () => ctx.tips.show(n, itemCard(id, { me: state.me }), true)); return ctx.tips.attach(n, () => itemCard(id, { me: state.me })); };
+  const rich = (s) => s.split(/(\[[^[\]]{2,60}\])/).map((p) => { const id = p[0] === '[' && idOf(p.slice(1, -1)); return id ? link(id) : p; });
+  function item(id) { const d = ITEMS[id]; if (!d) return; setOpen(true); if (ch === 'system') set('say'); const t = `[${d.name}] `; if (input.value.length + t.length <= 240) input.value += (input.value && !input.value.endsWith(' ') ? ' ' : '') + t; input.focus(); }
   function add(m) {
     const c = CH[m.ch] || CH.say, self = m.from && m.from === state.me?.name, stick = log.scrollHeight - log.scrollTop - log.clientHeight < 40;
     if (m.ch === 'whisper' && !self && m.from) lastTo = m.from;
-    const row = h('p', { style: { color: c[1] } }, c[0] ? h('span', { class: 'ch' }, m.ch === 'whisper' ? (self ? T('До {to}: ', { to: m.to || to }) : T('Тайно от ')) : m.ch === 'say' ? '' : `[${c[0]}] `) : null, m.from && !(m.ch === 'whisper' && self) ? h('button', { class: 'who', onclick: () => { if (!self) whisper(m.from); } }, m.from) : null, m.from && !(m.ch === 'whisper' && self) ? ': ' : '', m.from || m.t !== 'chat' ? String(m.text ?? '') : trMsg(m, 'text'));
+    const row = h('p', { style: { color: c[1] } }, c[0] ? h('span', { class: 'ch' }, m.ch === 'whisper' ? (self ? T('До {to}: ', { to: m.to || to }) : T('Тайно от ')) : m.ch === 'say' ? '' : `[${c[0]}] `) : null, m.from && !(m.ch === 'whisper' && self) ? h('button', { class: 'who', onclick: () => { if (!self) whisper(m.from); } }, m.from) : null, m.from && !(m.ch === 'whisper' && self) ? ': ' : '', m.items ? [T('Получаваш: '), m.items.map((s, i) => [i ? ', ' : '', link(s.item), s.qty > 1 ? ` ×${s.qty}` : ''])] : m.from ? rich(String(m.text ?? '')) : m.t !== 'chat' ? String(m.text ?? '') : trMsg(m, 'text'));
     log.append(row); while (log.childElementCount > 120) log.firstElementChild.remove(); if (stick) log.scrollTop = 1e6; setClass(row, 'new', true); setTimeout(() => row.classList.remove('new'), 9000);
   }
   bus.on('msg:chat', add); set('say');
-  return { el, add, whisper, focus() { setOpen(true); input.focus(); }, clear() { log.textContent = ''; }, get open() { return open; } };
+  return { el, add, whisper, item, focus() { setOpen(true); input.focus(); }, clear() { log.textContent = ''; }, get open() { return open; } };
 }

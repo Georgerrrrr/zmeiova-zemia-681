@@ -3,12 +3,13 @@ import { ABILITIES, AURAS, CLASSES, PROFESSIONS } from '../../shared/data/index.
 import { QUALITY } from '../../shared/constants.js';
 import { h, ico } from './dom.js';
 import { item, SLOT, WEAPON, TYPE, TOOL, SCHOOL, SCHOOL_COLOR, statText, num, resOf, pick } from './names.js';
+import { better, quality } from './gear.js';
 import { T } from '../i18n/index.js';
 
 export const coins = (n) => h('span', { class: 'coins' }, ico('coin'), String(Math.round(n || 0)));
 const line = (t, cls) => h('p', { class: cls }, t);
 
-export function itemCard(id, { me, qty, price, compare = true, worn } = {}) {
+export function itemCard(id, { me, qty, price, compare = true, worn, hint = true } = {}) {
   const d = item(id), q = QUALITY[d.quality || 0] || QUALITY[0], cur = me?.equipment?.[d.slot]?.item, old = compare && cur && cur !== id ? item(cur) : null, out = [];
   if (d.weapon) {
     const w = d.weapon, dps = (w.damage[0] + w.damage[1]) / 2 / w.speed;
@@ -25,12 +26,14 @@ export function itemCard(id, { me, qty, price, compare = true, worn } = {}) {
   if (d.food) { const f = d.food, a = []; for (const k of ['hp', 'stamina', 'res']) if (f[k]) a.push(statText(k, f[k])); if (f.regen) a.push(statText('hpRegen', f.regen)); out.push(line(a.join(', '), 'good'), line(T('Засища за {duration} мин.', { duration: Math.round(f.duration / 60) }), 'dim')); }
   if (d.potion) { const p = d.potion; if (p.hp) out.push(line(T('Връща {hp} живот.', { hp: p.hp }), 'good')); if (p.res) out.push(line(T('Връща {res} от запаса ти.', { res: p.res }), 'good')); if (p.stamina) out.push(line(T('Връща {stamina} издръжливост.', { stamina: p.stamina }), 'good')); if (p.aura) out.push(line(pick(AURAS, p.aura)?.desc || '', 'good')); if (p.cooldown) out.push(line(T('Презареждане {cooldown} сек', { cooldown: p.cooldown }), 'dim')); }
   const badC = d.classes?.length && me && !d.classes.includes(me.classId), badL = me && d.level > me.level;
-  return h('div', { class: 'card', style: { '--q': q.color } },
-    h('header', null, h('span', { class: 'slot big' }, ico(d.icon, d.color)), h('div', null, h('h4', null, d.name + (qty > 1 ? ` ×${qty}` : '')), h('small', null, `${T(q.name)} · ${d.weapon ? WEAPON[d.weapon.kind] || T('Оръжие') : d.slot ? SLOT[d.slot] : TYPE[d.type] || ''}`))),
+  const card = h('div', { class: 'card ic', style: { '--q': q.color } },
+    h('header', null, h('span', { class: 'slot big full q' + quality(id) }, ico(d.icon, d.color)), h('div', null, h('h4', null, d.name + (qty > 1 ? ` ×${qty}` : '')), h('small', null, `${T(q.name)} · ${d.weapon ? WEAPON[d.weapon.kind] || T('Оръжие') : d.slot ? SLOT[d.slot] : TYPE[d.type] || ''}`))),
     out, d.classes?.length ? line(T('За: ') + d.classes.map((c) => pick(CLASSES, c)?.name || c).join(', '), badC ? 'bad' : 'dim') : null,
     d.level > 1 ? line(T('Изисква ниво {level}', { level: d.level }), badL ? 'bad' : 'dim') : null,
     d.desc ? line(d.desc, 'lore') : null,
-    d.value || price != null ? h('p', { class: 'row' }, h('span', { class: 'dim' }, price != null ? T('Цена') : T('Стойност')), coins(price ?? d.value * (qty || 1))) : null);
+    d.value || price != null ? h('p', { class: 'row' }, h('span', { class: 'dim' }, price != null ? T('Цена') : T('Стойност')), coins(price ?? d.value * (qty || 1))) : null,
+    compare && hint && better(me, id) ? line('▲ ' + T('По-добър от носения'), 'good') : null, hint && d.slot && me && !matchMedia('(pointer: coarse)').matches ? line(T('Ctrl + клик: виж го върху героя'), 'dim hintl') : null);
+  card._item = id; return card;
 }
 export function abilityCard(id, { me } = {}) {
   const a = pick(ABILITIES, id); if (!a) return h('div', { class: 'card' }, h('h4', null, '?'));

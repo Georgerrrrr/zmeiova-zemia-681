@@ -17,10 +17,10 @@ export const loot = {
       if (!L) return; wait = 0; list.classList.remove('wait'); who.textContent = state.ents.get(L.id)?.name || trMsg(L, 'name'); who.hidden = !who.textContent;
       const its = L.items || [];
       fill(list, L.gold > 0 ? row(h('span', { class: 'slot full gold1' }, ico('coin', '#ffd76a')), T('{gold} злато', { gold: L.gold }), 'g', 1, 'gold') : null,
-        its.map((s) => { const d = item(s.item), ic = slotEl({ item: s.item, qty: 1 }, { tag: 'span' }); return row(ic, d.name, 'qc' + (d.quality || 0), s.qty, s.i, () => itemCard(s.item, { me: state.me, qty: s.qty })); }), !its.length && !(L.gold > 0) ? h('p', { class: 'empty' }, T('Празно')) : null);
+        its.map((s) => { const d = item(s.item), ic = slotEl({ item: s.item, qty: 1 }, { tag: 'span', me: state.me }), n = row(ic, d.name, 'qc' + (d.quality || 0), s.qty, s.i, () => itemCard(s.item, { me: state.me, qty: s.qty })); n._item = s.item; return n; }), !its.length && !(L.gold > 0) ? h('p', { class: 'empty' }, T('Празно')) : null);
     }
     return {
-      el: h('div', { class: 'col' }, who, list, all), open(o) { if (o) L = { ...o }; render(); }, close() { L = null; }, refresh() {}, takeAll: () => take('all'), is: (id) => L?.id === id, get id() { return L?.id; },
+      el: h('div', { class: 'col' }, who, list, all), open(o) { if (o) L = { ...o }; render(); }, close() { L = null; }, refresh(k) { if (k.has('equipment') || k.has('level')) { const w = wait; render(); wait = w; list.classList.toggle('wait', !!w); } }, takeAll: () => take('all'), is: (id) => L?.id === id, get id() { return L?.id; },
       tick() { if (wait && performance.now() > wait) { wait = 0; list.classList.remove('wait'); } const e = L && state.ents.get(L.id); if (L && (state.me?.dead || (e && Math.hypot(e.x - state.pos.x, e.z - state.pos.z) > INTERACT_RANGE + 2))) ctx.close('loot'); },
     };
   },

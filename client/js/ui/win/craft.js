@@ -3,7 +3,8 @@ import { STATION_RANGE, PROF_MAX, MAIN_PROFS } from '../../../shared/constants.j
 import { STATIONS } from '../../../shared/world.js';
 import { profXpFor } from '../../../shared/formulas.js';
 import { h, ico, fill, btn } from '../dom.js';
-import { itemIcon, cost } from '../slots.js';
+import { cost } from '../slots.js';
+import { itemSlot, nameEl } from '../gear.js';
 import { itemCard } from '../tips.js';
 import { item, STATION, STATION_ICON, countItem, profName, pick, npcCity } from '../names.js';
 import { T } from '../../i18n/index.js';
@@ -28,7 +29,7 @@ export const crafting = {
       const rs = Object.values(RECIPES).filter((r) => (tab === 'all' || (tab === 'hand' ? !r.station : r.station === tab)) && (!text || item(r.out.item).name.toLowerCase().includes(text)) && (!only || !why(r)));
       const grp = new Map(); for (const r of rs) { const k = r.prof || ''; if (!grp.has(k)) grp.set(k, []); grp.get(k).push(r); }
       const order = [...grp.keys()].sort((a, b) => (lvl(me, b) >= 0) - (lvl(me, a) >= 0)); if (!sel || !rs.includes(sel)) sel = rs[0] || null;
-      fill(list, order.map((k) => [h('h4', { class: 'grp' }, k ? `${profName(k)}${lvl(me, k) >= 0 ? ` · ${lvl(me, k)}` : T(' · неизучен')}` : T('Познато на всеки')), grp.get(k).sort((a, b) => (a.profLevel || 0) - (b.profLevel || 0)).map((r) => { const d = item(r.out.item), w = why(r); return h('button', { class: 'rowb' + (r === sel ? ' on' : '') + (w ? ' off' : ''), onclick: () => { sel = r; qty = 1; render(); } }, h('span', { class: 'slot sm full q' + (d.quality || 0) }, itemIcon(d.id)), h('span', { class: 'nm' }, d.name + (r.out.qty > 1 ? ` ×${r.out.qty}` : '')), r.profLevel ? h('em', null, r.profLevel) : null, w ? null : ico('check', null, 'okmark')); })]), rs.length ? null : h('p', { class: 'empty' }, T('Няма рецепти за това търсене.')));
+      fill(list, order.map((k) => [h('h4', { class: 'grp' }, k ? `${profName(k)}${lvl(me, k) >= 0 ? ` · ${lvl(me, k)}` : T(' · неизучен')}` : T('Познато на всеки')), grp.get(k).sort((a, b) => (a.profLevel || 0) - (b.profLevel || 0)).map((r) => { const d = item(r.out.item), w = why(r); const nm = nameEl(d.id, 'span', 'nm'); if (r.out.qty > 1) nm.append(` ×${r.out.qty}`); const n = h('button', { class: 'rowb' + (r === sel ? ' on' : '') + (w ? ' off' : ''), onclick: () => { sel = r; qty = 1; render(); } }, itemSlot(d.id, { cls: 'sm', me }), nm, r.profLevel ? h('em', null, r.profLevel) : null, w ? null : ico('check', null, 'okmark')); n._item = d.id; return n; })]), rs.length ? null : h('p', { class: 'empty' }, T('Няма рецепти за това търсене.')));
       detail();
     }
     function detail() {

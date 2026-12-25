@@ -1,5 +1,6 @@
 // Меню върху друг играч: от света (bus 'playerMenu') и от портретите в дружината.
 import { CLASSES } from '../../shared/data/index.js';
+import { PARTY_MAX } from '../../shared/constants.js';
 import { h, ico } from './dom.js';
 import { pick } from './names.js';
 import { T } from '../i18n/index.js';
@@ -15,18 +16,24 @@ export function createPlayerMenu(ctx, root) {
     const duel = state.duel?.with.id === id, busy = off || !e ? T('не е тук') : d > 20 ? T('ела до 20 м') : state.me.combat || state.duel ? T('не и в бой') : '', far = off || !e ? T('не е тук') : '';
     const why = !m ? T('само в дружина') : off ? T('не е тук') : state.me.combat ? T('не и в бой') : d > 10 ? T('ела до 10 м') : '';
     const it = (ic, t, fn, no) => h('button', { type: 'button', role: 'menuitem', disabled: !!no, onclick: () => { hide(); fn(); } }, ico(ic), h('span', null, t), no ? h('small', null, no) : null);
+    const noInv = m ? T('вече е с теб') : !e ? T('не е тук') : P.length && !lead ? T('само водачът') : P.length >= PARTY_MAX ? T('дружината е пълна') : '', noSee = off || !e && !m ? T('не е тук') : !m && d > 60 ? T('ела до 60 м') : '';
     const c = pick(CLASSES, m?.classId ?? e?.classId), lvl = m?.level ?? e?.level;
     el.textContent = ''; el.append(h('header', null, h('b', null, name), h('small', null, [c?.name, lvl ? T('ниво {level}', { level: lvl }) : ''].filter(Boolean).join(' · '))),
-      it('trade', T('Търгувай'), () => net.send({ t: 'trade', op: 'ask', id }), why),
+      it('people', T('Покани в дружина'), () => net.send({ t: 'party', op: 'invite', name }), noInv),
       duel ? it('swords', T('Предай се'), () => net.send({ t: 'duel', op: 'stop' })) : it('swords', T('Дуел'), () => net.send({ t: 'duel', op: 'ask', id }), busy),
       state.follow === id ? it('person', T('Спри да следваш'), () => ctx.actions.follow(null)) : it('person', T('Следвай'), () => ctx.actions.follow(id), far),
-      m ? (lead ? it('exit', T('Изгони'), () => ctx.confirm(T('Да изгониш {name} от дружината?', { name }), () => net.send({ t: 'party', op: 'kick', name }), T('Изгони'))) : '') : it('people', T('Покани в дружина'), () => net.send({ t: 'party', op: 'invite', name }), P.length && !lead ? T('само водачът') : ''),
-      it('talk', T('Прошепни'), () => { ctx.closeAll(); ctx.whisper(name); }, off ? T('не е тук') : ''));
+      it('trade', T('Търгувай'), () => net.send({ t: 'trade', op: 'ask', id }), why),
+      it('eye', T('Огледай'), () => net.send({ t: 'inspect', id }), noSee),
+      it('talk', T('Прошепни'), () => { ctx.closeAll(); ctx.whisper(name); }, off ? T('не е тук') : ''),
+      m && lead ? it('exit', T('Изгони'), () => ctx.confirm(T('Да изгониш {name} от дружината?', { name }), () => net.send({ t: 'party', op: 'kick', name }), T('Изгони'))) : '');
     el.hidden = false; const w = el.offsetWidth, hh = el.offsetHeight; el.style.left = Math.max(6, Math.min(innerWidth - w - 6, x)) + 'px'; el.style.top = Math.max(6, Math.min(innerHeight - hh - 6, y)) + 'px'; ctx.tips.hide(); ctx.sfx('click');
   }
   addEventListener('pointerdown', (e) => { if (!el.hidden && !el.contains(e.target)) hide(); }, true); addEventListener('blur', hide);
   bus.on('playerMenu', show); bus.on('phase', hide);
-  /** Десен бутон (или бутонът ⋮ при тъч) върху портрет. */
-  const attach = (n, id) => { n.addEventListener('contextmenu', (e) => { e.preventDefault(); back = null; const i = typeof id === 'function' ? id() : id; if (i != null) show({ id: i, x: e.clientX + 2, y: e.clientY + 2 }); }); return n; };
+  /** Десен бутон (или бутонът ⋮ при тъч) върху портрет; left: и ляв клик, освен върху бутон в него. */
+  const attach = (n, id, left) => {
+    const at = (e) => { back = null; const i = typeof id === 'function' ? id() : id; if (i != null) show({ id: i, x: e.clientX + 2, y: e.clientY + 2 }); };
+    n.addEventListener('contextmenu', (e) => { e.preventDefault(); at(e); }); if (left) n.addEventListener('click', (e) => { if (!e.target.closest('button')) at(e); }); return n;
+  };
   return { show, hide, attach, el };
 }

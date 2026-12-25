@@ -5,7 +5,7 @@ import { h, ico, fill, btn } from '../dom.js';
 import { invGrid, equipSlot, slotEl, bagStrip } from '../slots.js';
 import { coins, itemCard, auraCard } from '../tips.js';
 import { item, num, pick, resOf, WEAPON } from '../names.js';
-import { preview } from '../preview.js';
+import { preview, wornOf } from '../preview.js';
 import { T, LANG } from '../../i18n/index.js';
 
 export const inventory = {
@@ -41,10 +41,10 @@ export const character = {
       fill(L, EQUIP_SLOTS.slice(0, 3).map((k) => equipSlot(ctx, k))); fill(R, EQUIP_SLOTS.slice(3).map((k) => equipSlot(ctx, k)));
       fill(stats, h('h4', null, T('Тяло')), row(T('Живот'), `${Math.round(m.hp)} / ${m.maxHp}`), row(rs.name, `${Math.round(m.res)} / ${m.maxRes}`), row(T('Издръжливост'), m.maxStamina, T('За спринт, скок, претъркулване и сеч.')), row(T('Възстановяване'), num(s.hpRegen || 0) + T(' /сек'), T('Живот в секунда извън бой. Удвоява се, когато си отпочинал край огън.')),
         h('h4', null, T('Нападение')), row(T('Сила'), num(s.power || 0), T('Усилва всички умения и лечението.')), row(T('Оръжие'), `${w.damage[0]}–${w.damage[1]}`, T('{kind}, бързина {speed} сек', { kind: WEAPON[w.kind] || '', speed: num(w.speed) })), row(T('Критичен удар'), num((s.crit || 0) * 100) + '%'), row(T('Нанесени щети'), num((s.damageDealt || 1) * 100) + '%'),
-        h('h4', null, T('Защита')), row(T('Броня'), num(s.armor || 0), T('Спира {level}% от физическите щети на враг от твоето ниво.', { level: num(armorReduction(s.armor || 0, m.level) * 100) })), row(T('Блок'), num((s.block || 0) * 100) + '%', T('Шанс сам да поемеш удар отпред и да минат само половината щети, а с щит още по-малко. Задържиш ли десния бутон, блокираш нарочно.')), row(T('Париране'), num((s.parry || 0) * 100) + '%', T('Шанс да отбиеш с оръжието удар отпред, без никаква щета.')), row(T('Понесени щети'), num((s.damageTaken || 1) * 100) + '%'), row(T('Скорост'), num((s.speed || 1) * 100) + '%'));
+        h('h4', null, T('Защита')), row(T('Броня'), num(s.armor || 0), T('Спира {level}% от физическите щети на враг от твоето ниво.', { level: num(armorReduction(s.armor || 0, m.level) * 100) })), row(T('Блок'), num((s.block || 0) * 100) + '%', T('Шанс да поемеш удар отпред: минават половината щети, а с щит само 30%. Става само. Откъде идва: „Умения“, раздел „Пасивни“.')), row(T('Париране'), num((s.parry || 0) * 100) + '%', T('Шанс да отбиеш с оръжието удар отпред, без никаква щета.')), row(T('Понесени щети'), num((s.damageTaken || 1) * 100) + '%'), row(T('Скорост'), num((s.speed || 1) * 100) + '%'));
       fill(extra, r.trait ? tips.attach(h('div', { class: 'trait' }, ico(r.icon), h('div', null, h('b', null, r.trait.name), h('small', null, r.trait.desc))), () => null) : null,
         (m.foods || []).map((f) => tips.attach(slotEl({ item: f.item, qty: 1 }, { cls: 'sm' }), () => itemCard(f.item, { me: m }))), (m.auras || []).map((a) => { const d = pick(AURAS, a.aura); return d ? tips.attach(h('span', { class: 'slot sm full', style: { '--q': d.color } }, ico(d.icon, d.color)), () => auraCard(a)) : null; }));
-      pv?.set({ classId: m.classId, race: m.race, look: m.look, equip: Object.fromEntries(Object.entries(m.equipment || {}).filter(([, v]) => v).map(([k, v]) => [k, v.item])) });
+      pv?.set({ classId: m.classId, race: m.race, look: m.look, equip: wornOf(m.equipment) });
     }
     return { el: h('div', { class: 'charbody' }, h('div', { class: 'doll' }, L, h('div', { class: 'mid' }, head, stage), R), extra, stats), open() { pv ||= preview(stage); render(); }, close() { pv?.dispose(); pv = null; }, refresh(k) { for (const x of ['equipment', 'stats', 'level', 'maxHp', 'foods', 'auras']) if (k.has(x)) { render(); return; } } };
   },

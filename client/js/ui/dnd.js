@@ -10,7 +10,12 @@ export function createDnd(root) {
   }
   function move(e) {
     ghost.style.transform = `translate(${e.clientX}px,${e.clientY - (cur.touch ? 34 : 0)}px) translate(-50%,-50%) scale(1.12)`;
-    const o = find(e.clientX, e.clientY); if (o !== cur.over) { cur.over?.classList.remove('over'); o?.classList.add('over'); cur.over = o; }
+    edge(e); const o = find(e.clientX, e.clientY); if (o !== cur.over) { cur.over?.classList.remove('over'); o?.classList.add('over'); cur.over = o; }
+  }
+  /** До горния и долния край на превъртаща се мрежа тя се плъзга сама, за да се стигне друга чанта. */
+  function edge(e) {
+    cur.at = e; if (cur.roll) return; let n = document.elementFromPoint(e.clientX, e.clientY); while (n && !(n.scrollHeight > n.clientHeight + 4 && n.classList?.contains('scroll'))) n = n.parentElement; if (!n) return;
+    const c = cur, tick = () => { if (cur !== c) return; const r = n.getBoundingClientRect(), y = c.at.clientY, v = y < r.top + 22 ? -7 : y > r.bottom - 22 ? 7 : 0, t = n.scrollTop; if (v && c.at.clientX > r.left && c.at.clientX < r.right && y > r.top - 30 && y < r.bottom + 30) n.scrollTop += v; c.roll = v && n.scrollTop !== t ? requestAnimationFrame(tick) : 0; }; tick();
   }
   addEventListener('pointermove', (e) => {
     if (!cur || e.pointerId !== cur.id) return;

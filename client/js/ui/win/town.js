@@ -2,7 +2,8 @@
 import { NPCS, QUESTS, PROFESSIONS } from '../../../shared/data/index.js';
 import { MAIN_PROFS } from '../../../shared/constants.js';
 import { h, ico, fill, btn } from '../dom.js';
-import { invGrid, itemIcon } from '../slots.js';
+import { invGrid } from '../slots.js';
+import { itemSlot, nameEl } from '../gear.js';
 import { coins, itemCard } from '../tips.js';
 import { npcPortrait } from '../portrait.js';
 import { objectives, rewards } from './hero.js';
@@ -34,7 +35,7 @@ export const npc = {
       if (view === 'shop') {
         const goods = d.vendor || []; shopSel = goods.includes(shopSel) ? shopSel : null;
         const buy = (v, qty) => { net.send({ t: 'vendor', npc: m.id, op: 'buy', item: v.item, qty }); ctx.sfx('coin'); };
-        const rows = goods.map((v) => { const it = item(v.item), poor = v.price > (me.gold || 0), n = h('button', { class: 'good-row' + (poor ? ' off' : '') + (v === shopSel ? ' on' : ''), onclick: () => { shopSel = shopSel === v ? null : v; buyQ = 1; render(); } }, h('span', { class: 'slot sm full q' + (it.quality || 0) }, itemIcon(v.item)), h('span', { class: 'nm' }, it.name), coins(v.price)); n._ownTap = true; tips.attach(n, () => itemCard(v.item, { me, price: v.price })); n.addEventListener('contextmenu', (e) => { e.preventDefault(); buy(v, 1); });
+        const rows = goods.map((v) => { const it = item(v.item), poor = v.price > (me.gold || 0), n = h('button', { class: 'good-row' + (poor ? ' off' : '') + (v === shopSel ? ' on' : ''), onclick: () => { shopSel = shopSel === v ? null : v; buyQ = 1; render(); } }, itemSlot(v.item, { cls: 'sm', me }), nameEl(v.item, 'span', 'nm'), coins(v.price)); n._ownTap = true; n._item = v.item; tips.attach(n, () => itemCard(v.item, { me, price: v.price })); n.addEventListener('contextmenu', (e) => { e.preventDefault(); buy(v, 1); });
           if (v !== shopSel) return n; const max = Math.max(1, Math.min(it.stack || 1, 50, Math.floor((me.gold || 0) / Math.max(1, v.price)))), step = (k) => () => { buyQ = Math.max(1, Math.min(max, buyQ + k)); render(); }, b = btn(T('Купи за {buyQ}', { buyQ: v.price * buyQ }), () => buy(v, buyQ), 'gold small', 'coin'); b.disabled = poor;
           return h('div', { class: 'good-open' }, n, innerWidth < 620 ? itemCard(v.item, { me }) : null, h('div', { class: 'buy' }, it.stack > 1 ? [h('button', { class: 'ib', onclick: step(-1), 'aria-label': T('По-малко') }, h('b', null, '–')), h('b', { class: 'n' }, buyQ), h('button', { class: 'ib', onclick: step(1), 'aria-label': T('Повече') }, ico('plus')), h('button', { class: 'btn small', onclick: step(9) }, '+9')] : null, h('small', { class: 'dim' }, T('имаш {countItem}', { countItem: countItem(me, v.item) })), b)); });
         inv.render(); fill(root, head(true), h('div', { class: 'shop' }, h('div', { class: 'scroll goods' }, rows), h('div', { class: 'mybag' }, h('div', { class: 'row' }, h('h5', null, T('Твоята раница')), coins(me.gold)), h('div', { class: 'scroll' }, inv.el), h('small', { class: 'dim' }, state.isTouch ? T('Докосни предмет, за да го продадеш.') : T('Десен бутон продава.'))))); return;
@@ -46,6 +47,6 @@ export const npc = {
         (m.turnins || []).map((id) => h('button', { class: 'opt rd', onclick: openQ(id) }, h('i', { class: 'mark rd' }, '?'), h('span', null, pick(QUESTS, id)?.name || id))), (m.offers || []).map((id) => h('button', { class: 'opt q', onclick: openQ(id) }, h('i', { class: 'mark' }, '!'), h('span', null, pick(QUESTS, id)?.name || id))), busy.map((a) => h('button', { class: 'opt off', onclick: openQ(a.id) }, h('i', { class: 'mark gr' }, '?'), h('span', null, pick(QUESTS, a.id)?.name))),
         m.vendor ? opt('trade', T('Покажи ми стоката си'), () => { view = 'shop'; render(); }) : null, m.travel ? opt('horse', T('Искам да пътувам'), () => { view = 'travel'; render(); }) : null, m.trains?.length ? opt('anvil', T('Научи ме на занаят'), () => { view = 'train'; render(); }) : null, opt('exit', T('Сбогом'), () => ctx.close('npc'))));
     }
-    return { el: root, open(o) { if (o) { const sameNpc = m?.id === o.id && ['shop', 'train'].includes(view); m = { ...o }; if (!sameNpc) view = 'main'; } render(); }, close: hush, refresh(k) { if (k.has('inventory') || k.has('gold') || k.has('quests') || k.has('profs')) render(); }, tick() { const e = m && state.ents.get(m.id); if (m && (!e || Math.hypot(e.x - state.pos.x, e.z - state.pos.z) > 9)) ctx.close('npc'); } };
+    return { el: root, open(o) { if (o) { const sameNpc = m?.id === o.id && ['shop', 'train'].includes(view); m = { ...o }; if (!sameNpc) view = 'main'; } render(); }, close: hush, refresh(k) { if (k.has('inventory') || k.has('gold') || k.has('quests') || k.has('profs') || k.has('equipment') || k.has('level')) render(); }, tick() { const e = m && state.ents.get(m.id); if (m && (!e || Math.hypot(e.x - state.pos.x, e.z - state.pos.z) > 9)) ctx.close('npc'); } };
   },
 };

@@ -2,7 +2,7 @@ import { MAX_LEVEL } from '../../../shared/constants.js';
 import { POIS } from '../../../shared/geo.js';
 import { ITEMS, MOBS, QUESTS } from '../../../shared/data/index.js';
 import { h, ico, fill, btn } from '../dom.js';
-import { itemIcon } from '../slots.js';
+import { itemSlot, nameEl } from '../gear.js';
 import { T } from '../../i18n/index.js';
 
 const cities = Object.values(POIS).filter((p) => p.kind === 'city').sort((a, b) => a.level - b.level);
@@ -19,7 +19,7 @@ export const admin = {
     const found = h('div', { class: 'rows' }), find = h('input', { class: 'inp', placeholder: T('Търси предмет'), 'aria-label': T('Търси предмет'), oninput: items }), hero = h('div', { class: 'col' }), qs = h('div', { class: 'rows' });
     function items() {
       const q = find.value.trim().toLowerCase(), l = q.length < 2 ? [] : Object.values(ITEMS).filter((i) => i.name.toLowerCase().includes(q)).sort((a, b) => (b.quality || 0) - (a.quality || 0) || (b.level || 0) - (a.level || 0)).slice(0, 12);
-      fill(found, l.map((i) => h('div', { class: 'rowb adm' }, h('span', { class: 'slot full' }, itemIcon(i.id)), h('span', { class: 'nm' }, i.name, h('small', null, T('Ниво {level}', { level: i.level || 1 }))), btn('+1', () => send('item', { item: i.id, qty: 1 }), 'small'), i.stack > 1 ? btn('+20', () => send('item', { item: i.id, qty: 20 }), 'small') : null)));
+      fill(found, l.map((i) => h('div', { class: 'rowb adm' }, itemSlot(i.id, { me: state.me }), h('span', { class: 'nm' }, nameEl(i.id), h('small', null, T('Ниво {level}', { level: i.level || 1 }))), btn('+1', () => send('item', { item: i.id, qty: 1 }), 'small'), i.stack > 1 ? btn('+20', () => send('item', { item: i.id, qty: 20 }), 'small') : null)));
     }
     function render() {
       const me = state.me, lv = h('select', { class: 'inp', 'aria-label': T('Ниво'), onchange: (e) => send('level', { level: +e.target.value }) }, Array.from({ length: MAX_LEVEL }, (_, i) => h('option', { value: i + 1, selected: me.level === i + 1 }, T('Ниво {level}', { level: i + 1 }))));

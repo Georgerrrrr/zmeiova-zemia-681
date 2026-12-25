@@ -1,11 +1,14 @@
 import { QUESTS, NPCS, CLASSES, TALENTS, ABILITIES, RACES } from '../../../shared/data/index.js';
 import { h, ico, fill, btn, store } from '../dom.js';
-import { slotEl, itemIcon, barIcon, barCard, wireBar } from '../slots.js';
+import { slotEl, barIcon, barCard, wireBar } from '../slots.js';
 import { coins, itemCard, abilityCard } from '../tips.js';
 import { objective, item, pick, npcCity, num, resOf, statText } from '../names.js';
+import { itemSlot, nameEl, passives } from '../gear.js';
+import { HORO_BLESSING, DEFENSE_CAP, isShield } from '../../../shared/formulas.js';
 import { T } from '../../i18n/index.js';
 
-export const rewards = (ctx, q) => h('div', { class: 'rewards' }, h('h5', null, T('Награда')), h('p', { class: 'row' }, q.rewards?.xp ? h('span', { class: 'xpv' }, T('{xp} опит', { xp: q.rewards.xp })) : null, q.rewards?.gold ? coins(q.rewards.gold) : null), h('div', { class: 'cost' }, (q.rewards?.items || []).map((r) => ctx.tips.attach(h('span', { class: 'ok' }, itemIcon(r.item), h('b', null, r.qty > 1 ? '×' + r.qty : ''), h('small', null, item(r.item).name)), () => itemCard(r.item, { me: ctx.state.me, qty: r.qty })))));
+const rewardEl = (me, r) => { const n = h('span', { class: 'ok rew' }, itemSlot(r.item, { cls: 'sm', me }), nameEl(r.item, 'small'), r.qty > 1 ? h('b', null, '×' + r.qty) : null); n._item = r.item; return n; };
+export const rewards = (ctx, q) => h('div', { class: 'rewards' }, h('h5', null, T('Награда')), h('p', { class: 'row' }, q.rewards?.xp ? h('span', { class: 'xpv' }, T('{xp} опит', { xp: q.rewards.xp })) : null, q.rewards?.gold ? coins(q.rewards.gold) : null), h('div', { class: 'cost' }, (q.rewards?.items || []).map((r) => ctx.tips.attach(rewardEl(ctx.state.me, r), () => itemCard(r.item, { me: ctx.state.me, qty: r.qty })))));
 export const objectives = (q, st) => h('ul', { class: 'objs' }, (q.objectives || []).map((o, i) => { const t = objective(o), n = Math.min(t.n, st?.progress?.[i] || 0), done = n >= t.n; return h('li', { class: done ? 'done' : '' }, ico(done ? 'check' : t.icon), h('span', null, t.text), t.n > 1 ? h('b', null, `${n}/${t.n}`) : null); }));
 export const isTracked = (id) => !store.get('untrack', []).includes(id);
 
@@ -21,7 +24,7 @@ export const quests = {
       fill(det, h('h4', { class: 'big' }, q.name), h('p', { class: 'lore' }, a ? q.text : q.done), a ? objectives(q, a) : null, a ? h('p', { class: a.ready ? 'good' : 'dim' }, `${a.ready ? T('Готово! Върни се при') : T('Предай на')} ${pick(NPCS, q.turnIn)?.name || ''}${c ? `, ${c.name}` : ''}.`) : null, a ? rewards(ctx, q) : null,
         a ? h('div', { class: 'acts' }, btn(isTracked(sel) ? T('Скрий от екрана') : T('Следи на екрана'), () => { const u = store.get('untrack', []); store.set('untrack', u.includes(sel) ? u.filter((x) => x !== sel) : [...u, sel]); ctx.hudDirty(); render(); }, 'small', 'eye'), btn(T('Покажи на картата'), () => ctx.open('map', { quest: sel }), 'small gold', 'map'), btn(T('Откажи се'), () => ctx.confirm(T('Да се откажеш от „{name}“?', { name: q.name }), () => net.send({ t: 'quest', op: 'abandon', id: q.id }), T('Откажи се')), 'small red')) : null);
     }
-    return { el: h('div', { class: 'split' }, list, det), open(o) { if (o?.id) sel = o.id; render(); }, refresh(k) { if (k.has('quests')) render(); } };
+    return { el: h('div', { class: 'split' }, list, det), open(o) { if (o?.id) sel = o.id; render(); }, refresh(k) { if (k.has('quests') || k.has('equipment') || k.has('level')) render(); } };
   },
 };
 
@@ -67,10 +70,22 @@ export const talents = {
 export const spells = {
   id: 'spells', title: T('Умения'), icon: 'book', cls: 'w-spell',
   build(ctx) {
-    const { state, tips, dnd } = ctx, list = h('div', { class: 'scroll spells' }), strip = h('div', { class: 'strip' }); let picking = null;
+    const { state, tips, dnd } = ctx, list = h('div', { class: 'scroll spells' }), strip = h('div', { class: 'strip' }), tabs = h('div', { class: 'seg', role: 'group', 'aria-label': T('Умения') }), pass = h('div', { class: 'scroll passives' }); let picking = null, tab = 'act';
     const ids = () => { const m = state.me, r = pick(RACES, m.race); return [...(pick(CLASSES, m.classId)?.abilities || []), ...(r?.abilityId ? [r.abilityId] : [])]; };
+    /** Пасивните: истинските проценти на героя и от какво се събират. */
+    function passive() {
+      const m = state.me, c = pick(CLASSES, m.classId) || {}, r = pick(RACES, m.race) || {}, P = passives(m), pc = (v) => num(v * 100) + '%', shield = isShield(item(m.equipment?.offhand?.item)), horo = (m.auras || []).some((a) => a.aura === HORO_BLESSING); if (!P) return fill(pass);
+      const WHY = { warrior: T('Багатурът е учен да стои пред дружината: и блокира, и отбива, а щитът вдига блока най-много.'), berserker: T('Кукерът отбива с тежкото оръжие, а дебелият кожух понякога поема удара.'), mage: T('Вълхвът почти не отбива. Скрежът по дрехата му дава малко блок.'), ranger: T('Стрелецът не блокира. Отбива с лъка и бързите крака.'), priest: T('Колобърът поема част от ударите със спокойствие и вяра, но рядко отбива.'), rogue: T('Съгледвачът не блокира. Острието му отбива най-често от всички.') };
+      const part = (t, v) => Math.abs(v) < 0.0005 ? null : h('p', { class: 'row' }, h('span', null, t), h('b', null, (v > 0 ? '+' : '−') + pc(Math.abs(v))));
+      const one = (k, ic, t, text) => { const x = P[k]; return h('div', { class: 'passive' }, h('span', { class: 'slot big full' }, ico(ic)), h('div', { class: 'pb' }, h('div', { class: 'row' }, h('b', null, t), h('strong', { 'data-k': k }, pc(x.total))), h('p', null, text), h('div', { class: 'parts' }, part(T('{name}, ниво {level}', { name: c.name || '', level: m.level }), x.innate), part(T('Род: {name}', { name: r.name || '' }), x.race), part(k === 'block' && shield ? T('Щит и снаряжение') : T('Снаряжение'), x.gear), part(T('Таланти'), x.talents), part(horo ? T('Сила от хорото') : T('Друго'), x.blessing), x.total < 0.0005 ? h('p', { class: 'dim' }, T('Засега нямаш нищо, което да ти го дава.')) : null))); };
+      fill(pass, h('p', { class: 'dim' }, T('Стават сами, няма какво да натискаш. Важат само за физически удари, когато си с лице към врага. Таванът е {n}%.', { n: DEFENSE_CAP * 100 })),
+        one('block', 'shield', T('Блокиране'), shield ? T('Шанс да поемеш удара с щита: минават само 30% от щетите.') : T('Шанс да поемеш удара: минават половината щети, а с щит само 30%.')),
+        one('parry', 'swords', T('Отбиване'), T('Шанс да отбиеш удара с оръжието, без никаква щета.')), h('p', { class: 'whyc' }, ico(c.icon), h('span', null, WHY[m.classId] || c.desc || '')),
+        r.trait ? h('div', { class: 'passive' }, h('span', { class: 'slot big full' }, ico(r.icon)), h('div', { class: 'pb' }, h('div', { class: 'row' }, h('b', null, r.trait.name), h('em', null, T('дар на рода: {name}', { name: r.name }))), h('p', null, r.trait.desc))) : null);
+    }
     function render() {
-      const m = state.me; if (!m) return; const bar = m.bar || [];
+      const m = state.me; if (!m) return; const bar = m.bar || [], P = tab === 'pass';
+      fill(tabs, [['act', T('Умения')], ['pass', T('Пасивни')]].map(([k, t]) => h('button', { type: 'button', class: k === tab ? 'on' : '', 'aria-pressed': String(k === tab), onclick: () => { tab = k; picking = null; render(); } }, t))); list.hidden = strip.hidden = P; pass.hidden = !P; if (P) return passive();
       fill(list, ids().map((id) => {
         const a = pick(ABILITIES, id); if (!a) return null; const known = (a.level || 1) <= m.level, on = bar.indexOf(id), ic = h('span', { class: 'slot big' + (known ? ' full' : '') }, ico(a.icon, known ? a.color : null)); tips.attach(ic, () => abilityCard(id, { me: m }));
         if (known) dnd.source(ic, () => { tips.hide(); return { kind: 'ability', id, ghost: h('span', { class: 'slot full' }, barIcon(id)) }; });
@@ -78,6 +93,6 @@ export const spells = {
       }));
       fill(strip, h('p', null, picking ? T('Избери клетка за умението') : T('Влачи умения тук или в долната лента')), h('div', { class: 'cells' + (picking ? ' glow' : '') }, Array.from({ length: 10 }, (_, i) => { const n = slotEl(null, { empty: T('Клетка {n}', { n: i + 1 }) }); if (bar[i]) { n.classList.add('full'); n.append(barIcon(bar[i])); } n.append(h('kbd', null, (i + 1) % 10)); n._ownTap = true; tips.attach(n, () => barCard(state.me.bar?.[i], state.me)); wireBar(ctx, n, i); n.addEventListener('click', () => { if (!picking) return; const b = ctx.bar(); b[i] = picking; picking = null; ctx.setBar(b); }); return n; })));
     }
-    return { el: h('div', { class: 'col' }, list, strip), open() { picking = null; render(); }, refresh(k) { if (k.has('bar') || k.has('level')) render(); } };
+    return { el: h('div', { class: 'col' }, tabs, list, strip, pass), open() { picking = null; render(); }, refresh(k) { if (k.has('bar') || k.has('level') || tab === 'pass' && ['stats', 'equipment', 'talents', 'auras'].some((x) => k.has(x))) render(); } };
   },
 };

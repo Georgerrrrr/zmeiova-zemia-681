@@ -23,7 +23,7 @@ export const trade = {
       if (!D) return; const w = String(D.with?.name ?? ''), m = D.mine, t = D.theirs; nameB.textContent = T('{name} дава', { name: w });
       const tok = (el, on) => fill(el, on ? ico('check') : ico('hourglass'), on ? T('Съгласен') : T('Решава')); tok(okA, m.ok); tok(okB, t.ok); setClass(okA, 'on', m.ok); setClass(okB, 'on', t.ok); setClass(A, 'ok', m.ok); setClass(B, 'ok', t.ok);
       fill(mine, Array.from({ length: N }, (_, i) => { const s = m.items?.[i], n = slotEl(s); if (s) { n._ownTap = true; tips.attach(n, () => itemCard(s.item, { me: state.me, qty: s.qty })); const back = (e) => { e.preventDefault(); tips.hide(); send('take', { slot: i }); ctx.sfx('trade_take'); }; n.addEventListener('click', back); n.addEventListener('contextmenu', back); dnd.source(n, () => { tips.hide(); return { kind: 'trade', i, take: () => send('take', { slot: i }), outside: () => send('take', { slot: i }), ghost: ghostOf(s.item) }; }); } dnd.target(n, (d) => d.kind === 'inv' && !used(d.i), (d) => put(d.i, d.st, i)); return n; }));
-      fill(theirs, Array.from({ length: N }, (_, i) => { const s = t.items?.[i], n = slotEl(s); if (s) tips.attach(n, () => itemCard(s.item, { me: state.me, qty: s.qty })); if (fresh.has(i)) n.classList.add('fresh'); return n; }));
+      fill(theirs, Array.from({ length: N }, (_, i) => { const s = t.items?.[i], n = slotEl(s, { me: state.me }); if (s) tips.attach(n, () => itemCard(s.item, { me: state.me, qty: s.qty })); if (fresh.has(i)) n.classList.add('fresh'); return n; }));
       if (document.activeElement !== gold) gold.value = m.gold || 0; fill(purse, T('от {n}', { n: state.me?.gold || 0 })); fill(goldB, coins(t.gold || 0)); setClass(goldB, 'fresh', fresh.has('gold'));
       const hold = performance.now() < until; ok.disabled = hold || m.ok; ok.lastChild.textContent = m.ok ? T('Чакаме другия') : hold ? T('Прегледай пак') : T('Съгласен');
       setClass(note, 'warn2', changed); fill(note, changed ? [ico('eye'), T('{name} смени предложението си. Прегледай го, преди да се съгласиш.', { name: w })] : m.ok && !t.ok ? T('Ти си съгласен. Всяка промяна отменя съгласието.') : t.ok ? T('{name} е съгласен и чака теб.', { name: w }) : T('Десен бутон или влачене слага предмет. Размяната става, когато и двамата сте съгласни.'));
@@ -37,7 +37,7 @@ export const trade = {
     }
     return {
       el: h('div', { class: 'col' }, h('div', { class: 'tsides' }, A, B), note, h('div', { class: 'acts end' }, no, ok), h('h5', null, T('Твоята раница')), h('div', { class: 'scroll tbag' }, inv.el)),
-      open(o) { if (o) { ended = false; take(o); } render(); }, close() { clearTimeout(timer); if (D && !ended) send('cancel'); D = null; }, end() { ended = true; }, refresh(k) { if (k.has('inventory') || k.has('gold') || k.has('bags')) render(); },
+      open(o) { if (o) { ended = false; take(o); } render(); }, close() { clearTimeout(timer); if (D && !ended) send('cancel'); D = null; }, end() { ended = true; }, refresh(k) { if (k.has('inventory') || k.has('gold') || k.has('bags') || k.has('equipment') || k.has('level')) render(); },
     };
   },
 };

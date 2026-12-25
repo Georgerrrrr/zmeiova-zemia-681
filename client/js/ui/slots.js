@@ -4,16 +4,17 @@ import { QUALITY } from '../../shared/constants.js';
 import { h, ico, fill } from './dom.js';
 import { item, pick, SLOT_ICON, SLOT } from './names.js';
 import { itemCard, abilityCard } from './tips.js';
+import { better, quality, upMark, itemSlot } from './gear.js';
 import { T } from '../i18n/index.js';
 
 export const itemIcon = (id) => { const d = item(id); return ico(d.icon, d.color); };
 export function slotEl(st, o = {}) {
   const d = st && item(st.item), el = h(o.tag || 'button', { type: o.tag ? null : 'button', class: 'slot' + (o.cls ? ' ' + o.cls : ''), 'aria-label': d ? d.name + (st.qty > 1 ? ` ×${st.qty}` : '') : o.empty || T('Празно') });
-  if (d) { el.style.setProperty('--q', (QUALITY[d.quality || 0] || QUALITY[0]).color); el.classList.add('full', 'q' + (d.quality || 0)); el.append(itemIcon(st.item)); if (st.qty > 1) el.append(h('b', { class: 'qty' }, st.qty)); } else if (o.ghost) el.append(ico(o.ghost, null, 'faint'));
+  if (d) { el.style.setProperty('--q', (QUALITY[d.quality || 0] || QUALITY[0]).color); el.classList.add('full', 'q' + quality(st.item)); el._item = st.item; el.append(itemIcon(st.item)); if (o.me && better(o.me, st.item)) { el.append(upMark()); el.setAttribute('aria-label', `${el.getAttribute('aria-label')}, ${T('По-добър от носения')}`); } if (st.qty > 1) el.append(h('b', { class: 'qty' }, st.qty)); } else if (o.ghost) el.append(ico(o.ghost, null, 'faint'));
   return el;
 }
-export const ghostOf = (id) => h('span', { class: 'slot full' }, itemIcon(id));
-export const cost = (list, me, count, mul = 1) => h('div', { class: 'cost' }, (list || []).map((c) => { const have = count(me, c.item), need = c.qty * mul; const e = h('span', { class: have >= need ? 'ok' : 'no' }, itemIcon(c.item), h('b', null, `${have}/${need}`), h('small', null, item(c.item).name)); e._item = c.item; return e; }));
+export const ghostOf = (id) => itemSlot(id);
+export const cost = (list, me, count, mul = 1) => h('div', { class: 'cost' }, (list || []).map((c) => { const have = count(me, c.item), need = c.qty * mul; const e = h('span', { class: have >= need ? 'ok' : 'no' }, itemIcon(c.item), h('b', null, `${have}/${need}`), h('small', { class: 'qc' + quality(c.item) }, item(c.item).name)); e._item = c.item; return e; }));
 
 /** Мрежа с раницата на играча. extra(i, st) → [[надпис, fn]] допълнителни действия; quick(i, st) → бързо действие (десен бутон/двоен клик). */
 export function invGrid(ctx, { extra, quick, filter } = {}) {
@@ -31,7 +32,7 @@ export function invGrid(ctx, { extra, quick, filter } = {}) {
   function render() {
     const inv = state.me?.inventory || [], out = [];
     for (let i = 0; i < inv.length; i++) {
-      const st = inv[i], n = slotEl(st); n._ownTap = true;
+      const st = inv[i], n = slotEl(st, { me: state.me }); n._ownTap = true;
       if (st) {
         if (filter && !filter(st, i)) n.classList.add('off');
         tips.attach(n, () => itemCard(st.item, { me: state.me, qty: st.qty }));

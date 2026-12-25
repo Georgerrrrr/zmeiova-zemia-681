@@ -299,11 +299,11 @@ const input = createInput(canvas, {
       case 'KeyE': interact(); break;
       case 'KeyF': setAttack(!attacking); break;
       case 'Space': jump(); break;
-      case 'KeyQ': case 'ControlLeft': case 'ControlRight': doDodge(); break;
+      case 'KeyQ': doDodge(); break;
+      case 'ControlLeft': case 'ControlRight': ui.ctrl(doDodge); break; // в интерфейса Ctrl + клик е преглед на предмет
       case 'KeyH': net.send({ t: 'mount', on: !me().mounted }); break;
     }
   },
-  /** Задържан десен бутон в бой = блок; извън бой само върти камерата. */
 });
 
 const actions = {
