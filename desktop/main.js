@@ -168,8 +168,8 @@ handle('join', async (address) => {
   const shown = origin.replace(/^http:\/\//, '');
   if (!/trycloudflare\.com$|^(127\.|localhost)/.test(shown)) writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
 }, true);
-handle('paste', () => ({ text: clipboard.readText().slice(0, 2000) }));
-handle('copy', (text) => { clipboard.writeText(String(text).slice(0, 200)); });
+handle('paste', async () => ({ text: String(await clipboard.readText()).slice(0, 2000) }));
+handle('copy', async (text) => { await clipboard.writeText(String(text).slice(0, 200)); });
 handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.openPath(SAVES); });
 
 // Две копия на приложението биха писали в един и същ запис.
