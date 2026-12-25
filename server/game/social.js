@@ -115,7 +115,7 @@ export function installSocial(G) {
     if (!(s.lookB ||= bucket(2, 6))(world.now)) return;
     const st = q.stats || {}, pick = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => [k, { item: v.item }]));
     world.send(p, { t: 'inspect', id: q.id, name: q.name, race: q.race, classId: q.classId, level: q.level, look: q.look, equipment: pick(q.equipment), maxHp: q.maxHp, maxRes: q.maxRes,
-      stats: Object.fromEntries(['str', 'agi', 'int', 'sta', 'armor', 'crit', 'power', 'block', 'parry'].filter((k) => Number.isFinite(st[k])).map((k) => [k, st[k]])) });
+      stats: Object.fromEntries(['power', 'armor', 'crit', 'block', 'parry', 'speed'].filter((k) => Number.isFinite(st[k])).map((k) => [k, st[k]])) });
   });
   G.on('pvp', { state: 'game' }, (s, m) => {
     const p = s.player, on = m.on === true;
