@@ -18,7 +18,7 @@ parent.on('message', async ({ data }) => {
   if (data.type !== 'start' || server) return;
   try {
     const { startServer } = await import(pathToFileURL(data.entry).href);
-    server = await startServer({ port: data.port, host: data.host, saveDir: data.saveDir });
+    server = await startServer({ port: data.port, host: data.host, saveDir: data.saveDir, version: data.version, onReport: (id) => parent.postMessage({ type: 'report', id }) });
     parent.postMessage({ type: 'ready', port: server?.port ?? data.port });
   } catch (e) {
     console.error('[сървър]', e);

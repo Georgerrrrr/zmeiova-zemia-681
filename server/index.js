@@ -10,6 +10,7 @@ import { WebSocketServer } from 'ws';
 import { TICK_HZ } from '../shared/constants.js';
 import { createStorage } from './storage.js';
 import { createGame } from './game/game.js';
+import { createReports } from './reports.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SAVE_MS = 30e3, MAX_MSG = 16 * 1024, MAX_CONN = 300, MAX_BUFFER = 8 * 1024 * 1024;
@@ -98,14 +99,18 @@ function createStatic() {
 /** Адресите в домашната мрежа, на които приятелите могат да влязат. */
 export const lanAddresses = () => Object.values(os.networkInterfaces()).flat().filter((i) => i && i.family === 'IPv4' && !i.internal && !i.address.startsWith('169.254.')).map((i) => i.address);
 
-/** → {port, urls, stats(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. */
-export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0' } = {}) {
-  const serve = createStatic();
-  const server = http.createServer((req, res) => { serve(req, res).catch((e) => { console.error('Статика:', e.message); if (!res.headersSent) res.writeHead(500); res.end(); }); });
+const gameVersion = () => { try { return String(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version); } catch { return ''; } };
+
+/** → {port, urls, stats(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
+export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport } = {}) {
+  const files = createStatic(); let report = null;
+  const serve = async (req, res) => (report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
+  const server = http.createServer((req, res) => { serve(req, res).catch((e) => { console.error('Заявка:', e.message); if (!res.headersSent) res.writeHead(500); res.end(); }); });
   // Първо портът, после светът: втори сървър върху същия запис не бива да тръгва.
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, () => { server.off('error', no); ok(); }); });
   let game;
   try { game = createGame({ storage: createStorage(path.resolve(saveDir)), now: Date.now }); } catch (e) { server.close(); throw e; }
+  report = createReports({ dir: path.join(path.resolve(saveDir), 'reports'), userOf: game.userOf, version, onReport });
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG, perMessageDeflate: false }); // всеки Origin е добре: няма бисквитки, входът е с парола
   wss.on('error', (e) => console.error('WebSocket:', e.message));

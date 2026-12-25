@@ -55,6 +55,20 @@
   </details>
   <p class="note">Дръж това приложение отворено, докато играете.</p>
 </section>
+<section id="reports">
+  <div class="row"><b id="repCount" role="status">Доклади: 0 чакат</b><button id="repOpen">Отвори папката</button><button id="repRun" hidden>Качи сега</button><button id="repSetup" aria-expanded="false">Свържи с GitHub</button></div>
+  <p id="repText" class="note"></p>
+  <form id="repForm" hidden>
+    <p class="note">Прави се веднъж, само от домакина. Приятелите ти не правят нищо.</p>
+    <label for="repRepo">Хранилище</label>
+    <input id="repRepo" placeholder="име/хранилище" autocomplete="off" spellcheck="false" maxlength="200">
+    <p class="note">Ключът е вид <b>fine-grained</b>, само за това хранилище (<b>Only select repositories</b>), с право <b>Contents: Read and write</b>.</p>
+    <div class="row"><button type="button" id="repNew">Направи ключ в GitHub</button></div>
+    <label for="repKey">Ключ</label>
+    <input id="repKey" type="password" autocomplete="off" spellcheck="false" maxlength="300">
+    <div class="row"><button class="gold">Свържи</button><button type="button" id="repOff" hidden>Премахни ключа</button></div>
+  </form>
+</section>
 <footer><span id="version"></span><button id="saves">Папка със записите</button></footer>
 <div id="busy" hidden><p id="busyText"></p></div>
 <script src="launcher.js"></script>

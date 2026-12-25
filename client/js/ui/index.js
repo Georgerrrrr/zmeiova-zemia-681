@@ -13,12 +13,13 @@ import { npc } from './win/town.js';
 import { social, menu, help, credits } from './win/misc.js';
 import { admin } from './win/admin.js';
 import { loot } from './win/loot.js';
+import { report } from './win/report.js';
 import { trade } from './win/trade.js';
 import { createPlayerMenu } from './playermenu.js';
 import map from './win/map.js';
 import { T } from '../i18n/index.js';
 
-const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, credits, map, admin].map((d) => [d.id, d]));
+const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, credits, map, admin, report].map((d) => [d.id, d]));
 const PAIR = new Set(['inventory>character', 'character>inventory', 'inventory>loot', 'loot>inventory', 'character>loot', 'loot>character']); // тези могат да стоят отворени заедно
 
 export function createUI({ root, state, bus, net, actions }) {

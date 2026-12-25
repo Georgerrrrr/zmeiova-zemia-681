@@ -297,7 +297,7 @@ const actions = {
   logout() { net.close(); setPhase('login'); },
   /** Изход от играта: приложението затваря прозореца и се връща в началния екран; браузърът отива на входа (соло: при героите). */
   exit() {
-    if (navigator.userAgent.includes('Electron')) { net.send({ t: 'leave' }); setTimeout(() => { net.close(); window.close(); }, 250); return; }
+    if (navigator.userAgent.includes('Electron')) { net.send({ t: 'leave' }); setTimeout(() => { net.close(); location.hash = 'exit'; window.close(); }, 250); return; } // приложението следи за #exit и затваря прозореца
     if (state.solo) net.send({ t: 'leave' }); else actions.logout();
   },
   /** За доклада (F2): какво се е случвало, без лични данни. */

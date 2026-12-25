@@ -114,6 +114,8 @@ export function installAccounts(G) {
     if (tokens.size > 5000) tokens.delete(tokens.keys().next().value);
     s.send({ t: 'authOk', token: tk, chars: summary(acc) });
   }
+  /** Жетон → ключ на акаунта, ако точно сега е влязъл (за POST /report). */
+  G.userOf = (tk) => { const k = tokens.get(tk); return k !== undefined && online.has(k) ? k : null; };
   G.logout = (s) => { if (s.account && online.get(s.account.key) === s) online.delete(s.account.key); s.account = null; };
 
   G.on('auth', { state: 'any' }, (s, m) => {

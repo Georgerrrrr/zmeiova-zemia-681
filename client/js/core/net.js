@@ -79,6 +79,8 @@ export const net = {
   send(o) { if (o.t === 'enter') back.charId = o.charId; link?.send(o); },
   close() { back.until = 0; const l = link; link = null; l?.close(); },
   get connected() { return !!link; },
+  /** Доклад (F2): същият сървър, от който играем, и жетонът от authOk; null без връзка или в соло. */
+  get report() { return link?.ws && back.token ? { url: link.ws.url.replace(/^ws/, 'http').replace(/\/ws(\?.*)?$/, '/report'), token: back.token } : null; },
 };
 
 const applyEvent = {

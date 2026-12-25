@@ -35,6 +35,7 @@ async function refresh() {
   $('recentList').replaceChildren(...i.recent.map((a) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => join(a); return b; }));
   if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
   if (i.hosting) showHosting(i.hosting);
+  const r = await api.reports(); if (r.ok) showReports(r);
 }
 $('solo').onclick = () => run('Светът се събужда…', api.solo);
 $('hostOpen').onclick = () => { show('hostSetup'); $('port').focus(); };
@@ -52,6 +53,21 @@ function showUpdate(s) {
   $('update').hidden = !s || s.state === 'none'; $('updateGo').hidden = !['found', 'failed'].includes(s?.state); if ($('update').hidden) return;
   $('updateText').textContent = { found: `Има нова версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия${s.mb ? ` (${s.mb} MB)` : ''}… ${s.percent || 0}%`, ready: 'Инсталирам. Играта ще се пусне сама.', failed: 'Обновяването не стана. Провери интернета си и опитай пак.' }[s.state];
 }
+function showReports(s) {
+  if (!s) return; const n = s.pending;
+  $('repCount').textContent = n === 1 ? 'Доклади: 1 чака' : `Доклади: ${n} чакат`; $('repRun').hidden = !s.connected || !n; $('repRun').disabled = s.working; $('repOff').hidden = !s.connected;
+  $('repSetup').textContent = s.connected ? 'Смени ключа' : 'Свържи с GitHub'; if (s.repo && !$('repRepo').value) $('repRepo').value = s.repo;
+  const link = s.connected ? `Свързано с ${s.repo}.${s.saved ? '' : ' Този компютър не може да пази ключа шифрован, затова той не е записан: след затваряне на приложението го въведи пак.'}` : 'Когато играч натисне F2, докладът идва в папката на този компютър.';
+  $('repText').textContent = [s.working && n ? 'Качвам…' : s.error, link].filter(Boolean).join(' ');
+}
+const showForm = (on) => { $('repForm').hidden = !on; $('repSetup').setAttribute('aria-expanded', String(on)); if (on) $($('repRepo').value ? 'repKey' : 'repRepo').focus(); else $('repKey').value = ''; };
+$('repOpen').onclick = () => run('', api.reportsOpen);
+$('repSetup').onclick = () => showForm($('repForm').hidden);
+$('repNew').onclick = () => window.open('https://github.com/settings/personal-access-tokens/new'); // отваря се в браузъра
+$('repRun').onclick = async () => showReports(await run('', api.reportsRun));
+$('repOff').onclick = async () => { const r = await run('', api.reportsDisconnect); if (r) { showForm(false); showReports(r); } };
+$('repForm').onsubmit = async (e) => { e.preventDefault(); const key = $('repKey').value; $('repKey').value = ''; const r = await run('Проверявам хранилището…', () => api.reportsConnect($('repRepo').value, key)); if (r) { showForm(false); showReports(r); } };
+api.onReports(showReports);
 $('updateGo').onclick = () => run('', api.update);
 api.onUpdate(showUpdate);
 api.onLink(showLink);

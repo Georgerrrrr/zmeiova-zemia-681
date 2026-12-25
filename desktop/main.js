@@ -2,7 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import { createUpdater } from './updater.js';
 import { useLocalAssets } from './local-assets.js';
-import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, session, shell, utilityProcess } from 'electron';
+import { createReports, createVault, apiFor } from './reports.js';
+import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, safeStorage, session, shell, utilityProcess } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -16,7 +17,7 @@ const ICON = path.join(DIR, 'ui', 'icon.png');
 app.setName('681 Земя на змейове');
 const DATA = process.env.Z681_DATA || path.join(app.getPath('appData'), 'Zemia681');
 app.setPath('userData', DATA);
-const SAVES = path.join(DATA, 'save'), PREFS = path.join(DATA, 'prefs.json');
+const SAVES = path.join(DATA, 'save'), PREFS = path.join(DATA, 'prefs.json'), REPORTS = path.join(SAVES, 'reports');
 
 // По-старите видеокарти често са в черния списък на Chromium, макар да се справят.
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
@@ -30,7 +31,7 @@ let tunnel = null, link = null; // link: {state, url}
 let server = null; // {proc, port, mode:'solo'|'host', stopping}
 
 const readPrefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } };
-const writePrefs = (p) => { try { fs.writeFileSync(PREFS, JSON.stringify({ ...readPrefs(), ...p })); } catch (e) { console.error('[настройки]', e.message); } };
+const writePrefs = (p) => { try { fs.writeFileSync(PREFS, JSON.stringify({ ...readPrefs(), ...p })); return true; } catch (e) { console.error('[настройки]', e.message); return false; } };
 
 async function startLocal(mode, port) {
   await stopLocal();
@@ -41,6 +42,7 @@ async function startLocal(mode, port) {
   await new Promise((ok, fail) => {
     const timer = setTimeout(() => { proc.kill(); fail(new Error('Сървърът не тръгна навреме.')); }, 60000);
     proc.on('message', (m) => {
+      if (m.type === 'report') { reports?.run(); return; }
       clearTimeout(timer);
       if (m.type === 'ready') { srv.port = m.port; srv.ready = true; ok(); }
       else { srv.stopping = true; proc.kill(); fail(new Error(`Сървърът не можа да тръгне: ${m.message}`)); }
@@ -51,7 +53,7 @@ async function startLocal(mode, port) {
       if (srv.ready && !srv.stopping) serverDied();
       fail(new Error('Сървърът спря, преди да е готов.'));
     });
-    proc.postMessage({ type: 'start', entry: path.join(GAME, 'server', 'index.js'), port, saveDir: SAVES, host: mode === 'host' ? '0.0.0.0' : '127.0.0.1' });
+    proc.postMessage({ type: 'start', entry: path.join(GAME, 'server', 'index.js'), port, saveDir: SAVES, version: app.getVersion(), host: mode === 'host' ? '0.0.0.0' : '127.0.0.1' });
   });
   return srv;
 }
@@ -113,6 +115,7 @@ async function openGame(origin, guest = false) {
     webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   });
   lock(win, (u) => { try { return new URL(u).origin === origin; } catch { return false; } });
+  win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) win.close(); }); // „Изход“ от менюто
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault()); // „Сигурен ли си" на страницата не бива да блокира затварянето
   win.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
@@ -172,6 +175,12 @@ const updater = createUpdater({ app, onState: (s) => launcher?.webContents.send(
 handle('update', async () => { if (gameWin || server) throw new Error('Първо излез от играта и спри сървъра, после обнови.'); await updater.install(stopLocal); });
 handle('paste', async () => ({ text: String(await clipboard.readText()).slice(0, 2000) }));
 handle('copy', async (text) => { await clipboard.writeText(String(text).slice(0, 200)); });
+let reports = null; // докладите от F2; тръгва след 'ready', защото шифроването го иска
+handle('reports', () => reports.refresh());
+handle('reportsOpen', async () => { fs.mkdirSync(REPORTS, { recursive: true }); const e = await shell.openPath(REPORTS); if (e) throw new Error('Папката не се отвори: ' + REPORTS); });
+handle('reportsConnect', (a) => reports.connect(a));
+handle('reportsDisconnect', () => reports.disconnect());
+handle('reportsRun', async () => { await reports.run(); return reports.refresh(); });
 handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.openPath(SAVES); });
 
 // Две копия на приложението биха писали в един и същ запис.
@@ -186,6 +195,9 @@ else {
     session.defaultSession.setPermissionCheckHandler((_w, perm) => ok.has(perm));
     // Файловете са на диска: кешът на PWA само би показал стара версия след обновяване.
     await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
+    const vault = createVault({ safeStorage, read: () => readPrefs().reports, write: (r) => writePrefs({ reports: r }) });
+    reports = createReports({ dir: REPORTS, vault, api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => launcher?.webContents.send('reports', s) });
+    reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
     showLauncher(); updater.check(); setInterval(() => { if (!gameWin) updater.check(); }, 3600e3).unref?.();
   });
   app.on('activate', () => { if (!gameWin) showLauncher(); });

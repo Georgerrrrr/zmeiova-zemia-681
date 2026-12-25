@@ -493,5 +493,5 @@ export function createGame({ storage, now }) {
   /** save(true): във фонов режим, ако хранилището го умее. */
   const save = (background) => (background && storage.saveAsync ? storage.saveAsync(snapshotData()) : storage.save(snapshotData()));
 
-  return { connect, tick, save, world, closeAll() { for (const s of [...sessions]) s.drop(); } };
+  return { connect, tick, save, world, userOf: G.userOf, closeAll() { for (const s of [...sessions]) s.drop(); } };
 }
