@@ -25,7 +25,7 @@ const CLASS_ABILITIES = [
   // ---------- Кукер: кръвопускане, хоро, ярост на цената на защита ----------
   A('berserker', 1, 'b_club', 'Кривак', 'mace', { cooldown: 2.2, anim: 'slam', desc: 'Стоварва кривака по врага. Дава 15 гняв.', effects: [dmg(4, 0.25, 1), gain(15)] }),
   A('berserker', 1, 'b_bells', 'Хлопков ек', 'bell', { cost: 20, cooldown: 7, target: 'self', range: 0, area: around(6), anim: 'shout', vfx: 'nova', color: '#e0a850', desc: 'Раздрънква хлопките: врагът наоколо е ударен от ека и се движи по-бавно за 5 сек.', effects: [dmg(5, 0.5), aura('bell_slow')] }),
-  A('berserker', 3, 'b_leap', 'Скок на кукера', 'charge', { cooldown: 13, range: 18, anim: 'slam', vfx: 'charge', desc: 'Скача върху врага, удря го и трупа 15 гняв.', effects: [{ kind: 'charge' }, dmg(5, 0.5), gain(15)] }),
+  A('berserker', 3, 'b_leap', 'Скок на кукера', 'charge', { cooldown: 13, range: 18, anim: 'slam', vfx: 'charge', desc: 'Скача върху врага, удря го и трупа 15 гняв.', effects: [{ kind: 'charge', leap: true }, dmg(5, 0.5), gain(15)] }),
   A('berserker', 5, 'b_rend', 'Дълбока рана', 'bleed', { cost: 25, cooldown: 9, color: '#d13a2e', desc: 'Разкъсва врага и го оставя да кърви 9 сек.', effects: [dmg(4, 0.25, 0.6), aura('bleed')] }),
   A('berserker', 8, 'b_horo', 'Вихрено хоро', 'spin', { cost: 30, cooldown: 7, target: 'self', range: 0, area: around(5), anim: 'spin', vfx: 'nova', desc: 'Завърта се в хоро и удря всички наоколо.', effects: [dmg(9, 0.65, 0.8)] }),
   A('berserker', 11, 'b_fury', 'Зимна ярост', 'rage', { cooldown: 45, gcd: false, target: 'self', range: 0, anim: 'shout', vfx: 'buff', color: '#ff5a3a', desc: 'За 12 сек. удря по-силно и по-бързо, но поема 10% повече щети. Дава 20 гняв.', effects: [aura('fury', 'self'), gain(20)] }),

@@ -55,8 +55,11 @@ async function startLocal(mode, port) {
     });
     proc.postMessage({ type: 'start', entry: path.join(GAME, 'server', 'index.js'), port, saveDir: SAVES, version: app.getVersion(), host: mode === 'host' ? '0.0.0.0' : '127.0.0.1' });
   });
+  tellCollects();
   return srv;
 }
+/** Сървърът да знае качваме ли докладите: само тогава приема чакащите от световете на гостите. */
+const tellCollects = () => { const p = server?.proc; if (p && reports) try { p.postMessage({ type: 'collects', on: reports.state().connected }); } catch { /* сървърът току-що е спрял */ } };
 function startTunnel(port) {
   tunnel?.stop();
   fs.rmSync(TUNNEL_LOG, { force: true });
@@ -168,6 +171,8 @@ handle('join', async (address) => {
     break;
   } catch (e) { if (!--n) throw new Error(noAnswer(origin), { cause: e }); await new Promise((r) => setTimeout(r, 2500)); }
   await openGame(origin, true);
+  // на гости при човека, който събира докладите: предаваме написаното в нашите светове
+  const hand = () => reports.forward(origin).catch(() => {}); hand(); const t = setInterval(() => { if (gameWin) hand(); else clearInterval(t); }, 300e3);
   const shown = origin.replace(/^http:\/\//, '');
   if (!/trycloudflare\.com$|^(127\.|localhost)/.test(shown)) writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
 }, true);
@@ -196,7 +201,7 @@ else {
     // Файловете са на диска: кешът на PWA само би показал стара версия след обновяване.
     await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
     const vault = createVault({ safeStorage, read: () => readPrefs().reports, write: (r) => writePrefs({ reports: r }) });
-    reports = createReports({ dir: REPORTS, vault, api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => launcher?.webContents.send('reports', s) });
+    reports = createReports({ dir: REPORTS, vault, api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
     showLauncher(); updater.check(); setInterval(() => { if (!gameWin) updater.check(); }, 3600e3).unref?.();
   });

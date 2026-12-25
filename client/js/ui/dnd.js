@@ -9,7 +9,7 @@ export function createDnd(root) {
     try { navigator.vibrate?.(12); } catch { /* */ }
   }
   function move(e) {
-    ghost.style.transform = `translate(${e.clientX - 24}px,${e.clientY - (cur.touch ? 58 : 24)}px)`;
+    ghost.style.transform = `translate(${e.clientX}px,${e.clientY - (cur.touch ? 34 : 0)}px) translate(-50%,-50%) scale(1.12)`;
     const o = find(e.clientX, e.clientY); if (o !== cur.over) { cur.over?.classList.remove('over'); o?.classList.add('over'); cur.over = o; }
   }
   addEventListener('pointermove', (e) => {

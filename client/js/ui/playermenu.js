@@ -12,11 +12,14 @@ export function createPlayerMenu(ctx, root) {
   function show({ id, x, y }) {
     const P = state.party || [], m = P.find((q) => q.id === id), e = state.ents.get(id), name = m?.name ?? e?.name; if (!name || id === state.me?.id) return;
     const lead = P.find((q) => q.id === state.me.id)?.leader, pos = e || m, d = pos?.x != null ? Math.hypot(pos.x - state.pos.x, pos.z - state.pos.z) : 1e9, off = m?.online === false;
+    const duel = state.duel?.with.id === id, busy = off || !e ? T('не е тук') : d > 20 ? T('ела до 20 м') : state.me.combat || state.duel ? T('не и в бой') : '', far = off || !e ? T('не е тук') : '';
     const why = !m ? T('само в дружина') : off ? T('не е тук') : state.me.combat ? T('не и в бой') : d > 10 ? T('ела до 10 м') : '';
     const it = (ic, t, fn, no) => h('button', { type: 'button', role: 'menuitem', disabled: !!no, onclick: () => { hide(); fn(); } }, ico(ic), h('span', null, t), no ? h('small', null, no) : null);
     const c = pick(CLASSES, m?.classId ?? e?.classId), lvl = m?.level ?? e?.level;
     el.textContent = ''; el.append(h('header', null, h('b', null, name), h('small', null, [c?.name, lvl ? T('ниво {level}', { level: lvl }) : ''].filter(Boolean).join(' · '))),
       it('trade', T('Търгувай'), () => net.send({ t: 'trade', op: 'ask', id }), why),
+      duel ? it('swords', T('Предай се'), () => net.send({ t: 'duel', op: 'stop' })) : it('swords', T('Дуел'), () => net.send({ t: 'duel', op: 'ask', id }), busy),
+      state.follow === id ? it('person', T('Спри да следваш'), () => ctx.actions.follow(null)) : it('person', T('Следвай'), () => ctx.actions.follow(id), far),
       m ? (lead ? it('exit', T('Изгони'), () => ctx.confirm(T('Да изгониш {name} от дружината?', { name }), () => net.send({ t: 'party', op: 'kick', name }), T('Изгони'))) : '') : it('people', T('Покани в дружина'), () => net.send({ t: 'party', op: 'invite', name }), P.length && !lead ? T('само водачът') : ''),
       it('talk', T('Прошепни'), () => { ctx.closeAll(); ctx.whisper(name); }, off ? T('не е тук') : ''));
     el.hidden = false; const w = el.offsetWidth, hh = el.offsetHeight; el.style.left = Math.max(6, Math.min(innerWidth - w - 6, x)) + 'px'; el.style.top = Math.max(6, Math.min(innerHeight - hh - 6, y)) + 'px'; ctx.tips.hide(); ctx.sfx('click');

@@ -570,3 +570,16 @@ test('гмуркане: до дъното, с дъх, без телепорт д
   a.p.mortal = true; const until = BREATH_MS; run(until); assert.equal(a.of('self').findLast((m) => 'breath' in m).breath, 0); const hp = a.p.hp; run(2000); assert.ok(hp - a.p.hp > a.p.maxHp * 0.07 && hp - a.p.hp < a.p.maxHp * 0.14, 'дави се ' + (hp - a.p.hp));
   y = a.p.y; a.clear(); while (y < top) { y = Math.min(top, y + 0.3); go(y, y < top ? 'dive' : 'swim'); run(100); } assert.equal(a.last('correct'), undefined); run(6000); assert.equal(a.of('self').findLast((m) => 'breath' in m).breath, 1); go(top, 'dive'); assert.equal(a.p.anim, 'swim');
 });
+
+test('двубой: в дружина, отброяване, 1 живот вместо смърт, предаване и бягство', () => {
+  const { a, b, run, world } = traders(), D = (c, op, m = {}) => c.send({ t: 'duel', op, ...m }), start = () => { run(8000); D(a, 'ask', { id: b.p.id }); D(b, 'yes'); assert.ok(a.p.duel && a.p.duel === b.p.duel, a.err() + ' ' + b.err()); };
+  for (const id of [a.p.id, 'x', null, '__proto__']) D(a, 'ask', { id }); D(b, 'yes'); assert.ok(!b.p.duel);
+  assert.equal(world.combat.canAttack(a.p, b.p), false); start(); assert.equal(b.last('duel').with.id, a.p.id);
+  assert.equal(world.combat.canAttack(a.p, b.p), false, 'преди началото'); run(3200); assert.ok(world.combat.canAttack(a.p, b.p) && world.combat.canAttack(b.p, a.p)); assert.equal(world.combat.canHelp(a.p, b.p), false);
+  const gold = b.p.gold; world.combat.dealDamage(a.p, b.p, 1e6, { crit: false, noMods: true }); assert.ok(!b.p.dead && b.p.hp >= 1); run(700);
+  assert.ok(!a.p.duel && !b.p.duel); assert.equal(a.last('duelEnd').won, true); assert.equal(b.last('duelEnd').won, false); assert.equal(b.p.gold, gold); assert.equal(world.combat.canAttack(a.p, b.p), false); assert.ok(a.p.combatUntil <= world.now);
+  start(); run(3200); D(b, 'stop'); assert.equal(a.last('duelEnd').won, true);
+  start(); D(b, 'stop'); assert.equal(a.last('duelEnd').won, null, 'преди началото няма победител');
+  start(); run(3200); b.at(wild.x + 80, wild.z); run(7000); assert.equal(b.last('duelEnd').won, false, 'избяга'); b.at(wild.x + 2, wild.z);
+  start(); run(3200); b.p.god = false; world.combat.dealDamage(null, b.p, 1e6, { noMods: true }); run(700); assert.equal(a.p.duel, null);
+});

@@ -1,16 +1,16 @@
-// Местата за активните поръки: златен стълб, ореол, пръстен и искри НАД тревата. Един батч, едно рисуване, до 40 места.
+// Местата за активните поръки: дискретни, едва забележими искрици и слаб пръстен НАД тревата (така ги иска собственикът). Един батч, едно рисуване, до 40 места.
 import * as THREE from 'three';
 import { nodesNear, NODE_TYPES } from '../../shared/world.js';
 import { U } from './world-atmo.js';
 
-const MAX = 40, FAR = 62, SPARKS = 7;
+const MAX = 40, FAR = 62, SPARKS = 4;
 const VERT = /* glsl */`attribute vec3 aQ; attribute vec4 iP; attribute vec2 iK; uniform float uTime; uniform vec4 uSea; varying vec2 vU; varying float vK, vA;
 void main(){ vec3 b = iP.xyz; vec3 to = cameraPosition - b; float d = length(to), k = aQ.x, h = iP.w, ph = iK.x * 6.2832; vec3 r = normalize(vec3(to.z, 0.0, -to.x)), up = vec3(0.0, 1.0, 0.0), w; vec2 q = position.xy; vK = k; vU = q;
   float far = 1.0 + max(d - 10.0, 0.0) * 0.062, show = smoothstep(${FAR.toFixed(1)}, ${(FAR - 9).toFixed(1)}, d) * iK.y, pulse = 0.86 + 0.14 * sin(uTime * 2.4 + ph);
   if (k < 0.5) { w = b + r * q.x * 0.26 * far + up * ((q.y * 0.5 + 0.5) * (h + 1.7 + 0.45 * far)); vA = pulse * smoothstep(1.6, 4.5, d); }               // стълб
-  else if (k < 1.5) { vec3 f = normalize(to); w = b + up * h + f * min(0.9, d * 0.3) + (r * q.x + normalize(cross(f, r)) * q.y) * 0.62 * far * pulse; vA = mix(0.55, 1.0, smoothstep(2.0, 9.0, d)); } // ореол, малко пред предмета, за да не го крие тревата
-  else if (k < 2.5) { float g = 0.75 + 0.12 * sin(uTime * 2.0 + ph); w = b + vec3(q.x * g, 0.12, q.y * g); vA = 0.9; }                                     // пръстен по земята
-  else { float s = aQ.y, t = fract(uTime * (0.22 + 0.12 * fract(s * 7.3)) + s * 1.618 + iK.x), a = s * 2.4 + ph + t * 2.2, rr = 0.42 * (1.0 - t * 0.55) + 0.1; w = b + vec3(sin(a) * rr, 0.15 + t * (h + 1.5), cos(a) * rr) + (r * q.x + up * q.y) * 0.075 * far * (1.0 - t * 0.5); vA = sin(t * 3.1416) * (0.75 + 0.25 * sin(uTime * 9.0 + s * 5.0)); } // искри
+  else if (k < 1.5) { vec3 f = normalize(to); w = b + up * h + f * min(0.9, d * 0.3) + (r * q.x + normalize(cross(f, r)) * q.y) * 0.20 * (1.0 + max(d - 10.0, 0.0) * 0.04) * pulse; vA = 0.42 * mix(0.6, 1.0, smoothstep(2.0, 9.0, d)); } // ореол, малко пред предмета, за да не го крие тревата
+  else if (k < 2.5) { float g = 0.75 + 0.12 * sin(uTime * 2.0 + ph); w = b + vec3(q.x * g, 0.12, q.y * g); vA = 0.32; }                                     // пръстен по земята
+  else { float s = aQ.y, t = fract(uTime * (0.22 + 0.12 * fract(s * 7.3)) + s * 1.618 + iK.x), a = s * 2.4 + ph + t * 2.2, rr = 0.42 * (1.0 - t * 0.55) + 0.1; w = b + vec3(sin(a) * rr, 0.15 + t * (h + 1.5), cos(a) * rr) + (r * q.x + up * q.y) * 0.045 * far * (1.0 - t * 0.5); vA = 0.5 * sin(t * 3.1416) * (0.75 + 0.25 * sin(uTime * 9.0 + s * 5.0)); } // искри
   vA *= show; vec4 p = projectionMatrix * viewMatrix * vec4(w, 1.0); if (vA < 0.004) p = vec4(2.0, 2.0, 2.0, 1.0); gl_Position = p; }`;
 const FRAG = /* glsl */`precision highp float; varying vec2 vU; varying float vK, vA; uniform float uNight, uGain;
 void main(){ float a, c = 0.0; float r = length(vU), y = vU.y * 0.5 + 0.5;
@@ -27,7 +27,7 @@ void main(){ float a, c = 0.0; float r = length(vU), y = vU.y * 0.5 + 0.5;
 
 export function createBeacons({ scene }) {
   const p = [], q = [], ix = [], quad = (k, s) => { const b = p.length / 3; p.push(-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0); for (let i = 0; i < 4; i++) q.push(k, s, 0); ix.push(b, b + 1, b + 2, b, b + 2, b + 3); };
-  quad(2, 0); quad(0, 0); quad(1, 0); for (let i = 0; i < SPARKS; i++) quad(3, i + 1);
+  quad(2, 0); quad(1, 0); for (let i = 0; i < SPARKS; i++) quad(3, i + 1);
   const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 3)); g.setIndex(ix);
   const iP = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), iK = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2); g.setAttribute('iP', iP); g.setAttribute('iK', iK); g.instanceCount = 0;
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms: { ...U, uGain: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, premultipliedAlpha: true }));
@@ -45,7 +45,7 @@ export function createBeacons({ scene }) {
       const k = set ? [...set].sort().join() : ''; if (k === key) return; key = k; types = new Set(); if (set) for (const v of set) { if (NODE_TYPES[v]) types.add(v); else for (const t in NODE_TYPES) if (NODE_TYPES[t].drops.some((d) => d.item === v && d.chance >= 0.5)) types.add(t); } dirty = true;
     },
     setAlive(id, alive) { if (alive ? dead.delete(id) : !dead.has(id) && dead.add(id)) dirty = true; },
-    setQuality(q) { cap = q === 'low' ? 16 : MAX; g.setDrawRange(0, q === 'low' ? 36 : Infinity); /* 3 искри вместо 7 */ m.material.uniforms.uGain.value = q === 'high' ? 2.7 : 1; /* на високо сцената минава през HDR буфер и сиянието се смята в него */ dirty = true; },
+    setQuality(q) { cap = q === 'low' ? 16 : MAX; g.setDrawRange(0, q === 'low' ? 24 : Infinity); /* 2 искри вместо 4 */ m.material.uniforms.uGain.value = q === 'high' ? 1.8 : 1; /* на високо сцената минава през HDR буфер и сиянието се смята в него */ dirty = true; },
     update(focus) { if (dirty || (types.size && Math.hypot(focus.x - cx, focus.z - cz) > 4)) refill(focus.x, focus.z); },
     stats: () => ({ shown: g.instanceCount, types: [...types] }),
   };

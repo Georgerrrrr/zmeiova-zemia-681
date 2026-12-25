@@ -117,7 +117,9 @@ test('аури: щети и лечение във времето, трупане
 
 test('движение: набег, пренасяне, отблъскване; стената спира', () => {
   const w = makeWorld({ isWalkable: (x, z) => z < 30 }), p = w.player(), m = w.dummy({ z: 15 });
-  w.combat.cast(p, 'charge', m.id); assert.ok(p.z > 11 && p.z < 14, 'z=' + p.z); assert.ok(m.hp < m.maxHp); w.run(1100);
+  w.combat.cast(p, 'charge', m.id); assert.ok(p.z > 11 && p.z < 14, 'z=' + p.z);
+  const d = w.of('cast').at(-1).dash; assert.ok(d && d.z < 1 && Math.abs(d.tz - p.z) < 0.01 && d.ms > 300 && d.ms < 900, JSON.stringify(d));
+  assert.equal(m.hp, m.maxHp, 'ударът чака пристигането'); w.run(d.ms + 60); assert.ok(m.hp < m.maxHp); w.run(1100);
   w.combat.cast(p, 'push', m.id); assert.ok(m.z > 19.5); w.run(1100);
   p.yaw = 0; p.z = 26; w.combat.cast(p, 'blink'); assert.ok(p.z >= 29 && p.z < 30, 'спря пред стената ' + p.z);
 });

@@ -60,19 +60,19 @@ export const report = {
       if (busy) return; const t = text.value.trim();
       if (!t) { say(T('Напиши с няколко думи какво се случи.')); text.focus(); return; }
       const to = state.solo ? null : net.report; if (!state.solo && !to) { say(LOST); return; }
-      busy = true; send.disabled = text.disabled = true; send.lastChild.textContent = T('Праща се…'); say(''); let bad = null, id = null;
+      busy = true; send.disabled = text.disabled = true; send.lastChild.textContent = T('Праща се…'); say(''); let bad = null, id = null, waits = false;
       try {
         const body = JSON.stringify({ kind, text: t, info, shot: look() ? await base64(shot) : null });
         if (state.solo) download(`doklad-681-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, '-')}.json`, body);
         else {
           const r = await fetch(to.url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-681-token': to.token }, body, credentials: 'omit', signal: AbortSignal.timeout(130000) });
           const m = await r.json().catch(() => null);
-          if (m?.ok) id = m.id; else bad = WHY[m?.code] || (r.status === 404 || r.status === 405 ? T('Сървърът е с по-стара версия и не приема доклади. Кажи на домакина да обнови играта.') : WHY.fail);
+          if (m?.ok) { id = m.id; if (state.admin) waits = await fetch(to.url, { credentials: 'omit', signal: AbortSignal.timeout(8000) }).then((q) => q.json()).then((q) => q.collects !== true, () => false); } else bad = WHY[m?.code] || (r.status === 404 || r.status === 405 ? T('Сървърът е с по-стара версия и не приема доклади. Кажи на домакина да обнови играта.') : WHY.fail);
         }
       } catch { bad = LOST; }
       busy = false; send.disabled = text.disabled = false; send.lastChild.textContent = T('Изпрати');
       if (bad) { say(bad); ctx.sfx('error'); if (!shown) ctx.toast(bad, 'error'); return; }
-      const ok = state.solo ? T('Докладът е свален като файл.') : T('Докладът е изпратен. Благодарим ти!'); text.value = '';
+      const ok = state.solo ? T('Докладът е свален като файл.') : waits ? T('Докладът е записан. Сам ще стигне до създателя, когато влезеш в неговия свят.') : T('Докладът е изпратен. Благодарим ти!'); text.value = '';
       if (shown) done(ok, id); else ctx.toast(ok, 'info');
     }
     return {

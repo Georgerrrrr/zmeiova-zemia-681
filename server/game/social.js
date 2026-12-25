@@ -1,6 +1,6 @@
 // Чат, емоции, групи, PvP.
 import { PARTY_MAX } from './refs.js';
-import { bucket } from './util.js';
+import { bucket, within } from './util.js';
 import { tx } from './text.js';
 
 const EMOTES = new Set(['wave', 'dance', 'cheer', 'bow', 'sit']);
@@ -107,6 +107,15 @@ export function installSocial(G) {
     if (!EMOTES.has(m.id) || !(s.emoteB ||= bucket(1, 3))(world.now)) return;
     if (m.id === 'dance' ? !G.horoStart(s.player) : (G.horoStop(s.player), false)) return s.error(tx('Сега не е време за хоро.'));
     world.emit({ k: 'emote', id: s.player.id, emote: m.id }, s.player.x, s.player.z);
+  });
+  /** Огледай друг играч: какво носи и какво може. До 60 м или от дружината. */
+  G.on('inspect', { state: 'game', dead: true }, (s, m) => {
+    const p = s.player, q = typeof m.id === 'string' ? world.players.get(m.id) : null;
+    if (!q || !within(p, q, 60) && !world.sameParty(p, q)) return s.error(tx('Твърде далеч си.'));
+    if (!(s.lookB ||= bucket(2, 6))(world.now)) return;
+    const st = q.stats || {}, pick = (o) => Object.fromEntries(Object.entries(o || {}).filter(([, v]) => v).map(([k, v]) => [k, { item: v.item }]));
+    world.send(p, { t: 'inspect', id: q.id, name: q.name, race: q.race, classId: q.classId, level: q.level, look: q.look, equipment: pick(q.equipment), maxHp: q.maxHp, maxRes: q.maxRes,
+      stats: Object.fromEntries(['str', 'agi', 'int', 'sta', 'armor', 'crit', 'power', 'block', 'parry'].filter((k) => Number.isFinite(st[k])).map((k) => [k, st[k]])) });
   });
   G.on('pvp', { state: 'game' }, (s, m) => {
     const p = s.player, on = m.on === true;

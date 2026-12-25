@@ -58,7 +58,7 @@ test('доклад: 5 на 10 минути за акаунт, жетон и ме
   assert.equal((await post(good(), 'b')).status, 200, 'другият акаунт не страда');
   clock.t += 601e3; assert.equal((await post(good())).status, 200);
   for (const k of ['', 'чужд'.length + 'x', 'A', 'z'.repeat(500)]) assert.equal((await post(good(), k)).code, 'auth');
-  assert.equal((await fetch(url)).status, 405); assert.equal(ls(dir).length, 7);
+  assert.equal((await fetch(url, { method: 'PUT' })).status, 405); assert.deepEqual(await (await fetch(url)).json(), { ok: true, collects: false }); assert.equal(ls(dir).length, 7);
   const o = await fetch(url, { method: 'OPTIONS' }); assert.equal(o.status, 204); assert.match(o.headers.get('access-control-allow-headers'), /x-681-token/);
 });
 test('доклад: до 300 на диска', async (t) => {
@@ -182,4 +182,14 @@ test('друг адрес на API: само за проба и само на т
   const Z681_GH_API = 'http://127.0.0.1:9';
   assert.equal(apiFor({ packaged: false, env: { Z681_GH_API } }), Z681_GH_API); assert.equal(apiFor({ packaged: true, env: { Z681_GH_API } }), undefined); assert.equal(apiFor({ packaged: true, env: { Z681_GH_API, Z681_CHECK: '1' } }), Z681_GH_API);
   for (const x of ['http://evil.com', 'http://127.0.0.1:9.evil.com', 'http://127.0.0.1:9@evil.com']) assert.equal(apiFor({ packaged: false, env: { Z681_GH_API: x } }), undefined);
+});
+
+test('предаване: докладът от чужд свят стига до домакина, който събира, веднъж и без акаунт', async (t) => {
+  let on = false; const box = await inbox(t, { collects: () => on }), g = await fakeGitHub(t), u = uploader(t, g, null), origin = `http://127.0.0.1:${box.port}`;
+  const id = '20261225-173011-0000000a', d = path.join(u.dir, id); fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'report.json'), JSON.stringify({ id, ...good(), shot: true })); fs.writeFileSync(path.join(d, 'shot.jpg'), JPG);
+  assert.equal(await u.up.forward(origin), 0, 'домакин без ключ не приема'); assert.ok(!u.sent(id)); assert.equal((await fetch(box.url, { method: 'POST', headers: { 'x-681-forward': '1' }, body: '{}' })).status, 401);
+  on = true; assert.deepEqual(await Promise.all([u.up.forward(origin), u.up.forward(origin)]), [1, 1]); assert.ok(u.sent(id));
+  const got = ls(box.dir).filter((n) => ID_RE.test(n)); assert.equal(got.length, 1); assert.ok(fs.readFileSync(path.join(box.dir, got[0], 'shot.jpg')).equals(JPG)); assert.equal(await u.up.forward(origin), 0);
+  let last; for (let i = 0; i < 21; i++) last = await fetch(box.url, { method: 'POST', headers: { 'x-681-forward': '1' }, body: JSON.stringify(good({ shot: null })) }); assert.equal(last.status, 429);
+  const mine = uploader(t, g), k = mine.add(3); assert.equal(await mine.up.forward(origin), 0, 'със свой ключ не минава през чужд'); assert.ok(!mine.sent(k));
 });

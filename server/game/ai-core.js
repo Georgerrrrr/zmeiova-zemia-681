@@ -383,7 +383,7 @@ export function buildAI(world, combat, deps) {
     last = now;
     if (now >= nextScan) { nextScan = now + SCAN_MS; scan(); }
     for (let i = 0; i < awake.length; i++) {
-      const e = awake[i]; if (e.dead || world.entities.get(e.id) !== e) continue;
+      const e = awake[i]; if (e.dead || e.dashUntil > now || world.entities.get(e.id) !== e) continue;
       const thinking = now >= e._think; if (thinking) e._think = now + THINK_MS;
       switch (e.state) {
         case 'chase': fight(e, dt, thinking); break;

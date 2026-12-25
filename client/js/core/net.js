@@ -71,7 +71,7 @@ function localName(e) {
 
 function reset() {
   state.me = null; state.ents.clear(); state.structs.clear(); state.nodesDown.clear();
-  state.party = null; state.near = null; setTarget(null);
+  state.party = null; state.near = null; state.duel = null; state.follow = null; setTarget(null);
   bus.emit('reset');
 }
 
@@ -125,7 +125,9 @@ const apply = {
   ev(m) {
     for (const e of m.list || []) { applyEvent[e.k]?.(e); bus.emit('ev', e); bus.emit('ev:' + e.k, e); }
   },
-  correct(m) { Object.assign(state.pos, { x: m.x, y: m.y, z: m.z }); },
+  correct(m) { if (!m.dash) Object.assign(state.pos, { x: m.x, y: m.y, z: m.z }); },
+  duel(m) { state.duel = m; },
+  duelEnd() { state.duel = null; },
   party(m) { state.party = m.members && m.members.length ? m.members : null; },
   pong(m) { state.ping = Math.round(performance.now() - m.c); state.online = m.online ?? state.online; state.timeOffset = m.time + state.ping / 2 - Date.now(); },
 };

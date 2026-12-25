@@ -6,7 +6,7 @@ import { pathToFileURL } from 'node:url';
 try { os.setPriority(0, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* без права: остава обикновен */ }
 
 const parent = process.parentPort;
-let server = null;
+let server = null, collects = false; // collects: това приложение качва докладите при създателя
 
 async function stop() {
   try { await server?.close(); } catch (e) { console.error('[сървър] спиране:', e); }
@@ -15,10 +15,11 @@ async function stop() {
 
 parent.on('message', async ({ data }) => {
   if (data.type === 'stop') return stop();
+  if (data.type === 'collects') { collects = data.on === true; return; }
   if (data.type !== 'start' || server) return;
   try {
     const { startServer } = await import(pathToFileURL(data.entry).href);
-    server = await startServer({ port: data.port, host: data.host, saveDir: data.saveDir, version: data.version, onReport: (id) => parent.postMessage({ type: 'report', id }) });
+    server = await startServer({ port: data.port, host: data.host, saveDir: data.saveDir, version: data.version, collects: () => collects, onReport: (id) => parent.postMessage({ type: 'report', id }) });
     parent.postMessage({ type: 'ready', port: server?.port ?? data.port });
   } catch (e) {
     console.error('[сървър]', e);

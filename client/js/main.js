@@ -4,7 +4,7 @@ import { T, LANG, LANGS, addRefs } from './i18n/index.js';
 import { isHigh, baseQuality, lowerQuality, weakGpu } from './core/quality.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
-import { interp } from './core/interp.js';
+import { interp, dashAt } from './core/interp.js';
 import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
 import { step, groundAt } from './core/physics.js';
@@ -40,7 +40,7 @@ addEventListener('error', (e) => noteError(e.message + ' ' + (e.filename || '').
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: S.quality !== 'low', powerPreference: 'high-performance', stencil: false });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.CustomToneMapping; // кривата е в render/world-atmo.js
-renderer.toneMappingExposure = 1.5;
+const setLight = () => { renderer.toneMappingExposure = 1.5 * Math.min(2.5, Math.max(0.5, +S.brightness || 1)); }; setLight();
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 4000);
 let pixelScale = 1, composer = null;
 if (!S.qualityPicked && S.quality !== 'low' && weakGpu(renderer)) S.quality = 'low';
@@ -76,7 +76,7 @@ setSnapSink((m) => interp.onSnap(m, state.ents));
 // ---------- локален играч ----------
 const body = { x: 0, y: 0, z: 0, vy: 0, grounded: true, swimming: false, under: false, lift: 0 };
 const cam = { yaw: Math.PI, pitch: 0.28, dist: 8, want: 8, y: 0 };
-let faceUntil = 0, dodge = null, blocking = false, gathering = null, lastGather = 0, attacking = false, anim = 'idle', speedNow = 0, lastMove = 0, lastSent = '', emoteSit = false, horoOff = 0, pickUntil = 0;
+let faceUntil = 0, dodge = null, gathering = null, lastGather = 0, attacking = false, anim = 'idle', speedNow = 0, lastMove = 0, lastSent = '', emoteSit = false, horoOff = 0, pickUntil = 0;
 const me = () => state.me;
 const now = () => performance.now(), srvNow = () => Date.now() + state.timeOffset;
 
@@ -93,24 +93,46 @@ function auraMods() {
 }
 const myStamina = () => me().stamina ?? 100;
 
+/** Набег и скок: тялото тича дотам, командите чакат. Сървърът вече ни брои пристигнали. */
+let dash = null;
+function runDash(dt) {
+  const k = (now() - dash.t0) / dash.ms, q = dashAt(dash, k, heightAt), p = state.pos, v = Math.hypot(q.x - body.x, q.z - body.z) / Math.max(dt, 1e-3);
+  Object.assign(body, { x: q.x, y: q.y, z: q.z, vx: 0, vz: 0, vy: 0, grounded: true }); p.x = q.x; p.y = q.y; p.z = q.z; turnTo(q.yaw, dt * 22);
+  speedNow += (Math.min(v, 20) - speedNow) * Math.min(1, dt * 16); anim = dash.leap ? 'jump' : 'sprint'; ents.setTransform(me().id, p.x, p.y, p.z, p.yaw, anim, speedNow);
+  if (k >= 1) { dash = null; lastMove = 0; lastSent = ''; faceUntil = now() + 500; }
+}
+/** Следване: тича след избрания играч, докато сам не тръгнеш, не удариш или не го изгубиш. */
+let following = false;
+function follow(id) {
+  const e = id && state.ents.get(id), old = state.follow; following = false; if (id && e?.kind !== 'player' || !id && !old) return;
+  state.follow = id || null; const n = state.ents.get(id || old)?.name;
+  bus.emit('msg:toast', { t: 'toast', kind: 'info', text: !n ? T('Вече никого не следваш.') : id ? T('Следваш {name}. Тръгни, за да спреш.', { name: n }) : T('Спря да следваш {name}.', { name: n }) });
+}
+function followTo() {
+  if (!state.follow) return null; const e = state.ents.get(state.follow); if (!e || e.dead || attacking) { follow(null); return null; }
+  const dx = e.x - body.x, dz = e.z - body.z, d = Math.hypot(dx, dz); following = d > (following ? 2.6 : 4); // близо стои на място
+  return following ? { dx, dz, far: d > 9 } : null;
+}
 function updatePlayer(dt) {
   const m = me(), typing = ui.isTyping();
+  if (dash && !m.dead) return runDash(dt);
+  if (dash) { Object.assign(body, { x: dash.tx, y: heightAt(dash.tx, dash.tz), z: dash.tz }); dash = null; }
   const a = typing ? { x: 0, y: 0 } : input.axis(), mods = auraMods(), t = now();
   if (m.dead) a.x = a.y = 0;
-  const wish = Math.hypot(a.x, a.y) > 0.12;
+  const keys = Math.hypot(a.x, a.y) > 0.12, lead = keys || m.dead ? (state.follow && follow(null), null) : followTo(), wish = keys || !!lead;
   if (wish) { emoteSit = false; if (gathering) stopGather(); pickUntil = 0; if (m.cast && !casting.moveSent) { casting.moveSent = true; net.send({ t: 'cancelCast' }); } }
   let vx = 0, vz = 0, spd = 0, sprint = false;
   const stuck = mods.stop || mods.root || m.dead;
   if (wish && !stuck) {
-    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), dx = s * a.y - c * a.x, dz = c * a.y + s * a.x, mag = Math.min(1, Math.hypot(a.x, a.y));
-    sprint = !blocking && !m.mounted && myStamina() > 2 && (input.down('ShiftLeft') || input.down('ShiftRight') || input.held.sprint);
-    spd = body.swimming ? K.SPEED.swim : m.mounted ? K.SPEED.mount : blocking ? K.SPEED.walk : sprint ? K.SPEED.sprint : K.SPEED.run;
+    const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), dx = lead ? lead.dx : s * a.y - c * a.x, dz = lead ? lead.dz : c * a.y + s * a.x, mag = lead ? 1 : Math.min(1, Math.hypot(a.x, a.y));
+    sprint = !m.mounted && myStamina() > (lead ? 25 : 2) && (lead?.far || input.down('ShiftLeft') || input.down('ShiftRight') || input.held.sprint);
+    spd = body.swimming ? K.SPEED.swim : m.mounted ? K.SPEED.mount : sprint ? K.SPEED.sprint : K.SPEED.run;
     if (!m.mounted && mag < 0.55) spd = K.SPEED.walk;
     spd *= mods.speed;
     const l = Math.hypot(dx, dz); vx = dx / l * spd; vz = dz / l * spd;
-    if (t > faceUntil && !blocking) turnTo(Math.atan2(vx, vz), dt * 12);
+    if (t > faceUntil) turnTo(Math.atan2(vx, vz), dt * 12);
   }
-  if (blocking || t < faceUntil) { const e = state.ents.get(state.targetId); if (e) turnTo(Math.atan2(e.x - body.x, e.z - body.z), dt * 16); else if (blocking) turnTo(cam.yaw, dt * 12); }
+  if (t < faceUntil) { const e = state.ents.get(state.targetId); if (e) turnTo(Math.atan2(e.x - body.x, e.z - body.z), dt * 16); }
   body.lift = 0;
   if (body.swimming && !stuck && !typing) { // X/Ctrl надолу, интервал нагоре; под водата напред е натам, накъдето гледаш
     if (input.down('KeyX') || input.down('ControlLeft') || input.down('ControlRight')) body.lift = -1; else if (input.down('Space')) body.lift = 1;
@@ -121,7 +143,7 @@ function updatePlayer(dt) {
     if (k >= 1) dodge = null; else { const v = K.DODGE.distance / (K.DODGE.ms / 1000) * (1.6 - 1.2 * k); vx = dodge.dx * v; vz = dodge.dz * v; spd = v; }
   }
   // хоро: тялото върви по кръга, докато играчът не тръгне сам
-  const h = m.horo; if (!h) horoOff = 0; else if (wish || dodge || blocking || attacking) horoOff = h.t0;
+  const h = m.horo; if (!h) horoOff = 0; else if (wish || dodge || attacking) horoOff = h.t0;
   const dancing = h && horoOff !== h.t0 && !m.dead && body.grounded;
   if (dancing) { const q = horoPose(h, srvNow()), dx = q.x - body.x, dz = q.z - body.z, d = Math.hypot(dx, dz), v = Math.min(5, d / Math.max(dt, 0.004)); if (d > 1e-3) { vx = dx / d * v; vz = dz / d * v; } body.vx = vx; body.vz = vz; turnTo(d > 1.2 ? Math.atan2(dx, dz) : q.yaw, dt * 9); }
   // плавно ускорение
@@ -131,7 +153,7 @@ function updatePlayer(dt) {
   step(body, body.vx, body.vz, dt);
   speedNow += (Math.hypot(body.x - ox, body.z - oz) / Math.max(dt, 1e-3) - speedNow) * Math.min(1, dt * 12);
   const p = state.pos; p.x = body.x; p.y = body.y; p.z = body.z;
-  anim = m.dead ? 'dead' : body.swimming ? (body.under ? 'dive' : 'swim') : m.mounted ? 'ride' : !body.grounded && Math.abs(body.vy) > 1.2 ? 'jump' : blocking ? 'block'
+  anim = m.dead ? 'dead' : body.swimming ? (body.under ? 'dive' : 'swim') : m.mounted ? 'ride' : !body.grounded && Math.abs(body.vy) > 1.2 ? 'jump'
     : dancing ? 'dance' : gathering || t < pickUntil ? gatherAnim : emoteSit ? 'sit' : !wish || speedNow < 0.4 ? 'idle' : sprint ? 'sprint' : spd <= K.SPEED.walk + 0.1 ? 'walk' : 'run';
   ents.setTransform(m.id, p.x, p.y, p.z, p.yaw, anim, speedNow);
   if (t - lastMove > 66) {
@@ -165,7 +187,7 @@ function updateCamera(dt) {
 
 // ---------- действия ----------
 const casting = { moveSent: false };
-const hostile = (e) => e && !e.dead && e.anim !== 'dead' && (e.kind === 'mob' ? !e.escort && MOBS[e.mob]?.behavior !== 'escort' && (MOBS[e.mob]?.behavior !== 'passive' || e.id === state.targetId) : e.kind === 'player' && e.pvp && me().pvp && !state.party?.some((q) => q.id === e.id));
+const hostile = (e) => e && !e.dead && e.anim !== 'dead' && (e.kind === 'mob' ? !e.escort && MOBS[e.mob]?.behavior !== 'escort' && (MOBS[e.mob]?.behavior !== 'passive' || e.id === state.targetId) : e.kind === 'player' && state.duel?.with.id === e.id ? srvNow() >= state.duel.start : e.kind === 'player' && e.pvp && me().pvp && !state.party?.some((q) => q.id === e.id));
 const dist = (e) => Math.hypot(e.x - body.x, e.z - body.z);
 let tabSeen = [];
 function tabTarget() {
@@ -190,14 +212,13 @@ function castAbility(id) {
   stopGather(); casting.moveSent = false;
   net.send({ t: 'cast', ability: id, tgt: tgt ?? null });
 }
-function jump() { if (me()?.dead || body.under) return; emoteSit = false; if ((body.grounded || body.swimming) && myStamina() > K.STAMINA.jump && !auraMods().stop) { body.vy = K.JUMP_V; body.grounded = false; if (body.swimming) { body.vy = 4; body.swimming = false; body.y += 0.3; } } }
+function jump() { if (dash || me()?.dead || body.under) return; emoteSit = false; if ((body.grounded || body.swimming) && myStamina() > K.STAMINA.jump && !auraMods().stop) { body.vy = K.JUMP_V; body.grounded = false; if (body.swimming) { body.vy = 4; body.swimming = false; body.y += 0.3; } } }
 function doDodge() {
-  const m = me(); if (!m || m.dead || dodge || m.mounted || !body.grounded || myStamina() < K.STAMINA.dodge || auraMods().stop || auraMods().root) return;
+  const m = me(); if (!m || m.dead || dodge || dash || m.mounted || !body.grounded || myStamina() < K.STAMINA.dodge || auraMods().stop || auraMods().root) return;
   const a = input.axis(); let dx, dz;
   if (Math.hypot(a.x, a.y) > 0.1) { const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); dx = s * a.y - c * a.x; dz = c * a.y + s * a.x; } else { dx = -Math.sin(state.pos.yaw); dz = -Math.cos(state.pos.yaw); }
   const l = Math.hypot(dx, dz); dodge = { t0: now(), dx: dx / l, dz: dz / l }; net.send({ t: 'dodge', dx: dodge.dx, dz: dodge.dz });
 }
-function setBlock(on) { if (blocking === on || (on && me()?.dead)) return; blocking = on; net.send({ t: 'block', on }); }
 let gatherAnim = 'pick';
 function gatherTick() {
   if (!gathering || now() - lastGather < 700) return;
@@ -209,7 +230,6 @@ function gatherTick() {
 function startGather(n) { if (me().mounted) net.send({ t: 'mount', on: false }); gathering = n; gatherTick(); }
 function stopGather() { gathering = null; }
 bus.on('msg:toast', (m) => { if (m.kind === 'error') stopGather(); }); bus.on('msg:error', () => stopGather());
-addEventListener('blur', () => setBlock(false));
 
 const FN = { workbench: T('Работилница'), forge: T('Ковачница'), cooking: T('Огнище'), cauldron: T('Казан'), loom: T('Стан') };
 function findNear() {
@@ -284,7 +304,6 @@ const input = createInput(canvas, {
     }
   },
   /** Задържан десен бутон в бой = блок; извън бой само върти камерата. */
-  hold(on) { const b = on && state.phase === 'game' && !!me()?.combat && !me().mounted && !body.swimming; setBlock(b); return b; },
 });
 
 const actions = {
@@ -312,19 +331,20 @@ const actions = {
     return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
   },
   async setHoroSong(file) { const name = await audio.setHoroSong(file); S.horoSong = file ? name || file.name : null; saveSettings(); bus.emit('settings', 'horoSong'); return S.horoSong; },
-  cast, castAbility, useItem: (inv) => net.send({ t: 'use', inv }), setTarget: pickTarget, interact,
+  cast, castAbility, follow, useItem: (inv) => net.send({ t: 'use', inv }), setTarget: pickTarget, interact,
   /** Нов език: записва се и страницата се зарежда наново (речникът и данните се сливат само при старт). */
   setLang(l) { if (l === LANG || !LANGS.some(([k]) => k === l)) return; S.lang = l; saveSettings(); net.close(); location.reload(); },
   setSetting(k, v) {
     if (k === 'lang') return actions.setLang(v);
     S[k] = v; if (k === 'quality') S.qualityPicked = true; saveSettings();
     if (k === 'quality') applyQuality(v);
+    if (k === 'brightness') setLight();
     if (k === 'volume' || k === 'music' || k === 'voice') audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });
     bus.emit('settings', k);
   },
   emote(id) { emoteSit = id === 'sit'; net.send({ t: 'emote', id }); },
   touch(name, down) {
-    if (name === 'block') return setBlock(down); if (name === 'sprint') { input.held.sprint = down; return; } if (!down) return;
+    if (name === 'sprint') { input.held.sprint = down; return; } if (!down) return;
     ({ jump, dodge: doDodge, attack: () => setAttack(!attacking), interact, target: tabTarget, mount: () => net.send({ t: 'mount', on: !me().mounted }), menu: () => ui.toggle('menu') })[name]?.();
   },
   audio,
@@ -334,7 +354,7 @@ const ui = createUI({ root: $('ui'), state, bus, net, actions });
 // ---------- събития ----------
 bus.on('enter', () => {
   Object.assign(body, state.pos, { vy: 0, vx: 0, vz: 0, grounded: true, swimming: false, under: false }); cam.y = body.y + 1.75; cam.yaw = state.pos.yaw;
-  dodge = null; gathering = null; attacking = false; blocking = false; emoteSit = false;
+  dodge = null; dash = null; gathering = null; attacking = false; emoteSit = false;
   ents.spawn(playerAsEnt()); for (const id of state.nodesDown) world.setNodeAlive(id, false);
 });
 const live = new Set();
@@ -347,14 +367,15 @@ bus.on('enter', () => { myId = me().id; downSeen = new Set(state.nodesDown); });
 bus.on('ev:nodeDown', (e) => { downSeen.add(e.node); world.setNodeAlive(e.node, false); }); bus.on('ev:nodeUp', (e) => { downSeen.delete(e.node); world.setNodeAlive(e.node, true); });
 bus.on('ev:nodeHit', (e) => world.hitNode(e.node));
 bus.on('ev', (e) => {
+  if (e.dash && e.src !== me()?.id) interp.dash(e.src, e.dash);
   if (!e.k.startsWith('struct')) ents.event(e); audio.event(e, state);
   if (e.k === 'swing' && e.src === me()?.id) faceUntil = now() + 500;
   if (e.k === 'death' && e.id === state.targetId) setAttack(false);
   if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
 });
 const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo']);
-bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; setBlock(false); } });
-bus.on('msg:correct', (m) => { Object.assign(body, { x: m.x, y: m.y, z: m.z, vy: 0 }); if (Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 30) cam.y = m.y + 1.75; dodge = null; });
+bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } });
+bus.on('msg:correct', (m) => { dodge = null; dash = null; if (m.dash) { dash = { ...m.dash, x: body.x, y: body.y, z: body.z, t0: now() }; return; } Object.assign(body, { x: m.x, y: m.y, z: m.z, vy: 0 }); if (Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 30) cam.y = m.y + 1.75; dodge = null; });
 bus.on('target', (id) => { ents.setTarget(id); if (id == null) attacking = false; });
 // говор
 const subtitle = (r) => { if (r?.text) bus.emit('subtitle', r); };
@@ -369,6 +390,8 @@ bus.on('msg:error', (m) => { // героят сам казва, че не мож
 });
 bus.on('msg:npc', (m) => { const d = NPCS[m.npc]; speak({ who: 'npc', def: m.npc, race: d?.race, sex: d?.voice?.sex, when: m.turnins?.length || m.offers?.length ? 'quest' : m.vendor ? 'vendor' : 'greet', pos: state.ents.get(m.id), src: m.id, name: d?.name }); });
 bus.on('ev:level', (e) => { if (e.id === me()?.id) speak({ who: 'self', race: me().race, sex: me().look?.sex, when: 'levelup' }); });
+bus.on('msg:duel', (m) => { if (state.ents.has(m.with.id)) ents.patch(m.with.id, { duel: true }); pickTarget(m.with.id); follow(null); });
+bus.on('msg:duelEnd', (m) => { if (state.ents.has(m.with.id)) ents.patch(m.with.id, { duel: false }); setAttack(false); });
 bus.on('ev:boss', (e) => speak({ who: 'mob', def: e.mob, when: e.phase > 1 ? 'boss_phase' : 'aggro', pos: state.ents.get(e.id) }));
 
 // ---------- меню: камерата обикаля Плиска ----------
@@ -389,7 +412,7 @@ function frame(t) {
   let focus = home;
   if (playing) {
     updatePlayer(dt); gatherTick();
-    interp.update(dt, state.serverTime(), (id, x, y, z, yaw, sp) => { const e = state.ents.get(id); if (e) ents.setTransform(id, x, y, z, yaw, e.dead ? 'dead' : e.anim || 'idle', sp); });
+    interp.update(dt, state.serverTime(), (id, x, y, z, yaw, sp, t) => { const e = state.ents.get(id); if (e) ents.setTransform(id, x, y, z, yaw, e.dead ? 'dead' : (t.dash ? (t.dash.leap ? 'jump' : 'sprint') : e.anim) || 'idle', sp); }, heightAt);
     updateCamera(dt); focus = state.pos;
     audio.setListener({ x: body.x, y: body.y, z: body.z, yaw: cam.yaw, anim, mounted: me().mounted });
     if (t > slow) {

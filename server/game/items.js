@@ -238,7 +238,9 @@ export function installItems(G) {
   });
 
   // --- кон
-  G.dismount = (p) => { p.mountAt = 0; if (p.mounted) { p.mounted = false; if (p.anim === 'ride') p.anim = 'idle'; world.dirty(p, 'mounted'); } };
+  /** Прекъсва викането на коня. */
+  G.mountStop = (p) => { if (!p.mountAt) return; p.mountAt = 0; world.dirty(p, 'cast'); world.emit({ k: 'castStop', src: p.id }, p.x, p.z); };
+  G.dismount = (p) => { G.mountStop(p); if (p.mounted) { p.mounted = false; if (p.anim === 'ride') p.anim = 'idle'; world.dirty(p, 'mounted'); } };
   function mount(s, on) {
     const p = s.player;
     if (!on) return G.dismount(p);
@@ -248,13 +250,14 @@ export function installItems(G) {
     if (p.combatUntil > world.now || p.cast) return s.error(tx('Не може по време на бой.'));
     if (p.anim === 'swim' || p.anim === 'dive') return s.error(tx('Конят не иска във водата.'));
     G.horoStop(p); p.mountAt = world.now + MOUNT_CAST_MS; p.mountPos = { x: p.x, z: p.z };
+    world.combat.setAttack(p, false); world.dirty(p, 'cast'); world.emit({ k: 'castStart', src: p.id, ability: 'mount', dur: MOUNT_CAST_MS, tgt: null }, p.x, p.z);
   }
   G.on('mount', { state: 'game' }, (s, m) => mount(s, m.on === true));
   G.mountTick = (p) => {
     if ((p.mounted || p.mountAt) && (p.dead || p.combatUntil > world.now || p.cast || !countItem(p.inventory, SADDLE))) return G.dismount(p);
     if (!p.mountAt) return;
-    if (!within(p, p.mountPos, 1)) { p.mountAt = 0; return; }
-    if (world.now >= p.mountAt) { p.mountAt = 0; p.mounted = true; p.attacking = false; world.dirty(p, 'mounted'); }
+    if (!within(p, p.mountPos, 1)) return G.mountStop(p);
+    if (world.now >= p.mountAt) { p.mountAt = 0; world.dirty(p, 'cast'); p.mounted = true; p.attacking = false; world.dirty(p, 'mounted'); }
   };
 
   // --- плячка от мобове

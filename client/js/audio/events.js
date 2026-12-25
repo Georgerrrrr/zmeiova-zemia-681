@@ -39,7 +39,7 @@ export function createEvents({ play, getData, line = () => {} }) {
     const cry = (id, what, g) => { const e = ent(id); if (!e) return; const s = !mine(id) && shape(e); if (s) at(`${s}_${what}`, id, { gain: g, far: e.boss }); else at(`${what === 'aggro' ? 'effort' : what}_${e.look?.sex === 'f' ? 'f' : 'm'}`, id, { gain: g }); };
     const ab = D.ABILITIES?.[ev.ability], sc = school(ab?.school || ev.school);
     switch (ev.k) {
-      case 'castStart': { casts.get(ev.src)?.stop(0.1); const h = at('cast_' + sc, ev.src, { rate: Math.max(0.6, Math.min(1.3, 1400 / (ev.dur || 1400))) }); if (casts.size > 60) casts.clear(); if (h) casts.set(ev.src, h); break; }
+      case 'castStart': if (ev.ability === 'mount') { at('whistle_horse', ev.src); for (let i = 0; i < 7; i++) at('hoof', ev.src, { delay: 0.3 + i * 0.1, gain: 0.35 + i * 0.1 }); at('horse', ev.src, { delay: 0.75, gain: 0.8 }); break; } { casts.get(ev.src)?.stop(0.1); const h = at('cast_' + sc, ev.src, { rate: Math.max(0.6, Math.min(1.3, 1400 / (ev.dur || 1400))) }); if (casts.size > 60) casts.clear(); if (h) casts.set(ev.src, h); break; }
       case 'castStop': casts.get(ev.src)?.stop(0.12); casts.delete(ev.src); break;
       case 'cast': {
         casts.get(ev.src)?.stop(0.15); casts.delete(ev.src);

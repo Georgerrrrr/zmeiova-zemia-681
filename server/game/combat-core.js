@@ -10,6 +10,7 @@ export const PVP_DAMAGE = 0.7;        // играч срещу играч
 export const AUTO_POWER = 0.16;       // power → щети от автоатака за секунда скорост на оръжието
 export const STAFF_SPARK = 0.25;      // жезълът отдалеч мята искра с тази част от удара си; отблизо удря с пълна сила
 const PROJECTILE_SPEED = 28;          // м/с
+const DASH_SPEED = 24;                // м/с, набег
 const QUEUE_MS = 350;                 // умение, натиснато малко по-рано, се изпълнява щом може
 const PARRY_MS = 250;                 // току-що вдигнат блок = пълно отбиване
 const AREA_CAP = 12;                  // най-много цели на едно площно умение
@@ -158,7 +159,7 @@ export function buildCombat(world, deps) {
     if (b.kind === 'mob') return true;
     return pvpOk(a, b);
   }
-  const pvpOk = (a, b) => !!(a.pvp && b.pvp) && !world.sameParty(a, b) && !inSafeZone(a.x, a.z) && !inSafeZone(b.x, b.z);
+  const pvpOk = (a, b) => !!world.dueling?.(a, b) || !!(a.pvp && b.pvp) && !world.sameParty(a, b) && !inSafeZone(a.x, a.z) && !inSafeZone(b.x, b.z);
   function canHelp(a, b) {
     if (!b || b.dead || b.kind === 'npc') return false;
     if (a === b) return true;
@@ -247,6 +248,7 @@ export function buildCombat(world, deps) {
       if (n > 0 && CLASSES[tgt.classId]?.resource === 'rage' && src !== tgt) gainRes(tgt, clamp((n / tgt.maxHp) * 70, 1, 12));
       if (src !== tgt) world.ai?.onOwnerHurt?.(tgt, src);
     }
+    if (tgt.hp <= 0 && tgt.kind === 'player' && world.duelSave?.(tgt, owner)) tgt.hp = 1;
     if (tgt.hp <= 0) kill(tgt, src);
     return { result: ev.result, amount: Math.max(0, n) };
   }
@@ -268,6 +270,11 @@ export function buildCombat(world, deps) {
     return eff;
   }
 
+  /** Край на двубой: ударите спират, раните от противника се махат. */
+  function duelOver(p, foe) {
+    if (!p.dead) { setAttack(p, false); if (p.cast) cancelCast(p); for (let i = p.auras.length - 1; i >= 0; i--) { const a = p.auras[i]; if (a && (a.src === foe.id || world.entities.get(a.src)?.owner === foe.id) && AURAS[a.aura]?.debuff) dropAura(p, i); } }
+    p._pvpUntil = 0; p.combatUntil = 0; dirty(p, 'combat');
+  }
   function kill(e, by) {
     if (e.dead) return;
     e.dead = true; e.hp = 0; e.anim = 'dead';
@@ -317,16 +324,24 @@ export function buildCombat(world, deps) {
     }
     return { x, z };
   }
-  function moveTo(e, x, z, yaw) {
+  function moveTo(e, x, z, yaw, dash) {
     const y = heightAt(x, z);
     if (yaw != null) e.yaw = yaw;
-    if (e.kind === 'player') world.place(e, x, y, z); else { e.x = x; e.y = y; e.z = z; world.moved?.(e); }
+    if (e.kind === 'player') world.place(e, x, y, z, dash); else { e.x = x; e.y = y; e.z = z; world.moved?.(e); }
   }
-  function charge(src, to, gap) {
-    const d = dist2d(src, to); if (d <= gap + 0.1) return;
-    const dx = (to.x - src.x) / d, dz = (to.z - src.z) / d, p = slide(src, dx, dz, d - gap);
-    moveTo(src, p.x, p.z, Math.atan2(dx, dz));
+  /**
+   * Набег: мястото се сменя веднага, за да няма как да се измами пътят, но играчите виждат тичането (или скока) от старото място за ms,
+   * а ударът чака пристигането. → {x,y,z,tx,tz,ms,leap} или null, ако целта е до него.
+   */
+  function dashFor(src, ab, tgt, point) {
+    const f = ab.effects.find((q) => q.kind === 'charge'); if (!f) return null;
+    const foe = tgt && tgt !== src, tele = ab.telegraph > 0;
+    const to = tele ? point : foe ? tgt : { x: src.x + Math.sin(src.yaw) * 8, z: src.z + Math.cos(src.yaw) * 8 }, gap = tele ? 0.5 : 1.6 + (foe ? bodyRadius(tgt) : 0);
+    const d = dist2d(src, to); if (d <= gap + 0.1) return null;
+    const p = slide(src, (to.x - src.x) / d, (to.z - src.z) / d, d - gap), len = dist2d(src, p); if (len < 0.3) return null;
+    return { x: src.x, y: src.y, z: src.z, tx: p.x, tz: p.z, ms: Math.round(Math.max(f.leap ? 420 : 240, len / (f.leap ? DASH_SPEED * 0.8 : tele ? DASH_SPEED * 1.4 : DASH_SPEED) * 1000)), ...(f.leap ? { leap: 1 } : {}) };
   }
+  function runDash(src, dash) { src.dashUntil = world.now + dash.ms; moveTo(src, dash.tx, dash.tz, Math.atan2(dash.tx - dash.x, dash.tz - dash.z), dash); }
   function knockback(from, tgt, len) {
     if (tgt.def?.boss) return;
     if (tgt.def?.elite) len *= 0.5;
@@ -449,26 +464,31 @@ export function buildCombat(world, deps) {
         later(dur, () => {
           if (src.dead || !inWorld(src) || src._castToken !== token || src.state === 'return') return;
           src._castToken = null; src.cast = null;
-          emit(ev, src);
-          resolve(src, ab, tgt, point);
+          strike(src, ab, tgt, point, ev);
         });
       } else { ev.travel = dur; emit(ev, src); later(dur, () => { if (inWorld(src)) resolve(src, ab, tgt, point); }); }
       return;
     }
     if (ab.vfx === 'projectile' && at !== src) ev.travel = Math.round((dist2d(src, at) / PROJECTILE_SPEED) * 1000);
-    emit(ev, src);
     if (ev.travel > 40) {
+      emit(ev, src);
       selfEffects(src, ab, tgt, point);
       later(ev.travel, () => { if (inWorld(src)) targetEffects(src, ab, tgt, ab.area && tgt ? { ...point, x: tgt.x, y: tgt.y, z: tgt.z } : point); });
-    } else resolve(src, ab, tgt, point);
+    } else strike(src, ab, tgt, point, ev);
+  }
+  /** Събитието и действието заедно; при набег ударът пада, когато стигне. */
+  function strike(src, ab, tgt, point, ev) {
+    const dash = dashFor(src, ab, tgt, point); if (dash) ev.dash = dash;
+    emit(ev, src); selfEffects(src, ab, tgt, point);
+    if (!dash) return targetEffects(src, ab, tgt, point);
+    runDash(src, dash); later(dash.ms, () => { if (inWorld(src) && !src.dead) targetEffects(src, ab, tgt, point); });
   }
   function resolve(src, ab, tgt, point) { selfEffects(src, ab, tgt, point); targetEffects(src, ab, tgt, point); }
 
-  function selfEffects(src, ab, tgt, point) {
+  function selfEffects(src, ab, tgt) {
     for (const f of ab.effects) {
       if (f.kind === 'aura' && (f.to === 'self' || ab.target === 'self' && !ab.area && !AURAS[f.aura]?.debuff)) addAura(src, src, f.aura);
       else if (f.kind === 'resource') gainRes(src, f.amount);
-      else if (f.kind === 'charge') charge(src, ab.telegraph > 0 ? point : tgt && tgt !== src ? tgt : { x: src.x + Math.sin(src.yaw) * 8, z: src.z + Math.cos(src.yaw) * 8 }, ab.telegraph > 0 ? 0.5 : 1.6 + (tgt && tgt !== src ? bodyRadius(tgt) : 0));
       else if (f.kind === 'blink') { const p = slide(src, Math.sin(src.yaw), Math.cos(src.yaw), f.distance); moveTo(src, p.x, p.z); }
       else if (f.kind === 'summon') world.ai?.summonFor?.(src, f.mob, f.count || 1);
     }
@@ -556,7 +576,7 @@ export function buildCombat(world, deps) {
   function swingPlayer(p, m) {
     const t = world.entities.get(p.target);
     if (!t || !canAttack(p, t)) { if (!t || t.dead) p.attacking = false; return; }
-    if (world.now < (p.nextSwing || 0) || p.cast || p.blocking || m.stunned || p.dodgeUntil > world.now || p.anim === 'swim' || p.anim === 'dive') return;
+    if (world.now < (p.nextSwing || 0) || p.cast || p.blocking || p.dashUntil > world.now || m.stunned || p.dodgeUntil > world.now || p.anim === 'swim' || p.anim === 'dive') return;
     const w = p.stats.weapon, range = reachOf(w), close = w.kind === 'staff' && inRange(p, t, MELEE_RANGE), ranged = isRanged(w) && !close;
     if (!inRange(p, t, range) || (m.stealth && dist2d(p, t) > range)) return;
     if (ranged && !canSee(p, t)) { p.nextSwing = world.now + 250; return void fail(p, tx('Не виждаш целта.'), 'no_target'); }
@@ -679,5 +699,5 @@ export function buildCombat(world, deps) {
     }
   }
 
-  return { tick, cast, cancelCast, setAttack, dodge, setBlock, canAttack, canHelp, dealDamage, heal, addAura, removeAura, clearAuras, modsOf, useMobAbility, mobSwing, inRange, canSee, kill, statsOf };
+  return { tick, cast, cancelCast, setAttack, duelOver, dodge, setBlock, canAttack, canHelp, dealDamage, heal, addAura, removeAura, clearAuras, modsOf, useMobAbility, mobSwing, inRange, canSee, kill, statsOf };
 }

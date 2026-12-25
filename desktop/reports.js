@@ -108,8 +108,26 @@ export function createReports({ dir, vault, fetch, api = 'https://api.github.com
     return working;
   }
 
+  /** Гост: чакащите доклади от собствените светове отиват при домакин, който ги качва. → брой предадени. */
+  let handing = null;
+  async function hand(origin) {
+    if (key) return 0; const ids = await list(); if (!ids.length) return 0; // със свой ключ се качват направо
+    const opt = { redirect: 'error', credentials: 'omit', cache: 'no-store' }, url = origin + '/report';
+    const q = await fetch(url, { ...opt, signal: AbortSignal.timeout(15000) }); if (!q.ok || (await q.json())?.collects !== true) return 0;
+    let done = 0;
+    for (const id of ids) {
+      let body; const file = (n) => path.join(dir, id, n);
+      try { const r = JSON.parse(await fs.promises.readFile(file('report.json'), 'utf8')); body = JSON.stringify({ kind: r.kind, text: r.text, info: r.info, shot: r.shot && fs.existsSync(file('shot.jpg')) ? (await fs.promises.readFile(file('shot.jpg'))).toString('base64') : null }); } catch { continue; } // счупен доклад не спира останалите
+      const r = await fetch(url, { ...opt, method: 'POST', headers: { 'Content-Type': 'application/json', 'x-681-forward': '1' }, body, signal: AbortSignal.timeout(130000) });
+      await r.arrayBuffer().catch(() => null); if (r.status === 400 || r.status === 413) continue; if (!r.ok) break;
+      await fs.promises.writeFile(file('sent'), new Date().toISOString() + '\n'); done++;
+    }
+    await refresh(); return done;
+  }
+
   return {
-    refresh, run,
+    refresh, run, state,
+    forward(origin) { return handing ||= hand(origin).finally(() => { handing = null; }); },
     async connect(input) {
       const name = repoName(input?.repo), k = String(input?.key || '').trim();
       if (!KEY_RE.test(k)) throw new Error('Това не прилича на ключ от GitHub. Копирай го целия.');

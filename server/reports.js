@@ -6,6 +6,7 @@ import { randomBytes } from 'node:crypto';
 
 export const MAX_BODY = 3 * 1024 * 1024, MAX_TEXT = 2000, PER_USER = 5, WINDOW_MS = 600e3, MAX_ON_DISK = 300;
 export const ID_RE = /^\d{8}-\d{6}-[0-9a-f]{8}$/;
+const FORWARD = Symbol('forward'), FORWARDS = 20;
 const MAX_BUSY = 8, BODY_MS = 120e3; // 3 MB през бавен домашен интернет отнемат до минута
 const INFO = ['version', 'time', 'name', 'race', 'classId', 'level', 'region', 'x', 'y', 'z', 'anim', 'quality', 'fps', 'ping', 'gpu', 'screen', 'lang', 'solo', 'quests', 'target', 'errors'];
 const MSG = {
@@ -57,8 +58,11 @@ function readBody(req, keep = true) {
   });
 }
 
-/** userOf(жетон) → ключ на влязъл акаунт или null; onReport(id) след успешен запис. */
-export function createReports({ dir, userOf, version = '', now = Date.now, onReport }) {
+/**
+ * userOf(жетон) → ключ на влязъл акаунт или null; onReport(id) след успешен запис.
+ * collects(): домакинът качва докладите при създателя; тогава приема и чакащите доклади от чуждите светове на гостите (заглавие x-681-forward).
+ */
+export function createReports({ dir, userOf, collects = () => false, version = '', now = Date.now, onReport }) {
   const sent = new Map(), busy = new Set(); // акаунт → часове на приетите; акаунти с доклад в момента
   const recent = (u) => { const t = now() - WINDOW_MS; for (const [k, a] of sent) { const b = a.filter((x) => x > t); if (b.length) sent.set(k, b); else sent.delete(k); } return sent.get(u) || []; };
   const names = async () => { try { return await fs.promises.readdir(dir); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
@@ -83,10 +87,11 @@ export function createReports({ dir, userOf, version = '', now = Date.now, onRep
   }
 
   async function accept(req) {
-    const tk = req.headers['x-681-token'], user = typeof tk === 'string' && tk.length <= 100 ? userOf(tk) : null;
+    const pass = req.headers['x-681-forward'] === '1' && collects() ? FORWARD : null; // без акаунт: общ лимит за всички гости
+    const tk = req.headers['x-681-token'], user = pass || (typeof tk === 'string' && tk.length <= 100 ? userOf(tk) : null);
     if (!user) throw new Refuse('auth');
     if (busy.has(user) || busy.size >= MAX_BUSY) throw new Refuse('busy');
-    if (recent(user).length >= PER_USER) throw new Refuse('rate');
+    if (recent(user).length >= (pass ? FORWARDS : PER_USER)) throw new Refuse('rate');
     busy.add(user);
     try {
       if (Number(req.headers['content-length']) > MAX_BODY) throw new Refuse('big');
@@ -102,6 +107,7 @@ export function createReports({ dir, userOf, version = '', now = Date.now, onRep
     const head = { 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' }; // без бисквитки: пропускът е жетонът
     const answer = (code, o, h) => { if (res.destroyed || res.headersSent) return; const b = JSON.stringify(o); res.writeHead(code, { ...head, 'Content-Type': 'application/json; charset=utf-8', 'Content-Length': Buffer.byteLength(b), ...h }); res.end(b); };
     if (req.method === 'OPTIONS') { res.writeHead(204, { ...head, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'content-type, x-681-token', 'Access-Control-Max-Age': '600' }); return res.end(); }
+    if (req.method === 'GET') return answer(200, { ok: true, collects: !!collects() });
     try {
       if (req.method !== 'POST') throw new Refuse('method');
       const id = await accept(req); if (!id) return;
@@ -111,7 +117,7 @@ export function createReports({ dir, userOf, version = '', now = Date.now, onRep
       const code = e instanceof Refuse ? e.code : 'fail'; if (code === 'fail') console.error('Доклад:', e.message);
       const large = code === 'big' || Number(req.headers['content-length']) > MAX_BODY;
       if (!large && !req.readableEnded) try { await readBody(req, false); } catch { /* твърде дълго: затваряме */ }
-      answer(STATUS[code], { ok: false, code, msg: MSG[code] }, { ...(req.complete ? {} : { Connection: 'close' }), ...(code === 'method' ? { Allow: 'POST, OPTIONS' } : {}) });
+      answer(STATUS[code], { ok: false, code, msg: MSG[code] }, { ...(req.complete ? {} : { Connection: 'close' }), ...(code === 'method' ? { Allow: 'GET, POST, OPTIONS' } : {}) });
       if (!req.complete) { req.resume(); setTimeout(() => req.destroy(), 2000).unref(); }
     }
   };
