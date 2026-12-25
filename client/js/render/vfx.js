@@ -40,10 +40,9 @@ export function createVfx({ scene, heightAt, quality = 'medium' }) {
         if (sp>8.5 && sp<9.5) { vec2 d=(viewMatrix*vec4(iV,0.)).xy; float l=length(d); vec2 u=l>.01?d/l:vec2(0.,1.); q=vec2(q.x*.35,q.y*(1.+min(l*.16,2.4))); q=vec2(u.y*q.x+u.x*q.y,-u.x*q.x+u.y*q.y); } else { float c=cos(r),n=sin(r); q=vec2(c*q.x-n*q.y,n*q.x+c*q.y); }
         mv.xy+=q*s; vF=-mv.z; gl_Position=projectionMatrix*mv; vU=(vec2(mod(sp,4.),3.-floor(sp/4.))+position.xy*.98+.5)/4.; }`,
     fragmentShader: `uniform sampler2D t; varying vec4 vC; varying vec2 vU; varying float vA; varying float vF; uniform float fogNear,fogFar,fogDensity;
-      void main(){ vec4 x=texture2D(t,vU); float a=x.a*vC.a; if(a<.004) discard; vec3 c=vC.rgb*x.rgb; float near=smoothstep(.3,1.1,vF); a*=near; gl_FragColor=vec4(c*(1.+vA*.8),1.);
-      #include <tonemapping_fragment>
+      void main(){ vec4 x=texture2D(t,vU); float a=x.a*vC.a; if(a<.004) discard; vec3 c=vC.rgb*x.rgb; float near=smoothstep(.3,1.1,vF); a*=near; gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
-      gl_FragColor=vec4(gl_FragColor.rgb*a,a*(1.-vA));
+      gl_FragColor=vec4(gl_FragColor.rgb*a*(1.+vA*.15),a*(1.-vA*.45));
       }` }); mat.uniforms.t.value = atlasTex();
   const pts = new THREE.Mesh(g, mat); pts.frustumCulled = false; pts.renderOrder = 20; scene.add(pts);
   /** Частица. */
@@ -56,7 +55,7 @@ export function createVfx({ scene, heightAt, quality = 'medium' }) {
 
   // ------------ мрежови ефекти: общ шейдър с uv.x = по дължина/ъгъл, uv.y = напречно
   const live = []; const FX = { uTime: { value: 0 } };
-  const mk = (frag, o = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: o.normal ? THREE.NormalBlending : THREE.AdditiveBlending, uniforms: { uC: { value: new THREE.Color() }, uP: { value: 0 }, uA: { value: 1 }, uK: { value: 0 }, uTime: FX.uTime }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform vec3 uC; uniform float uP,uA,uK,uTime; varying vec2 vU; float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} void main(){ float a=0.; vec3 c=uC; ${frag}\n gl_FragColor=vec4(c,clamp(a,0.,1.)*uA);\n #include <tonemapping_fragment>\n #include <colorspace_fragment>\n }`, polygonOffset: !!o.off, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+  const mk = (frag, o = {}) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { uC: { value: new THREE.Color() }, uP: { value: 0 }, uA: { value: 1 }, uK: { value: 0 }, uTime: FX.uTime }, vertexShader: 'varying vec2 vU; void main(){ vU=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: `uniform vec3 uC; uniform float uP,uA,uK,uTime; varying vec2 vU; float h(vec2 p){return fract(sin(dot(p,vec2(12.9,78.2)))*43758.5);} float ns(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h(i),h(i+vec2(1,0)),f.x),mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x),f.y);} void main(){ float a=0.; vec3 c=uC; ${frag}\n gl_FragColor=vec4(c,1.);\n #include <colorspace_fragment>\n a=clamp(a,0.,1.)*uA; gl_FragColor=vec4(gl_FragColor.rgb*a,a*${o.normal ? '1.' : '.6'});\n }`, polygonOffset: !!o.off, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
   const M = {
     wave: mk('float r=vU.y; float d=uP-r; a=smoothstep(.32,0.,d)*step(0.,d)*(.55+.45*ns(vec2(vU.x*28.,r*5.)))*(1.-uP*.75); c=mix(uC,vec3(1.),smoothstep(.08,0.,d)*.6);', { off: true }),
     tele: mk('float r=vU.y; float edge=smoothstep(.93,.97,r)*smoothstep(1.,.985,r); float fill=step(r,uP)*.30+.12; float tip=smoothstep(.04,0.,abs(r-uP))*.75; float ck=smoothstep(.42,.5,abs(fract(vU.x*24.)-.5))*smoothstep(.80,.83,r)*smoothstep(.92,.90,r)*.6; a=max(max(fill,edge),max(tip,ck))*(.8+.2*sin(uTime*9.)); c=mix(uC,vec3(1.,.9,.6),tip*.5+edge*.3);', { off: true, normal: true }),
