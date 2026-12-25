@@ -9,7 +9,7 @@ export function createInput(canvas, h) {
     keys.add(e.code);
   });
   addEventListener('keyup', (e) => { keys.delete(e.code); h.keyup?.(e.code); });
-  addEventListener('blur', () => { keys.clear(); for (const k in held) held[k] = false; });
+  addEventListener('blur', () => { keys.clear(); for (const k in held) held[k] = false; drag = null; clearInterval(holdT); });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   const ndc = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
@@ -25,7 +25,7 @@ export function createInput(canvas, h) {
       if (!joy && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.35) { joy = p; stick(true, p); } else cam = p;
       return;
     }
-    drag = { b: e.button, x: e.clientX, y: e.clientY, moved: 0 }; clearTimeout(holdT); if (e.button === 2) holdT = setTimeout(() => h.hold?.(true), 160);
+    drag = { b: e.button, x: e.clientX, y: e.clientY, moved: 0, held: false }; clearInterval(holdT); if (e.button === 2) holdT = setInterval(() => { if (h.hold?.(true) && drag) drag.held = true; }, 160); // боят може да почне и при вече задържан бутон
   });
   canvas.addEventListener('pointermove', (e) => {
     [mouse.x, mouse.y] = ndc(e);
@@ -54,8 +54,8 @@ export function createInput(canvas, h) {
       else if (cam?.id === e.pointerId) { if (cam.moved < 12 && performance.now() - cam.t < 350 && e.type === 'pointerup') h.click(...ndc(e), 0); cam = null; }
       return;
     }
-    if (drag && drag.moved <= 5 && e.type === 'pointerup') h.click(...ndc(e), drag.b);
-    drag = null; clearTimeout(holdT); h.hold?.(false);
+    if (drag && !drag.held && drag.moved <= 5 && e.type === 'pointerup') h.click(...ndc(e), drag.b);
+    drag = null; clearInterval(holdT); h.hold?.(false);
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); h.wheel(e.deltaY); }, { passive: false });

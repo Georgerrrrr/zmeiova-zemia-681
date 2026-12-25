@@ -284,7 +284,7 @@ const input = createInput(canvas, {
     }
   },
   /** Задържан десен бутон в бой = блок; извън бой само върти камерата. */
-  hold(on) { setBlock(on && state.phase === 'game' && !!me()?.combat && !me().mounted && !body.swimming); },
+  hold(on) { const b = on && state.phase === 'game' && !!me()?.combat && !me().mounted && !body.swimming; setBlock(b); return b; },
 });
 
 const actions = {
