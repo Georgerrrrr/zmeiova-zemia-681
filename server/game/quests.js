@@ -69,7 +69,7 @@ export function installQuests(G) {
   /** Вика го world.ai: пътникът стигна (и дружината наблизо получава напредъка) или загина/изостана. */
   G.escortDone = world.escortDone = (p, id, ok) => {
     const q = own(QUESTS, id), o = q && escortOf(q); if (!p || !o) return;
-    if (!ok) { if (activeOf(p, id)) world.toast(p, tx('{npc} не стигна. Върни се и тръгнете отново.', { npc: ['NPCS', o.npc] }), 'error'); return; }
+    if (!ok) { if (activeOf(p, id)) world.toast(p, tx('{npc} не стигна. Върни се и тръгнете отново.', { npc: ['MOBS', o.mob] }), 'error'); return; }
     for (const e of world.players.values()) {
       const a = (e === p || world.sameParty(p, e) && within(p, e, ESCORT_SHARE)) && activeOf(e, id); if (!a) continue;
       q.objectives.forEach((x, i) => { if (x.kind === 'escort') a.progress[i] = 1; }); world.dirty(e, 'quests'); G.refreshQuests(e);
@@ -108,7 +108,7 @@ export function installQuests(G) {
     } else if (m.op === 'escort') { // пак на път, след като първия път не е стигнал
       const a = activeOf(p, q.id), o = escortOf(q); if (!a || !o || a.progress[q.objectives.indexOf(o)]) return;
       if (!nearNpc(p, q.giver)) return s.error(tx('Твърде далеч си.'));
-      if (walking(p, q.id)) return s.error(tx('{npc} вече върви с теб.', { npc: ['NPCS', o.npc] }));
+      if (walking(p, q.id)) return s.error(tx('{npc} вече върви с теб.', { npc: ['MOBS', o.mob] }));
       startEscort(p, q);
     } else if (m.op === 'complete') {
       const a = activeOf(p, q.id), turnIn = q.turnIn || q.giver;
