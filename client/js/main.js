@@ -119,7 +119,7 @@ function updatePlayer(dt) {
   // хоро: тялото върви по кръга, докато играчът не тръгне сам
   const h = m.horo; if (!h) horoOff = 0; else if (wish || dodge || blocking || attacking) horoOff = h.t0;
   const dancing = h && horoOff !== h.t0 && !m.dead && body.grounded;
-  if (dancing) { const q = horoPose(h, srvNow()), dx = q.x - body.x, dz = q.z - body.z, d = Math.hypot(dx, dz), v = Math.min(3, d / Math.max(dt, 0.004)); if (d > 1e-3) { vx = dx / d * v; vz = dz / d * v; } body.vx = vx; body.vz = vz; turnTo(d > 1.2 ? Math.atan2(dx, dz) : q.yaw, dt * 9); }
+  if (dancing) { const q = horoPose(h, srvNow()), dx = q.x - body.x, dz = q.z - body.z, d = Math.hypot(dx, dz), v = Math.min(5, d / Math.max(dt, 0.004)); if (d > 1e-3) { vx = dx / d * v; vz = dz / d * v; } body.vx = vx; body.vz = vz; turnTo(d > 1.2 ? Math.atan2(dx, dz) : q.yaw, dt * 9); }
   // плавно ускорение
   const acc = body.grounded || body.swimming ? 14 : 4;
   body.vx = (body.vx || 0) + (vx - (body.vx || 0)) * Math.min(1, dt * acc); body.vz = (body.vz || 0) + (vz - (body.vz || 0)) * Math.min(1, dt * acc);
