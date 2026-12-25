@@ -13,8 +13,9 @@ export function createInput(canvas, h) {
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   const ndc = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
-  const mouse = { x: 0, y: 0 }; let drag = null, joy = null, cam = null, pinch = 0;
+  const mouse = { x: 0, y: 0 }; let holdT = 0, over = false, drag = null, joy = null, cam = null, pinch = 0;
   const touches = new Map();
+  canvas.addEventListener('pointerenter', () => { over = true; }); canvas.addEventListener('pointerleave', () => { over = false; });
   canvas.addEventListener('pointerdown', (e) => {
     document.activeElement?.blur?.();
     try { canvas.setPointerCapture(e.pointerId); } catch { /* синтетично събитие */ }
@@ -24,7 +25,7 @@ export function createInput(canvas, h) {
       if (!joy && e.clientX < innerWidth * 0.42 && e.clientY > innerHeight * 0.35) { joy = p; stick(true, p); } else cam = p;
       return;
     }
-    drag = { b: e.button, x: e.clientX, y: e.clientY, moved: 0 };
+    drag = { b: e.button, x: e.clientX, y: e.clientY, moved: 0 }; clearTimeout(holdT); if (e.button === 2) holdT = setTimeout(() => h.hold?.(true), 160);
   });
   canvas.addEventListener('pointermove', (e) => {
     [mouse.x, mouse.y] = ndc(e);
@@ -44,7 +45,7 @@ export function createInput(canvas, h) {
     }
     if (!drag) return;
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-    if (drag.moved > 5) { h.look(dx, dy); canvas.style.cursor = 'grabbing'; }
+    if (drag.moved > 5) h.look(dx, dy);
   });
   const up = (e) => {
     if (e.pointerType === 'touch') {
@@ -54,7 +55,7 @@ export function createInput(canvas, h) {
       return;
     }
     if (drag && drag.moved <= 5 && e.type === 'pointerup') h.click(...ndc(e), drag.b);
-    drag = null; canvas.style.cursor = '';
+    drag = null; clearTimeout(holdT); h.hold?.(false);
   };
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); h.wheel(e.deltaY); }, { passive: false });
@@ -73,7 +74,7 @@ export function createInput(canvas, h) {
       let x = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft') + move.x, y = k('KeyW', 'ArrowUp') - k('KeyS', 'ArrowDown') + move.y;
       const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } return { x, y };
     },
-    down: (c) => keys.has(c),
+    down: (c) => keys.has(c), dragging: () => !!drag && drag.moved > 5, overWorld: () => over,
     clear() { keys.clear(); },
   };
 }

@@ -71,7 +71,7 @@ function localName(e) {
 
 function reset() {
   state.me = null; state.ents.clear(); state.structs.clear(); state.nodesDown.clear();
-  state.party = null; state.near = null; state.buildPiece = null; setTarget(null);
+  state.party = null; state.near = null; setTarget(null);
   bus.emit('reset');
 }
 

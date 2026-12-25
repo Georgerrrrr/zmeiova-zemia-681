@@ -1,7 +1,7 @@
 // Колизии и движение на локалния играч: терен, вода, ресурси, селища, постройки.
 import { heightAt, waterAt, inBounds, nodesNear, NODE_TYPES, townColliders } from '../../shared/world.js';
 import { PIECES } from '../../shared/data/pieces.js';
-import { PLAYER_RADIUS as R, GRAVITY } from '../../shared/constants.js';
+import { PLAYER_RADIUS as R, GRAVITY, SPEED } from '../../shared/constants.js';
 import { state } from './state.js';
 
 const CELL = 16, grid = new Map(), key = (x, z) => Math.floor(x / CELL) * 100003 + Math.floor(z / CELL);
@@ -130,9 +130,12 @@ export function step(b, vx, vz, dt) {
   const swimY = w - 1.25;
   if (w > -1e6 && swimY > g && b.y <= swimY + 0.1) {
     b.swimming = true; b.grounded = false; b.vy = 0;
-    b.y += (swimY - b.y) * Math.min(1, dt * 8);
+    const low = Math.min(g + 0.35, swimY);
+    if (b.lift || b.under) b.y = Math.max(low, Math.min(swimY, b.y + (b.lift || 0) * SPEED.swim * dt)); else b.y += (swimY - b.y) * Math.min(1, dt * 8);
+    b.under = b.y < swimY - (b.under ? 0.12 : 0.3) || (b.lift < 0 && b.y < swimY - 0.02);
     return;
   }
+  b.under = false;
   b.swimming = false;
   if (b.grounded && b.vy <= 0 && b.y - g < 0.5) { b.y = g; b.vy = 0; return; }
   b.vy -= GRAVITY * dt; b.y += b.vy * dt; b.grounded = false;

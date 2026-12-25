@@ -43,8 +43,9 @@ function mobSpots(ids) {
   return ids.flatMap((id) => areas[id] || []);
 }
 const recipeOf = (item) => Object.values(RECIPES).find((r) => r.out.item === item);
-function spotsOf(o) {
+function spotsOf(o, qid) {
   if (o.kind === 'visit') { const p = POIS[o.poi]; return p ? [{ x: p.x, z: p.z, r: p.radius || 0 }] : []; }
+  if (o.kind === 'escort') { const on = [...state.ents.values()].some((e) => e.escort === qid && e.owner === state.me.id), p = on ? POIS[o.to] : npcSpot(QUESTS[qid].giver); return p ? [{ x: p.x, z: p.z, r: 0 }] : []; }
   if (o.kind === 'talk') { const p = npcSpot(o.npc); return p ? [p] : []; }
   if (o.kind === 'kill' && MOBS[o.mob]?.boss) return Object.values(POIS).filter((p) => p.boss === o.mob).map((p) => ({ x: p.x, z: p.z, r: p.radius || 0 }));
   let l = [];
@@ -69,7 +70,7 @@ export function questHelp() {
     if (a.ready) { const p = npcSpot(q.turnIn); if (p) spots = near([p], x, z); }
     else q.objectives.forEach((o, i) => {
       if ((a.progress?.[i] || 0) >= (o.count || 1)) return;
-      spots.push(...near(spotsOf(o), x, z).slice(0, 5).map((s, j) => ({ ...s, i, main: j === 0, night: o.kind === 'kill' && !!MOBS[o.mob]?.night })));
+      spots.push(...near(spotsOf(o, a.id), x, z).slice(0, 5).map((s, j) => ({ ...s, i, main: j === 0, night: o.kind === 'kill' && !!MOBS[o.mob]?.night })));
     });
     spots.sort((p, r) => p.d - r.d); return { id: a.id, n: n + 1, ready: !!a.ready, spots };
   }).filter(Boolean);
@@ -77,3 +78,11 @@ export function questHelp() {
 }
 /** Мобовете, които някоя поръка търси сега (за миникартата). */
 export function wantedMobs() { const s = new Set(); for (const a of state.me?.quests?.active || []) if (!a.ready) QUESTS[a.id]?.objectives.forEach((o, i) => { if ((a.progress?.[i] || 0) >= (o.count || 1)) return; if (o.kind === 'kill') s.add(o.mob); else if (o.kind === 'collect' && ITEMS[o.item]) for (const m of dropsOf(o.item)) s.add(m); }); return s; }
+/** Видовете места за събиране, които някоя поръка търси сега: светът ги кара да светят. */
+let wn = new Set(), wnKey = '';
+export function wantedNodes() {
+  if (!world) return wn; const items = new Set();
+  for (const a of state.me?.quests?.active || []) if (!a.ready) QUESTS[a.id]?.objectives.forEach((o, i) => { if (o.kind === 'collect' && (a.progress?.[i] || 0) < (o.count || 1)) items.add(o.item); });
+  const k = [...items].join(); if (k === wnKey) return wn; wnKey = k;
+  return wn = new Set(Object.keys(world.NODE_TYPES).filter((t) => world.NODE_TYPES[t].drops.some((d) => items.has(d.item) && d.chance >= 0.2)));
+}

@@ -21,7 +21,7 @@ export const state = {
   phase: 'login', me: null, ents: new Map(), structs: new Map(), nodesDown: new Set(),
   party: null, chars: [], online: 0, ping: 0, timeOffset: 0,
   serverTime() { return Date.now() + this.timeOffset; },
-  targetId: null, hover: null, near: null, buildPiece: null, buildRot: 0,
+  targetId: null, hover: null, near: null,
   isTouch: matchMedia('(pointer: coarse)').matches, settings: loadSettings(),
   pos: { x: 0, y: 0, z: 0, yaw: 0 }, solo: false,
 };
