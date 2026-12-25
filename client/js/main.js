@@ -32,6 +32,10 @@ $('view').setAttribute('aria-label', T('Светът на играта'));
 state.solo = !!window.__SOLO__;
 const canvas = $('view'), S = state.settings;
 
+// последните грешки: влизат в доклада за бъг (F2)
+const errors = [], noteError = (m) => { errors.push(new Date().toISOString().slice(11, 19) + ' ' + String(m).slice(0, 300)); if (errors.length > 20) errors.shift(); };
+addEventListener('error', (e) => noteError(e.message + ' ' + (e.filename || '').split('/').pop() + ':' + e.lineno)); addEventListener('unhandledrejection', (e) => noteError(e.reason?.stack?.slice(0, 300) || e.reason));
+
 // ---------- рендер ----------
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: S.quality !== 'low', powerPreference: 'high-performance', stencil: false });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -258,7 +262,7 @@ function hoverCursor() {
 }
 
 initFullscreen(() => { if (state.phase === 'game' && !ui.isOpen('menu')) { ui.closeAll(); ui.toggle('menu'); } });
-const WIN = { KeyI: 'inventory', KeyC: 'character', KeyK: 'crafting', KeyL: 'quests', KeyN: 'talents', KeyP: 'spells', KeyM: 'map', KeyO: 'social', KeyJ: 'professions', F1: 'help', F8: 'admin' };
+const WIN = { KeyI: 'inventory', KeyC: 'character', KeyK: 'crafting', KeyL: 'quests', KeyN: 'talents', KeyP: 'spells', KeyM: 'map', KeyO: 'social', KeyJ: 'professions', F1: 'help', F2: 'report', F8: 'admin' };
 const input = createInput(canvas, {
   typing: () => ui.isTyping(),
   look(dx, dy) { const k = 0.0045 * S.sensitivity; cam.yaw -= dx * k; cam.pitch = Math.max(-0.5, Math.min(1.35, cam.pitch + dy * k)); },
@@ -295,6 +299,17 @@ const actions = {
   exit() {
     if (navigator.userAgent.includes('Electron')) { net.send({ t: 'leave' }); setTimeout(() => { net.close(); window.close(); }, 250); return; }
     if (state.solo) net.send({ t: 'leave' }); else actions.logout();
+  },
+  /** За доклада (F2): какво се е случвало, без лични данни. */
+  reportInfo() {
+    const m = me() || {}, gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), t = state.ents.get(state.targetId);
+    return { time: new Date().toISOString(), name: m.name, race: m.race, classId: m.classId, level: m.level, region: regionAt(body.x, body.z), x: +body.x.toFixed(1), y: +body.y.toFixed(1), z: +body.z.toFixed(1), anim, quality: S.quality, fps: state.fps, ping: state.ping, gpu: gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER), screen: `${innerWidth}×${innerHeight}@${devicePixelRatio}`, lang: LANG, solo: !!state.solo, quests: (m.quests?.active || []).map((q) => ({ id: q.id, progress: q.progress })), target: t && (t.mob || t.npc || t.kind), errors: [...errors] };
+  },
+  /** Картината от света в този миг (без прозорците). */
+  snapshot() {
+    if (composer) composer.render(0); else renderer.render(scene, camera);
+    const k = Math.min(1, 1600 / canvas.width), c = document.createElement('canvas'); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
+    return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
   },
   async setHoroSong(file) { const name = await audio.setHoroSong(file); S.horoSong = file ? name || file.name : null; saveSettings(); bus.emit('settings', 'horoSong'); return S.horoSong; },
   cast, castAbility, useItem: (inv) => net.send({ t: 'use', inv }), setTarget: pickTarget, interact,

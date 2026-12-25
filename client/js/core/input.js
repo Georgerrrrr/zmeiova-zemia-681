@@ -4,7 +4,7 @@ export function createInput(canvas, h) {
   const keys = new Set(), move = { x: 0, y: 0 }, held = {};
   addEventListener('keydown', (e) => {
     if (h.typing()) { keys.clear(); if (e.code === 'Escape') h.key('Escape', e); return; }
-    if (['Tab', 'Space', 'F1', 'Slash'].includes(e.code) || (e.ctrlKey && !e.metaKey && /^Key[SDWAQ]$/.test(e.code))) e.preventDefault();
+    if (['Tab', 'Space', 'F1', 'F2', 'Slash'].includes(e.code) || (e.ctrlKey && !e.metaKey && /^Key[SDWAQ]$/.test(e.code))) e.preventDefault();
     if (!e.repeat) h.key(e.code, e);
     keys.add(e.code);
   });
