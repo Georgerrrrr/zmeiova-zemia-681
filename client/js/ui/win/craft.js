@@ -43,18 +43,20 @@ const CAT = { structure: ['Градеж', 'wall'], station: ['Работни м�
 export const build = {
   id: 'build', title: 'Строеж', icon: 'house', cls: 'w-build',
   build(ctx) {
-    const { state, actions } = ctx; let cat = 'structure', sel = null; const tabs = h('div', { class: 'chips' }), grid = h('div', { class: 'scroll pieces' }), det = h('div', { class: 'detail parch' });
+    const { state, actions } = ctx; let cat = 'structure', sel = null; const tabs = h('div', { class: 'chips' }), fix = h('div'), grid = h('div', { class: 'scroll pieces' }), det = h('div', { class: 'detail parch' });
     const hammer = () => (state.me.inventory || []).some((s) => s && item(s.item).tool?.kind === 'hammer');
     const why = (p) => !hammer() ? 'Нужен ти е чук за строеж в раницата' : (p.level || 1) > state.me.level ? `Нужно е ниво ${p.level}` : !canPay(state.me, p.cost) ? 'Не ти стигат суровините' : '';
+    const FN = new Set(['door', 'bed', 'chest']), broken = () => { let b = null, bd = 6; for (const s of state.structs.values()) { const p = pick(PIECES, s.piece), d = Math.hypot(s.x - state.pos.x, s.z - state.pos.z); if (p && s.hp < p.hp && !FN.has(p.fn) && d < bd) { b = s; bd = d; } } return b; };
     const start = (p) => { ctx.close('build'); actions.startBuild(p.id); };
     function render() {
       if (!state.me) return; fill(tabs, Object.entries(CAT).map(([k, [t, ic]]) => h('button', { class: 'chip' + (k === cat ? ' on' : ''), title: t, 'aria-label': t, onclick: () => { cat = k; sel = null; render(); } }, ico(ic), h('span', null, t))));
       const ps = Object.values(PIECES).filter((p) => p.category === cat); if (!sel || sel.category !== cat) sel = ps[0];
       fill(grid, ps.map((p) => h('button', { class: 'piece m-' + p.material + (p === sel ? ' on' : '') + (why(p) ? ' off' : ''), onclick: () => { sel = p; render(); }, ondblclick: () => { if (!why(p)) start(p); } }, ico(p.icon), h('span', null, p.name))));
+      const br = hammer() && broken(); fill(fix, br ? btn(`Поправи: ${pick(PIECES, br.piece).name} (${Math.round(br.hp)}/${pick(PIECES, br.piece).hp})`, () => { ctx.net.send({ t: 'useStruct', id: br.id }); setTimeout(render, 400); }, 'small', 'hammer') : null);
       if (!sel) { fill(det, h('p', { class: 'empty' }, 'Няма части в този раздел.')); return; } const w = why(sel), go = btn('Построй', () => start(sel), 'gold', 'hammer'); go.disabled = !!w;
       fill(det, h('h4', null, sel.name), h('p', { class: 'lore' }, sel.desc), h('p', { class: 'dim' }, `Здравина ${sel.hp} · ${{ wood: 'дърво', stone: 'камък', iron: 'желязо' }[sel.material] || ''}`), cost(sel.cost, state.me, countItem), w ? h('p', { class: 'why' }, w) : h('p', { class: 'dim' }, state.isTouch ? 'Завърти камерата, за да посочиш мястото.' : 'Ляв бутон поставя, R върти, Delete събаря, Esc отказва.'), go);
     }
-    return { el: h('div', { class: 'split' }, h('div', { class: 'col' }, tabs, grid), det), open: render, refresh(k) { if (k.has('inventory') || k.has('profs')) render(); } };
+    return { el: h('div', { class: 'split' }, h('div', { class: 'col' }, tabs, grid, fix), det), open: render, refresh(k) { if (k.has('inventory') || k.has('profs')) render(); } };
   },
 };
 

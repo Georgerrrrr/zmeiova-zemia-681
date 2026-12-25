@@ -6,20 +6,21 @@ import { RigDef } from './models-rig.js';
 const TAU = Math.PI * 2, S = Math.sin, C = Math.cos;
 /** Обвивка на удар: замах назад → удар → връщане. u 0..1 → [-0.6..1] */
 export const strike = (u) => u < 0 ? 0 : u < 0.32 ? -0.6 * smooth(0, 0.32, u) : u < 0.5 ? lerp(-0.6, 1, smooth(0.32, 0.5, u)) : 1 - smooth(0.5, 1, u);
-const counter = (a, b, k = 0.35) => (t) => mix(a, b, smooth(k, -0.55, C(t))); // гръб → корем
+export const counter = (a, b, k = 0.35) => (t) => mix(a, b, smooth(k, -0.55, C(t))); // гръб → корем
 
 // ------------------------------------------------ четириноги
-function quadDef(d) {
+export function quadDef(d) {
   const N = ['root', 'rear', 'chest', 'neck', 'head', 'jaw', 'tail1', 'tail2', 'tail3'], P = [-1, 0, 0, 2, 3, 4, 1, 6, 7], R = [[0, d.H, 0], [0, 0, -d.len / 2], [0, 0, d.len / 2], d.neck, d.head, d.jaw, d.tail[0], d.tail[1], d.tail[1]];
   for (const [n, p, o] of [['FL', 2, d.front], ['FR', 2, d.front], ['RL', 1, d.back], ['RR', 1, d.back]]) { const s = n[1] === 'L' ? 1 : -1, b = N.length; N.push('u' + n, 'l' + n, 'f' + n); P.push(p, b, b + 1); R.push([o[0][0] * s, o[0][1], o[0][2]], [0, o[1][0], o[1][1]], [0, o[2][0], o[2][1]]); }
   N.push('earL', 'earR', 'mane'); P.push(4, 4, 3); R.push([d.ear[0], d.ear[1], d.ear[2]], [-d.ear[0], d.ear[1], d.ear[2]], [0, 0.05, 0]);
+  if (d.extra) for (const [n, p, r] of d.extra) { P.push(N.indexOf(p)); N.push(n); R.push(r); }
   const def = new RigDef(N, P, R); def.dim = d; const legs = []; ['FL', 'FR', 'RL', 'RR'].forEach((n, i) => { const o = i < 2 ? d.front : d.back; const hip = [(i < 2 ? d.len / 2 : -d.len / 2) + o[0][2], d.H + o[0][1]]; const f = o[3]; const ank = [hip[0] + o[1][1] + o[2][1], hip[1] + o[1][0] + o[2][0]]; legs.push({ ix: def.ix['u' + n], hip, u: o[1], l: o[2], foot: [ank[0] + f[1], ank[1] + f[0]], f, rear: i > 1, au: Math.atan2(o[1][1], o[1][0]), al: Math.atan2(o[2][1], o[2][0]), lu: Math.hypot(...o[1]), ll: Math.hypot(...o[2]) }); });
   def.legs = legs; return def;
 }
 const OFF_W = [0, 0.5, 0.75, 0.25], OFF_G = [0.05, 0.18, 0.55, 0.68], OFF_T = [0, 0.5, 0.5, 0];
 export const strideOf = (d, sp) => d.H * (1.15 + 0.34 * sp / Math.sqrt(d.H));
 /** Поза на четириного. st: {t,phase,speed,atk,cast,dead,hit,seed,rear} */
-function quadPose(P, st) {
+export function quadPose(P, st) {
   const D = P.def, d = D.dim, B = D.ix, sp = st.speed, mv = smooth(0.1, 0.8, sp), run = smooth(3.2, 5.6, sp / Math.sqrt(d.H / 0.6)), trot = smooth(1.4, 2.6, sp / Math.sqrt(d.H / 0.6)) * (1 - run); const ph = st.phase, t = st.t + st.seed;
   const duty = lerp(lerp(0.64, 0.5, trot), 0.34, run), Lc = strideOf(d, sp), stl = Lc * duty * mv; const br = S(t * 1.9) * (1 - mv * 0.5), a = strike(st.atk), k = d.H;
   const bob = run * 0.075 * k * S(TAU * ph * 1 - 0.6) + (trot * 0.03 + (1 - run) * 0.012 * mv) * k * S(TAU * ph * 2), pitch = run * 0.13 * S(TAU * ph + 0.9) + (st.rearUp || 0) * -0.75 + (d.lunge ?? 0.10) * a * 0.6;
@@ -52,7 +53,7 @@ const DIM = {
 };
 const QD = {}; for (const k in DIM) QD[k] = quadDef(DIM[k]);
 /** Крак: дебелини [рамо, коляно, глезен, стъпало]. */
-function leg(G, D, i, r, o = {}) {
+export function leg(G, D, i, r, o = {}) {
   const g = D.legs[i], d = D.dim, n = ['FL', 'FR', 'RL', 'RR'][i], x = (i % 2 ? -1 : 1) * (g.rear ? d.back : d.front)[0][0], b = D.ix; const h = [x, g.hip[1], g.hip[0]], k = [x, h[1] + g.u[0], h[2] + g.u[1]], a = [x, k[1] + g.l[0], k[2] + g.l[1]], f = [x, a[1] + g.f[0], a[2] + g.f[1]]; const body = g.rear ? b.rear : b.chest, U = b['u' + n], W = b['l' + n], F = b['f' + n];
   const keep = [G.col, G.layer, G.gloss], up = (p, q, t) => [0, 1, 2].map((j) => lerp(p[j], q[j], t));
   G.loft([{ c: [x * 0.8, h[1] + r[0] * 1.0, h[2]], rx: r[0] * 0.55, rz: r[0] * 1.05, w: body }, { c: [x * 0.95, h[1] + r[0] * 0.15, h[2]], rx: r[0] * 0.80, rz: r[0] * 1.25, w: [[body, 0.5], [U, 0.5]] }, { c: up(h, k, 0.5), rx: r[0] * 0.70, rz: r[0] * 0.95, w: U }, { c: k, r: r[1], w: [[U, 0.5], [W, 0.5]] }, { c: up(k, a, 0.4), r: lerp(r[1], r[2], 0.55), w: W, col: o.low }, { c: a, r: r[2] * 1.08, w: [[W, 0.5], [F, 0.5]], col: o.low }, { c: up(a, f, 0.6), r: r[2], w: F, col: o.low }, { c: [f[0], Math.max(0.03, f[1] + 0.02), f[2]], r: r[3], w: F, col: o.low }], { n: 9, front: [0, 0, 1], uv: [2, 3], vlen: true });
@@ -60,10 +61,10 @@ function leg(G, D, i, r, o = {}) {
   else { G.loft([{ c: [x, 0.012, f[2] - r[3] * 0.9], r: r[3] * 0.5 }, { c: [x, r[3] * 0.75, f[2]], rx: r[3] * 1.15, rz: r[3] * 0.8 }, { c: [x, r[3] * 0.62, f[2] + r[3] * 1.5], rx: r[3] * 1.2, rz: r[3] * 0.62 }, { c: [x, r[3] * 0.4, f[2] + r[3] * 2.2], rx: r[3] * 0.8, rz: r[3] * 0.35 }], { n: 8, front: [0, 1, 0], cap0: true, cap1: true }); const sl = [G.col, G.layer, G.gloss]; G.set(o.claw || '#1c1612', L.bone, 0.5); for (let j = 0; j < 4; j++) { const q = (j - 1.5) * r[3] * 0.55; G.tube([[x + q, r[3] * 0.5, f[2] + r[3] * 2.0], [x + q * 1.05, r[3] * 0.45, f[2] + r[3] * (2.4 + (o.cl || 0.3))], [x + q * 1.05, 0.004, f[2] + r[3] * (2.6 + (o.cl || 0.3) * 1.5)]], [r[3] * 0.17, r[3] * 0.14, 0.001], { n: 4 }); } [G.col, G.layer, G.gloss] = sl; }
   [G.col, G.layer, G.gloss] = keep;
 }
-const bodyW = (D) => (x, y, z) => { const l = D.dim.len / 2, c = smooth(-l * 0.1, l * 0.9, z), r = smooth(l * 0.1, -l * 0.9, z); return [[D.ix.root, Math.max(0, 1 - c - r)], [D.ix.chest, c], [D.ix.rear, r]]; };
+export const bodyW = (D) => (x, y, z) => { const l = D.dim.len / 2, c = smooth(-l * 0.1, l * 0.9, z), r = smooth(l * 0.1, -l * 0.9, z); return [[D.ix.root, Math.max(0, 1 - c - r)], [D.ix.chest, c], [D.ix.rear, r]]; };
 /** Тяло: [z, y, rx, ry] */
-const trunk = (G, D, rows, cf, uv) => G.bone(bodyW(D)).loft(rows.map(([z, y, rx, ry, cc]) => ({ c: [0, y, z], rx, rz: ry, t: [0, 0, 1], cf: cc ? (t) => cc : cf })), { n: 16, front: [0, 1, 0], uv: uv || [4, 4], vlen: true, cap0: true, cap1: true });
-const eyes = (G, x, y, z, r, col, emi, bone) => { G.bone(bone); for (const s of [1, -1]) { G.set(col, L.plain, 0.9, emi).ball([s * x, y, z], r, { n: 7, h: 5 }); G.set('#060505', L.plain, 1).ball([s * (x + r * 0.45), y + r * 0.05, z + r * 0.55], r * 0.55, { n: 5, h: 4 }); } };
+export const trunk = (G, D, rows, cf, uv) => G.bone(bodyW(D)).loft(rows.map(([z, y, rx, ry, cc]) => ({ c: [0, y, z], rx, rz: ry, t: [0, 0, 1], cf: cc ? (t) => cc : cf })), { n: 16, front: [0, 1, 0], uv: uv || [4, 4], vlen: true, cap0: true, cap1: true });
+export const eyes = (G, x, y, z, r, col, emi, bone) => { G.bone(bone); for (const s of [1, -1]) { G.set(col, L.plain, 0.9, emi).ball([s * x, y, z], r, { n: 7, h: 5 }); G.set('#060505', L.plain, 1).ball([s * (x + r * 0.45), y + r * 0.05, z + r * 0.55], r * 0.55, { n: 5, h: 4 }); } };
 const pelt = (G, D, n, ys, o) => { const R = rnd(o.seed || 3); G.bone(o.w || bodyW(D)); G.tufts(n, () => { const [z, y, rx, ry] = ys(R); const an = (R() - 0.5) * (o.arc || 5); return { p: [S(an) * rx * 0.92, y + C(an) * ry * 0.92, z], d: [S(an) * 0.55, C(an) * 0.45 - (o.drop || 0.1), -0.75], l: o.l * (0.7 + R() * 0.6), r: o.r, col: o.cf ? o.cf(an, R) : null }; }); };
 const lerpRows = (rows) => (R) => { const q = 0.6 + R() * (rows.length - 2.2), i = Math.floor(q), t = q - i, a = rows[i], b = rows[i + 1]; return [0, 1, 2, 3].map((k) => lerp(a[k], b[k], t)); };
 
@@ -92,7 +93,7 @@ const B = {
     const D = QD.bear, H = D.dim.H, b = D.ix, dk = shade(c, 0.6), cf = counter(c, dk); const R = [[-0.76, H, 0.10, 0.12], [-0.66, H, 0.25, 0.27], [-0.42, H, 0.31, 0.335], [-0.08, H - 0.01, 0.32, 0.34], [0.22, H + 0.05, 0.31, 0.37], [0.44, H + 0.08, 0.275, 0.33], [0.60, H + 0.06, 0.20, 0.24]]; G.set(c, L.fur, 0, 0, 1.5); trunk(G, D, R, cf); pelt(G, D, 110, lerpRows(R), { l: 0.15, r: 0.040, arc: 5, drop: 0.35, cf: (a, r) => r() < 0.4 ? dk : c });
     const hp = [0, H + 0.11, 0.93], hd = b.head; G.set(c, L.fur, 0, 0, 1.6).loft([{ c: [0, H + 0.07, 0.46], rx: 0.27, rz: 0.31, w: b.chest, cf }, { c: [0, H + 0.08, 0.64], rx: 0.225, rz: 0.25, w: b.neck, cf }, { c: [0, H + 0.10, 0.80], rx: 0.185, rz: 0.195, w: [[b.neck, 0.4], [hd, 0.6]], cf }, { c: [0, H + 0.12, 0.90], rx: 0.17, rz: 0.17, w: hd, cf }], { n: 14, front: [0, 1, 0], uv: [3, 2] }); G.bone(hd).ball(hp, [0.178, 0.165, 0.17], { n: 16, h: 11 }); G.set(c2, L.fur, 0, 0, 2).loft([{ c: [0, hp[1] - 0.035, hp[2] + 0.10], rx: 0.105, rz: 0.085 }, { c: [0, hp[1] - 0.045, hp[2] + 0.20], rx: 0.078, rz: 0.062 }, { c: [0, hp[1] - 0.045, hp[2] + 0.285], rx: 0.055, rz: 0.045 }], { n: 11, front: [0, 1, 0], cap1: true }); G.set('#141012', L.plain, 0.8).ball([0, hp[1] - 0.018, hp[2] + 0.292], [0.040, 0.027, 0.022], { n: 9, h: 6 });
     G.bone(b.jaw).set(c2, L.fur).loft([{ c: [0, hp[1] - 0.105, hp[2] + 0.06], rx: 0.085, rz: 0.035 }, { c: [0, hp[1] - 0.115, hp[2] + 0.25], rx: 0.045, rz: 0.02 }], { n: 9, front: [0, 1, 0], cap1: true }); G.set('#8a2a30', L.skin, 0.4).ball([0, hp[1] - 0.09, hp[2] + 0.17], [0.04, 0.01, 0.08], { n: 6, h: 4 }); G.set('#f4ecd8', L.bone, 0.5); for (const s of [1, -1]) { G.bone(hd).tube([[s * 0.04, hp[1] - 0.07, hp[2] + 0.25], [s * 0.04, hp[1] - 0.118, hp[2] + 0.257]], [0.011, 0.001], { n: 5 }); G.bone(b.jaw).tube([[s * 0.032, hp[1] - 0.10, hp[2] + 0.225], [s * 0.032, hp[1] - 0.062, hp[2] + 0.228]], [0.009, 0.001], { n: 5 }); }
-    eyes(G, 0.072, hp[1] + 0.035, hp[2] + 0.140, 0.016, '#3a2210', 0, hd); for (const s of [1, -1]) { G.bone(b[s > 0 ? 'earL' : 'earR']).set(c, L.fur).ball([s * 0.13, hp[1] + 0.14, hp[2] - 0.03], [0.058, 0.058, 0.028], { n: 9, h: 6 }); G.set(dk, L.fur).ball([s * 0.13, hp[1] + 0.14, hp[2] - 0.012], [0.036, 0.036, 0.016], { n: 7, h: 4 }); } G.set(c, L.fur).ball([0, H + 0.08, -0.76], 0.06, { n: 7, h: 5 }); G.bone(hd).tufts(24, (t, i) => ({ p: [S(i * 2.4) * 0.15, hp[1] - 0.02 + C(i * 2.4) * 0.13, hp[2] - 0.02], d: [S(i * 2.4) * 0.8, C(i * 2.4) * 0.5 - 0.2, -0.4], l: 0.09, r: 0.03, col: i % 3 ? c : dk }));
+    eyes(G, 0.072, hp[1] + 0.035, hp[2] + 0.140, 0.016, '#3a2210', 0, hd); for (const s of [1, -1]) { G.bone(b[s > 0 ? 'earL' : 'earR']).set(c, L.fur).ball([s * 0.13, hp[1] + 0.14, hp[2] - 0.03], [0.058, 0.058, 0.028], { n: 9, h: 6 }); G.set(dk, L.fur).ball([s * 0.13, hp[1] + 0.14, hp[2] - 0.012], [0.036, 0.036, 0.016], { n: 7, h: 4 }); } G.bone(b.rear).set(c, L.fur).ball([0, H + 0.10, -0.76], 0.07, { n: 7, h: 5 }); G.bone(hd).tufts(24, (t, i) => ({ p: [S(i * 2.4) * 0.15, hp[1] - 0.02 + C(i * 2.4) * 0.13, hp[2] - 0.02], d: [S(i * 2.4) * 0.8, C(i * 2.4) * 0.5 - 0.2, -0.4], l: 0.09, r: 0.03, col: i % 3 ? c : dk }));
     G.set(c, L.fur, 0, 0, 1.4); for (let i = 0; i < 4; i++) { leg(G, D, i, i < 2 ? [0.165, 0.115, 0.088, 0.088] : [0.195, 0.125, 0.088, 0.088], { low: dk, cl: 0.7 }); }
   },
   deer(G, c, c2, m) {

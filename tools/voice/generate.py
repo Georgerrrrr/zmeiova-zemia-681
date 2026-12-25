@@ -18,7 +18,7 @@ VERSION = "1"  # смени, ако промениш обработката: в�
 SR = 22050
 FX = {
     "cave": ",aecho=0.85:0.6:55|97|160:0.28|0.2|0.12,bass=g=4:f=130",
-    "ghost": ",aecho=0.8:0.7:90|180|290:0.4|0.28|0.18,highpass=f=160,vibrato=f=5:d=0.12",
+    "ghost": ",aecho=0.8:0.7:90|180|290:0.4|0.28|0.18,highpass=f=160,tremolo=f=5:d=0.3",
 }
 
 
@@ -40,7 +40,7 @@ def filters(job):
 
 
 def digest(job, model):
-    raw = json.dumps([VERSION, model, job["text"], job["sex"], job["pitch"], job["formant"], job["rate"], job["fx"]], ensure_ascii=False)
+    raw = json.dumps([VERSION, model, job["text"], job["sex"], job["pitch"], job["formant"], job["rate"], FX.get(job["fx"], "")], ensure_ascii=False)
     return hashlib.sha1(raw.encode()).hexdigest()[:12]
 
 

@@ -64,7 +64,7 @@ export const isSeen = (x, z) => !!seen?.[Math.floor((z + D / 2) / CELL) * CX + M
 export function fogArt() {
   if (!fog) { fog = document.createElement('canvas'); fog.width = CX * 6; fog.height = CZ * 6; fogDirty = true; }
   if (fogDirty && seen) {
-    fogDirty = false; const g = fog.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, fog.width, fog.height); g.fillStyle = 'rgba(58,40,22,.62)'; g.fillRect(0, 0, fog.width, fog.height);
+    fogDirty = false; const g = fog.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, fog.width, fog.height); g.fillStyle = 'rgba(84,62,36,.46)'; g.fillRect(0, 0, fog.width, fog.height);
     g.globalCompositeOperation = 'destination-out';
     for (let j = 0; j < CZ; j++) for (let i = 0; i < CX; i++) if (seen[j * CX + i]) { const x = i * 6 + 3, y = j * 6 + 3, r = g.createRadialGradient(x, y, 1, x, y, 11); r.addColorStop(0, 'rgba(0,0,0,1)'); r.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = r; g.fillRect(x - 11, y - 11, 22, 22); }
   }
