@@ -1,7 +1,7 @@
 // Главен цикъл: свързва мрежа, вход, физика, камера, рендер, интерфейс и звук.
 import * as THREE from 'three';
 import { T, LANG, LANGS, addRefs } from './i18n/index.js';
-import { isHigh, baseQuality } from './core/quality.js';
+import { isHigh, baseQuality, lowerQuality, weakGpu } from './core/quality.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
 import { interp } from './core/interp.js';
@@ -39,6 +39,7 @@ renderer.toneMapping = THREE.CustomToneMapping; // кривата е в render/w
 renderer.toneMappingExposure = 1.5;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 4000);
 let pixelScale = 1, composer = null;
+if (!S.qualityPicked && S.quality !== 'low' && weakGpu(renderer)) S.quality = 'low';
 const maxPR = () => Math.min(devicePixelRatio || 1, { low: 1, medium: 1.5, high: 2 }[baseQuality(S.quality)]);
 function resize() {
   const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 72 : 60; camera.updateProjectionMatrix();
@@ -275,8 +276,8 @@ const actions = {
   setLang(l) { if (l === LANG || !LANGS.some(([k]) => k === l)) return; S.lang = l; saveSettings(); net.close(); location.reload(); },
   setSetting(k, v) {
     if (k === 'lang') return actions.setLang(v);
-    S[k] = v; saveSettings();
-    if (k === 'quality') { world.setQuality(v); ents.setQuality?.(v); structs.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; setupComposer().then(resize); }
+    S[k] = v; if (k === 'quality') S.qualityPicked = true; saveSettings();
+    if (k === 'quality') applyQuality(v);
     if (k === 'volume' || k === 'music' || k === 'voice') audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });
     bus.emit('settings', k);
   },
@@ -365,10 +366,15 @@ function frame(t) {
   world.update(dt, focus, timeMs); ents.update(dt, timeMs); structs.update(dt, timeMs, focus); ui.update(dt);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 }
-/** Динамична резолюция за слаби машини. */
+function applyQuality(v) { S.quality = v; world.setQuality(v); ents.setQuality?.(v); structs.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; setupComposer().then(resize); }
+/** Динамична резолюция и качество за слаби машини. */
+let strain = 0;
 function adapt() {
   if (!S.dynamicRes || document.hidden) return;
   const lo = S.quality === 'low' ? 26 : 40, old = pixelScale;
+  // Остротата вече е на дъното и пак насича: по-леко ниво, освен ако играчът сам е избрал качеството
+  strain = state.phase === 'game' && !S.qualityPicked && fps < lo - 8 && pixelScale <= 0.75 ? strain + 1 : 0;
+  if (strain >= 4 && lowerQuality(S.quality)) { strain = 0; applyQuality(lowerQuality(S.quality)); saveSettings(); bus.emit('msg:toast', { t: 'toast', kind: 'info', text: T('Картината мина на по-леко качество, за да върви плавно. Сменя се от менюто.') }); return; }
   if (fps < lo) pixelScale = Math.max(0.55, pixelScale - 0.1); else if (fps > 56 && pixelScale < 1) pixelScale = Math.min(1, pixelScale + 0.05);
   if (old !== pixelScale) resize();
 }

@@ -8,7 +8,7 @@ export const bus = {
 const SETTINGS_KEY = 'z681.settings';
 function guessQuality() {
   const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 8;
-  if (cores <= 2 || mem <= 3) return 'low';
+  if (cores <= 2 || mem <= 4) return 'low';
   return matchMedia('(pointer: coarse)').matches ? 'low' : 'medium';
 }
 function loadSettings() {

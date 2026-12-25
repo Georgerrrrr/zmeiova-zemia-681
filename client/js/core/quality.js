@@ -3,3 +3,10 @@
 export const isHigh = (q) => q === 'high' || q === 'ultra';
 /** Нивото за таблици, които не различават ултра: 'ultra' → 'high'. */
 export const baseQuality = (q) => (q === 'ultra' ? 'high' : q);
+/** По-лекото ниво под q или null. */
+export const lowerQuality = (q) => ({ ultra: 'high', high: 'medium', medium: 'low' })[q] || null;
+/** Вградена или програмна графика: започва се от „ниско". */
+export function weakGpu(renderer) {
+  try { const gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), n = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    return /swiftshader|llvmpipe|basic render|intel.*(hd|uhd) graphics|gma/i.test(n); } catch { return false; }
+}

@@ -328,7 +328,7 @@ test('истинската карта: популация, области и б�
   // 20 играчи, всеки в бой с моб
   const ps = []; for (let i = 0; i < 20; i++) { const s = w.ai.slots[Math.floor((i * n) / 20)], p = hero(w, Object.keys(CLASSES)[i % 6], 20, { x: s.x + 2, z: s.z, y: s.e.y }); p.hp = p.maxHp = 1e7; w.combat.setAttack(p, true, s.e); ps.push(p); }
   // в играта nearby е решетка; тук търсенето е линейно, но рядко
-  w.run(1000); const times = []; for (let i = 0; i < 600; i++) { const t0 = performance.now(); w.run(50); times.push(performance.now() - t0); w.evs.length = 0; }
+  w.run(1000); const times = []; for (let i = 0; i < 600; i++) { const c = process.cpuUsage(); w.run(50); const u = process.cpuUsage(c); times.push((u.user + u.system) / 1000); /* процесорно време: не зависи от натоварването на машината */ w.evs.length = 0; }
   times.sort((a, b) => a - b); const avg = times.reduce((a, b) => a + b) / times.length;
   if (process.env.SHOW) console.log({ n, spawnMs, avg, p99: times[594], awake: w.ai.awake.length });
   assert.ok(avg < 5, 'среден tick ' + avg.toFixed(2)); assert.ok(times[570] < 10);

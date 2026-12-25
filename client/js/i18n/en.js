@@ -54,6 +54,7 @@ const ui = {
   // ---------- екран в играта ----------
   'Герой': 'Hero', 'Раница': 'Bag', 'Умения': 'Abilities', 'Таланти': 'Talents', 'Поръки': 'Quests', 'Карта': 'Map', 'Занаят': 'Crafting', 'Строеж': 'Building', 'Умения на ръцете': 'Professions', 'Дружина': 'Party', 'Меню': 'Menu',
   'Изричане': 'Casting', 'Живот': 'Health', 'Запас': 'Resource', 'Издръжливост': 'Stamina', 'Живот на целта': 'Target health', 'Запас на целта': 'Target resource', 'Махни целта': 'Clear target',
+  'Картината мина на по-леко качество, за да върви плавно. Сменя се от менюто.': 'Graphics switched to a lighter level to keep the game smooth. You can change it in the menu.',
   'Клавиш {n}': 'Key {n}', 'Клавиш {k}': 'Key {k}', 'Опит {xp} / {nx}': 'Experience {xp} / {nx}', '{fps} кадъра · {ping} мс': '{fps} fps · {ping} ms',
   'Удар': 'Attack', 'Скок': 'Jump', 'Претъркулване': 'Dodge roll', 'Блок': 'Block', 'Следващ враг': 'Next enemy', 'Спринт': 'Sprint', 'Чат': 'Chat',
   '{gold} злато': '{gold} gold', '{xp} опит': '{xp} experience', 'днешният град {modern}': 'today the city of {modern}', 'Ново място': 'New place',
