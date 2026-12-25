@@ -13,7 +13,8 @@ function mob(id, name, level, regions, count, shape, colors, loot, o = {}) {
   const human = shape === 'humanoid';
   return { id, name, level, hp: Math.round(HP(a) * hp), damage: Math.round(DPS(a) * dps * as * 10) / 10, attackSpeed: as, range: 2.6, speed: 5.6, aggro: 13, behavior: 'hostile', leash: 45,
     armor: Math.round((armor ?? 4) * a), xp: Math.round(XP(mid) * xp * rank), gold: gold || (human || o.elite || o.boss ? [Math.ceil(mid * 0.5 * Math.sqrt(rank)), Math.ceil(mid * 1.1 * Math.sqrt(rank))] : [0, Math.ceil(mid * 0.35)]),
-    regions, count, pack: [1, 1], loot: drop(loot), ...rest,
+    regions, count: count > 1 && !o.elite && !o.boss ? Math.round(count * (o.poi ? 1.2 : 1.45)) : count, pack: [1, 1], // светът да е населен и за дружина от петима
+    loot: drop(loot), ...rest,
     model: { shape, color: colors[0], color2: colors[1], scale: 1, ...model } };
 }
 const passive = { behavior: 'passive', aggro: 0 }, neutral = { behavior: 'neutral', aggro: 0 };
@@ -21,7 +22,7 @@ const ab = (...list) => list.map(([id, every, hpBelow]) => (hpBelow ? { id, ever
 
 const LUDOGORIE = [
   mob('kosuta', 'Кошута', [1, 3], ['ludogorie'], 26, 'deer', ['#a8743c', '#f0e4cc'], 'meat:1:1-2 hide:0.9 horn:0.08', { ...passive, hp: 0.6, dps: 0.4, speed: 7.5, pack: [2, 3], xp: 0.6 }),
-  mob('gligan', 'Млад глиган', [1, 3], ['ludogorie'], 38, 'boar', ['#5a4030', '#8a6a50'], 'meat:0.9:1-2 hide:0.8 fang:0.15 bone:0.4', { ...neutral, dps: 0.9, model: { scale: 0.85 } }),
+  mob('gligan', 'Млад глиган', [1, 3], ['ludogorie'], 62, 'boar', ['#5a4030', '#8a6a50'], 'meat:0.9:1-2 hide:0.8 fang:0.15 bone:0.4', { ...neutral, dps: 0.9, pack: [1, 3], respawn: 40, model: { scale: 0.85 } }),
   mob('valk', 'Сив вълк', [2, 4], ['ludogorie'], 34, 'wolf', ['#7a7a78', '#c8c4bc'], 'hide:0.7 wool:0.7:1-2 fang:0.3 meat:0.4 bone:0.3', { dps: 1.1, as: 1.7, speed: 6.2, pack: [1, 2] }),
   mob('stopan', 'Смок стопанин', [3, 5], ['ludogorie'], 14, 'drake', ['#5a7a3a', '#d8c860'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4', { ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
   mob('nava', 'Нава', [3, 5], ['ludogorie'], 18, 'wraith', ['#a8a0d0', '#e8e4ff'], 'navi_dust:0.8:1-2 feather:0.5:1-2 bone:0.2', { night: true, hp: 0.85, dps: 0.9, range: 2.6, model: { scale: 0.8 }, abilities: ab(['mob_shadowbolt', 9]) }),

@@ -119,7 +119,8 @@ equip {inv:индекс}  unequip {slot}  use {inv}  moveItem {from,to,qty?}  dr
 craft {recipe,qty}   build {piece,x,y,z,rot}   demolish {id}   useStruct {id}   // врата, легло (точка на прераждане), сандък
 chest {id,op:'put'|'take',slot,qty}
 altar {poi}                                   // призовава боса срещу дара
-quest {op:'accept'|'complete'|'abandon',id}   vendor {npc,op:'buy'|'sell',item?|inv?,qty}
+quest {op:'accept'|'complete'|'abandon',id}   mobAreas {mobs:[mobId ≤24]}   // пита къде живеят, за помощника на картата
+vendor {npc,op:'buy'|'sell',item?|inv?,qty}
 travel {npc,to:cityId}   mount {on}   learnProf {npc,prof}   forgetProf {prof}   talent {id}   resetTalents {}   setBar {bar:[abilityId|'item:<id>'|null × 10]}   respawn {}
 chat {ch:'say'|'world'|'party'|'whisper',text,to?}   emote {id:'wave'|'dance'|'cheer'|'bow'|'sit'}
 party {op:'invite'|'accept'|'decline'|'leave'|'kick',name?}   pvp {on}   ping {c}
@@ -134,7 +135,7 @@ snap {time, add:[ENT], upd:[{id,…променени полета}], del:[ids]}
 ev {list:[EVENT]}                              // събития, видими наоколо (вкл. самия играч)
 correct {x,y,z}                                // телепорт/връщане на самия играч (вкл. при blink/charge/knockback/respawn)
 chat {ch:'say'|'world'|'party'|'whisper'|'system'|'loot'|'combat',from?,text,id?}
-npc {id,npc:npcDefId,offers:[questIds],turnins:[questIds],vendor:bool,travel?:[{to,cost}],trains?:[profIds]}   discover {poi}(първо посещение: XP + надпис)      chestOpen {id,items:[24×null|{item,qty}]}
+npc {id,npc:npcDefId,offers:[questIds],turnins:[questIds],vendor:bool,travel?:[{to,cost}],trains?:[profIds]}   mobAreas {areas:{mobId:[[x,z,радиус]…]}}   discover {poi}(първо посещение: XP + надпис)      chestOpen {id,items:[24×null|{item,qty}]}
 party {members:[{id,name,classId,level,hp,maxHp,res,maxRes,x,z,online,leader}]|null}     partyInvite {from}
 loot {items:[{item,qty}],gold,xp}   toast {text,kind:'info'|'quest'|'level'|'boss'|'error'}   pong {c,time,online}
 ```

@@ -1,4 +1,5 @@
 // Постоянният екран: портрет, цел, лента, миникарта, поръки, известия, смърт, тъч бутони.
+import { questHelp } from '../core/questhelp.js';
 import { ABILITIES, AURAS, CLASSES, MOBS, NPCS, PIECES, QUESTS } from '../../shared/data/index.js';
 import { REGIONS, GCD_MS, FOOD_SLOTS, dayFraction, isNight } from '../../shared/constants.js';
 import { xpForLevel } from '../../shared/formulas.js';
@@ -88,11 +89,27 @@ export function createHud(ctx) {
   // ---------- обновяване ----------
   let D = new Set(['all']), region = null, look = '', tSig = '', trSig = '', dead = false, clkN = null, t2 = 0, charId = null;
   const dirty = (k) => { for (const x of k) D.add(x); };
-  bus.on('phase', (p) => { setShown(el, p === 'game'); if (p === 'game') { D.add('all'); region = null; if (state.me && charId !== state.me.charId) { charId = state.me.charId; loadSeen(charId); chat.clear(); chat.add({ ch: 'system', text: state.isTouch ? T('Добре дошъл в 681 година. Плъзни пръст вляво, за да тръгнеш.') : T('Добре дошъл в 681 година. Enter пише в чата, F1 показва помощта.') }); } for (const id of [...(state.me?.visited || []), ...(state.me?.discovered || [])]) if (POIS[id]) reveal(POIS[id].x, POIS[id].z, 260); } });
+  bus.on('phase', (p) => { setShown(el, p === 'game'); if (p === 'game') { D.add('all'); region = null; if (state.me && charId !== state.me.charId) { charId = state.me.charId; known = null; loadSeen(charId); chat.clear(); chat.add({ ch: 'system', text: state.isTouch ? T('Добре дошъл в 681 година. Плъзни пръст вляво, за да тръгнеш.') : T('Добре дошъл в 681 година. Enter пише в чата, F1 показва помощта.') }); } for (const id of [...(state.me?.visited || []), ...(state.me?.discovered || [])]) if (POIS[id]) reveal(POIS[id].x, POIS[id].z, 260); } });
   function foodsR(m) { const f = (m.foods || []).filter((x) => x.until > now()); fill(foods, Array.from({ length: FOOD_SLOTS }, (_, i) => { const x = f[i], n = h('span', { class: 'food' + (x ? '' : ' empty') }, x ? itemIcon(x.item) : ico('stew'), x ? h('small', { 'data-u': x.until }, fmtTime(x.until - now())) : null); tips.attach(n, () => x ? itemCard(x.item, { me: m }) : textCard(T('Празен стомах'), T('Изяж нещо, за да вдигнеш живота и издръжливостта си.'))); return n; })); }
+  const arrows = new Map(); let known = null, arT = 0;
   function trackR(m) {
-    const act = (m.quests?.active || []).filter((q) => isTracked(q.id)).slice(0, innerWidth < 620 ? 1 : 5), s = JSON.stringify(act); if (s === trSig) return; trSig = s;
-    fill(tr, act.map((a) => { const q = pick(QUESTS, a.id); if (!q) return null; const c = npcCity(q.turnIn); return h('button', { class: 'tq' + (a.ready ? ' rd' : ''), onclick: () => ctx.open('quests', { id: a.id }) }, h('b', null, q.name), a.ready ? h('small', { class: 'good' }, T('Върни се при {name}{name2}', { name: pick(NPCS, q.turnIn)?.name || '', name2: c ? ` (${c.name})` : '' })) : q.objectives.map((o, i) => { const t = objective(o), n = Math.min(t.n, a.progress?.[i] || 0); return h('small', { class: n >= t.n ? 'done' : '' }, `${t.text}${t.n > 1 ? ` ${n}/${t.n}` : ''}`); })); }));
+    const all = m.quests?.active || [];
+    if (known) for (const a of all) if (!known.has(a.id) && questHelp().find((q) => q.id === a.id)) setTimeout(() => { toast(T('Поръката е отбелязана на картата (M)'), 'quest'); arrows.get(a.id)?.n.classList.add('new'); }, 900);
+    known = new Set(all.map((a) => a.id));
+    const act = all.filter((q) => isTracked(q.id)).slice(0, 5), s = JSON.stringify([act, all.length]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
+    fill(tr, act.map((a) => {
+      const q = pick(QUESTS, a.id); if (!q) return null; const c = npcCity(q.turnIn), num = h('i', { class: 'qn' + (a.ready ? ' rd' : '') }, a.ready ? '?' : all.indexOf(a) + 1), ar = h('i', { class: 'qar', hidden: true }), ds = h('em', null, '');
+      const n = h('button', { class: 'tq' + (a.ready ? ' rd' : ''), title: T('Покажи на картата'), onclick: () => ctx.open('map', { quest: a.id }) }, h('b', null, num, h('span', null, q.name), h('span', { class: 'qd' }, ar, ds)), a.ready ? h('small', { class: 'good' }, T('Върни се при {name}{name2}', { name: pick(NPCS, q.turnIn)?.name || '', name2: c ? ` (${c.name})` : '' })) : q.objectives.map((o, i) => { const t = objective(o), k = Math.min(t.n, a.progress?.[i] || 0); return h('small', { class: k >= t.n ? 'done' : '' }, `${t.text}${t.n > 1 ? ` ${k}/${t.n}` : ''}`); }));
+      arrows.set(a.id, { n, ar, ds }); return n;
+    }));
+  }
+  /** Стрелките сочат спрямо погледа: нагоре значи напред. */
+  function arrowsR(t) {
+    if (t < arT || !arrows.size) return; arT = t + 120; const H = questHelp();
+    for (const [id, a] of arrows) {
+      const s = H.find((q) => q.id === id)?.spots[0]; setShown(a.ar, !!s); if (!s) { setText(a.ds, ''); continue; } const dx = s.x - state.pos.x, dz = s.z - state.pos.z, d = Math.hypot(dx, dz), here = d <= Math.max(6, s.r);
+      setText(a.ds, here ? T('тук') : T('{n} м', { n: Math.round(d) })); setClass(a.ar, 'here', here); a.ar.style.transform = here ? '' : `rotate(${((state.camYaw || 0) - Math.atan2(dx, dz)).toFixed(2)}rad)`;
+    }
   }
   function targetR() {
     const e = state.targetId === state.me?.id ? { ...state.me, kind: 'player' } : state.ents.get(state.targetId); setShown(tf, !!e); if (!e) { tSig = ''; return; }
@@ -126,7 +143,7 @@ export function createHud(ctx) {
     if (has('inventory') && state.buildPiece) bbR(PIECES[state.buildPiece]); if (has('inventory')) near(state.near); if (has('talentPoints')) { const b = micro.querySelector('[data-w=talents]'); setClass(b, 'glow', m.talentPoints > 0); }
     if (m.region !== region) { region = m.region; const r = pick(REGIONS, region); setText(reg, r?.name || T('Незнайна земя')); if (r && !all) announce(r.name, T('{sub} · нива {level}–{level2}', { sub: r.sub, level: r.level[0], level2: r.level[1] }), 'reg'); }
     D.clear(); deathR(m); cellsR(m); targetR(); partyR(); pAur.tick(m.auras); cast.set(m.cast && m.cast.end > now() ? m.cast : null); mini.tick();
-    const t = performance.now(); if (t > t2) {
+    const t = performance.now(); arrowsR(t); if (t > t2) {
       t2 = t + 1000; const n = now(), night = isNight(n), f = dayFraction(n) * 24; if (night !== clkN) { clkN = night; fill(clkI, ico(night ? 'moon' : 'sun', night ? '#bcd3ff' : '#ffd23e')); } setText(clkT, `${String(Math.floor(f)).padStart(2, '0')}:${f % 1 < 0.5 ? '00' : '30'}`); const fps = store.get('fps', false); setShown(net_, fps); if (fps) setText(net_, T('{fps} кадъра · {ping} мс', { fps: state.fps ?? '–', ping: state.ping || 0 }));
       for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } reveal(state.pos.x, state.pos.z); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
     }

@@ -134,7 +134,7 @@ function updateCamera(dt) {
   const p = state.pos, h = (me().mounted ? 2.5 : 1.75); cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
   const cp = Math.cos(cam.pitch), dx = -Math.sin(cam.yaw) * cp, dz = -Math.cos(cam.yaw) * cp, dy = Math.sin(cam.pitch);
   const off = Math.min(0.55, cam.dist * 0.06), sx = p.x - Math.cos(cam.yaw) * off, sz = p.z + Math.sin(cam.yaw) * off;
-  let d = cam.dist;
+  state.camYaw = cam.yaw; let d = cam.dist;
   for (let t = 0.6; t <= cam.dist; t += 0.5) { const g = Math.max(heightAt(sx + dx * t, sz + dz * t), waterAt(sx + dx * t, sz + dz * t)) + 0.35; if (cam.y + dy * t < g) { d = Math.max(0.6, t - 0.5); break; } }
   camera.position.set(sx + dx * d, cam.y + dy * d, sz + dz * d);
   const g = Math.max(heightAt(camera.position.x, camera.position.z), waterAt(camera.position.x, camera.position.z)) + 0.3; if (camera.position.y < g) camera.position.y = g;

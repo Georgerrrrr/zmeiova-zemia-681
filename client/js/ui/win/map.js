@@ -5,6 +5,7 @@ import { h, ico, fill } from '../dom.js';
 import { iconPath } from '../icons.js';
 import { mapArt, fogArt, borderPath, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO } from '../mapart.js';
 import { T } from '../../i18n/index.js';
+import { questHelp } from '../../core/questhelp.js';
 
 const ICON = { altar: 'skull', barrow: 'tomb', camp: 'camp', ruin: 'ruin', landmark: 'star' };
 const AREA = [['ludogorie', 26.75, 43.62], ['danube', 25.15, 43.56], ['balkan', 24.55, 42.83], ['thrace', 25.95, 42.13], ['strandzha', 27.3, 42.12], ['rhodope', 24.75, 41.72], ['rila', 23.45, 42.0], ['coast', 28.12, 42.9]].map(([id, a, b]) => ({ id, ...project(a, b) }));
@@ -13,7 +14,7 @@ export default {
   id: 'map', title: T('Карта на българските земи'), icon: 'map', cls: 'w-map',
   build(ctx) {
     const { state } = ctx, cv = h('canvas', { class: 'mapcv', 'aria-label': T('Карта') }), wrap = h('div', { class: 'mapwrap' }, cv), side = h('div', { class: 'mapside scroll' });
-    const g = cv.getContext('2d'); let art = null, z = 1, cx = 0, cy = 0, vw = 0, vh = 0, dpr = 1, dirty = true, sel = null, hits = [];
+    const g = cv.getContext('2d'); let art = null, z = 1, cx = 0, cy = 0, vw = 0, vh = 0, dpr = 1, dirty = true, sel = null, hits = [], fq = null;
     const isKnown = (p) => !!state.me?.discovered?.includes?.(p.id) || isSeen(p.x, p.z);
     const minZ = () => Math.max(Math.min(vw / MW, vh / MH), 0.2), P = (x, zz) => [((x + GEO.width / 2) * SCALE - cx) * z + vw / 2, ((zz + GEO.depth / 2) * SCALE - cy) * z + vh / 2];
     function clamp() { z = Math.max(minZ(), Math.min(5, z)); const hw = vw / 2 / z, hh = vh / 2 / z; cx = hw * 2 >= MW ? MW / 2 : Math.max(hw, Math.min(MW - hw, cx)); cy = hh * 2 >= MH ? MH / 2 : Math.max(hh, Math.min(MH - hh, cy)); }
@@ -21,13 +22,23 @@ export default {
     function size() { const r = wrap.getBoundingClientRect(); if (!r.width) return; vw = r.width; vh = r.height; dpr = Math.min(2, devicePixelRatio || 1); cv.width = vw * dpr; cv.height = vh * dpr; clamp(); dirty = true; }
     function label(t, x, y, px, col, o = {}) { g.font = `${px}px ${FONT}`; g.textAlign = o.align || 'center'; g.textBaseline = 'middle'; if ('letterSpacing' in g) g.letterSpacing = (o.ls || 0) + 'px'; g.lineWidth = o.w ?? 3.5; g.strokeStyle = o.halo || 'rgba(28,16,6,.85)'; if (o.w !== 0) g.strokeText(t, x, y); g.fillStyle = col; g.fillText(t, x, y); if ('letterSpacing' in g) g.letterSpacing = '0px'; }
     function icon(id, x, y, s, col, ring) { if (ring) { g.beginPath(); g.arc(x, y, s * 0.78, 0, 7); g.fillStyle = 'rgba(28,16,6,.88)'; g.fill(); g.lineWidth = 1.6; g.strokeStyle = ring; g.stroke(); } g.save(); g.translate(x - s / 2, y - s / 2); g.scale(s / 512, s / 512); g.fillStyle = col; g.fill(iconPath(id)); g.restore(); }
-    function questSpots() {
-      const out = []; for (const q of state.me?.quests?.active || []) {
-        const d = QUESTS[q.id]; if (!d) continue;
-        if (q.ready) { const c = POIS[NPCS[d.turnIn]?.city]; if (c) out.push({ x: c.x + (NPCS[d.turnIn].x || 0), z: c.z + (NPCS[d.turnIn].z || 0), t: '?', name: d.name }); } else d.objectives.forEach((o, i) => {
-          if ((q.progress?.[i] || 0) >= (o.count || 1)) return; const c = o.kind === 'visit' ? POIS[o.poi] : o.kind === 'talk' ? POIS[NPCS[o.npc]?.city] : o.kind === 'kill' ? POIS[MOBS[o.mob]?.poi?.[0]] : null; if (c) out.push({ x: c.x, z: c.z, t: '!', name: d.name });
-        });
-      } return out;
+    /** Поръките: осветени области и номера, същите като в списъка отстрани. */
+    function drawQuests() {
+      const H = questHelp(), all = H.filter((q) => !fq || q.id === fq);
+      for (const q of all) for (const s of q.spots) if (s.r) {
+        const [x, y] = P(s.x, s.z), r = Math.max(9, s.r * SCALE * z); g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = s.main ? 'rgba(255,196,40,.34)' : 'rgba(255,196,40,.2)'; g.fill(); g.lineWidth = s.main ? 2.6 : 1.5; g.strokeStyle = s.main ? '#fff0a8' : '#ffd23ecc'; g.stroke();
+      }
+      const put = []; for (const q of [...all].reverse()) for (const s of q.spots.filter((k) => k.main || q.ready)) {
+        let [x, y] = P(s.x, s.z); for (const o of put) if (Math.hypot(o[0] - x, o[1] - y) < 22) x = o[0] + 23; put.push([x, y]); badge(q, x, y);
+      }
+    }
+    function badge(q, x, y) {
+      g.beginPath(); g.arc(x, y, 12, 0, 7); g.fillStyle = q.ready ? '#2f7d2a' : '#7a1518'; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#ffd23e'; g.stroke(); label(q.ready ? '?' : String(q.n), x, y + 1, 17, '#fff6cf', { w: 3 }); hits.push({ q, x, y, r: 14 });
+    }
+    /** Показва поръката: тя и най-близкото ѝ място, заедно с героя. */
+    function focus(id) {
+      fq = id; const s = questHelp().find((k) => k.id === id)?.spots[0]; sel = null; info(); if (!s) { dirty = true; return; }
+      const dx = Math.abs(s.x - state.pos.x) + 120, dz = Math.abs(s.z - state.pos.z) + 120; center((s.x + state.pos.x) / 2, (s.z + state.pos.z) / 2, Math.min(3.2, vw / (dx * SCALE * 1.25), vh / (dz * SCALE * 1.25)));
     }
     function draw() {
       dirty = false; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingQuality = 'high'; g.fillStyle = '#8a7a58'; g.fillRect(0, 0, vw, vh); hits = [];
@@ -54,7 +65,7 @@ export default {
         g.font = `${px}px ${FONT}`; const w = g.measureText(full).width + 6, ly = y + s * 0.78 + px * 0.75;
         if ((city || z > 1.15 || p === sel) && (fits(x, ly, w, px - 3) || p === sel)) { label(full, x, ly, px, known ? (city ? '#fff0c2' : '#f0d9a6') : '#e0cfa6'); if (mod && (p === sel || (!small && city) || z > 1.3) && (fits(x, ly + px * 0.9, w, px * 0.7) || p === sel)) label(mod, x, ly + px * 0.95, px * 0.78, '#e6d3a2', { w: 3 }); }
       }
-      for (const q of questSpots()) { const [x, y] = P(q.x, q.z); label(q.t, x + 13, y - 13, 26, '#ffd23e', { w: 5 }); }
+      drawQuests();
       const bind = state.me?.bind; if (bind) { const [x, y] = P(bind.x, bind.z); icon('bed', x, y - 20, 15, '#bfe8ff', '#5a86a8'); }
       for (const m of state.party || []) { if (m.id === state.me?.id || m.x == null) continue; const [x, y] = P(m.x, m.z); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#5ab0ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0c1c2b'; g.stroke(); label(m.name, x, y - 14, 13, '#bfe0ff'); }
       if (state.me) { const [x, y] = P(state.pos.x, state.pos.z); g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fillStyle = 'rgba(255,226,130,.28)'; g.fill(); g.rotate(Math.PI - state.pos.yaw); g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.fillStyle = '#ffe26b'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#3a1b05'; g.stroke(); g.restore(); }
@@ -64,6 +75,7 @@ export default {
     function select(p) { sel = p; dirty = true; info(); }
     const infoEl = h('div', { class: 'mapinfo', hidden: true }); wrap.append(infoEl);
     const KIND = { city: T('Селище'), altar: T('Свърталище на страшилище'), barrow: T('Могила'), camp: T('Вражи стан'), ruin: T('Руини'), landmark: T('Забележително място') };
+    const tap = (k) => { if (!k?.q) return select(k?.p || null); fq = k.q.id === fq ? null : k.q.id; list(); select(null); };
     function info() {
       infoEl.hidden = !sel; if (!sel) return; const boss = sel.boss && MOBS[sel.boss], d = Math.round(Math.hypot(sel.x - state.pos.x, sel.z - state.pos.z));
       fill(infoEl, h('h4', null, sel.name), h('small', null, T('{kind} · днес: {modern}', { kind: KIND[sel.kind], modern: sel.modern })), h('p', null, T('Ниво {level}+ · на {n} м от теб', { level: sel.level || 1, n: d })), boss ? h('p', { class: 'warn' }, T('Тук се призовава {name}.', { name: boss.name })) : null, boss?.offering ? h('p', null, T('Дар: {qty} × {name}', { qty: boss.offering.qty, name: ITEMS[boss.offering.item]?.name || boss.offering.item })) : null, sel.kind === 'city' && !(state.me?.visited || []).includes(sel.id) ? h('p', { class: 'dim' }, T('Стигни пеш, за да можеш после да пътуваш дотук.')) : null);
@@ -75,21 +87,23 @@ export default {
       const dx = e.offsetX - a[0], dy = e.offsetY - a[1]; moved += Math.abs(dx) + Math.abs(dy); pts.set(e.pointerId, [e.offsetX, e.offsetY]);
       if (pts.size === 2) { const [p, q] = [...pts.values()], d = Math.hypot(p[0] - q[0], p[1] - q[1]); if (pd) z *= d / pd; pd = d; } cx -= dx / z / pts.size; cy -= dy / z / pts.size; clamp(); dirty = true;
     });
-    const up = (e) => { if (pts.delete(e.pointerId) && moved < 8 && e.type === 'pointerup') select(hits.filter((k) => Math.hypot(k.x - e.offsetX, k.y - e.offsetY) < Math.max(k.r, 16)).sort((a, b) => Math.hypot(a.x - e.offsetX, a.y - e.offsetY) - Math.hypot(b.x - e.offsetX, b.y - e.offsetY))[0]?.p || null); pd = 0; };
+    const up = (e) => { if (pts.delete(e.pointerId) && moved < 8 && e.type === 'pointerup') tap(hits.filter((k) => Math.hypot(k.x - e.offsetX, k.y - e.offsetY) < Math.max(k.r, 16)).sort((a, b) => Math.hypot(a.x - e.offsetX, a.y - e.offsetY) - Math.hypot(b.x - e.offsetX, b.y - e.offsetY))[0] || null); pd = 0; };
     cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
     cv.addEventListener('wheel', (e) => { e.preventDefault(); const mx = (e.offsetX - vw / 2) / z + cx, my = (e.offsetY - vh / 2) / z + cy, o = z; z *= Math.exp(-e.deltaY * 0.0012); clamp(); cx = mx - (mx - cx) * o / z; cy = my - (my - cy) * o / z; clamp(); dirty = true; }, { passive: false });
     const zb = (k) => () => { z *= k; clamp(); dirty = true; };
     wrap.append(h('div', { class: 'mapbtns' }, h('button', { class: 'ib', onclick: zb(1.4), 'aria-label': T('Приближи') }, ico('plus')), h('button', { class: 'ib', onclick: zb(1 / 1.4), 'aria-label': T('Отдалечи') }, h('b', null, '–')), h('button', { class: 'ib', onclick: () => center(state.pos.x, state.pos.z, Math.max(z, 1.4)), 'aria-label': T('Покажи ме') }, ico('target'))));
+    const hint = (d) => (d.objectives.some((o) => o.kind === 'build') ? T('Строежът е с клавиш B, извън селищата') : T('Занаятите са с клавиш K'));
     function list() {
       const vis = new Set(state.me?.visited || []), row = (p, ic, c) => h('button', { class: 'maprow' + (c ? '' : ' unk'), onclick: () => { center(p.x, p.z, Math.max(z, 1.5)); select(p); } }, ico(ic), h('span', null, p.name, h('small', null, p.modern)), h('em', null, p.level || 1));
       const all = Object.values(POIS).sort((a, b) => (a.level || 0) - (b.level || 0));
-      fill(side, h('h3', null, T('Селища')), all.filter((p) => p.kind === 'city').map((p) => row(p, vis.has(p.id) ? 'yurt' : 'road', vis.has(p.id))), h('h3', null, T('Страшилища')), all.filter((p) => p.kind === 'altar').map((p) => row(p, 'skull', isKnown(p))), h('h3', null, T('Места')), all.filter((p) => !['city', 'altar'].includes(p.kind)).map((p) => row(p, ICON[p.kind], isKnown(p))));
+      const H = questHelp(), dist = (d) => T('{n} м', { n: Math.round(d) });
+      fill(side, h('h3', null, T('Поръки')), H.length ? H.map((q) => { const d = QUESTS[q.id], s = q.spots[0]; return h('button', { class: 'maprow qrow' + (q.id === fq ? ' on' : ''), onclick: () => { if (fq === q.id) { fq = null; dirty = true; } else focus(q.id); list(); } }, h('i', { class: 'qn' + (q.ready ? ' rd' : '') }, q.ready ? '?' : q.n), h('span', null, d.name, h('small', null, q.ready ? T('Върни се при {name}{name2}', { name: NPCS[d.turnIn]?.name || '', name2: '' }) : s ? (s.night ? T('Само нощем') : T('Осветено на картата')) : hint(d))), h('em', null, s ? dist(s.d) : '')); }) : h('p', { class: 'dim' }, T('Нямаш поръки. Потърси хора със знак „!“ над главата.')), h('h3', null, T('Селища')), all.filter((p) => p.kind === 'city').map((p) => row(p, vis.has(p.id) ? 'yurt' : 'road', vis.has(p.id))), h('h3', null, T('Страшилища')), all.filter((p) => p.kind === 'altar').map((p) => row(p, 'skull', isKnown(p))), h('h3', null, T('Места')), all.filter((p) => !['city', 'altar'].includes(p.kind)).map((p) => row(p, ICON[p.kind], isKnown(p))));
     }
     const ro = new ResizeObserver(size); ro.observe(wrap); let last = 0, px = 0, pz = 0;
     return {
       el: h('div', { class: 'mapbody' }, wrap, side),
-      open() { list(); size(); z = innerWidth < 620 ? vh / MH : minZ(); center(state.pos.x, state.pos.z); mapArt().then((a) => { art = a; dirty = true; }); document.fonts?.load?.('16px Madara').then(() => { dirty = true; }); },
-      refresh(k) { if (k.has('visited') || k.has('discovered')) list(); dirty = true; },
+      open(o) { fq = o?.quest || null; list(); size(); z = innerWidth < 620 ? vh / MH : minZ(); center(state.pos.x, state.pos.z); if (fq) focus(fq); mapArt().then((a) => { art = a; dirty = true; }); document.fonts?.load?.('16px Madara').then(() => { dirty = true; }); },
+      refresh(k) { if (k.has('visited') || k.has('discovered') || k.has('quests')) list(); dirty = true; },
       tick() { const t = performance.now(); if (t - last > 300 && (Math.hypot(px - state.pos.x, pz - state.pos.z) > 1.5 || state.party)) { last = t; px = state.pos.x; pz = state.pos.z; dirty = true; } if (dirty && vw) draw(); },
     };
   },

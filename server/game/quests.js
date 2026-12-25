@@ -1,6 +1,7 @@
 // Куестове: предложения, напредък, предаване.
 import { INTERACT_RANGE, POIS_ } from './refs.js';
 import { QUESTS } from '../../shared/data/quests.js';
+import { MOBS } from '../../shared/data/mobs.js';
 import { own, within } from './util.js';
 import { countItem, exchange } from './inventory.js';
 import { tx } from './text.js';
@@ -44,6 +45,23 @@ export function installQuests(G) {
     });
     if (changed) { world.dirty(p, 'quests'); G.refreshQuests(p); }
   };
+
+  /** Къде живее всеки вид: групите се смятат веднъж, местата не се менят. За помощника на картата. */
+  const mobAreas = new Map();
+  function areaOf(id) {
+    let a = mobAreas.get(id); if (a) return a;
+    const by = new Map(); for (const s of world.ai?.slots || []) if (s.def.id === id) { const g = by.get(s.pack); if (g) g.push(s); else by.set(s.pack, [s]); }
+    a = []; for (const g of by.values()) { // глутници на под 55 м са една област
+      const x = g.reduce((n, s) => n + s.x, 0) / g.length, z = g.reduce((n, s) => n + s.z, 0) / g.length, o = a.find((k) => Math.hypot(k[0] - x, k[1] - z) < 55);
+      if (o) { const n = o[3] + 1, nx = o[0] + (x - o[0]) / n, nz = o[1] + (z - o[1]) / n; o[2] = Math.min(70, Math.max(o[2] + Math.hypot(nx - o[0], nz - o[1]), Math.hypot(nx - x, nz - z) + 18)); o[0] = nx; o[1] = nz; o[3] = n; } else a.push([x, z, 24, 1]);
+    }
+    a = a.map((k) => k.slice(0, 3).map(Math.round)); mobAreas.set(id, a); return a;
+  }
+  G.on('mobAreas', { state: 'game', dead: true }, (s, m) => {
+    if (!Array.isArray(m.mobs)) return; const areas = {};
+    for (const id of m.mobs.slice(0, 24)) if (typeof id === 'string' && own(MOBS, id)) areas[id] = areaOf(id);
+    s.send({ t: 'mobAreas', areas });
+  });
 
   const nearNpc = (p, def) => { const e = G.npcByDef.get(def); return !!e && within(p, e, INTERACT_RANGE + 1.5); };
   G.on('quest', { state: 'game' }, (s, m) => {

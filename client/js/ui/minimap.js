@@ -1,9 +1,11 @@
 import { POIS } from '../../shared/geo.js';
-import { MOBS, NPCS, QUESTS } from '../../shared/data/index.js';
+import { MOBS } from '../../shared/data/index.js';
 import { h, ico, store } from './dom.js';
 import { iconPath } from './icons.js';
 import { mapArt, riverPaths, borderPath, toMap, SCALE } from './mapart.js';
 import { T } from '../i18n/index.js';
+import { questHelp, wantedMobs } from '../core/questhelp.js';
+import { isTracked } from './win/hero.js';
 const TAU = Math.PI * 2;
 export function createMinimap(ctx) {
   const { state } = ctx, S = 168, cv = h('canvas', { width: S * 2, height: S * 2, 'aria-label': T('Миникарта') }), g = cv.getContext('2d');
@@ -25,16 +27,18 @@ export function createMinimap(ctx) {
       for (const n of nodes) { if (state.nodesDown.has(n.id)) continue; const [x, y] = P(n.x, n.z), t = world.NODE_TYPES[n.type].prof; g.fillStyle = t === 'mining' ? '#ffb066' : t === 'fishing' ? '#9fe0ff' : '#b6f07a'; g.strokeStyle = '#1a0f07'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.fill(); g.stroke(); }
     }
     g.fillStyle = '#5b3a20'; for (const s of state.structs.values()) if (Math.abs(s.x - p.x) < R && Math.abs(s.z - p.z) < R) { const [x, y] = P(s.x, s.z), q = Math.max(4, 2 * k); g.fillRect(x - q / 2, y - q / 2, q, q); }
+    const Q = questHelp().filter((q) => isTracked(q.id)), want = wantedMobs();
+    for (const q of Q) for (const s of q.spots) if (s.r && Math.abs(s.x - p.x) < R + s.r && Math.abs(s.z - p.z) < R + s.r) { const [x, y] = P(s.x, s.z); g.beginPath(); g.arc(x, y, s.r * k, 0, TAU); g.fillStyle = 'rgba(255,200,40,.2)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,214,70,.85)'; g.stroke(); }
     const late = [];
     for (const e of state.ents.values()) {
       const [x, y] = P(e.x, e.z); if (x < 0 || y < 0 || x > S * 2 || y > S * 2) continue;
       if (e.kind === 'npc') { if (e.quest) late.push([e.quest, x, y]); else dot(x, y, 6, '#7ee06a', '#12300c'); } else if (e.kind === 'player') dot(x, y, 6, e.pvp && me.pvp ? '#ff5a4a' : '#6cb8ff', '#0b2036'); else if (e.kind === 'grave') glyph('tomb', x, y, 24, '#e8dcc0');
-      else if (!e.dead && e.anim !== 'dead') { const b = MOBS[e.mob]?.behavior; if (e.boss) glyph('skull', x, y, 34, '#ff5a4a'); else dot(x, y, e.elite ? 7 : 5, b === 'hostile' ? '#ff5442' : b === 'neutral' ? '#ffd23e' : '#cfc7b4', '#2a0d08'); }
+      else if (!e.dead && e.anim !== 'dead') { const b = MOBS[e.mob]?.behavior; if (e.boss) glyph('skull', x, y, 34, '#ff5a4a'); else { if (want.has(e.mob)) dot(x, y, 10, '#ffd23e', '#2a0d08'); dot(x, y, e.elite ? 7 : 5, b === 'hostile' ? '#ff5442' : b === 'neutral' ? '#ffd23e' : '#cfc7b4', '#2a0d08'); } }
     }
     g.font = 'bold 34px Madara, Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [t, x, y] of late) { g.lineWidth = 7; g.strokeStyle = '#1a0f07'; g.strokeText(t, x, y); g.fillStyle = '#ffd23e'; g.fillText(t, x, y); }
     const rim = (x, z, c) => { let dx = (x - p.x) * k, dy = (z - p.z) * k; const d = Math.hypot(dx, dy), m = C - 26; if (d > m) { const a = Math.atan2(dy, dx); g.save(); g.translate(C + Math.cos(a) * m, C + Math.sin(a) * m); g.rotate(a); g.beginPath(); g.moveTo(14, 0); g.lineTo(-7, 9); g.lineTo(-3, 0); g.lineTo(-7, -9); g.closePath(); g.fillStyle = c; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#1a0f07'; g.stroke(); g.restore(); } return d <= m; };
     for (const m of state.party || []) if (m.id !== me.id && m.x != null && rim(m.x, m.z, '#6cb8ff')) dot(...P(m.x, m.z), 8, '#6cb8ff', '#fff');
-    for (const q of me.quests?.active || []) if (q.ready) { const n = NPCS[QUESTS[q.id]?.turnIn], c = POIS[n?.city]; if (c) rim(c.x + (n.x || 0), c.z + (n.z || 0), '#ffd23e'); }
+    for (const q of [...Q].reverse()) { const s = q.spots[0]; if (!s) continue; let dx = (s.x - p.x) * k, dy = (s.z - p.z) * k; const d = Math.hypot(dx, dy), m = C - 24; if (d > m) { rim(s.x, s.z, '#ffd23e'); dx *= (m - 26) / d; dy *= (m - 26) / d; } else if (q.ready) continue; dot(C + dx, C + dy, 15, q.ready ? '#2f7d2a' : '#7a1518', '#ffd23e'); g.font = 'bold 22px Madara, Georgia, serif'; g.fillStyle = '#fff6cf'; g.fillText(q.ready ? '?' : q.n, C + dx, C + dy + 1); }
     g.save(); g.translate(C, C); g.rotate(Math.PI - p.yaw); g.beginPath(); g.moveTo(0, -17); g.lineTo(11, 13); g.lineTo(0, 7); g.lineTo(-11, 13); g.closePath(); g.fillStyle = '#ffe9a8'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2a1203'; g.stroke(); g.restore();
   }
   return { el, tick() { const t = performance.now(), p = state.pos, mv = Math.hypot(p.x - lx, p.z - lz); if (t - lt < (mv > 0.4 ? 130 : 500)) return; lt = t; lx = p.x; lz = p.z; draw(t); } };
