@@ -18,7 +18,7 @@ function borderMist(noiseTex) {
     vertexShader: 'attribute float aH; varying float vH; varying vec3 vW; void main(){ vH = aH; vW = position; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }',
     fragmentShader: `precision highp float; uniform sampler2D uNoise; varying float vH; varying vec3 vW; ${ATMO_GLSL}
       void main(){ float d = distance(vW, cameraPosition); float near = smoothstep(120.0, 30.0, d) * smoothstep(0.5, 6.0, d); if (near < 0.01) discard; vec2 q = vec2(vW.x + vW.z, vW.y * 2.2 + (vW.x - vW.z) * 0.9) * 0.009; float n = texture2D(uNoise, q + vec2(uTime * 0.008, -uTime * 0.004)).r * 0.6 + texture2D(uNoise, q * 2.7 - vec2(uTime * 0.012, 0.0)).g * 0.4;
-        float a = smoothstep(0.0, 0.12, vH) * smoothstep(1.0, 0.15, vH + (n - 0.5) * 1.1) * near * smoothstep(0.2, 0.62, n) * 0.7 * smoothstep(0.02, 0.3, abs(dot(normalize(cross(dFdx(vW), dFdy(vW))), normalize(vW - cameraPosition)))); gl_FragColor = vec4(skyBase(normalize(vec3(vW.x - cameraPosition.x, d * 0.06, vW.z - cameraPosition.z))) * 1.04, a);
+        float a = smoothstep(0.0, 0.12, vH) * smoothstep(1.0, 0.15, vH + (n - 0.5) * 1.1) * near * smoothstep(0.2, 0.62, n) * 0.5 * smoothstep(0.08, 0.8, abs(dot(normalize(cross(dFdx(vW), dFdy(vW))), normalize(vW - cameraPosition)))); gl_FragColor = vec4(skyBase(normalize(vec3(vW.x - cameraPosition.x, d * 0.06, vW.z - cameraPosition.z))) * 1.04, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }` })); m.renderOrder = 5; m.frustumCulled = false; m.name = 'border-mist'; return m;

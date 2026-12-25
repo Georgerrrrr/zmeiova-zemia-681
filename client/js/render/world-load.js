@@ -21,7 +21,7 @@ export function createTextures(renderer) {
   const L = T.leaves; L.colorSpace = THREE.SRGBColorSpace; L.flipY = false; L.minFilter = THREE.LinearMipmapLinearFilter; L.generateMipmaps = true; L.unpackAlignment = 1;
   for (const k of ['ground', 'build']) { const n = names[k].length, d = new Uint8Array(n * 4), m = new Uint8Array(n * 2).fill(128); AVG[k].forEach((c, i) => { d.set(c, i * 4); d[i * 4 + 3] = 255; }); setData(T[k], d, 1, n); setData(T[k + 'N'], m, 1, n); }
   L.image = { data: new Uint8Array(4), width: 1, height: 1 }; L.isDataTexture = true; L.needsUpdate = true;
-  let have = '', job = 0; const cur = {}; // какъв размер е качен
+  let have = '', job = 0, ready = false; const cur = {}; // какъв размер е качен
 
   async function color(k, s, mine) {
     const n = names[k].length, want = s; let data;
@@ -51,8 +51,8 @@ export function createTextures(renderer) {
     if (diff('leaves')) { await leaves(S.leaves, mine); if (mine === job) for (const f of listeners) f(); }
     if (diff('ground')) await color('ground', S.ground, mine); if (diff('build')) await color('build', S.build, mine);
     if (diff('n')) { await normal('ground', S.n, mine); await normal('build', S.n, mine); if (mine === job) cur.n = S.n; }
-    T.done = true;
+    if (mine === job) ready = true;
   }
   renderer.domElement.addEventListener('webglcontextrestored', () => load(have, true));
-  return { ...T, load, onLeaves: (f) => listeners.push(f), get ready() { return !!T.done; } };
+  return { ...T, load, onLeaves: (f) => listeners.push(f), get ready() { return ready; } };
 }

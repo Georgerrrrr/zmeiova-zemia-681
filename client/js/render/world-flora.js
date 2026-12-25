@@ -114,7 +114,7 @@ const FIELD = { 1: 'wheat', 3: 'lavender', 4: 'poppy', 5: 'rose' };
 
 /** Моделите: на ниско с толкова карти, колкото и преди; на средно и високо с по-плътни корони. */
 function makeGeos(q) {
-  const k = { low: 0.86, medium: 1.35, high: 1.9 }[q], c = (n) => Math.round(n * k), z = { low: 1.12, medium: 1, high: 0.94 }[q], tier = { low: 0, medium: 1, high: 4 }[q];
+  const k = { low: 0.86, medium: 1.35, high: 1.65 }[q], c = (n) => Math.round(n * k), z = { low: 1.12, medium: 1, high: 0.94 }[q], tier = { low: 0, medium: 1, high: 4 }[q];
   return {
     tree_oak: broad('oak', 9.5, [[0, 6.3, 0, 2.9, 0.78], [2.2, 5.4, 0.7, 2.1], [-1.9, 5.6, 1.1, 2.1], [0.2, 5.2, -2.1, 2.1], [0.3, 8.0, 0.2, 1.9], [-1.6, 7.2, -1.2, 1.5]], 0.42, BROWN, c(96), 2.35 * z, 3),
     tree_beech: broad('beech', 12, [[0.2, 7.2, 0, 2.4, 0.95], [2.1, 5.4, 1.0, 1.7], [-2.2, 5.9, -0.6, 1.8], [1.1, 8.9, -0.9, 1.6], [-0.7, 10.2, 0.3, 1.5, 1.15], [-0.6, 4.4, 1.7, 1.3]], 0.36, GREY, c(88), 2.3 * z, 7, 0.25),
@@ -216,7 +216,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   const sph = new THREE.Sphere(), hit = new THREE.Vector3();
   /** Ново качество: материали от world.js, модели и импостори според нивото. */
   function setQuality(qq, mats) {
-    Object.assign(rad, { low: { tree: 46, small: 40, grass: 0, clutter: 34 }, medium: { tree: 72, small: 60, grass: 42, clutter: 62 }, high: { tree: 92, small: 80, grass: 54, clutter: 92 } }[qq]); per = { low: 0, medium: 230, high: 520 }[qq];
+    Object.assign(rad, { low: { tree: 46, small: 40, grass: 0, clutter: 34 }, medium: { tree: 72, small: 60, grass: 42, clutter: 62 }, high: { tree: 78, small: 80, grass: 54, clutter: 92 } }[qq]); per = { low: 0, medium: 230, high: 430 }[qq];
     ({ rock: rockMat, leaf: leafMat, grass: grassMat } = mats); quality = qq; for (const t in M) M[t].geometry.dispose(); GB.fine = qq !== 'low'; G = makeGeos(qq); for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32); if (texOk) bake();
     mkGrass(); dirty = true;
   }
