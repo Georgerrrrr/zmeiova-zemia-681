@@ -313,7 +313,7 @@ bus.on('phase', (p) => { if (p !== 'game') { audio.stopSpeech?.(); audio.ambienc
 let saidNo = 0;
 bus.on('msg:error', (m) => { // героят сам казва, че не може
   if (state.phase !== 'game' || now() - saidNo < 6000) return; saidNo = now();
-  speak({ who: 'self', race: me().race, sex: me().look?.sex, when: /мана|гняв|сила|енергия/i.test(m.msg) ? 'no_mana' : 'cant', src: me().id });
+  speak({ who: 'self', race: me().race, sex: me().look?.sex, when: m.code === 'no_mana' ? 'no_mana' : 'cant', src: me().id });
 });
 bus.on('msg:npc', (m) => { const d = NPCS[m.npc]; speak({ who: 'npc', def: m.npc, race: d?.race, sex: d?.voice?.sex, when: m.turnins?.length || m.offers?.length ? 'quest' : m.vendor ? 'vendor' : 'greet', pos: state.ents.get(m.id), src: m.id, name: d?.name }); });
 bus.on('ev:level', (e) => { if (e.id === me()?.id) speak({ who: 'self', race: me().race, sex: me().look?.sex, when: 'levelup' }); });
