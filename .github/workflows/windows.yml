@@ -6,7 +6,7 @@ on:
     branches: [main]
     paths: ['desktop/**', 'tools/ci/**', '!tools/ci/start-check.mjs', '.github/workflows/windows.yml']
 permissions:
-  contents: read
+  contents: write # за изданието с инсталатора
 concurrency: { group: windows, cancel-in-progress: true }
 jobs:
   windows:
@@ -32,3 +32,11 @@ jobs:
         with: { name: snimki, path: dist/ci/*, retention-days: 14, if-no-files-found: ignore }
       - uses: actions/upload-artifact@v4
         with: { name: Zemia-na-zmeiove-Windows, path: dist/desktop/*.exe, retention-days: 7, compression-level: 0 }
+      # Само след минала проверка: инсталаторът сменя този в изданието, адресът остава същият.
+      - name: Издание за сваляне
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          f=$(ls dist/desktop/*-instalator.exe); cp "$f" Zemia-na-zmeiove-instalator.exe
+          gh release view windows >/dev/null 2>&1 || gh release create windows --title "681: Земя на змейове за Windows" --notes "Свали файла, който завършва на instalator.exe, и го пусни."
+          gh release upload windows Zemia-na-zmeiove-instalator.exe --clobber
