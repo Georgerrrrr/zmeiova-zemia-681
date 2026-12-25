@@ -1,0 +1,19 @@
+# Измерва колко бързо тръгва играта в браузър на Windows. Не сглобява нищо, затова е кратко.
+name: Старт в браузър (Windows)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['tools/ci/start-check.mjs', '.github/workflows/start.yml']
+permissions: { contents: read }
+jobs:
+  start:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm install --no-save --no-package-lock playwright-core
+      - run: node tools/ci/start-check.mjs auto,high

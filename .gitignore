@@ -5,4 +5,4 @@ dist/
 node_modules/
 save/
 desktop/bin/
-tools/ci/.local.mjs
+tools/ci/.local*
