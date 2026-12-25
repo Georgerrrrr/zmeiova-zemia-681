@@ -5,9 +5,9 @@ import { shade } from './models-geo.js';
 const SKIN = { bulgar: '#d9a47c', slav: '#eec3a0', thracian: '#c98f64', romei: '#d8a27a', zmey: '#a8a878', samodiva: '#f4dcd0' };
 const EYE = { bulgar: '#4a3018', slav: '#3f7ab8', thracian: '#4c7a3a', romei: '#5a3a1c', zmey: '#f0a818', samodiva: '#58c8f0' };
 const RACECOL = { bulgar: ['#6a2a1e', '#5a3a26', '#a81c1c'], slav: ['#2f5a3a', '#d8ceb8', '#b03020'], thracian: ['#7a3a5a', '#5a4a34', '#d08a2c'], romei: ['#5a1f4a', '#6a5a48', '#d6a83a'], zmey: ['#1f5a44', '#3a3a34', '#d08a2c'], samodiva: ['#4a7a9a', '#c8d8d8', '#8a5ab8'] };
-let ITEMS = {}, RACES = {};
-export const setLookData = (items, races) => { ITEMS = items || {}; RACES = races || {}; };
-const has = (it, re) => it && re.test(((it.id || '') + ' ' + (it.name || '')).toLowerCase());
+let ITEMS = {}, RACES = {}; const BG = new Map(); // обликът се познава по българското име, независимо от езика на играта
+export const setLookData = (items, races) => { ITEMS = items || {}; RACES = races || {}; for (const i of Object.values(ITEMS)) BG.set(i.id, i.name); };
+const has = (it, re) => it && re.test(((it.id || '') + ' ' + (BG.get(it.id) || it.name || '')).toLowerCase());
 const hash = (s) => { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
 /** Стил на нагръдник по предмета. */

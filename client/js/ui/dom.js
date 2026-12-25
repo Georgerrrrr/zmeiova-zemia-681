@@ -1,5 +1,6 @@
 // Помощни функции за DOM. Чужд текст влиза САМО като текстов възел; innerHTML се ползва единствено за нашите SVG икони.
 import { iconHTML } from './icons.js';
+import { T, LANG, LANGS } from '../i18n/index.js';
 
 export function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -44,10 +45,12 @@ export function bar(cls, label) {
 }
 export function fmtTime(ms) {
   const s = Math.max(0, ms / 1000);
-  if (s >= 3600) return Math.floor(s / 3600) + ' ч'; if (s >= 90) return Math.round(s / 60) + ' м'; if (s >= 3) return Math.ceil(s) + ''; return s.toFixed(1);
+  if (s >= 3600) return Math.floor(s / 3600) + T(' ч'); if (s >= 90) return Math.round(s / 60) + T(' м'); if (s >= 3) return Math.ceil(s) + ''; return s.toFixed(1);
 }
 export const btn = (label, onclick, cls = '', icon) => h('button', { type: 'button', class: 'btn ' + cls, onclick }, icon && ico(icon), h('span', null, label));
 export const store = {
   get(k, d) { try { const v = localStorage.getItem('z681.ui.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('z681.ui.' + k, JSON.stringify(v)); } catch { /* без localStorage */ } },
 };
+/** Превключвател БГ/EN. pick(език) се вика само при истинска смяна. */
+export const langSwitch = (pick) => h('div', { class: 'seg langs', role: 'group', 'aria-label': 'Език / Language' }, LANGS.map(([k, name]) => h('button', { type: 'button', lang: k, class: k === LANG ? 'on' : '', 'aria-pressed': String(k === LANG), title: name, 'aria-label': name, onclick: () => { if (k !== LANG) pick(k); } }, k === 'bg' ? 'БГ' : 'EN')));

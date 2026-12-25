@@ -1,6 +1,7 @@
 // Соло режим: истинският сървърен код върви в браузъра, със запис в localStorage.
 import { createGame } from '../../server/game/game.js';
 import { TICK_HZ } from '../../shared/constants.js';
+import { T } from '../i18n/index.js';
 
 const KEY = 'z681.save';
 let game = null;
@@ -13,7 +14,7 @@ async function onlyTab() {
   return new Promise((ok) => { navigator.locks.request(KEY, { ifAvailable: true }, (l) => { ok(!!l); return l ? new Promise(() => {}) : undefined; }).catch(() => ok(true)); });
 }
 export async function createSoloLink(receive) {
-  if (!game && !(await onlyTab())) throw new Error('Играта вече е отворена в друг раздел. Затвори го и презареди.');
+  if (!game && !(await onlyTab())) throw new Error(T('Играта вече е отворена в друг раздел. Затвори го и презареди.'));
   if (!game) {
     game = createGame({
       now: () => Date.now(),

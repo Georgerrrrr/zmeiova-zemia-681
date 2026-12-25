@@ -5,9 +5,10 @@ import { RACES } from '../../../shared/data/races.js';
 import { MOBS } from '../../../shared/data/mobs.js';
 import { NPCS } from '../../../shared/data/npcs.js';
 import { ABILITIES } from '../../../shared/data/abilities.js';
-import { bodyMaterial, uni, L } from './models-mat.js';
+import { bodyMaterial, uni, L, matsLoaded, setMatQuality } from './models-mat.js';
 import { Geo, lerp, smooth } from './models-geo.js';
 import { makeSkinned, clips, clipsLoaded, addClip, applyAcc } from './models-rig.js';
+import { anatLoaded, LID } from './models-anat.js';
 import { humanDef, buildHuman } from './models-human.js';
 import { resolveLook, setLookData } from './models-look.js';
 import { BEASTS as QUADS } from './models-beasts.js';
@@ -104,9 +105,8 @@ function humanExtras(o, P, dt, dead) {
   const st = Math.min(dt, 0.05); const want = dead ? 0 : clamp(sp * 0.105 - o.vy * 0.05, -0.15, 1.05); o.cv += ((want - o.cx) * 55 - o.cv * 9) * st; o.cx += o.cv * st; const side = clamp(o.yawRate * 0.05, -0.4, 0.4); o.sv += ((side - o.cy) * 50 - o.sv * 8) * st; o.cy += o.sv * st;
   const fl = 0.02 + Math.min(0.11, sp * 0.016), t = o.t, cr = dead ? 0 : 1, sitC = o.wSit * 0.5 + o.wRide * 0.25; P.setE(B.cape1, Math.max(0.02, o.cx * 0.75 + 0.05 + sitC - r * 0.4 + S(t * 7) * fl * 0.4) * cr, 0, o.cy * 0.4 + S(t * 3.1) * fl * 0.5); P.setE(B.cape2, (o.cx * 0.32 + S(t * 7 - 1.1) * fl) * cr, 0, o.cy * 0.3); P.setE(B.cape3, (o.cx * 0.22 + S(t * 7 - 2.2) * fl * 1.5) * cr, 0, o.cy * 0.25);
   P.setE(B.hair1, clamp(o.cx * 0.55 + S(t * 6 + 1) * fl * 0.6, -0.1, 0.8), 0, o.cy * 0.5 + S(t * 2.3) * 0.02); P.setE(B.hair2, clamp(o.cx * 0.35 + S(t * 6 - 0.4) * fl, -0.15, 0.6), 0, o.cy * 0.4);
-  o.blink -= dt; let e = 0; if (dead) e = 1; else if (o.blink < 0.14) { e = S(clamp(1 - o.blink / 0.14, 0, 1) * Math.PI); if (o.blink <= 0) o.blink = 1.8 + ((S(o.t * 91.7) + 1) * 2.1); } P.setE(B.lids, e * LID, 0, 0);
+  o.blink -= dt; let e = 0; if (dead) e = 1; else if (o.blink < 0.14) { e = S(clamp(1 - o.blink / 0.14, 0, 1) * Math.PI); if (o.blink <= 0) o.blink = 1.8 + ((S(o.t * 91.7) + 1) * 2.1); } P.setE(B.lids, e * LID(), 0, 0);
 }
-const LID = 0.62;
 function bipedExtras(o, P) { const B = P.def.ix, t = o.t; P.setE(B.jaw, 0.10 + 0.05 * S(t * 1.6) + (o.act && o.act.atk ? 0.45 * S(clamp(o.act.t / o.act.c.dur, 0, 1) * Math.PI) : 0) + (o.cast ? 0.4 : 0), 0, 0); P.setE(B.tl1, 0.1, S(t * 2) * 0.2, 0); P.setE(B.tl2, 0.1, S(t * 2 - 0.8) * 0.3, 0); }
 function wraithExtras(o, P, dt) { const B = P.def.ix, t = o.t, sp = Math.min(1, o.sp / 5); P.t[1] = 0.95 + (o.deadT ? 0 : 0.16 + 0.07 * S(t * 1.7)); P.t[0] = 0; P.t[2] = 0; P.setE(0, 0.12 + sp * 0.3, S(t * 0.7) * 0.06, S(t * 1.1) * 0.05); for (let i = 0; i < 3; i++) P.setE(B['w' + (i + 1)], 0.10 + sp * 0.28 + 0.16 * S(t * 2.4 - i), 0.45 * S(t * 1.5 - i * 0.6), 0.16 * C(t * 2.0 - i)); void dt; if (o.deadT) P.t[1] = Math.max(0.2, 1.0 - o.deadT); }
 /** Резерва без записани клипове. */
@@ -118,7 +118,7 @@ function animateBeast(o, dt) {
 export function createEntityRenderer({ scene, camera, heightAt, quality = 'medium' }) {
   const ents = new Map(), group = new THREE.Group(); group.name = 'entities'; scene.add(group); const labels = createLabels({ scene, camera }), vfx = createVfx({ scene, heightAt, quality }); vfx.setCamera?.(camera);
   let Q = quality, target = null, frame = 0, time = 0, selfId = null, shake = 0; const queue = []; const LODQ = { low: [0.55, 0.32], medium: [0.8, 0.42], high: [1, 0.55] };
-  let ready = false; Promise.all([clipsLoaded(), skeletonLoaded()]).then(() => { ready = true; });
+  setMatQuality(quality); let ready = false; Promise.all([clipsLoaded(), skeletonLoaded(), matsLoaded(), anatLoaded()]).then(() => { ready = true; });
   const blob = blobShadows(scene); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
 
   function spawn(e) {
@@ -214,7 +214,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
   function pick(rc) { let best = null, bd = 1e9; const r = rc.ray; for (const o of ents.values()) { if (o.id === selfId || !o.g.visible || !o.M) continue; const p = o.g.position, h = o.M.h * o.M.scale + (o.mounted ? 0.9 : 0), w = Math.max(0.45, o.M.r * (o.M.type === 'beast' ? 0.6 : 0.38) * o.M.scale); v0.set(p.x, p.y + w * 0.5, p.z); v1.set(p.x, p.y + Math.max(w * 0.6, h - w * 0.4), p.z); const d2 = r.distanceSqToSegment(v0, v1, v2, v3); const slack = w + o.dist * 0.004; if (d2 < slack * slack) { const d = v2.distanceTo(r.origin) + Math.sqrt(d2) * 1.5 + (o.anim === 'dead' ? 2 : 0); if (d < bd) { bd = d; best = o.id; } } } return best; }
   return { spawn, patch, remove, setTransform, event, update, pick, vfx,
     setTarget(id) { target = id ?? null; }, position(id) { const o = ents.get(id); return o ? o.g.position : null; },
-    setQuality(q) { if (!LODQ[q] || q === Q) return; Q = q; vfx.setQuality(q); for (const o of ents.values()) if (o.M?.type !== 'grave') { o.dirty = true; o.lod = -1; if (!queue.includes(o)) queue.push(o); } },
+    setQuality(q) { if (!LODQ[q] || q === Q) return; Q = q; setMatQuality(q); vfx.setQuality(q); for (const o of ents.values()) if (o.M?.type !== 'grave') { o.dirty = true; o.lod = -1; if (!queue.includes(o)) queue.push(o); } },
     get stats() { let tris = 0; for (const o of ents.values()) if (o.h) tris += o.h.mesh.geometry.index.count / 3; return { count: ents.size, geos: cache.size, tris, queue: queue.length, fx: vfx.count }; }, _ents: ents };
 }
 export function hostileColor(o, me) { if (o.e.kind === 'mob') { const b = MOBS[o.e.mob]?.behavior; return b === 'passive' ? '#f0e070' : b === 'neutral' && o.e.target !== me?.id ? '#ffd040' : '#ff4030'; } if (o.e.kind === 'player') return o.e.pvp && me?.e.pvp ? '#ff6040' : '#58b0ff'; return '#58e070'; }
@@ -232,7 +232,7 @@ export function createCharacterPreview(canvas) {
   const mk = () => ({ id: 'pv', e: {}, t: 0, seed: 1.3, sp: 0, anim: 'idle', yawS: 0, moveYaw: 0, yawRate: 0, accel: 0, vy: 0, phase: 0, idleRate: 1, wSwim: 0, wSit: 0, wRide: 0, wAir: 0, wMove: 0, wCombat: 0, wBlock: 0, wCast: 0, legYaw: 0, airT: 9, landT: 9, deadT: 0, combatT: 0, exert: 0.12, breath: 0, lean: 0, pitch: 0, look: 0, lookYaw: 0, lookP: 0, lookPitch: 0, cx: 0, cv: 0, cy: 0, sv: 0, blink: 1.5, act: null, cast: null });
   function apply(p) { const a = resolveLook(p); if (o?.key === a.key) return; const g = geoOf(a.key + '|pv', () => buildHuman(a, 0.9)); g.refs++; if (!o) { o = mk(); o.h = makeSkinned(g.geo, humanDef, bodyMaterial, 2, 1); s.add(o.h.mesh); } else { o.gref.refs--; o.h.mesh.geometry = g.geo; } o.gref = g; o.key = a.key; o.M = { type: 'human', a, scale: 1 }; }
   const dn = (e) => { drag = e.clientX; }, mv = (e) => { if (drag != null) { yaw += (e.clientX - drag) * 0.012; drag = e.clientX; } }, up = () => { drag = null; }; canvas.addEventListener('pointerdown', dn); addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  function loop(t) { if (gone) return; raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); if (dt < 0.015) return; last = t; if (pend && clips.idle) { try { apply(pend); } catch (e) { console.error(e); } pend = null; } if (!o) return; const w = canvas.clientWidth || 300, h = canvas.clientHeight || 400, pr = r.getPixelRatio(); if (Math.abs(canvas.width - w * pr) > 1 || Math.abs(canvas.height - h * pr) > 1) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } const d = Math.max(4.7, 2.7 / Math.min(1, cam.aspect)); cam.position.set(0, 1.25, d); cam.lookAt(0, 0.98, 0); spin += dt; o.lookYaw = clamp(-yaw * 0.6, -0.5, 0.5); o.lookPitch = 0; animateHuman(o, dt); o.h.pose.solve(); o.h.flush(); o.h.mesh.rotation.y = yaw; r.render(s, cam); }
-  clipsLoaded().then(() => { raf = requestAnimationFrame(loop); });
+  function loop(t) { if (gone) return; raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); if (dt < 0.015) return; last = t; if (pend && clips.idle && rdy) { try { apply(pend); } catch (e) { console.error(e); } pend = null; } if (!o) return; const w = canvas.clientWidth || 300, h = canvas.clientHeight || 400, pr = r.getPixelRatio(); if (Math.abs(canvas.width - w * pr) > 1 || Math.abs(canvas.height - h * pr) > 1) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } const d = Math.max(4.7, 2.7 / Math.min(1, cam.aspect)); cam.position.set(0, 1.25, d); cam.lookAt(0, 0.98, 0); spin += dt; o.lookYaw = clamp(-yaw * 0.6, -0.5, 0.5); o.lookPitch = 0; animateHuman(o, dt); o.h.pose.solve(); o.h.flush(); o.h.mesh.rotation.y = yaw; r.render(s, cam); }
+  let rdy = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded()]).then(() => { rdy = true; if (!gone) raf = requestAnimationFrame(loop); });
   return { set(p) { pend = { ...p }; }, dispose() { gone = true; cancelAnimationFrame(raf); canvas.removeEventListener('pointerdown', dn); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (o) { o.gref.refs--; o.h.dispose(); } r.dispose(); } };
 }

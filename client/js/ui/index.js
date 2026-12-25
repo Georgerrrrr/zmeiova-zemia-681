@@ -12,6 +12,7 @@ import { quests, talents, spells } from './win/hero.js';
 import { npc, chest } from './win/town.js';
 import { social, menu, help, credits } from './win/misc.js';
 import map from './win/map.js';
+import { T } from '../i18n/index.js';
 
 const DEFS = Object.fromEntries([inventory, character, crafting, build, professions, quests, talents, spells, npc, chest, social, menu, help, credits, map].map((d) => [d.id, d]));
 const PAIR = new Set(['inventory>character', 'character>inventory']); // тези могат да стоят отворени заедно
@@ -25,14 +26,14 @@ export function createUI({ root, state, bus, net, actions }) {
     toast: (t, k) => hud.toast(t, k), hudDirty: () => hud.dirtyTrack(), sfx(n) { try { actions.audio?.ui?.(n); } catch { /* без звук */ } },
     bar: () => Array.from({ length: 10 }, (_, i) => state.me?.bar?.[i] ?? null),
     setBar(b) { state.me.bar = b; net.send({ t: 'setBar', bar: b }); mark(['bar']); },
-    toBar(id) { const b = ctx.bar(); if (b.includes(id)) return ctx.toast('Вече е в лентата.'); const i = b.lastIndexOf(null); if (i < 0) return ctx.toast('Лентата е пълна. Извлечи нещо навън.', 'error'); b[i] = id; ctx.setBar(b); },
-    useInv(i, st) { const d = item(st.item); if (d.slot) { net.send({ t: 'equip', inv: i }); ctx.sfx('equip'); } else if (st.item === 'saddle_horse') net.send({ t: 'mount', on: !state.me.mounted }); else if (d.type === 'food' || d.type === 'potion') actions.useItem(i); else if (d.type === 'tool') ctx.toast('Сечивото работи само, докато е в раницата.'); },
-    dropItem(i, st) { confirm(`Да хвърлиш ${item(st.item).name}${st.qty > 1 ? ` ×${st.qty}` : ''}? Няма връщане.`, () => net.send({ t: 'dropItem', inv: i, qty: st.qty }), 'Хвърли', st.item); } };
+    toBar(id) { const b = ctx.bar(); if (b.includes(id)) return ctx.toast(T('Вече е в лентата.')); const i = b.lastIndexOf(null); if (i < 0) return ctx.toast(T('Лентата е пълна. Извлечи нещо навън.'), 'error'); b[i] = id; ctx.setBar(b); },
+    useInv(i, st) { const d = item(st.item); if (d.slot) { net.send({ t: 'equip', inv: i }); ctx.sfx('equip'); } else if (st.item === 'saddle_horse') net.send({ t: 'mount', on: !state.me.mounted }); else if (d.type === 'food' || d.type === 'potion') actions.useItem(i); else if (d.type === 'tool') ctx.toast(T('Сечивото работи само, докато е в раницата.')); },
+    dropItem(i, st) { confirm(T('Да хвърлиш {name}{qty}? Няма връщане.', { name: item(st.item).name, qty: st.qty > 1 ? ` ×${st.qty}` : '' }), () => net.send({ t: 'dropItem', inv: i, qty: st.qty }), T('Хвърли'), st.item); } };
   ctx.tips = createTips(root); ctx.dnd = createDnd(root);
 
   // ---------- прозорци ----------
   function make(id) {
-    const d = DEFS[id], x = h('button', { class: 'ib close', 'aria-label': 'Затвори', onclick: () => close(id) }, h('b', null, '×')), head = h('header', { class: 'wh' }, h('span', { class: 'wi' }, ico(d.icon)), h('h2', null, d.title), x), body = h('div', { class: 'wb' }), el = h('section', { class: 'win ' + (d.cls || ''), role: 'dialog', 'aria-label': d.title, hidden: true }, head, body);
+    const d = DEFS[id], x = h('button', { class: 'ib close', 'aria-label': T('Затвори'), onclick: () => close(id) }, h('b', null, '×')), head = h('header', { class: 'wh' }, h('span', { class: 'wi' }, ico(d.icon)), h('h2', null, d.title), x), body = h('div', { class: 'wb' }), el = h('section', { class: 'win ' + (d.cls || ''), role: 'dialog', 'aria-label': d.title, hidden: true }, head, body);
     const w = { d, el, api: d.build(ctx) }; body.append(w.api.el); layer.append(el); wins[id] = w; el.addEventListener('pointerdown', () => { el.style.zIndex = ++z; }, true);
     let g = null; head.addEventListener('pointerdown', (e) => { if (small() || e.target.closest('button') || e.button) return; const r = el.getBoundingClientRect(); g = { x: e.clientX - r.left, y: e.clientY - r.top }; head.setPointerCapture(e.pointerId); });
     head.addEventListener('pointermove', (e) => { if (g) at(w, e.clientX - g.x, e.clientY - g.y); }); const end = () => { if (g) { g = null; store.set('pos.' + id, w.pos); } }; head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
@@ -54,17 +55,20 @@ export function createUI({ root, state, bus, net, actions }) {
   // ---------- питания ----------
   function dialog(content, onOk, okText, danger) {
     modal?.(); const prev = document.activeElement, done = (v) => { bg.remove(); modal = null; prev?.focus?.(); if (v) onOk(); }, ok = btn(okText, () => done(true), danger ? 'red' : 'gold');
-    const bg = h('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', onpointerdown: (e) => { if (e.target === bg) done(false); }, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Escape') done(false); if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') done(true); if (e.key === 'Tab') { const f = [...bg.querySelectorAll('button,input')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); } } }, h('div', { class: 'win-mini' }, content, h('div', { class: 'acts end' }, btn('Отказ', () => done(false)), ok)));
+    const bg = h('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', onpointerdown: (e) => { if (e.target === bg) done(false); }, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Escape') done(false); if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') done(true); if (e.key === 'Tab') { const f = [...bg.querySelectorAll('button,input')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); } } }, h('div', { class: 'win-mini' }, content, h('div', { class: 'acts end' }, btn(T('Отказ'), () => done(false)), ok)));
     root.append(bg); modal = () => done(false); (bg.querySelector('input') || ok).focus();
   }
-  function confirm(text, fn, okText = 'Да', icon) { dialog(h('p', null, icon ? h('span', { class: 'slot full' }, itemIcon(icon)) : null, text), fn, okText, true); }
-  function askQty(title, max, val, fn) { let v = Math.max(1, val); const n = h('b', { class: 'n' }, v), i = h('input', { type: 'range', min: 1, max, value: v, 'aria-label': 'Брой', oninput: () => { v = +i.value; n.textContent = v; } }); dialog(h('div', null, h('p', null, title), h('div', { class: 'buy' }, i, n)), () => fn(v), 'Готово'); }
+  function confirm(text, fn, okText = T('Да'), icon) { dialog(h('p', null, icon ? h('span', { class: 'slot full' }, itemIcon(icon)) : null, text), fn, okText, true); }
+  function askQty(title, max, val, fn) { let v = Math.max(1, val); const n = h('b', { class: 'n' }, v), i = h('input', { type: 'range', min: 1, max, value: v, 'aria-label': T('Брой'), oninput: () => { v = +i.value; n.textContent = v; } }); dialog(h('div', null, h('p', null, title), h('div', { class: 'buy' }, i, n)), () => fn(v), T('Готово')); }
 
   // ---------- обновяване ----------
   function mark(keys) { for (const k of keys) pending.add(k); hud.dirty(keys); }
   const front = createLogin(ctx), hud = createHud(ctx); root.append(hud.el, layer, front.el, ctx.tips.el);
   bus.on('self', (k) => mark(Array.isArray(k) ? k : Object.keys(k || {}))); bus.on('phase', () => { modal?.(); for (const k of [...open]) close(k, true); });
-  bus.on('msg:npc', (m) => openW('npc', m)); bus.on('msg:chestOpen', (m) => { if (open.has('chest')) wins.chest.api.open(m); else openW('chest', m); });
+  bus.on('msg:npc', (m) => openW('npc', m)); 
+  // Сандъкът се отваря само ако ние сме го поискали; пипне ли го друг, само обновяваме вече отворения прозорец.
+  let want = null, shown = null; bus.on('useStruct', (id) => { want = { id, t: performance.now() }; });
+  bus.on('msg:chestOpen', (m) => { const mine = want?.id === m.id && performance.now() - want.t < 6000; if (mine) want = null; if (mine || (open.has('chest') && shown === m.id)) { shown = m.id; openW('chest', m); } });
   addEventListener('resize', () => { for (const k of open) place(wins[k]); });
   root.addEventListener('contextmenu', (e) => { if (!e.target.matches?.('input')) e.preventDefault(); });
   root.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b) { ctx.sfx('click'); if (state.phase === 'game' && e.detail > 0 && !b.closest('.modal')) b.blur(); } });

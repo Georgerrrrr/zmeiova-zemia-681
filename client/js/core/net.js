@@ -1,5 +1,8 @@
 // Връзка със сървъра (WebSocket или вграден соло сървър) и прилагане на съобщенията в state.
 import { state, bus, setPhase, setTarget } from './state.js';
+import { T, LANG, trMsg } from '../i18n/index.js';
+import { MOBS } from '../../shared/data/mobs.js';
+import { NPCS } from '../../shared/data/npcs.js';
 
 let link = null;         // {send(obj), close()}
 let snaps = null;        // приемник за снимките (interp)
@@ -23,18 +26,26 @@ export async function connect(server) {
     return;
   }
   await new Promise((ok, fail) => {
-    let ws; try { ws = new WebSocket(wsUrl(server)); } catch { fail(new Error('Невалиден адрес на сървър.')); return; }
-    const timer = setTimeout(() => { ws.close(); fail(new Error('Сървърът не отговаря.')); }, 8000);
+    let ws; try { ws = new WebSocket(wsUrl(server)); } catch { fail(new Error(T('Невалиден адрес на сървър.'))); return; }
+    const timer = setTimeout(() => { ws.close(); fail(new Error(T('Сървърът не отговаря.'))); }, 8000);
     ws.onopen = () => { clearTimeout(timer); ok(); };
-    ws.onerror = () => { clearTimeout(timer); fail(new Error('Няма връзка със сървъра.')); };
+    ws.onerror = () => { clearTimeout(timer); fail(new Error(T('Няма връзка със сървъра.'))); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } receive(m); };
     ws.onclose = () => {
       if (link?.ws !== ws) return;
       link = null;
-      if (state.phase !== 'login') { reset(); setPhase('login'); bus.emit('msg:error', { t: 'error', msg: 'Връзката със сървъра прекъсна.', code: 'disconnected' }); }
+      if (state.phase !== 'login') { reset(); setPhase('login'); bus.emit('msg:error', { t: 'error', msg: T('Връзката със сървъра прекъсна.'), code: 'disconnected' }); }
     };
     link = { ws, send: (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }, close: () => ws.close() };
   });
+}
+
+/** Сървърът праща имената на български; на друг език ги вземаме по id от преведените данни. */
+function localName(e) {
+  if (LANG === 'bg') return;
+  if (e.k) { e.name = trMsg(e, 'name'); return; } // гроб или торба: шаблон { k, v }
+  const d = e.kind === 'mob' ? MOBS[e.mob] : e.kind === 'npc' ? NPCS[e.npc] : null;
+  if (d) e.name = d.name;
 }
 
 function reset() {
@@ -78,7 +89,7 @@ const apply = {
     bus.emit('self', keys);
   },
   snap(m) {
-    for (const e of m.add || []) { state.ents.set(e.id, e); bus.emit('entAdd', e); }
+    for (const e of m.add || []) { localName(e); state.ents.set(e.id, e); bus.emit('entAdd', e); }
     for (const u of m.upd || []) { const e = state.ents.get(u.id); if (!e) continue; Object.assign(e, u); bus.emit('entUpd', u); }
     for (const id of m.del || []) { state.ents.delete(id); if (state.targetId === id) { setTarget(null); net.send({ t: 'target', id: null }); } bus.emit('entDel', id); }
     snaps?.(m);

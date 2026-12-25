@@ -1,5 +1,6 @@
 // Главен цикъл: свързва мрежа, вход, физика, камера, рендер, интерфейс и звук.
 import * as THREE from 'three';
+import { T, LANG, LANGS, addRefs } from './i18n/index.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
 import { interp } from './core/interp.js';
@@ -20,7 +21,13 @@ import { createStructureRenderer } from './render/structures.js';
 import { createUI } from './ui/index.js';
 import { createAudio } from './audio/index.js';
 
+// Имената в данните се превеждат на място, преди да е създадено каквото и да е.
+if (LANG !== 'bg') try { await (await import('../shared/data/localize.js')).localize(LANG); } catch (e) { console.warn('[i18n] данните остават на български:', e.message); }
+addRefs({ NODE_TYPES });
+document.documentElement.lang = LANG; document.title = T('681: Земя на змейове'); document.querySelector('meta[name=description]')?.setAttribute('content', T('Българско MMORPG в света на 681 г.: ханове, юнаци, самодиви и змейове.'));
+
 const $ = (id) => document.getElementById(id);
+$('view').setAttribute('aria-label', T('Светът на играта'));
 state.solo = !!window.__SOLO__;
 const canvas = $('view'), S = state.settings;
 
@@ -175,23 +182,23 @@ function stopGather() { gathering = null; }
 bus.on('msg:toast', (m) => { if (m.kind === 'error') stopGather(); }); bus.on('msg:error', () => stopGather());
 addEventListener('blur', () => setBlock(false));
 
-const FN = { workbench: 'Работилница', forge: 'Ковачница', cooking: 'Огнище', cauldron: 'Казан', loom: 'Стан', chest: 'Сандък', bed: 'Легло', door: 'Врата' };
+const FN = { workbench: T('Работилница'), forge: T('Ковачница'), cooking: T('Огнище'), cauldron: T('Казан'), loom: T('Стан'), chest: T('Сандък'), bed: T('Легло'), door: T('Врата') };
 function findNear() {
   let best = null, bd = Infinity;
   const put = (kind, id, d, label, ref) => { if (d < bd) { bd = d; best = { kind, id, label, ref }; } };
   for (const e of state.ents.values()) {
     const d = dist(e); if (d > K.INTERACT_RANGE) continue;
-    if (e.kind === 'npc') put('npc', e.id, d - 1.5, `Говори с ${e.name}`); else if (e.kind === 'grave' && (e.owner == null || e.owner === me().charId)) put('grave', e.id, d - 1, `Претърси гроба: ${e.name}`);
+    if (e.kind === 'npc') put('npc', e.id, d - 1.5, T('Говори с {name}', { name: e.name })); else if (e.kind === 'grave' && (e.owner == null || e.owner === me().charId)) put('grave', e.id, d - 1, T('Претърси: {name}', { name: e.name }));
   }
   for (const n of nodesNear(body.x, body.z, K.INTERACT_RANGE)) {
     if (state.nodesDown.has(n.id)) continue; const t = NODE_TYPES[n.type], d = Math.hypot(n.x - body.x, n.z - body.z) - (t.radius || 0) * (n.scale || 1);
-    if (d < 2.3) put('node', n.id, d, `${t.tool === 'axe' ? 'Сечи' : t.tool === 'pickaxe' ? 'Копай' : n.type === 'fish_spot' ? 'Лови риба' : 'Събери'}: ${t.name}`, n);
+    if (d < 2.3) put('node', n.id, d, `${t.tool === 'axe' ? T('Сечи') : t.tool === 'pickaxe' ? T('Копай') : n.type === 'fish_spot' ? T('Лови риба') : T('Събери')}: ${t.name}`, n);
   }
   for (const s of state.structs.values()) {
     if (Math.abs(s.x - body.x) > 4 || Math.abs(s.z - body.z) > 4) continue; const p = PIECES[s.piece]; if (!p || !FN[p.fn]) continue;
-    const d = Math.hypot(s.x - body.x, s.z - body.z, s.y - body.y); if (d < 3.4) put('struct', s.id, d - 0.5, p.fn === 'door' ? (s.open ? 'Затвори вратата' : 'Отвори вратата') : p.fn === 'bed' ? 'Спи тук (точка на прераждане)' : `Използвай: ${p.name || FN[p.fn]}`, s);
+    const d = Math.hypot(s.x - body.x, s.z - body.z, s.y - body.y); if (d < 3.4) put('struct', s.id, d - 0.5, p.fn === 'door' ? (s.open ? T('Затвори вратата') : T('Отвори вратата')) : p.fn === 'bed' ? T('Спи тук (точка на прераждане)') : T('Използвай: {name}', { name: p.name || FN[p.fn] }), s);
   }
-  for (const id in POIS) { const p = POIS[id]; if (p.kind === 'altar') { const d = Math.hypot(p.x - body.x, p.z - body.z); if (d < 7) put('altar', id, d - 2, `Принеси дар: ${p.name}`); } }
+  for (const id in POIS) { const p = POIS[id]; if (p.kind === 'altar') { const d = Math.hypot(p.x - body.x, p.z - body.z); if (d < 7) put('altar', id, d - 2, T('Принеси дар: {name}', { name: p.name })); } }
   return best;
 }
 function interact() {
@@ -201,7 +208,7 @@ function interact() {
   else if (n.kind === 'altar') net.send({ t: 'altar', poi: n.id });
   else {
     const fn = PIECES[n.ref.piece].fn;
-    if (fn === 'door' || fn === 'bed' || fn === 'chest') net.send({ t: 'useStruct', id: n.id }); else ui.toggle('crafting');
+    if (fn === 'door' || fn === 'bed' || fn === 'chest') { bus.emit('useStruct', n.id); net.send({ t: 'useStruct', id: n.id }); } else ui.toggle('crafting');
   }
 }
 let ghost = null;
@@ -262,7 +269,10 @@ const actions = {
   logout() { net.close(); setPhase('login'); },
   cast, castAbility, useItem: (inv) => net.send({ t: 'use', inv }), setTarget: pickTarget, interact,
   startBuild(id) { ui.closeAll(); state.buildPiece = id; state.buildRot = 0; structs.ghost(id); bus.emit('buildMode', id); }, cancelBuild, placeBuild: place, rotateBuild() { state.buildRot = (state.buildRot + 1) % 8; },
+  /** Нов език: записва се и страницата се зарежда наново (речникът и данните се сливат само при старт). */
+  setLang(l) { if (l === LANG || !LANGS.some(([k]) => k === l)) return; S.lang = l; saveSettings(); net.close(); location.reload(); },
   setSetting(k, v) {
+    if (k === 'lang') return actions.setLang(v);
     S[k] = v; saveSettings();
     if (k === 'quality') { world.setQuality(v); ents.setQuality?.(v); structs.setQuality?.(v); audio.setQuality?.(v); pixelScale = 1; setupComposer().then(resize); }
     if (k === 'volume' || k === 'music' || k === 'voice') audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });

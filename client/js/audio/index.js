@@ -13,6 +13,8 @@ const ALIAS = {
   info: 'chat', message: 'chat', party: 'invite', party_invite: 'invite', partyInvite: 'invite', boss: 'boss_spawn', learn: 'talent', skill: 'talent', achievement: 'discover', map: 'page', book: 'page', scroll: 'page', window_open: 'open', window_close: 'close', toggle: 'open', tab: 'page',
   button: 'click', press: 'click', confirm: 'click', cancel: 'close', deny: 'error', fail: 'error', cant: 'error', drop: 'unequip', move: 'unequip', pickup: 'loot', item: 'loot', use: 'equip', craft_done: 'craft', place: 'build', chest: 'chest_open', door: 'door_open', hit: 'hit_flesh', footstep: 'step_grass', step: 'step_grass', mount: 'horse', water: 'splash', gather: 'pick', demolish: 'destroy', dance: 'whistle_dance', arrow: 'bow',
 };
+// колко се отдръпват другите звуци: [без говор, вик в боя, разговор]
+const DUCK = { music: [1, 0.55, 0.28], sfx: [1, 0.8, 0.55], amb: [1, 0.7, 0.45] };
 const VARIANTS = 3, UI_GAP = 0.03;
 // мин. интервал между еднакви звуци (сек)
 const gapOf = (n) => (/^(level|quest_complete|discover|boss_|death_self|respawn)/.test(n) ? 3 : /^(step_|hoof)/.test(n) ? 0.09 : /_(aggro|death)$/.test(n) ? 0.35 : 0.055);
@@ -21,7 +23,7 @@ const PREWARM = ['click', 'open', 'close', 'hover', 'error', 'coin', 'loot', 'eq
 const STEP_BY = { rila: 'step_snow', coast: 'step_sand', sea: 'step_water' };
 
 export function createAudio() {
-  let ctx = null, bus = null, pool = null, music = null, ambient = null, amb = null, lastState = null, data = null, timer = 0, quality = 'medium', combatOff = -99, active = 0, duckOn = false, stepAcc = 0, lastAnim = 'idle';
+  let ctx = null, bus = null, pool = null, music = null, ambient = null, amb = null, lastState = null, data = null, timer = 0, quality = 'medium', combatOff = -99, active = 0, duck = 0, stepAcc = 0, lastAnim = 'idle';
   const vol = { master: 0.8, music: 0.6, voice: 1, sfx: 1, ambience: 0.8 }, L = { x: 0, y: 0, z: 0, yaw: 0 }, lastAt = new Map(), lastVar = new Map();
   import('../../../shared/data/index.js').then((d) => { data = d; }).catch(() => {});
   const curve = (v) => Math.max(0, Math.min(1, v)) ** 1.5;
@@ -83,11 +85,11 @@ export function createAudio() {
   }
 
   function applyVolumes(tc = 0.05) {
-    if (!bus) return; const t = ctx.currentTime;
-    bus.master.gain.setTargetAtTime(curve(vol.master), t, tc); bus.music.gain.setTargetAtTime(curve(vol.music) * 0.95 * (duckOn ? 0.42 : 1), t, duckOn ? 0.12 : 0.6);
-    bus.voice.gain.setTargetAtTime(curve(vol.voice), t, tc); bus.sfx.gain.setTargetAtTime(curve(vol.sfx) * 0.8, t, tc); bus.amb.gain.setTargetAtTime(curve(vol.ambience) * 0.75, t, tc);
+    if (!bus) return; const t = ctx.currentTime, dt = duck ? 0.09 : 0.5;
+    bus.master.gain.setTargetAtTime(curve(vol.master), t, tc); bus.music.gain.setTargetAtTime(curve(vol.music) * 0.95 * DUCK.music[duck], t, dt);
+    bus.voice.gain.setTargetAtTime(curve(vol.voice) * curve(vol.master), t, tc); bus.sfx.gain.setTargetAtTime(curve(vol.sfx) * 0.8 * DUCK.sfx[duck], t, dt); bus.amb.gain.setTargetAtTime(curve(vol.ambience) * 0.75 * DUCK.amb[duck], t, dt);
   }
-  const voice = createVoice({ getCtx: () => ctx, out: () => bus.voice, spatial, getData: () => data, volume: () => curve(vol.master) * curve(vol.voice), duck: (on) => { duckOn = on; applyVolumes(); } });
+  const voice = createVoice({ getCtx: () => ctx, out: () => bus.voice, spatial, getData: () => data, volume: () => curve(vol.master) * curve(vol.voice), duck: (n) => { if (duck !== n) { duck = n; applyVolumes(); } } });
   /** Реплика по собствена инициатива на звука (бой); стига и до api.onLine за субтитри. */
   const line = (q, id) => { const r = api.speak(q); if (r.text) try { api.onLine?.({ ...r, src: id, who: q.who, def: q.def }); } catch { /* чужд слушател */ } };
   const events = createEvents({ play, getData: () => data, line });
@@ -96,12 +98,13 @@ export function createAudio() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return false;
     ctx = new AC({ latencyHint: 'interactive' }); pool = createPool();
     const G = () => ctx.createGain(); bus = { master: G(), music: G(), sfx: G(), amb: G(), voice: G() };
-    for (const k of ['music', 'sfx', 'amb', 'voice']) { bus[k].gain.value = 0; bus[k].connect(bus.master); } bus.master.gain.value = 0;
-    // мек компресор, после твърда граница 0.92 (WaveShaper): изходът никога не реже
+    for (const k of ['music', 'sfx', 'amb', 'voice']) { bus[k].gain.value = 0; if (k !== 'voice') bus[k].connect(bus.master); } bus.master.gain.value = 0;
+    // музика и ефекти: мек компресор. Говорът го заобикаля (иначе всеки удар го притиска и замъглява) и се събира накрая.
+    // Обща граница 0.97 (WaveShaper, права до 0.85): изходът никога не реже
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -14; comp.knee.value = 10; comp.ratio.value = 5; comp.attack.value = 0.004; comp.release.value = 0.18;
     const trim = G(); trim.gain.value = 0.72; const clip = ctx.createWaveShaper(), n = 2049, c = new Float32Array(n);
-    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.7 ? a : 0.7 + 0.22 * Math.tanh((a - 0.7) / 0.22)); } clip.curve = c;
-    bus.master.connect(comp).connect(trim).connect(clip).connect(ctx.destination); bus.out = clip;
+    for (let i = 0; i < n; i++) { const x = (i / (n - 1)) * 2 - 1, a = Math.abs(x); c[i] = Math.sign(x) * (a < 0.85 ? a : 0.85 + 0.12 * Math.tanh((a - 0.85) / 0.12)); } clip.curve = c;
+    bus.master.connect(comp).connect(trim).connect(clip).connect(ctx.destination); bus.voice.connect(clip); bus.out = clip;
     music = createMusic({ ctx, out: bus.music, pool });
     ambient = createAmbience({ ctx, out: bus.amb, bank, playAt: (n2, p, g) => play(n2, p, { gain: g, ref: 30 }), getListener: () => L, getState: () => lastState, quality: () => quality });
     if (amb) ambience(amb); applyVolumes();
@@ -147,7 +150,7 @@ export function createAudio() {
     setQuality(q) { quality = q; },
     speak(q = {}) {
       const r = voice.speak(q);
-      if (q.who === 'mob' && ['aggro', 'boss_phase', 'death'].includes(q.when)) { const s = data?.MOBS?.[q.def]?.model?.shape; if (s && r.text) play(`${s}_${q.when === 'death' ? 'death' : 'aggro'}`, q.pos || null, { gain: 0.45, far: true }); }
+      if (q.who === 'mob' && ['aggro', 'boss_phase', 'death'].includes(q.when)) { const s = data?.MOBS?.[q.def]?.model?.shape; if (s && r.text) play(`${s}_${q.when === 'death' ? 'death' : 'aggro'}`, q.pos || null, { gain: 0.3, far: true }); }
       return r;
     },
     say: (text, o) => voice.say(text, o), stopSpeech: () => voice.stop(),

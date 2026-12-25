@@ -27,6 +27,10 @@
 <div id="labels"></div>
 <div id="ui"></div>
 <div id="boot"><b>681</b><span id="boot-text">Земята се пробужда…</span><i></i></div>
+<script>
+  // Езикът на началния екран, преди да са се заредили модулите (останалото е в main.js).
+  try { if (JSON.parse(localStorage.getItem('z681.settings') || '{}').lang === 'en') { document.documentElement.lang = 'en'; document.title = '681: Land of the Zmey'; document.getElementById('boot-text').textContent = 'The land is waking…'; document.getElementById('view').setAttribute('aria-label', 'Game world'); } } catch (e) { /* без localStorage */ }
+</script>
 <script type="module" src="./js/main.js"></script>
 </body>
 </html>

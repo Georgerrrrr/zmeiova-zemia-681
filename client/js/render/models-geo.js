@@ -193,17 +193,39 @@ export class Geo {
   }
   /** Острие с ромбовидно сечение по +z: pts [[z, полуширина, полудебелина, изместване y]] (широчина по y). */
   blade(pts, o = {}) { const v0 = this.p.length / 3, i0 = this.i.length; for (const [z, w, t, y = 0] of pts) { this.vert(0, y + w, z, 0, z); this.vert(t, y, z, 0.5, z); this.vert(0, y - w * (o.back ?? 1), z, 1, z); this.vert(-t, y, z, 0.5, z); } for (let k = 0; k < pts.length - 1; k++) for (let j = 0; j < 4; j++) { const a = v0 + k * 4 + j, b = v0 + k * 4 + (j + 1) % 4; this.quad(a, a + 4, b + 4, b); } return this.finish(v0, i0, true); }
-  /** Кичури козина/коса: по повърхност; place(k)→{p,d,l,r,col,w} */
-  tufts(n, place) { n = Math.round(n * Math.min(1, this.q * 1.1)); for (let k = 0; k < n; k++) { const t = place(k / n, k); if (!t) continue; const { p, d, l, r } = t, m = [p[0] + d[0] * l * 0.5, p[1] + d[1] * l * 0.5 + l * 0.08, p[2] + d[2] * l * 0.5], e = [p[0] + d[0] * l, p[1] + d[1] * l - l * 0.06, p[2] + d[2] * l]; const c = this.col; if (t.col) this.col = lin(t.col); const b = this.w; if (t.w != null) this.w = t.w; const dk = shade(this.col, 0.62); this.loft([{ c: p, r: r * 0.85, col: dk }, { c: m, r }, { c: e, r: 0.002, col: shade(this.col, 1.18) }], { n0: this.q > 0.6 ? 4 : 3, uv: [1, 1] }); this.col = c; this.w = b; } return this; }
+  nrm(x, y, z) { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }
+  /** Кичури козина/коса: ленти с прозрачни краища; place(k)→{p корен, d посока, l, r, col, w, n навън}. */
+  tufts(n, place) {
+    n = Math.round(n * Math.min(1, this.q * 1.1)); const L0 = this.layer, card = { 6: 29, 11: 28, 25: 29 }[L0]; const uv = this.uvs, K = this.q > 0.7 ? 2 : 1;
+    for (let k = 0; k < n; k++) { const t = place(k / n, k); if (!t) continue; const { p, l, r } = t, d = this.nrm(...t.d); let N = t.n;
+      if (!N) { N = [...d]; const a = [Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2])], i = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2; if (i) N[i] = 0; else N[1] += 0.6; if (Math.hypot(...N) < 0.05) N = [0.3, 0.8, 0.3]; }
+      const dn = d[0] * N[0] + d[1] * N[1] + d[2] * N[2]; N = this.nrm(N[0] - d[0] * dn, N[1] - d[1] * dn, N[2] - d[2] * dn); const c = t.col ? lin(t.col) : this.col, X = this.nrm(d[1] * N[2] - d[2] * N[1], d[2] * N[0] - d[0] * N[2], d[0] * N[1] - d[1] * N[0]), w = r * (card ? 2.3 : 1.2), l2 = l * (card ? 1.22 : 1), v0 = this.p.length / 3; this.layer = card || L0; this.uvs = 1; const u0 = (k * 0.37) % 0.5, us = card ? 0.5 : 0.3;
+      for (let j = 0; j <= K; j++) { const e = j / K, b = l2 * 0.10 * Math.sin(e * 2.6), g = l2 * 0.06 * e * e, tw = card ? 1 : 1 - 0.9 * e; for (const s of [-1, 1]) { const q = [0, 1, 2].map((i) => p[i] + d[i] * l2 * e + N[i] * b + X[i] * s * w * tw); q[1] -= g; const v = this.vert(q[0], q[1], q[2], u0 + (s + 1) / 2 * us, 0.02 + e * 0.96, c, t.w ?? this.w); const m = this.nrm(N[0] + X[0] * s * 0.35, N[1] + X[1] * s * 0.35, N[2] + X[2] * s * 0.35); this._sn(v, m); } }
+      for (let j = 0; j < K; j++) { const a = v0 + j * 2; this.quad(a, a + 2, a + 3, a + 1); } }
+    this.layer = L0; this.uvs = uv; return this;
+  }
+  /** Задава нормала направо (в осите на текущата матрица). */
+  _sn(v, m) { if (this.mat) { const e = this.mat.elements, x = m[0], y = m[1], z = m[2]; m = this.nrm(e[0] * x + e[4] * y + e[8] * z, e[1] * x + e[5] * y + e[9] * z, e[2] * x + e[6] * y + e[10] * z); } this.n[v * 3] = m[0]; this.n[v * 3 + 1] = m[1]; this.n[v * 3 + 2] = m[2]; }
 
   get tris() { return this.i.length / 3; }
+  /** Засенчване по върхове: плътност на решетка около точката пред повърхността (гънки, мишници, под колана). */
+  occlusion() {
+    const p = this.p, n = this.n, N = p.length / 3, out = new Uint8Array(N); let a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0; i < p.length; i += 3) for (let j = 0; j < 3; j++) { const v = p[i + j]; if (v < a[j]) a[j] = v; if (v > b[j]) b[j] = v; }
+    const c = Math.max(0.034, Math.max(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / 64), X = Math.ceil((b[0] - a[0]) / c) + 5, Y = Math.ceil((b[1] - a[1]) / c) + 5, Z = Math.ceil((b[2] - a[2]) / c) + 5; const ox = a[0] - 2 * c, oy = a[1] - 2 * c, oz = a[2] - 2 * c; let g = new Float32Array(X * Y * Z); const I = this.i;
+    const mark = (x, y, z) => { g[Math.floor((x - ox) / c) + X * (Math.floor((y - oy) / c) + Y * Math.floor((z - oz) / c))] = 1; };
+    for (let k = 0; k < I.length; k += 3) { const q = I[k] * 3, r = I[k + 1] * 3, s = I[k + 2] * 3; const L = Math.max(Math.abs(p[q] - p[r]) + Math.abs(p[q + 1] - p[r + 1]) + Math.abs(p[q + 2] - p[r + 2]), Math.abs(p[q] - p[s]) + Math.abs(p[q + 1] - p[s + 1]) + Math.abs(p[q + 2] - p[s + 2])); const m = Math.min(8, Math.max(1, Math.ceil(L / c))); for (let e = 0; e <= m; e++) for (let f = 0; f <= m - e; f++) { const u = e / m, v = f / m, w = 1 - u - v; mark(p[q] * w + p[r] * u + p[s] * v, p[q + 1] * w + p[r + 1] * u + p[s + 1] * v, p[q + 2] * w + p[r + 2] * u + p[s + 2] * v); } }
+    const blur = (st) => { const h = new Float32Array(g.length); for (let i = st; i < g.length - st; i++) h[i] = g[i] * 0.5 + (g[i - st] + g[i + st]) * 0.25; g = h; }; blur(1); blur(X); blur(X * Y);
+    const at = (x, y, z) => { x = (x - ox) / c - 0.5; y = (y - oy) / c - 0.5; z = (z - oz) / c - 0.5; const i = Math.floor(x), j = Math.floor(y), k = Math.floor(z); if (i < 0 || j < 0 || k < 0 || i >= X - 1 || j >= Y - 1 || k >= Z - 1) return 0; x -= i; y -= j; z -= k; const o = i + X * (j + Y * k), e = X * Y; const f = (q) => (g[q] * (1 - x) + g[q + 1] * x) * (1 - y) + (g[q + X] * (1 - x) + g[q + X + 1] * x) * y; return f(o) * (1 - z) + f(o + e) * z; };
+    for (let v = 0; v < N; v++) { const i = v * 3, x = p[i], y = p[i + 1], z = p[i + 2], nx = n[i], ny = n[i + 1], nz = n[i + 2]; const d = at(x + nx * c * 1.7, y + ny * c * 1.7, z + nz * c * 1.7) * 0.75 + at(x + nx * c * 3.2, y + ny * c * 3.2 + c * 0.8, z + nz * c * 3.2) * 0.65; out[v] = Math.round(255 * Math.max(0.28, Math.min(1, 1.12 - d * 1.35 - Math.max(0, -ny) * 0.10))); }
+    return out;
+  }
   build(skinned = true) {
-    const g = new THREE.BufferGeometry(), N = this.p.length / 3;
+    const g = new THREE.BufferGeometry(), N = this.p.length / 3, ao = this.occlusion();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3));
     const nn = new Int8Array(N * 4), cc = new Uint8Array(N * 4), mm = new Uint8Array(N * 4), nr = this.n;
     for (let k = 0; k < N; k++) {
       for (let j = 0; j < 3; j++) { nn[k * 4 + j] = Math.round(Math.max(-1, Math.min(1, nr[k * 3 + j])) * 127); cc[k * 4 + j] = Math.round(Math.sqrt(Math.max(0, Math.min(1, this.c[k * 3 + j]))) * 255); }
-      cc[k * 4 + 3] = 255; mm[k * 4] = this.m[k * 3]; mm[k * 4 + 1] = Math.round(Math.min(1, this.m[k * 3 + 1]) * 255); mm[k * 4 + 2] = Math.round(Math.min(1, this.m[k * 3 + 2]) * 255);
+      cc[k * 4 + 3] = ao[k]; mm[k * 4] = this.m[k * 3]; mm[k * 4 + 1] = Math.round(Math.min(1, this.m[k * 3 + 1]) * 255); mm[k * 4 + 2] = Math.round(Math.min(1, this.m[k * 3 + 2]) * 255);
     }
     g.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(cc, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(mm, 4, false));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.u), 2));

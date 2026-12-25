@@ -3,13 +3,14 @@ import { MOBS, NPCS, QUESTS } from '../../shared/data/index.js';
 import { h, ico, store } from './dom.js';
 import { iconPath } from './icons.js';
 import { mapArt, riverPaths, borderPath, toMap, SCALE } from './mapart.js';
+import { T } from '../i18n/index.js';
 const TAU = Math.PI * 2;
 export function createMinimap(ctx) {
-  const { state } = ctx, S = 168, cv = h('canvas', { width: S * 2, height: S * 2, 'aria-label': 'Миникарта' }), g = cv.getContext('2d');
+  const { state } = ctx, S = 168, cv = h('canvas', { width: S * 2, height: S * 2, 'aria-label': T('Миникарта') }), g = cv.getContext('2d');
   const Z = [45, 90, 180, 400]; let zi = store.get('mz', 1), art = null, world = null, nodes = [], nodeT = 0, lx = 1e9, lz = 0, lt = 0;
   mapArt().then((a) => { art = a; lt = 0; }); import('../../shared/world.js').then((w) => { world = w; }).catch(() => {});
   const zoom = (d) => { zi = Math.max(0, Math.min(Z.length - 1, zi + d)); store.set('mz', zi); lt = 0; };
-  const ring = h('div', { class: 'mm-ring' }), el = h('div', { class: 'mm' }, cv, ring, h('span', { class: 'mm-n' }, 'С'), h('button', { class: 'ib mz in', 'aria-label': 'Приближи миникартата', onclick: () => zoom(-1) }, ico('plus')), h('button', { class: 'ib mz out', 'aria-label': 'Отдалечи миникартата', onclick: () => zoom(1) }, h('b', null, '–')));
+  const ring = h('div', { class: 'mm-ring' }), el = h('div', { class: 'mm' }, cv, ring, h('span', { class: 'mm-n' }, T('С')), h('button', { class: 'ib mz in', 'aria-label': T('Приближи миникартата'), onclick: () => zoom(-1) }, ico('plus')), h('button', { class: 'ib mz out', 'aria-label': T('Отдалечи миникартата'), onclick: () => zoom(1) }, h('b', null, '–')));
   cv.addEventListener('click', () => ctx.toggle('map'));
   const dot = (x, y, r, c, s) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = c; g.fill(); if (s) { g.lineWidth = 2; g.strokeStyle = s; g.stroke(); } };
   const glyph = (id, x, y, s, c) => { g.save(); g.translate(x - s / 2, y - s / 2); g.scale(s / 512, s / 512); g.lineWidth = 70; g.strokeStyle = '#1a0f07'; const p = iconPath(id); g.stroke(p); g.fillStyle = c; g.fill(p); g.restore(); };

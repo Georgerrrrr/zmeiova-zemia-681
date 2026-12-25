@@ -1,24 +1,26 @@
-// Изважда всички реплики за озвучаване от shared/data → JSON на stdout: [{key,text,sex,pitch,formant,rate,fx,group}]
+// Изважда всички реплики за озвучаване от shared/data → JSON на stdout: [{keys,text,voice,rate,pitch,fx,group}]
+//   node tools/voice/extract.mjs [--lang=bg|en]
 import * as D from '../../shared/data/index.js';
-import { textKey } from '../../client/js/audio/voice.js';
-const jobs = new Map(), add = (key, text, o) => { if (text?.trim()) jobs.set(key, { key, text: text.trim(), sex: 'm', pitch: 1, rate: 1, formant: 1, fx: '', ...o }); };
-const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-/** Глас на човек: височина спрямо записания мъжки глас и леко преместване на формантите (ръст). */
-const person = (sex, pitch = 1, rate = 1) => (sex === 'f' ? { sex, pitch: clamp(1.68 * pitch, 1.5, 2.05), formant: clamp(1.13 + (pitch - 1) * 0.3, 1.08, 1.22), rate: rate * 1.02 } : { sex: 'm', pitch: clamp(pitch ** 0.8, 0.78, 1.25), formant: clamp(pitch ** 0.4, 0.88, 1.08), rate });
-const RACE = { zmey: 0.88, samodiva: 1.1, thracian: 0.95, romei: 1.05 };
-const BEAST = { zmey: [0.62, 0.74, 0.84, 'cave'], lamya: [0.68, 0.78, 0.88, 'cave'], drake: [0.72, 0.82, 0.9, 'cave'], karakondzhul: [0.82, 0.86, 1.05, 'cave'], troll: [0.68, 0.78, 0.9, ''], golem: [0.6, 0.72, 0.8, 'cave'], treant: [0.66, 0.76, 0.82, ''], wraith: [1.12, 1.02, 0.86, 'ghost'], skeleton: [0.9, 0.95, 0.95, 'ghost'] };
-const npcOf = (id) => { const n = D.NPCS[id]; return n ? person(n.voice?.sex || n.look?.sex, n.voice?.pitch, n.voice?.rate) : person('m'); };
-const keyFor = (text, id) => textKey(text, D.NPCS[id]?.voice?.sex || D.NPCS[id]?.look?.sex || 'm');
-
-for (const v of Object.values(D.VOICE)) {
-  if (v.npc) add(v.id, v.text, { ...npcOf(v.npc), group: 'npc' });
-  else if (v.mob) {
-    const sh = D.MOBS[v.mob]?.model?.shape, b = BEAST[sh];
-    if (sh === 'samodiva') add(v.id, v.text, { ...person('f', 1.12, 0.92), fx: 'ghost', group: 'mob' });
-    else if (b) add(v.id, v.text, { pitch: b[0], formant: b[1], rate: b[2], fx: b[3], group: 'mob' });
-    else add(v.id, v.text, { ...person(v.sex, 0.86, 1), group: 'mob' });
-  } else for (const sex of v.sex ? [v.sex] : ['m', 'f']) add(v.sex || sex === 'm' ? v.id : `${v.id}@f`, v.text, { ...person(sex, RACE[v.race] || 1), group: 'self' });
+import { HERO_CAST, castHero, castMob, castNpc, linesFor, npcSex, textKey } from '../../client/js/audio/cast.js';
+const lang = process.argv.find((a) => a.startsWith('--lang='))?.slice(7) || 'bg';
+if (lang !== 'bg') await (await import('../../shared/data/localize.js')).localize(lang);
+const jobs = new Map(), byKey = new Map();
+/** Еднакъв текст с еднакъв глас е един файл, колкото и ключове да сочат към него. */
+function add(key, text, [voice, rate = 1, pitch = 1, fx = ''], group) {
+  text = text?.trim(); if (!text) return;
+  const id = [voice, rate, pitch, fx, text].join('|'), old = byKey.get(key); if (old === id) return;
+  if (old) { console.error(`Един ключ, два гласа: ${key} „${text}“`); return; }
+  byKey.set(key, id); if (!jobs.has(id)) jobs.set(id, { keys: [], text, voice, rate, pitch, fx, group }); jobs.get(id).keys.push(key);
 }
-for (const n of Object.values(D.NPCS)) add(keyFor(n.greeting || '', n.id), n.greeting, { ...npcOf(n.id), group: 'greeting' });
-for (const q of Object.values(D.QUESTS)) { add(keyFor(q.text || '', q.giver), q.text, { ...npcOf(q.giver), group: 'quest' }); add(keyFor(q.done || '', q.turnIn), q.done, { ...npcOf(q.turnIn), group: 'quest' }); }
+const own = (v, cast, group) => add(v.id, v.text, cast, group);
+const common = (v, cast, group) => add(`${v.id}@${cast[0]}`, v.text, [cast[0]], group); // общите реплики са с нормално темпо
+for (const v of Object.values(D.VOICE)) { if (v.npc) own(v, castNpc(D.NPCS[v.npc]), 'npc'); else if (v.mob) own(v, castMob(v.mob, v.sex), 'mob'); }
+for (const race of Object.keys(HERO_CAST)) for (const sex of ['m', 'f']) for (const when of ['levelup', 'low_hp', 'no_mana', 'cant', 'aggro', 'death']) {
+  const l = linesFor(D, { who: 'self', race, sex, when }); for (const v of [...l.own, ...l.common]) common(v, castHero(race, sex), 'self');
+}
+const quests = Object.values(D.QUESTS), giver = new Set(quests.flatMap((q) => [q.giver, q.turnIn]));
+for (const n of Object.values(D.NPCS)) for (const when of ['greet', giver.has(n.id) && 'quest', n.vendor?.length && 'vendor']) if (when) for (const v of linesFor(D, { who: 'npc', def: n.id, race: n.race, sex: npcSex(n), when }).common) common(v, castNpc(n), 'npc');
+const said = (text, id, group) => add(textKey(text?.trim() || '', npcSex(D.NPCS[id])), text, castNpc(D.NPCS[id]), group);
+for (const n of Object.values(D.NPCS)) said(n.greeting, n.id, 'greeting');
+for (const q of quests) { said(q.text, q.giver, 'quest'); said(q.done, q.turnIn, 'quest'); }
 process.stdout.write(JSON.stringify([...jobs.values()]));
