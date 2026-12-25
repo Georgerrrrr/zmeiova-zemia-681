@@ -6,7 +6,8 @@ import { buildAI } from '../server/game/ai-core.js';
 import { DAY_MS, STAMINA, SPEED } from '../shared/constants.js';
 import * as DATA from '../shared/data/index.js';
 import * as WORLD from '../shared/world.js';
-import { deriveStats, armorReduction, mobDamageAt, mobHpAt } from '../shared/formulas.js';
+import { deriveStats, armorReduction, mobDamageAt, mobHpAt, DEFENSE_CAP, HORO_BLESSING } from '../shared/formulas.js';
+import { buildPathfinder } from '../server/game/ai-path.js';
 
 // ---------- изкуствен свят ----------
 const fx = (o) => ({ classId: 'hero', level: 1, school: 'physical', cost: 0, cooldown: 0, castTime: 0, gcd: true, range: 20, target: 'enemy', area: null, anim: 'cast', vfx: 'none', color: '#ffffff', ...o });
@@ -293,6 +294,138 @@ function bossFight(id, classes, skill, seed = 7, below = 0) {
 }
 const GROUP = ['warrior', 'priest', 'mage', 'ranger', 'berserker'];
 
+// ---------- пасивна защита, далекобойни, пътници, трупове ----------
+test('пасивен блок и отбиване: шанс, само отпред, само физически, щитът спира повече', () => {
+  const run = (o, opts = {}, yaw = 0, n = 4000) => {
+    const w = makeWorld({ ITEMS: { щит: { slot: 'offhand', family: 'shield' }, амулет: { slot: 'offhand', family: 'amulet' } } }), p = w.player({ hp: 1e9, maxHp: 1e9, yaw, equipment: o.off ? { offhand: { item: o.off } } : {} }), m = w.dummy({ z: 2 });
+    p.stats.block = o.block || 0; p.stats.parry = o.parry || 0; const c = { hit: 0, block: 0, parry: 0 }, amt = {};
+    for (let i = 0; i < n; i++) { const r = w.combat.dealDamage(m, p, 100, { crit: false, ...opts }); c[r.result]++; amt[r.result] = r.amount; }
+    assert.equal(w.of('dmg').filter((e) => e.result === 'parry').length, c.parry, 'събитието носи изхода');
+    return { block: c.block / n, parry: c.parry / n, amt };
+  };
+  const a = run({ block: 0.2, parry: 0.1 }); assert.ok(Math.abs(a.block - 0.2) < 0.03 && Math.abs(a.parry - 0.1) < 0.03, JSON.stringify(a)); assert.deepEqual(a.amt, { hit: 100, block: 50, parry: 0 });
+  assert.equal(run({ block: 0.4, off: 'щит' }).amt.block, 30); assert.equal(run({ block: 0.4, off: 'амулет' }).amt.block, 50, 'амулетът не е щит');
+  const none = (r) => assert.equal(r.block + r.parry, 0);
+  none(run({ block: 0.4, parry: 0.4 }, {}, Math.PI)); none(run({ block: 0.4, parry: 0.4 }, { school: 'fire' })); none(run({ block: 0.4, parry: 0.4 }, { dot: true })); none(run({}));
+  const top = run({ block: 5, parry: 0 }); assert.ok(Math.abs(top.block - DEFENSE_CAP) < 0.04, 'таван');
+  // отбит удар не носи и останалите ефекти
+  const w = makeWorld({ ABILITIES: { ...T_ABIL, m_sting: { ...T_ABIL.m_bolt, id: 'm_sting', castTime: 0, effects: [{ kind: 'damage', base: 5, power: 0 }, { kind: 'aura', aura: 'root', to: 'target' }] } } }), p = w.player({ hp: 1e6, maxHp: 1e6 }), m = w.dummy({ z: 2 }); p.stats.parry = 0.4; let seen = 0;
+  for (let i = 0; i < 60; i++) { p.auras.length = 0; w.evs.length = 0; w.combat.useMobAbility(m, 'm_sting', p); p._dr = null; const parried = w.of('dmg')[0].result === 'parry'; seen += parried; assert.equal(p.auras.length, parried ? 0 : 1); }
+  assert.ok(seen > 10);
+});
+
+test('показатели: защита по клас, щит и ниво; хорото вдига всичко с 10% и пада с аурата', () => {
+  const at = (classId, level, equipment = {}, x = {}) => deriveStats({ classId, race: 'slav', level, equipment, talents: {}, foods: [], ...x });
+  for (const c of Object.keys(DATA.CLASSES)) for (const k of ['block', 'parry']) { let last = -1; for (let L = 1; L <= 20; L++) { const v = at(c, L)[k]; assert.ok(v >= last && v <= DEFENSE_CAP, `${c} ${k} ${L}`); last = v; } }
+  const sh = { offhand: { item: 'start_shield' } }; assert.ok(at('warrior', 1, sh).block > at('warrior', 1).block); assert.ok(at('warrior', 1, sh).block + at('warrior', 1, sh).parry < 0.12, 'в началото е малка');
+  assert.ok(at('warrior', 20, { offhand: { item: 'shield_5' } }).block > 0.15); assert.ok(at('rogue', 20).parry > at('mage', 20).parry);
+  const a = at('warrior', 10, sh), b = at('warrior', 10, sh, { auras: [{ aura: HORO_BLESSING }] });
+  for (const k of ['maxHp', 'maxStamina', 'power', 'armor', 'crit', 'hpRegen', 'speed', 'block', 'parry']) assert.ok(Math.abs(b[k] / a[k] - 1.1) < 0.01, `${k} ${a[k]} → ${b[k]}`);
+  const w = makeWorld({ ...realFlat, AURAS: { ...AURAS, [HORO_BLESSING]: { id: HORO_BLESSING, debuff: false, duration: 1800, maxStacks: 1 } } }, DAY_MS / 2, true), p = hero(w, 'mage', 5), hp = p.maxHp;
+  w.combat.addAura(p, p, HORO_BLESSING, { duration: 1800 }); assert.equal(p.maxHp, Math.round(hp * 1.1));
+  w.combat.dealDamage(null, p, 1e9, { crit: false }); assert.ok(p.dead && p.auras.some((x) => x.aura === HORO_BLESSING), 'трае през смърт');
+  w.combat.removeAura(p, HORO_BLESSING); assert.equal(p.maxHp, hp);
+});
+
+test('всеки клас: от колко метра удря автоматично; снарядът носи щетата при попадение', () => {
+  const reach = {};
+  for (const classId of Object.keys(DATA.CLASSES)) {
+    const fires = (z) => { const w = makeWorld(realFlat, DAY_MS / 2, true), p = w.player({ classId, level: 1, talents: {}, foods: [], equipment: { weapon: { item: DATA.CLASSES[classId].startEquip.weapon } } }); w.recalc(p); p.hp = p.maxHp; const m = w.dummy({ z, mob: 'valk' }); w.combat.setAttack(p, true, m); w.run(50); return { w, m, s: w.of('swing')[0] }; };
+    let far = 0; for (let z = 1; z <= 40; z += 0.5) if (fires(z).s) far = z; reach[classId] = far;
+    const ranged = ['mage', 'priest', 'ranger'].includes(classId);
+    if (!ranged) { assert.ok(far < 5, `${classId} ${far}`); continue; }
+    assert.ok(far >= 28 && far < 31, `${classId} стига до ${far} м`);
+    const { w, m, s } = fires(28); assert.ok(s.travel > 900 && s.travel < 1100, `полет ${s.travel}`); assert.equal(m.hp, m.maxHp); w.combat.setAttack([...w.players.values()][0], false);
+    w.run(s.travel - 100); assert.equal(m.hp, m.maxHp, 'още лети'); w.run(150); assert.ok(m.hp < m.maxHp, 'попадна');
+    const near = fires(1.5); near.w.run(100); assert.ok(near.s && near.m.hp < near.m.maxHp, 'бие и отблизо');
+  }
+  if (process.env.SHOW) console.log('обхват', reach);
+});
+
+test('линия на видимост: хълмът спира стрелата на героя и на стрелеца', () => {
+  const hill = { heightAt: (x, z) => (Math.abs(z - 10) < 2 && Math.abs(x) < 6 ? 8 : 0) };
+  const w = makeWorld(hill), p = w.player(), m = w.dummy({ z: 20 }); p.stats.weapon = { kind: 'bow', damage: [5, 5], speed: 2, range: 28 };
+  w.combat.setAttack(p, true, m); w.run(1500); assert.equal(w.of('swing').length, 0); assert.equal(w.combat.cast(p, 'hit', m.id), false); assert.ok(w.errors.some((e) => e.code === 'no_target'));
+  p.x = 18; w.run(1500); assert.ok(w.of('swing').length, 'отстрани се вижда');
+  const w2 = makeWorld(hill), q = w2.player({ hp: 9e3, maxHp: 9e3 }), a = w2.ai.summon('archer', 0, 16, q); assert.equal(w2.combat.canSee(a, q), false); w2.run(1000); assert.equal(w2.of('swing').length, 0); w2.run(9000); assert.ok(q.hp < 9e3, 'стрелецът се приближава, докато види');
+  const wall = makeWorld({ colliderAt: (x, z) => (Math.abs(z - 5) < 0.6 ? { x: 0, z: 5, h: 6 } : null) }); assert.equal(wall.combat.canSee({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 12, kind: 'player' }), false);
+});
+
+const E_MOBS = { ...T_MOBS, пътник: { ...mobDef({ behavior: 'escort', aggro: 0, damage: 0, hp: 400 }), id: 'пътник' } };
+const E_POIS = { c: { id: 'c', kind: 'city', x: 0, z: 0, radius: 60 }, край: { id: 'край', kind: 'camp', x: 200, z: 0, radius: 10 } };
+const trip = (over = {}, o = {}, px = 0) => {
+  const w = makeWorld({ MOBS: E_MOBS, POIS: E_POIS, ...over }), p = w.player({ x: px, hp: 1e5, maxHp: 1e5, quests: { active: [{ id: 'q1' }] } }); w.done = []; w.escortDone = (...a) => w.done.push(a);
+  const e = w.ai.startEscort(p, 'q1', { kind: 'escort', mob: 'пътник', from: [0, 0], to: 'край', ...o }); return { w, p, e };
+};
+const follow = (w, p, e, gap = 4, speed = SPEED.run) => () => { const d = Math.hypot(e.x - p.x, e.z - p.z); p.anim = 'idle'; if (d > gap) { p.x += ((e.x - p.x) / d) * speed * 0.05; p.z += ((e.z - p.z) / d) * speed * 0.05; } };
+
+test('ескорт: стига до целта, заобикаля вода, чака изостаналия, държи темпото', () => {
+  const lake = (x, z) => !(x > 60 && x < 100 && z > -50 && z < 40);
+  const { w, p, e } = trip({ isWalkable: lake }); assert.ok(e && e.escort === 'q1' && e.owner === p.id && e.kind === 'mob');
+  w.run(9000); assert.ok(e.x > 10 && Math.hypot(e.x - p.x, e.z - p.z) < 21, `чака: ${e.x}`); const x = e.x; w.run(4000); assert.ok(Math.abs(e.x - x) < 0.5); assert.equal(w.done.length, 0);
+  let wet = 0, t = 0; const go = follow(w, p, e); while (!w.done.length && t++ < 400) w.run(500, () => { go(); if (!lake(e.x, e.z)) wet++; });
+  assert.deepEqual(w.done.map((a) => [a[0], a[1], a[2]]), [[p, 'q1', true]]); assert.equal(wet, 0); assert.ok(Math.hypot(e.x - 200, e.z) < 12); w.run(9500); assert.ok(!w.entities.has(e.id));
+  // играч, който тича напред, води пътника с бяг
+  const b = trip(); b.w.run(1000); const x0 = b.e.x, t0 = b.w.now; b.w.run(15000, () => { b.p.x += SPEED.run * 0.05; }); const v = ((b.e.x - x0) / (b.w.now - t0)) * 1000; assert.ok(v > 5, `темпо ${v.toFixed(1)}`);
+});
+
+test('ескорт: играчи не го удрят, враговете го нападат; засада, смърт, изоставяне, отказ и ново тръгване', () => {
+  const { w, p, e } = trip({}, { ambush: [{ at: 0.2, mob: 'wolf', count: 3 }] }), C = w.combat, q = w.player({ x: 3, pvp: true }); p.pvp = true;
+  assert.equal(C.canAttack(p, e), false); assert.equal(C.canAttack(q, e), false); assert.equal(C.canHelp(p, e), true); C.setAttack(p, true, e); w.run(500); assert.equal(e.hp, e.maxHp); C.setAttack(p, false);
+  w.players.delete(q.id); w.remove(q.id);
+  const wild = w.ai.summon('wolf', e.x + 4, 5); assert.equal(C.canAttack(wild, e), true); w.run(2500); assert.ok(e.hp < e.maxHp, 'дивият вълк го хапе сам'); C.dealDamage(p, wild, 1e6, { crit: false });
+  let wolves = [], t = 0; const go = follow(w, p, e); while (!wolves.length && t++ < 60) { w.run(500, go); wolves = [...w.entities.values()].filter((m) => m.mob === 'wolf' && !m.dead); }
+  assert.equal(wolves.length, 3, 'засадата'); assert.ok(e.x > 25 && e.x < 90, `на ${e.x}`); w.run(4000, go); const hp = e.hp, x = e.x; assert.ok(wolves.some((m) => m.target === e.id || m.target === p.id)); w.run(1000, go); assert.ok(Math.abs(e.x - x) < 0.5, 'спира при нападение');
+  for (const m of wolves) C.dealDamage(p, m, 1e6, { crit: false }); assert.ok(w.killed.length >= 4, 'засадата дава награда'); w.run(8000, go); assert.ok(e.x > x + 5, 'продължава'); assert.ok(e.hp >= hp);
+  C.dealDamage(w.ai.summon('wolf', e.x, 2), e, 1e6, { crit: false }); assert.ok(e.dead); assert.deepEqual(w.done.map((a) => a.slice(1)), [['q1', false]]); assert.ok(!w.killed.some(([m]) => m === e));
+  p.x = 0; p.z = 0; const again = w.ai.startEscort(p, 'q1', { mob: 'пътник', from: [0, 0], to: 'край' }); assert.ok(again && !again.dead && again.x === 0); w.run(1000);
+  p.x = -300; w.run(29000); assert.equal(w.done.length, 1); w.run(3000); assert.equal(w.done.length, 2); assert.equal(w.done[1][2], false); assert.ok(!w.entities.has(again.id));
+  p.x = 0; const third = w.ai.startEscort(p, 'q1', { mob: 'пътник', from: 'c', to: 'край' }); w.run(500); p.quests.active = []; w.run(500); assert.ok(!w.entities.has(third.id)); assert.equal(w.done.length, 2, 'отказът не е провал');
+  assert.equal(w.ai.startEscort(p, 'q1', { mob: 'няма', from: [0, 0], to: 'край' }), null);
+});
+
+test('ескорт по истинската карта: пътят е проходим и пътникът го изминава', () => {
+  const P = buildPathfinder(WORLD);
+  for (const [a, b] of [['pliska', 'odesos'], ['pliska', 'camp_razboinici'], ['zikideva', 'beroe'], ['serdika', 'rila_lakes']]) {
+    const A = WORLD.POIS[a], B = WORLD.POIS[b], job = P.find(A, { x: B.x, z: B.z, r: B.radius * 0.5 }); let n = 0; while (job.status === 'run' && n++ < 5000) job.step(200);
+    assert.equal(job.status, 'done', `${a} → ${b}`); for (const q of job.points) assert.ok(WORLD.isWalkable(q.x, q.z));
+  }
+  const w = makeWorld({ ...realFlat, MOBS: { ...MOBS, ...E_MOBS }, heightAt: WORLD.heightAt, isWalkable: WORLD.isWalkable, inSafeZone: WORLD.inSafeZone, regionAt: WORLD.regionAt, slopeAt: WORLD.slopeAt, roadDist: WORLD.roadDist, colliderAt: WORLD.colliderAt, POIS: WORLD.POIS });
+  const s = WORLD.POIS.pliska, p = w.player({ x: s.x, z: s.z, y: s.y, hp: 1e6, maxHp: 1e6 }); w.done = []; w.escortDone = (...a) => w.done.push(a);
+  const e = w.ai.startEscort(p, 'q', { mob: 'пътник', from: 'pliska', to: 'camp_razboinici' }); let bad = 0, jump = 0, lx = e.x, lz = e.z, t = 0; const go = follow(w, p, e, 3);
+  while (!w.done.length && t++ < 600) w.run(500, () => { go(); p.y = WORLD.heightAt(p.x, p.z); if (!WORLD.isWalkable(e.x, e.z)) bad++; if (Math.hypot(e.x - lx, e.z - lz) > 1.5) jump++; lx = e.x; lz = e.z; });
+  if (process.env.SHOW) console.log('ескорт Плиска → разбойници', t / 2, 'сек, скокове', jump);
+  assert.equal(w.done[0]?.[2], true); assert.equal(bad, 0); assert.equal(jump, 0);
+});
+
+test('истинските поръки за съпровождане: минават се сам на нивото им през живия свят', () => {
+  const list = Object.values(DATA.QUESTS).flatMap((q) => q.objectives.filter((o) => o.kind === 'escort').map((o) => [q, o])), rows = [];
+  for (const [q, o] of list) for (const classId of ['warrior', 'mage', 'rogue']) {
+    const w = makeWorld({ ...realFlat, heightAt: WORLD.heightAt, isWalkable: WORLD.isWalkable, inSafeZone: WORLD.inSafeZone, regionAt: WORLD.regionAt, slopeAt: WORLD.slopeAt, roadDist: WORLD.roadDist, colliderAt: WORLD.colliderAt, POIS: WORLD.POIS }, DAY_MS / 2, true);
+    w.ai.spawnAll(); w.done = []; w.escortDone = (...a) => w.done.push(a[2]); const at = WORLD.POIS[o.from] || { x: o.from[0], z: o.from[1] };
+    const p = hero(w, classId, q.level, { x: at.x, z: at.z, y: WORLD.heightAt(at.x, at.z) }); p.quests = { active: [{ id: q.id }] }; p.foods = Object.values(ITEMS).filter((i) => i.food && i.level <= q.level).sort((a, b) => b.food.hp - a.food.hp).slice(0, 2).map((i) => ({ item: i.id })); w.recalc(p); p.hp = p.maxHp; let potions = 2, potAt = 0; const pot = Object.values(ITEMS).filter((i) => i.potion?.hp && i.level <= q.level).sort((a, b) => b.potion.hp - a.potion.hp)[0];
+    const e = w.ai.startEscort(p, q.id, o); assert.ok(e, q.id); assert.ok(Math.hypot(e.x - at.x, e.z - at.z) < 12, `${q.id} тръгва от мястото си`); const go = follow(w, p, e, 3); let t = 0, low = 1, rest = false; w.tele = [];
+    while (!w.done.length && !p.dead && t < 600000) {        // ранен си почива, а пътникът го чака
+      w.run(50, () => { const foe = w.ai.awake.filter((m) => !m.dead && m.state === 'chase' && (m.target === e.id || m.target === p.id) && Math.hypot(m.x - p.x, m.z - p.z) < 30).sort((a, b) => a.hp - b.hp)[0];
+        if (pot && potions && foe && p.hp < p.maxHp * 0.35 && w.now >= potAt) { potions--; potAt = w.now + pot.potion.cooldown * 1000; p.hp = Math.min(p.maxHp, p.hp + pot.potion.hp); }
+        if (foe) { p.yaw = Math.atan2(foe.x - p.x, foe.z - p.z); brain(w, p, foe, [p], false); } else { w.combat.setAttack(p, false); if (p.hp < p.maxHp * 0.75) rest = true; else if (p.hp > p.maxHp * 0.95) rest = false; if (rest) p.anim = 'idle'; else go(); } p.y = WORLD.heightAt(p.x, p.z); });
+      t += 50; low = Math.min(low, e.hp / e.maxHp); w.evs.length = 0;
+    }
+    rows.push({ q: q.id, classId, ok: w.done[0] === true, sec: Math.round(t / 1000), escortLow: +low.toFixed(2), hp: +(p.hp / p.maxHp).toFixed(2) });
+  }
+  if (process.env.SHOW) console.table(rows);
+  for (const [q] of list) assert.ok(rows.filter((r) => r.q === q.id && r.ok).length >= 2, JSON.stringify(rows.filter((r) => r.q === q.id)));
+});
+
+test('трупът чака, докато има плячка, а мястото се заселва отново', () => {
+  for (const key of ['lootUntil', 'respawnAt']) {              // ядрото може да отложи което и да е от двете
+    const w = makeWorld(); w.ai.spawnAll(); const s = w.ai.slots.find((x) => x.def.id === 'wolf'), e = s.e, p = w.player({ x: 2000 });
+    w.combat.dealDamage(p, e, 1e6, { crit: false }); e[key] = w.now + 200000; w.run(12000); assert.ok(w.entities.has(e.id)); assert.equal(s.e, null);
+    w.now += 130000; w.run(1000); assert.ok(s.e && s.e !== e && !s.e.dead, 'нов обитател'); assert.ok(w.entities.has(e.id), 'трупът още е тук'); w.now += 60000; w.run(1000); assert.ok(!w.entities.has(e.id)); assert.ok(w.entities.has(s.e.id));
+    const r = w.ai.summon('boar', 1990, 0); w.combat.dealDamage(p, r, 1e6, { crit: false }); r[key] = w.now + 50000; w.run(12000); assert.ok(w.entities.has(r.id)); r.lootUntil = r.respawnAt = 0; w.run(600); assert.ok(!w.entities.has(r.id), 'изпразненият си отива');
+  }
+});
+
 test('всички истински умения се изпълняват без грешка', () => {
   for (const ab of Object.values(ABILITIES)) {
     const w = makeWorld(realFlat, DAY_MS / 2, true), classId = ab.classId || 'warrior', p = hero(w, classId, 20, { race: ab.race || 'slav', hp: 0 }), q = hero(w, 'warrior', 20, { party: 2, x: 1, z: 3 });
@@ -321,7 +454,7 @@ test('всеки бос пада от група, но не е тривиале�
 });
 
 test('истинската карта: популация, области и бързодействие', { skip: !WORLD.isWalkable && 'shared/world.js не е готов' }, () => {
-  const w = makeWorld({ ...realFlat, heightAt: WORLD.heightAt, isWalkable: WORLD.isWalkable, inSafeZone: WORLD.inSafeZone, regionAt: WORLD.regionAt, POIS: WORLD.POIS }, DAY_MS * 0.9, true);
+  const w = makeWorld({ ...realFlat, heightAt: WORLD.heightAt, isWalkable: WORLD.isWalkable, inSafeZone: WORLD.inSafeZone, regionAt: WORLD.regionAt, colliderAt: WORLD.colliderAt, slopeAt: WORLD.slopeAt, roadDist: WORLD.roadDist, POIS: WORLD.POIS }, DAY_MS * 0.9, true);
   const t = performance.now(), n = w.ai.spawnAll(), spawnMs = performance.now() - t, want = Object.values(MOBS).reduce((s, m) => s + (m.boss ? 0 : m.count || 0), 0);
   assert.equal(n, want, 'всички мобове намериха място');
   for (const s of w.ai.slots) { assert.ok(WORLD.isWalkable(s.x, s.z)); assert.ok(!WORLD.inSafeZone(s.x, s.z)); if (!s.def.poi?.length) assert.ok(s.def.regions.includes(WORLD.regionAt(s.x, s.z)), s.def.id + ' е извън областта си'); }

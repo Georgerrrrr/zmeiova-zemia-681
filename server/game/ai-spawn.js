@@ -28,7 +28,7 @@ export function planSpawns({ MOBS, POIS, regionAt, isWalkable, inSafeZone }) {
     return null;
   };
   for (const def of Object.values(MOBS)) {
-    if (def.boss || !(def.count > 0)) continue;
+    if (def.boss || def.behavior === 'escort' || !(def.count > 0)) continue;
     const at = (def.poi || []).map((id) => POIS[id]).filter(Boolean);
     const regions = (def.regions || []).filter((r) => cells[r]?.length);
     if (!at.length && !regions.length) continue;

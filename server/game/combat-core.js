@@ -1,21 +1,24 @@
 // Боен двигател: умения, аури, автоатака, ресурси, стамина, претъркулване, блок, смърт. Без node/DOM зависимости.
 import { GCD_MS, STAMINA, DODGE, MELEE_RANGE } from '../../shared/constants.js';
 import { dist2d, clamp, angDiff, yawTo, bodyRadius, structureAt } from './combat-util.js';
+import { capDefense, isRangedWeapon, isShield, HORO_BLESSING, RANGED_MIN } from '../../shared/formulas.js';
 import { tx } from './text.js';
 
 export const COMBAT_MS = 5000;        // толкова след последния удар героят е „в бой"
 export const CRIT_MULT = 1.5;
 export const PVP_DAMAGE = 0.7;        // играч срещу играч
 export const AUTO_POWER = 0.16;       // power → щети от автоатака за секунда скорост на оръжието
+export const STAFF_SPARK = 0.25;      // жезълът отдалеч мята искра с тази част от удара си; отблизо удря с пълна сила
 const PROJECTILE_SPEED = 28;          // м/с
 const QUEUE_MS = 350;                 // умение, натиснато малко по-рано, се изпълнява щом може
 const PARRY_MS = 250;                 // току-що вдигнат блок = пълно отбиване
 const AREA_CAP = 12;                  // най-много цели на едно площно умение
-const NO_MODS = Object.freeze({ damageDealt: 1, damageTaken: 1, speed: 1, attackSpeed: 1, healingDone: 1, armor: 0, crit: 0, power: 0, stunned: false, rooted: false, stealth: false });
-const RANGED = new Set(['bow']);
+const NO_MODS = Object.freeze({ damageDealt: 1, damageTaken: 1, speed: 1, attackSpeed: 1, healingDone: 1, armor: 0, crit: 0, power: 0, block: 0, parry: 0, stunned: false, rooted: false, stealth: false });
+const FRONT = 1.25;                   // рад от посоката на погледа: само отпред се блокира и отбива
+export const PASSIVE_BLOCK = 0.5, SHIELD_BLOCK = 0.7;   // част от удара, която пасивният блок спира
 
 export function buildCombat(world, deps) {
-  const { ABILITIES, AURAS, CLASSES, ITEMS, MOBS, PIECES, heightAt, isWalkable, inSafeZone, armorReduction, mobDamageAt } = deps;
+  const { ABILITIES, AURAS, CLASSES, ITEMS, MOBS, PIECES, heightAt, isWalkable, inSafeZone, colliderAt, armorReduction, mobDamageAt } = deps;
   const rnd = () => (world.rng ? world.rng() : Math.random());
   const between = (a, b) => a + rnd() * (b - a);
   const pending = [];                 // {at, fn}: снаряди, телеграфи, замахвания
@@ -59,6 +62,7 @@ export function buildCombat(world, deps) {
 
   function auraEvent(tgt, a, on) { emit({ k: 'aura', tgt: tgt.id, aura: a.aura, on, until: a.until, stacks: a.stacks }, tgt); dirty(tgt, 'auras'); }
 
+  const changesStats = (id) => !!AURAS[id]?.add || id === HORO_BLESSING;
   /** opts.duration = секунди, замества тази от данните */
   function addAura(src, tgt, auraId, opts) {
     const d = AURAS[auraId];
@@ -94,7 +98,7 @@ export function buildCombat(world, deps) {
         : ((d.tick.heal || 0) + (d.tick.power || 0) * p) * ms.healingDone * (st.healingDone || 1);
     }
     if (tgt.kind === 'mob') active.add(tgt);
-    if (d.add && tgt.kind === 'player') world.recalc(tgt);
+    if (changesStats(auraId) && tgt.kind === 'player') world.recalc(tgt);
     if (d.stun) { cancelCast(tgt); if (tgt.blocking) setBlock(tgt, false); }
     auraEvent(tgt, a, true);
     if (d.debuff && src !== tgt) { markCombat(src, tgt); if (tgt.kind === 'mob' && canAttack(src, tgt)) world.ai?.onDamaged(tgt, src, 1); }
@@ -105,7 +109,7 @@ export function buildCombat(world, deps) {
     const a = tgt.auras[i], d = AURAS[a.aura];
     tgt.auras.splice(i, 1);
     if (!tgt.auras.some((x) => x.aura === a.aura)) auraEvent(tgt, a, false); else dirty(tgt, 'auras');
-    if (d?.add && tgt.kind === 'player') world.recalc(tgt);
+    if (changesStats(a.aura) && tgt.kind === 'player') world.recalc(tgt);
   }
   function removeAura(tgt, auraId) {
     let any = false;
@@ -141,6 +145,8 @@ export function buildCombat(world, deps) {
     if (!a || !b || a === b || a.dead || b.dead || a.kind === 'npc') return false;
     if (b.kind !== 'player' && b.kind !== 'mob') return false;
     if (b.state === 'return') return false;
+    if (b.escort) return a.kind === 'mob' && a.owner == null;   // пътникът: само враговете го нападат
+    if (a.escort) return b.kind === 'mob' && b.owner == null;
     if (a.owner != null || b.owner != null) {                // призованите се броят като стопанина си
       const oa = a.owner != null ? ownerOf(a) : a, ob = b.owner != null ? ownerOf(b) : b;
       if (!oa || !ob || oa === ob) return false;
@@ -199,16 +205,25 @@ export function buildCombat(world, deps) {
     if (school === 'physical' && !opts.noMods && !dot) n *= 1 - armorReduction(Math.max(0, (tt.armor || 0) + mt.armor), src.level || 1);
     if (owner.kind === 'player' && tgt.kind === 'player' && owner !== tgt) n *= PVP_DAMAGE;
 
-    if (tgt.blocking && !dot && angDiff(tgt.yaw, yawTo(tgt, src)) < 1.25) {
-      const shield = !!tgt.equipment?.offhand, parry = world.now - tgt._blockAt < PARRY_MS;
+    const front = !dot && src !== tgt && angDiff(tgt.yaw, yawTo(tgt, src)) < FRONT, shield = isShield(ITEMS[tgt.equipment?.offhand?.item]);
+    if (tgt.blocking && front) {
+      const parry = world.now - tgt._blockAt < PARRY_MS;
       const part = parry ? 1 : school === 'physical' ? (shield ? 0.75 : 0.5) : (shield ? 0.4 : 0.25);
       const cost = STAMINA.block * (parry ? 0.5 : 1);
       if (tgt.stamina >= cost) {
         tgt.stamina -= cost; dirty(tgt, 'stamina');
-        n *= 1 - part; ev.result = 'block'; crit = false;
+        n *= 1 - part; ev.result = parry ? 'parry' : 'block'; crit = false;
         if (parry && src.kind === 'mob' && dist2d(src, tgt) < 5) src.nextSwing = Math.max(src.nextSwing || 0, world.now + 1200);   // отбитият нападател залита
         if (CLASSES[tgt.classId]?.resource === 'rage') gainRes(tgt, 5);
       } else setBlock(tgt, false);                           // пробит блок
+    }
+    // пасивна защита: шанс от класа, щита, предметите, талантите и аурите
+    if (ev.result === 'hit' && front && school === 'physical' && !opts.noMods && !mt.stunned) {
+      const parry = capDefense((tt.parry || 0) + mt.parry), block = capDefense((tt.block || 0) + mt.block);
+      const roll = parry + block > 0 ? rnd() : 1;
+      if (roll < parry) { n = 0; crit = false; ev.result = 'parry'; }
+      else if (roll < parry + block) { n *= 1 - (shield ? SHIELD_BLOCK : PASSIVE_BLOCK); crit = false; ev.result = 'block'; }
+      if (ev.result !== 'hit' && CLASSES[tgt.classId]?.resource === 'rage') gainRes(tgt, 5);
     }
     n = Math.round(n);
     if (n > 0) for (let i = tgt.auras.length - 1; i >= 0 && n > 0; i--) {
@@ -221,6 +236,7 @@ export function buildCombat(world, deps) {
     if (crit) ev.crit = true;
     emit(ev, tgt);
     if (src !== tgt) markCombat(src, tgt);
+    if (tgt.escort) tgt._hurtAt = world.now;
     if (tgt.kind === 'player') { dismount(tgt); if (tgt.anim === 'sit') tgt.anim = 'idle'; }
     if (n > 0) breakStealth(tgt);
     tgt.hp = Math.max(0, tgt.hp - Math.max(0, n)); dirty(tgt, 'hp');
@@ -326,6 +342,20 @@ export function buildCombat(world, deps) {
   const needsTarget = (ab) => ab.target === 'enemy' && !(ab.area && ab.area.center === 'caster');
   const inRange = (src, tgt, range) => dist2d(src, tgt) <= Math.max(range || MELEE_RANGE, 1) + bodyRadius(tgt) + (src.kind === 'mob' ? bodyRadius(src) : 0) && Math.abs(src.y - tgt.y) < Math.max(9, range || 0);
 
+  /** Вижда ли a целта b: хълм или стена между тях спират стрелата. Отблизо и без карта винаги да. */
+  function canSee(a, b) {
+    const d = dist2d(a, b); if (d < 5) return true;
+    const y0 = a.y + 1.7, y1 = b.y + Math.max(1.3, bodyRadius(b) * 2), n = Math.ceil(d / 1.5);
+    for (let i = 1; i < n; i++) {
+      const k = i / n, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, y = y0 + (y1 - y0) * k;
+      if (heightAt(x, z) > y + 0.2) return false;
+      const c = colliderAt?.(x, z, 0.05); if (c && d * k > 1.5 && d * (1 - k) > 1.5 && heightAt(c.x, c.z) + (c.h ?? 3) > y) return false;
+    }
+    return true;
+  }
+  const isRanged = (w) => isRangedWeapon(w) || (w.range || 0) > 6;
+  const reachOf = (w) => (isRangedWeapon(w) ? Math.max(RANGED_MIN, w.range || 0) : w.range || MELEE_RANGE);
+
   function pickTarget(src, ab, tgtId) {
     if (ab.target === 'self') return src;
     const t = tgtId != null ? world.entities.get(tgtId) : null;
@@ -354,6 +384,7 @@ export function buildCombat(world, deps) {
     if (needsTarget(ab) && !tgt) return fail(p, tx('Нямаш подходяща цел.'), 'no_target');
     if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !inRange(p, tgt, ab.range)) return fail(p, tx('Целта е твърде далеч.'), 'range');
     if (tgt && tgt !== p && modsOf(tgt).stealth && canAttack(p, tgt) && dist2d(p, tgt) > 5) return fail(p, tx('Не виждаш целта.'), 'no_target');
+    if (needsTarget(ab) && (ab.range || 0) > 6 && !canSee(p, tgt)) return fail(p, tx('Не виждаш целта.'), 'no_target');
     if (m.rooted && ab.effects.some((f) => f.kind === 'charge' || f.kind === 'blink')) return fail(p, tx('Прикован си към земята.'), 'rooted');
     if (p.combatUntil > now && (ab.cooldown || 0) < 30 && ab.effects.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) return fail(p, tx('Не можеш да се скриеш по време на бой.'), 'cant');
     dismount(p);
@@ -456,7 +487,7 @@ export function buildCombat(world, deps) {
         if (d > r + (ab.telegraph > 0 && e.kind === 'player' ? 0 : bodyRadius(e))) continue;
         if (cone && d > 0.8 && e !== src && angDiff(yaw, Math.atan2(e.x - c.x, e.z - c.z)) > cone) continue;
         if (canAttack(src, e)) foes.push(e);
-        else if (e === src || e === tgt || (canHelp(src, e) && (src.kind === 'mob' || e.kind === 'player' && world.sameParty(src, e) || e.owner === src.id))) allies.push(e);
+        else if (e === src || e === tgt || (canHelp(src, e) && (src.kind === 'mob' || e.kind === 'player' && world.sameParty(src, e) || e.owner === src.id || e.escort && world.sameParty(src, ownerOf(e))))) allies.push(e);
       }
       if (foes.length > AREA_CAP) { foes.sort((a, b) => dist2d(a, c) - dist2d(b, c)); foes.length = AREA_CAP; }
     } else if (tgt) {
@@ -471,7 +502,7 @@ export function buildCombat(world, deps) {
         if (f.kind === 'damage') {
           let n = (f.base || 0) + (f.power || 0) * pw;
           if (f.weapon) n += f.weapon * between(...st.weapon.damage);
-          dealDamage(src, e, n, { school: ab.school, ability: ab.id });
+          if (dealDamage(src, e, n, { school: ab.school, ability: ab.id }).result === 'parry') break;   // отбит удар не носи и отрова, и тласък
         } else if (f.kind === 'aura' && f.to !== 'self' && AURAS[f.aura]?.debuff !== false) addAura(src, e, f.aura);
         else if (f.kind === 'knockback') knockback(ab.area?.center === 'target' ? point : src, e, f.distance);
         else if (f.kind === 'taunt') { markCombat(src, e); if (e.kind === 'mob') world.ai?.onTaunt?.(e, src); }
@@ -525,19 +556,19 @@ export function buildCombat(world, deps) {
   function swingPlayer(p, m) {
     const t = world.entities.get(p.target);
     if (!t || !canAttack(p, t)) { if (!t || t.dead) p.attacking = false; return; }
-    if (world.now < (p.nextSwing || 0) || p.cast || p.blocking || m.stunned || p.dodgeUntil > world.now || p.anim === 'swim') return;
-    const w = p.stats.weapon, range = w.range || MELEE_RANGE;
+    if (world.now < (p.nextSwing || 0) || p.cast || p.blocking || m.stunned || p.dodgeUntil > world.now || p.anim === 'swim' || p.anim === 'dive') return;
+    const w = p.stats.weapon, range = reachOf(w), close = w.kind === 'staff' && inRange(p, t, MELEE_RANGE), ranged = isRanged(w) && !close;
     if (!inRange(p, t, range) || (m.stealth && dist2d(p, t) > range)) return;
+    if (ranged && !canSee(p, t)) { p.nextSwing = world.now + 250; return void fail(p, tx('Не виждаш целта.'), 'no_target'); }
     dismount(p);
     p.nextSwing = world.now + Math.max(400, (w.speed * 1000) / ((p.stats.attackSpeed || 1) * m.attackSpeed));
-    const ranged = RANGED.has(w.kind) || range > 6;
     const travel = ranged ? Math.round((dist2d(p, t) / PROJECTILE_SPEED) * 1000) : 0;
-    const n = between(...w.damage) + powerOf(p, m) * AUTO_POWER * w.speed;
+    const n = w.kind === 'staff' && ranged ? between(...w.damage) * STAFF_SPARK : between(...w.damage) + powerOf(p, m) * AUTO_POWER * w.speed;
     emit({ k: 'swing', src: p.id, tgt: t.id, weapon: w.kind, travel }, p);
     const hit = () => {
       if (!inWorld(p) || !canAttack(p, t)) return;
       const r = dealDamage(p, t, n, { school: w.kind === 'staff' && ranged ? 'arcane' : 'physical' });
-      if (r.result !== 'dodge' && CLASSES[p.classId]?.resource === 'rage') gainRes(p, 4 + w.speed * 2.5);
+      if (r.result !== 'dodge' && r.result !== 'parry' && CLASSES[p.classId]?.resource === 'rage') gainRes(p, 4 + w.speed * 2.5);
       breakStealth(p);
     };
     if (travel > 40) later(travel, hit); else hit();
@@ -648,5 +679,5 @@ export function buildCombat(world, deps) {
     }
   }
 
-  return { tick, cast, cancelCast, setAttack, dodge, setBlock, canAttack, canHelp, dealDamage, heal, addAura, removeAura, clearAuras, modsOf, useMobAbility, mobSwing, inRange, kill, statsOf };
+  return { tick, cast, cancelCast, setAttack, dodge, setBlock, canAttack, canHelp, dealDamage, heal, addAura, removeAura, clearAuras, modsOf, useMobAbility, mobSwing, inRange, canSee, kill, statsOf };
 }

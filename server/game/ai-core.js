@@ -3,6 +3,7 @@ import { isNight as nightAt } from '../../shared/constants.js';
 import { dist2d, clamp, yawTo, bodyRadius, structureAt } from './combat-util.js';
 import { planSpawns } from './ai-spawn.js';
 import { startBoss, thinkBoss } from './ai-boss.js';
+import { buildEscort } from './ai-escort.js';
 
 export const WAKE_RADIUS = 150;
 const SLEEP_RADIUS = 165, SCAN_MS = 500, THINK_MS = 200, CORPSE_MS = 10000;
@@ -15,9 +16,11 @@ export function buildAI(world, combat, deps) {
   const between = (a, b) => a + rnd() * (b - a);
   const slots = [];                      // места на популацията; slot.e = живото същество или null
   const roamers = new Set();             // призовани: босове, помощници, спътници
+  const corpses = new Set();             // тела с плячка, чието място вече е свободно за нов обитател
   const packs = new Map();
   let awake = [], nextScan = 0, last = null, night = null;
   const ctx = { world, combat, deps, rnd, between, moveToward, summonAdds, addThreat, threatList, roamers };
+  const escort = buildEscort(ctx, { make, engage, drop, roamers, awakeList: () => awake });
 
   // ---------- създаване ----------
   function make(def, level, x, z) {
@@ -41,8 +44,8 @@ export function buildAI(world, combat, deps) {
     return e;
   }
   function drop(e) {
-    if (e._slot) { e._slot.e = null; packs.get(e._pack)?.delete(e); }
-    roamers.delete(e);
+    if (e._slot) { if (e._slot.e === e) e._slot.e = null; packs.get(e._pack)?.delete(e); }
+    roamers.delete(e); corpses.delete(e);
     world.remove(e.id);
   }
   function spawnAll() {
@@ -84,7 +87,7 @@ export function buildAI(world, combat, deps) {
   function summonFor(src, mobId, count) {
     if (src.kind === 'mob') return summonAdds(src, mobId, count);
     const def = MOBS[mobId]; if (!def) return 0;
-    for (const e of [...roamers]) if (e.owner === src.id && e.mob === mobId) drop(e);
+    for (const e of [...roamers]) if (e.owner === src.id && e.mob === mobId && !e.escort) drop(e);
     for (let i = 0; i < count; i++) {
       const a = src.yaw + (i ? (i % 2 ? 1 : -1) * 0.9 * Math.ceil(i / 2) : 0.5), x = src.x + Math.sin(a) * 2, z = src.z + Math.cos(a) * 2, ok = isWalkable(x, z);
       const e = make(def, src.level, ok ? x : src.x, ok ? z : src.z);
@@ -120,6 +123,7 @@ export function buildAI(world, combat, deps) {
   }
   function onDamaged(mob, src, amount) {
     if (mob.dead || src === mob || src.dead && src.kind !== 'player') return;
+    if (mob.escort) return;                                  // пътникът сам решава (ai-escort)
     if (mob.owner != null) { if (!mob.target && combat.canAttack(mob, src)) mob.target = src.id; return; }
     if (mob.state === 'return' || !combat.canAttack(mob, src)) return;
     addThreat(mob, src, Math.max(1, amount) * roleK(src));
@@ -138,10 +142,11 @@ export function buildAI(world, combat, deps) {
     engage(mob, src);
   }
   function onStealth(p) { for (const m of awake) if (m.threat.delete(p.id) && m.target === p.id) m.target = null; }
-  function onOwnerHurt(p, src) { for (const e of roamers) if (e.owner === p.id && !e.target && combat.canAttack(e, src)) e.target = src.id; }
+  function onOwnerHurt(p, src) { for (const e of roamers) if (e.owner === p.id && !e.escort && !e.target && combat.canAttack(e, src)) e.target = src.id; }
   function onDeath(e) {
     if (e.kind === 'player') { for (const m of awake) { m.threat.delete(e.id); if (m.target === e.id) m.target = null; } return; }
-    e.state = 'dead'; e.target = null; e.respawnAt = world.now + CORPSE_MS;
+    e.state = 'dead'; e.target = null; e._diedAt = world.now; e.respawnAt = world.now + CORPSE_MS;   // ядрото отлага respawnAt или lootUntil, докато има плячка
+    if (e.escort) { escort.finish(e, false); return; }
     if (e._slot) { e._slot.respawnAt = world.now + respawnMs(e.def); }
     if (e.def.boss) for (const a of roamers) if (a.summoner === e.id && !a.dead) combat.kill(a, e);
   }
@@ -211,6 +216,7 @@ export function buildAI(world, combat, deps) {
       if (combat.modsOf(p).stealth) r = Math.max(1.5, r * 0.2);
       if (d < r && d < bd && combat.canAttack(e, p) && !inSafeZone(p.x, p.z)) { best = p; bd = d; }
     }
+    for (const o of escort.escorts) if (!o.dead) { const d = dist2d(o, e); if (d < def.aggro * 0.8 && d < bd && Math.abs(o.y - e.y) < 12 && combat.canAttack(e, o) && !inSafeZone(o.x, o.z)) { best = o; bd = d; } }
     return best;
   }
 
@@ -262,14 +268,16 @@ export function buildAI(world, combat, deps) {
     const m = combat.modsOf(e);
     if (m.stunned) return setAnim(e, 'idle');
     if (thinking && useAbilities(e, t)) return setAnim(e, 'idle');
-    const range = def.range || 2.5, d = dist2d(e, t), ranged = range > 6, inReach = combat.inRange(e, t, range);
+    const range = def.range || 2.5, d = dist2d(e, t), ranged = range > 6;
+    if (ranged && thinking) e._sees = combat.canSee(e, t);
+    const inReach = combat.inRange(e, t, range) && (!ranged || e._sees !== false);   // зад хълм стрелецът се приближава
     if (inReach && now >= e.nextSwing && !e.cast) { combat.mobSwing(e, t); e._contact = e._progress = now; }
     if (ranged && d < 5 && e._kiteUntil == null && rnd() < 0.02) e._kiteUntil = now + 1400;   // стрелецът отстъпва от време на време
     if (e._kiteUntil != null) {
       if (now > e._kiteUntil + 5000) e._kiteUntil = null;
       else if (now < e._kiteUntil) { moveToward(e, e.x * 2 - t.x, e.z * 2 - t.z, def.speed * 0.8, dt); return; }
     }
-    const stop = ranged ? range * 0.8 : Math.max(1.1, range * 0.55 + (bodyRadius(e) + bodyRadius(t)) * 0.6);
+    const stop = ranged ? (e._sees === false ? 3 : range * 0.8) : Math.max(1.1, range * 0.55 + (bodyRadius(e) + bodyRadius(t)) * 0.6);
     if (d > stop && !(ranged && inReach && d <= range * 0.9)) {
       const speed = def.speed * (e._rage ? 1.12 : 1);
       const moved = moveToward(e, t.x, t.z, speed, dt);
@@ -340,6 +348,7 @@ export function buildAI(world, combat, deps) {
 
   // ---------- време ----------
   function nearPlayer(x, z, r) { for (const p of world.players.values()) { const dx = p.x - x, dz = p.z - z; if (dx * dx + dz * dz < r * r) return true; } return false; }
+  const rotten = (e) => world.now >= Math.max(e.respawnAt, e.lootUntil || 0);   // тялото чака, докато в него има плячка
   function scan() {
     const n = nightAt(world.now), was = new Set(awake);
     awake = [];
@@ -351,14 +360,19 @@ export function buildAI(world, combat, deps) {
         if (world.now >= s.respawnAt && !nearPlayer(s.x, s.z, 22)) fill(s);
         continue;
       }
-      if (e.dead) { if (world.now >= e.respawnAt) drop(e); continue; }
+      if (e.dead) {
+        if (rotten(e)) drop(e);
+        else if (world.now >= e._diedAt + CORPSE_MS) { corpses.add(e); s.e = null; packs.get(e._pack)?.delete(e); }
+        continue;
+      }
       if (s.def.night && !n && e.state !== 'chase') { drop(e); s.respawnAt = 0; continue; }   // нощните твари си отиват със зората
       if (e.state !== 'idle' || nearPlayer(e.x, e.z, was.has(e) ? SLEEP_RADIUS : WAKE_RADIUS)) awake.push(e);
       else if (e.anim !== 'idle') { e.anim = 'idle'; e._goal = null; }
     }
     night = n;
+    for (const e of [...corpses]) if (rotten(e)) drop(e);
     for (const e of [...roamers]) {
-      if (e.dead) { if (world.now >= e.respawnAt) drop(e); continue; }
+      if (e.dead) { if (rotten(e)) drop(e); continue; }
       if (e.expires && world.now > e.expires && (e.owner != null || e.state !== 'chase')) { drop(e); continue; }
       if (e.summoner != null) { const b = actor(e.summoner); if (!b || (e.state !== 'chase' && b.state !== 'chase')) { drop(e); continue; } }
       awake.push(e);
@@ -376,10 +390,11 @@ export function buildAI(world, combat, deps) {
         case 'return': thinkReturn(e, dt); break;
         case 'flee': flee(e, dt, thinking); break;
         case 'pet': pet(e, dt, thinking); break;
+        case 'escort': escort.think(e, dt, thinking); break;
         default: idle(e, dt, thinking);
       }
     }
   }
 
-  return { tick, spawnAll, summon, summonFor, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
+  return { tick, spawnAll, summon, summonFor, startEscort: escort.start, stopEscort: escort.stop, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
 }
