@@ -13,7 +13,7 @@ import argparse, json, time
 from multiprocessing import Pool
 from pathlib import Path
 
-from lib import OUT, Ears, Synth, filename, jobs, plan, save_takes, say_rules, score, takes, tkey
+from lib import OUT, Ears, Synth, filename, jobs, plan, save_takes, say_rules, score, split_words, takes, tkey
 
 MODEL = "deepdml/faster-whisper-large-v3-turbo-ct2"
 E = S = None
@@ -25,10 +25,29 @@ def init(model, threads, synth):
     S = Synth(threads) if synth else None
 
 
-def hear(x):
-    f, text, lang = x
-    t = E(OUT / lang / f, lang)
-    return f, {"hyp": t, **score(text, t, lang)}
+def hear(pack):
+    """Няколко кратки записа в един прозорец от 30 сек; който не излезе точен, се слуша и сам."""
+    import numpy as np
+    x = [E.pcm(OUT / lang / f) for f, _, lang in pack]
+    gap, out = np.zeros(11200, np.float32), []
+    joint = split_words([t for _, t, _ in pack], E.text(np.concatenate([y for w in x for y in (w, gap)]), pack[0][2]), pack[0][2]) if len(pack) > 1 else [None]
+    for (f, text, lang), w, t in zip(pack, x, joint):
+        if t is None or score(text, t, lang)["c"]:
+            t = E.text(w, lang)
+        out.append((f, {"hyp": t, **score(text, t, lang)}))
+    return out
+
+
+def packs(todo, lang):
+    out, cur, size = [], [], 0.0
+    for f, x in todo.items():
+        sec = (OUT / lang / f).stat().st_size / 6000 + 0.7  # грубо, с резерв
+        if cur and size + sec > 28:
+            out.append(cur)
+            cur, size = [], 0.0
+        cur.append(x)
+        size += sec
+    return out + ([cur] if cur else [])
 
 
 def retake(x):
@@ -67,9 +86,11 @@ def main():
     t0 = time.time()
     if todo:
         with Pool(min(a.workers, len(todo)), init, (a.model, a.threads, False)) as pool:
-            for n, (f, r) in enumerate(pool.imap_unordered(hear, todo.values()), 1):
-                heard[f] = r
-                if n % 50 == 0:
+            n = 0
+            for r in pool.imap_unordered(hear, packs(todo, a.lang)):
+                heard.update(r)
+                n += len(r)
+                if n % 50 < len(r):
                     cf.write_text(json.dumps(heard, ensure_ascii=False), "utf-8")
                     print(f"  {n}/{len(todo)}  {time.time() - t0:.0f} сек", flush=True)
     for j, p, f in items:  # сметката винаги е по днешните правила

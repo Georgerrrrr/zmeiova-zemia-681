@@ -11,7 +11,7 @@ export class GB {
   pop() { this.st.pop(); return this; }
   /** Материал: име на слой, цвят, излъчване 0..1, повторения на метър. */
   mat(tex, col = '#ffffff', em = 0, us = 0.25) { this.tex = L[tex] ?? 0; _c.set(col); this.col = [_c.r, _c.g, _c.b]; this.em = em; this.us = us; return this; }
-  vert(x, y, z, nx, ny, nz, u, v, k = 1) { _v.set(x, y, z).applyMatrix4(this.m); _n.set(nx, ny, nz).transformDirection(this.m); this.p.push(_v.x, _v.y, _v.z); this.n.push(_n.x, _n.y, _n.z); this.u.push(u, v); this.c.push(this.col[0] * k, this.col[1] * k, this.col[2] * k); this.l.push(this.tex, this.em, this.fl); return this.p.length / 3 - 1; }
+  vert(x, y, z, nx, ny, nz, u, v, k = 1) { _v.set(x, y, z).applyMatrix4(this.m); _n.set(nx, ny, nz).transformDirection(this.m); this.p.push(_v.x, _v.y, _v.z); this.n.push(_n.x, _n.y, _n.z); this.u.push(u, v); this.c.push(this.col[0] * k, this.col[1] * k, this.col[2] * k); this.l.push(this.tex, this.em, this.fl, this.us); return this.p.length / 3 - 1; }
   /** Четириъгълник a,b,c,d (обратно на часовника); uv по метри. ks = яркост по върхове. */
   quad(a, b, c, d, ks = [1, 1, 1, 1], us = this.us) {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = d[0] - a[0], vy = d[1] - a[1], vz = d[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
@@ -56,25 +56,39 @@ export class GB {
   /** Четирискатен покрив. */
   hip(w, h, d, y, o = 0.5) { const a = w / 2 + o, b = d / 2 + o, r = Math.max(0, b - a), y0 = y - 0.12, y1 = y + h, k = [0.86, 0.86, 1.06, 1.06]; if (b >= a) { this.quad([a, y0, b], [a, y0, -b], [0, y1, -r], [0, y1, r], k); this.quad([-a, y0, -b], [-a, y0, b], [0, y1, r], [0, y1, -r], k); this.tri([-a, y0, b], [a, y0, b], [0, y1, r], [0.86, 0.86, 1.06]); this.tri([a, y0, -b], [-a, y0, -b], [0, y1, -r], [0.86, 0.86, 1.06]); } else { this.push(0, 0, 0, Math.PI / 2); this.hip(d, h, w, y, o); this.pop(); } return this; }
   beam(a, b, r = 0.1, r1 = r, n = 5) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); this.st.push(this.m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...a), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)))); this.cyl(r, r1, l, n, 0, 0, 0, { ao: 0.95, uv: 1 }); this.pop(); return this; }
-  /** Неправилна скала (икосаедър), wob = грапавост. */
-  rock(rx, ry, rz, R, { wob = 0.28, det = 1, y = 0, x = 0, z = 0, ao = 0.6, flat = true } = {}) {
-    const g = new THREE.IcosahedronGeometry(1, det), p = g.attributes.position, H = new Map(), s0 = R() * 99;
-    const f = (i) => { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), k = `${X.toFixed(2)},${Y.toFixed(2)},${Z.toFixed(2)}`; if (!H.has(k)) H.set(k, 1 - wob / 2 + wob * Math.abs(Math.sin(X * 12.9 + Y * 78.2 + Z * 37.7 + s0) * 43758.5 % 1)); const q = H.get(k); return [x + X * rx * q, y + Y * ry * q, z + Z * rz * q]; };
-    for (let i = 0; i < p.count; i += 3) { const a = f(i), b = f(i + 1), c = f(i + 2), k = (v) => ao + (1.05 - ao) * Math.min(1, Math.max(0, (v[1] - y) / ry * 0.5 + 0.55)); this.tri(a, b, c, [k(a), k(b), k(c)]); } g.dispose(); return this;
+  /** Слепва върхове, смята гладки нормали, смесени с тези на стените: каменни ръбове без пластмасов блясък. pts: [x,y,z][], idx: тройки, k: яркост по връх. */
+  shell(pts, idx, k, crisp = 0.45) {
+    const S = pts.map(() => [0, 0, 0]), F = [];
+    for (let i = 0; i < idx.length; i += 3) { const a = pts[idx[i]], b = pts[idx[i + 1]], c = pts[idx[i + 2]], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(...n) || 1; for (let q = 0; q < 3; q++) { const s = S[idx[i + q]]; s[0] += n[0]; s[1] += n[1]; s[2] += n[2]; } F.push(n.map((v) => v / l)); }
+    for (const n of S) { const l = Math.hypot(...n) || 1; n[0] /= l; n[1] /= l; n[2] /= l; }
+    for (let i = 0; i < idx.length; i += 3) { const f = F[i / 3], b = this.p.length / 3; for (let q = 0; q < 3; q++) { const j = idx[i + q], v = pts[j], n = S[j]; this.vert(v[0], v[1], v[2], n[0] + (f[0] - n[0]) * crisp, n[1] + (f[1] - n[1]) * crisp, n[2] + (f[2] - n[2]) * crisp, (v[0] + v[2]) * this.us, v[1] * this.us, k(v)); } this.i.push(b, b + 1, b + 2); }
+    return this;
   }
-  /** Скален стълб: пръстени с неправилен контур, плоско осветени. prof(t) = радиус спрямо височината 0..1; sq = сплескване по z. */
+  /** Неправилна скала: кълбо, отсечено от случайни равнини, с леки издутини. wob = грапавост. */
+  rock(rx, ry, rz, R, { wob = 0.28, det = 1, y = 0, x = 0, z = 0, ao = 0.6 } = {}) {
+    const g = ICO[Math.min(3, det + (GB.fine ? 1 : 0))], s0 = R() * 99, cuts = Array.from({ length: 7 + det * 3 }, () => { const a = R() * 6.283, c = R() * 1.7 - 0.7, q = Math.sqrt(Math.max(0, 1 - c * c)); return [Math.sin(a) * q, c, Math.cos(a) * q, 1 - wob * (0.35 + R() * 1.0)]; });
+    const pts = g.p.map(([X, Y, Z]) => { let q = 1 + wob * 0.16 * (Math.sin(X * 5.1 + s0) + Math.sin(Y * 6.3 + s0 * 1.7 + X * 2) + Math.sin(Z * 5.7 + s0 * 2.3)); for (const c of cuts) { const d = X * c[0] + Y * c[1] + Z * c[2]; if (d > 0.05) q = Math.min(q, c[3] / d); } return [x + X * rx * q, y + Y * ry * q, z + Z * rz * q]; });
+    return this.shell(pts, g.i, (v) => ao + (1.05 - ao) * Math.min(1, Math.max(0, (v[1] - y) / ry * 0.5 + 0.55)), 0.5);
+  }
+  /** Скален стълб: пукнат на блокове, с первази. prof(t) = радиус спрямо височината 0..1; sq = сплескване по z. */
   pillar(r, h, R, { n = 8, m = 6, prof = () => 1, wob = 0.22, sq = 1, y = 0, x = 0, z = 0, ao = 0.55, lean = 0, tops = true } = {}) {
-    const lx = (R() - 0.5) * lean * h, lz = (R() - 0.5) * lean * h, G = [], base = Array.from({ length: n }, () => 1 - wob / 2 + R() * wob), a0 = R() * 6;
-    for (let j = 0; j <= m; j++) { const t = j / m, k = prof(t), o = []; for (let i = 0; i < n; i++) { const a = a0 + (i + (R() - 0.5) * 0.35) / n * Math.PI * 2, q = r * k * base[i] * (1 - wob * 0.25 + R() * wob * 0.5); o.push([x + lx * t + Math.sin(a) * q, y + h * (t + (j && j < m ? (R() - 0.5) * 0.35 / m : 0)), z + lz * t + Math.cos(a) * q * sq]); } G.push(o); }
-    const us = this.us; for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const e = (i + 1) % n, k0 = ao + (1 - ao) * Math.min(1, j / m * 3), k1 = ao + (1 - ao) * Math.min(1, (j + 1) / m * 3), v = 0.9 + ((i * 7 + j * 3) % 5) * 0.045; this.quad(G[j][i], G[j][e], G[j + 1][e], G[j + 1][i], [k0 * v, k0 * v, k1 * v, k1 * v], us); }
-    if (tops) { const T = G[m], c = [0, 0, 0]; for (const v of T) for (let q = 0; q < 3; q++) c[q] += v[q] / n; c[1] += r * 0.12; for (let i = 0; i < n; i++) this.tri(T[i], T[(i + 1) % n], c, [1, 1, 1.08]); } return this;
+    if (GB.fine) { n = Math.round(n * 1.9); m = Math.round(m * 2.2); }
+    const lx = (R() - 0.5) * lean * h, lz = (R() - 0.5) * lean * h, a0 = R() * 6, s0 = R() * 50, pts = [], idx = [], cut = Array.from({ length: 6 }, () => [R() * 6.283, 1 - wob * (0.15 + R() * 0.9), (R() - 0.5) * 0.5]), led = Array.from({ length: Math.ceil(m / 3) + 1 }, () => [R(), (R() - 0.4) * wob * 0.55]).sort((a, b) => a[0] - b[0]);
+    for (let j = 0; j <= m; j++) { const t = Math.min(1, j / m + (j && j < m ? (R() - 0.5) * 0.3 / m : 0)); let sh = 0; for (const l of led) if (t > l[0]) sh = l[1]; const k = prof(j / m) * (1 - sh);
+      for (let i = 0; i < n; i++) { const a = a0 + (i + (R() - 0.5) * 0.25) / n * 6.283; let q = 1 + wob * 0.3 * (Math.sin(a * 3 + s0 + t * 4) * 0.5 + Math.sin(a * 5 - s0 + t * 9) * 0.35) + (R() - 0.5) * wob * 0.22; for (const c of cut) { const d = Math.cos(a - c[0] - c[2] * t); if (d > 0.1) q = Math.min(q, c[1] / d); } pts.push([x + lx * t + Math.sin(a) * r * k * q, y + h * t, z + lz * t + Math.cos(a) * r * k * q * sq]); } }
+    for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) { const e = (i + 1) % n, A = j * n + i, B = j * n + e; idx.push(A, B, B + n, A, B + n, A + n); }
+    if (tops) { const c = [0, 0, 0]; for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) c[q] += pts[m * n + i][q] / n; c[1] += r * prof(1) * 0.16; pts.push(c); for (let i = 0; i < n; i++) idx.push(m * n + i, m * n + (i + 1) % n, pts.length - 1); }
+    return this.shell(pts, idx, (v) => ao + (1 - ao) * Math.min(1, Math.max(0, (v[1] - y) / h) * 3), 0.55);
   }
   get tris() { return this.i.length / 3; }
   build() {
     const g = new THREE.BufferGeometry(), n = this.p.length / 3, N = new Int8Array(n * 4), C = new Uint8Array(n * 4), Q = new Uint8Array(n * 4);
     for (let k = 0; k < n; k++) for (let q = 0; q < 3; q++) { N[k * 4 + q] = Math.round(this.n[k * 3 + q] * 127); C[k * 4 + q] = Math.max(0, Math.min(255, Math.sqrt(Math.max(0, this.c[k * 3 + q]) * 0.5) * 255)); }
-    for (let k = 0; k < n; k++) { Q[k * 4] = this.l[k * 3]; Q[k * 4 + 1] = this.l[k * 3 + 1] * 255; Q[k * 4 + 2] = this.l[k * 3 + 2]; }
+    for (let k = 0; k < n; k++) { Q[k * 4] = this.l[k * 4]; Q[k * 4 + 1] = this.l[k * 4 + 1] * 255; Q[k * 4 + 2] = this.l[k * 4 + 2]; Q[k * 4 + 3] = Math.min(255, this.l[k * 4 + 3] * 200); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aLay', new THREE.BufferAttribute(Q, 4, false));
     g.setIndex(n > 65535 ? new THREE.Uint32BufferAttribute(this.i, 1) : new THREE.Uint16BufferAttribute(this.i, 1)); g.computeBoundingSphere(); g.computeBoundingBox(); return g;
   }
 }
+GB.fine = true; // на ниско качество скалите се строят с по-малко стени
+/** Слепени икосаедри за скалите: върхове и индекси. */
+const ICO = [0, 1, 2, 3].map((d) => { const g = new THREE.IcosahedronGeometry(1, d), a = g.attributes.position, H = new Map(), p = [], i = []; for (let k = 0; k < a.count; k++) { const v = [a.getX(k), a.getY(k), a.getZ(k)], s = v.map((q) => Math.round(q * 1000)).join(); if (!H.has(s)) { H.set(s, p.length); p.push(v); } i.push(H.get(s)); } g.dispose(); return { p, i }; });

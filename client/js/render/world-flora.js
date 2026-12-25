@@ -11,7 +11,7 @@ import { groundAt } from './world-terrain.js';
 const TAU = Math.PI * 2, TREES = ['tree_oak', 'tree_beech', 'tree_birch', 'tree_pine', 'tree_spruce', 'tree_dead'];
 
 // ---------- листна геометрия
-class Leaf {
+export class Leaf {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.s = []; this.i = []; }
   v(x, y, z, nx, ny, nz, u, v, k, s) { const l = Math.hypot(nx, ny, nz) || 1; this.p.push(x, y, z); this.n.push(nx / l, ny / l, nz / l); this.u.push(u, v); const q = Array.isArray(k) ? k : [k, k, k]; this.c.push(...q); this.s.push(s); return this.s.length - 1; }
   /** Карта с текстура: център c, оси a (ширина) и b (височина), нормалата идва отвън. */
@@ -34,9 +34,9 @@ function broad(cell, H, blobs, trunkR, bark, cards, size, seed, bend = 0.5) {
     for (let i = 0; i < n; i++) { // точки по спирала върху кълбото
       const t = (i + 0.5) / n, yy = 1 - t * 1.75, q = Math.sqrt(Math.max(0, 1 - yy * yy)), a = i * 2.39996 + R(), d = [Math.sin(a) * q, yy, Math.cos(a) * q], rr = r * (0.72 + R() * 0.3), c = [X + d[0] * rr, Y + d[1] * rr * ry, Z + d[2] * rr], S = size * (0.8 + R() * 0.5);
       // картата гледа навън, леко разбъркана
-      const w = new THREE.Vector3(d[0] + (R() - 0.5) * 0.9, d[1] * 0.7 + (R() - 0.5) * 0.9, d[2] + (R() - 0.5) * 0.9).normalize(), up = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3().crossVectors(up, w).normalize(), B = new THREE.Vector3().crossVectors(w, A), g = R() * TAU, ca = Math.cos(g) * S, sa = Math.sin(g) * S;
+      const hueK = 0.86 + R() * 0.28, w = new THREE.Vector3(d[0] + (R() - 0.5) * 0.9, d[1] * 0.7 + (R() - 0.5) * 0.9, d[2] + (R() - 0.5) * 0.9).normalize(), up = new THREE.Vector3(0, 1, 0), A = new THREE.Vector3().crossVectors(up, w).normalize(), B = new THREE.Vector3().crossVectors(w, A), g = R() * TAU, ca = Math.cos(g) * S, sa = Math.sin(g) * S;
       const ax = A.clone().multiplyScalar(ca).addScaledVector(B, sa), bb = B.multiplyScalar(ca).addScaledVector(A, -sa);
-      L.card(cell, c, [ax.x, ax.y, ax.z], [bb.x, bb.y, bb.z], (x, y, z) => [(x - X) * 0.75 + x * 0.35, (y - Y) * 0.9 + (y - cy) * 0.3 + r * 0.32, (z - Z) * 0.75 + z * 0.35], (x, y, z) => { const k = clamp(0.62 + (y - (Y - r * ry)) / (2 * r * ry) * 0.62, 0.5, 1.25) * clamp(0.6 + Math.hypot(x - X, y - Y, z - Z) / r * 0.42, 0.6, 1.1); return [k * 1.04, k, k * 0.86]; }, (x, y, z) => sw(y) * 0.9 + 0.1);
+      L.card(cell, c, [ax.x, ax.y, ax.z], [bb.x, bb.y, bb.z], (x, y, z) => [(x - X) * 0.75 + x * 0.35, (y - Y) * 0.9 + (y - cy) * 0.3 + r * 0.32, (z - Z) * 0.75 + z * 0.35], (x, y, z) => { const k = clamp(0.5 + (y - (Y - r * ry)) / (2 * r * ry) * 0.72, 0.36, 1.25) * clamp(0.36 + Math.hypot(x - X, y - Y, z - Z) / r * 0.66, 0.4, 1.12) * hueK; return [k * 1.05, k, k * 0.88]; }, (x, y, z) => sw(y) * 0.9 + 0.1);
     } }
   return L.build();
 }
@@ -61,6 +61,8 @@ function fishGeo() { const L = new Leaf(); for (let i = 0; i < 5; i++) { const a
   const U = LEAF.oak[0] + LEAF.oak[2] * 0.5, V = LEAF.oak[1] + LEAF.oak[3] * 0.5; for (const [r, w, k] of [[1.5, 0.05, 1], [0.95, 0.04, 0.8]]) { let q = null; for (let i = 0; i <= 18; i++) { const a = i / 18 * TAU, s = Math.sin(a), c = Math.cos(a), o = [L.v(s * r, 0.05, c * r, 0, 1, 0, U, V, [3.4 * k, 3.8 * k, 5.6 * k], -1), L.v(s * (r + w), 0.05, c * (r + w), 0, 1, 0, U, V, [3.4 * k, 3.8 * k, 5.6 * k], -1)]; if (q) L.i.push(q[0], q[1], o[1], q[0], o[1], o[0]); q = o; } } return L.build(); }
 function rockGeo(kind, seed) {
   const g = new GB(), R = rng(seed);
+  if (kind === 'pebble') { g.mat('rockface', '#b8b2a6', 0, 0.7); g.rock(0.42, 0.26, 0.36, R, { y: 0.08, det: 0 }); g.rock(0.2, 0.13, 0.17, R, { x: 0.52, z: 0.2, y: 0.04, det: 0 }); return g.build(); }
+  if (kind === 'crag') { g.mat('rockface', '#c2bdb4', 0, 0.12); g.rock(1.25, 1.05, 1.0, R, { y: 0.25, det: 1, wob: 0.42, ao: 0.7 }); g.rock(0.7, 0.85, 0.75, R, { x: 0.8, y: 0.05, z: 0.3, det: 1, wob: 0.4, ao: 0.7 }); g.rock(0.6, 0.6, 0.7, R, { x: -0.85, y: 0, z: 0.4, det: 0, wob: 0.4, ao: 0.7 }); return g.build(); }
   if (kind === 'flint') { g.mat('rockface', '#8d8a88', 0, 0.5); for (const [x, z, s] of [[0, 0, 0.24], [0.3, 0.12, 0.17], [-0.2, 0.24, 0.14]]) g.rock(s * 1.3, s * 0.7, s, R, { x, z, y: s * 0.4, det: 0, wob: 0.5 }); return g.build(); }
   if (kind === 'salt') { g.mat('marble', '#ffffff', 0.04, 0.5); for (let i = 0; i < 7; i++) { const a = R() * TAU, q = R() * 0.55, s = 0.14 + R() * 0.2; g.rock(s, s * 0.9, s, R, { x: Math.sin(a) * q, z: Math.cos(a) * q, y: s * 0.4, det: 0, wob: 0.2 }); } return g.build(); }
   g.mat('rockface', kind === 'obsidian_vein' ? '#6d6670' : '#cfc8bd', 0, 0.22); g.rock(1.15, 0.95, 1.0, R, { y: 0.4 }); g.rock(0.62, 0.5, 0.7, R, { x: 0.95, y: 0.2, z: 0.3 }); g.rock(0.5, 0.42, 0.45, R, { x: -0.85, y: 0.15, z: 0.5 });
@@ -69,25 +71,29 @@ function rockGeo(kind, seed) {
   return g.build();
 }
 
-// ---------- импостори: всяко дърво се снима веднъж в атлас и до хоризонта е само плоскост
-function impostorAtlas(renderer, geos, atlas) {
-  const C = 256, rt = new THREE.WebGLRenderTarget(C * 4, C * 2, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }), scene = new THREE.Scene();
-  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: atlas } }, vertexShader: 'attribute vec4 aCol; varying vec2 vU; varying vec3 vC; varying vec3 vN; void main(){ vU = uv; vC = aCol.rgb * aCol.rgb * 2.0; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-    fragmentShader: 'uniform sampler2D map; varying vec2 vU; varying vec3 vC; varying vec3 vN; void main(){ vec4 t = texture2D(map, vU); if (t.a < 0.35) discard; vec3 n = normalize(vN); vec3 c = t.rgb * vC * (0.72 + 0.34 * n.y + 0.12 * n.z); gl_FragColor = vec4(sqrt(clamp(c, 0.0, 1.0)), 1.0); }' });
-  const mesh = new THREE.Mesh(geos[0], m); mesh.frustumCulled = false; scene.add(mesh); const cam = new THREE.OrthographicCamera(), old = renderer.getRenderTarget(), ac = renderer.autoClear, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha(), sh = renderer.shadowMap.enabled, size = [];
-  const bg = ['#5f7a33', '#5d8038', '#88a044', '#4f7038', '#38583a', '#8f7a62'], tm = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = false;
-  renderer.setRenderTarget(rt); renderer.autoClear = false; rt.scissorTest = true;
-  geos.forEach((g, i) => { const b = g.boundingBox, h = b.max.y * 1.02, w = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * 2.05, s = Math.max(w, h); size.push([s, s]); mesh.geometry = g; cam.left = -s / 2; cam.right = s / 2; cam.bottom = -0.1; cam.top = s - 0.1; cam.near = 0.1; cam.far = 200; cam.position.set(0, s * 0.22, 60); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); rt.viewport.set((i % 4) * C, (i >> 2) * C, C, C); rt.scissor.copy(rt.viewport); renderer.setRenderTarget(rt); const c = new THREE.Color().setStyle(bg[i], THREE.LinearSRGBColorSpace); renderer.setClearColor(c, 0); renderer.clear(); renderer.render(scene, cam); });
-  renderer.setRenderTarget(old); renderer.autoClear = ac; renderer.setClearColor(cc, ca); renderer.toneMapping = tm; renderer.shadowMap.enabled = sh; m.dispose(); return { tex: rt.texture, size };
+// ---------- импостори: всяко дърво се снима веднъж (цвят и нормали) и до хоризонта е само плоскост със собствено осветление
+function createImpostors(renderer, atlas) {
+  const mk = () => { const t = new THREE.WebGLRenderTarget(4, 4, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter }); t.texture.anisotropy = 2; return t; }, rt = mk(), rn = mk();
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { map: { value: atlas }, uN: { value: 0 } }, vertexShader: 'attribute vec4 aCol; varying vec2 vU; varying vec3 vC; varying vec3 vN; void main(){ vU = uv; vC = aCol.rgb * aCol.rgb * 2.0; vN = normal; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform sampler2D map; uniform float uN; varying vec2 vU; varying vec3 vC; varying vec3 vN; void main(){ vec4 t = texture2D(map, vU); if (t.a < 0.4) discard; gl_FragColor = uN > 0.5 ? vec4(normalize(vN) * 0.5 + 0.5, 1.0) : vec4(sqrt(clamp(t.rgb * vC, 0.0, 1.0)), 1.0); }' });
+  const scene = new THREE.Scene(), mesh = new THREE.Mesh(new THREE.BufferGeometry(), m), cam = new THREE.OrthographicCamera(), cc = new THREE.Color(), bg = new THREE.Color(), size = TREES.map(() => new THREE.Vector2(1, 1)); mesh.frustumCulled = false; scene.add(mesh);
+  const BG = ['#565e30', '#54642f', '#6f7a3c', '#4c5a38', '#36482f', '#7a6c58'];
+  function bake(geos, C) {
+    const old = renderer.getRenderTarget(), ac = renderer.autoClear, ca = renderer.getClearAlpha(), sh = renderer.shadowMap.enabled, tm = renderer.toneMapping; renderer.getClearColor(cc); renderer.toneMapping = THREE.NoToneMapping; renderer.shadowMap.enabled = false; renderer.autoClear = false;
+    for (const [t, isN] of [[rt, 0], [rn, 1]]) { t.setSize(C * 4, C * 2); t.scissorTest = true; m.uniforms.uN.value = isN;
+      geos.forEach((g, i) => { const b = g.boundingBox, h = b.max.y * 1.02, w = Math.max(b.max.x, -b.min.x, b.max.z, -b.min.z) * 2.05, q = Math.max(w, h); size[i].set(q, q); mesh.geometry = g; cam.left = -q / 2; cam.right = q / 2; cam.bottom = -0.1; cam.top = q - 0.1; cam.near = 0.1; cam.far = 200; cam.position.set(0, q * 0.22, 60); cam.lookAt(0, 0, 0); cam.updateProjectionMatrix(); t.viewport.set((i % 4) * C, (i >> 2) * C, C, C); t.scissor.copy(t.viewport); renderer.setRenderTarget(t); renderer.setClearColor(isN ? bg.setRGB(0.5, 0.6, 0.85) : bg.setStyle(BG[i], THREE.LinearSRGBColorSpace), 0); renderer.clear(); renderer.render(scene, cam); }); }
+    renderer.setRenderTarget(old); renderer.autoClear = ac; renderer.setClearColor(cc, ca); renderer.toneMapping = tm; renderer.shadowMap.enabled = sh;
+  }
+  return { map: rt.texture, nor: rn.texture, size, bake };
 }
-const IMP_V = /* glsl */`attribute vec4 iP; attribute vec4 iD; uniform vec4 uNear; uniform vec2 uSz[6]; varying vec2 vU; varying vec3 vW; varying vec3 vTi; varying vec3 vR; uniform float uTime;
-void main(){ vec3 b = iP.xyz; float d = distance(b.xz, uNear.xz); int ty = int(iD.x + 0.5); vec2 sz = uSz[ty] * iP.w; vec2 to = normalize(cameraPosition.xz - b.xz); vec3 r = vec3(to.y, 0.0, -to.x); vR = vec3(to.x, 0.0, to.y);
-  float keep = step(uNear.w, d) * step(0.5, iD.z); vec2 q = position.xy; vec3 w = b + (r * q.x * sz.x * (iD.w > 0.5 ? -1.0 : 1.0) + vec3(0.0, (q.y - 0.02) * sz.y, 0.0)) * keep; vU = (vec2(q.x + 0.5, q.y) * 0.985 + 0.0075 + vec2(mod(iD.x, 4.0), floor(iD.x / 4.0 + 0.01))) / vec2(4.0, 2.0);
-  vW = w; vTi = vec3(0.84 + 0.34 * iD.y, 0.88 + 0.24 * iD.y, 0.9); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
-const IMP_F = /* glsl */`precision highp float; uniform sampler2D map; uniform vec3 uLightDir, uLightCol, uAmb; varying vec2 vU; varying vec3 vW; varying vec3 vTi; varying vec3 vR; ${ATMO_GLSL}
-void main(){ vec4 t = texture2D(map, vU); float dist = distance(vW, cameraPosition); if (t.a * (1.0 + dist * 0.0016) < 0.45) discard; vec3 e = t.rgb / max(t.a, 0.2); vec3 c = e * e * vTi;
-  vec2 f = fract(vU * vec2(4.0, 2.0)); vec3 n = normalize(vR * 0.55 + vec3(vR.z, 0.0, -vR.x) * (f.x - 0.5) * 1.7 + vec3(0.0, f.y * 0.95 - 0.1, 0.0));
-  vec3 l = uLightCol * (max(dot(n, uLightDir) * 0.8 + 0.2, 0.0) + 0.55 * pow(max(dot(normalize(vW - cameraPosition), uLightDir), 0.0), 4.0)) + uAmb * (0.62 + 0.38 * f.y);
+const IMP_V = /* glsl */`attribute vec4 iP; attribute vec4 iD; uniform vec4 uNear; uniform vec2 uSz[6]; varying vec2 vU; varying vec3 vW; varying vec4 vTi; varying vec3 vR; uniform float uTime;
+void main(){ vec3 b = iP.xyz; float d = distance(b.xz, uNear.xz); int ty = int(iD.x + 0.5); vec2 sz = uSz[ty] * iP.w * vec2(0.92 + 0.2 * fract(iD.y * 7.3), 0.92 + 0.16 * iD.y); vec2 to = normalize(cameraPosition.xz - b.xz); vec3 r = vec3(to.y, 0.0, -to.x); vR = vec3(to.x, 0.0, to.y);
+  float keep = step(uNear.w, d) * step(0.5, iD.z); vec2 q = position.xy; float fl = iD.w > 0.5 ? -1.0 : 1.0; vec3 w = b + (r * q.x * sz.x * fl + vec3(0.0, (q.y - 0.02) * sz.y, 0.0)) * keep; vU = (vec2(q.x + 0.5, q.y) * 0.985 + 0.0075 + vec2(mod(iD.x, 4.0), floor(iD.x / 4.0 + 0.01))) / vec2(4.0, 2.0);
+  vW = w; vTi = vec4(0.74 + 0.46 * iD.y, 0.82 + 0.3 * iD.y, 0.86, fl); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
+const IMP_F = /* glsl */`precision highp float; uniform sampler2D map, uNor; uniform vec3 uLightDir, uLightCol, uAmb; varying vec2 vU; varying vec3 vW; varying vec4 vTi; varying vec3 vR; ${ATMO_GLSL}
+void main(){ vec4 t = texture2D(map, vU); float dist = distance(vW, cameraPosition); if (t.a * (1.0 + dist * 0.0016) < 0.45) discard; vec3 e = t.rgb; vec3 c = e * e * vTi.rgb;
+  vec2 f = fract(vU * vec2(4.0, 2.0)); vec3 k = texture2D(uNor, vU).rgb * 2.0 - 1.0; vec3 n = normalize(vec3(vR.z, 0.0, -vR.x) * k.x * vTi.w + vec3(0.0, k.y, 0.0) + vR * max(k.z, 0.0));
+  float nl = max(dot(n, uLightDir), 0.0); vec3 l = uLightCol * (nl * 0.95 + vec3(1.15, 1.1, 0.55) * 0.5 * pow(max(dot(normalize(vW - cameraPosition), uLightDir), 0.0), 4.0)) + uAmb * (0.42 + 0.34 * n.y + 0.24 * f.y);
   gl_FragColor = vec4(atmoFog(c * l, vW, cameraPosition), 1.0);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -104,19 +110,23 @@ const FLOW = [ // по област: [вид, тежест, мин. размер
   [['grass', 6, 0.5, 0.85], ['fern', 2.6, 0.8, 1.4], ['heather', 0.6, 0.45, 0.6]], [['grass', 7, 0.5, 0.8], ['fern', 1.4, 0.7, 1.2], ['heather', 0.8, 0.45, 0.6], ['blue', 0.4, 0.4, 0.5]], [['grass', 8, 0.4, 0.7], ['heather', 0.8, 0.4, 0.55], ['yellow', 0.6, 0.4, 0.5], ['daisy', 0.6, 0.35, 0.5]], [['grass', 1, 0.4, 0.6]]];
 const FIELD = { 1: 'wheat', 3: 'lavender', 4: 'poppy', 5: 'rose' };
 
-export function createFlora({ scene, renderer, atlas, leafMat, grassMat, rockMat, quality }) {
-  const rad = { tree: 80, small: 60, grass: 40 };
-  const G = {
-    tree_oak: broad('oak', 9.5, [[0, 6.3, 0, 2.9, 0.78], [2.2, 5.4, 0.7, 2.1], [-1.9, 5.6, 1.1, 2.1], [0.2, 5.2, -2.1, 2.1], [0.3, 8.0, 0.2, 1.9]], 0.42, BROWN, 92, 2.3, 3),
-    tree_beech: broad('beech', 12, [[0, 7.6, 0, 2.5, 1.05], [1.4, 6.1, 1.0, 1.9], [-1.5, 6.4, -0.6, 1.9], [0.1, 10.2, 0, 1.9, 1.1]], 0.36, GREY, 84, 2.2, 7, 0.25),
-    tree_birch: broad('birch', 10, [[0, 6.6, 0, 1.55, 1.35], [0.8, 5.2, 0.4, 1.2, 1.1], [-0.7, 5.6, -0.5, 1.2, 1.1], [0, 8.6, 0, 1.15, 1.2]], 0.2, WHITE, 64, 1.75, 12, 0.5),
-    tree_pine: conifer('pine', 12.5, 3.1, 9, 8, 0.1, 5.2, 0.34, [1.35, 0.85, 0.55], 21, 1), tree_spruce: conifer('spruce', 14.5, 3.7, 15, 9, 0.5, 1.3, 0.34, DARK, 33), tree_dead: dead(9),
+/** Моделите: на ниско с толкова карти, колкото и преди; на средно и високо с по-плътни корони. */
+function makeGeos(q) {
+  const k = { low: 0.95, medium: 1.35, high: 1.9 }[q], c = (n) => Math.round(n * k), z = { low: 1.12, medium: 1, high: 0.94 }[q], tier = { low: 0, medium: 1, high: 4 }[q];
+  return {
+    tree_oak: broad('oak', 9.5, [[0, 6.3, 0, 2.9, 0.78], [2.2, 5.4, 0.7, 2.1], [-1.9, 5.6, 1.1, 2.1], [0.2, 5.2, -2.1, 2.1], [0.3, 8.0, 0.2, 1.9], [-1.6, 7.2, -1.2, 1.5]], 0.42, BROWN, c(96), 2.35 * z, 3),
+    tree_beech: broad('beech', 12, [[0, 7.6, 0, 2.5, 1.05], [1.4, 6.1, 1.0, 1.9], [-1.5, 6.4, -0.6, 1.9], [0.6, 9.0, -0.9, 1.6], [0.1, 10.2, 0, 1.9, 1.1]], 0.36, GREY, c(88), 2.3 * z, 7, 0.25),
+    tree_birch: broad('birch', 10, [[0, 6.6, 0, 1.55, 1.35], [0.8, 5.2, 0.4, 1.2, 1.1], [-0.7, 5.6, -0.5, 1.2, 1.1], [0, 8.6, 0, 1.15, 1.2]], 0.2, WHITE, c(64), 1.8 * z, 12, 0.5),
+    tree_pine: conifer('pine', 12.5, 3.1, 9 + tier, q === 'low' ? 8 : 9, 0.1, 5.2, 0.34, [1.35, 0.85, 0.55], 21, 1), tree_spruce: conifer('spruce', 14.5, 3.6, 15 + tier, 9 + (q === 'high' ? 2 : 0), 0.5, 1.1, 0.34, DARK, 33), tree_dead: dead(9),
     branch: branchGeo(), bush_berry: bushGeo('berry', 1.7, 1.35, 7, 5), herb_rose: bushGeo('rose', 1.5, 1.2, 6, 8), mushroom: cross('mushroom', 0.55, 0.5, 3, 2), herb_sage: cross('sage', 0.75, 0.75, 4, 3), herb_edelweiss: cross('edelweiss', 0.6, 0.55, 4, 4), reed: cross('reed', 1.9, 2.5, 4, 6), fish_spot: fishGeo(), stump: stumpGeo(),
+    x_klek: bushGeo('pine', 2.6, 1.25, 9, 14), x_shrub: bushGeo('beech', 1.9, 1.5, 7, 16), x_pebble: rockGeo('pebble', 11), x_crag: rockGeo('crag', 12),
     rock: rockGeo('rock', 4), flint: rockGeo('flint', 5), salt: rockGeo('salt', 6), copper_vein: rockGeo('copper_vein', 7), iron_vein: rockGeo('iron_vein', 8), silver_vein: rockGeo('silver_vein', 9), obsidian_vein: rockGeo('obsidian_vein', 10),
   };
-  const isRock = new Set(['rock', 'flint', 'salt', 'copper_vein', 'iron_vein', 'silver_vein', 'obsidian_vein']), M = {};
-  const mk = (t, cap) => { const g = G[t], m = new THREE.InstancedMesh(g, isRock.has(t) ? rockMat : leafMat, cap), a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); g.setAttribute('aInst', a); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = t.startsWith('tree') || isRock.has(t) || t.includes('bush') || t === 'herb_rose'; m.name = t; if (M[t]) { scene.remove(M[t]); M[t].dispose(); } scene.add(m); return M[t] = m; };
-  for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32);
+}
+export function createFlora({ scene, renderer, atlas, quality }) {
+  const rad = { tree: 80, small: 60, grass: 40 }; let G = {}, rockMat = null, leafMat = null, grassMat = null, texOk = false;
+  const isRock = new Set(['rock', 'flint', 'salt', 'copper_vein', 'iron_vein', 'silver_vein', 'obsidian_vein', 'x_pebble', 'x_crag']), M = {};
+  const mk = (t, cap) => { const g = G[t], m = new THREE.InstancedMesh(g, isRock.has(t) ? rockMat : leafMat, cap), a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); g.setAttribute('aInst', a); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = t.startsWith('tree') || (isRock.has(t) && t !== 'x_pebble') || t === 'x_klek' || t === 'x_shrub' || t.includes('bush') || t === 'herb_rose'; m.name = t; if (M[t]) { scene.remove(M[t]); M[t].dispose(); } scene.add(m); return M[t] = m; };
 
   // ---- декоративни дървета там, където не се стига: извън границата и по урвите
   const decor = [], DC = 32, dgrid = new Map();
@@ -127,19 +137,35 @@ export function createFlora({ scene, renderer, atlas, leafMat, grassMat, rockMat
       if (b >= 0) { const dx = (heightRaw(px + 3, pz) - heightRaw(px - 3, pz)) / 6, dz = (heightRaw(px, pz + 3) - heightRaw(px, pz - 3)) / 6, g = dx * dx + dz * dz; if (g < 1.5 || g > 4 || riverDist(px, pz) < 2 || roadDist(px, pz) < 3 || poiAt(px, pz)) continue; } else if (riverDist(px, pz) < 2) continue;
       const r = regionIndexAt(px, pz), t = y > 55 ? 4 : v < 0.65 ? kinds[r] : v < 0.85 ? (r === 7 ? 3 : r === 6 ? 4 : 2) : 1, n = { id: -1, type: TREES[t], x: px, y, z: pz, rot: s * TAU, scale: 0.8 + s * 0.5 }; decor.push(n); const k = Math.floor(px / DC) * 4096 + Math.floor(pz / DC); let c = dgrid.get(k); if (!c) dgrid.set(k, c = []); c.push(n);
     } }
+  // ---- само за окото: камъчета, клек, храсти и канари по стръмното (без колизия, затова малки или на непроходими места)
+  const CL = 16, cl = new Map();
+  function clutter(i, j) {
+    const key = i * 4096 + j; let o = cl.get(key); if (o) return o; if (cl.size > 900) cl.clear(); cl.set(key, o = []); const R = rng((hash2(i, j, 21) * 4294967296) >>> 0), x0 = i * CL, z0 = j * CL;
+    for (let n = 0; n < 9; n++) { const x = x0 + R() * CL, z = z0 + R() * CL, u = R(), v = R(), w = R(); if (isSea(x, z) || Math.abs(x) > WORLD_W / 2 - 8 || Math.abs(z) > WORLD_D / 2 - 8) continue; const y = heightAt(x, z), P = poiAt(x, z); if (P && P.kind !== 'landmark' && P.kind !== 'altar') continue; if (waterAt(x, z) > y - 0.05 || roadDist(x, z) < 0.4) continue;
+      const dx = (heightAt(x + 1.5, z) - heightAt(x - 1.5, z)) / 3, dz = (heightAt(x, z + 1.5) - heightAt(x, z - 1.5)) / 3, g = Math.hypot(dx, dz), mt = clamp((y - 34) / 50, 0, 1), rg = regionIndexAt(x, z), nn = noise2(x / 23, z / 23) * 0.5 + 0.5; let type = null, s = 1;
+      if (g > 1.0 && n < 5 && !P) { if (u < 0.55 + mt * 0.3) { type = 'x_crag'; s = 1.1 + w * 2.6 + Math.min(1.6, g); } }
+      else if (g > 0.95) continue;
+      else if (u < 0.05 + mt * 0.34 * nn + (riverDist(x, z) < 4 ? 0.3 : 0) + (roadDist(x, z) < 3 ? 0.12 : 0)) { type = 'x_pebble'; s = 0.5 + w * w * 1.3; }
+      else if (P) continue;
+      else if (y > 58 && y < 112 && nn > 0.5 && v < 0.3 && rg !== 0) { type = 'x_klek'; s = 0.7 + w * 0.7; }
+      else if (y < 70 && v < 0.05 + forestAt(x, z) * 0.13) { type = 'x_shrub'; s = 0.6 + w * 0.6; }
+      if (type) o.push({ id: -1, type, x, y: y - (type === 'x_crag' ? s * 0.35 : type === 'x_pebble' ? 0.05 * s : 0.05), z, rot: v * TAU * 7 % TAU, scale: s }); }
+    return o;
+  }
+  const clutterNear = (x, z, r, out) => { for (let i = Math.floor((x - r) / CL); i <= Math.floor((x + r) / CL); i++) for (let j = Math.floor((z - r) / CL); j <= Math.floor((z + r) / CL); j++) if (Math.hypot((i + 0.5) * CL - x, (j + 0.5) * CL - z) < r + 8) for (const n of clutter(i, j)) out.push(n); return out; };
   const decorNear = (x, z, r, out) => { for (let i = Math.floor((x - r) / DC); i <= Math.floor((x + r) / DC); i++) for (let j = Math.floor((z - r) / DC); j <= Math.floor((z + r) / DC); j++) { const c = dgrid.get(i * 4096 + j); if (c) for (const n of c) if ((n.x - x) ** 2 + (n.z - z) ** 2 < r * r) out.push(n); } return out; };
 
   // ---- импостори
-  const imp = impostorAtlas(renderer, TREES.map((t) => G[t]), atlas), slot = new Map(), all = RESOURCE_NODES.filter((n) => n.type.startsWith('tree_')).concat(decor);
+  const imp = createImpostors(renderer, atlas), slot = new Map(), all = RESOURCE_NODES.filter((n) => n.type.startsWith('tree_')).concat(decor);
   const iP = new Float32Array(all.length * 4), iD = new Float32Array(all.length * 4); all.forEach((n, i) => { iP.set([n.x, n.y - 0.15, n.z, n.scale], i * 4); iD.set([TREES.indexOf(n.type), hash2(i, 3), 1, n.rot > Math.PI ? 1 : 0], i * 4); if (n.id >= 0) slot.set(n.id, i); });
   const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); ig.setIndex([0, 1, 2, 0, 2, 3]); ig.setAttribute('iP', new THREE.InstancedBufferAttribute(iP, 4)); const dAttr = new THREE.InstancedBufferAttribute(iD, 4); ig.setAttribute('iD', dAttr); ig.instanceCount = all.length;
-  const im = new THREE.ShaderMaterial({ vertexShader: IMP_V, fragmentShader: IMP_F, side: THREE.DoubleSide, uniforms: { ...U, map: { value: imp.tex }, uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uSz: { value: imp.size.map((s) => new THREE.Vector2(...s)) } } }), iMesh = new THREE.Mesh(ig, im); iMesh.frustumCulled = false; iMesh.name = 'impostors'; scene.add(iMesh);
+  const im = new THREE.ShaderMaterial({ vertexShader: IMP_V, fragmentShader: IMP_F, side: THREE.DoubleSide, uniforms: { ...U, map: { value: imp.map }, uNor: { value: imp.nor }, uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uSz: { value: imp.size } } }), iMesh = new THREE.Mesh(ig, im); iMesh.frustumCulled = false; iMesh.name = 'impostors'; scene.add(iMesh);
 
   // ---- близки модели
   const dead_ = new Set(), shakes = new Map(), falls = new Map(), mat = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(); let cx = 1e9, cz = 1e9, dirty = true; const bins = {};
   function refill(x, z) {
-    for (const t in M) (bins[t] ??= []).length = 0; const R = rad.tree, r2 = rad.small ** 2, L = decorNear(x, z, R, nodesNear(x, z, R));
-    for (const n of L) { const tree = n.type.startsWith('tree_'); if (n.id >= 0 && dead_.has(n.id)) { if (tree) { bins.stump.push(n); if (falls.has(n.id)) bins[n.type].push(n); } continue; } if (!tree && (n.x - x) ** 2 + (n.z - z) ** 2 > r2) continue; bins[n.type].push(n); }
+    for (const t in M) (bins[t] ??= []).length = 0; const R = rad.tree, r2 = rad.small ** 2, L = clutterNear(x, z, rad.clutter, decorNear(x, z, R, nodesNear(x, z, R)));
+    for (const n of L) { const tree = n.type.startsWith('tree_'); if (n.id >= 0 && dead_.has(n.id)) { if (tree) { bins.stump.push(n); if (falls.has(n.id)) bins[n.type].push(n); } continue; } if (!tree && n.type !== 'x_crag' && (n.x - x) ** 2 + (n.z - z) ** 2 > r2) continue; bins[n.type]?.push(n); }
     for (const t in bins) { let m = M[t]; const b = bins[t]; if (b.length > m.instanceMatrix.count) m = mk(t, Math.ceil(b.length * 1.4)); const inst = m.geometry.attributes.aInst;
       for (let i = 0; i < b.length; i++) { const n = b[i], f = t !== 'stump' && falls.get(n.id); q.setFromAxisAngle(Y, n.rot); if (f) { const k = Math.min(1, (U.uTime.value - f.t) / 1.5); ax.set(Math.cos(f.a), 0, -Math.sin(f.a)); q.premultiply(q2.setFromAxisAngle(ax, k * k * 1.5)); }
         const sc = n.scale; p.set(n.x, n.y - (f ? Math.max(0, U.uTime.value - f.t - 2) * 1.5 : 0) - (isRock.has(t) ? 0.12 * sc : 0), n.z); s.set(sc, sc * (0.92 + 0.16 * hash2(n.x * 10 | 0, n.z * 10 | 0, 2)), sc); m.setMatrixAt(i, mat.compose(p, q, s)); inst.array[i * 2] = shakes.get(n.id) ?? -99; inst.array[i * 2 + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); }
@@ -153,7 +179,7 @@ export function createFlora({ scene, renderer, atlas, leafMat, grassMat, rockMat
   function mkGrass() {
     if (grass) { scene.remove(grass); grass.geometry.dispose(); grass = null; } tiles.clear(); free.length = 0; if (!per) return;
     const n = Math.ceil(Math.PI * (rad.grass + GT * 1.3) ** 2 / (GT * GT)) + 8, cap = n * per, g = new THREE.InstancedBufferGeometry(), P = [], N = [], T = [], I = [];
-    for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + 0.3, c = Math.cos(a) * 0.62, s_ = Math.sin(a) * 0.62, b = P.length / 3; P.push(-c, -0.06, -s_, c, -0.06, s_, c * 1.1, 0.95, s_ * 1.1, -c * 1.1, 0.95, -s_ * 1.1); T.push(0, 0, 1, 0, 1, 1, 0, 1); N.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+    for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + 0.3, c = Math.cos(a) * 0.7, s_ = Math.sin(a) * 0.7, b = P.length / 3; P.push(-c, -0.06, -s_, c, -0.06, s_, c * 1.1, 0.95, s_ * 1.1, -c * 1.1, 0.95, -s_ * 1.1); T.push(0, 0, 1, 0, 1, 1, 0, 1); N.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I);
     for (const a of ['iPos', 'iCol', 'iCell']) { const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(a, b); } g.instanceCount = cap; for (let i = n - 1; i >= 0; i--) free.push(i);
     grass = new THREE.Mesh(g, grassMat); grass.frustumCulled = false; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass); grassMat.userData.rad ??= { value: new THREE.Vector2() }; grassMat.userData.rad.value.set(rad.grass * 0.72, rad.grass);
@@ -161,14 +187,14 @@ export function createFlora({ scene, renderer, atlas, leafMat, grassMat, rockMat
   function fillTile(ti, tj, sl) {
     const A = grass.geometry.attributes, P = A.iPos.array, C = A.iCol.array, D = A.iCell.array, b = sl * per, x0 = ti * GT, z0 = tj * GT, R = rng((hash2(ti, tj, 4) * 4294967296) >>> 0); let n = 0;
     for (let i = 0; i < per; i++) {
-      const x = x0 + R() * GT, z = z0 + R() * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = heightAt(x, z); if (y < 0.5 || y > 84 + u * 11 || waterAt(x, z) > y - 0.1) continue;
+      const x = x0 + R() * GT, z = z0 + R() * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = heightAt(x, z); if (y < 0.5 || y > 100 + u * 14 || waterAt(x, z) > y - 0.1) continue;
       const g = groundAt(x, z, y); if (g.dirt > 0.3 + u * 0.3 || g.sand > 0.35 + u * 0.4) continue;
       const e = 1.1, dx = heightAt(x + e, z) - y, dz = heightAt(x, z + e) - y; if (dx * dx + dz * dz > 0.85) continue;
       let kind, lo = 0.8, hi = 1.1; const r = regionIndexAt(x, z);
       if (g.f === 2) continue; if (g.f && (g.f !== 4 || u < 0.6)) { kind = FIELD[g.f]; if (g.f === 3 || g.f === 5) { if (Math.abs(((x * 0.39 + z * 0.92) / 1.5) % 1) > 0.45) continue; lo = 0.7; hi = 0.95; } }
       else { const patch = noise2(x / 13, z / 13); if (patch < -0.55 + v * 0.2) continue; const F = FLOW[r]; let t = 0; for (const f of F) t += f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); let k = v * t; for (const f of F) { k -= f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); kind = f[0]; lo = f[2]; hi = f[3]; if (k <= 0) break; } if (g.forest > 0.5 && kind !== 'fern' && u < g.forest * 0.55) continue; }
-      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (lo + (hi - lo) * w) * (y > 70 ? 0.75 : 1);
-      const j = 0.92 + u * 0.16; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2]; C[k + 3] = tint ? 0 : 1; D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
+      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (lo + (hi - lo) * w) * (y > 70 ? 0.72 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5));
+      const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; C[k + 3] = tint ? 0 : 1; D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
     }
     for (let k = (b + n) * 4; k < (b + per) * 4; k += 4) P[k + 3] = 0;
     for (const a of ['iPos', 'iCol', 'iCell']) { A[a].addUpdateRange(b * 4, per * 4); A[a].needsUpdate = true; }
@@ -183,10 +209,15 @@ export function createFlora({ scene, renderer, atlas, leafMat, grassMat, rockMat
   }
 
   const sph = new THREE.Sphere(), hit = new THREE.Vector3();
-  function setQuality(qq) { Object.assign(rad, { low: { tree: 46, small: 40, grass: 0 }, medium: { tree: 72, small: 60, grass: 40 }, high: { tree: 112, small: 85, grass: 60 } }[qq]); per = { low: 0, medium: 150, high: 230 }[qq]; mkGrass(); dirty = true; }
-  setQuality(quality);
+  /** Ново качество: материали от world.js, модели и импостори според нивото. */
+  function setQuality(qq, mats) {
+    Object.assign(rad, { low: { tree: 46, small: 40, grass: 0, clutter: 34 }, medium: { tree: 72, small: 60, grass: 42, clutter: 62 }, high: { tree: 92, small: 80, grass: 54, clutter: 92 } }[qq]); per = { low: 0, medium: 230, high: 520 }[qq];
+    ({ rock: rockMat, leaf: leafMat, grass: grassMat } = mats); quality = qq; for (const t in M) M[t].geometry.dispose(); GB.fine = qq !== 'low'; G = makeGeos(qq); for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32); if (texOk) bake();
+    mkGrass(); dirty = true;
+  }
+  const bake = () => { texOk = true; imp.bake(TREES.map((t) => G[t]), { low: 256, medium: 384, high: 512 }[quality]); };
   return {
-    setQuality,
+    setQuality, bake,
     update(cam, focus, first) {
       const t = U.uTime.value; for (const [id, f] of falls) { dirty = true; if (t - f.t > 3.4 || t < f.t) falls.delete(id); } for (const [id, h] of shakes) if (t - h > 2) shakes.delete(id);
       const mv = Math.hypot(focus.x - cx, focus.z - cz); if (mv > 5 || dirty) refill(focus.x, focus.z); updGrass(focus.x, focus.z, first || mv > 60);

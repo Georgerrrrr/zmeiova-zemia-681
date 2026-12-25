@@ -2,35 +2,72 @@
 import * as THREE from 'three';
 import { atmo, U } from './world-atmo.js';
 
-export function buildMaterial(tex, extra = {}) {
-  const { defines = {}, ...rest } = extra, m = new THREE.MeshLambertMaterial({ color: 0xffffff, ...rest }); m.defines = defines;
+/** Градежи и скали. low: само цвят; иначе нормали от снимка и слаб блясък. Скалите и чимът се текстурират триизмерно, без шевове. */
+export function buildMaterial(T, quality, defines = {}) {
+  const lo = quality === 'low', m = lo ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x1c1a18, shininess: 14 }); m.defines = { ...defines, ...(lo ? { LOWQ: 1 } : {}) };
   return atmo(m, (s) => {
-    s.uniforms.uB = { value: tex };
+    s.uniforms.uB = { value: T.build }; s.uniforms.uBN = { value: T.buildN };
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aCol, aLay; varying vec3 vC; varying vec2 vT; varying vec2 vL; uniform float uTime; float hsh(vec3 p){ return fract(sin(dot(p.xz, vec2(12.9, 78.2))) * 437.5); }
+      attribute vec4 aCol, aLay; varying vec3 vC; varying vec2 vT; varying vec3 vL; varying vec3 vO; varying vec3 vNO; uniform float uTime;
       #ifdef SHAKE
       attribute vec2 aInst;
-      #endif`).replace('#include <begin_vertex>', `vec3 transformed = position; vC = aCol.rgb * aCol.rgb * 2.0; vT = uv; vL = vec2(aLay.x, aLay.y / 255.0);
+      #endif`).replace('#include <begin_vertex>', `vec3 transformed = position; vC = aCol.rgb * aCol.rgb * 2.0; vT = uv; vL = vec3(aLay.x, aLay.y / 255.0, aLay.w / 200.0); vO = position; vNO = normal;
       #ifdef SHAKE
         float sh = uTime - aInst.x; if (sh >= 0.0 && sh < 0.6) transformed.xz += sin(sh * 48.0) * exp(-sh * 7.0) * 0.07;
-        vC *= 0.88 + 0.24 * aInst.y;
+        vC *= 0.84 + 0.3 * aInst.y; vO += aInst.y * 7.0;
+        #ifdef USE_INSTANCING
+          vL.z *= clamp(length(instanceMatrix[0].xyz), 0.6, 6.0);
+        #endif
       #endif
       #ifdef FLAG
         if (aLay.z > 0.5) { float w = uv.x; vec4 q = modelMatrix * vec4(position, 1.0); transformed.y += sin(uTime * 3.1 - w * 5.0 + q.x) * 0.16 * w; transformed.x += cos(uTime * 2.3 - w * 4.0 + q.z) * 0.12 * w; }
       #endif`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uB; varying vec3 vC; varying vec2 vT; varying vec2 vL;')
-      .replace('#include <map_fragment>', 'vec4 tB = texture(uB, vec3(vT, floor(vL.x + 0.5))); diffuseColor.rgb = tB.rgb * vC;')
-      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += tB.rgb * vC * vL.y * mix(0.5, 2.6, uNight);');
-  }, 'build' + JSON.stringify(defines));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      precision highp sampler2DArray; uniform sampler2DArray uB, uBN; varying vec3 vC; varying vec2 vT; varying vec3 vL; varying vec3 vO; varying vec3 vNO;
+      vec3 gN = vec3(0.0); float gCav = 1.0;`)
+      .replace('#include <map_fragment>', /* glsl */`float lay = floor(vL.x + 0.5); vec4 tB; float bd = distance(vWPos, cameraPosition);
+      #ifdef LOWQ
+        bool tri = false;
+      #else
+        bool tri = lay == 10.0 || lay == 11.0;
+      #endif
+      vec2 dux = dFdx(vT), duy = dFdy(vT);
+      vec3 q3 = vO * vL.z, qx = dFdx(q3), qy = dFdy(q3);
+      if (tri) {
+        vec3 w = pow(abs(normalize(vNO)), vec3(5.0)); w /= w.x + w.y + w.z;
+        tB = vec4(0.0); vec2 n2;
+        if (w.x > 0.06) { tB += textureGrad(uB, vec3(q3.zy, lay), qx.zy, qy.zy) * w.x; n2 = textureGrad(uBN, vec3(q3.zy, lay), qx.zy, qy.zy).rg * 2.0 - 1.0; gN += vec3(0.0, n2.y, n2.x) * w.x; }
+        if (w.y > 0.06) { tB += textureGrad(uB, vec3(q3.xz, lay), qx.xz, qy.xz) * w.y; n2 = textureGrad(uBN, vec3(q3.xz, lay), qx.xz, qy.xz).rg * 2.0 - 1.0; gN += vec3(n2.x, 0.0, n2.y) * w.y; }
+        if (w.z > 0.06) { tB += textureGrad(uB, vec3(q3.xy, lay), qx.xy, qy.xy) * w.z; n2 = textureGrad(uBN, vec3(q3.xy, lay), qx.xy, qy.xy).rg * 2.0 - 1.0; gN += vec3(n2.x, n2.y, 0.0) * w.z; }
+        tB /= tB.a; tB.rgb = mix(tB.rgb, tB.rgb * vec3(0.72, 0.86, 0.5), smoothstep(0.55, 0.95, normalize(vNO).y) * 0.55 * step(9.5, lay) * step(lay, 10.5)); // мъх отгоре
+      } else tB = textureGrad(uB, vec3(vT, lay), dux, duy);
+      vec3 bC = tB.rgb * vC; float bL = dot(tB.rgb, vec3(0.333));
+      #ifndef LOWQ
+        bC *= 0.86 + 0.28 * (0.5 + 0.5 * sin(vWPos.x * 0.31 + vWPos.y * 0.9 + sin(vWPos.z * 0.27) * 2.0)); // едри петна от времето
+      #endif
+      float lampM = lay == 13.0 ? step(0.8, vL.y) : 0.0; // прозорци: тъмни денем, топли нощем
+      diffuseColor.rgb = mix(bC, vec3(0.035, 0.032, 0.03), lampM * (1.0 - uNight));`)
+      .replace('#include <normal_fragment_maps>', /* glsl */`#ifndef LOWQ
+      { float nk = 1.0 - smoothstep(40.0, 110.0, bd); if (nk > 0.0) {
+        if (tri) { mat3 nm = mat3(viewMatrix); normal = normalize(normal + nm * gN * 0.9 * nk); }
+        else { vec2 n2 = textureGrad(uBN, vec3(vT, lay), dux, duy).rg * 2.0 - 1.0; vec3 e1 = dFdx(vWPos), e2 = dFdy(vWPos); float det = dux.x * duy.y - dux.y * duy.x; if (abs(det) > 1e-12) { vec3 tg = normalize((e1 * duy.y - e2 * dux.y) * sign(det)), bt = normalize((e2 * dux.x - e1 * duy.x) * sign(det)); normal = normalize(normal + mat3(viewMatrix) * (tg * n2.x + bt * n2.y) * 0.95 * nk); } }
+      } }
+      #endif`)
+      .replace('#include <emissivemap_fragment>', /* glsl */`{ float em = vL.y; vec3 eC = tB.rgb * vC;
+        if (lay == 10.0 && em > 0.005 && em < 0.6) totalEmissiveRadiance += vec3(3.2, 0.62, 0.08) * smoothstep(0.17, 0.02, bL) * em * (0.75 + 0.35 * sin(uTime * 1.3 + vWPos.y * 1.5 + vWPos.x)) * mix(0.8, 1.6, uNight); // жар в пукнатините
+        else totalEmissiveRadiance += eC * em * mix(mix(0.5, 0.0, lampM), 2.2, uNight); }`)
+      .replace('#include <lights_phong_fragment>', `#include <lights_phong_fragment>
+        material.specularStrength = clamp(bL * 1.6, 0.1, 1.0) * (lay == 9.0 || lay == 2.0 ? 2.2 : 1.0);`);
+  }, 'build' + quality + JSON.stringify(m.defines));
 }
 /** Листа: сферични нормали, вятър, просветване срещу слънцето. */
-export function leafMaterial(atlas, defines = {}) {
-  const m = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.4, side: THREE.DoubleSide });
+export function leafMaterial(atlas, quality, defines = {}) {
+  const m = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.4, side: THREE.DoubleSide, alphaToCoverage: quality !== 'low' }); // меки ръбове чрез MSAA
   m.defines = defines;
   return atmo(m, (s) => {
     s.uniforms.uLightDir = U.uLightDir; s.uniforms.uLightCol = U.uLightCol;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      uniform float uTime, uWind; varying vec3 vC;
+      uniform float uTime, uWind; varying vec3 vC; varying vec2 vQ;
       #ifdef GRASS
         attribute vec4 iPos, iCol, iCell; uniform vec3 uCam; uniform vec2 uRad;
       #else
@@ -52,7 +89,7 @@ export function leafMaterial(atlas, defines = {}) {
           vec3 q = vec3(position.x * c + position.z * sn, position.y, position.z * c - position.x * sn) * k;
           float g = sin(uTime * 1.7 + iPos.x * 0.35 + iPos.z * 0.22) * 0.6 + sin(uTime * 3.9 + iPos.x * 1.3) * 0.25; q.xz += vec2(0.16, 0.10) * g * uWind * uv.y * uv.y * k;
           vec2 fd = iPos.xz - uFocusG.xz; float fl = length(fd); if (fl < 0.9) q.xz += normalize(fd + 1e-4) * (0.9 - fl) * 0.7 * uv.y; // героят приляга тревата
-          transformed = q + iPos.xyz; vC = iCol.rgb * iCol.rgb * mix(0.78, 1.15, uv.y) * 2.95; if (iCol.a > 0.5) vC = vec3(mix(0.7, 1.05, uv.y)); }
+          vQ = uv; transformed = q + iPos.xyz; vC = iCol.rgb * iCol.rgb * mix(1.25, 2.8, uv.y) * (0.82 + 0.36 * fract(a * 5.7)); if (iCol.a > 0.5) vC = vec3(mix(0.55, 1.15, uv.y)); }
       #else
         transformed = position; vC = aCol.rgb * aCol.rgb * 2.0 * (vec3(0.86) + vec3(0.30, 0.24, 0.16) * aInst.y);
         #ifdef USE_INSTANCING
@@ -69,11 +106,20 @@ export function leafMaterial(atlas, defines = {}) {
       #endif`).replace('uniform vec3 uCam; uniform vec2 uRad;', 'uniform vec3 uCam; uniform vec2 uRad; uniform vec3 uFocusG;');
     s.uniforms.uFocusG = U.uFocus; s.uniforms.uRad = m.userData.rad ??= { value: new THREE.Vector2(30, 40) };
     if (defines.GRASS !== undefined) s.vertexShader = s.vertexShader.replace('wpA = instanceMatrix * wpA;', '');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; uniform vec3 uLightDir, uLightCol;')
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying vec2 vQ; uniform vec3 uLightDir, uLightCol;')
       .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= vC;')
-      .replace('#include <alphatest_fragment>', 'diffuseColor.a *= 1.0 + distance(vWPos, cameraPosition) * 0.012; if (diffuseColor.a < 0.42) discard; { float cd = distance(vWPos, cameraPosition); if (cd < 3.2 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.23))) * 43758.5) > (cd - 0.8) / 2.4) discard; } diffuseColor.a = 1.0;')
+      .replace('#include <alphatest_fragment>', /* glsl */`float cd = distance(vWPos, cameraPosition); diffuseColor.a *= 1.0 + min(cd, 60.0) * 0.012;
+        #ifdef GRASS
+          { float bx = abs(vQ.x - 0.5) * 2.0; diffuseColor.a *= smoothstep(0.0, 0.16, vQ.y - bx * bx * 0.30 + 0.05); } // туфата е заоблена долу: без срязан ръб по земята
+        #endif
+        #ifdef ALPHA_TO_COVERAGE
+          diffuseColor.a = clamp((diffuseColor.a - 0.42) / max(fwidth(diffuseColor.a), 0.02) + 0.5, 0.0, 1.0); if (diffuseColor.a < 0.02) discard;
+        #else
+          if (diffuseColor.a < 0.42) discard; diffuseColor.a = 1.0;
+        #endif
+        if (cd < 3.2 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.23))) * 43758.5) > (cd - 0.8) / 2.4) discard;`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
-        { float b = pow(max(dot(normalize(vWPos - cameraPosition), uLightDir), 0.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * uLightCol * (0.10 + 0.55 * b); }`);
-  }, 'leaf' + JSON.stringify(defines));
+        { float b = pow(max(dot(normalize(vWPos - cameraPosition), uLightDir), 0.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.04, 0.5) * uLightCol * (0.05 + 0.46 * b); }`); // просветване на листата срещу слънцето
+  }, 'leaf' + quality + JSON.stringify(defines));
 }

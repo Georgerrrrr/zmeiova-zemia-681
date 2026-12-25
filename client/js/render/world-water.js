@@ -1,6 +1,6 @@
 // Вода: Черно море с прибой и пяна, реки по течението, езера. Един шейдър, без отражателни проходи.
 import * as THREE from 'three';
-import { heightRaw, RIVER_PATHS, LAKES, FORDS } from '../../shared/world.js';
+import { heightRaw, waterAt, RIVER_PATHS, LAKES } from '../../shared/world.js';
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { noise2, clamp } from '../../shared/noise.js';
 import { U, ATMO_GLSL } from './world-atmo.js';
@@ -31,7 +31,7 @@ void main(){
 }`;
 const FRAG = /* glsl */`
 precision highp float; varying vec3 vP; varying vec4 vR; varying float vSea;
-uniform sampler2D uNoise, uShore; uniform vec4 uSB; uniform vec3 uLightDir, uLightCol, uAmb; uniform float uClear;
+uniform sampler2D uNoise, uShore; uniform vec4 uSB; uniform vec3 uLightDir, uLightCol, uAmb; uniform float uClear; uniform sampler2D uRefl; uniform mat4 uReflM; uniform vec4 uReflP;
 ${ATMO_GLSL}
 void main(){
   vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; float t = uTime;
@@ -43,7 +43,8 @@ void main(){
     vec4 nn = mix(n0, n1, bl); vec2 rip = (nn.rg - 0.5) + (texture2D(uNoise, q * 2.7 - fl * t * 0.11 * spd).gr - 0.5) * 0.6;
     float depth = (1.0 - edge * edge) * 2.4;
     float foam = smoothstep(0.80, 0.97, edge + (nn.b - 0.45) * 0.22) * 0.75 + smoothstep(0.62, 0.8, nn.g + max(spd - 1.3, 0.0) * 0.18) * smoothstep(1.4, 2.6, spd) * 0.7;
-    vec3 deep = mix(vec3(0.02, 0.11, 0.12), vec3(0.015, 0.09, 0.15), uClear), shal = vec3(0.12, 0.3, 0.24);
+    foam = foam * smoothstep(0.15, 0.9, spd) + smoothstep(0.955, 0.985, edge + (nn.b - 0.5) * 0.05) * 0.3 * (1.0 - smoothstep(0.15, 0.9, spd)); // езерата са тихи: само тънка мокра ивица
+    vec3 deep = mix(vec3(0.022, 0.07, 0.062), vec3(0.012, 0.06, 0.085), uClear), shal = vec3(0.10, 0.19, 0.13);
     float alpha = clamp(0.35 + depth * 0.45, 0.0, 0.94) * smoothstep(1.0, 0.93, edge);
   #else
     vec2 su = (vP.xz - uSB.xy) / uSB.zw; vec4 s = texture2D(uShore, clamp(su, 0.0, 1.0));
@@ -57,19 +58,29 @@ void main(){
     float surf = smoothstep(0.62, 0.98, w) * smoothstep(1.0, 0.97, w) * smoothstep(1.35, 0.25, depth) * smoothstep(0.3, 0.55, b.b + 0.12);
     float foam = surf * 0.95 + smoothstep(0.34 + (b.g - 0.5) * 0.34 + sin(t * 0.8 + a.g * 9.0) * 0.09, 0.04, depth);
     foam += smoothstep(0.70, 0.80, b.r * 0.55 + a.g * 0.5) * 0.35 * fd * smoothstep(1.5, 5.0, depth);
-    vec3 deep = vec3(0.012, 0.10, 0.19), shal = vec3(0.10, 0.42, 0.42);
+    vec3 deep = vec3(0.010, 0.066, 0.115), shal = vec3(0.09, 0.30, 0.29);
     float alpha = clamp(0.18 + depth * 0.75, 0.0, 0.97);
   #endif
-  vec3 N = normalize(vec3(rip.x * 0.55, 1.0, rip.y * 0.55));
-  float fres = 0.03 + 0.97 * pow(1.0 - max(dot(N, V), 0.0), 5.0); fres = min(fres, 0.72);
-  vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02; vec3 sky = skyBase(normalize(R));
+  vec3 N = normalize(vec3(rip.x * 0.5, 1.0, rip.y * 0.5)); float nd = smoothstep(420.0, 40.0, dist); N = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.35 + 0.65 * nd));
+  float fres = 0.025 + 0.975 * pow(1.0 - max(dot(N, V), 0.0), 5.0); fres = min(fres, 0.86);
+  vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02; R = normalize(R); vec3 sky = skyBase(R);
+  { // отражение на облаците и на далечните брегове
+    vec2 u = R.xz / (R.y + 0.13); float cn = texture2D(uNoise, u * 0.121 + vec2(uTime * 0.0011, uTime * 0.0005)).r * 0.62 + texture2D(uNoise, u * 0.33 + 0.3).g * 0.38; sky = mix(sky, uSkyHor * 0.5 + uLightCol * 0.36, smoothstep(0.54, 0.68, cn) * smoothstep(0.03, 0.3, R.y) * 0.6);
+    #ifdef RIVER
+      sky = mix(sky, uSkyHor * 0.42 * vec3(0.75, 0.95, 0.7), smoothstep(0.30, 0.04, R.y + (nn.r - 0.5) * 0.1) * 0.6);
+    #endif
+  }
+  if (uReflP.x > 0.5 && abs(vP.y - uReflP.y) < 0.35) { vec4 q4 = uReflM * vec4(vP.x, uReflP.y, vP.z, 1.0); vec2 uv = q4.xy / q4.w + N.xz * vec2(0.05, 0.09); vec4 rf = texture2D(uRefl, clamp(uv, 0.002, 0.998)); sky = mix(sky, rf.rgb, rf.a * 0.95); }
   vec3 light = uLightCol * max(uLightDir.y, 0.05) + uAmb;
-  vec3 body = mix(shal, deep, 1.0 - exp(-depth * 0.75)) * light * 0.85;
-  body += shal * uLightCol * pow(max(dot(-V, uLightDir) * 0.5 + 0.5, 0.0), 3.0) * 0.10 * (0.5 + rip.x);
+  vec3 body = mix(shal, deep, 1.0 - exp(-depth * 0.85)) * light * 0.8;
+  body += shal * uLightCol * pow(max(dot(-V, uLightDir) * 0.5 + 0.5, 0.0), 3.0) * 0.12 * (0.5 + rip.x);
+  { // светли мрежи по плиткото дъно
+    vec2 cq = vP.xz * 0.23; float k = 1.0 - abs(texture2D(uNoise, cq + uTime * 0.012).b - texture2D(uNoise, cq * 1.13 - uTime * 0.010).b) * 2.2; body += uLightCol * vec3(0.5, 0.75, 0.6) * pow(clamp(k, 0.0, 1.0), 10.0) * 0.13 * smoothstep(0.05, 0.3, depth) * smoothstep(1.8, 0.4, depth) * nd; }
   vec3 col = mix(body, sky, fres);
-  vec3 Hh = normalize(uLightDir + V); float sp = pow(max(dot(N, Hh), 0.0), 240.0) * 2.2 + pow(max(dot(N, Hh), 0.0), 40.0) * 0.12; col += uLightCol * sp * smoothstep(-0.02, 0.1, uLightDir.y);
-  foam = clamp(foam, 0.0, 1.0); col = mix(col, vec3(0.93, 0.97, 0.98) * light * 0.62, foam); alpha = max(alpha, foam * 0.92);
-  alpha = max(alpha, fres * 0.9 * step(0.02, depth)); 
+  vec3 Hh = normalize(uLightDir + V); vec3 Ng = normalize(N + vec3(rip.y, 0.0, rip.x) * 0.12); float sp = pow(max(dot(Ng, Hh), 0.0), 420.0) * 3.2 + pow(max(dot(N, Hh), 0.0), 50.0) * 0.14; col += uLightCol * sp * smoothstep(-0.02, 0.1, uLightDir.y);
+  float ft = texture2D(uNoise, vP.xz * 0.31 + uTime * 0.02).b * 0.6 + texture2D(uNoise, vP.xz * 0.77 - uTime * 0.015).g * 0.5; foam = clamp(foam, 0.0, 1.0); foam *= smoothstep(0.15, 0.75, ft + foam * 0.65); // пяната е на мехури, не плътна боя
+  col = mix(col, vec3(0.88, 0.93, 0.95) * light * 0.62, foam); alpha = max(alpha, foam * 0.92);
+  alpha = max(alpha, fres * 0.92 * step(0.02, depth));
   #ifdef RIVER
     alpha *= smoothstep(1.0, 0.94, edge);
   #endif
@@ -78,9 +89,9 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
-function mat(noise, shore, river) {
+function mat(noise, shore, river, refl) {
   return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, defines: river ? { RIVER: 1 } : {}, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-    uniforms: { ...U, uNoise: { value: noise }, uShore: { value: shore }, uSB: { value: new THREE.Vector4(SX0, SZ0, SW, SD) }, uClear: { value: 0.5 }, uCell: { value: new THREE.Vector2() } } });
+    uniforms: { ...U, uNoise: { value: noise }, uShore: { value: shore }, uSB: { value: new THREE.Vector4(SX0, SZ0, SW, SD) }, ...refl, uClear: { value: 0.5 }, uCell: { value: new THREE.Vector2() } } });
 }
 /** Концентрична мрежа за морето: гъста до камерата, до 5 км навън. */
 function seaGeo() {
@@ -107,9 +118,25 @@ function riverGeo() {
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(fl, 4)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(ed, 1)); g.setIndex(ix); return g;
 }
-export function createWater({ scene, noiseTex }) {
-  const shore = shoreMap(), ms = mat(noiseTex, shore, false), mr = mat(noiseTex, shore, true);
+/** Истинско отражение (само на високо): огледална камера към водата до героя, без трева и дребни неща, на четвърт резолюция. */
+export function createWater({ scene, noiseTex, renderer }) {
+  const refl = { uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflP: { value: new THREE.Vector4() } }, shore = shoreMap(), ms = mat(noiseTex, shore, false, refl), mr = mat(noiseTex, shore, true, refl);
   const sea = new THREE.Mesh(seaGeo(), ms), riv = new THREE.Mesh(riverGeo(), mr); sea.frustumCulled = riv.frustumCulled = false; sea.renderOrder = 2; riv.renderOrder = 3; sea.name = 'sea'; riv.name = 'rivers'; scene.add(sea, riv);
   mr.side = THREE.DoubleSide;
-  return { update(cam) { sea.visible = cam.x > 250; } };
+  let rt = null, on = false; const mc = new THREE.PerspectiveCamera(), tgt = new THREE.Vector3(), dir = new THREE.Vector3(), plane = new THREE.Plane(), q4 = new THREE.Vector4(), clip = new THREE.Vector4(), hidden = [];
+  /** Височината на най-близката гладка вода пред камерата, или null. */
+  function level(cam) { cam.getWorldDirection(dir); const l = Math.hypot(dir.x, dir.z) || 1; for (const d of [4, 10, 18, 30, 46, 70, 100]) { const w = waterAt(cam.position.x + dir.x / l * d, cam.position.z + dir.z / l * d); if (w > -1e3) return w; } return null; }
+  return {
+    setQuality(q) { on = q === 'high'; if (on && !rt) { rt = new THREE.WebGLRenderTarget(640, 360, { type: THREE.HalfFloatType }); refl.uRefl.value = rt.texture; } else if (!on && rt) { rt.dispose(); rt = null; refl.uRefl.value = null; } refl.uReflP.value.x = 0; },
+    update(camera) {
+      sea.visible = camera.position.x > 250; if (!on) return; const y = level(camera); refl.uReflP.value.set(y === null ? 0 : 1, y ?? 0, 0, 0); if (y === null || camera.position.y < y + 0.05) { refl.uReflP.value.x = 0; return; }
+      mc.fov = camera.fov; mc.aspect = camera.aspect; mc.near = 0.3; mc.far = 1600; mc.updateProjectionMatrix(); mc.position.copy(camera.position); mc.position.y = 2 * y - mc.position.y; camera.getWorldDirection(dir); tgt.copy(mc.position).add(dir.setY(-dir.y)); mc.up.set(0, 1, 0); mc.lookAt(tgt); mc.updateMatrixWorld();
+      refl.uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
+      // наклонена близка равнина: под водата не се рисува
+      plane.normal.set(0, 1, 0); plane.constant = -y - 0.02; plane.applyMatrix4(mc.matrixWorldInverse); clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant); const P = mc.projectionMatrix, e = P.elements; q4.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); clip.multiplyScalar(2 / clip.dot(q4)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w;
+      hidden.length = 0; for (const o of scene.children) if (o.visible && (SKIP.has(o.name) || /:d$/.test(o.name) || o.name.startsWith('x_') || o.name.startsWith('herb'))) { hidden.push(o); o.visible = false; }
+      const old = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, ca = renderer.getClearAlpha(); renderer.shadowMap.autoUpdate = false; renderer.setClearAlpha(0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, mc); renderer.setRenderTarget(old); renderer.setClearAlpha(ca); renderer.shadowMap.autoUpdate = au; for (const o of hidden) o.visible = true;
+    },
+  };
 }
+const SKIP = new Set(['sea', 'rivers', 'grass', 'motes', 'birds', 'mushroom', 'branch', 'flint', 'fish_spot', 'sky']);

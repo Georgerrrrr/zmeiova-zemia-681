@@ -1,29 +1,52 @@
 // Обща атмосфера: час от денонощието, цвят на небето, мъгла с дълбочина и вмъкването ѝ в материалите.
 import * as THREE from 'three';
 
+// Тонална крива за всички нива: AgX с по-плътен контраст, леко хладни сенки и топли светлини. Без изгорели бели петна.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }', /* glsl */`
+vec3 CustomToneMapping( vec3 color ) {
+  const mat3 IN = mat3(0.842479062253094, 0.0423282422610123, 0.0423756549057051, 0.0784335999999992, 0.878468636469772, 0.0784336, 0.0792237451477643, 0.0791661274605434, 0.879142973793104);
+  const mat3 OUT = mat3(1.19687900512017, -0.0528968517574562, -0.0529716355144438, -0.0980208811401368, 1.15190312990417, -0.0980434501171241, -0.0990297440797205, -0.0989611768448433, 1.15107367264116);
+  color = IN * max(color * toneMappingExposure, vec3(0.0));
+  color = clamp((log2(max(color, 1e-10)) + 12.47393) / 16.5, 0.0, 1.0);
+  vec3 x2 = color * color, x4 = x2 * x2;
+  color = 15.5 * x4 * x2 - 40.14 * x4 * color + 31.96 * x4 - 6.868 * x2 * color + 0.4298 * x2 + 0.1191 * color - 0.00232;
+  color = pow(max(color, vec3(0.0)), vec3(1.22, 1.2, 1.18)); float l = dot(color, vec3(0.2126, 0.7152, 0.0722));
+  color = l + (color - l) * 1.24; color *= mix(vec3(0.97, 1.0, 1.05), vec3(1.025, 1.0, 0.965), smoothstep(0.1, 0.75, l));
+  color = OUT * color; return clamp(pow(max(color, vec3(0.0)), vec3(2.2)), 0.0, 1.0);
+}`);
+
 /** Споделени uniform-и: един обект за всички материали на света. */
 export const U = {
   uTime: { value: 0 }, uSunDir: { value: new THREE.Vector3(0.4, 0.8, 0.4) }, uSunCol: { value: new THREE.Color(1, 0.95, 0.85) }, uLightDir: { value: new THREE.Vector3(0.4, 0.8, 0.4) }, uLightCol: { value: new THREE.Color() },
   uSkyTop: { value: new THREE.Color() }, uSkyHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() },
   uFog: { value: new THREE.Vector4(0.0009, 1.35, 0.012, 0.94) }, // плътност, степен, спад с височината, таван
   uNight: { value: 0 }, uWind: { value: 1 }, uCloud: { value: 0.45 }, uFocus: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() }, uSnow: { value: 0 },
+  uMist: { value: new THREE.Vector4(0, 0, 0.12, 0) }, // мъгла в ниското: гъстота, ниво на долината, спад, движение
 };
 export const ATMO_GLSL = /* glsl */`
-uniform float uTime; uniform vec3 uSunDir, uSunCol, uSkyTop, uSkyHor, uGlow; uniform vec4 uFog; uniform float uNight;
+uniform float uTime; uniform vec3 uSunDir, uSunCol, uSkyTop, uSkyHor, uGlow; uniform vec4 uFog, uMist; uniform float uNight;
 vec3 skyBase(vec3 d){
   float h = max(d.y, 0.0);
-  vec3 c = mix(uSkyHor, uSkyTop, 1.0 - pow(1.0 - min(h * 1.25, 1.0), 2.6));
+  vec3 c = mix(uSkyHor, uSkyTop, 1.0 - pow(1.0 - min(h * 1.15, 1.0), 3.2));
   float s = max(dot(d, uSunDir), 0.0);
-  float low = 1.0 - smoothstep(0.0, 0.55, h);
-  c += uGlow * (pow(s, 5.0) * 0.55 * low + pow(s, 40.0) * 0.5);
+  float low = 1.0 - smoothstep(0.0, 0.6, h);
+  c += uGlow * (pow(s, 4.0) * 0.38 * low + pow(s, 28.0) * 0.32 + pow(s, 260.0) * 0.55);
   return c;
 }
 vec3 atmoFog(vec3 col, vec3 wp, vec3 cam){
   vec3 v = wp - cam; float dist = length(v); vec3 d = v / max(dist, 1e-3);
   float hf = exp(-max(max(wp.y, 0.0) * 0.6 + cam.y * 0.4 - 12.0, 0.0) * uFog.z);
-  float f = min(1.0 - exp(-pow(dist * uFog.x * mix(0.45, 1.0, hf), uFog.y)), uFog.w);
-  vec3 fc = skyBase(normalize(vec3(d.x, abs(d.y) * 0.35 + 0.015, d.z)));
-  return mix(col, fc, f);
+  float o = pow(dist * uFog.x * mix(0.5, 1.0, hf), uFog.y);
+  vec3 f = min(1.0 - exp(-o * vec3(0.78, 1.0, 1.3)), uFog.w); // синьото се разсейва първо: далечните планини синеят
+  vec3 fc = skyBase(normalize(vec3(d.x, abs(d.y) * 0.35 + 0.02, d.z)));
+  col = mix(col, fc * vec3(0.9, 0.95, 1.0), f);
+  if (uMist.x > 0.0) { // пластове мъгла в долините, с аналитичен интеграл по височина
+    float a = max((cam.y - uMist.y) * uMist.z, -1.0), b = max((wp.y - uMist.y) * uMist.z, -1.0), dh = b - a;
+    float dens = abs(dh) > 0.01 ? (exp(-a) - exp(-b)) / dh : exp(-a);
+    float m = 1.0 - exp(-max(dist - 14.0, 0.0) * max(dens, 0.0) * uMist.x);
+    col = mix(col, mix(uSkyHor, fc, 0.6) * 1.04, min(m, 0.82));
+  }
+  return col;
 }`;
 /** Вмъква атмосферата в стандартен материал. patch(shader) прави останалото. */
 export function atmo(mat, patch, key) {
@@ -48,24 +71,24 @@ export function atmo(mat, patch, key) {
 const C = (h) => new THREE.Color(h);
 const KEYS = [
   // t, небе горе, хоризонт, сияние около слънцето, светлина, сила, небесна светлина, земна светлина, сила, мъгла×
-  [0.00, '#0a1430', '#1f3357', '#1a2a4a', '#9fbcff', 1.35, '#6f8fd0', '#2e3a56', 1.6, 1.1],
-  [0.20, '#0e1a3a', '#2c3f66', '#40405a', '#9fbcff', 1.1, '#7490cb', '#323c56', 1.55, 1.3],
-  [0.245, '#33548f', '#e8a07c', '#ff8a4a', '#ff9d5c', 0.8, '#8fa0d0', '#6a5650', 1.35, 1.5],
-  [0.29, '#4b86c8', '#f6d3a4', '#ffb060', '#ffc98a', 2.7, '#a8c4ea', '#8a7a58', 1.6, 1.2],
-  [0.38, '#2f78cf', '#c3dff0', '#ffe2b0', '#ffe8c4', 3.5, '#b4d4f6', '#8f8a5c', 1.75, 1.0],
-  [0.50, '#246cc8', '#bcdcf2', '#fff0d0', '#fff3dc', 3.9, '#b8d8fa', '#93905f', 1.8, 0.85],
-  [0.64, '#2e74c8', '#cfe0e8', '#ffe0a8', '#ffe6bc', 3.5, '#b4d2f4', '#968a5c', 1.75, 1.0],
-  [0.715, '#3f6fb8', '#f7c88c', '#ffa048', '#ffb468', 2.7, '#a6b8e2', '#8f7048', 1.55, 1.35],
-  [0.755, '#364a8c', '#ee8a62', '#ff6a30', '#ff7a40', 0.95, '#8c8fc8', '#6c4c4c', 1.35, 1.6],
-  [0.80, '#141f45', '#45456e', '#54405c', '#9fb4f0', 0.95, '#7a90cc', '#363c56', 1.5, 1.35],
-  [1.00, '#0a1430', '#1f3357', '#1a2a4a', '#9fbcff', 1.35, '#6f8fd0', '#2e3a56', 1.6, 1.1],
+  [0.00, '#0b1638', '#1c2e50', '#16243f', '#a8c0ff', 1.15, '#7090d0', '#2c3650', 1.25, 1.1],
+  [0.20, '#0f1c40', '#2a3c62', '#3a3a54', '#a8c0ff', 0.95, '#7490cb', '#30384e', 1.25, 1.3],
+  [0.245, '#33507f', '#d99a7c', '#ff8a4a', '#ff9450', 1.0, '#8b9cc8', '#64524a', 1.15, 1.6],
+  [0.29, '#4a7db8', '#e6c9a0', '#ffb060', '#ffcb92', 3.5, '#9cb8e0', '#7a6a4c', 1.25, 1.3],
+  [0.38, '#3472bc', '#b4cfe2', '#ffdca0', '#ffe0b4', 4.7, '#a4c4ea', '#77704c', 1.3, 1.0],
+  [0.50, '#2a68b6', '#aecbe2', '#fff0d0', '#fff0d6', 5.2, '#a8c8ee', '#78724e', 1.35, 0.85],
+  [0.64, '#336cb2', '#c0d2dc', '#ffd898', '#ffdcac', 4.6, '#a4c0e6', '#7a6e4a', 1.3, 1.0],
+  [0.715, '#4168a6', '#e6b880', '#ffa048', '#ffb470', 3.4, '#94a6d2', '#725a3c', 1.2, 1.35],
+  [0.755, '#364a84', '#dc8260', '#ff6a30', '#ff7038', 1.2, '#8488bc', '#5c4244', 1.15, 1.6],
+  [0.80, '#152247', '#3e4068', '#4c3a54', '#a4b8f0', 0.85, '#7688c4', '#32384e', 1.2, 1.35],
+  [1.00, '#0b1638', '#1c2e50', '#16243f', '#a8c0ff', 1.15, '#7090d0', '#2c3650', 1.25, 1.1],
 ].map((k) => [k[0], C(k[1]), C(k[2]), C(k[3]), C(k[4]), k[5], C(k[6]), C(k[7]), k[8], k[9]]);
 export const DAY = { top: C(0), hor: C(0), glow: C(0), light: C(0), li: 1, hemi: C(0), gnd: C(0), hi: 1, fog: 1, sun: new THREE.Vector3(), moon: false, night: 0 };
 export function dayAt(f) {
   let i = 1; while (KEYS[i][0] < f) i++;
   const a = KEYS[i - 1], b = KEYS[i], t = (f - a[0]) / (b[0] - a[0]), D = DAY, L = (p, q) => p + (q - p) * t;
   D.top.lerpColors(a[1], b[1], t); D.hor.lerpColors(a[2], b[2], t); D.glow.lerpColors(a[3], b[3], t); D.light.lerpColors(a[4], b[4], t); D.li = L(a[5], b[5]);
-  D.hemi.lerpColors(a[6], b[6], t); D.gnd.lerpColors(a[7], b[7], t); D.hi = L(a[8], b[8]); D.fog = L(a[9], b[9]);
+  D.hemi.lerpColors(a[6], b[6], t); D.gnd.lerpColors(a[7], b[7], t); { const g = D.hemi.r * 0.3 + D.hemi.g * 0.55 + D.hemi.b * 0.15; D.hemi.r += (g - D.hemi.r) * 0.3; D.hemi.g += (g - D.hemi.g) * 0.3; D.hemi.b += (g - D.hemi.b) * 0.3; } D.hi = L(a[8], b[8]); D.fog = L(a[9], b[9]);
   const g = (f - 0.25) * Math.PI * 2; D.sun.set(Math.cos(g), Math.sin(g) * 0.95, 0.5).normalize(); // изгрев от изток, пладне от юг
   const e = D.sun.y, w = 0.055; D.night = THREE.MathUtils.smoothstep(-e, -0.05, 0.14);
   D.moon = e < 0; D.li *= Math.min(1, Math.abs(e) / w); // слънцето и луната се сменят под хоризонта, без скок

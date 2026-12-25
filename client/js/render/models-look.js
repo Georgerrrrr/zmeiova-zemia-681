@@ -71,7 +71,9 @@ export function resolveLook(s) {
   a.weapon = weaponSpec(wp, cls, !!of); if (of) a.offhand = (of.weapon && of.slot === 'weapon') || of.weapon ? weaponSpec(of, cls, true) : of.icon === 'bell' ? { kind: 'bell', col: of.color || '#b8842c', q: of.quality || 0, v: 0 } : of.icon === 'scroll' ? { kind: 'scroll', q: 0, v: 0 } : of.icon === 'amulet' ? null : { kind: 'shield', col: of.color || RC[2], q: of.quality || 0, v: hash(of.id) }; if (of && of.icon === 'amulet') a.amulet = 'sun';
   if (f && cls === 'none') a.beads = true; if (f && (cls === 'warrior' || cls === 'ranger')) a.beads = false;
   if (s.over) { for (const x in s.over) a[x] = s.over[x]; }
+  { const fid = s.faceId || JSON.stringify([race, cls, k]), h = hash(fid + 'q'), u = (n) => ((h >>> n) & 15) / 15, gray = /^#(c8c4bc|b0a8a0|d8d|e8e8)/i.test(a.hairC); a.age = gray ? 0.8 + u(0) * 0.2 : (f ? 0.02 : 0.08) + u(0) * (f ? 0.25 : 0.42); a.lean = u(4) * 0.75; a.face = [u(8) * 2 - 1, u(12) * 2 - 1, u(16) * 2 - 1, u(20) * 2 - 1];
+    if (/vampir/.test(fid)) { a.age = 0.5; a.lean = 1; a.eye = '#ff2a14'; a.glowEye = true; a.skin = '#b8b4b0'; a.style = 1; a.vamp = true; } }
   if (a.head) a.covers = /^(mask|helm|helm2|roman|scarf|alopekis)$/.test(a.head.kind) ? 'full' : 'top'; if (a.hood) { a.covers = 'full'; } if (a.head && a.headband) a.headband = null;
-  a.kind = a.weapon ? a.weapon.kind : 'unarmed'; a.twoHand = !!(a.weapon && (a.weapon.big || a.weapon.kind === 'spear' && !a.offhand)); a.key = JSON.stringify([a.race, a.f, a.skin, a.hairC, a.style, a.beard, a.eye, a.linen, a.torso, a.legs, a.head, a.hood, a.cape, a.weapon, a.offhand, a.quiver, a.amulet, a.beads, a.headband, a.covers, a.marten]);
+  a.kind = a.weapon ? a.weapon.kind : 'unarmed'; a.twoHand = !!(a.weapon && (a.weapon.big || a.weapon.kind === 'spear' && !a.offhand)); a.key = JSON.stringify([a.age, a.lean, a.face, a.glowEye, a.race, a.f, a.skin, a.hairC, a.style, a.beard, a.eye, a.linen, a.torso, a.legs, a.head, a.hood, a.cape, a.weapon, a.offhand, a.quiver, a.amulet, a.beads, a.headband, a.covers, a.marten]);
   return a;
 }

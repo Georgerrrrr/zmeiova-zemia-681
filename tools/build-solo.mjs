@@ -77,21 +77,26 @@ for (const dir of ['assets', 'css']) {
 const PACK = 1 << 20;
 let voiceShim = '';
 {
-  const dir = path.join(OUT, 'assets', 'voice');
-  const list = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => f.endsWith('.mp3')).sort() : [];
-  if (list.length > 40) {
-    const index = {}; let chunks = [], size = 0, pack = 0;
+  // Всеки език е в своя папка (voice/bg, voice/en) и има свои пакети: сваля се само избраният.
+  const root = path.join(OUT, 'assets', 'voice'), index = {};
+  const langs = fs.existsSync(root) ? fs.readdirSync(root, { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name).sort() : [];
+  for (const lang of langs) {
+    const dir = path.join(root, lang), list = fs.readdirSync(dir).filter((f) => f.endsWith('.mp3')).sort();
+    if (list.length <= 40) continue;
+    let chunks = [], size = 0, pack = 0;
     const flush = () => { if (chunks.length) fs.writeFileSync(path.join(dir, `pack-${pack++}.mp3`), Buffer.concat(chunks)); chunks = []; size = 0; };
     for (const f of list) {
       const b = fs.readFileSync(path.join(dir, f));
       if (size && size + b.length > PACK) flush();
-      index[f] = [pack, size, b.length]; chunks.push(b); size += b.length;
+      index[`${lang}/${f}`] = [`${lang}/pack-${pack}`, size, b.length]; chunks.push(b); size += b.length;
       fs.rmSync(path.join(dir, f));
     }
     flush();
+  }
+  if (Object.keys(index).length) {
     voiceShim = `(()=>{const I=${JSON.stringify(index)},B=new URL('../assets/voice/',document.currentScript.src).href,P={},F=window.fetch.bind(window);
 window.fetch=async(q,o)=>{const u=new URL(q&&q.url||q,document.baseURI).href,e=u.startsWith(B)&&I[u.slice(B.length)];if(!e)return F(q,o);
-const n=e[0],b=await(P[n]||(P[n]=F(B+'pack-'+n+'.mp3').then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).catch(x=>{delete P[n];throw x})));
+const n=e[0],b=await(P[n]||(P[n]=F(B+n+'.mp3').then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).catch(x=>{delete P[n];throw x})));
 return new Response(b.slice(e[1],e[1]+e[2]),{headers:{'Content-Type':'audio/mpeg'}})}})();\n`;
   }
 }

@@ -39,7 +39,7 @@ export default {
       g.imageSmoothingEnabled = true; g.drawImage(fogArt(), x0, y0, MW * z, MH * z);
       const small = vw < 520, reg = Math.max(13, Math.min(30, 17 * z * (small ? 0.85 : 1)));
       for (const a of AREA) { const r = REGIONS[a.id], [x, y] = P(a.x, a.z); g.globalAlpha = 0.85; label(r.name, x, y, reg, '#fff3d0', { ls: reg * 0.16, halo: 'rgba(60,35,12,.55)', w: 3 }); if (z > 0.75) label(T('нива {level}–{level2}', { level: r.level[0], level2: r.level[1] }), x, y + reg * 0.95, Math.max(11, reg * 0.55), '#f3dfae', { halo: 'rgba(60,35,12,.6)', w: 3 }); g.globalAlpha = 1; }
-      { const [x, y] = P(2130, 250); label(T('Понт Евксински'), x, y, reg * 0.9, '#d6eaee', { ls: 2, halo: 'rgba(20,50,62,.6)' }); }
+      { const [x, y] = P(2070, 250); label(T('Понт Евксински'), x, y, reg * 0.9, '#d6eaee', { ls: 2, halo: 'rgba(20,50,62,.6)' }); }
       if (z > 1.5) for (const r of RIVERS) { const p = r.points[r.points.length >> 1]; if (!p) continue; const [x, y] = P(p[0], p[1]); label(T(r.name), x, y - 9, 12, '#bfe2ee', { halo: 'rgba(18,48,62,.8)', w: 3 }); }
       const visited = new Set(state.me?.visited || []), placed = [];
       const fits = (x, y, w, hh) => { for (const b of placed) if (Math.abs(b[0] - x) < (b[2] + w) / 2 && Math.abs(b[1] - y) < (b[3] + hh) / 2) return false; placed.push([x, y, w, hh]); return true; };

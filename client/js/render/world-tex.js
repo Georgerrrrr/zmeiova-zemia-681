@@ -1,4 +1,4 @@
-// Рисувани текстури, създадени в браузъра (без изтегляне): земя, градежи, листа. Всичко е с „четка", не с шум от снимка.
+// Рисувани текстури, създадени в браузъра: резерва, ако снимките от assets/world не се заредят. Шумът и подредбата на атласа са за всички.
 import * as THREE from 'three';
 import { rng, noise2, fbm } from '../../shared/noise.js';
 
@@ -86,16 +86,10 @@ const BUILD = {
   cloth: (g, R, wrap, S) => { g.fillStyle = '#e8e2d6'; g.fillRect(0, 0, S, S); for (let i = 0; i < 14; i++) { const x = i / 14 * S, q = g.createLinearGradient(x, 0, x + S / 14, 0); q.addColorStop(0, 'rgba(60,50,40,.28)'); q.addColorStop(0.5, 'rgba(255,255,255,.3)'); q.addColorStop(1, 'rgba(60,50,40,.28)'); g.fillStyle = q; g.fillRect(x, 0, S / 14 + 1, S); } },
   bark: (g, R, wrap, S) => { g.fillStyle = '#8f7152'; g.fillRect(0, 0, S, S); for (let i = 0; i < 420; i++) { const L = 30 + R() * 90, l = 32 + R() * 34; wrap(R() * S, R() * S, L, (q) => { q.strokeStyle = hsl(26 + R() * 8, 28, l, 0.6); q.lineWidth = 3 + R() * 6; q.beginPath(); q.moveTo(0, 0); q.quadraticCurveTo((R() - 0.5) * 18, L / 2, (R() - 0.5) * 12, L); q.stroke(); }); } },
 };
+GROUND.scree = GROUND.rock; GROUND.alpine = GROUND.forest; BUILD.dirt = GROUND.dirt;
+/** Редът на слоевете е редът в лентите ground.webp и build.webp. */
 export const GROUND_LAYERS = Object.keys(GROUND), BUILD_LAYERS = Object.keys(BUILD);
-function arrayTex(defs, S, seed) {
-  const names = Object.keys(defs), data = new Uint8Array(S * S * 4 * names.length);
-  names.forEach((n, i) => data.set(tile(S, seed + i * 17, defs[n]), i * S * S * 4));
-  const t = new THREE.DataArrayTexture(data, S, S, names.length); t.format = THREE.RGBAFormat; t.type = THREE.UnsignedByteType; t.colorSpace = THREE.SRGBColorSpace;
-  t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true;
-  return t;
-}
-export const groundTexture = (S) => arrayTex(GROUND, S, 11);
-export const buildTexture = (S) => arrayTex(BUILD, S, 101);
+export const paintGround = (S, i) => tile(S, 11 + i * 17, GROUND[GROUND_LAYERS[i]]), paintBuild = (S, i) => tile(S, 101 + i * 17, BUILD[BUILD_LAYERS[i]]);
 
 /** Плочка с шум за облаци, вода и пламък: R,G = fbm, B = клетки, A = ситен. */
 export function noiseTexture(S = 256) {
@@ -110,6 +104,11 @@ export function noiseTexture(S = 256) {
 
 // ---------- атлас с листа и треви (1024²): ред 0-1 → клетки 256, ред 2 → 256, ред 3 → 16 клетки по 128
 export const LEAF = {};
+{
+  const big = ['oak', 'beech', 'birch', 'pine', 'spruce', 'grass', 'tall', 'wheat', 'fern', 'reed', 'berry', 'rose'], small = ['poppy', 'lavender', 'daisy', 'yellow', 'edelweiss', 'sage', 'blue', 'heather', 'mushroom', 'ivy', 'twig', 'flame', 'smoke', 'dot', 'bark', 'blossom'];
+  const put = (n, x, y, s) => { const p = 1.5; LEAF[n] = [(x + p) / 1024, 1 - (y + s - p) / 1024, (s - 2 * p) / 1024, (s - 2 * p) / 1024]; };
+  big.forEach((n, k) => put(n, (k % 4) * 256, (k >> 2) * 256, 256)); small.forEach((n, k) => put(n, (k % 8) * 128, 768 + (k >> 3) * 128, 128));
+}
 const leafShape = (g, L, w) => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(L * 0.25, -w, L * 0.75, -w * 0.9, L, 0); g.bezierCurveTo(L * 0.75, w * 0.9, L * 0.25, w, 0, 0); g.fill(); };
 function cluster(hue, sat, l0, l1, L, w, n, spread = 0.44) {
   return (g, R, S) => { // купчина листа: тъмни отзад, светли отгоре-отпред
@@ -140,14 +139,16 @@ const LEAVES_SMALL = { // 128
   flame: (g, R, S) => { for (const [c, k] of [['#ff5a10', 1], ['#ff9a20', 0.74], ['#ffe070', 0.44]]) { g.fillStyle = c; g.beginPath(); g.moveTo(S * (0.5 - 0.3 * k), S * 0.98); g.quadraticCurveTo(S * (0.5 - 0.42 * k), S * (1 - 0.5 * k), S * 0.5, S * (1 - 0.95 * k)); g.quadraticCurveTo(S * (0.5 + 0.42 * k), S * (1 - 0.5 * k), S * (0.5 + 0.3 * k), S * 0.98); g.fill(); } },
   smoke: (g, R, S) => { for (let i = 0; i < 26; i++) { const a = R() * TAU, q = R() * S * 0.22, r = S * (0.1 + R() * 0.12), X = S / 2 + Math.cos(a) * q, Y = S / 2 + Math.sin(a) * q, G = g.createRadialGradient(X, Y, 0, X, Y, r); G.addColorStop(0, 'rgba(230,228,224,.22)'); G.addColorStop(1, 'rgba(230,228,224,0)'); g.fillStyle = G; g.fillRect(0, 0, S, S); } },
   dot: (g, R, S) => { const G = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * 0.46); G.addColorStop(0, '#fff'); G.addColorStop(0.35, 'rgba(255,255,255,.7)'); G.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = G; g.fillRect(0, 0, S, S); }, bark: (g, R, S) => { g.fillStyle = '#8a7258'; g.fillRect(0, 0, S, S); for (let i = 0; i < 170; i++) { const x = R() * S, y = R() * S, l = 26 + R() * 40; g.strokeStyle = hsl(28 + R() * 8, 22, l, 0.6); g.lineWidth = 2 + R() * 4; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + (R() - 0.5) * 8, y + 16, x + (R() - 0.5) * 6, y + 20 + R() * 34); g.stroke(); } },
+  blossom: cluster(345, 60, 70, 92, 14, 7, 130, 0.44),
 };
-export function leafAtlas() {
+/** Рисуван атлас 1024² → RGBA редове отдолу нагоре. */
+export function paintLeaves() {
   const S = 1024, c = cv(S), g = c.getContext('2d', { willReadFrequently: true }); let i = 0; const cells = [];
-  const cell = (n, f, x, y, s, soft) => { const t = cv(s), q = t.getContext('2d'); q.lineCap = 'round'; f(q, rng(900 + i * 13), s); g.drawImage(t, x, y); const p = 1.5; LEAF[n] = [(x + p) / S, 1 - (y + s - p) / S, (s - 2 * p) / S, (s - 2 * p) / S]; cells.push([x, y, s, soft]); i++; };
+  const cell = (n, f, x, y, s, soft) => { const t = cv(s), q = t.getContext('2d'); q.lineCap = 'round'; f(q, rng(900 + i * 13), s); g.drawImage(t, x, y); cells.push([x, y, s, soft]); i++; };
   Object.entries(LEAVES_BIG).forEach(([n, f], k) => cell(n, f, (k % 4) * 256, (k >> 2) * 256, 256));
   Object.entries(LEAVES_SMALL).forEach(([n, f], k) => cell(n, f, (k % 8) * 128, 768 + (k >> 3) * 128, 128, n === 'smoke' || n === 'dot'));
   const im = g.getImageData(0, 0, S, S), d = im.data; // запълване на прозрачното със средния цвят: без тъмни ръбове в mip нивата
   for (const [X, Y, s] of cells) { let r = 0, b = 0, e = 0, n = 0; for (let y = Y; y < Y + s; y++) for (let x = X; x < X + s; x++) { const k = (y * S + x) * 4; if (d[k + 3] > 128) { r += d[k]; e += d[k + 1]; b += d[k + 2]; n++; } } if (!n) continue; r /= n; e /= n; b /= n; for (let y = Y; y < Y + s; y++) for (let x = X; x < X + s; x++) { const k = (y * S + x) * 4; if (d[k + 3] < 40) { d[k] = r; d[k + 1] = e; d[k + 2] = b; } } }
   const flip = new Uint8Array(S * S * 4); for (let y = 0; y < S; y++) flip.set(d.subarray(y * S * 4, (y + 1) * S * 4), (S - 1 - y) * S * 4);
-  const t = new THREE.DataTexture(flip, S, S); t.colorSpace = THREE.SRGBColorSpace; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
+  return flip;
 }

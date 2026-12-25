@@ -146,9 +146,16 @@ class Ears:
 
     def __call__(self, src, lang):
         """src: файл или масив на 44,1 kHz."""
+        return self.text(self.pcm(src), lang)
+
+    @staticmethod
+    def pcm(src):
         import numpy as np
         a = ["-i", str(src)] if not hasattr(src, "tobytes") else ["-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0"]
-        x = np.frombuffer(ff([*a, "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], None if a[0] == "-i" else src.tobytes()), np.float32)
+        return np.frombuffer(ff([*a, "-ac", "1", "-ar", "16000", "-f", "f32le", "-"], None if a[0] == "-i" else src.tobytes()), np.float32)
+
+    def text(self, x, lang):
+        """x: float32 на 16 kHz."""
         s, _ = self.m.transcribe(x, language=lang, beam_size=5, condition_on_previous_text=False, without_timestamps=True)
         return " ".join(q.text.strip() for q in s)
 
@@ -179,6 +186,28 @@ def edits(a, b):
         for j, y in enumerate(b, 1):
             p, d[j] = d[j], min(d[j] + 1, d[j - 1] + 1, p + (x != y))
     return d[-1]
+
+
+def split_words(refs, hyp, lang):
+    """Общо разпознаване на няколко записа → кои думи се падат на всеки (подравняване дума по дума)."""
+    a = [(w, i) for i, r in enumerate(refs) for w in words(r, lang)]
+    b = words(hyp, lang)
+    d = [[i + j if not i or not j else 0 for j in range(len(b) + 1)] for i in range(len(a) + 1)]
+    cost = lambda i, j: 0 if a[i][0] == b[j] else 0.5 if sound(a[i][0], lang) == sound(b[j], lang) else 1
+    for i in range(len(a)):
+        for j in range(len(b)):
+            d[i + 1][j + 1] = min(d[i][j] + cost(i, j), d[i][j + 1] + 1, d[i + 1][j] + 1)
+    out, i, j = [[] for _ in refs], len(a), len(b)
+    while i or j:
+        if i and j and d[i][j] == d[i - 1][j - 1] + cost(i - 1, j - 1):
+            i, j = i - 1, j - 1
+            out[a[i][1]].append(b[j])
+        elif j and d[i][j] == d[i][j - 1] + 1:
+            j -= 1
+            out[a[max(0, i - 1)][1]].append(b[j])
+        else:
+            i -= 1
+    return [" ".join(reversed(x)) for x in out]
 
 
 def score(ref, hyp, lang):

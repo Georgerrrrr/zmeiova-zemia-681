@@ -270,3 +270,4 @@ a{color:var(--gold2)}
 .langs{flex:none;width:104px}.langs button{min-height:32px;padding:0 6px}
 .front>.langs{position:absolute;right:16px;top:14px;z-index:5}
 .langrow>span{width:auto;flex:1}
+@media(min-width:760px){.front>.langs:has(+.create){right:386px}}

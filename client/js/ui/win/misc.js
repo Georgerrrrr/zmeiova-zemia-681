@@ -51,7 +51,7 @@ export const help = { id: 'help', title: T('Помощ'), icon: 'help', cls: 'w-
 const CREDITS = [
   ['bagpipes', T('Музика'), [T('Музика: Kevin MacLeod (incompetech.com), CC BY 4.0'), T('„Long Road Ahead“, „Black Vortex“, „Volatile Reaction“. Записите са прекодирани и изравнени по сила.'), T('Останалата музика и всички звуци са създадени за играта.')], [['incompetech.com', 'https://incompetech.com/music/royalty-free/'], [T('Лиценз CC BY 4.0'), 'https://creativecommons.org/licenses/by/4.0/']]],
   ['shield', T('Икони'), [T('Икони: game-icons.net, CC BY 3.0'), T('Автори: %A. Фонът е премахнат, цветовете са променени.')], [['game-icons.net', 'https://game-icons.net'], [T('Лиценз CC BY 3.0'), 'https://creativecommons.org/licenses/by/3.0/']]],
-  ['talk', T('Гласове'), [T('Говорът в играта е машинно генериран със Supertonic 3 (Supertone). Не са използвани записи на актьори.')], [['Supertonic', 'https://github.com/supertone-inc/supertonic']]],
+  ['talk', T('Гласове'), [T('Говорът в играта е машинно генериран със Supertonic 3 (Supertone).')], [['Supertonic', 'https://github.com/supertone-inc/supertonic']]],
   ['stone', T('Текстури'), [T('Част от текстурите са от Poly Haven, CC0. Останалите са процедурни и са създадени за играта.')], [['polyhaven.com', 'https://polyhaven.com']]],
   ['person', T('Модели и движения'), [T('Движенията и моделът на скелета: KayKit, Kay Lousberg, CC0. Пренасочени са към телата в играта.'), T('Рисуване: three.js, лиценз MIT.')], [['kaylousberg.com', 'https://kaylousberg.com']]],
   ['mountain', T('Карта'), [T('Релеф: Mapzen / AWS Terrain Tiles. Граница и реки: Natural Earth (обществено достояние).')], [['naturalearthdata.com', 'https://www.naturalearthdata.com']]],

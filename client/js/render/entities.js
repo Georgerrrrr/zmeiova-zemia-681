@@ -13,7 +13,7 @@ import { humanDef, buildHuman } from './models-human.js';
 import { resolveLook, setLookData } from './models-look.js';
 import { BEASTS as QUADS } from './models-beasts.js';
 import { BEASTS as DRAGONS } from './models-dragon.js';
-import { BIPEDS, skeletonLoaded } from './models-biped.js';
+import { BIPEDS } from './models-biped.js';
 import { npcLook, mobLook } from './models-cast.js';
 import { createLabels } from './entities-labels.js';
 import { createVfx } from './vfx.js';
@@ -32,11 +32,11 @@ function trimCache(max = 140) { if (cache.size <= max) return; const a = [...cac
 function modelOf(e) {
   if (e.kind === 'mob') {
     const d = MOBS[e.mob] || {}, m = { shape: 'wolf', color: '#777', color2: '#aaa', scale: 1, ...(d.model || {}), id: e.mob };
-    if (m.shape === 'humanoid' || m.shape === 'samodiva') { const a = resolveLook(mobLook(e.mob, m)); return { type: 'human', a, key: a.key, scale: m.scale, glow: m.shape === 'samodiva' ? 0.16 : 0, h: 1.95, r: 1.5 }; }
+    if (m.shape === 'humanoid' || m.shape === 'samodiva') { const a = resolveLook({ ...mobLook(e.mob, m), faceId: e.mob }); return { type: 'human', a, key: a.key, scale: m.scale, glow: m.shape === 'samodiva' ? 0.16 : 0, h: 1.95, r: 1.5 }; }
     const bp = BIPEDS[m.shape]; if (bp) return { type: 'biped', b: bp, m, key: 'b:' + e.mob, scale: m.scale, h: bp.h, r: bp.r, float: m.shape === 'wraith', weapon: m.weapon };
     const b = BEASTS[m.shape] || BEASTS.wolf; return { type: 'beast', b, m, key: 'q:' + e.mob, scale: m.scale, h: b.h, r: b.r, fly: b.fly };
   }
-  if (e.kind === 'npc') { const d = NPCS[e.npc] || {}, o = npcLook(e.npc, d); const a = resolveLook({ race: d.race, look: d.look, ...o, bareHead: true }); return { type: 'human', a, key: a.key, scale: 1, h: 1.95, r: 1.5 }; }
+  if (e.kind === 'npc') { const d = NPCS[e.npc] || {}, o = npcLook(e.npc, d); const a = resolveLook({ race: d.race, look: d.look, ...o, bareHead: true, faceId: e.npc }); return { type: 'human', a, key: a.key, scale: 1, h: 1.95, r: 1.5 }; }
   const a = resolveLook(e); return { type: 'human', a, key: a.key, scale: 1, h: 1.95, r: 1.5 };
 }
 const buildFn = (M, q) => M.type === 'human' ? () => buildHuman(M.a, q) : () => M.b.make(M.m, q);
@@ -64,23 +64,24 @@ function animateHuman(o, dt) {
   if (!c.idle) { return simplePose(o, P); }
   const wk = o.und ? c.walkSk : c.walk; const rest = o.und ? c.idleSk : c.idle; const cs = M.a?.kind === 'bow' ? c.idleBow : M.a?.twoHand ? c.idle2h : c.idleC;
   addClip(A0, W0, rest, o.t * o.idleRate + o.seed, id * (1 - o.wCombat)); addClip(A0, W0, cs, o.t + o.seed, id * o.wCombat);
-  addClip(A0, W0, wk, o.phase * wk.dur, wW); addClip(A0, W0, c.run, o.phase * c.run.dur, wR); addClip(A0, W0, c.sprint, o.phase * c.sprint.dur, wS);
+  { const tn = o.wTurn = damp(o.wTurn || 0, sp < 0.3 && !dead ? clamp((Math.abs(o.yawRate) - 0.9) * 0.28, 0, 0.75) : 0, 9, dt); if (tn > 0.02) { o.tph = ((o.tph || 0) + dt * (0.9 + tn)) % 1; addClip(A0, W0, wk, o.tph * wk.dur, tn * id * 0.8); } } addClip(A0, W0, wk, o.phase * wk.dur, wW); addClip(A0, W0, c.run, o.phase * c.run.dur, wR); addClip(A0, W0, c.sprint, o.phase * c.sprint.dur, wS);
   if (o.wSwim > 0.01) { const m = o.wMove; addClip(A0, W0, c.swim, o.t * (0.8 + sp * 0.1), o.wSwim * m); addClip(A0, W0, c.tread, o.t, o.wSwim * (1 - m)); } if (o.wSit > 0.01) addClip(A0, W0, c.sit, o.t, o.wSit); if (o.wRide) addClip(A0, W0, c.ride, o.t, 1);
   applyAcc(P, A0, W0, 1);
   // --- скок: отскок → полет → кацане ---
   if (air && !o.wasAir) { o.airT = 0; o.landT = 9; } if (!air && o.wasAir && o.airT > 0.12) o.landT = 0; o.wasAir = !!air; o.airT += dt; o.landT += dt;
   if (o.wAir > 0.01) { A1.fill(0); W1[0] = 0; const j = smooth(0.16, 0.30, o.airT); addClip(A1, W1, c.jump0, o.airT * 1.1, 1 - j); addClip(A1, W1, c.jump1, o.airT, j + 0.001); applyAcc(P, A1, W1, o.wAir); }
   if (o.landT < c.jump2.dur && !dead) { const u = o.landT / c.jump2.dur, w = Math.min(1, u * 7) * (1 - smooth(0.6, 1, u)) * (1 - 0.72 * o.wMove); A1.fill(0); W1[0] = 0; addClip(A1, W1, c.jump2, o.landT, 1); applyAcc(P, A1, W1, w); }
+  if (air) o.fall = Math.min(o.fall || 0, o.vy); else if (o.landT < 0.5 && o.fall < -3) { const u = o.landT / 0.5, w = clamp(-o.fall / 12, 0.2, 1) * S(Math.min(1, u * 2.2) * Math.PI * 0.5) * (1 - smooth(0.25, 1, u)); P.t[1] -= 0.10 * w; P.addE(1, 0.20 * w); P.addE(2, 0.10 * w); P.addE(3, -0.16 * w); for (const i of [12, 16]) { P.addE(i, -0.42 * w); P.addE(i + 1, 0.80 * w); P.addE(i + 2, -0.36 * w); } } else o.fall = 0;
   // --- блок, заклинание, действие ---
   if (o.wBlock > 0.01) { A1.fill(0); W1[0] = 0; addClip(A1, W1, c.blockL, o.t, 1); applyAcc(P, A1, W1, o.wBlock, 1); }
   o.wCast = damp(o.wCast, o.cast ? 1 : 0, 9, dt); if (o.wCast > 0.01) { A1.fill(0); W1[0] = 0; const l = M.a?.kind === 'bow' && o.castBow ? c.aim : c.casting; addClip(A1, W1, l, o.t, 1); applyAcc(P, A1, W1, o.wCast, o.wMove > 0.3 || o.wRide ? 1 : 0); }
   if (o.act) { const a = o.act; a.t += dt * a.rate; const u = a.t / a.c.dur, w = a.hold ? Math.min(1, a.t / 0.14) : Math.min(1, a.t / (a.fin || 0.09)) * (1 - smooth(1 - (a.fout || 0.22), 1, u)); if (u >= 1 && !a.hold && !a.c.loop || a.c.loop && a.t > (a.dur || 1e9)) o.act = null; else { A1.fill(0); W1[0] = 0; addClip(A1, W1, a.c, a.t, 1); const legs = a.full ? 1 : (1 - o.wMove) * (1 - o.wRide) * (1 - o.wSwim) * (1 - o.wAir); applyAcc(P, A1, W1, w, 1); if (legs > 0.02) applyAcc(P, A1, W1, w * legs, 2); } }
   if (dead) { o.deadT += dt; const d = c.deathA; A1.fill(0); W1[0] = 0; addClip(A1, W1, d, Math.min(d.dur - 0.01, o.deadT), 1); applyAcc(P, A1, W1, Math.min(1, o.deadT * 9)); } else {
     // --- процедурно: дишане, накланяне, поглед ---
-    const hot = o.exert; const rate = lerp(0.27, 0.85, hot); o.breath = (o.breath + rate * dt) % 1; const b = o.breath < 0.42 ? smooth(0, 1, o.breath / 0.42) : 1 - smooth(0, 1, (o.breath - 0.42) / 0.58), amp = o.und ? 0.15 : (0.8 + hot * 1.3) * (1 - 0.45 * o.wMove); const bb = (b - 0.4) * amp; o.breathV = b;
-    P.addE(1, 0.010 * bb); P.addE(2, -0.052 * bb); P.addE(3, 0.036 * bb); P.t[4 * 3 + 1] += 0.0135 * bb; P.t[8 * 3 + 1] += 0.0135 * bb; P.t[4 * 3] += 0.004 * bb; P.t[8 * 3] -= 0.004 * bb; P.addE(4, 0, 0, 0.030 * bb); P.addE(8, 0, 0, -0.030 * bb); if (hum) P.s[2] = 1 + 0.016 * bb; if (hot > 0.35 && o.wMove < 0.4) { const w = (hot - 0.35) * (1 - o.wMove); P.addE(1, 0.22 * w); P.addE(3, -0.12 * w); }
+    const hot = o.exert; const rate = lerp(0.27, 0.85, hot); o.breath = (o.breath + rate * dt) % 1; const b = o.breath < 0.42 ? smooth(0, 1, o.breath / 0.42) : 1 - smooth(0, 1, (o.breath - 0.42) / 0.58), amp = o.und ? 0.15 : (1.25 + hot * 1.35) * (1 - 0.45 * o.wMove); const bb = (b - 0.4) * amp; o.breathV = b;
+    P.addE(1, 0.010 * bb); P.addE(2, -0.052 * bb); P.addE(3, 0.036 * bb); P.t[4 * 3 + 1] += 0.0135 * bb; P.t[8 * 3 + 1] += 0.0135 * bb; P.t[4 * 3] += 0.004 * bb; P.t[8 * 3] -= 0.004 * bb; P.addE(4, 0, 0, 0.030 * bb); P.addE(8, 0, 0, -0.030 * bb); if (hum) P.s[2] = 1 + 0.020 * bb; if (hot > 0.35 && o.wMove < 0.4) { const w = (hot - 0.35) * (1 - o.wMove); P.addE(1, 0.22 * w); P.addE(3, -0.12 * w); }
     if (Math.abs(o.legYaw) > 0.02 && !o.wRide) { P.addE(0, 0, o.legYaw * 0.85 * mv, 0); P.addE(1, 0, -o.legYaw * 0.45 * mv, 0); P.addE(2, 0, -o.legYaw * 0.4 * mv, 0); }
-    const roll = clamp(-o.yawRate * 0.045 * Math.min(1, sp / 5), -0.24, 0.24), pit = clamp(o.accel * 0.014, -0.16, 0.16); o.lean = damp(o.lean, roll, 7, dt); o.pitch = damp(o.pitch, pit, 7, dt); if (!o.wSwim) { P.addE(0, o.pitch, 0, o.lean); P.addE(3, -o.pitch * 0.6, 0, -o.lean * 0.6); }
+    const roll = clamp(-o.yawRate * 0.045 * Math.min(1, sp / 5), -0.24, 0.24), pit = clamp(o.accel * 0.014, -0.16, 0.16); { const h = Math.min(dt, 0.04); o.pv = (o.pv || 0) + ((pit - o.pitch) * 95 - (o.pv || 0) * 11.5) * h; o.pitch += o.pv * h; o.lv = (o.lv || 0) + ((roll - o.lean) * 95 - (o.lv || 0) * 13) * h; o.lean += o.lv * h; } if (!o.wSwim) { P.addE(0, o.pitch, 0, o.lean); P.addE(3, -o.pitch * 0.6, 0, -o.lean * 0.6); }
     o.look = damp(o.look, o.lookYaw, 5, dt); o.lookP = damp(o.lookP, o.lookPitch, 5, dt); const lk = o.look * (o.act?.full ? 0 : 1); P.addE(2, 0, lk * 0.25, 0); P.addE(3, o.lookP, lk * 0.6 + 0.0, 0);
   }
   if (hum) { P.t[10] -= 0.020; const wp = M.a.weapon; if (wp && !dead) { const w = (1 - o.wCombat) * (1 - o.wCast) * (1 - o.wBlock) * (o.act ? 0 : 1); o.wAim = damp(o.wAim || 0, w, 10, dt); const kd = wp.kind === 'staff' ? 'staff' : wp.kind === 'spear' ? 'spear' : wp.kind === 'bow' ? 'bow' : 'blade', pole = kd === 'staff' || kd === 'spear'; if (pole) { P.addE(8, -0.42 * o.wAim * (1 - o.wMove * 0.6), 0, 0.10 * o.wAim); } aimWeapon(P, kd, wp.kind === 'bow', o.wAim); if (wp.dual) aimWeapon(P, 'blade', true, o.wAim); } }
@@ -105,7 +106,7 @@ function humanExtras(o, P, dt, dead) {
   const st = Math.min(dt, 0.05); const want = dead ? 0 : clamp(sp * 0.105 - o.vy * 0.05, -0.15, 1.05); o.cv += ((want - o.cx) * 55 - o.cv * 9) * st; o.cx += o.cv * st; const side = clamp(o.yawRate * 0.05, -0.4, 0.4); o.sv += ((side - o.cy) * 50 - o.sv * 8) * st; o.cy += o.sv * st;
   const fl = 0.02 + Math.min(0.11, sp * 0.016), t = o.t, cr = dead ? 0 : 1, sitC = o.wSit * 0.5 + o.wRide * 0.25; P.setE(B.cape1, Math.max(0.02, o.cx * 0.75 + 0.05 + sitC - r * 0.4 + S(t * 7) * fl * 0.4) * cr, 0, o.cy * 0.4 + S(t * 3.1) * fl * 0.5); P.setE(B.cape2, (o.cx * 0.32 + S(t * 7 - 1.1) * fl) * cr, 0, o.cy * 0.3); P.setE(B.cape3, (o.cx * 0.22 + S(t * 7 - 2.2) * fl * 1.5) * cr, 0, o.cy * 0.25);
   P.setE(B.hair1, clamp(o.cx * 0.55 + S(t * 6 + 1) * fl * 0.6, -0.1, 0.8), 0, o.cy * 0.5 + S(t * 2.3) * 0.02); P.setE(B.hair2, clamp(o.cx * 0.35 + S(t * 6 - 0.4) * fl, -0.15, 0.6), 0, o.cy * 0.4);
-  o.blink -= dt; let e = 0; if (dead) e = 1; else if (o.blink < 0.14) { e = S(clamp(1 - o.blink / 0.14, 0, 1) * Math.PI); if (o.blink <= 0) o.blink = 1.8 + ((S(o.t * 91.7) + 1) * 2.1); } P.setE(B.lids, e * LID(), 0, 0);
+  o.blink -= dt; let e = 0; if (dead) e = 1; else if (o.blink < 0.14) { e = S(clamp(1 - o.blink / 0.14, 0, 1) * Math.PI); if (o.blink <= 0) o.blink = 1.8 + ((S(o.t * 91.7) + 1) * 2.1); } P.setE(B.lids, e * LID(), 0, 0); if (!dead) { o.sac = (o.sac || 0) - dt; if (o.sac <= 0) { o.sac = 0.5 + 1.6 * Math.abs(S(o.t * 37.1)); o.sx = 0.13 * S(o.t * 71.3); o.sy = 0.05 * S(o.t * 53.9); } const ey = clamp((o.lookYaw - o.look) * 0.9 + o.sx * (o.combatT > 0 ? 0.3 : 1), -0.42, 0.42), ex = clamp((o.lookPitch - o.lookP) * 0.9 + o.sy, -0.25, 0.25); o.ex = damp(o.ex || 0, ex, 28, dt); o.ey = damp(o.ey || 0, ey, 28, dt); P.setE(B.eyeL, o.ex, o.ey, 0); P.setE(B.eyeR, o.ex, o.ey, 0); }
 }
 function bipedExtras(o, P) { const B = P.def.ix, t = o.t; P.setE(B.jaw, 0.10 + 0.05 * S(t * 1.6) + (o.act && o.act.atk ? 0.45 * S(clamp(o.act.t / o.act.c.dur, 0, 1) * Math.PI) : 0) + (o.cast ? 0.4 : 0), 0, 0); P.setE(B.tl1, 0.1, S(t * 2) * 0.2, 0); P.setE(B.tl2, 0.1, S(t * 2 - 0.8) * 0.3, 0); }
 function wraithExtras(o, P, dt) { const B = P.def.ix, t = o.t, sp = Math.min(1, o.sp / 5); P.t[1] = 0.95 + (o.deadT ? 0 : 0.16 + 0.07 * S(t * 1.7)); P.t[0] = 0; P.t[2] = 0; P.setE(0, 0.12 + sp * 0.3, S(t * 0.7) * 0.06, S(t * 1.1) * 0.05); for (let i = 0; i < 3; i++) P.setE(B['w' + (i + 1)], 0.10 + sp * 0.28 + 0.16 * S(t * 2.4 - i), 0.45 * S(t * 1.5 - i * 0.6), 0.16 * C(t * 2.0 - i)); void dt; if (o.deadT) P.t[1] = Math.max(0.2, 1.0 - o.deadT); }
@@ -117,8 +118,8 @@ function animateBeast(o, dt) {
 
 export function createEntityRenderer({ scene, camera, heightAt, quality = 'medium' }) {
   const ents = new Map(), group = new THREE.Group(); group.name = 'entities'; scene.add(group); const labels = createLabels({ scene, camera }), vfx = createVfx({ scene, heightAt, quality }); vfx.setCamera?.(camera);
-  let Q = quality, target = null, frame = 0, time = 0, selfId = null, shake = 0; const queue = []; const LODQ = { low: [0.55, 0.32], medium: [0.8, 0.42], high: [1, 0.55] };
-  setMatQuality(quality); let ready = false; Promise.all([clipsLoaded(), skeletonLoaded(), matsLoaded(), anatLoaded()]).then(() => { ready = true; });
+  let Q = quality, target = null, frame = 0, time = 0, selfId = null, shake = 0; const queue = []; let crowd = 1; const LODQ = { low: [0.55, 0.32], medium: [0.8, 0.42], high: [1, 0.55] };
+  setMatQuality(quality); let ready = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded()]).then(() => { ready = true; });
   const blob = blobShadows(scene); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
 
   function spawn(e) {
@@ -177,8 +178,8 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
   }
   function update(dt, timeMs) {
     time += dt; frame++; uni.uTime.value = time; void timeMs; const cp = camera.position; pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
-    if (ready && queue.length) { queue.sort((a, b) => a.dist - b.dist); const t0 = performance.now(); while (queue.length && performance.now() - t0 < 7) { const o = queue.shift(); if (o.dirty && ents.has(o.id)) { try { setLod(o, o.id === selfId || o.dist < 15.5 * (Q === 'low' ? 0.6 : Q === 'high' ? 1.4 : 1) ? 0 : 1); } catch (err) { console.error('Модел', o.M?.key, err); o.dirty = false; } } } trimCache(); }
-    blob.begin(); const maxShadow = Q === 'high' ? 40 : Q === 'medium' ? 24 : 0;
+    if (ready && queue.length) { queue.sort((a, b) => a.dist - b.dist); const t0 = performance.now(); while (queue.length && performance.now() - t0 < 7) { const o = queue.shift(); if (o.dirty && ents.has(o.id)) { try { setLod(o, o.id === selfId || o.dist < 15.5 * (Q === 'low' ? 0.6 : Q === 'high' ? 1.4 : 1) * crowd ? 0 : 1); } catch (err) { console.error('Модел', o.M?.key, err); o.dirty = false; } } } trimCache(); }
+    { let n = 0; const R = Q === 'low' ? 10 : Q === 'high' ? 24 : 17; for (const o of ents.values()) if (o.h && o.dist < R) n++; crowd = damp(crowd, clamp(16 / Math.max(1, n), 0.45, 1), 2, dt); } /* в тълпа подробният модел остава за най-близките */ blob.begin(); const maxShadow = Q === 'high' ? 40 : Q === 'medium' ? 24 : 0;
     for (const o of ents.values()) {
       const p = o.g.position; o.dist = Math.hypot(p.x - cp.x, p.y - cp.y, p.z - cp.z); if (o.M.type === 'grave') { labels.item(o, target === o.id); continue; }
       // --- движение: гладки производни ---
@@ -190,7 +191,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
       if (o.h) {
         sph.center.set(p.x, p.y + o.M.h * 0.5 * o.M.scale, p.z); sph.radius = o.M.r * 1.4 * o.M.scale + (o.mounted ? 1.2 : 0); const vis = fr.intersectsSphere(sph) && o.dist < 170; o.g.visible = vis || o.dist < 30;
         const d = o.dist, near = Q === 'low' ? 0.6 : Q === 'high' ? 1.4 : 1; o.acc += dt; const step = !vis ? 0.3 : o.id === selfId || o.first ? 0 : d < 20 * near ? 0 : d < 38 * near ? 1 / 32 : d < 70 * near ? 1 / 16 : 1 / 8;
-        const wl = o.id === selfId || d < 14 * near ? 0 : d > 17 * near ? 1 : o.lod; if (wl !== o.lod && o.lod >= 0 && !o.dirty && queue.length < 3) { const key = o.M.key + '|' + LODQ[Q][wl]; if (cache.has(key)) setLod(o, wl); else { o.dirty = true; o.lod = -1; queue.push(o); } }
+        const wl = o.id === selfId || d < 14 * near * crowd ? 0 : d > 17 * near * crowd ? 1 : o.lod; if (wl !== o.lod && o.lod >= 0 && !o.dirty && queue.length < 3) { const key = o.M.key + '|' + LODQ[Q][wl]; if (cache.has(key)) setLod(o, wl); else { o.dirty = true; o.lod = -1; queue.push(o); } }
         if (o.acc >= step - 0.004) {
           const a = Math.min(0.35, o.acc); o.acc = 0; o.first = false; if (o.hh) { const s = o.hst, HS = HORSE; s.t += a; s.speed = damp(s.speed, o.sp, 7, a); s.phase = (s.phase + s.speed / Math.max(0.2, HS.stride(s.speed)) * a) % 1; o.hh.pose.reset(); HS.pose(o.hh.pose, s); o.hh.pose.solve(); o.hh.flush(); o.hh.pose.point(0, 0, 0, 0, v1); o.h.mesh.position.set(0, v1.y + 0.30 - 0.95 + 0.0, v1.z - 0.05); }
           if (o.M.type === 'beast') animateBeast(o, a); else animateHuman(o, a); o.h.pose.solve(); o.h.flush();

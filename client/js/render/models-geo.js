@@ -201,7 +201,7 @@ export class Geo {
       if (!N) { N = [...d]; const a = [Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2])], i = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2; if (i) N[i] = 0; else N[1] += 0.6; if (Math.hypot(...N) < 0.05) N = [0.3, 0.8, 0.3]; }
       const dn = d[0] * N[0] + d[1] * N[1] + d[2] * N[2]; N = this.nrm(N[0] - d[0] * dn, N[1] - d[1] * dn, N[2] - d[2] * dn); const c = t.col ? lin(t.col) : this.col, X = this.nrm(d[1] * N[2] - d[2] * N[1], d[2] * N[0] - d[0] * N[2], d[0] * N[1] - d[1] * N[0]), w = r * (card ? 2.3 : 1.2), l2 = l * (card ? 1.22 : 1), v0 = this.p.length / 3; this.layer = card || L0; this.uvs = 1; const u0 = (k * 0.37) % 0.5, us = card ? 0.5 : 0.3;
       for (let j = 0; j <= K; j++) { const e = j / K, b = l2 * 0.10 * Math.sin(e * 2.6), g = l2 * 0.06 * e * e, tw = card ? 1 : 1 - 0.9 * e; for (const s of [-1, 1]) { const q = [0, 1, 2].map((i) => p[i] + d[i] * l2 * e + N[i] * b + X[i] * s * w * tw); q[1] -= g; const v = this.vert(q[0], q[1], q[2], u0 + (s + 1) / 2 * us, 0.02 + e * 0.96, c, t.w ?? this.w); const m = this.nrm(N[0] + X[0] * s * 0.35, N[1] + X[1] * s * 0.35, N[2] + X[2] * s * 0.35); this._sn(v, m); } }
-      for (let j = 0; j < K; j++) { const a = v0 + j * 2; this.quad(a, a + 2, a + 3, a + 1); } }
+      for (let j = 0; j < K; j++) { const a = v0 + j * 2; this.quad(a, a + 1, a + 3, a + 2); } }
     this.layer = L0; this.uvs = uv; return this;
   }
   /** Задава нормала направо (в осите на текущата матрица). */
