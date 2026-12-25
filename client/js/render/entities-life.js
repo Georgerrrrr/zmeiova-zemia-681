@@ -28,8 +28,8 @@ function person(kind, style) {
   const race = pickOf(RACES[style] || RACES.slav), f = kind === 'menci' || kind === 'woman' || kind === 'child' && Math.random() < 0.5, c = pickOf(DYE), look = { sex: f ? 'f' : 'm', hair: (Math.random() * 6) | 0, hairColor: pickOf(HAIR), beard: kind === 'man' ? 1 + ((Math.random() * 3) | 0) : 0 }; let classId = 'none', over = { weapon: null, offhand: null };
   if (kind === 'guard') { classId = 'warrior'; over = { torso: { style: 'mail', col: '#b0b8c0', accent: '#a81c1c' }, head: { kind: style === 'roman' || style === 'port' ? 'helm' : 'kalpak', fur: '#2e2018', top: '#a81c1c', q: 1, col: '#cfd6de', tail: '#1c1512' }, weapon: { kind: 'spear', v: 0, q: 0, col: '#cfd6de' } }; }
   else if (f) { over.torso = { style: 'robe', col: c, trim: L.shev1, stole: L.shev2 }; if (kind === 'menci') over.yoke = true; } else over.torso = { style: 'shirt', vest: c };
-  if (kind === 'child') { over.pendari = false; look.beard = 0; }
-  return { kind: 'life', race, look, classId, over, bareHead: true, faceId: 'life' + kind + ((Math.random() * 4) | 0), scale: kind === 'child' ? R(0.60, 0.70) : 1, child: kind === 'child', job: kind };
+  if (kind === 'child') { over.kid = true; look.beard = 0; if (!f) over.head = Math.random() < 0.6 ? { kind: 'lowcap', col: pickOf(DYE) } : { kind: 'kalpak', fur: pickOf(['#3a2a1e', '#8a6a4a', '#d8ccb0']), top: c }; }
+  return { kind: 'life', race, look, classId, over, bareHead: true, faceId: 'life' + kind + ((Math.random() * 4) | 0), scale: kind === 'child' ? R(0.62, 0.74) : 1, child: kind === 'child', job: kind };
 }
 export function createLife({ ents, spawn, remove, setTransform, action, vfx, self, quality }) {
   const W = []; let city = null, scan = 0, uid = 0, was = null;

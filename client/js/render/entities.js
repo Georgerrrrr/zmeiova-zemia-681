@@ -78,7 +78,7 @@ function animateHuman(o, dt) {
   if (o.wBlock > 0.01) { A1.fill(0); W1[0] = 0; addClip(A1, W1, c.blockL, o.t, 1); applyAcc(P, A1, W1, o.wBlock, 1); }
   o.wCast = damp(o.wCast, o.cast ? 1 : 0, 9, dt); if (o.wCast > 0.01) { A1.fill(0); W1[0] = 0; const l = M.a?.kind === 'bow' && o.castBow ? c.aim : c.casting; addClip(A1, W1, l, o.t, 1); applyAcc(P, A1, W1, o.wCast, o.wMove > 0.3 || o.wRide ? 1 : 0); }
   if (o.act) { const a = o.act; a.t += dt * a.rate; const u = a.t / a.c.dur, w = a.hold ? Math.min(1, a.t / 0.14) : Math.min(1, a.t / (a.fin || 0.09)) * (1 - smooth(1 - (a.fout || 0.22), 1, u)); if (u >= 1 && !a.hold && !a.c.loop || a.c.loop && a.t > (a.dur || 1e9)) o.act = null; else { A1.fill(0); W1[0] = 0; addClip(A1, W1, a.c, a.t, 1); const legs = a.full ? 1 : (1 - o.wMove) * (1 - o.wRide) * (1 - o.wSwim) * (1 - o.wAir); applyAcc(P, A1, W1, w, 1); if (legs > 0.02) applyAcc(P, A1, W1, w * legs, 2); } }
-  if (dead) { o.deadT += dt; const d = c.deathA; A1.fill(0); W1[0] = 0; addClip(A1, W1, d, Math.min(d.dur - 0.01, o.deadT), 1); applyAcc(P, A1, W1, Math.min(1, o.deadT * 9)); } else {
+  if (dead) { o.deadT += dt; const d = c.deathA; A1.fill(0); W1[0] = 0; addClip(A1, W1, d, Math.min(d.dur - 0.01, o.deadT), 1); applyAcc(P, A1, W1, Math.min(1, o.deadT * 9)); if (hum || o.und) settle(P, smooth(0.25, 0.75, o.deadT), o.und); } else {
     // --- процедурно: дишане, накланяне, поглед ---
     const hot = o.exert; const rate = lerp(0.27, 0.85, hot); o.breath = (o.breath + rate * dt) % 1; const b = o.breath < 0.42 ? smooth(0, 1, o.breath / 0.42) : 1 - smooth(0, 1, (o.breath - 0.42) / 0.58), amp = o.und ? 0.15 : (1.25 + hot * 1.35) * (1 - 0.45 * o.wMove); const bb = (b - 0.4) * amp; o.breathV = b;
     P.addE(1, 0.010 * bb); P.addE(2, -0.052 * bb); P.addE(3, 0.036 * bb); P.t[4 * 3 + 1] += 0.0135 * bb; P.t[8 * 3 + 1] += 0.0135 * bb; P.t[4 * 3] += 0.004 * bb; P.t[8 * 3] -= 0.004 * bb; P.addE(4, 0, 0, 0.030 * bb); P.addE(8, 0, 0, -0.030 * bb); if (hum) P.s[2] = 1 + 0.020 * bb; if (hot > 0.35 && o.wMove < 0.4) { const w = (hot - 0.35) * (1 - o.wMove); P.addE(1, 0.22 * w); P.addE(3, -0.12 * w); }
@@ -87,9 +87,16 @@ function animateHuman(o, dt) {
     o.look = damp(o.look, o.lookYaw, 5, dt); o.lookP = damp(o.lookP, o.lookPitch, 5, dt); const lk = o.look * (o.act?.full ? 0 : 1); P.addE(2, 0, lk * 0.25, 0); P.addE(3, o.lookP, lk * 0.6 + 0.0, 0);
   }
   if (hum) { P.t[10] -= 0.020; const wp = M.a.weapon; if (wp && !dead) { const w = (1 - o.wCombat) * (1 - o.wCast) * (1 - o.wBlock) * (o.act ? 0 : 1); o.wAim = damp(o.wAim || 0, w, 10, dt); const kd = wp.kind === 'staff' ? 'staff' : wp.kind === 'spear' ? 'spear' : wp.kind === 'bow' ? 'bow' : 'blade', pole = kd === 'staff' || kd === 'spear'; if (pole) { P.addE(8, -0.42 * o.wAim * (1 - o.wMove * 0.6), 0, 0.10 * o.wAim); } aimWeapon(P, kd, wp.kind === 'bow', o.wAim); if (wp.dual) aimWeapon(P, 'blade', true, o.wAim); } }
-  if (M.child) { P.s[3] = 1.42; P.t[10] -= 0.016; P.t[12] *= 0.84; P.t[24] *= 0.84; } if (hum && M.a.yoke) for (const [i, g] of [[4, 1], [8, -1]]) { P.setE(i, 0.1, g * -0.35, g * -0.75); P.setE(i + 1, 0, g * -0.7, g * 1.35); }
+  if (M.child) { P.s[3] = 1.44; P.s[4] = P.s[8] = 0.76; P.s[12] = P.s[16] = 0.80; P.t[1] = P.t[1] * 0.806; P.t[10] -= 0.016; P.t[12] *= 0.76; P.t[24] *= 0.76; P.t[13] -= 0.046; P.t[25] -= 0.046; } if (hum && M.a.yoke) for (const [i, g] of [[4, 1], [8, -1]]) { P.setE(i, 0.1, g * -0.35, g * -0.75); P.setE(i + 1, 0, g * -0.7, g * 1.35); }
   if (!hum) { P.t[1] *= k; if (M.float) wraithExtras(o, P, dt); else bipedExtras(o, P); }
   else humanExtras(o, P, dt, dead);
+}
+/** Падналият ляга до земята: тялото слиза, а глезените и китките се повдигат, за да не потъват. */
+const LIMB = [[12, 14], [16, 18], [4, 6], [8, 10]];
+function settle(P, w, bones) {
+  const q = P.q; if (bones) for (const [i, k] of [[13, 1], [17, 0.9], [12, 0.85], [16, 0.75], [14, 0.6], [18, 0.6]]) { const o = i * 4, e = 1 - w * k; q[o] *= e; q[o + 1] *= e; q[o + 2] *= e; q[o + 3] = q[o + 3] * e + (q[o + 3] < 0 ? -1 : 1) * w * k; const l = Math.hypot(q[o], q[o + 1], q[o + 2], q[o + 3]) || 1; for (let j = 0; j < 4; j++) q[o + j] /= l; }
+  P.solve(); const W = P.w, lo = Math.min(W[13], W[2 * 16 + 13], W[3 * 16 + 13]) - (bones ? 0.12 : 0.135); if (lo > 0) P.t[1] -= lo * w; const d = lo > 0 ? lo * w : 0;
+  for (const [a, b] of LIMB) { const A = a * 16 + 12, E = b * 16 + 12, up = (a > 11 ? 0.07 : 0.05) - (W[E + 1] - d); if (up <= 0) continue; const L = Math.hypot(W[A] - W[E], W[A + 1] - W[E + 1], W[A + 2] - W[E + 2]); P.addE(a, -w * Math.asin(Math.min(0.95, up / L))); }
 }
 /** Насочва оръжието, когато ръката почива: тоягите стоят изправени, остриетата сочат надолу и напред. */
 const AIM = { staff: [-0.05, 1, 0.12], spear: [-0.04, 1, 0.10], bow: [0.10, 0.62, 0.78], blade: [-0.10, -0.72, 0.69] }, CH_R = [0, 1, 2, 8, 9, 10], CH_L = [0, 1, 2, 4, 5, 6];
@@ -203,7 +210,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
         }
         // --- параметри на материала ---
         o.flash = Math.max(0, o.flash - dt * 4.5); o.alpha = damp(o.alpha, o.alphaT ?? 1, 6, dt); const F = o.h.fx, gl = o.M.glow || 0; F[0] = gl ? 0.7 : 1; F[1] = gl ? 0.95 : 1; F[2] = 1; F[3] = Math.max(o.flash, gl * (0.8 + 0.2 * S(time * 2))); if (o.tint) { F[4] = o.tint[0]; F[5] = o.tint[1]; F[6] = o.tint[2]; F[7] = o.tint[3]; } else F[7] = 0; const fade = o.id === selfId ? smooth(0.55, 1.4, o.dist) : 1; F[8] = o.alpha * fade; F[9] = 1 + 0.25 * S(time * 3 + o.seed); o.h.sk.dirty = true; if (o.hh) { o.hh.fx[8] = o.alpha * smooth(1, 2.2, o.dist); o.hh.sk.dirty = true; }
-        o.h.mesh.castShadow = o.dist < maxShadow; if (o.hh) o.hh.mesh.castShadow = o.h.mesh.castShadow; if (!o.h.mesh.castShadow && vis && o.dist < 60) blob.add(p.x, p.y, p.z, o.M.r * 0.55 * o.M.scale * (o.mounted ? 1.6 : 1));
+        o.h.mesh.castShadow = o.dist < maxShadow; if (o.hh) o.hh.mesh.castShadow = o.h.mesh.castShadow; if (!o.h.mesh.castShadow && vis && o.dist < 60) if (o.deadT > 0.5 && o.M.type !== 'beast' && !o.M.float) { o.h.pose.point(1, 0, 0, 0, v0); const a = o.yawS, k = o.M.scale; blob.add(p.x + (v0.x * C(a) + v0.z * S(a)) * k, p.y, p.z + (v0.z * C(a) - v0.x * S(a)) * k, o.M.r * 0.55 * k); } else blob.add(p.x, p.y, p.z, o.M.r * 0.55 * o.M.scale * (o.mounted ? 1.6 : 1));
         // --- ефекти върху героя ---
         if (vis && o.dist < 45) {
           if (o.cast && o.anim !== 'dead') { if (!o.castSch) { const a = ABILITIES[o.cast.ability]; o.castSch = a?.school || 'physical'; o.castCol = a?.color || '#fff'; } if (o.castSch !== 'physical' && Math.random() < dt * 34) { hand(o)(v0); vfx.emit(v0.x + (Math.random() - 0.5) * 0.35, v0.y + (Math.random() - 0.5) * 0.35, v0.z + (Math.random() - 0.5) * 0.35, 0, 0.7, 0, vfx.SP.glow, o.castCol, 0.42, 0.04, 0.4, {}); } } else o.castSch = null;
