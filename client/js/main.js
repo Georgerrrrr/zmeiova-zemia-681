@@ -8,7 +8,7 @@ import { interp } from './core/interp.js';
 import { createInput } from './core/input.js';
 import { step, groundAt } from './core/physics.js';
 import { placement } from './core/build.js';
-import { heightAt, waterAt, regionAt, inSafeZone, nodesNear, NODE_TYPES, POIS } from '../shared/world.js';
+import { heightAt, waterAt, colliderAt, regionAt, inSafeZone, nodesNear, NODE_TYPES, POIS } from '../shared/world.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -136,6 +136,10 @@ function updateCamera(dt) {
   const off = Math.min(0.55, cam.dist * 0.06), sx = p.x - Math.cos(cam.yaw) * off, sz = p.z + Math.sin(cam.yaw) * off;
   state.camYaw = cam.yaw; let d = cam.dist;
   for (let t = 0.6; t <= cam.dist; t += 0.5) { const g = Math.max(heightAt(sx + dx * t, sz + dz * t), waterAt(sx + dx * t, sz + dz * t)) + 0.35; if (cam.y + dy * t < g) { d = Math.max(0.6, t - 0.5); break; } }
+  // къщи, стени и камъни: камерата спира пред тях, вместо да влезе вътре; тънките стълбове не я дърпат
+  const inside = colliderAt(sx, sz, 0.3);
+  for (let t = 0.5; t <= d; t += 0.25) { const x = sx + dx * t, z = sz + dz * t, c = colliderAt(x, z, 0.3); if (c && c !== inside && (c.r ?? Math.max(c.w, c.d) / 2) > 0.55 && cam.y + dy * t < heightAt(c.x, c.z) + c.h + 0.3) { d = Math.max(0.5, t - 0.25); break; } }
+  d = cam.shown = d < (cam.shown ?? d) ? d : (cam.shown ?? d) + (d - (cam.shown ?? d)) * Math.min(1, dt * 8);
   camera.position.set(sx + dx * d, cam.y + dy * d, sz + dz * d);
   const g = Math.max(heightAt(camera.position.x, camera.position.z), waterAt(camera.position.x, camera.position.z)) + 0.3; if (camera.position.y < g) camera.position.y = g;
   camera.lookAt(sx, cam.y, sz);
