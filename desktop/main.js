@@ -1,4 +1,5 @@
 // 681: Земя на змейове. Приложение за компютър: сам, сървър за приятели или влизане в чужд сървър.
+import { useLocalAssets } from './local-assets.js';
 import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, session, shell, utilityProcess } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -101,8 +102,10 @@ function showLauncher() {
   });
   launcher.on('closed', () => { launcher = null; if (!gameWin) app.quit(); });
 }
-async function openGame(origin) {
+let assets = null; // подмяната на тежките файлове, докато сме на гости
+async function openGame(origin, guest = false) {
   if (gameWin) { gameWin.focus(); return; }
+  if (guest) assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets'));
   const win = gameWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: '#000000', show: false,
     webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
@@ -116,7 +119,7 @@ async function openGame(origin) {
   });
   win.webContents.on('render-process-gone', (_e, d) => { if (!quitting && d.reason !== 'clean-exit') { dialog.showErrorBox('Играта спря', 'Прозорецът на играта се затвори неочаквано. Пробвай с по-ниско качество на графиката.'); win.destroy(); } });
   win.on('closed', async () => {
-    gameWin = null;
+    gameWin = null; assets?.off(); assets = null;
     if (quitting) return;
     if (server?.mode === 'solo') await stopLocal();
     showLauncher();
@@ -157,7 +160,7 @@ handle('join', async (address) => {
     const r = await session.defaultSession.fetch(origin + '/', { signal: AbortSignal.timeout(8000), cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
   } catch (e) { throw new Error('Няма отговор от този адрес. Провери дали сървърът е пуснат, дали адресът и портът са верни и дали сте в една мрежа.', { cause: e }); }
-  await openGame(origin);
+  await openGame(origin, true);
   const shown = origin.replace(/^http:\/\//, '');
   writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
 }, true);
