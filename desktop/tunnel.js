@@ -2,6 +2,7 @@
 // Връзката тръгва отвътре навън, затова работи и зад чужд рутер или мобилен интернет.
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
 
 const URL_RE = /https:\/\/[a-z0-9]+(?:-[a-z0-9]+)+\.trycloudflare\.com/;
 /** Чете изхода на cloudflared: адрес и готова връзка. */
@@ -13,16 +14,19 @@ export function parseTunnel(state, text) {
 }
 
 /** onState({state:'starting'|'ready'|'failed', url?}); stop() спира и не пуска наново. */
-export function openTunnel({ bin, port, onState, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(6000) }).then((r) => r.ok) }) {
+export function openTunnel({ bin, port, onState, log = null, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(6000) }).then((r) => r.ok) }) {
   let proc = null, stopped = false, tries = 0, timer = null;
   const say = (s) => { if (!stopped) onState(s); };
   function run() {
     if (stopped) return;
     say({ state: 'starting' });
     if (!fs.existsSync(bin)) return say({ state: 'failed' });
+    // Играта може да заеме целия процесор; връзката с приятелите има предимство
     const st = { url: null, up: false }; let checking = false;
     const p = proc = spawn(bin, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    if (p.pid) try { os.setPriority(p.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* без права: остава обикновен */ }
     const read = async (d) => {
+      if (log) fs.appendFile(log, d, () => {});
       parseTunnel(st, String(d));
       if (!st.url || !st.up || checking) return;
       checking = true;

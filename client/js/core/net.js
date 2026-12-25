@@ -18,8 +18,26 @@ function wsUrl(server) {
   return `${secure ? 'wss' : 'ws'}://${s}/ws`;
 }
 
+// Кратко прекъсване (домашен интернет, тунел): връща се сам в същия герой, без нова парола
+const back = { server: null, token: null, charId: null, until: 0 };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+function lost(msg) { reset(); setPhase('login'); bus.emit('msg:error', { t: 'error', msg, code: 'disconnected' }); }
+async function comeBack() {
+  const run = back.until = performance.now() + 60000, inGame = state.phase === 'game';
+  if (inGame) bus.emit('msg:toast', { t: 'toast', kind: 'error', text: T('Връзката прекъсна. Свързвам те отново…') });
+  for (let n = 0; performance.now() < run && back.until === run && !link; n++) {
+    await wait(Math.min(1000 + n * 700, 5000)); if (back.until !== run || link) return;
+    try { await open(back.server); } catch { continue; }
+    back.enter = inGame ? back.charId : null; net.send({ t: 'auth', mode: 'token', token: back.token }); return;
+  }
+  if (back.until === run && !link) lost(T('Връзката със сървъра прекъсна.'));
+}
+
 export async function connect(server) {
-  net.close();
+  net.close(); back.until = 0; back.token = null; back.server = server;
+  return open(server);
+}
+async function open(server) {
   if (state.solo) {
     const { createSoloLink } = await import('./solo.js');
     link = await createSoloLink(receive);
@@ -31,10 +49,11 @@ export async function connect(server) {
     ws.onopen = () => { clearTimeout(timer); ok(); };
     ws.onerror = () => { clearTimeout(timer); fail(new Error(T('Няма връзка със сървъра.'))); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } receive(m); };
-    ws.onclose = () => {
+    ws.onclose = (ev) => {
       if (link?.ws !== ws) return;
       link = null;
-      if (state.phase !== 'login') { reset(); setPhase('login'); bus.emit('msg:error', { t: 'error', msg: T('Връзката със сървъра прекъсна.'), code: 'disconnected' }); }
+      // 4000: сървърът сам затваря (вход от друго място)
+      if (state.phase !== 'login') { if (back.token && ev.code !== 4000) comeBack(); else lost(T('Връзката със сървъра прекъсна.')); }
     };
     link = { ws, send: (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }, close: () => ws.close() };
   });
@@ -55,8 +74,8 @@ function reset() {
 }
 
 export const net = {
-  send(o) { link?.send(o); },
-  close() { const l = link; link = null; l?.close(); },
+  send(o) { if (o.t === 'enter') back.charId = o.charId; link?.send(o); },
+  close() { back.until = 0; const l = link; link = null; l?.close(); },
   get connected() { return !!link; },
 };
 
@@ -70,7 +89,12 @@ const applyEvent = {
 };
 
 const apply = {
-  authOk(m) { state.chars = m.chars; setPhase('chars'); },
+  authOk(m) {
+    state.chars = m.chars; back.token = m.token; back.until = 0; const id = back.enter; back.enter = null;
+    if (id && m.chars.some((c) => c.id === id)) net.send({ t: 'enter', charId: id }); else setPhase('chars');
+  },
+  /** Сървърът е пускан наново и вече не помни сесията. */
+  error(m) { if (m.code === 'auth' && back.until && state.phase !== 'login') { net.close(); back.token = null; lost(trMsg(m, 'msg')); } },
   chars(m) { state.chars = m.chars; if (state.phase === 'game') { reset(); setPhase('chars'); } },
   welcome(m) {
     reset();

@@ -22,6 +22,7 @@ app.commandLine.appendSwitch('disable-component-update');
 
 let launcher = null, gameWin = null, quitting = false;
 const TUNNEL = path.join(app.isPackaged ? process.resourcesPath : path.join(DIR, 'bin', process.platform === 'win32' ? 'win' : 'linux'), process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
+const TUNNEL_LOG = path.join(DATA, 'link.log');
 let tunnel = null, link = null; // link: {state, url}
 let server = null; // {proc, port, mode:'solo'|'host', stopping}
 
@@ -53,7 +54,8 @@ async function startLocal(mode, port) {
 }
 function startTunnel(port) {
   tunnel?.stop();
-  tunnel = openTunnel({ bin: TUNNEL, port, onState: (s) => { link = s; launcher?.webContents.send('link', s); } });
+  fs.rmSync(TUNNEL_LOG, { force: true });
+  tunnel = openTunnel({ bin: TUNNEL, port, log: TUNNEL_LOG, onState: (s) => { link = s; launcher?.webContents.send('link', s); } });
 }
 function stopLocal() {
   tunnel?.stop(); tunnel = link = null;

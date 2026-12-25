@@ -29,6 +29,8 @@ const launch = async () => {
 };
 const openGame = async (app, click) => { const p = app.waitForEvent('window', { timeout: 60000 }); await click(); const g = await p; g.errors = []; g.on('pageerror', (e) => g.errors.push(e.message)); await g.waitForFunction(() => window.__game, null, { timeout: 180000 }); return g; };
 
+const retry = async (f) => { for (let n = 1; ; n++) try { return await f(); } catch (e) { console.log(`опит ${n}: ${e.message}`); if (n >= 8) throw e; await sleep(4000); } };
+const shot = async (page, name) => { const b = await page.screenshot({ type: 'jpeg', quality: 70, timeout: 120000 }); fs.writeFileSync(path.join(OUT, name + '.jpg'), b); if (process.env.CI) console.log(`СНИМКА ${name} ${b.toString('base64')}`); };
 /** Играч отвън: истинска връзка към мрежовия адрес на домакина. */
 async function friend(addr, i) {
   const c = { players: new Set(), log: [], name: 'Приятел' + 'абвгд'[i] }, ws = c.ws = new WebSocket(addr.replace(/^http/, 'ws') + '/ws');
@@ -42,11 +44,11 @@ async function friend(addr, i) {
 }
 
 let { app, home } = await launch();
-step('приложението тръгва'); await sleep(800); await home.screenshot({ path: path.join(OUT, '1-nachalo.png') });
+step('приложението тръгва'); await sleep(800); await shot(home, '1-nachalo');
 try {
   await home.click('#hostOpen'); await home.click('#hostForm .gold'); await home.waitForSelector('#hosting:not([hidden])', { timeout: 90000 });
   const addr = (await home.$$eval('#addresses code', (e) => e.map((x) => x.textContent)))[0];
-  must(addr, 'сървърът за приятели работи и показва адрес'); await home.screenshot({ path: path.join(OUT, '2-domakin.png'), fullPage: true });
+  must(addr, 'сървърът за приятели работи и показва адрес'); 
   must((await fetch(`http://${addr}/`)).ok, 'играта се отваря в браузър от мрежовия адрес');
   // Линкът за приятели от други мрежи (Cloudflare). NO_LINK=1: където тунелът не е позволен.
   let link = null;
@@ -54,8 +56,10 @@ try {
     await home.waitForSelector('#linkRow:not([hidden])', { timeout: 120000 }); link = await home.textContent('#link');
     must(/^https:\/\/[a-z0-9-]+\.trycloudflare\.com$/.test(link), 'линкът за приятели е готов');
     await until(async () => (await fetch(link + '/').catch(() => null))?.ok, 'играта се отваря през интернет от линка', 90000);
-    await home.screenshot({ path: path.join(OUT, '2-link.png'), fullPage: true });
+    await shot(home, '2-link');
   }
+  const F = await Promise.all([0, 1, 2, 3, 4].map((i) => retry(() => friend(link || `http://${addr}`, i))));
+  await until(() => F.every((c) => c.players.size >= 4), 'петима приятели влязоха' + (link ? ' през интернет линка' : '') + ' и всеки вижда останалите', 30000);
   const game = await openGame(app, () => home.click('#enter')); step('прозорецът на играта се зареди');
   await game.evaluate(() => __game.actions.login('register', 'domakin', 'parola123'));
   await game.waitForFunction(() => __game.state.phase === 'chars', null, { timeout: 60000 });
@@ -63,13 +67,13 @@ try {
   await game.waitForFunction(() => __game.state.chars.length, null, { timeout: 60000 });
   await game.evaluate(() => __game.actions.enter(__game.state.chars[0].id));
   await game.waitForFunction(() => __game.state.phase === 'game', null, { timeout: 90000 }); step('домакинът е в света');
-  const F = await Promise.all([0, 1, 2, 3, 4].map((i) => friend(link || `http://${addr}`, i)));
-  await until(() => F.every((c) => c.players.size >= 5), 'петима приятели влязоха' + (link ? ' през интернет линка' : '') + ' и всеки вижда другите петима', 30000);
   await game.waitForFunction(() => [...__game.state.ents.values()].filter((e) => e.kind === 'player').length >= 5, null, { timeout: 60000 }); step('домакинът вижда петимата');
   for (const c of F.slice(0, 4)) { await game.evaluate((n) => __game.net.send({ t: 'party', op: 'invite', name: n }), c.name); await until(() => c.log.some((m) => m.t === 'partyInvite'), c.name + ' получи покана', 20000); c.send({ t: 'party', op: 'accept' }); await sleep(300); }
   await until(() => F[0].party?.length === 5, 'дружина от петима', 20000);
-  await sleep(6000); console.log('картина:', JSON.stringify(await game.evaluate(() => { const g = __game.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { gpu: g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER), quality: __game.state.settings.quality, fps: +__game.fps.toFixed(1) }; })));
-  await game.screenshot({ path: path.join(OUT, '3-igra.png'), timeout: 120000 });
+  await sleep(4000); console.log('картина:', JSON.stringify(await game.evaluate(() => { const g = __game.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { gpu: g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER), quality: __game.state.settings.quality, fps: +__game.fps.toFixed(1) }; })));
+  await shot(game, '3-igra');
+  must(F.every((c) => c.ws.readyState === 1), 'връзката на петимата издържа, докато домакинът играе');
+  if (link) must((await home.textContent('#link')) === link, 'линкът не се е сменил');
   must(!game.errors.length, 'без грешки в играта ' + game.errors.join(' | '));
   for (const c of F) c.ws.close();
   await sleep(500); await game.close(); await sleep(500);
@@ -80,7 +84,7 @@ try {
   await again.evaluate(() => __game.actions.login('login', 'domakin', 'parola123'));
   await again.waitForFunction(() => __game.state.chars[0]?.name === 'Домакин', null, { timeout: 60000 }); step('след ново пускане героят е там (' + world.chars.length + ' записани)');
   await app.close();
-} catch (e) { for (const [i, w] of app.windows().entries()) await w.screenshot({ path: path.join(OUT, `greshka-${i}.png`), timeout: 30000 }).catch(() => {}); await app.close().catch(() => {}); throw e; }
+} catch (e) { for (const [i, w] of app.windows().entries()) await shot(w, 'greshka-' + i).catch(() => {}); try { console.log(fs.readFileSync(path.join(DATA, 'link.log'), 'utf8').slice(-4000)); } catch { /* няма */ } await app.close().catch(() => {}); throw e; }
 
 if (dir) {
   const un = fs.readdirSync(dir).find((f) => /^Uninstall.*\.exe$/i.test(f)); execFileSync(path.join(dir, un), ['/S'], { timeout: 120000 });
