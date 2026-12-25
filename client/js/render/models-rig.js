@@ -27,9 +27,9 @@ export class Pose {
   /** Добавя въртене отпред (в осите на родителя). */
   addE(i, x, y = 0, z = 0) { const a = Math.sin(x / 2), b = Math.cos(x / 2), c = Math.sin(y / 2), d = Math.cos(y / 2), e = Math.sin(z / 2), f = Math.cos(z / 2); this.preQ(i, a * d * f + b * c * e, b * c * f - a * d * e, b * d * e - a * c * f, b * d * f + a * c * e); }
   preQ(i, ax, ay, az, aw) { const o = i * 4, q = this.q, bx = q[o], by = q[o + 1], bz = q[o + 2], bw = q[o + 3]; q[o] = aw * bx + ax * bw + ay * bz - az * by; q[o + 1] = aw * by - ax * bz + ay * bw + az * bx; q[o + 2] = aw * bz + ax * by - ay * bx + az * bw; q[o + 3] = aw * bw - ax * bx - ay * by - az * bz; }
-  solve() {
+  solve(from = 0, n = this.def.n) {
     const { def, q, t, s, w } = this, par = def.par;
-    for (let i = 0, n = def.n; i < n; i++) {
+    for (let i = from; i < n; i++) {
       const a = i * 4, x = q[a], y = q[a + 1], z = q[a + 2], ww = q[a + 3], o = i * 16, k = s[i], tx = t[i * 3], ty = t[i * 3 + 1], tz = t[i * 3 + 2];
       const xx = 2 * x * x, yy = 2 * y * y, zz = 2 * z * z, xy = 2 * x * y, xz = 2 * x * z, yz = 2 * y * z, wx = 2 * ww * x, wy = 2 * ww * y, wz = 2 * ww * z;
       const a0 = (1 - yy - zz) * k, a1 = (xy + wz) * k, a2 = (xz - wy) * k, b0 = (xy - wz) * k, b1 = (1 - xx - zz) * k, b2 = (yz + wx) * k, c0 = (xz + wy) * k, c1 = (yz - wx) * k, c2 = (1 - xx - yy) * k;
@@ -68,7 +68,7 @@ export const UPPER = new Uint8Array(HB.length).fill(1); for (const i of [0, 12, 
 export const clips = {}; let ready = null;
 export const clipsLoaded = () => ready || (ready = fetch(new URL('../../assets/models/anim.bin', import.meta.url)).then((r) => { if (!r.ok) throw new Error('anim ' + r.status); return r.arrayBuffer(); }).then((b) => {
   const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), all = new Int16Array(b, 4 + n);
-  for (const c of H.clips) clips[c.n] = { name: c.n, frames: c.f, dur: c.d, loop: !!c.l, speed: c.v || 0, hit: c.h || 0, data: all.subarray(c.o, c.o + c.f * 83) };
+  for (const c of H.clips) clips[c.n] = { name: c.n, frames: c.f, dur: c.d, loop: !!c.l, speed: Math.abs(c.v || 0), ds: c.ds || 0.6, hit: c.h || 0, data: all.subarray(c.o, c.o + c.f * 83) };
   return true;
 }).catch((e) => { console.warn('Анимациите не се заредиха, ползвам прости пози', e); return false; }));
 

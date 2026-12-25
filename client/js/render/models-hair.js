@@ -5,7 +5,7 @@ import { L } from './models-mat.js';
 
 /** env: { B, HC, onHead, lock } от models-human.js */
 export function hair(G, a, { B, HC, onHead, lock }) {
-  const { f, style: st, hairC: c, race } = a, [cx, cy, cz] = HC, em = race === 'samodiva' ? 0.06 : 0, covered = a.covers === 'full', hat = !!a.covers; if (covered && !(st === 1 || st === 2 || st === 3)) return;
+  const { f, hairC: c, race } = a, st = f && a.head?.kind === 'scarf' && (a.style === 1 || a.style === 5) ? 3 : a.style, [cx, cy, cz] = HC, em = race === 'samodiva' ? 0.06 : 0, covered = a.covers === 'full', hat = !!a.covers; if (covered && !(st === 1 || st === 2 || st === 3)) return;
   const lo = G.q < 0.45, hi = G.q > 0.75, R = rnd(31 + st * 7), tone = (k = 1) => shade(c, k * (0.90 + R() * 0.22)); const shaved = st === 4 && !f;
   const on = (x, y, z, e) => { const l = Math.hypot(x, y, z) || 1; return onHead(a, Math.atan2(x, z), Math.acos(Math.max(-1, Math.min(1, y / l))), e); };
   const backW = (x, y) => { const t = smooth(cy - 0.02, cy - 0.17, y), t2 = smooth(cy - 0.18, cy - 0.44, y); return [[B.head, 1 - t], [B.hair1, t * (1 - t2)], [B.hair2, t * t2]]; };

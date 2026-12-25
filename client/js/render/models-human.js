@@ -51,7 +51,7 @@ const wrinkle = (b, y, k) => (t) => b(t) * (1 + k * (0.020 * Math.sin(t * 7 + y 
 /** Горна дреха: пръстени от y0 до y1 с дебелина d. */
 function torso(G, f, y0, y1, d, o = {}) {
   const ys = [...new Set([y0, ...[0.88, 0.95, 1.02, 1.08, 1.14, 1.20, 1.25, 1.30, 1.35, 1.385, 1.41, 1.44, 1.468, 1.495, 1.515, 1.53].filter((y) => y > y0 + 0.012 && y < y1 - 0.012), y1])];
-  const R = ys.map((y) => { const [rx, rz, cz] = body(f, y), dd = d * (y > 1.44 ? 0.6 : 1) * (o.dk ? o.dk(y) : 1); return { c: [0, y, cz], rx: rx + dd, rz: rz + dd, m: o.wr ? wrinkle(bust(f, y), y, o.wr) : bust(f, y), t: [0, 1, 0], cf: o.cf ? (t, c) => o.cf(t, y, c) : null }; });
+  const R = ys.map((y) => { const [rx, rz, cz] = body(f, y), dd = d * (y > 1.475 ? 0.6 : 1) * (o.dk ? o.dk(y) : 1); return { c: [0, y, cz], rx: rx + dd, rz: rz + dd, m: o.wr ? wrinkle(bust(f, y), y, o.wr) : bust(f, y), t: [0, 1, 0], cf: o.cf ? (t, c) => o.cf(t, y, c) : null }; });
   G.bone(o.w || torsoW).loft(R, { n: o.n || 26, front: [0, 0, 1], uv: o.uv || [6, 1], vlen: true, cap1: o.cap1, ...(o.o || {}) });
 }
 /** Пола/долна част: от ханша до y1 с разширение. */
@@ -81,7 +81,8 @@ const armW = (s, t) => { const k = smooth(0.82, 1.18, t), h = smooth(1.93, 2.06,
 /** Рамо: заоблен делтоид, който влиза в торса. */
 const SHO = (k, d) => [[-0.42, .030 * k], [-0.30, .054 * k + d], [-0.14, .070 * k + d], [0.03, .077 * k + d], [0.17, .076 * k + d], [0.30, .071 * k + d]];
 function sleeve(G, s, list, o = {}) {
-  G.loft(list.map(([t, r, col, layer]) => ({ c: armPt(s, t, t < 0.15 ? [0, -0.022 * (0.15 - t) / 0.5, 0] : undefined), rx: r, rz: r * (o.fz || 1), m: o.wr ? (a) => 1 + o.wr * 0.045 * Math.sin(a * 3 + t * 23) * smooth(0.25, 0.6, t) : null, w: armW(s, t), col, layer })), { n: 12, front: [0, 0, 1], uv: o.uv || [2, 1], vlen: true, ...o });
+  const top = kid ? 0 : 1, rk = (t) => 1 - (0.20 - 0.10 * smooth(0, 0.3, t)) * (1 - smooth(0.12, 0.55, t)) * top; // рамото е ниско и се влива във врата, без „буфан"
+  G.loft(list.map(([t, r, col, layer]) => ({ c: armPt(s, t, t < 0.5 ? [0, -0.022 * Math.max(0, 0.15 - t) / 0.5 - top * (0.026 * (1 - smooth(-0.05, 0.5, t)) + 0.05 * Math.max(0, -t - 0.12)), 0] : undefined), rx: r * rk(t), rz: r * (o.fz || 1) * (1 - (1 - rk(t)) * 0.6), m: o.wr ? (a) => 1 + o.wr * 0.045 * Math.sin(a * 3 + t * 23) * smooth(0.25, 0.6, t) : null, w: armW(s, t), col, layer })), { n: 12, front: [0, 0, 1], uv: o.uv || [2, 1], vlen: true, ...o });
 }
 function hand(G, s, skin, k, glove, grip = true) {
   const sg = s === 'L' ? 1 : -1, A = anat(); G.push(humanDef.bind('hand' + s)); G.bone(B['hand' + s]).set(glove || skin, glove ? L.leather : L.skin, glove ? 0.15 : 0.12);
@@ -189,7 +190,7 @@ function head(G, a) {
     for (let i = 0; i <= mx; i++) {
       const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], ax = Math.abs(x), lp = A.lip[i] / 255, ld = A.lid[i] / 255, fr = smooth(0.0, 0.06, z); let c = sk;
       const ck = Math.exp(-(((ax - 0.042) / 0.018) ** 2) - (((y + 0.030) / 0.020) ** 2)) * fr, ns = Math.exp(-((ax / 0.016) ** 2) - (((y + 0.034) / 0.014) ** 2)) * smooth(0.10, 0.12, z), ear = smooth(0.072, 0.082, ax) * smooth(0.05, 0.02, Math.abs(y)); c = mix(c, blush, Math.min(1, ck * (f ? 0.55 : 0.75) + ns * (f ? 0.3 : 0.6) + ear * 0.5));
-      const sock = Math.exp(-(((ax - eyP[0]) / 0.020) ** 2) - (((y - eyP[1]) / 0.013) ** 2)) * fr; c = mix(c, dk, sock * (f || a.kid ? 0.05 + 0.3 * old : 0.40)); if (ld > 0.3) c = mix(c, shade(sk, 0.42), smooth(0.55, 0.95, ld) * (f ? 0.12 : 0.5));
+      const sock = Math.exp(-(((ax - eyP[0]) / 0.020) ** 2) - (((y - eyP[1]) / 0.013) ** 2)) * fr; c = mix(c, dk, sock * (f || a.kid ? 0.05 + 0.3 * old : 0.46)); if (ld > 0.3) c = mix(c, shade(sk, 0.42), smooth(0.55, 0.95, ld) * (f ? 0.12 : 0.5));
       if (!f && !a.kid && y < -0.02 && z > -0.02) { const j = smooth(-0.022, -0.055, y + (ax - 0.05) * 0.5) * smooth(-0.155, -0.12, y) * (1 - lp); c = mix(c, hc, j * (a.beard >= 2 ? 0.72 : a.stubble ? 0.24 : 0.12)); }
       if (lp > 0.45) { const m = smooth(0.45, 0.85, lp) * smooth(0.034, 0.024, ax) * smooth(0.016, 0.010, Math.abs(y + 0.0625)); c = mix(c, lip, m); }
       const hl = 0.066 - smooth(0.03, 0.075, ax) * 0.045 + smooth(0.05, -0.05, z) * -0.11, sc = smooth(hl - 0.004, hl + 0.014, y) * smooth(0.105, 0.085, z + (y - 0.07) * 0.2); if (y > -0.09 && sc > 0) c = mix(c, hc, sc * (bald ? 0.30 : a.covers === 'full' ? 0.5 : 0.92));
@@ -271,7 +272,7 @@ function placket(G, f, layer, y0, y1, w, d) { G.set('#ffffff', layer).bone(torso
 const SH = { bulgar: L.shev1, slav: L.shev2, thracian: L.shev3, romei: L.shev3, zmey: L.shev1, samodiva: L.shev2 };
 /** Изгражда цялата фигура. a: резултат от resolveLook(). */
 export function buildHuman(a, q = 1) {
-  const G = new Geo(q), { f } = a; const sh = SH[a.race] ?? L.shev1, LG = a.legs; let T = a.torso; if (f && /^(robe|shirt|tunic)$/.test(T.style)) T = { ...T, long: T.style === 'robe', style: 'sukman', col: T.style === 'robe' ? T.col : T.vest || T.col || '#5a2a2a' }; const skin = a.skin;
+  const G = new Geo(q), { f } = a; G.cloth = f || a.kid ? 1 : 2; const sh = SH[a.race] ?? L.shev1, LG = a.legs; let T = a.torso; if (f && /^(robe|shirt|tunic)$/.test(T.style)) T = { ...T, long: T.style === 'robe', style: 'sukman', col: T.style === 'robe' ? T.col : T.vest || T.col || '#5a2a2a' }; const skin = a.skin;
   a.age = a.age ?? 0; a.hs = headShape(f, a.age, a.lean || 0); cur = a; kid = !!a.kid; if ((f || kid) && a.hs) feminine(a); if (kid && a.hs) childish(a); if (a.hs) { G.hr = 1; if (a.face) { const p = a.hs.p, [f0, f1, f2, f3] = a.face; for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2], ax = Math.abs(x), g = (v, m, s) => Math.exp(-(((v - m) / s) ** 2)), fr = smooth(0.03, 0.08, z); const ns = g(ax, 0, 0.016) * g(y, -0.026, 0.024) * smooth(0.09, 0.108, z); p[i + 2] = z + (f ? 0.003 : 0.006) * f0 * ns + 0.003 * f3 * g(y, 0.030, 0.012) * fr * (f ? 0.3 : 1); p[i + 1] = y - 0.003 * f1 * ns; p[i] = x * (1 + (f ? 0.05 : 0.10) * f1 * g(y, -0.075, 0.032) + 0.24 * f2 * ns + 0.05 * f3 * g(y, -0.02, 0.03)); p[i + 1] += (f ? 0.004 : 0.007) * f2 * smooth(-0.045, -0.115, y) * smooth(-0.15, -0.115, y) * fr; } } }
   head(G, a);
   if (!a.hs) { G.set(skin, L.skin, 0.05); torso(G, f, 1.36, 1.575, 0, { uv: [2, 1] }); }

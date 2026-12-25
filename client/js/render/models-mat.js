@@ -115,18 +115,38 @@ function hdPump(rd) {
 }
 export const hdState = () => ({ lvl: hd.lvl, left: hd.left, mix: uni.uHd.value });
 
+const FACE = [0, 1.688, 0.022].map((v) => v.toFixed(4)), EYE = [0.0312, 0.008]; // център на черепа и окото в позата на моделиране
 function patch(sh, ghost) {
   detailTexture(); Object.assign(sh.uniforms, uni); const hq = MQ > 0, HD = MQ > 1;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-    attribute vec4 aMat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;`)
+    attribute vec4 aMat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo; ${hq ? 'varying vec4 vBp;' : ''}`)
     .replace('#include <color_vertex>', `#include <color_vertex>
-    vColor.rgb *= vColor.rgb; vAo = vColor.a; vColor.a = 1.; vDuv = uv; vLay = aMat.x; vMt = vec3(aMat.y/255., aMat.z/255., 1.); vFx = vec4(0.); vTn = vec4(0.);
+    vColor.rgb *= vColor.rgb; vAo = vColor.a; vColor.a = 1.; vDuv = uv; vLay = aMat.x; vMt = vec3(aMat.y/255., aMat.z/255., 1.); vFx = vec4(0.); vTn = vec4(0.); ${hq ? 'vBp = vec4(position, aMat.w);' : ''}
     #ifdef USE_SKINNING
       { mat4 pm = getBoneMatrix(0.); vFx = pm[0]; vTn = pm[1]; vMt.z = pm[2].x; vMt.y *= pm[2].y; }
     #endif`);
+  // вълни по плаща: силата идва от мащаба на първата му кост
+  if (hq) sh.vertexShader = sh.vertexShader.replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+    float cpw = 0.;
+    #ifdef USE_SKINNING
+      if (skinIndex.x > 24.5 && skinIndex.x < 27.5) { float l = clamp((1.42 - position.y) * 1.25, 0., 1.), am = clamp((length(getBoneMatrix(25.)[0].xyz) - 1.) * 50., 0., 1.) * l; float p1 = position.y * 11. + position.x * 5. + uTime * 9.5, p2 = position.x * 17. - position.y * 5. + uTime * 5.3;
+        cpw = am * (.034 * sin(p1) + .017 * sin(p2) - .034); vec2 gd = am * vec2(.17 * cos(p1) + .29 * cos(p2), .37 * cos(p1) - .085 * cos(p2)); objectNormal = normalize(objectNormal - vec3(gd * objectNormal.z, 0.)); }
+    #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
+    transformed.z += cpw;`).replace('#include <common>', 'uniform float uTime;\n#include <common>');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
     uniform mediump sampler2DArray tDetail, tNorm; ${HD ? `uniform mediump sampler2DArray tHd, tHdN; uniform float uHd; const int hdIx[34] = int[34](${hdIx.join(',')});` : ''} uniform float uTime, uRim; uniform vec4 uGhost; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
-    float bayer4(vec2 p){ ivec2 i=ivec2(p)&3; int k=i.x+i.y*4; float m[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[k]+.5)/16.; }`)
+    float bayer4(vec2 p){ ivec2 i=ivec2(p)&3; int k=i.x+i.y*4; float m[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[k]+.5)/16.; }
+    ${hq ? `varying vec4 vBp;
+    // гънки: свободен плат, който виси от раменете и пояса и се набира в лакътя и кръста
+    float folds(vec3 p) {
+      float ax = abs(p.x), a = atan(p.x, p.z), arm = smoothstep(.0, .03, ax - .165 - max(0., 1.30 - p.y) * .75) * step(.62, p.y);
+      float t = dot(vec2(ax - .185, 1.435 - p.y), vec2(.582, .813)), el = exp(-pow((t - .285) / .11, 2.)), wr = exp(-pow((t - .50) / .07, 2.));
+      float hA = sin(t * 95. + sin(p.z * 40. + p.x * 25.) * 1.6) * (.22 + .75 * el + .55 * wr) + .4 * sin(t * 38. - p.z * 60.) * (1. - el);
+      float dn = smoothstep(1.02, .45, p.y), w = exp(-pow((p.y - 1.10) / .075, 2.)) * step(1.0, p.y);
+      float hB = (sin(a * 11. + sin(a * 3. + 1.) * 1.7 + sin(p.y * 5. + a) * .7) * .75 + .35 * sin(a * 23. - p.y * 4.)) * dn
+        + sin(p.y * 74. + sin(a * 5.) * 2.2) * .55 * w + sin(p.y * 26. + ax * 34. + sin(a * 2.) * 1.5) * .34 * smoothstep(1.02, 1.16, p.y);
+      return mix(hB, hA, arm) * smoothstep(1.53, 1.44, p.y);
+    }` : ''}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
     if (vMt.z < .99 && vMt.z < bayer4(gl_FragCoord.xy)) discard;
     float bl = vLay < 30.5 ? vLay : vLay < 31.5 ? ${L.linen}. : vLay < 32.5 ? ${L.leather}. : ${L.wool}.; vec4 dt = texture(tDetail, vec3(vDuv, bl));
@@ -134,6 +154,7 @@ function patch(sh, ghost) {
     if (card && dt.a < .16 + .40 * bayer4(gl_FragCoord.xy)) discard; bool soft = vLay == ${L.fur}. || vLay == ${L.fleece}. || vLay == ${L.furc}.;
     diffuseColor.rgb *= dt.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, vTn.rgb * (.25 + dot(diffuseColor.rgb, vec3(.6))), vTn.a);
     bool metal = vLay == ${L.mail}. || vLay == ${L.lamellar}. || vLay == ${L.metal}.; bool skin = vLay == ${L.skin}.;
+    bool pelt = soft || card || vLay == ${L.hair}.; if (pelt) { float lm = dot(diffuseColor.rgb, vec3(.333)); diffuseColor.rgb += vec3(.040, .029, .021) * smoothstep(.25, .95, dt.g) * smoothstep(.12, .0, lm); } // черният косъм никога не е съвсем черен
     float gl = vMt.x, cav = 1.;
     ${ghost ? 'diffuseColor.rgb = mix(diffuseColor.rgb, uGhost.rgb, .55); diffuseColor.a = .62;' : ''}`)
     .replace('#include <normal_fragment_maps>', hq ? `
@@ -141,7 +162,25 @@ function patch(sh, ghost) {
       vec2 nx = nt.xy * 2. - 1.; float fade = 1. - smoothstep(9., 34., vViewPosition.z);
       vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vDuv), s1 = dFdy(vDuv);
       vec3 a = cross(q1, normal), b = cross(normal, q0), T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float dd = max(dot(T, T), dot(B, B));
-      if (dd > 0. && fade > 0.) { float k = faceDirection * inversesqrt(dd) * fade; normal = normalize(normal + (T * nx.x + B * nx.y) * k); } }` : 'float rg = .55;')
+      if (dd > 0. && fade > 0.) { float k = faceDirection * inversesqrt(dd) * fade; normal = normalize(normal + (T * nx.x + B * nx.y) * k); }
+      if (vBp.w > .5) {
+        float dist = 1. - smoothstep(16., 30., vViewPosition.z); bool cl = vLay == ${L.wool}. || vLay == ${L.linen}. || vLay == ${L.felt}. || vLay > 30.5 || vLay == ${L.shev1}. || vLay == ${L.shev2}. || vLay == ${L.shev3}.;
+        float gr = texture(tNorm, vec3(vBp.xy * 1.7 + vBp.z * .9, ${L.stone}.)).a - .5; // едро износване
+        if (cl && dist > 0.) { float h = folds(vBp.xyz), am = (vLay == ${L.linen}. ? .0042 : vLay > 1.5 && vLay < 3.5 || vLay == ${L.shev3}. ? .0022 : .0052) * dist;
+          vec3 r1 = cross(q1, normal), r2 = cross(normal, q0); float dt2 = dot(q0, r1) * faceDirection; vec3 gd = sign(dt2) * (dFdx(h) * r1 + dFdy(h) * r2) * am * ${HD ? '1.' : '1.15'};
+          gd = min(1., abs(dt2) * .75 / max(length(gd), 1e-9)) * gd; normal = normalize(abs(dt2) * normal - gd); cav *= 1. + h * .13 * dist; }
+        float dirt = smoothstep(.40, .0, vBp.y + gr * .35) * .5; diffuseColor.rgb *= metal ? 1. + gr * .35 : skin ? 1. + gr * .06 : 1. + gr * .30; if (!skin) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .062, .042), dirt * (metal ? .3 : 1.));
+        if (skin && vBp.y > 1.52 && vBp.z > .03 && dist > 0.) { // лице: ноздри, устна цепка, бръчка край устата, клепачи, набола брада
+          vec3 f = vBp.xyz - vec3(${FACE.join(',')}); float ax = abs(f.x), man = step(1.5, vBp.w), d = 0.;
+          vec2 n0 = vec2(ax - .0085, f.y + .0452) / vec2(.0042, .0028); d += .62 * exp(-dot(n0, n0));
+          float ln = exp(-pow((f.y + mix(.0590, .0625, man) + ax * ax * 3.) / .0011, 2.)) * smoothstep(.027, .020, ax); d += .60 * ln;
+          vec2 a0 = vec2(.0165, -.036), ab = vec2(.0135, -.030), pa = vec2(ax, f.y) - a0; float hh = clamp(dot(pa, ab) / dot(ab, ab), 0., 1.); d += (.10 + .10 * man) * exp(-pow(length(pa - ab * hh) / .0032, 2.)) * (1. - hh * .6);
+          d += .16 * exp(-pow((f.y + .0775) / .0035, 2.)) * smoothstep(.020, .008, ax) + .10 * exp(-pow(ax / .0028, 2.)) * smoothstep(-.044, -.047, f.y) * smoothstep(-.057, -.053, f.y);
+          vec2 e = vec2(ax - ${EYE[0]}, f.y - ${EYE[1]}); float er = length(e * vec2(.78, 1.25)); d += (.16 + .22 * man) * exp(-pow((er - .0165) / .0030, 2.)) * step(0., e.y) + .16 * exp(-pow((er - .0150) / .0030, 2.)) * step(e.y, 0.);
+          float bz = man * smoothstep(-.034, -.056, f.y + (ax - .05) * .5) * smoothstep(-.046, -.050, f.y - max(0., ax - .022) * 1.2) * smoothstep(-.160, -.120, f.y) * (1. - smoothstep(.0085, .0055, abs(f.y + .0635)) * smoothstep(.028, .022, ax)); d += bz * (.13 + .13 * step(.5, fract(sin(dot(floor(f.xy * 1100.), vec2(12.9898, 78.233))) * 43758.5453)));
+          diffuseColor.rgb *= mix(vec3(1.), vec3(1. - d * .80, 1. - d, 1. - d) , dist); rg = clamp(rg - .16 * exp(-pow(ax / .012, 2.)) * smoothstep(-.05, .04, f.y) - .20 * exp(-pow((f.y + .068) / .004, 2.)) * smoothstep(.020, .010, ax), .1, 1.); }
+        rg = clamp(rg - (metal ? gr * .7 : gr * .12), .05, 1.);
+      } }` : 'float rg = .55;')
     .replace('#include <specularmap_fragment>', 'float specularStrength = 1.;')
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * vMt.y * 2.2;')
     .replace('#include <lights_phong_fragment>', `
@@ -152,7 +191,7 @@ function patch(sh, ghost) {
       vec3 vd = normalize(vViewPosition); float nv = 1. - saturate(dot(normal, vd)), ao = vAo * cav, r3 = nv * nv * nv;
       vec3 amb = reflectedLight.indirectDiffuse; vec3 upv = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
       outgoingLight = reflectedLight.directDiffuse * mix(.62, 1., vAo) + reflectedLight.directSpecular * vAo + totalEmissiveRadiance + amb * 1.5 * ao;
-      outgoingLight += (amb * 1.1 + dot(amb, vec3(.35)) * vec3(.9,1.,1.12)) * r3 * uRim * (.35 + .55 * ao) * (soft ? .25 : 1.);
+      outgoingLight += (amb * 1.1 + dot(amb, vec3(.35)) * vec3(.9,1.,1.12)) * r3 * uRim * (.35 + .55 * ao) * (soft ? .45 : 1.);
       #if NUM_HEMI_LIGHTS > 0
         if (gl > .02) { vec3 rf = reflect(-vd, normal); float u = dot(rf, upv), w = .06 + rg * .55; vec3 sk = hemisphereLights[0].skyColor, gr = hemisphereLights[0].groundColor;
           vec3 ev = mix(gr * .22, sk * .62, smoothstep(-w, w, u)) + sk * .55 * exp(-u * u * (14. - 10. * rg)); if (metal) ev = mix(ev, vec3(dot(ev, vec3(.33))) * vec3(1.03, 1., .96), .75); outgoingLight += ev * ao * (metal ? diffuseColor.rgb * (.45 + .75 * gl) : vec3(.05 + .5 * r3) * gl * gl) * (1.1 - .5 * rg); }
@@ -160,7 +199,7 @@ function patch(sh, ghost) {
       #if NUM_DIR_LIGHTS > 0
         ${HD ? `if (skin) { vec3 Ld = directionalLights[0].direction; float w = saturate((dot(normal, Ld) + .5) / 1.5), n0 = saturate(dot(normal, Ld)); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (vec3(.070, .030, .018) * max(0., w - n0) + vec3(.34, .07, .03) * pow(saturate(dot(vd, -Ld)), 3.) * r3) * vAo; }` : ''}
         if (skin) { float nl = dot(normal, directionalLights[0].direction); outgoingLight += diffuseColor.rgb * directionalLights[0].color * ${HD ? 'vec3(.026, .012, .008)' : 'vec3(.105, .026, .012)'} * smoothstep(-.45, .12, nl) * (1. - smoothstep(.12, .7, nl)) * vAo; }
-        if (card || vLay == ${L.hair}.) { vec3 hv = normalize(vd + directionalLights[0].direction); float s = dot(hv, normal); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (.10 * pow(max(s, 0.), 18.)) * vAo * dt.g * (soft ? .15 : 1.); }
+        if (pelt) { vec3 hv = normalize(vd + directionalLights[0].direction); float s = dot(hv, normal); float s2 = max(dot(normalize(hv + upv * .35), normal), 0.); outgoingLight += ((diffuseColor.rgb * .16 + vec3(.012, .010, .009)) * pow(max(s, 0.), 18.) + (diffuseColor.rgb * .22 + vec3(.004, .003, .002)) * pow(s2, 6.)) * directionalLights[0].color * vAo * smoothstep(.3, 1., dt.g) * (soft ? .5 : 1.); outgoingLight += amb * (diffuseColor.rgb * .5 + .012) * pow(max(dot(normal, upv), 0.), 3.) * dt.g * vAo; }
       #endif
       outgoingLight = mix(outgoingLight, vFx.rgb, vFx.a);
       #include <opaque_fragment>`);
