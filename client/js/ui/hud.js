@@ -1,0 +1,131 @@
+// Постоянният екран: портрет, цел, лента, миникарта, поръки, известия, смърт, тъч бутони.
+import { ABILITIES, AURAS, CLASSES, MOBS, NPCS, PIECES, QUESTS } from '../../shared/data/index.js';
+import { REGIONS, GCD_MS, FOOD_SLOTS, dayFraction, isNight } from '../../shared/constants.js';
+import { xpForLevel } from '../../shared/formulas.js';
+import { POIS } from '../../shared/geo.js';
+import { h, ico, fill, bar, btn, setText, setClass, setVar, setShown, fmtTime, store } from './dom.js';
+import { portrait, npcPortrait } from './portrait.js';
+import { barIcon, barCard, wireBar, itemIcon } from './slots.js';
+import { auraCard, itemCard, textCard } from './tips.js';
+import { objective, item, pick, mobIcon, resOf, countItem, npcCity } from './names.js';
+import { isTracked } from './win/hero.js';
+import { createMinimap } from './minimap.js';
+import { createChat } from './chat.js';
+import { loadSeen, reveal } from './mapart.js';
+
+const MICRO = [['character', 'person', 'Герой', 'C'], ['inventory', 'bag', 'Раница', 'I'], ['spells', 'book', 'Умения', 'P'], ['talents', 'star', 'Таланти', 'N'], ['quests', 'quest', 'Поръки', 'L'], ['map', 'map', 'Карта', 'M'], ['crafting', 'anvil', 'Занаят', 'K'], ['build', 'house', 'Строеж', 'B'], ['professions', 'sickle', 'Умения на ръцете', 'J'], ['social', 'people', 'Дружина', 'O'], ['menu', 'gear', 'Меню', 'Esc']];
+
+export function createHud(ctx) {
+  const { state, bus, net, actions, tips } = ctx, now = () => state.serverTime(), cleanName = (e) => String(e?.name ?? '');
+  // ---------- аури ----------
+  function auraRow(cls) {
+    const el = h('div', { class: 'auras ' + cls }); let sig = '', items = [];
+    return { el, tick(list) {
+      const t = now(), L = (list || []).filter((a) => pick(AURAS, a.aura) && (!a.until || a.until > t)), s = L.map((a) => a.aura + ':' + (a.stacks || 1)).join();
+      if (s !== sig) { sig = s; items = L.map((a) => { const d = AURAS[a.aura], tm = h('small'), n = h('span', { class: 'aura' + (d.debuff ? ' bad' : ''), style: { '--q': d.color } }, ico(d.icon, d.color), a.stacks > 1 ? h('b', null, a.stacks) : null, tm); const it = { n, tm, a }; tips.attach(n, () => auraCard(it.a, it.a.until ? fmtTime(it.a.until - now()) : '')); return it; }); fill(el, items.map((i) => i.n)); }
+      items.forEach((it, i) => { it.a = L[i]; setText(it.tm, L[i].until && L[i].until - t < 36e5 ? fmtTime(L[i].until - t) : ''); });
+    } };
+  }
+  function castBar(cls) {
+    const f = h('i'), t = h('span'), el = h('div', { class: 'cast ' + cls, hidden: true }, f, t); let key = null, anim = null;
+    return { el, set(c) { const k = c ? c.ability + c.start : null; if (k === key) return; key = k; anim?.cancel(); anim = null; if (!c) { setShown(el, false); return; } const a = pick(ABILITIES, c.ability), n = now(), d = Math.max(1, c.end - c.start), k0 = Math.max(0, Math.min(1, (n - c.start) / d)); setText(t, a?.name || 'Изричане'); setVar(el, '--cc', a?.color || '#e8b94a'); setShown(el, true); anim = f.animate?.([{ transform: `scaleX(${k0})` }, { transform: 'scaleX(1)' }], { duration: Math.max(1, c.end - n), fill: 'forwards' }); } };
+  }
+  // ---------- играч ----------
+  const pName = h('b', { class: 'nm' }), pLvl = h('span', { class: 'lvl' }), pMed = h('div', { class: 'medal' }), hp = bar('hp', 'Живот'), res = bar('res', 'Запас'), sta = bar('sta', 'Издръжливост'), foods = h('div', { class: 'foods' }), pAur = auraRow('mine'), flag = h('span', { class: 'flags' });
+  const pf = h('div', { class: 'pf hud-solid' }, h('button', { class: 'medbtn', 'aria-label': 'Герой', onclick: () => ctx.toggle('character') }, pMed, h('span', { class: 'ringo' }), pLvl), h('div', { class: 'pfb' }, h('div', { class: 'row' }, pName, flag), hp.el, res.el, sta.el), foods, pAur.el);
+  // ---------- цел ----------
+  const tName = h('b', { class: 'nm' }), tLvl = h('span', { class: 'lvl' }), tMed = h('div', { class: 'medal' }), tHp = bar('hp', 'Живот на целта'), tRes = bar('res', 'Запас на целта'), tAur = auraRow('theirs'), tCast = castBar('small'), tSub = h('small');
+  const tf = h('div', { class: 'tf hud-solid', hidden: true }, h('div', { class: 'pfb' }, h('div', { class: 'row' }, tName, tSub), tHp.el, tRes.el, tCast.el), h('div', { class: 'medbtn' }, tMed, h('span', { class: 'ringo' }), tLvl), h('button', { class: 'ib x', 'aria-label': 'Махни целта', onclick: () => actions.setTarget(null) }, h('b', null, '×')), tAur.el);
+  // ---------- дружина ----------
+  const pt = h('div', { class: 'party' }); let ptSig = '', ptRows = [];
+  // ---------- лента ----------
+  const cells = Array.from({ length: 10 }, (_, i) => {
+    const ic = h('span', { class: 'ici' }), cd = h('i', { class: 'cd' }), tm = h('b', { class: 'cdt' }), q = h('b', { class: 'qty' }), n = h('button', { class: 'slot act', 'aria-label': `Клавиш ${(i + 1) % 10}` }, ic, cd, tm, q, h('kbd', null, (i + 1) % 10)), c = { n, ic, cd, tm, q, id: undefined, max: 0, until: 0 };
+    n._ownTap = true; n.addEventListener('click', (e) => { n.blur(); if (!c.id) return; actions.cast(i); setClass(n, 'press', false); n.classList.remove('hit'); void n.offsetWidth; n.classList.add('hit'); }); tips.attach(n, () => barCard(state.me?.bar?.[i], state.me)); wireBar(ctx, n, i); return c;
+  });
+  const cast = castBar('mine'), xpF = h('i'), xpT = h('span'), xp = h('div', { class: 'xpbar' }, xpF, xpT);
+  const dock = h('div', { class: 'dock hud-solid' }, cast.el, h('div', { class: 'cellsw' }, h('div', { class: 'cells' }, cells.map((c) => c.n))), xp);
+  // ---------- миникарта, поръки ----------
+  const mini = createMinimap(ctx), reg = h('b'), clock = h('span', { class: 'clock' }), clkI = h('span'), clkT = h('span'), net_ = h('small', { class: 'net' }); clock.append(clkI, clkT);
+  const tr = h('div', { class: 'tracker' }), mm = h('div', { class: 'mmw hud-solid' }, h('div', { class: 'regn' }, reg, clock), mini.el, net_), right = h('div', { class: 'right' }, mm, tr);
+  // ---------- меню ----------
+  const micro = h('div', { class: 'micro hud-solid' }, MICRO.map(([id, ic, t, k]) => { const n = h('button', { class: 'mb', 'data-w': id, 'aria-label': t, onclick: () => ctx.toggle(id) }, ico(ic)); tips.attach(n, () => h('div', { class: 'card' }, h('h4', null, t), h('p', { class: 'dim' }, `Клавиш ${k}`))); return n; }));
+  const chat = createChat(ctx);
+  // ---------- съобщения ----------
+  const prompt = h('button', { class: 'prompt', hidden: true, onclick: () => actions.interact() }), toasts = h('div', { class: 'toasts', 'aria-live': 'polite' }), err = h('div', { class: 'err', 'aria-live': 'assertive' }), banner = h('div', { class: 'banner', hidden: true }), feed = h('div', { class: 'feed' }), low = h('div', { class: 'lowhp' }), invite = h('div', { class: 'invites' });
+  const bb = h('div', { class: 'buildbar hud-solid', hidden: true });
+  const death = h('div', { class: 'death', hidden: true }), touch = h('div', { class: 'touch' });
+  const el = h('div', { class: 'hud', hidden: true }, low, pf, tf, pt, right, chat.el, dock, micro, prompt, touch, bb, toasts, err, feed, banner, invite, death);
+
+  // ---------- тъч ----------
+  function hold(name, ic, t, cls = '') { const n = h('button', { class: 'tb ' + cls, 'aria-label': t }, ico(ic)); const up = () => { if (n.classList.contains('dn')) { n.classList.remove('dn'); actions.touch?.(name, false); } }; n.addEventListener('pointerdown', (e) => { e.preventDefault(); n.setPointerCapture(e.pointerId); n.classList.add('dn'); actions.touch?.(name, true); }); n.addEventListener('pointerup', up); n.addEventListener('pointercancel', up); n.addEventListener('contextmenu', (e) => e.preventDefault()); return n; }
+  function toggleBtn(name, ic, t) { let on = false; const n = h('button', { class: 'tb', 'aria-label': t, 'aria-pressed': 'false', onclick: () => { on = !on; n.classList.toggle('on', on); n.setAttribute('aria-pressed', on); actions.touch?.(name, on); } }, ico(ic)); return n; }
+  if (state.isTouch) touch.append(hold('attack', 'swords', 'Удар', 'main'), hold('jump', 'jump', 'Скок'), hold('dodge', 'dodge', 'Претъркулване'), hold('block', 'shield', 'Блок'), hold('target', 'target', 'Следващ враг'), toggleBtn('sprint', 'sprint', 'Спринт'), h('button', { class: 'tb chatb', 'aria-label': 'Чат', onclick: () => chat.focus() }, ico('talk')));
+  // ---------- известия ----------
+  function toast(text, kind = 'info') {
+    if (kind === 'error') { setText(err, text); err.classList.remove('go'); void err.offsetWidth; err.classList.add('go'); return; }
+    if (kind === 'level' || kind === 'boss') return announce(text, '', kind);
+    const n = h('p', { class: 'toast ' + kind }, ico(kind === 'quest' ? 'quest' : 'bell'), h('span', null, text)); toasts.append(n); while (toasts.childElementCount > 4) toasts.firstElementChild.remove(); setTimeout(() => n.remove(), 4600);
+  }
+  const queue = []; let showing = 0;
+  function announce(title, sub = '', kind = '') { if (queue.some((q) => q[0] === title)) return; queue.push([title, sub, kind]); if (!showing) next(); }
+  function next() { const q = queue.shift(); if (!q) { showing = 0; banner.hidden = true; return; } fill(banner, h('span', { class: 'deco' }), h('h2', null, q[0]), q[1] ? h('p', null, q[1]) : null, h('span', { class: 'shv' })); banner.className = 'banner ' + q[2]; banner.hidden = false; void banner.offsetWidth; banner.classList.add('go'); showing = setTimeout(next, queue.length ? 2600 : 4200); }
+  function loot(m) { const add = (...k) => { const n = h('p', null, ...k); feed.append(n); while (feed.childElementCount > 7) feed.firstElementChild.remove(); setTimeout(() => n.remove(), 5200); }; for (const i of m.items || []) { const d = item(i.item); add(h('span', { class: 'slot sm full q' + (d.quality || 0) }, itemIcon(i.item)), h('b', { class: 'qc' + (d.quality || 0) }, d.name), i.qty > 1 ? h('em', null, '×' + i.qty) : null); } if (m.gold) add(ico('coin'), h('b', null, `${m.gold} злато`)); if (m.xp) add(ico('star'), h('b', { class: 'xpv' }, `${m.xp} опит`)); }
+  bus.on('msg:toast', (m) => toast(m.text, m.kind)); bus.on('msg:loot', (m) => { if (state.phase === 'game') loot(m); }); bus.on('msg:error', (m) => { if (state.phase === 'game') { toast(m.msg, 'error'); ctx.sfx('error'); } });
+  bus.on('msg:discover', (m) => { const p = pick(POIS, m.poi); if (p) { announce(p.name, p.kind === 'city' ? `днешният град ${p.modern}` : p.modern !== p.name ? p.modern : 'Ново място', 'disc'); reveal(p.x, p.z, 260); } });
+  bus.on('ev:level', (e) => { if (e.id !== state.me?.id) return; const c = pick(CLASSES, state.me.classId), a = (c?.abilities || []).map((x) => pick(ABILITIES, x)).filter((x) => x?.level === e.level); announce(`Ниво ${e.level}`, a.length ? 'Ново умение: ' + a.map((x) => x.name).join(', ') : 'Имаш нова точка за талант', 'level'); setTimeout(() => { const b = ctx.bar(); let ch = false; for (const x of a) if (!b.includes(x.id)) { const i = b.indexOf(null); if (i >= 0) { b[i] = x.id; ch = true; } } if (ch) ctx.setBar(b); }, 700); });
+  bus.on('ev:boss', (e) => { const d = pick(MOBS, e.mob); announce(d?.name || 'Страшилище', 'се пробуди!', 'boss'); });
+  bus.on('msg:partyInvite', (m) => { const close = () => n.remove(), n = h('div', { class: 'invite win-mini hud-solid' }, h('p', null, h('b', null, m.from), ' те кани в дружината си.'), h('div', { class: 'acts' }, btn('Приемам', () => { net.send({ t: 'party', op: 'accept' }); close(); }, 'gold small'), btn('Отказвам', () => { net.send({ t: 'party', op: 'decline' }); close(); }, 'small'))); invite.textContent = ''; invite.append(n); setTimeout(close, 45000); });
+  bus.on('nearInteract', near); function near(n) { if (!n || state.buildPiece || state.me?.dead) { setShown(prompt, false); return; } let extra = null; if (n.kind === 'altar') { const o = pick(MOBS, pick(POIS, n.id)?.boss)?.offering; if (o) { const have = countItem(state.me, o.item); extra = h('small', { class: have >= o.qty ? 'good' : 'bad' }, `${item(o.item).name} ${have}/${o.qty}`); } } fill(prompt, state.isTouch ? ico('hand') : h('kbd', null, 'E'), h('span', null, n.label), extra); setShown(prompt, true); }
+  function buildMode() { const p = state.buildPiece && pick(PIECES, state.buildPiece); setShown(bb, !!p); near(state.near); setClass(el, 'building', !!p); if (!p) return; bbR(p); }
+  function bbR(p) { const T = state.isTouch, B = (t, ic, fn, c) => h('button', { class: 'btn small ' + (c || ''), onclick: fn }, ico(ic), h('span', null, t)); fill(bb, ico(p.icon), h('div', null, h('b', null, p.name), h('div', { class: 'cost' }, p.cost.map((c) => { const a = countItem(state.me, c.item); return h('span', { class: a >= c.qty ? 'ok' : 'no' }, itemIcon(c.item), h('b', null, `${a}/${c.qty}`)); }))), T ? B('Постави', 'check', () => actions.placeBuild?.(), 'gold') : h('small', null, 'Ляв бутон: постави'), T ? B('Завърти', 'rotate', () => actions.rotateBuild?.()) : h('small', null, h('kbd', null, 'R'), ' завърти'), T ? null : h('small', null, h('kbd', null, 'Del'), ' събори'), B('Готово', 'exit', () => actions.cancelBuild(), 'red')); }
+  bus.on('buildMode', buildMode);
+
+  // ---------- обновяване ----------
+  let D = new Set(['all']), region = null, look = '', tSig = '', trSig = '', dead = false, clkN = null, t2 = 0, charId = null;
+  const dirty = (k) => { for (const x of k) D.add(x); };
+  bus.on('phase', (p) => { setShown(el, p === 'game'); if (p === 'game') { D.add('all'); region = null; if (state.me && charId !== state.me.charId) { charId = state.me.charId; loadSeen(charId); chat.clear(); chat.add({ ch: 'system', text: state.isTouch ? 'Добре дошъл в 681 година. Плъзни пръст вляво, за да тръгнеш.' : 'Добре дошъл в 681 година. Enter пише в чата, F1 показва помощта.' }); } for (const id of state.me?.visited || []) if (POIS[id]) reveal(POIS[id].x, POIS[id].z, 300); } });
+  function foodsR(m) { const f = (m.foods || []).filter((x) => x.until > now()); fill(foods, Array.from({ length: FOOD_SLOTS }, (_, i) => { const x = f[i], n = h('span', { class: 'food' + (x ? '' : ' empty') }, x ? itemIcon(x.item) : ico('stew'), x ? h('small', { 'data-u': x.until }, fmtTime(x.until - now())) : null); tips.attach(n, () => x ? itemCard(x.item, { me: m }) : textCard('Празен стомах', 'Изяж нещо, за да вдигнеш живота и издръжливостта си.')); return n; })); }
+  function trackR(m) {
+    const act = (m.quests?.active || []).filter((q) => isTracked(q.id)).slice(0, innerWidth < 620 ? 1 : 5), s = JSON.stringify(act); if (s === trSig) return; trSig = s;
+    fill(tr, act.map((a) => { const q = pick(QUESTS, a.id); if (!q) return null; const c = npcCity(q.turnIn); return h('button', { class: 'tq' + (a.ready ? ' rd' : ''), onclick: () => ctx.open('quests', { id: a.id }) }, h('b', null, q.name), a.ready ? h('small', { class: 'good' }, `Върни се при ${pick(NPCS, q.turnIn)?.name || ''}${c ? ` (${c.name})` : ''}`) : q.objectives.map((o, i) => { const t = objective(o), n = Math.min(t.n, a.progress?.[i] || 0); return h('small', { class: n >= t.n ? 'done' : '' }, `${t.text}${t.n > 1 ? ` ${n}/${t.n}` : ''}`); })); }));
+  }
+  function targetR() {
+    const e = state.targetId === state.me?.id ? { ...state.me, kind: 'player' } : state.ents.get(state.targetId); setShown(tf, !!e); if (!e) { tSig = ''; return; }
+    const d = e.kind === 'mob' ? pick(MOBS, e.mob) : e.kind === 'npc' ? pick(NPCS, e.npc) : null, sig = [e.id, e.name, e.level, e.pvp, e.boss].join(); if (sig !== tSig) {
+      tSig = sig; const foe = e.kind === 'mob' ? d?.behavior : e.kind === 'player' && e.pvp ? 'hostile' : 'friend'; tf.className = `tf hud-solid ${foe}${e.boss ? ' boss' : ''}${e.elite ? ' elite' : ''}`; setText(tName, cleanName(e) || d?.name || ''); setText(tSub, e.boss ? 'Страшилище' : e.elite ? 'Водач' : e.kind === 'npc' ? d?.title || '' : e.kind === 'player' ? pick(CLASSES, e.classId)?.name || '' : ''); setText(tLvl, e.level ?? ''); const diff = (e.level || 0) - state.me.level; setVar(tLvl, 'color', foe === 'friend' || !e.level ? '#ffe9a8' : diff >= 4 ? '#ff5a4a' : diff >= 2 ? '#ffa04a' : diff >= -2 ? '#ffe26b' : diff >= -5 ? '#8fe06a' : '#b8b0a0');
+      fill(tMed, e.kind === 'player' ? portrait(e) : e.kind === 'npc' ? npcPortrait(d) : h('span', { class: 'mobico', style: { '--cc': /^#[0-9a-f]{3,8}$/i.test(d?.model?.color || '') ? d.model.color : '#8a6b3a' } }, ico(e.kind === 'grave' ? 'tomb' : mobIcon(d)))); setVar(tRes.el, '--rc', e.kind === 'player' ? resOf(e.classId).color : '#3f7fd6');
+    }
+    setShown(tHp.el, e.maxHp > 0 && e.kind !== 'grave'); tHp.set(e.dead ? 0 : e.hp || 0, e.maxHp || 1); setShown(tRes.el, e.kind === 'player' && e.maxRes > 0); if (e.maxRes) tRes.set(e.res || 0, e.maxRes); tAur.tick(e.auras); tCast.set(e.cast && e.cast.end > now() ? e.cast : null);
+  }
+  function partyR() {
+    const p = (state.party || []).filter((m) => m.id !== state.me?.id), s = p.map((m) => [m.id, m.name, m.level, m.online, m.leader].join()).join('|'); if (s !== ptSig) { ptSig = s; ptRows = p.map((m) => { const c = pick(CLASSES, m.classId), a = bar('hp', 'Живот'), b = bar('res', 'Запас'); setVar(b.el, '--rc', resOf(m.classId).color); const n = h('button', { class: 'pm hud-solid' + (m.online === false ? ' off' : ''), onclick: () => actions.setTarget(m.id) }, h('span', { class: 'medal sm', style: { '--cc': c?.color } }, ico(c?.icon || 'person')), h('span', { class: 'pb' }, h('span', { class: 'nm' }, m.name, m.leader ? ico('crown') : null, h('em', null, m.level)), a.el, b.el)); return { n, a, b, id: m.id }; }); fill(pt, ptRows.map((r) => r.n)); }
+    for (const r of ptRows) { const m = p.find((x) => x.id === r.id); if (!m) continue; r.a.set(m.hp || 0, m.maxHp || 1); r.b.set(m.res || 0, m.maxRes || 1, ''); setClass(r.n, 'far', m.x != null && Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 100); }
+  }
+  function cellsR(m) {
+    const t = now(), tgt = state.ents.get(state.targetId), dist = tgt ? Math.hypot(tgt.x - state.pos.x, tgt.z - state.pos.z) : null;
+    for (let i = 0; i < 10; i++) {
+      const c = cells[i], id = m.bar?.[i] ?? null; if (id !== c.id) { c.id = id; fill(c.ic, barIcon(id)); setClass(c.n, 'full', !!id); c.until = 0; }
+      if (!id) { setVar(c.cd, '--k', 0); setText(c.tm, ''); setText(c.q, ''); setClass(c.n, 'nores', false); setClass(c.n, 'far', false); setClass(c.n, 'locked', false); continue; }
+      const isI = id.startsWith('item:'), a = isI ? null : pick(ABILITIES, id); let u = m.cooldowns?.[id] || 0; const gcd = !isI && a?.gcd !== false && (m.gcdUntil || 0) > Math.max(t, u); if (gcd) u = m.gcdUntil;
+      if (u > t) { if (u !== c.until) { c.until = u; c.max = Math.max(1, gcd ? Math.max(GCD_MS, u - t) : u - t); } setVar(c.cd, '--k', Math.min(1, (u - t) / c.max).toFixed(2)); setText(c.tm, gcd || u - t < 150 ? '' : fmtTime(u - t)); } else { if (c.until) { c.until = 0; if (c.max > 2500) { c.n.classList.remove('ready'); void c.n.offsetWidth; c.n.classList.add('ready'); } } setVar(c.cd, '--k', 0); setText(c.tm, ''); }
+      const n = isI ? countItem(m, id.slice(5)) : 0; setText(c.q, isI ? n : ''); setClass(c.n, 'locked', isI ? !n : a && a.level > m.level); setClass(c.n, 'nores', a && a.cost > (m.res ?? 0)); setClass(c.n, 'far', a && a.target === 'enemy' && dist != null && a.range > 0 && dist > a.range + 1);
+    }
+  }
+  function deathR(m) { if (!!m.dead === dead) return; dead = !!m.dead; setShown(death, dead); near(state.near); if (dead) { const b = btn('Събуди се', () => net.send({ t: 'respawn' }), 'gold big', 'sun'); fill(death, h('div', { class: 'dbox' }, h('span', { class: 'deco' }), h('h2', null, 'Падна в битка'), h('p', null, 'Тангра още не те вика. Вещите ти чакат в гроба, където падна.'), h('p', { class: 'dim' }, m.bind ? 'Ще се събудиш в своето легло.' : 'Ще се събудиш в най-близкото селище.'), b)); setTimeout(() => b.focus(), 600); ctx.closeAll(); } }
+  function tick() {
+    const m = state.me; if (!m) return; const all = D.has('all'), has = (...k) => all || k.some((x) => D.has(x));
+    hp.set(m.hp, m.maxHp); res.set(m.res || 0, m.maxRes || 1); sta.set(m.stamina ?? 100, m.maxStamina || 100, ''); setClass(low, 'on', !m.dead && m.hp / m.maxHp < 0.3); setClass(pf, 'combat', m.combat);
+    if (has('level', 'look', 'classId', 'xp', 'xpNext', 'name')) { const s = m.name + m.classId + m.race; if (s !== look) { look = s; setText(pName, m.name); fill(pMed, portrait(m)); setVar(res.el, '--rc', resOf(m.classId).color); } setText(pLvl, m.level); const nx = m.xpNext || xpForLevel(m.level); setVar(xpF, '--v', Math.min(1, (m.xp || 0) / nx).toFixed(4)); setText(xpT, `Опит ${Math.floor(m.xp || 0)} / ${nx}`); }
+    if (has('foods')) foodsR(m); if (has('quests')) trackR(m);
+    if (has('combat', 'rested', 'pvp', 'mounted')) fill(flag, m.combat ? ico('swords', '#ff6a55') : m.rested ? ico('campfire', '#ffb35a') : null, m.pvp ? ico('skull', '#ff8a7a') : null, m.mounted ? ico('horse', '#e8c872') : null);
+    if (has('inventory') && state.buildPiece) bbR(PIECES[state.buildPiece]); if (has('inventory')) near(state.near); if (has('talentPoints')) { const b = micro.querySelector('[data-w=talents]'); setClass(b, 'glow', m.talentPoints > 0); }
+    if (m.region !== region) { region = m.region; const r = pick(REGIONS, region); setText(reg, r?.name || 'Незнайна земя'); if (r && !all) announce(r.name, `${r.sub} · нива ${r.level[0]}–${r.level[1]}`, 'reg'); }
+    D.clear(); deathR(m); cellsR(m); targetR(); partyR(); pAur.tick(m.auras); cast.set(m.cast && m.cast.end > now() ? m.cast : null); mini.tick();
+    const t = performance.now(); if (t > t2) {
+      t2 = t + 1000; const n = now(), night = isNight(n), f = dayFraction(n) * 24; if (night !== clkN) { clkN = night; fill(clkI, ico(night ? 'moon' : 'sun', night ? '#bcd3ff' : '#ffd23e')); } setText(clkT, `${String(Math.floor(f)).padStart(2, '0')}:${f % 1 < 0.5 ? '00' : '30'}`); const fps = store.get('fps', false); setShown(net_, fps); if (fps) setText(net_, `${state.fps ?? '–'} кадъра · ${state.ping || 0} мс`);
+      for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } reveal(state.pos.x, state.pos.z); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
+    }
+  }
+  return { el, tick, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); t2 = 0; } };
+}

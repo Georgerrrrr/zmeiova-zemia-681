@@ -64,7 +64,7 @@ function material(tex, noiseTex, quality) {
     s.uniforms.uG = { value: tex }; s.uniforms.uNoise = { value: noiseTex }; s.uniforms.uMorph = m.userData.morph;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute float aMorph; attribute vec4 aTint; attribute vec4 aSplat; varying vec4 vTint; varying vec4 vSplat; varying vec3 vN; uniform vec3 uCam; uniform vec2 uMorph;`)
-      .replace('#include <begin_vertex>', `vec3 transformed = position; { vec2 wp = (modelMatrix * vec4(position, 1.0)).xz; float r = uMorph.x * modelMatrix[0][0];
+      .replace('#include <begin_vertex>', `vec3 transformed = position; { vec2 wp = (modelMatrix * vec4(position, 1.0)).xz; float r = uMorph.x * exp2(floor(aTint.a * 255.0 / 40.0 + 0.5));
         float k = clamp((distance(wp, uCam.xz) / r - 0.68) / 0.27, 0.0, 1.0); transformed.y = mix(position.y, aMorph, k); }
         vTint = aTint; vSplat = aSplat; vN = normal;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;')
@@ -94,7 +94,7 @@ function material(tex, noiseTex, quality) {
       float wR = 1.0 - smoothstep(0.72, 0.84, st);
       if (wR > 0.01) {
         float ax = step(abs(nW.z), abs(nW.x)); vec2 q = mix(vWPos.xy, vWPos.zy, ax) * 0.085; vec2 qa = dFdx(q), qb = dFdy(q);
-        if (ax != ax) q = q; vec3 r = gt(q, 2.0, clamp(qa, -0.2, 0.2), clamp(qb, -0.2, 0.2));
+        vec3 r = gt(q, 2.0, clamp(qa, -0.2, 0.2), clamp(qb, -0.2, 0.2));
         #ifndef LOWQ
         r = mix(r, gt(q * 0.23, 2.0, clamp(qa * 0.23, -0.2, 0.2), clamp(qb * 0.23, -0.2, 0.2)), 0.45);
         #endif
@@ -142,17 +142,15 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
       const s = 127 / Math.sqrt(1 + dx * dx + dz * dz); nor[k * 4] = -dx * s; nor[k * 4 + 1] = s; nor[k * 4 + 2] = -dz * s;
       const g = groundAt(x, z, y); // леко засенчване в падините
       const ao = clamp(1 - ((at(a - 1, b) + at(a + 1, b) + at(a, b - 1) + at(a, b + 1)) / 4 - y) / cell * 0.55, 0.72, 1.12);
-      for (let q = 0; q < 3; q++) tint[k * 4 + q] = clamp(g.c[q] * ao * 255, 0, 255); tint[k * 4 + 3] = 255;
+      for (let q = 0; q < 3; q++) tint[k * 4 + q] = clamp(g.c[q] * ao * 255, 0, 255); tint[k * 4 + 3] = l * 40;
       spl[k * 4] = g.dirt * 255; spl[k * 4 + 1] = g.sand * 255; spl[k * 4 + 2] = g.forest * 255; spl[k * 4 + 3] = g.field * 255;
     }
     let k = V * V; for (const f of EDGE) for (let i = 0; i < V; i++, k++) { const [a, b] = f(i), s = b * V + a; pos[k * 3] = pos[s * 3]; pos[k * 3 + 1] = pos[s * 3 + 1] - cell * 1.4; pos[k * 3 + 2] = pos[s * 3 + 2]; mor[k] = mor[s] - cell * 1.4; for (let q = 0; q < 4; q++) { nor[k * 4 + q] = nor[s * 4 + q]; tint[k * 4 + q] = tint[s * 4 + q]; spl[k * 4 + q] = spl[s * 4 + q]; } }
     const g = new THREE.BufferGeometry(); g.setIndex(INDEX); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('aMorph', new THREE.BufferAttribute(mor, 1)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true)); g.setAttribute('aTint', new THREE.BufferAttribute(tint, 4, true)); g.setAttribute('aSplat', new THREE.BufferAttribute(spl, 4, true));
     const r = size * 0.71; g.boundingSphere = new THREE.Sphere(new THREE.Vector3(size / 2, (lo + hi) / 2, size / 2), Math.hypot(r, (hi - lo) / 2 + cell * 1.4)); g.boundingBox = new THREE.Box3(new THREE.Vector3(0, lo - cell, 0), new THREE.Vector3(size, hi, size));
-    const m = new THREE.Mesh(g, mat); m.position.set(x0, 0, z0); m.receiveShadow = true; m.castShadow = l === 0; m.matrixAutoUpdate = false; m.updateMatrix(); m.matrix.elements[1] = 0; m.userData.range = 1 << l; m.visible = false;
+    const m = new THREE.Mesh(g, mat); m.position.set(x0, 0, z0); m.receiveShadow = true; m.castShadow = l === 0; m.matrixAutoUpdate = false; m.updateMatrix(); m.visible = false;
     group.add(m); return { mesh: m, l, stamp: 0 };
   }
-  // множителят на обхвата на преливане пътува в uniform преди всяко рисуване
-  const before = function (r, s, c, g, m) { const u = m.userData.morph.value; const v = base * this.userData.range; if (u.x !== v) { u.x = v; m.uniformsNeedUpdate = true; } };
   const key = (l, i, j) => l * 1e8 + (i + 500) * 1e4 + (j + 500);
   const boxDist = (l, i, j) => { const s = 64 << l, x = -HX + i * s, z = -HZ + j * s, dx = Math.max(x - px, 0, px - x - s), dz = Math.max(z - pz, 0, pz - z - s); return Math.sqrt(dx * dx + dz * dz); };
   function get(l, i, j, d) { const k = key(l, i, j), c = chunks.get(k); if (c) return c; pending.push({ l, i, j, k, d }); return null; }
@@ -181,7 +179,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
           const t0 = performance.now(), limit = jump > 200 ? 2500 : budgetMs; // при телепорт се догонва наведнъж
           do {
             pending.sort((a, b) => b.l - a.l || a.d - b.d);
-            for (const p of pending) { if (!chunks.has(p.k)) { const c = build(p.l, p.i, p.j); c.mesh.onBeforeRender = before; chunks.set(p.k, c); } if (performance.now() - t0 > limit) break; }
+            for (const p of pending) { if (!chunks.has(p.k)) { const c = build(p.l, p.i, p.j); chunks.set(p.k, c); } if (performance.now() - t0 > limit) break; }
             select();
           } while (pending.length && performance.now() - t0 < limit);
         }
