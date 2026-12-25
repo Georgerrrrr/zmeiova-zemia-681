@@ -163,7 +163,7 @@ function doDodge() {
   if (Math.hypot(a.x, a.y) > 0.1) { const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw); dx = s * a.y - c * a.x; dz = c * a.y + s * a.x; } else { dx = -Math.sin(state.pos.yaw); dz = -Math.cos(state.pos.yaw); }
   const l = Math.hypot(dx, dz); dodge = { t0: now(), dx: dx / l, dz: dz / l }; net.send({ t: 'dodge', dx: dodge.dx, dz: dodge.dz });
 }
-function setBlock(on) { if (blocking === on || me()?.dead) return; blocking = on; net.send({ t: 'block', on }); }
+function setBlock(on) { if (blocking === on || (on && me()?.dead)) return; blocking = on; net.send({ t: 'block', on }); }
 function gatherTick() {
   if (!gathering || now() - lastGather < 700) return;
   const n = gathering; if (state.nodesDown.has(n.id) || Math.hypot(n.x - body.x, n.z - body.z) > K.INTERACT_RANGE + 1) { stopGather(); return; }
@@ -172,7 +172,8 @@ function gatherTick() {
 }
 function startGather(n) { if (me().mounted) net.send({ t: 'mount', on: false }); gathering = n; gatherTick(); }
 function stopGather() { gathering = null; }
-bus.on('msg:toast', (m) => { if (m.kind === 'error') stopGather(); });
+bus.on('msg:toast', (m) => { if (m.kind === 'error') stopGather(); }); bus.on('msg:error', () => stopGather());
+addEventListener('blur', () => setBlock(false));
 
 const FN = { workbench: 'Работилница', forge: 'Ковачница', cooking: 'Огнище', cauldron: 'Казан', loom: 'Стан', chest: 'Сандък', bed: 'Легло', door: 'Врата' };
 function findNear() {
@@ -180,7 +181,7 @@ function findNear() {
   const put = (kind, id, d, label, ref) => { if (d < bd) { bd = d; best = { kind, id, label, ref }; } };
   for (const e of state.ents.values()) {
     const d = dist(e); if (d > K.INTERACT_RANGE) continue;
-    if (e.kind === 'npc') put('npc', e.id, d - 1.5, `Говори с ${e.name}`); else if (e.kind === 'grave') put('grave', e.id, d - 1, `Претърси гроба: ${e.name}`);
+    if (e.kind === 'npc') put('npc', e.id, d - 1.5, `Говори с ${e.name}`); else if (e.kind === 'grave' && (e.owner == null || e.owner === me().charId)) put('grave', e.id, d - 1, `Претърси гроба: ${e.name}`);
   }
   for (const n of nodesNear(body.x, body.z, K.INTERACT_RANGE)) {
     if (state.nodesDown.has(n.id)) continue; const t = NODE_TYPES[n.type], d = Math.hypot(n.x - body.x, n.z - body.z) - (t.radius || 0) * (n.scale || 1);
@@ -301,9 +302,9 @@ bus.on('ev', (e) => {
   if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
 });
 const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead']);
-bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead') && !me().dead) attacking = false; });
+bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; setBlock(false); } });
 bus.on('msg:correct', (m) => { Object.assign(body, { x: m.x, y: m.y, z: m.z, vy: 0 }); if (Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 30) cam.y = m.y + 1.75; dodge = null; });
-bus.on('target', (id) => ents.setTarget(id));
+bus.on('target', (id) => { ents.setTarget(id); if (id == null) attacking = false; });
 // говор
 const subtitle = (r) => { if (r?.text) bus.emit('subtitle', r); };
 const speak = (o) => { try { const r = audio.speak?.(o); subtitle({ ...r, src: o.src, name: o.name }); return r; } catch { return null; } };

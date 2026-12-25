@@ -7,7 +7,13 @@ let game = null;
 // Соло паролата пази само локален запис; не е защита.
 const hash = (s) => { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return 'solo' + (h >>> 0); };
 
+/** Един активен таб: два свята биха презаписвали един и същ запис. */
+async function onlyTab() {
+  if (!navigator.locks) return true;
+  return new Promise((ok) => { navigator.locks.request(KEY, { ifAvailable: true }, (l) => { ok(!!l); return l ? new Promise(() => {}) : undefined; }).catch(() => ok(true)); });
+}
 export async function createSoloLink(receive) {
+  if (!game && !(await onlyTab())) throw new Error('Играта вече е отворена в друг раздел. Затвори го и презареди.');
   if (!game) {
     game = createGame({
       now: () => Date.now(),
