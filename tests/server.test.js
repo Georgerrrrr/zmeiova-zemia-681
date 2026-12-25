@@ -590,9 +590,10 @@ test('странноприемници: стопанинът прави дом, 
   const { run, client, game, storage, world } = setup(), a = client().enter('gost1', 'Гостян'); assert.equal(a.p.bar[9], 'home'); assert.equal(a.p.home, 'pliska');
   const inn = INNS.find((n) => n.city === 'odesos'), keeper = [...world.entities.values()].find((e) => e.kind === 'npc' && e.def.role === 'inn' && e.def.city === 'odesos'); assert.equal(innAt(keeper.x, keeper.z), inn);
   a.send({ t: 'bind', npc: keeper.id }); assert.equal(a.p.home, 'pliska', 'отдалеч не става'); a.at(inn.spot.x, inn.spot.z); a.send({ t: 'bind', npc: keeper.id }); assert.equal(a.p.home, 'odesos');
+  a.send({ t: 'seen', d: 'AbC123_-' }); a.send({ t: 'seen', d: '<script>' }); a.send({ t: 'seen', d: 'A'.repeat(5000) }); // разкритото от картата се пази в героя
   a.at(wild.x, wild.z); a.send({ t: 'cast', ability: 'home' }); assert.ok(a.p.cast); run(3000); a.p.x += 2; run(500); assert.equal(a.p.cast, null, 'движението прекъсва'); assert.ok(!(a.p.cooldowns.home > world.now));
   a.send({ t: 'cast', ability: 'home' }); run(6500); assert.equal(innAt(a.p.x, a.p.z), inn); assert.ok(a.p.cooldowns.home > world.now + 500e3);
-  game.save(); const c = setup(storage).client(); c.send({ t: 'auth', mode: 'login', user: 'gost1', pass: 'tayna1' }).send({ t: 'enter', charId: a.p.charId }); assert.equal(c.last('welcome').you.bind.city, 'odesos');
+  game.save(); const c = setup(storage).client(); c.send({ t: 'auth', mode: 'login', user: 'gost1', pass: 'tayna1' }).send({ t: 'enter', charId: a.p.charId }); assert.equal(c.last('welcome').you.bind.city, 'odesos'); assert.equal(c.last('welcome').you.seen, 'AbC123_-');
   const city = (n) => POIS[n.city]; for (const n of INNS) assert.ok(Math.hypot(n.x - city(n).x, n.z - city(n).z) < city(n).radius);
 });
 

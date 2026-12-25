@@ -136,7 +136,7 @@ function animateBeast(o, dt) {
 
 export function createEntityRenderer({ scene, camera, heightAt, quality = 'medium' }) {
   const ents = new Map(), group = new THREE.Group(); group.name = 'entities'; scene.add(group); const labels = createLabels({ scene, camera }), vfx = createVfx({ scene, heightAt, quality }); vfx.setCamera?.(camera);
-  let Q = quality, target = null, frame = 0, time = 0, selfId = null, shake = 0; const queue = []; let crowd = 1; const LODQ = { low: [0.55, 0.32], medium: [0.72, 0.37], high: [1, 0.55], ultra: [1.35, 0.8] };
+  let Q = quality, target = null, frame = 0, time = 0, selfId = null, selfHidden = false, shake = 0; const queue = []; let crowd = 1; const LODQ = { low: [0.55, 0.32], medium: [0.72, 0.37], high: [1, 0.55], ultra: [1.35, 0.8] };
   setMatQuality(quality); let ready = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded()]).then(() => { ready = true; });
   const trails = createTrails(scene), later = []; const after = (s, f) => later.push({ t: time + s, f });
   /** Точка от кост в света. */

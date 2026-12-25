@@ -469,4 +469,4 @@ if (state.solo) {
   let tried = false; bus.on('msg:error', () => { if (state.phase === 'login' && !tried) { tried = true; actions.login('register', 'solo', 'solo-681'); } });
   actions.login('login', 'solo', 'solo-681');
 }
-window.__game = { state, net, actions, body, cam, world, ents, renderer, ui, bus, scene, camera, get fps() { return fps; } };
+window.__game = { state, net, audio, actions, body, cam, world, ents, renderer, ui, bus, scene, camera, get fps() { return fps; } };

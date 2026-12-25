@@ -58,8 +58,11 @@ export const AURAS = byId([
   D('mob_burn', 'Подпален', 'flame', '#ff7a2a', 6, { tick: tick(2, 0, 0.25, 'fire'), desc: 'Гори.' }),
   D('mob_web', 'Омотан', 'web', '#e8e8e0', 2.5, { root: true, desc: 'Не може да се движи.' }),
   D('mob_charm', 'Омаян', 'moon', '#a8f0e0', 6, { mods: { damageDealt: 0.8, speed: 0.7 }, desc: 'Нанася 20% по-малко щети и е по-бавен.' }),
+  D('tomb_curse', 'Прокълнат от могилата', 'skull', '#8a5cc8', 10, { mods: { damageTaken: 1.15 }, desc: 'Поема 15% повече щети.' }),
+  D('sea_song', 'Унесен в песента', 'moon', '#6fd8d0', 2, { stun: true, desc: 'Чува само песента и не може да действа.' }),
   U('mob_frenzy', 'Озверял', 'rage', '#ff5a3a', 6, { mods: { attackSpeed: 1.3 }, desc: 'Удря по-бързо.' }),
   U('mob_guard', 'Зад щита', 'shield', '#c8b070', 5, { mods: { damageTaken: 0.6 }, desc: 'Поема по-малко щети.' }),
+  U('shell_guard', 'Затворена черупка', 'shield', '#c87a5a', 4, { mods: { damageTaken: 0.4 }, desc: 'Почти нищо не минава през черупката.' }),
   U('mob_leech', 'Жадна кръв', 'heart', '#c02a3a', 4, { tick: { every: 1, heal: 0, power: 0.4, school: 'shadow' }, desc: 'Лекува се.' }),
   U('boss_leech', 'Изпита сила', 'heart', '#c02a3a', 4, { tick: { every: 1, heal: 0, power: 0.25, school: 'shadow' }, desc: 'Лекува се от раните на жертвата.' }),
 ]);

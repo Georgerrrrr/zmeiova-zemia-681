@@ -55,12 +55,13 @@ export function createUI({ root, state, bus, net, actions }) {
     const w = { d, el, api: d.build(ctx) }; body.append(w.api.el); layer.append(el); wins[id] = w; el.addEventListener('pointerdown', () => { el.style.zIndex = ++z; }, true);
     let g = null, W0 = 0; new ResizeObserver(() => { const W = el.offsetWidth, H = el.offsetHeight; if (W && W0 && W !== W0 && !g && open.has(id)) place(w); else if (H && !g && w.pos && !small() && w.pos[1] + H > innerHeight - 4) at(w, w.pos[0], Math.max(4, innerHeight - H - 4)); W0 = W; }).observe(el); // магазинът е по-широк от разговора
     head.addEventListener('pointerdown', (e) => { if ((small() && !d.float) || e.target.closest('button') || e.button) return; const r = el.getBoundingClientRect(); g = { x: e.clientX - r.left, y: e.clientY - r.top }; head.setPointerCapture(e.pointerId); });
-    head.addEventListener('pointermove', (e) => { if (g) at(w, e.clientX - g.x, e.clientY - g.y); }); const end = () => { if (g) { g = null; if (d.float) w.at = w.pos; else store.set('pos.' + id, w.pos); } }; head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+    head.addEventListener('pointermove', (e) => { if (g) at(w, e.clientX - g.x, e.clientY - g.y); }); const end = () => { if (g) { g = null; if (d.float) w.at = w.pos; else if (!d.center) store.set('pos.' + id, w.pos); } }; head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
     return w;
   }
   function at(w, x, y) { x = Math.round(Math.max(60 - w.el.offsetWidth, Math.min(innerWidth - 60, x))); y = Math.round(Math.max(0, Math.min(innerHeight - 50, y))); w.pos = [x, y]; w.el.style.left = x + 'px'; w.el.style.top = y + 'px'; }
   function place(w) {
     if (small() && !w.d.float) { w.el.style.left = w.el.style.top = ''; return; }
+    if (w.d.center) return at(w, (innerWidth - w.el.offsetWidth) / 2, (innerHeight - w.el.offsetHeight) / 2);
     if (w.d.over && !w.at) { // до прозореца, от който е отворен, за да остане той под ръка
       const W = w.el.offsetWidth, H = w.el.offsetHeight, o = [...open].map((k) => wins[k].el).filter((q) => q !== w.el).sort((a, b) => b.style.zIndex - a.style.zIndex)[0]?.getBoundingClientRect(); if (o) { w.at = [o.left - W >= 0 || o.left > innerWidth - o.right ? Math.max(0, o.left - W - 4) : Math.min(innerWidth - W, o.right + 4), Math.max(4, Math.min(o.top, innerHeight - H - 4))]; return at(w, ...w.at); }
     }
@@ -73,8 +74,8 @@ export function createUI({ root, state, bus, net, actions }) {
   }
   function close(id, quiet) { if (!open.delete(id)) return; const w = wins[id]; ctx.tips.hide(); if (id === 'loot') shut = { id: w.api.id, t: performance.now() }; w.el.hidden = true; w.api.close?.(); root.classList.toggle('has-win', open.size > 0); if (w.el.contains(document.activeElement)) document.activeElement.blur(); if (!quiet && !w.d.snd) ctx.sfx('close'); }
   function toggle(id) { if (id === 'chat') return hud.chat.focus(); if (open.has(id)) close(id); else openW(id); }
-  /** step: само най-горното (Esc затваря първо прегледа, после останалото). */
-  function closeAll(step) { if (modal) { modal(); return true; } if (ctx.pmenu.hide()) return true; const o = step === true && [...open].find((k) => DEFS[k].over); if (o) { close(o); return true; } const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
+  /** step: само най-горното (Esc затваря първо прегледа, връща от вътрешен изглед, после останалото). */
+  function closeAll(step) { if (modal) { modal(); return true; } if (ctx.pmenu.hide()) return true; const o = step === true && [...open].find((k) => DEFS[k].over); if (o) { close(o); return true; } if (step === true && [...open].some((k) => wins[k].api.back?.())) return true; const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
 
   // ---------- питания ----------
   function dialog(content, onOk, okText, danger) {

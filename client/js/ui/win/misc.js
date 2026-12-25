@@ -1,11 +1,11 @@
 import { PARTY_MAX } from '../../../shared/constants.js';
 import { CLASSES } from '../../../shared/data/index.js';
-import { h, ico, fill, btn, bar, store, langSwitch } from '../dom.js';
+import { h, ico, fill, btn, bar, store } from '../dom.js';
 import { portrait } from '../portrait.js';
 import { pick } from '../names.js';
 import { ICON_AUTHORS } from '../icons.js';
 import { canFullscreen, isFullscreen, toggleFullscreen, wasKicked } from '../../core/fullscreen.js';
-import { T } from '../../i18n/index.js';
+import { T, LANG, LANGS } from '../../i18n/index.js';
 
 const EMOTES = [['wave', T('Помахай'), 'wave'], ['dance', T('Хоро'), 'dance'], ['cheer', T('Викни'), 'cheer'], ['bow', T('Поклон'), 'bow_emote'], ['sit', T('Седни'), 'sit']];
 export const social = {
@@ -25,33 +25,79 @@ export const social = {
   },
 };
 
+// Менюто (Esc): кратък стълб от бутони и отделен изглед „Настройки“ с раздели. Прозорците на героя са в бутоните на HUD; само на телефон, където ги няма, стоят и тук.
+const ON_PHONE = [['character', 'person', T('Герой')], ['inventory', 'bag', T('Раница')], ['spells', 'book', T('Умения')], ['talents', 'star', T('Таланти')], ['quests', 'quest', T('Поръки')], ['map', 'map', T('Карта')], ['crafting', 'anvil', T('Занаят')], ['professions', 'sickle', T('Умения на ръцете')], ['social', 'people', T('Дружина')]];
+const TABS = [['picture', T('Картина')], ['sound', T('Звук')], ['controls', T('Управление')], ['lang', 'Език / Language']];
 export const menu = {
-  id: 'menu', title: T('Меню'), icon: 'gear', cls: 'w-menu',
+  id: 'menu', title: T('Меню'), icon: 'gear', cls: 'w-menu', center: true,
   build(ctx) {
     const { state, actions } = ctx, S = state.settings, el = h('div', { class: 'col scroll' });
-    const slider = (k, t, ic, max = 1) => { const out = h('em', null, Math.round((S[k] ?? 1) * 100) + '%'), i = h('input', { type: 'range', min: k === 'sensitivity' ? 0.3 : k === 'brightness' ? 0.5 : 0, max, step: 0.05, value: S[k] ?? 1, 'aria-label': t, oninput: () => { out.textContent = Math.round(i.value * 100) + '%'; i.style.setProperty('--p', (i.value - i.min) / (i.max - i.min) * 100 + '%'); actions.setSetting(k, +i.value); } }); i.style.setProperty('--p', (i.value - i.min) / (i.max - i.min) * 100 + '%'); return h('label', { class: 'set' }, ico(ic), h('span', null, t), i, out); };
-    const check = (t, on, fn) => h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: on, onchange: (e) => fn(e.target.checked) }), t);
-    const full = async () => { const ok = await toggleFullscreen(); if (isFullscreen() && !ok) ctx.toast(T('Натисни F11 за цял екран, в който Esc отваря менюто.'), 'info'); render(); };
-    const file = h('input', { type: 'file', accept: 'audio/*,.mp3,.ogg,.wav,.m4a,.flac', hidden: true, onchange: () => { const f = file.files[0]; file.value = ''; if (f) song(f); } }); let busy = false, said = null; // прозорецът закрива известията, затова отговорът се пише на самия ред
-    async function song(f) { if (busy) return; busy = true; said = null; render(); try { await actions.setHoroSong(f); said = [f ? actions.audio?.horoSongSaved === false ? T('Песента свири, но е твърде голяма, за да се запази. След затваряне я избери пак.') : T('Песента за хорото е сменена.') : T('Хорото пак свири мелодията от играта.'), 'good']; } catch (e) { said = [e?.message || T('Този файл не може да се пусне. Избери mp3, ogg, wav или m4a.'), 'bad']; ctx.sfx('error'); } busy = false; render(); }
-    const songRow = () => h('div', { class: 'song' }, h('div', { class: 'set' }, ico('dance'), h('span', null, T('Песен за хорото')), h('b', { class: S.horoSong ? '' : 'dim', title: S.horoSong || '' }, busy ? T('Зарежда се…') : S.horoSong || T('мелодията от играта')), S.horoSong ? h('button', { class: 'ib', 'aria-label': T('Върни мелодията от играта'), title: T('Върни мелодията от играта'), disabled: busy, onclick: () => song(null) }, h('b', null, '×')) : null, btn(T('Избери файл'), () => file.click(), 'small')), file, said ? h('small', { class: said[1], role: 'status' }, said[0]) : null, h('small', { class: 'dim' }, T('Имаш ли запис на „Бяла роза“ или друго хоро, избери го от компютъра си. Чува се само при теб.')));
-    function render() {
-      const go = (id, ic, t) => h('button', { class: 'tile', onclick: () => ctx.open(id, null, true) }, ico(ic), h('span', null, t));
-      fill(el, wasKicked() ? btn(T('Обратно на цял екран'), async () => { await full(); ctx.close('menu'); }, 'gold big') : null, h('div', { class: 'tiles' }, go('character', 'person', T('Герой')), go('inventory', 'bag', T('Раница')), go('spells', 'book', T('Умения')), go('talents', 'star', T('Таланти')), go('quests', 'quest', T('Поръки')), go('map', 'map', T('Карта')), go('crafting', 'anvil', T('Занаят')), go('professions', 'sickle', T('Умения на ръцете')), go('social', 'people', T('Дружина')), go('help', 'help', T('Помощ')), go('credits', 'scroll', T('Авторство')), go('report', 'talk', T('Докладвай проблем (F2)')), state.admin ? go('admin', 'star', T('Админ панел (F8)')) : null),
-        h('div', { class: 'set langrow' }, ico('talk'), h('span', null, 'Език / Language'), langSwitch((l) => ctx.confirm(state.solo ? T('Играта ще се зареди наново. Героят ти е записан.') : T('Играта ще се зареди наново и ще трябва пак да влезеш. Героят ти е записан.'), () => actions.setLang(l), T('Смени езика')))),
-        h('h5', null, T('Картина')), h('div', { class: 'seg', role: 'group', 'aria-label': T('Качество') }, [['low', T('Бърза')], ['medium', T('Средна')], ['high', T('Красива')], ['ultra', T('Ултра')]].map(([k, t]) => h('button', { class: S.quality === k ? 'on' : '', 'aria-pressed': String(S.quality === k), onclick: () => { actions.setSetting('quality', k); render(); } }, t))), h('small', { class: 'dim' }, T('Ако играта насича, избери „Бърза“.') + ' ' + T('„Ултра“ е за силна видеокарта и доизтегля около 200 MB, докато играеш.')),
-        slider('brightness', T('Яркост'), 'sun', 2.5),
-        check(T('Сваляй остротата, когато компютърът се затруднява'), S.dynamicRes !== false, (v) => actions.setSetting('dynamicRes', v)), check(T('Показвай кадри в секунда и забавяне'), store.get('fps', false), (v) => { store.set('fps', v); ctx.hudDirty(); }),
-        h('h5', null, T('Звук')), slider('volume', T('Обща сила'), 'sound'), slider('music', T('Музика'), 'bagpipes'), slider('voice', T('Гласове'), 'talk'), check(T('Показвай надписи, когато някой говори'), store.get('subs', true), (v) => store.set('subs', v)), actions.setHoroSong ? songRow() : null, h('h5', null, T('Управление')), slider('sensitivity', T('Чувствителност'), 'eye', 2.5),
-        h('div', { class: 'acts end' }, canFullscreen() ? btn(isFullscreen() ? T('Излез от цял екран') : T('Цял екран'), full) : null, btn(T('Смени героя'), () => { ctx.closeAll(); actions.leave(); }, '', 'person'), btn(T('Изход'), () => ctx.confirm(T('Да излезеш от света? Героят ти е записан.'), () => { ctx.closeAll(); (actions.exit || actions.logout)(); }, T('Изход')), 'red', 'exit')));
+    let view = 'main', tab = store.get('menuTab', 'picture'), opened = false; if (!TABS.some(([k]) => k === tab)) tab = 'picture';
+    const win = () => el.closest('.win'), back = h('button', { type: 'button', class: 'ib mback', 'aria-label': T('Назад'), title: T('Назад'), onclick: () => show('main', 'settings') }, h('i'));
+
+    // ---------- редове ----------
+    const row = (t, hint, ctl, tag = 'div') => h(tag, { class: 'srow' }, h('span', { class: 'sl' }, t, hint ? h('small', null, hint) : null), h('span', { class: 'sc' }, ctl));
+    const slider = (k, t, min = 0, max = 1) => { const out = h('em'), paint = () => { out.textContent = Math.round(i.value * 100) + '%'; i.style.setProperty('--p', (i.value - i.min) / (i.max - i.min) * 100 + '%'); }, i = h('input', { type: 'range', min, max, step: 0.05, 'aria-label': t, oninput: () => { paint(); actions.setSetting(k, +i.value); } }); i.value = S[k] ?? 1; paint(); return row(t, null, [i, out], 'label'); };
+    const check = (t, hint, on, fn) => row(t, hint, h('input', { type: 'checkbox', class: 'sw2', role: 'switch', checked: on, onchange: (e) => fn(e.target.checked) }), 'label');
+    /** Избор от няколко: в реда за фокус влиза само избраното, стрелките вляво и вдясно минават по другите. */
+    const choice = (label, list, cur, fn) => h('div', { class: 'seg', role: 'radiogroup', 'aria-label': label }, list.map(([k, t]) => h('button', { type: 'button', role: 'radio', 'data-k': k, class: k === cur ? 'on' : '', 'aria-checked': String(k === cur), tabIndex: k === cur ? 0 : -1, onclick: () => { if (k !== cur) fn(k); } }, t)));
+    const key = (t, k) => row(t, null, h('kbd', null, k));
+
+    const PAGES = {
+      picture: () => [
+        row(T('Качество'), T('„Бърза“, ако насича. „Ултра“ тегли още 200 MB.'), choice(T('Качество'), [['low', T('Бърза')], ['medium', T('Средна')], ['high', T('Красива')], ['ultra', T('Ултра')]], S.quality, (k) => { actions.setSetting('quality', k); show('settings', k); })),
+        slider('brightness', T('Яркост'), 0.5, 2.5),
+        check(T('По-плавна игра'), T('Сваля остротата, когато компютърът се затруднява.'), S.dynamicRes !== false, (v) => actions.setSetting('dynamicRes', v)),
+        check(T('Кадри в секунда и забавяне'), null, store.get('fps', false), (v) => { store.set('fps', v); ctx.hudDirty(); })],
+      sound: () => [slider('volume', T('Обща сила')), slider('music', T('Музика')), slider('voice', T('Гласове')), check(T('Надписи, когато някой говори'), null, store.get('subs', true), (v) => store.set('subs', v))],
+      controls: () => [slider('sensitivity', T('Чувствителност'), 0.3, 2.5),
+        ...(state.isTouch ? [] : [key(T('Ходене'), 'W A S D'), key(T('Автоматичен удар'), 'F'), key(T('Говори, бери, вземи плячката'), 'E')]),
+        row(state.isTouch ? T('Как се играе') : T('Всички клавиши'), null, btn(T('Помощ'), () => ctx.open('help', null, true), 'small'))],
+      lang: () => [...LANGS.map(([k, name]) => { const b = h('button', { type: 'button', class: 'srow lng' + (k === LANG ? ' on' : ''), lang: k, 'aria-pressed': String(k === LANG), onclick: () => { if (k !== LANG) ctx.confirm(state.solo ? T('Играта ще се зареди наново. Героят ти е записан.') : T('Играта ще се зареди наново и ще трябва пак да влезеш. Героят ти е записан.'), () => actions.setLang(k), T('Смени езика')); } }, h('span', { class: 'sl' }, name), h('i', { class: 'dot' })); return b; }), h('p', { class: 'snote' }, T('При смяна играта се зарежда наново.'))],
+    };
+
+    // ---------- изгледи ----------
+    async function full() { const ok = await toggleFullscreen(); if (isFullscreen() && !ok) ctx.toast(T('Натисни F11 за цял екран, в който Esc отваря менюто.'), 'info'); }
+    const item = (id, t, fn, k, cls = '') => h('button', { type: 'button', class: 'mi ' + cls, 'data-k': id, onclick: fn }, h('span', null, t), k && !state.isTouch ? h('kbd', null, k) : null);
+    const go = (id, t, k, cls) => item(id, t, () => ctx.open(id, null, true), k, cls);
+    function main() {
+      const kicked = wasKicked();
+      return [kicked ? item('back', T('Обратно на цял екран'), async () => { await full(); ctx.close('menu'); }, null, 'top') : null,
+        item('resume', T('Продължи'), () => ctx.close('menu'), null, kicked ? '' : 'top'),
+        state.isTouch ? h('div', { class: 'tiles' }, ON_PHONE.map(([id, ic, t]) => h('button', { type: 'button', class: 'tile', onclick: () => ctx.open(id, null, true) }, ico(ic), h('span', null, t)))) : null,
+        h('hr'), item('settings', T('Настройки'), () => show('settings', tab)), go('help', T('Помощ'), 'F1'), go('report', T('Докладвай проблем'), 'F2'),
+        h('hr'), canFullscreen() && !kicked ? item('full', isFullscreen() ? T('Излез от цял екран') : T('Цял екран'), full, 'F11') : null,
+        item('leave', T('Смени героя'), () => { ctx.closeAll(); actions.leave(); }),
+        item('exit', T('Изход'), () => ctx.confirm(T('Да излезеш от света? Героят ти е записан.'), () => { ctx.closeAll(); (actions.exit || actions.logout)(); }, T('Изход'))),
+        state.admin ? go('admin', T('Админ панел'), 'F8', 'adm') : null];
     }
-    return { el, open() { said = null; render(); }, refresh() {} };
+    const settings = () => [h('div', { class: 'stabs', role: 'tablist', 'aria-label': T('Настройки') }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'data-k': k, class: k === tab ? 'on' : '', 'aria-selected': String(k === tab), tabIndex: k === tab ? 0 : -1, onclick: () => { tab = k; store.set('menuTab', k); show('settings', k); } }, t))), h('div', { class: 'spage', role: 'tabpanel' }, PAGES[tab]())];
+    /** focus: data-k на бутона, който да поеме клавиатурата. */
+    function show(v, focus) {
+      view = v; const s = v === 'settings', w = win(), t = s ? T('Настройки') : T('Меню'); fill(el, s ? settings() : main()); el.scrollTop = 0;
+      if (w) { w.classList.toggle('in-set', s); w.setAttribute('aria-label', t); w.querySelector('.wh h2').textContent = t; if (!back.isConnected) w.querySelector('.wh').prepend(back); }
+      el.querySelector(`[data-k="${focus}"]`)?.focus({ preventScroll: true });
+    }
+
+    // ---------- клавиатура ----------
+    // Хваща се преди играта: иначе стрелките водят героя, Tab сменя целта, а Enter отваря чата.
+    addEventListener('keydown', (e) => {
+      const a = document.activeElement, w = win(); if (!opened || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.modal') || !(a === document.body || w.contains(a))) return;
+      const dir = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1, Tab: e.shiftKey ? -1 : 1 }[e.code]; if (!dir) { if (w.contains(a) && /^(Enter|NumpadEnter|Space)$/.test(e.code)) e.stopPropagation(); return; }
+      e.stopPropagation(); const side = /Left|Right/.test(e.code), group = a.closest?.('[role=tablist],[role=radiogroup]');
+      if (side && a.type === 'range') return; // плъзгачът се мести сам
+      e.preventDefault(); if (side) { if (group) { const b = [...group.children]; b[(b.indexOf(a) + dir + b.length) % b.length].click(); } return; }
+      const list = [...w.querySelectorAll('button,input')].filter((n) => n.tabIndex >= 0 && n.offsetParent && !n.closest('.wh')), all = e.code === 'Tab' ? [...w.querySelectorAll('.wh button')].filter((n) => n.offsetParent).concat(list) : list, i = all.indexOf(a);
+      all[i < 0 ? (dir > 0 ? all.indexOf(list[0]) : all.length - 1) : (i + dir + all.length) % all.length]?.focus();
+    }, true);
+    document.addEventListener('fullscreenchange', () => { if (opened && view === 'main') show('main', el.contains(document.activeElement) ? document.activeElement.dataset.k : 'resume'); });
+    return { el, open() { opened = true; show('main', wasKicked() ? 'back' : 'resume'); }, close() { opened = false; }, back() { if (view === 'main') return false; show('main', 'settings'); return true; }, refresh() {} };
   },
 };
 
 const KEYS = [['W A S D', T('Ходене')], ['Shift', T('Спринт')], ['Space', T('Скок')], [T('Q или Ctrl'), T('Претъркулване')], [T('X или Ctrl'), T('Под вода: надолу')], [T('Space под вода'), T('Нагоре')], [T('Десен бутон'), T('Нападни посочения враг')], [T('Десен върху юнак'), T('Покана, дуел, следване, размяна, оглед, шепот')], [T('Ctrl + клик'), T('Преглед на предмет върху героя')], [T('Мишка'), T('Влачи, за да гледаш, колелцето приближава')], ['Tab', T('Следващ враг')], ['F', T('Автоматичен удар')], ['1 … 0', T('Умения от лентата')], ['E', T('Говори, бери, вземи плячката')], ['H', T('Яхни коня')], ['Enter', T('Чат')], ['I', T('Раница')], ['C', T('Герой')], ['K', T('Занаят')], ['L', T('Поръки')], ['N', T('Таланти')], ['P', T('Умения')], ['J', T('Умения на ръцете')], ['M', T('Карта')], ['O', T('Дружина')], ['Esc', T('Затвори / меню')], ['F2', T('Докладвай проблем')], ['F11', T('Цял екран')]];
 const TIPS = [['quest', T('Поръките'), T('Хората със знак „!“ дават поръки. Като свършиш, върни се при знака „?“.')], ['stone_axe', T('Сечива'), T('Събери клони и кремък, изработи брадва и кирка от „Занаят“ (K), после сечи дървета и копай руда.')], ['stew', T('Храна'), T('Носиш до три ястия наведнъж. Те вдигат живота и издръжливостта, затова яж преди бой.')], ['bag', T('Плячка и чанти'), T('Повален враг пази плячката си: клик или E до трупа. Чантите дават още места, носиш до пет.')], ['trade', T('Размяна'), T('Десен бутон върху човек от дружината и „Търгувай“. Става, щом и двамата сте съгласни.')], ['armor', T('Предмети'), T('Бял, зелен, син, лилав, оранжев: колкото по-нататък, толкова по-рядък. Зелена стрелка значи, че е по-добър от носения.')], ['anvil', T('Занаяти'), T('Работилница, ковачница и огнище има във всяко селище. Застани до тях и натисни E.')], ['shield', T('Блок и париране'), T('Стават сами според класа, щита, снаряжението и талантите. Точните проценти са в „Умения“, раздел „Пасивни“.')], ['altar_stone', T('Страшилища'), T('Занеси дар на свърталище и извикай караконджула, ламята, халата… Не ходи сам.')], ['people', T('Приятели'), T('При вход напишете с приятелите си един и същ сървър, после ги покани по име от „Дружина“.')]];
-export const help = { id: 'help', title: T('Помощ'), icon: 'help', cls: 'w-help', build(ctx) { return { el: h('div', { class: 'col scroll' }, h('div', { class: 'two tipsl' }, TIPS.map(([i, t, d]) => h('div', { class: 'hint' }, ico(i), h('div', null, h('b', null, t), h('small', null, d))))), ctx.state.isTouch ? h('div', { class: 'hint' }, ico('hand'), h('div', null, h('b', null, T('На телефон')), h('small', null, T('Плъзни палец вляво, за да ходиш, вдясно, за да гледаш. Задръж предмет или умение, за да го преместиш.')))) : [h('h5', null, T('Клавиши')), h('div', { class: 'keys' }, KEYS.map(([k, d]) => h('p', null, h('kbd', null, k), h('span', null, d))))], h('h5', null, T('Чат')), h('p', { class: 'dim' }, T('/с на всички, /д към дружината, /ш Име текст тайно. Жестове: /хоро, /поклон, /махай, /викни, /седни.'))), refresh() {} }; } };
+export const help = { id: 'help', title: T('Помощ'), icon: 'help', cls: 'w-help', build(ctx) { return { el: h('div', { class: 'col scroll' }, h('div', { class: 'two tipsl' }, TIPS.map(([i, t, d]) => h('div', { class: 'hint' }, ico(i), h('div', null, h('b', null, t), h('small', null, d))))), ctx.state.isTouch ? h('div', { class: 'hint' }, ico('hand'), h('div', null, h('b', null, T('На телефон')), h('small', null, T('Плъзни палец вляво, за да ходиш, вдясно, за да гледаш. Задръж предмет или умение, за да го преместиш.')))) : [h('h5', null, T('Клавиши')), h('div', { class: 'keys' }, KEYS.map(([k, d]) => h('p', null, h('kbd', null, k), h('span', null, d))))], h('h5', null, T('Чат')), h('p', { class: 'dim' }, T('/с на всички, /д към дружината, /ш Име текст тайно. Жестове: /хоро, /поклон, /махай, /викни, /седни.')), h('div', { class: 'acts end' }, btn(T('Авторство'), () => ctx.open('credits'), 'small', 'scroll'))), refresh() {} }; } };
 
 // Задължително по лицензите: обобщение на client/assets/**/CREDITS.md
 const CREDITS = [

@@ -11,5 +11,8 @@ const names = {
   krivozub: 'Crooktusk', shtipan: 'Old Pincher', sivogriva: 'Graymane', kriva_lapa: 'Crookpaw', pepelen_starets: 'The Old Man of Ash', zalmoks: 'Zalmox, the Last Priest', rosina: 'Rosina',
   putnik_kulin: 'Kulin the Stonecarver', putnik_kalinka: 'Kalinka from the Dance', putnik_vardan: 'Vardan the Merchant', putnik_prokopii: 'Procopius the Scribe', putnik_kuber: 'Kuber, the Wounded Bagatur', putnik_ruzha: 'Ruzha, the Bride',
   boss_karakondzhul: 'The Karakondzhul', boss_lamya: 'The Three-Headed Lamya', boss_hala: 'The Hala of Hemus', boss_strateg: 'Strategos of the Anatolics', boss_vampir: 'The Vampire of the Throat', boss_zmey: 'The Zmey of Musala',
+  d_strazh: 'Barrow Guard', d_zhrec: 'Burial Priest', d_kuche: 'Hound of the Lower Threshold', d_sluga: 'Buried Servant', d_boss_carica: 'The Queen of the Barrow', d_boss_dromihet: 'King Dromichaetes',
+  d_prilep: 'Blood Bat', d_smok: 'Cave Serpent', d_ognenik: 'Ognenik, the Walking Fire', d_smokche: 'Snakelet', d_malko: 'Newborn Whelp', d_boss_smokinya: 'The Serpent Mother', d_boss_zmeitsa: 'The Zmeitsa of the Magura',
+  d_udavnik: 'Drowned Man', d_rusalka: 'Rusalka', d_rak: 'Moat Crab', d_grebets: 'Drowned Rower', d_boss_kastrofilak: 'Commander of the Sunken Gate', d_boss_mornik: 'Mornik',
 };
 export default { MOBS: Object.fromEntries(Object.entries(names).map(([id, name]) => [id, { name }])) };

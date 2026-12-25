@@ -36,6 +36,8 @@ export const MOB_CAST = {
   razboinik: ['M3', 1.04], pirat: ['M4', 1.04], avarin: ['M1', 1.02], stratiot: ['M4', 1.02], cheren_nestinar: ['M3', 0.92],
   // пътници: друг глас от този, който ги е поверил; Калинка е дете
   putnik_kulin: ['M3', 0.95], putnik_kalinka: ['F2', 1, 1.1], putnik_vardan: ['M1', 1.04], putnik_prokopii: ['M3', 1.06], putnik_kuber: ['M3', 0.92], putnik_ruzha: ['F4', 1],
+  // подземия: двете царствени и двете змийски жени звучат различно една от друга
+  d_boss_carica: ['F1', 0.88, 0.96, 'ghost'], d_boss_dromihet: ['M2', 0.9, 0.93, 'cave'], d_boss_smokinya: ['F5', 0.9, 0.9, 'cave'], d_boss_zmeitsa: ['F3', 0.94, 0.86, 'cave'], d_boss_kastrofilak: ['M3', 0.98, 0.94, 'ghost'], d_boss_mornik: ['M4', 0.86, 0.86, 'cave'],
   pepelen_starets: ['M5', 0.88, 0.94, 'ghost'], zalmoks: ['M4', 0.92, 0.94, 'cave'], rosina: ['F4', 0.92, 1, 'ghost'],
 };
 const DEFAULT = { m: ['M1', 1], f: ['F1', 1] };

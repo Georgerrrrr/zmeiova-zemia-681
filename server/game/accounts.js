@@ -72,6 +72,8 @@ export function installAccounts(G) {
     return c;
   }
 
+  const SEEN = /^[A-Za-z0-9+/=_-]{0,4096}$/; // разкритата част от картата: пише я и я чете само клиентът
+  G.on('seen', { state: 'game' }, (s, m) => { if (typeof m.d === 'string' && SEEN.test(m.d)) s.player.seen = m.d; });
   /** Стар герой без дом: „Път към дома“ каца на последното свободно място в лентата. */
   const withHome = (bar, c) => { if (c.home === undefined && !bar.includes('home')) { const i = bar.lastIndexOf(null); if (i >= 0) bar[i] = 'home'; } return bar; };
   /** Записан герой → чиста, проверена обвивка за E player. */
@@ -92,7 +94,7 @@ export function installAccounts(G) {
       x: c.x, y: c.y, z: c.z, yaw: c.yaw || 0, baseSlots, bags, inventory, equipment, talents, profs, cooldowns,
       foods: (c.foods || []).filter((f) => own(ITEMS, f.item)?.food && f.left > 0).map((f) => ({ item: f.item, until: now + f.left })),
       quests: { active: restoreQuests(c.quests?.active), done: done.filter((id) => own(QUESTS, id)) }, oldDone: done.filter((id) => !own(QUESTS, id)),
-      bar: withHome(Array.from({ length: 10 }, (_, i) => c.bar?.[i] ?? null), c), home: own(POIS_, c.home)?.kind === 'city' ? c.home : START_CITY,
+      bar: withHome(Array.from({ length: 10 }, (_, i) => c.bar?.[i] ?? null), c), home: own(POIS_, c.home)?.kind === 'city' ? c.home : START_CITY, seen: SEEN.test(c.seen) ? c.seen : '',
       visited: (c.visited || []).filter((id) => own(POIS_, id)), discovered: new Set((c.discovered || []).filter((id) => own(POIS_, id))), pvp: !!c.pvp,
       auras: (Array.isArray(c.auras) ? c.auras : []).filter((a) => keepsAura(a) && a.left > 0).map((a) => ({ aura: a.aura, until: now + Math.min(a.left, AURAS[a.aura].duration * 1000), stacks: isInt(a.stacks, 1, AURAS[a.aura].maxStacks || 1) ? a.stacks : 1, src: null, nextTick: 0 })),
       savedHp: c.hp, savedRes: c.res, wasDead: !!c.dead, created: c.created,
@@ -105,7 +107,7 @@ export function installAccounts(G) {
       id: p.charId, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, level: p.level, xp: p.xp, gold: p.gold,
       hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(at.x), y: r2(at.y), z: r2(at.z), yaw: r2(p.yaw), baseSlots: p.baseSlots, bags: p.bags, inventory: p.inventory, equipment: p.equipment,
       foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: { active: p.quests.active.map((q) => ({ id: q.id, progress: q.progress, keys: questKeys(q.id) })), done: [...p.quests.done, ...p.oldDone] },
-      auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar, home: p.home,
+      auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar, home: p.home, seen: p.seen,
       visited: p.visited, discovered: [...p.discovered], profs: p.profs, pvp: p.pvp, created: p.created,
     };
   };
