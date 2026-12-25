@@ -50,7 +50,8 @@ export function createVoice({ getCtx, out, spatial, duck, getData, volume }) {
       const all = Object.values(D.VOICE).filter((v) => v.when === w && (!v.sex || v.sex === sex));
       let list = who === 'npc' ? all.filter((v) => v.npc === def) : who === 'mob' ? all.filter((v) => v.mob === def) : [];
       if (!list.length && who !== 'mob') { const g = all.filter((v) => !v.npc && !v.mob); list = g.filter((v) => v.race && v.race === race); if (!list.length || (who === 'self' && Math.random() < 0.35)) { const c = g.filter((v) => !v.race); if (c.length) list = c; } }
-      const v = pick(list, gk); if (!v) return NONE;
+      // без собствена реплика: поздравът на героя
+      const v = list.length ? pick(list, gk) : npc?.greeting && ['greet', 'quest', 'vendor'].includes(w) ? { id: textKey(npc.greeting, sex), text: npc.greeting } : null; if (!v) return NONE;
       if (when.size > 300) when.clear(); when.set(gk, now);
       // репликите на героя не прекъсват чужда реч; фоновите („idle“) също
       if (!(cur && (who === 'self' || w === 'idle'))) utter(v.text, [v.id + '@' + sex, v.id], { sex, pos: who === 'self' ? null : pos, pitch: (npc?.voice?.pitch || 1) * (who === 'mob' ? 0.75 : RACE[race] || 1), rate: (npc?.voice?.rate || 1) * (who === 'mob' ? 0.92 : 1) });

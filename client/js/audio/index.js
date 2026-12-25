@@ -88,7 +88,9 @@ export function createAudio() {
     bus.voice.gain.setTargetAtTime(curve(vol.voice), t, tc); bus.sfx.gain.setTargetAtTime(curve(vol.sfx) * 0.8, t, tc); bus.amb.gain.setTargetAtTime(curve(vol.ambience) * 0.75, t, tc);
   }
   const voice = createVoice({ getCtx: () => ctx, out: () => bus.voice, spatial, getData: () => data, volume: () => curve(vol.master) * curve(vol.voice), duck: (on) => { duckOn = on; applyVolumes(); } });
-  const events = createEvents({ play, getData: () => data });
+  /** Реплика по собствена инициатива на звука (бой); стига и до api.onLine за субтитри. */
+  const line = (q, id) => { const r = api.speak(q); if (r.text) try { api.onLine?.({ ...r, src: id, who: q.who, def: q.def }); } catch { /* чужд слушател */ } };
+  const events = createEvents({ play, getData: () => data, line });
 
   function build() {
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext; if (!AC) return false;
@@ -139,11 +141,13 @@ export function createAudio() {
       play(mounted ? 'hoof' : anim === 'swim' ? 'swim' : s, pos, { gain: anim === 'walk' ? 0.6 : anim === 'sprint' ? 1.1 : 0.85 });
     },
     ambience,
+    /** По желание: fn({text,id,dur,src,who,def}) за реплики, изречени в боя (балонче над src). */
+    onLine: null,
     setVolumes(v = {}) { for (const k of Object.keys(vol)) if (Number.isFinite(v[k])) vol[k] = v[k]; applyVolumes(); },
     setQuality(q) { quality = q; },
     speak(q = {}) {
       const r = voice.speak(q);
-      if (q.who === 'mob' && ['aggro', 'boss_phase', 'death'].includes(q.when)) { const s = data?.MOBS?.[q.def]?.model?.shape; if (s) play(`${s}_${q.when === 'death' ? 'death' : 'aggro'}`, q.pos || null, { gain: 0.6, far: true }); }
+      if (q.who === 'mob' && ['aggro', 'boss_phase', 'death'].includes(q.when)) { const s = data?.MOBS?.[q.def]?.model?.shape; if (s && r.text) play(`${s}_${q.when === 'death' ? 'death' : 'aggro'}`, q.pos || null, { gain: 0.45, far: true }); }
       return r;
     },
     say: (text, o) => voice.say(text, o), stopSpeech: () => voice.stop(),

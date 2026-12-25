@@ -27,8 +27,8 @@ const GROUND = {
   },
   rock: (g, R, wrap, S) => { // едри скални плочи със светли ръбове
     g.fillStyle = '#77736c'; g.fillRect(0, 0, S, S); blotch(wrap, R, S, 60, S * 0.2, (r) => hsl(34, 8, r() < 0.5 ? 34 : 58, 0.3));
-    for (let i = 0; i < 230; i++) { const r = S * (0.03 + R() * 0.085), l = 38 + R() * 20, h = 28 + R() * 22; wrap(R() * S, R() * S, r * 1.5, (q) => { q.rotate((R() - 0.5) * 0.5); q.scale(1.5, 0.72); q.fillStyle = hsl(h, 7, l - 17, 0.55); facet(q, R, r, 6); q.fill(); q.translate(-r * 0.05, -r * 0.1); q.fillStyle = hsl(h, 8, l, 0.85); facet(q, R, r * 0.92, 6); q.fill(); q.strokeStyle = hsl(h, 12, l + 20, 0.5); q.lineWidth = 2; q.beginPath(); q.moveTo(-r * 0.75, -r * 0.3); q.lineTo(-r * 0.1, -r * 0.62); q.lineTo(r * 0.6, -r * 0.4); q.stroke(); }); }
-    for (let i = 0; i < 60; i++) wrap(R() * S, R() * S, 70, (q) => { q.strokeStyle = hsl(30, 10, 18, 0.4); q.lineWidth = 1.5; q.beginPath(); q.moveTo(0, 0); let x = 0, y = 0; for (let k = 0; k < 4; k++) q.lineTo(x += (R() - 0.3) * 30, y += (R() - 0.5) * 24); q.stroke(); });
+    for (let i = 0; i < 260; i++) { const k = i / 260, r = S * (0.2 - k * 0.15) * (0.6 + R() * 0.6), l = 40 + R() * 17, h = 26 + R() * 24, a = (R() - 0.5) * 0.7; wrap(R() * S, R() * S, r * 1.7, (q) => { q.rotate(a); q.scale(1, 1.35); q.fillStyle = hsl(h, 7, l - 13, 0.3); q.save(); q.translate(r * 0.07, r * 0.08); facet(q, R, r, 5); q.fill(); q.restore(); const G = q.createLinearGradient(-r * 0.4, -r, r * 0.4, r); G.addColorStop(0, hsl(h, 9, l + 9, 0.55)); G.addColorStop(1, hsl(h, 8, l - 7, 0.5)); q.fillStyle = G; facet(q, R, r * 0.95, 5); q.fill(); }); }
+    for (let i = 0; i < 170; i++) wrap(R() * S, R() * S, 90, (q) => { const li = R() < 0.45; q.strokeStyle = hsl(34, 10, li ? 68 : 20, li ? 0.22 : 0.3); q.lineWidth = 1 + R() * 2; q.beginPath(); q.moveTo(0, 0); let x = 0, y = 0; for (let k = 0; k < 4; k++) q.lineTo(x += (R() - 0.5) * 26, y += R() * 24); q.stroke(); });
   },
   sand: (g, R, wrap, S) => {
     g.fillStyle = '#dcc48f'; g.fillRect(0, 0, S, S); blotch(wrap, R, S, 80, S * 0.14, (r) => hsl(40, 45, r() < 0.5 ? 64 : 80, 0.3));

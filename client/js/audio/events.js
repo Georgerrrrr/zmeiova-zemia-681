@@ -3,7 +3,7 @@ const TREE = /^tree_/, STONE = /rock|flint|vein|salt/;
 const SCHOOLS = ['physical', 'fire', 'frost', 'holy', 'nature', 'shadow', 'arcane'];
 const MAT = { skeleton: 'hit_bone', golem: 'hit_stone', treant: 'hit_wood', crab: 'hit_bone' };
 
-export function createEvents({ play, getData }) {
+export function createEvents({ play, getData, line = () => {} }) {
   const casts = new Map(), structs = new Map(), heard = new Map(); let nodes = null, types = null;
   import('../../../shared/world.js').then((w) => { nodes = w.RESOURCE_NODES; types = w.NODE_TYPES; }).catch(() => {});
   const school = (s) => (SCHOOLS.includes(s) ? s : 'physical');
@@ -35,20 +35,21 @@ export function createEvents({ play, getData }) {
       case 'swing': {
         const e = ent(ev.src), s = !mine(ev.src) && shape(e), claw = s && s !== 'humanoid' && s !== 'skeleton';
         at(ev.weapon === 'bow' ? 'bow' : claw ? 'swing_claw' : 'swing_' + (['sword', 'axe', 'mace', 'dagger', 'staff'].includes(ev.weapon) ? ev.weapon : 'mace'), ev.src);
-        if (s && once('a' + ev.src, 18)) cry(ev.src, 'aggro', 1); else if (!s && Math.random() < 0.16) cry(ev.src, 'aggro', 0.6);
+        if (s && once('a' + ev.src, 18)) { cry(ev.src, 'aggro', 1); if (!e.boss && Math.random() < 0.6) line({ who: 'mob', def: e.mob, when: 'aggro', pos: pos(ev.src) }, ev.src); } else if (!s && Math.random() < 0.16) cry(ev.src, 'aggro', 0.6);
         break;
       }
       case 'dmg': {
         if (ev.result === 'dodge') { at('dodge', ev.tgt); break; } if (ev.result === 'block') { at('block', ev.tgt); break; } if (ev.result === 'absorb') { at('absorb', ev.tgt); break; }
         const e = ent(ev.tgt), mat = MAT[!mine(ev.tgt) && shape(e)], s2 = school(ev.school);
         at(s2 !== 'physical' ? 'hit_' + s2 : ev.ability == null && ent(ev.src)?.equip?.weapon && /bow|лък/.test(String(D.ITEMS?.[ent(ev.src).equip.weapon]?.weapon?.kind)) ? 'arrow_hit' : mat || (e?.equip?.offhand && Math.random() < 0.3 ? 'hit_metal' : 'hit_flesh'), ev.tgt, { gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.7 });
+        if (mine(ev.tgt) && me.maxHp && me.hp - (ev.amount || 0) < me.maxHp * 0.25 && me.hp > 0 && once('low', 25)) line({ who: 'self', race: me.race, sex: me.look?.sex, when: 'low_hp' }, ev.tgt);
         if (ev.crit) at('crit', ev.tgt, { gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.5 });
         if ((ev.crit || Math.random() < 0.3) && once('h' + ev.tgt, 1.1)) cry(ev.tgt, 'hurt', 0.85);
         break;
       }
       case 'heal': if (once('e' + ev.tgt, ev.crit ? 0.3 : 0.9)) at('heal', ev.tgt, { gain: mine(ev.tgt) || mine(ev.src) ? 0.9 : 0.5 }); break;
       case 'aura': { const a = D.AURAS?.[ev.aura]; if (!ev.on || !a || (ev.stacks || 1) > 1 || !once('u' + ev.tgt + ev.aura, 3)) break; at(a.stun ? 'stun' : a.debuff ? 'debuff' : 'buff', ev.tgt, { gain: mine(ev.tgt) ? 0.8 : 0.45 }); break; }
-      case 'death': { const e = ent(ev.id); cry(ev.id, 'death', 1); if (mine(ev.id)) play('death_self', null, { delay: 0.4 }); else if (e?.boss) play('boss_win', null, { delay: 1.2 }); casts.get(ev.id)?.stop(0.1); casts.delete(ev.id); break; }
+      case 'death': { const e = ent(ev.id); cry(ev.id, 'death', 1); if (mine(ev.id)) play('death_self', null, { delay: 0.4 }); else if (e?.boss) { play('boss_win', null, { delay: 1.2 }); line({ who: 'mob', def: e.mob, when: 'death', pos: pos(ev.id) }, ev.id); } casts.get(ev.id)?.stop(0.1); casts.delete(ev.id); break; }
       case 'respawn': if (mine(ev.id) || ent(ev.id)?.kind === 'player') at('respawn', ev.id); break;
       case 'dodge': at('roll', ev.id); break;
       case 'telegraph': play('telegraph', { x: ev.x, y: ev.y, z: ev.z }, { rate: Math.max(0.6, Math.min(1.5, 900 / (ev.dur || 900))) }); break;

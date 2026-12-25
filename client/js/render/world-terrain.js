@@ -93,7 +93,7 @@ function material(tex, noiseTex, quality) {
       float st = nW.y + (nz.r - 0.5) * 0.2 + (nz.a - 0.5) * 0.06;
       float wR = 1.0 - smoothstep(0.72, 0.84, st);
       if (wR > 0.01) {
-        float ax = step(abs(nW.z), abs(nW.x)); vec2 q = mix(vWPos.xy, vWPos.zy, ax) * 0.085; vec2 qa = dFdx(q), qb = dFdy(q);
+        float ax = step(abs(nW.z), abs(nW.x)); vec2 q = mix(vWPos.xy, vWPos.zy, ax) * 0.062; vec2 qa = dFdx(q), qb = dFdy(q);
         vec3 r = gt(q, 2.0, clamp(qa, -0.2, 0.2), clamp(qb, -0.2, 0.2));
         #ifndef LOWQ
         r = mix(r, gt(q * 0.23, 2.0, clamp(qa * 0.23, -0.2, 0.2), clamp(qb * 0.23, -0.2, 0.2)), 0.45);

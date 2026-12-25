@@ -63,7 +63,7 @@ const SEA = new Uint8Array(N);         // 1 = Черно море
   for (let j = 1; j < NZ - 1; j++) for (let i = 1; i < NX - 1; i++) {
     const k = j * NX + i; if (S[k] < 9) continue;
     const m = (T[k - 1] + T[k + 1] + T[k - NX] + T[k + NX]) * 0.17 + (T[k - NX - 1] + T[k - NX + 1] + T[k + NX - 1] + T[k + NX + 1]) * 0.08;
-    S[k] = T[k] + clamp((T[k] - m) * 0.55, -7, 7);
+    S[k] = T[k] + clamp((T[k] - m) * 0.38, -5, 5);
   }
 }
 /** Кубичен B-сплайн върху DEM. */
