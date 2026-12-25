@@ -28,6 +28,7 @@ win:
   icon: build/icon.ico
   executableName: ZemiaNaZmeiove
 nsis:
+  include: build/installer.nsh
   oneClick: true
   perMachine: false
   createDesktopShortcut: always
