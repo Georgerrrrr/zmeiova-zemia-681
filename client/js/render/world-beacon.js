@@ -45,7 +45,7 @@ export function createBeacons({ scene }) {
       const k = set ? [...set].sort().join() : ''; if (k === key) return; key = k; types = new Set(); if (set) for (const v of set) { if (NODE_TYPES[v]) types.add(v); else for (const t in NODE_TYPES) if (NODE_TYPES[t].drops.some((d) => d.item === v && d.chance >= 0.5)) types.add(t); } dirty = true;
     },
     setAlive(id, alive) { if (alive ? dead.delete(id) : !dead.has(id) && dead.add(id)) dirty = true; },
-    setQuality(q) { cap = q === 'low' ? 16 : MAX; g.setDrawRange(0, q === 'low' ? 24 : Infinity); /* 2 искри вместо 4 */ m.material.uniforms.uGain.value = q === 'high' ? 1.8 : 1; /* на високо сцената минава през HDR буфер и сиянието се смята в него */ dirty = true; },
+    setQuality(q) { cap = q === 'low' ? 16 : MAX; g.setDrawRange(0, q === 'low' ? 24 : Infinity); /* 2 искри вместо 4 */ m.material.uniforms.uGain.value = q === 'high' ? 3.6 : 1; /* на високо сцената минава през HDR буфер и сиянието се смята в него */ dirty = true; },
     update(focus) { if (dirty || (types.size && Math.hypot(focus.x - cx, focus.z - cz) > 4)) refill(focus.x, focus.z); },
     stats: () => ({ shown: g.instanceCount, types: [...types] }),
   };

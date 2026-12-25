@@ -1,0 +1,128 @@
+// Родове: телосложение, лице и отличителен знак на всеки народ. Вижда се и под доспехите.
+import { mix, shade, smooth, lerp } from './models-geo.js';
+import { L } from './models-mat.js';
+import { horn } from './models-sculpt.js';
+import { armPt, armW, body, band, sleeve, strap, torsoW, skirtW, onHead, HC, B } from './models-human.js';
+
+/** k ръст, sh раменни стави навън, w/d ширина и дълбочина на торса, arm/leg дебелина, head глава, neck врат. */
+const BODY = {
+  bulgar: { k: 0.955, sh: 0.034, w: 1.15, d: 1.14, arm: 1.16, leg: 1.12, head: 1.06, neck: -0.012 },
+  slav: { k: 1.045, sh: 0.020, w: 1.05, d: 1.05, arm: 1.07, leg: 1.02, head: 1.0, neck: 0 },
+  thracian: { k: 1.0, sh: -0.002, w: 0.92, d: 0.92, arm: 0.93, leg: 0.92, head: 0.98, neck: 0.006 },
+  romei: { k: 0.985, sh: 0.002, w: 0.98, d: 0.97, arm: 0.95, leg: 0.95, head: 0.985, neck: 0.012 },
+  zmey: { k: 1.075, sh: 0.046, w: 1.17, d: 1.13, arm: 1.22, leg: 1.12, head: 0.99, neck: 0 },
+  samodiva: { k: 1.065, sh: -0.022, w: 0.84, d: 0.86, arm: 0.80, leg: 0.84, head: 0.945, neck: 0.024 },
+};
+const BODYF = { bulgar: { k: 0.93, sh: 0.018, w: 1.10, arm: 1.10 }, slav: { k: 0.995, w: 1.06, sh: 0.012 }, thracian: { k: 0.965 }, romei: { k: 0.955 }, zmey: { k: 1.035, sh: 0.022, w: 1.08, d: 1.06, arm: 1.10 }, samodiva: { k: 1.05, w: 0.87, sh: -0.016 } };
+export const bodyOf = (a) => a.kid || !BODY[a.race] ? null : a.f ? { ...BODY[a.race], ...BODYF[a.race] } : BODY[a.race];
+
+/** Премерва готовата фигура към телосложението: полето е непрекъснато, затова пластовете дрехи не се разминават. lr: върховете на крачолите. */
+export function shapeBody(G, b, lr) {
+  const p = G.p, si = G.si, sw = G.sw, N = p.length / 3, aL = B.uarmL, aR = B.uarmR, ax = ['L', 'R'].map((s) => { const o = armPt(s, 0), e = armPt(s, 2), d = [0, 1, 2].map((i) => e[i] - o[i]), l = Math.hypot(...d); return { o, d: d.map((v) => v / l), l }; });
+  const torsoB = new Set([B.hips, B.spine, B.chest, B.thighL, B.thighR, B.shinL, B.shinR, B.skF, B.skB]), capeB = new Set([B.cape1, B.cape2, B.cape3]);
+  for (let v = 0; v < N; v++) {
+    let tw = 0, cw = 0, l = 0, r = 0; for (let j = 0; j < 4; j++) { const w = sw[v * 4 + j]; if (!w) continue; const i = si[v * 4 + j]; if (i === aL || i === aL + 1) l += w; else if (i === aR || i === aR + 1) r += w; else if (torsoB.has(i)) tw += w; else if (capeB.has(i)) cw += w; }
+    if (tw + cw + l + r < 0.02) continue; const o = v * 3, x = p[o], y = p[o + 1], z = p[o + 2]; let dx = 0, dy = 0, dz = 0;
+    if (tw + cw > 0) { const g = 1 - smooth(1.40, 1.50, y), W = tw + cw;
+      if (v >= lr[0] && v < lr[1]) { const s = x > 0 ? 0.1 : -0.1, q = (b.leg - 1) * smooth(0.04, 0.16, y); dx += (x - s) * q * W; dz += (z + 0.005) * q * W; }
+      else { dx += x * (b.w - 1) * g * W; dz += z * (b.d - 1) * g * W; if (cw > 0) dz -= 0.12 * (b.d - 1) * cw * (1 - g); } }
+    for (const [w, A] of [[l, ax[0]], [r, ax[1]]]) if (w > 0) { const ex = x - A.o[0], ey = y - A.o[1], ez = z - A.o[2], t = Math.max(0, ex * A.d[0] + ey * A.d[1] + ez * A.d[2]), q = (b.arm - 1) * w * (1 - 0.7 * smooth(0.82, 1.02, t / A.l)); dx += (ex - A.d[0] * t) * q; dy += (ey - A.d[1] * t) * q; dz += (ez - A.d[2] * t) * q; }
+    p[o] = x + dx; p[o + 1] = y + dy; p[o + 2] = z + dz;
+  }
+  G.body = { k: b.k, s: [[B.head, b.head]], t: [[aL, b.sh, 0], [aR, -b.sh, 0], [B.head, 0, b.neck]] };
+}
+
+// ---------- лица ----------
+const FACES = {
+  bulgar: { wide: 0.055, cheek: 1.7, slant: 1.9, eye: -0.20, nz: -0.003, nw: 0.12, jaw: 0.05, brow: -0.4 },
+  slav: { wide: 0.02, cheek: 0.4, eye: 0.06, nz: 0.002, nw: 0.16, jaw: 0.06, chin: 0.4, brow: 0.5 },
+  thracian: { wide: -0.045, cheek: 1.1, eye: 0.02, nz: 0.004, nw: -0.06, jaw: -0.05, chin: 0.8, long: 0.9, brow: 0.9, hump: 0.3 },
+  romei: { wide: -0.03, cheek: 0.3, eye: 0.08, nz: 0.005, nw: -0.10, jaw: -0.02, chin: 0.6, long: 0.6, hump: 1.1, brow: 0.3 },
+  zmey: { wide: 0.02, cheek: 2.2, slant: 2.2, eye: -0.06, nz: 0, nw: 0.05, jaw: 0.08, chin: 1.2, long: 0.4, brow: 1.9 },
+  samodiva: { wide: -0.05, cheek: 1.8, slant: 1.5, eye: 0.16, nz: -0.003, nw: -0.18, jaw: -0.12, chin: 0.5, long: 0.5, brow: -1 },
+};
+/** Черти на рода върху истинската глава: скули, очи, нос, челюст. При жените по-меко, над тяхното лице. */
+export function raceFace(a) {
+  const m = FACES[a.race]; if (!m || a.kid) return; const p = a.hs.p, [ex, ey] = a.hs.eye, K = a.f ? 0.45 : 1, g = (v, c, s) => Math.exp(-(((v - c) / s) ** 2));
+  for (let i = 0; i < p.length; i += 3) {
+    let x = p[i], y = p[i + 1], z = p[i + 2]; const ax = Math.abs(x), sg = Math.sign(x), fr = smooth(0.03, 0.08, z); if (z < -0.03 || y < -0.16) continue; const fc = smooth(-0.03, 0.04, z);
+    x *= 1 + K * fc * ((m.wide || 0) * g(y, -0.012, 0.035) + (m.jaw || 0) * g(y, -0.088, 0.028)); const ck = g(ax, 0.052, 0.016) * g(y, -0.022, 0.014) * fr * (m.cheek || 0) * K; x += sg * 0.0020 * ck; z += 0.0024 * ck; z -= 0.0022 * K * (m.cheek || 0) * g(ax, 0.050, 0.013) * g(y, -0.058, 0.014) * fr;
+    const ns = g(ax, 0, 0.016) * g(y, -0.028, 0.020) * smooth(0.088, 0.106, z); z += K * ((m.nz || 0) * ns + 0.0045 * (m.hump || 0) * g(ax, 0, 0.009) * g(y, -0.014, 0.010) * fr + 0.0042 * (m.chin || 0) * g(ax, 0, 0.020) * g(y, -0.106, 0.014) * fr + 0.0026 * (m.brow || 0) * g(y, 0.027, 0.010) * g(ax, 0.028, 0.026) * fr); x *= 1 + K * (m.nw || 0) * ns;
+    if (m.long) y -= 0.0075 * K * m.long * smooth(-0.040, -0.105, y) * smooth(-0.155, -0.115, y) * fc; const dx = ax - ex, dy = y - ey, w = Math.exp(-((dx / 0.020) ** 2) - ((dy / 0.012) ** 2)) * fr; y += K * w * (dy * (m.eye || 0) * 2 + (m.slant || 0) * 0.0021 * dx / 0.014);
+    p[i] = x; p[i + 1] = y; p[i + 2] = z;
+  }
+}
+const TAT = '#26385c';
+/** Оцветяване на кожата по лицето: татуировки, люспи, сияйна бледност. x,y,z спрямо центъра на главата. */
+export function skinPaint(a, c, x, y, z, ax) {
+  if (a.race === 'thracian') { const g = (v, m, s) => Math.exp(-(((v - m) / s) ** 2)), fr = smooth(0.02, 0.05, z); let t = 0; for (const q of [0.054, 0.066]) t = Math.max(t, g(Math.atan2(ax, z), 0.95 - (q - 0.054) * 14, 0.045) * smooth(-0.075, -0.06, y) * smooth(-0.008, -0.02, y)); t = Math.max(t, g(ax, 0, 0.0045) * smooth(0.030, 0.036, y) * smooth(0.066, 0.058, y), g(ax, 0, 0.004) * smooth(-0.076, -0.082, y) * smooth(-0.115, -0.105, y)); return mix(c, TAT, 0.78 * t * fr); }
+  if (a.race === 'zmey') { const s = smooth(0.055, 0.085, ax) + smooth(-0.085, -0.13, y) + 0.8 * smooth(0.045, 0.075, y) * smooth(0.02, 0.0, ax); return mix(c, a.scaleC, Math.min(0.85, s * 0.8)); }
+  if (a.race === 'samodiva') return mix(c, '#a8e0d8', 0.22 * smooth(0.045, 0.075, ax) * smooth(0.0, 0.05, z) * smooth(0.02, -0.02, y)); return c;
+}
+/** Уши, рога, люспи: след главата и косата. */
+export function features(G, a) {
+  const [cx, cy, cz] = HC, hi = G.q > 0.6, mask = a.head && /mask/.test(a.head.kind); G.bone(B.head);
+  if (a.race === 'samodiva' && !(a.covers === 'full' && a.hood) && !mask) for (const s of [1, -1]) G.set(a.skin, L.skin, 0.12, 0.10).loft([{ c: [cx + s * 0.074, cy + 0.000, cz - 0.004], rx: 0.007, rz: 0.018 }, { c: [cx + s * 0.092, cy + 0.024, cz - 0.022], rx: 0.006, rz: 0.017 }, { c: [cx + s * 0.112, cy + 0.056, cz - 0.046], rx: 0.004, rz: 0.010 }, { c: [cx + s * 0.128, cy + 0.090, cz - 0.070], r: 0.001 }], { n: 7 });
+  if (a.race !== 'zmey') return; const c = a.scaleC;
+  if (!mask) for (const s of [1, -1]) { // ушна перка
+    G.set(c, L.scales, 0.3); for (const [y, l, up] of [[0.018, 0.070, 0.035], [-0.006, 0.055, 0.004], [-0.028, 0.040, -0.016]].slice(0, hi ? 3 : 2)) G.loft([{ c: [cx + s * 0.076, cy + y, cz - 0.006], rx: 0.004, rz: 0.012 }, { c: [cx + s * (0.076 + l * 0.55), cy + y + up * 0.6, cz - 0.006 - l * 0.55], rx: 0.003, rz: 0.009 }, { c: [cx + s * (0.076 + l * 0.8), cy + y + up, cz - 0.006 - l], r: 0.001 }], { n: 5 }); }
+  if (a.covers !== 'full') { G.set(shade(c, 1.15), L.skin, 0.45); const n = hi ? 9 : 4; for (const s of [1, -1]) for (let i = 0; i < n; i++) { const ph = 0.62 + (i % 5) * 0.17, th = 1.60 + Math.floor(i / 5) * 0.16 + 0.05 * (i % 2), q = onHead(a, s * ph, th, -0.001); G.at(q[0], q[1], q[2], Math.PI / 2 - th, s * ph, 0).ball([0, 0, 0], [0.0105, 0.0125, 0.0026], { n: 6, h: 3 }).pop(); }
+    if (!a.head) for (let i = 0; i < 4; i++) { const q = onHead(a, 0, 1.12 - i * 0.24, 0.004 + i * 0.006); horn(G, q, [0, 0.8, 0.35 - i * 0.35], [0, 0, -0.7], 0.022 + i * 0.006, 0.009, { n: 4, k: 2 }); } }
+  if (mask || a.head?.ep === 'e_zmey_helm') return; // рогата излизат и през шлем, калпак и качулка
+  const wide = a.hood ? 0.018 : a.head ? 0.012 : 0, big = a.f ? 0.86 : 1, H = [[0.050, 0.070, 0.040], [0.094, 0.104, 0.034], [0.136, 0.146, 0.004], [0.160, 0.204, -0.052], [0.146, 0.258, -0.116], [0.118, 0.288, -0.168]], C = ['#1a1310', '#2c211a', '#4a382a', '#7a5a3a', '#c08a4a', '#ffd080']; G.set('#ffffff', L.bone, 0.45);
+  for (const s of [1, -1]) { const pts = H.map(([x, y, z], i) => [cx + s * (x * (i ? big : 1) + (i ? wide : 0)), cy + (i ? 0.07 + (y - 0.07) * big : y), cz + z]); G.tube(pts, [0.024, 0.023, 0.020, 0.0155, 0.0095, 0.0012].map((r) => r * (a.f ? 0.82 : 1.06)), { n: 8, cols: C, uv: [2, 4] }); if (hi) for (const i of [1, 2, 3]) G.set(C[i], L.bone, 0.5).ball(pts[i], [0.0245 - i * 0.003, 0.0245 - i * 0.003, 0.0245 - i * 0.003].map((v) => v * (a.f ? 0.84 : 1.05)), { n: 7, h: 4 }).set('#ffffff', L.bone, 0.45); if (a.head || a.hood) { G.set(a.hood ? shade(a.hood, 0.6) : '#c9992e', a.hood ? L.leather : L.metal, 0.8); const q = pts[1]; G.torus([q[0] - s * 0.004, q[1] - 0.003, q[2]], 0.025 * big, 0.006, { n: 9, m: 4, ax: 'x' }); } }
+}
+
+// ---------- ръце ----------
+/** Голи ръце с татуировки (траки): шарките са боядисани ленти по кожата. */
+export function tattoos(G, a, k) {
+  for (const s of ['L', 'R']) { G.set(mix(a.skin, '#ffffff', 0.10), L.shev3, 0.05); sleeve(G, s, [[0.34, .0655 * k], [0.46, .0628 * k], [0.62, .0580 * k]], { uv: [2, 1], vlen: false }); sleeve(G, s, [[0.70, .0562 * k], [0.80, .0520 * k]], { uv: [3, 0.5], vlen: false }); sleeve(G, s, [[1.14, .0522 * k], [1.25, .0548 * k], [1.42, .0508 * k], [1.60, .0450 * k]], { uv: [2, 1.4], vlen: false }); }
+}
+export function zmeyArms(G, a, k) { // ръкав до лакътя, под него люспи и костени шипове
+  const c = a.scaleC; for (const s of ['L', 'R']) { const sg = s === 'L' ? 1 : -1; G.set(c, L.scales, 0.45, 0, 1); sleeve(G, s, [[0.86, .050 * k], [1.0, .054 * k], [1.2, .062 * k], [1.35, .061 * k], [1.6, .052 * k], [1.86, .043 * k], [2.02, .036 * k]], { uv: [2, 5] }); G.set('#2a1f18', L.bone, 0.4); const n = G.q > 0.6 ? 3 : 2; for (let i = 0; i < n; i++) { const t = 1.06 + i * 0.66 / n, q = armPt(s, t); G.bone(armW(s, t)); horn(G, [q[0] + sg * 0.026, q[1] + 0.022, q[2] - 0.028], [sg * 0.55, 0.45, -0.65], [sg * -0.2, 0.5, 0], 0.066 - i * 0.010, 0.017, { n: 5, k: 3, cols: ['#2a1f18', '#6e5638', '#e0b870'] }); } }
+}
+
+// ---------- отличителни знаци ----------
+const shoulderFur = (G, a, col, wide) => { // козя яка до раменете
+  const R = [[1.530, 0.080, 0.084, 0], [1.518, 0.128, 0.122, -0.002], [1.494, 0.200, 0.152, -0.002], [1.448, 0.262, 0.176, 0.002], [1.386, 0.286 * wide, 0.188, 0.006]]; G.set(col, L.fur).bone(torsoW).loft(R.map(([y, rx, rz, z]) => ({ c: [0, y, z], rx, rz, t: [0, 1, 0], dy: (t) => -0.030 * Math.cos(t) ** 2 * smooth(1.48, 1.37, y) })).reverse(), { n: 20, front: [0, 0, 1], uv: [5, 1.4] });
+  G.tufts(G.q > 0.6 ? 62 : 26, (t, i) => { const an = i * 2.39996, e = (i % 3) / 2, y = lerp(1.478, 1.392, e) - 0.030 * Math.cos(an) ** 2, rx = lerp(0.232, 0.286 * wide, e), rz = lerp(0.164, 0.188, e), s = Math.sin(an), c = Math.cos(an); return { p: [s * rx, y, c * rz], d: [s * 0.55, -0.85, c * 0.55], n: [s, 0.3, c], l: 0.075, r: 0.024, col: i % 4 ? col : shade(col, 1.5) }; });
+};
+/** Ленти от кожа с метален край (птериги). */
+const strips = (G, n, at, w, len, col, gold) => { for (let i = 0; i < n; i++) { const f = at(i / n, i); G.set(col, L.leather, 0.15).bone(f.w); const pt = (u, v) => { const x = (u - 0.5) * w; return [f.p[0] + f.x[0] * x + f.d[0] * v * len, f.p[1] + f.x[1] * x + f.d[1] * v * len, f.p[2] + f.x[2] * x + f.d[2] * v * len]; }; G.sheet(1, 2, pt, { one: true, uv: [0.5, 1] }); G.set(gold, L.metal, 0.9).sheet(1, 1, (u, v) => { const q = pt(u, 0.80 + v * 0.24); return [q[0] + f.n[0] * 0.003, q[1] + f.n[1] * 0.003, q[2] + f.n[2] * 0.003]; }, { one: true }); } };
+export function pteruges(G, a, y0, d, len, col, gold, arms = true) {
+  const [rx, rz, cz] = body(a.f, y0), n = G.q > 0.6 ? 20 : G.q > 0.45 ? 12 : 9; strips(G, n, (t) => { const an = t * 6.28318, s = Math.sin(an), c = Math.cos(an); return { p: [s * (rx + d), y0, cz + c * (rz + d)], x: [c, 0, -s], d: [s * 0.14, -0.99, c * 0.14], n: [s, 0, c], w: skirtW }; }, 0.072 * 20 / n, len, col, gold);
+  if (arms) for (const s of ['L', 'R']) { const sg = s === 'L' ? 1 : -1, o = armPt(s, 0.10), e = armPt(s, 0.9), D = G.nrm(e[0] - o[0], e[1] - o[1], e[2] - o[2]), U = [-D[1] * sg, D[0] * sg, 0], m = G.q > 0.6 ? 8 : G.q > 0.45 ? 5 : 4; strips(G, m, (t) => { const an = lerp(-1.75, 1.75, (t * m + 0.5) / m), c = Math.cos(an), q = Math.sin(an), nn = [U[0] * c, U[1] * c, q], r = a.f ? 0.080 : 0.096; const k = [0, 1, 2].map((j) => armPt(s, 0.26)[j] + nn[j] * r); const X = [-U[0] * q, -U[1] * q, c], cr = (D[1] * X[2] - D[2] * X[1]) * nn[0] + (D[2] * X[0] - D[0] * X[2]) * nn[1] + (D[0] * X[1] - D[1] * X[0]) * nn[2] < 0 ? -1 : 1; return { p: k, x: X.map((v) => v * cr), d: G.nrm(D[0] + nn[0] * 0.14, D[1] + nn[1] * 0.14, D[2] + nn[2] * 0.14), n: nn, w: armW(s, 0.42) }; }, 0.050 * 8 / m, 0.145, col, gold); }
+}
+/** Пола-престилка от бял плат, извезана в червено: отпред и отзад под пояса. */
+const ruchnik = (G, a, yb, fl) => { const { f } = a, pt = (an, y) => { const [rx, rz, cz] = body(f, Math.max(0.86, y)), e = 0.080 + fl * (0.985 - y); return [Math.sin(an) * (rx + e), y, cz + Math.cos(an) * (rz + e)]; }, nv = G.q > 0.6 ? 7 : 4; for (const [c0, y1] of [[0, yb], [Math.PI, yb + 0.04]]) { G.set('#fbf6e8', L.linen, 0, 0, 0.7).bone(skirtW).sheet(4 / G.q, nv / G.q, (u, v) => pt(c0 + (u - 0.5) * 0.92, lerp(0.985, y1, v)), { uv: [2, 3], one: true }); G.set('#ffffff', L.shev2).sheet(4 / G.q, 2 / G.q, (u, v) => { const q = pt(c0 + (u - 0.5) * 0.93, lerp(y1 + 0.15, y1, v)); q[2] += 0.004 * Math.sign(Math.cos(c0)); return q; }, { uv: [3, 1], one: true }); G.set('#b01c1c', L.wool); for (const s of [1, -1]) G.tube(Array.from({ length: 5 }, (_, i) => pt(c0 + s * 0.46, lerp(0.985, y1, i / 4))), 0.0065, { n: 4 }); } };
+function foxPelt(G, a) { // лисича кожа през лявото рамо, опашката виси отпред
+  const c = '#c4662a', at = strap(G.set(c, L.fur), a.f, [[2.75, 1.10], [2.25, 1.30], [1.72, 1.462], [1.30, 1.478], [0.86, 1.425], [0.52, 1.31], [0.34, 1.19]], 0.040, 0.052, { uv: [2, 5] }); const e = at(0.34, 1.19); G.bone(torsoW).tufts(G.q > 0.6 ? 34 : 14, (t, i) => { const q = i % 2 ? 1 : -1, an = lerp(2.5, 0.4, t), y = t < 0.4 ? lerp(1.2, 1.462, t / 0.4) : lerp(1.462, 1.22, (t - 0.4) / 0.6), p = at(an + q * 0.18, y - q * 0.02); return { p, d: [Math.sin(an) * 0.3, -0.9, Math.cos(an) * 0.3 + 0.1], l: 0.07, r: 0.022, col: i % 5 ? c : '#f2e2c8' }; });
+  G.set(c, L.fur).loft([{ c: [e[0], e[1] + 0.02, e[2]], r: 0.026 }, { c: [e[0] - 0.005, e[1] - 0.10, e[2] + 0.020], r: 0.046 }, { c: [e[0] - 0.002, e[1] - 0.22, e[2] + 0.028], r: 0.050 }, { c: [e[0] + 0.006, e[1] - 0.31, e[2] + 0.034], r: 0.036, col: '#f4e6d0' }, { c: [e[0] + 0.012, e[1] - 0.38, e[2] + 0.036], r: 0.003, col: '#fbf2e2' }], { n: 8, uv: [2, 3] });
+}
+/** Къса змейова опашка: излиза под пояса, под плаща се спуска по-ниско. */
+function tail(G, a) {
+  const low = a.cape || a.torso.style === 'robe' || a.torso.style === 'sukman', Q = low ? [[0, 0.80, -0.15], [0, 0.56, -0.215], [0.01, 0.36, -0.30], [0.03, 0.22, -0.44], [0.07, 0.20, -0.60], [0.12, 0.27, -0.72], [0.15, 0.36, -0.76]] : [[0, 0.93, -0.10], [0, 0.83, -0.23], [0.005, 0.66, -0.34], [0.02, 0.48, -0.45], [0.05, 0.37, -0.59], [0.10, 0.38, -0.73], [0.14, 0.49, -0.79]], r = [0.074, 0.066, 0.054, 0.042, 0.030, 0.019, 0.002], c = a.scaleC;
+  const W = (i) => [[B.hips, Math.max(0.25, 1 - i * 0.16)], [B.skB, Math.min(0.75, i * 0.16)]], hi = G.q > 0.6; G.set(c, L.scales, 0.4); G.loft(Q.map((q, i) => ({ c: q, rx: r[i], rz: r[i] * 0.9, w: W(i), cf: (t) => Math.cos(t) < -0.35 ? mix(c, '#e8c890', 0.65) : i > 4 ? shade(c, 0.7) : c })), { n: 9, front: [0, 1, 0.2], uv: [3, 9] });
+  G.set('#e0b870', L.bone, 0.4); for (let i = low ? 2 : 1; i < 6; i++) for (const h of hi ? [0, 0.5] : [0]) { const q = Q[i].map((v, j) => lerp(v, Q[i + 1][j], h)), rr = lerp(r[i], r[i + 1], h); G.bone(W(i)); horn(G, [q[0], q[1] + rr * 0.7, q[2] - rr * (i < 3 ? 0.55 : 0.05)], [0, 0.8, -0.6], [0, 0.1, -0.5], 0.030 + rr * 0.55, 0.012, { n: 4, k: 2, cols: ['#3a2a1c', '#c89858', '#ffe0a0'] }); }
+}
+/** Самодивско було: две ефирни крила от плат по гърба, мърдат с костите на плаща. */
+function veil(G, a) {
+  const c = a.veilC || '#d4f2ea', hi = G.q > 0.6; for (const s of [1, -1]) { const F = (u, v) => { const x = s * lerp(0.030, 0.150 + 0.16 * v, u), y = 1.44 - 0.045 * u - v * (0.98 - 0.20 * u + 0.05 * Math.sin(u * 9)); return [x, y, -0.128 - 0.05 * smooth(0, 0.25, v) - 0.13 * v * v + 0.016 * Math.sin(u * 8 + v * 3) * v + 0.035 * u * (1 - v)]; }, wf = (u, v) => { const t = v * 3.2; return [[B.chest, Math.max(0, 0.9 - t)], [B.cape1, Math.max(0, 1 - Math.abs(t - 0.75))], [B.cape2, Math.max(0, 1 - Math.abs(t - 1.85))], [B.cape3, Math.max(0, Math.min(1, t - 1.95))]]; }; G.set(c, L.linen, 0.25, 0.10, 0.6).sheet((hi ? 5 : 3) / G.q, (hi ? 8 : 5) / G.q, F, { wf, uv: [2, 4], back: shade(c, 0.85), cf: (u, v) => mix(c, a.hairC, 0.35 * v) }); }
+  flowers(G, [[0.150, 1.452, 0.030], [-0.150, 1.452, 0.030]], 0.030, B.chest);
+}
+const PETAL = ['#f4a8c0', '#ffffff', '#b8a0f0', '#f6e27a'];
+export function flowers(G, pts, r, w) { pts.forEach((p, i) => { G.bone(w).at(p[0], p[1], p[2], -0.5, Math.atan2(p[0], p[2] + 0.06), 0); G.set('#4a8a4a', L.plain).coin([0, -r * 0.3, -0.006], r * 0.9, 0.002, 6, 0.5); G.set(PETAL[i % 4], L.plain, 0.1, 0.22).coin([0, 0, 0], r, r * 0.35, 10, 0.55); G.set('#ffe080', L.plain, 0.1, 0.4).ball([0, 0, r * 0.35], r * 0.26, { n: 5, h: 3 }); G.pop(); }); }
+
+/** Знакът на рода върху готовото облекло. */
+export function raceGear(G, a) {
+  const { f, race, torso: T } = a, st = T.style, fur = st === 'kuker' || st === 'fur', plate = /^(mail|lamellar|leather)$/.test(st), ep = T.ep;
+  switch (race) {
+    case 'bulgar': if (!fur && !a.cape && !ep) shoulderFur(G, a, f ? '#7a5636' : '#4a3323', f ? 0.94 : 1.02); break;
+    case 'slav': if (plate && !ep || st === 'shirt') ruchnik(G, a, f ? 0.44 : 0.50, f ? 0.215 : 0.17); if (f || plate) { G.set('#ffffff', L.shev2).bone(torsoW); band(G, f, 1.470, 0.052, plate ? 0.036 : 0.026, 4, 0.004); } break;
+    case 'thracian': { G.set(mix(a.skin, '#ffffff', 0.10), L.shev3, 0.05).bone((x, y) => { const n = smooth(1.470, 1.585, y); return [[B.head, n], [B.chest, 1 - n]]; }); band(G, f, 1.556, 0.024, 0.0045, 3, 0, G.w); if (!fur && !a.cape && !ep) foxPelt(G, a); break; }
+    case 'romei': { const gold = '#d6a83a'; if (plate && !ep) pteruges(G, a, 0.735, 0.082, 0.145, '#f0e6d2', gold); G.set(gold, L.metal, 0.95).bone(torsoW); band(G, f, 1.492, 0.034, plate ? 0.040 : 0.026, 4, 0.006); G.set('#8a1c3a', L.plain, 1, 0.12); for (const an of [-0.5, 0, 0.5]) { const [rx, rz, cz] = body(f, 1.44); G.ball([Math.sin(an) * (rx * 0.75 + 0.03), 1.488 - 0.012 * Math.cos(an), cz + Math.cos(an) * (rz * 0.86 + 0.032)], [0.010, 0.012, 0.006], { n: 6, h: 4 }); }
+      if (!fur && !a.cape && !ep) { G.set('#5e1c52', L.wool, 0.05); const at = strap(G, f, [[-2.5, 1.02], [-2.0, 1.25], [-1.55, 1.462], [-1.0, 1.455], [-0.5, 1.36], [0.10, 1.22], [0.75, 1.08], [1.25, 1.00]], 0.036, 0.062, { uv: [2, 5] }); const q = at(-1.0, 1.45); G.set(gold, L.metal, 1).bone(torsoW).ball([q[0], q[1], q[2] + 0.012], [0.028, 0.028, 0.012], { n: 9, h: 5 }); } break; }
+    case 'zmey': tail(G, a); if (st !== 'kuker' && !ep) for (const s of ['L', 'R']) { const sg = s === 'L' ? 1 : -1, n = G.q > 0.6 ? 3 : 2; for (let i = 0; i < n; i++) { const q = armPt(s, -0.04 + i * 0.15); G.bone(armW(s, 0.1 + i * 0.13)); horn(G, [q[0] + sg * 0.030, q[1] + 0.046, q[2] - 0.012], [sg * 0.55, 0.85, -0.10], [sg * -0.25, 0.35, 0], (f ? 0.075 : 0.100) - i * 0.014, f ? 0.019 : 0.026, { n: 6, k: 3, cols: ['#2a1f18', '#6e5638', '#ffcf80'] }); } } G.set(a.scaleC, L.scales, 0.4).bone((x, y) => { const n = smooth(1.470, 1.585, y); return [[B.head, n], [B.chest, 1 - n]]; }); band(G, f, 1.555, 0.05, 0.004, 4, 0.001, G.w); break;
+    case 'samodiva': if (!a.cape && st !== 'kuker') veil(G, a); break;
+  }
+}

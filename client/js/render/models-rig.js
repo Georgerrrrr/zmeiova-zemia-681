@@ -19,8 +19,10 @@ export class RigDef {
   pos(name) { const o = this.ix[name] * 16; return [this.bindW[o + 12], this.bindW[o + 13], this.bindW[o + 14]]; }
 }
 export class Pose {
-  constructor(def) { this.def = def; const n = def.n; this.q = new Float32Array(n * 4); this.t = Float32Array.from(def.rest); this.s = new Float32Array(n).fill(1); this.w = new Float32Array(n * 16); this.reset(); }
-  reset() { const q = this.q; q.fill(0); for (let i = 3; i < q.length; i += 4) q[i] = 1; this.t.set(this.def.rest); }
+  constructor(def) { this.def = def; const n = def.n; this.q = new Float32Array(n * 4); this.t = Float32Array.from(def.rest); this.s = new Float32Array(n).fill(1); this.rest = def.rest; this.k = 1; this.body = null; this.sync = null; this.w = new Float32Array(n * 16); this.reset(); }
+  reset() { if (this.sync) this.sync(); const q = this.q; q.fill(0); for (let i = 3; i < q.length; i += 4) q[i] = 1; this.t.set(this.rest); }
+  /** Телосложение от геометрията: k ръст, t отмествания на ставите, s мащаб на кости. */
+  setBody(b) { if (this.body) for (const [i] of this.body.s) this.s[i] = 1; this.body = b; this.k = b ? b.k : 1; this.rest = this.def.rest; if (!b) return; this.rest = Float32Array.from(this.rest); for (const [i, x, y] of b.t) { this.rest[i * 3] += x; this.rest[i * 3 + 1] += y; } for (const [i, v] of b.s) this.s[i] = v; }
   setQ(i, x, y, z, w) { const o = i * 4, q = this.q; q[o] = x; q[o + 1] = y; q[o + 2] = z; q[o + 3] = w; }
   /** Ойлер (YXZ): x = навеждане напред(+), y = завъртане, z = накланяне. */
   setE(i, x, y = 0, z = 0) { const a = Math.sin(x / 2), b = Math.cos(x / 2), c = Math.sin(y / 2), d = Math.cos(y / 2), e = Math.sin(z / 2), f = Math.cos(z / 2); this.setQ(i, a * d * f + b * c * e, b * c * f - a * d * e, b * d * e - a * c * f, b * d * f + a * c * e); }
@@ -43,13 +45,14 @@ export class Pose {
     }
   }
   /** Моделна позиция на точка в кост. */
-  point(i, x, y, z, out) { const o = i * 16, w = this.w; return out.set(w[o] * x + w[o + 4] * y + w[o + 8] * z + w[o + 12], w[o + 1] * x + w[o + 5] * y + w[o + 9] * z + w[o + 13], w[o + 2] * x + w[o + 6] * y + w[o + 10] * z + w[o + 14]); }
+  point(i, x, y, z, out) { const o = i * 16, w = this.w; return out.set(w[o] * x + w[o + 4] * y + w[o + 8] * z + w[o + 12], w[o + 1] * x + w[o + 5] * y + w[o + 9] * z + w[o + 13], w[o + 2] * x + w[o + 6] * y + w[o + 10] * z + w[o + 14]).multiplyScalar(this.k); }
 }
 /** Създава SkinnedMesh + поза. params: Float32Array(16) изглед върху нулевата матрица. */
 export function makeSkinned(geometry, def, material, radius = 1.4, cy = 1) {
   const mesh = new THREE.SkinnedMesh(geometry, material); const sk = new FlatSkeleton(def.n + 1);
   mesh.bindMode = 'detached'; mesh.bind(sk, I4); mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, cy, 0), radius); mesh.matrixAutoUpdate = true;
   sk.boneMatrices.fill(0); const pose = new Pose(def);
+  let kk = 1; pose.sync = () => { const b = mesh.geometry.userData.body || null; if (b !== pose.body) pose.setBody(b); if (pose.k !== kk) { mesh.scale.multiplyScalar(pose.k / kk); kk = pose.k; } };
   const h = { mesh, sk, pose, def, params: null,
     get fx() { return sk.boneMatrices; },
     flush() { // кости → текстура

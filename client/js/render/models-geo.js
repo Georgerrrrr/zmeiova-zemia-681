@@ -237,6 +237,7 @@ export class Geo {
       g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
     }
     g.setIndex(N > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1));
+    if (this.body) g.userData.body = this.body; // ръст и стави за скелета
     return g;
   }
 }
