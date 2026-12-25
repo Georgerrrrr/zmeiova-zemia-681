@@ -5,7 +5,12 @@ import { byId } from './util.js';
 const HP = (L) => 98 + 34 * L + 2.1 * L * L;
 const DPS = (L) => 8.2 + 2.1 * L + 0.02 * L * L;
 const XP = (L) => 18 + 10 * L;
-const drop = (text) => text.split(' ').map((p) => { const [item, chance, q = '1'] = p.split(':'), [min, max = min] = q.split('-').map(Number); return { item, chance: +chance, min, max }; });
+const drop = (text) => text.split(' ').filter(Boolean).map((p) => { const [item, chance, q = '1'] = p.split(':'), [min, max = min] = q.split('-').map(Number); return { item, chance: +chance, min, max }; });
+
+/** Чанти: падат навсякъде по малко, в Лудогорие (първата област) много по-често, големите са от елити и босове. */
+const NOVICE_BAGS = { gligan: 'bag_6:0.1 bag_8:0.04', valk: 'bag_6:0.1 bag_8:0.06 bag_10:0.02', stopan: 'bag_8:0.08 bag_10:0.03', nava: 'bag_8:0.08 bag_10:0.04', karakondzhulche: 'bag_8:0.1 bag_10:0.06 bag_12:0.01',
+  razboinik: 'bag_6:0.14 bag_8:0.12 bag_10:0.06 bag_12:0.02', kosuta: 'bag_6:0.03', voivoda_dragul: 'bag_10:0.5 bag_12:0.35 bag_16:0.05', krivozub: 'bag_10:0.6 bag_12:0.3 bag_16:0.05', boss_karakondzhul: 'bag_12:0.6 bag_16:0.15' };
+const bagsOf = (id, human, o) => NOVICE_BAGS[id] || (o.behavior === 'escort' ? '' : o.boss ? 'bag_12:0.5 bag_16:0.4' : o.elite ? 'bag_10:0.35 bag_12:0.25 bag_16:0.05' : human ? 'bag_8:0.04 bag_10:0.03 bag_12:0.012' : 'bag_6:0.02 bag_8:0.015 bag_10:0.008');
 
 function mob(id, name, level, regions, count, shape, colors, loot, o = {}) {
   const { hp = 1, dps = 1, as = 2, model, armor, gold, xp = 1, ...rest } = o;
@@ -14,7 +19,7 @@ function mob(id, name, level, regions, count, shape, colors, loot, o = {}) {
   return { id, name, level, hp: Math.round(HP(a) * hp), damage: Math.round(DPS(a) * dps * as * 10) / 10, attackSpeed: as, range: 2.6, speed: 5.6, aggro: 13, behavior: 'hostile', leash: 45,
     armor: Math.round((armor ?? 4) * a), xp: Math.round(XP(mid) * xp * rank), gold: gold || (human || o.elite || o.boss ? [Math.ceil(mid * 0.5 * Math.sqrt(rank)), Math.ceil(mid * 1.1 * Math.sqrt(rank))] : [0, Math.ceil(mid * 0.35)]),
     regions, count: count > 1 && !o.elite && !o.boss ? Math.round(count * (o.poi ? 1.2 : 1.45)) : count, pack: [1, 1], // светът да е населен и за дружина от петима
-    loot: drop(loot), ...rest,
+    loot: drop(loot + ' ' + bagsOf(id, human, o)), ...rest,
     model: { shape, color: colors[0], color2: colors[1], scale: 1, ...model } };
 }
 const passive = { behavior: 'passive', aggro: 0 }, neutral = { behavior: 'neutral', aggro: 0 };
@@ -81,6 +86,26 @@ const RILA = [
   mob('zmeyche', 'Змейче', [18, 20], ['rila'], 24, 'drake', ['#d85a2a', '#ffc860'], 'ember_heart:0.55 zmey_scale:0.8:1-3 dragonglass:0.5:1-2', { hp: 1.05, dps: 0.9, abilities: ab(['mob_firespit', 9]) }),
   mob('ispolin', 'Леден исполин', [19, 20], ['rila'], 8, 'troll', ['#9ab8d0', '#e8f4ff'], 'stone_heart:0.9:1-2 silver_ingot:1:1-3 dragonglass:0.8:1-3 axe_5:0.05', { poi: ['vihren', 'vitosha'], elite: true, hp: 2.6, dps: 1.4, as: 2.8, speed: 4.8, armor: 9, model: { scale: 1.6 }, abilities: ab(['mob_slam', 10], ['mob_frostbolt', 13]) }),
 ];
+// Именувани елити: един на света, със своя плячка (u_*). Искат приятел или две нива отгоре.
+const ELITES = [
+  mob('krivozub', 'Кривозъб', [5, 5], ['ludogorie'], 1, 'boar', ['#3a2a20', '#c8b8a0'], 'u_krivozub_fang:0.4 meat:1:3-6 hide:1:2-4 fang:1:1-3', { ...neutral, poi: ['srebarna'], elite: true, hp: 2.4, dps: 1.35, as: 2.2, armor: 7, model: { scale: 1.35 }, abilities: ab(['mob_gore', 11], ['mob_slam', 13]) }),
+  mob('shtipan', 'Щипан Вековния', [7, 7], ['coast'], 1, 'crab', ['#8a4a3a', '#d8d0b8'], 'u_shtipan_shield:0.4 crab_shell:1:3-5 black_pearl:0.8:1-2 salt:1:3-6', { ...neutral, poi: ['pobiti_kamani'], elite: true, hp: 2.6, dps: 1.35, as: 2.4, speed: 4.2, armor: 11, model: { scale: 2 }, abilities: ab(['mob_pinch', 8], ['mob_slam', 12]) }),
+  mob('sivogriva', 'Сивогрива', [9, 9], ['danube'], 1, 'wolf', ['#d0ccc4', '#8a8a88'], 'u_sivogriva_cape:0.4 thick_hide:1:2-4 wool:1:3-6 fang:1:2-4', { elite: true, hp: 2.5, dps: 1.35, as: 1.7, speed: 6.4, model: { scale: 1.4 }, abilities: ab(['mob_bite', 9], ['mob_howl', 13, 0.6]) }),
+  mob('kriva_lapa', 'Кривата лапа', [12, 12], ['balkan'], 1, 'bear', ['#2e2018', '#a88a60'], 'u_lapa_head:0.4 thick_hide:1:3-5 honey:1:2-4 meat:1:4-8', { ...neutral, poi: ['altar_botev'], elite: true, hp: 2.7, dps: 1.35, as: 2.4, armor: 7, model: { scale: 1.45 }, abilities: ab(['mob_claw', 9], ['mob_slam', 12], ['mob_howl', 15, 0.4]) }),
+  mob('pepelen_starets', 'Пепелният старец', [16, 16], ['strandzha'], 1, 'humanoid', ['#4a4442', '#ff9a4a'], 'u_pepel_staff:0.4 ember_heart:0.8:1-2 coal:1:4-8 silver_ingot:1:2-4', { poi: ['camp_nestinari'], elite: true, hp: 2.6, dps: 1.35, as: 2.4, armor: 6, model: { weapon: 'staff', scale: 1.12 }, abilities: ab(['mob_firespit', 8], ['mob_slam', 12]) }),
+  mob('zalmoks', 'Залмокс, последният жрец', [17, 17], ['rhodope'], 1, 'skeleton', ['#d8c8a0', '#7a2a5a'], 'u_zalmoks_mace:0.4 navi_dust:1:3-6 silver_ingot:1:2-5 rose_honey:0.6:1-2', { poi: ['perperikon'], elite: true, hp: 2.6, dps: 1.35, as: 2.4, armor: 8, model: { weapon: 'mace', scale: 1.25 }, abilities: ab(['mob_dance', 13], ['mob_shadowbolt', 9], ['mob_slam', 14]) }),
+  mob('rosina', 'Росина', [19, 19], ['rila'], 1, 'samodiva', ['#ffffff', '#ffd8a8'], 'u_rosina_legs:0.4 samodiva_veil:1:2-3 edelweiss:1:2-4 silk:1:2-4', { ...neutral, poi: ['rila_lakes'], elite: true, hp: 2.5, dps: 1.3, as: 2, range: 12, model: { scale: 1.15 }, abilities: ab(['mob_dance', 12], ['mob_roots', 14], ['mob_gust', 16, 0.5]) }),
+];
+// Пътници за ескорт: не се раждат сами (count 0), вика ги world.ai.startEscort. model.sex/kid/race са за облика.
+const traveler = (id, name, L, region, colors, model, o = {}) => mob(id, name, [L, L], [region], 0, 'humanoid', colors, '', { behavior: 'escort', aggro: 0, leash: 400, speed: 3.4, hp: 3.2, dps: 0.35, armor: 6, xp: 0, gold: [0, 0], ...o, model: { weapon: 'unarmed', race: 'slav', sex: 'm', ...model } });
+const TRAVELERS = [
+  traveler('putnik_kulin', 'Кулин Каменоделеца', 3, 'ludogorie', ['#8a7a60', '#c8b890'], { race: 'bulgar' }),
+  traveler('putnik_kalinka', 'Калинка от хорото', 4, 'ludogorie', ['#c03028', '#f6efe0'], { sex: 'f', kid: true, scale: 0.68 }),
+  traveler('putnik_vardan', 'Вардан Търговеца', 6, 'coast', ['#6a3a6a', '#d8b24a'], { race: 'romei' }),
+  traveler('putnik_prokopii', 'Прокопий Писаря', 9, 'coast', ['#5a4a3a', '#efe6d2'], { race: 'romei' }),
+  traveler('putnik_kuber', 'Кубер, раненият багатур', 13, 'thrace', ['#8a8a88', '#a02a2a'], { race: 'bulgar', weapon: 'sword' }, { speed: 3, dps: 0.7, armor: 10 }),
+  traveler('putnik_ruzha', 'Ружа, булката', 15, 'strandzha', ['#e8e0d0', '#c0202a'], { race: 'thracian', sex: 'f' }),
+];
 const boss = (id, name, L, region, shape, colors, loot, offering, scale, abilities, o = {}) =>
   mob(id, name, [L, L], [region], 0, shape, colors, loot, { boss: true, hp: 13, dps: 2.1, as: 2.4, range: 4, speed: 5.8, aggro: 25, leash: 60, armor: 7, offering, abilities, ...o, model: { scale, ...o.model } });
 const BOSSES = [
@@ -97,4 +122,4 @@ const BOSSES = [
   boss('boss_zmey', 'Змеят на Мусала', 20, 'rila', 'zmey', ['#c83a1a', '#ffc040'], 'trophy_zmey:1 e_zmey_bells:0.34 e_zmey_helm:0.34 e_zmey_wings:0.34 zmey_scale:1:8-14 ember_heart:1:3-6', { item: 'ember_heart', qty: 5 }, 3,
     ab(['boss_zmey_breath', 14], ['boss_zmey_meteor', 11], ['boss_zmey_wings', 23], ['boss_zmey_brood', 40, 0.5]), { hp: 16, dps: 2.3 }),
 ];
-export const MOBS = byId([...LUDOGORIE, ...COAST, ...DANUBE, ...BALKAN, ...THRACE, ...STRANDZHA, ...RHODOPE, ...RILA, ...BOSSES]);
+export const MOBS = byId([...LUDOGORIE, ...COAST, ...DANUBE, ...BALKAN, ...THRACE, ...STRANDZHA, ...RHODOPE, ...RILA, ...ELITES, ...TRAVELERS, ...BOSSES]);

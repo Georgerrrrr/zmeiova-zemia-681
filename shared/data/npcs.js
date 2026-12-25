@@ -10,7 +10,7 @@ const N = (id, name, title, city, role, race, sex, classId, greeting, o = {}) =>
   return { id, name, title, city, role, race, classId, greeting, look: { hair, hairColor, skin, beard, sex }, voice: { sex, pitch: pitch ?? (sex === 'm' ? 0.9 : 1.1), rate }, ...rest };
 };
 const GREY = { hairColor: '#c8c4bc', pitch: 0.8, rate: 0.9 };
-const BASIC = ['bread', 'potion_heal_1', 'potion_res_1', 'grain', 'milk', 'thread', 'vial', 'salt'];
+const BASIC = ['bread', 'potion_heal_1', 'potion_res_1', 'grain', 'milk', 'thread', 'vial', 'salt', 'bag_6', 'bag_8'];
 const weapons = (t) => ['sword', 'axe', 'mace', 'dagger', 'staff', 'bow'].map((f) => `${f}_${t}`);
 const offhands = (t) => ['shield', 'bells', 'amulet'].map((f) => `${f}_${t}`);
 const armor = (t) => ['heavy', 'leather', 'cloth'].flatMap((f) => ['head', 'chest', 'legs'].map((s) => `${f}_${s}_${t}`));
@@ -23,7 +23,7 @@ const LIST = [
   N('kolobar_irtish', 'Иртиш', 'Върховен колобър', 'pliska', 'trainer', 'bulgar', 'm', 'priest', 'Тангра вижда всичко. Аз виждам само половината, но помня по-добре.', { ...GREY, beard: 3, trains: ['runes', 'alchemy'] }),
   N('kovach_chok', 'Чок', 'Ковач на хана', 'pliska', 'trainer', 'bulgar', 'm', 'warrior', 'Говори бързо, желязото изстива.', { beard: 2, pitch: 0.82, trains: ['smithing', 'leatherworking'] }),
   N('rada_tkach', 'Рада', 'Тъкачка и резбарка', 'pliska', 'trainer', 'slav', 'f', 'mage', 'Всяка шевица е дума. Какво искаш да кажеш?', { hair: 5, trains: ['tailoring', 'woodcarving'] }),
-  N('targovets_mitra', 'Митра', 'Търговка', 'pliska', 'vendor', 'thracian', 'f', 'rogue', 'Гледай, пипай, плащай. В този ред.', { vendor: sell(...BASIC, 'axe_flint', 'pickaxe_flint', 'hammer', ...weapons(1), ...offhands(1), ...armor(1)) }),
+  N('targovets_mitra', 'Митра', 'Търговка', 'pliska', 'vendor', 'thracian', 'f', 'rogue', 'Гледай, пипай, плащай. В този ред.', { vendor: sell(...BASIC, 'axe_flint', 'pickaxe_flint', ...weapons(1), ...offhands(1), ...armor(1)) }),
   N('konyar_altsek', 'Алцек', 'Главен коняр', 'pliska', 'stable', 'bulgar', 'm', 'ranger', 'Човек без кон е половин човек. Ела да те направим цял.', { beard: 2, vendor: sell('saddle_horse', 'milk', 'hide') }),
   travel('vodach_pliska', 'Домета', 'pliska', 'bulgar', 'f', 'Пътят е дълъг, но конете ми са по-бързи от лошата вест.'),
   // ===== Одесос =====

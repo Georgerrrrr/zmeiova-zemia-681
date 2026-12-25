@@ -2,7 +2,7 @@
 const E = (name, desc) => ({ name, desc });
 export default {
   CLASSES: {
-    warrior: { ...E('Bagatur', "The Khan's heavy horseman, first in the line and last to retreat. Takes blows on the shield, gathers rage from every exchange, and gives it back in the name of Tangra."),
+    warrior: { ...E('Bagatur', "The Khan's heavy horseman, first in the line and last to retreat. Takes blows on the shield, gathers rage from every exchange, and gives it back in the name of Tangra. Blocks and parries on instinct, and far more often behind a shield."),
       branches: [E('Shield of Pliska', 'Endure, and protect the warband.'), E('Saber of the Clan', 'Heavier and truer blows.'), E('The Horsetail Banner', 'Faith, stamina, and swift recovery.')] },
     berserker: { ...E('Kuker', 'The kukers are masked dancers who chase away winter and evil. Under this mask there is no one, only a winter on its way out: bells clanging, whirling through the horo dance, club in hand, wounds uncounted.'),
       branches: [E('The Mask', 'Fury and crushing blows.'), E('The Bells', 'Speed and ceaseless motion.'), E('The Pelt', 'A thick hide against cold and iron.')] },
@@ -12,7 +12,7 @@ export default {
       branches: [E("Falcon's Eye", 'Precision and deadly hits.'), E('Steppe Wind', 'Swift shooting and swift feet.'), E('Forest Hunter', 'Survival among beasts and brambles.')] },
     priest: { ...E('Kolobar', 'A priest of Tangra and guardian of the people. Closes wounds with herbs, dew, and a ray of sunlight, and when needed, that same ray burns the unclean.'),
       branches: [E('Midsummer Herbs', 'Stronger healing.'), E('Face of the Sun', 'Holy fire against the unclean.'), E('Covenant of the Clan', 'Endurance and wisdom.')] },
-    rogue: { ...E('Scout', "The Khan's eyes and ears beyond the rampart. Slips into the enemy camp like a shadow, leaves poison in the wound, and is gone in the smoke before anyone raises the alarm."),
+    rogue: { ...E('Scout', "The Khan's eyes and ears beyond the rampart. Slips into the enemy camp like a shadow, leaves poison in the wound, and is gone in the smoke before anyone raises the alarm. An enemy's blade often meets this one, and glances away."),
       branches: [E('The Blade', 'Critical strikes and death from the shadows.'), E("The Serpent's Fang", 'Speed and poison.'), E('The Shadow', 'Escape and survival.')] },
   },
   RACES: {

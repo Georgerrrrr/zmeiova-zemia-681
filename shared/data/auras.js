@@ -20,9 +20,9 @@ export const AURAS = byId([
   D('holyburn', 'Небесен плам', 'holy', '#ffc85a', 6, { tick: tick(1.5, 2, 0.13, 'holy'), desc: 'Свещен огън на всеки 1,5 сек.' }),
   D('venom', 'Змийска отрова', 'poison', '#7fd45a', 12, { tick: tick(2, 1, 0.14, 'nature'), desc: 'Отровата действа на всеки 2 сек.' }),
   // Подсилвания на класове
-  U('braced', 'Изпънат гръб', 'taunt', '#ffb84d', 6, { mods: { damageTaken: 0.8 }, desc: 'Поема 20% по-малко щети.' }),
+  U('braced', 'Изпънат гръб', 'taunt', '#ffb84d', 6, { mods: { damageTaken: 0.8 }, add: { block: 0.1 }, desc: 'Поема 20% по-малко щети и +10% шанс за блок.' }),
   U('warcry', 'Боен вик', 'shout', '#ffcf5a', 20, { mods: { damageDealt: 1.1 }, add: { armor: 30 }, desc: '+10% щети и +30 броня.' }),
-  U('shieldwall', 'Стена от щитове', 'shield_magic', '#d8c08a', 8, { mods: { damageTaken: 0.5 }, desc: 'Поема 50% по-малко щети.' }),
+  U('shieldwall', 'Стена от щитове', 'shield_magic', '#d8c08a', 8, { mods: { damageTaken: 0.5 }, add: { block: 0.2 }, desc: 'Поема 50% по-малко щети и +20% шанс за блок.' }),
   U('fury', 'Зимна ярост', 'rage', '#ff5a3a', 12, { mods: { damageDealt: 1.2, attackSpeed: 1.25, damageTaken: 1.1 }, desc: '+20% щети, +25% скорост на удара, но и +10% поети щети.' }),
   U('icebark', 'Ледена кора', 'shield_magic', '#8fd8ff', 15, { absorb: { base: 8, power: 0.5 }, desc: 'Поглъща щети.' }),
   U('falcon', 'Соколово око', 'eye', '#ffd873', 12, { add: { crit: 0.2 }, mods: { attackSpeed: 1.2 }, desc: '+20% критичен удар и +20% скорост на стрелба.' }),
@@ -31,12 +31,12 @@ export const AURAS = byId([
   U('dew', 'Еньовденска роса', 'herb', '#7fd45a', 12, { tick: { every: 2, heal: 4, power: 0.28, school: 'nature' }, desc: 'Лекува на всеки 2 сек.' }),
   U('banner', 'Под конската опашка', 'banner', '#fff0b0', 15, { mods: { damageDealt: 1.15, damageTaken: 0.85 }, desc: '+15% щети и -15% поети щети.' }),
   U('stealth', 'В сянка', 'stealth', '#8a6bbf', 15, { stealth: true, mods: { speed: 0.85 }, desc: 'Невидим за врага, докато не удари.' }),
-  U('smoke', 'Димна завеса', 'wind', '#b8b0c8', 6, { mods: { damageTaken: 0.6, speed: 1.2 }, desc: '-40% поети щети и +20% скорост.' }),
+  U('smoke', 'Димна завеса', 'wind', '#b8b0c8', 6, { mods: { damageTaken: 0.6, speed: 1.2 }, add: { parry: 0.15 }, desc: '-40% поети щети, +20% скорост и +15% шанс за отбиване.' }),
   // Раси
   U('steppe', 'Дъхът на степта', 'horse', '#e0b060', 10, { mods: { speed: 1.25, attackSpeed: 1.15 }, desc: '+25% скорост и +15% скорост на удара.' }),
   U('kin', 'Родова закрила', 'root', '#7fd45a', 10, { tick: { every: 1, heal: 4, power: 0.16, school: 'nature' }, desc: 'Лекува всяка секунда.' }),
   U('dionysus', 'Дионисиева лудост', 'mask_kuker', '#b0486a', 10, { mods: { damageDealt: 1.15 }, desc: '+15% щети.' }),
-  U('testudo', 'Костенурка', 'shield', '#c8b070', 6, { mods: { damageTaken: 0.7 }, desc: '-30% поети щети.' }),
+  U('testudo', 'Костенурка', 'shield', '#c8b070', 6, { mods: { damageTaken: 0.7 }, add: { block: 0.15 }, desc: '-30% поети щети и +15% шанс за блок.' }),
   // Отвари, руни, дарове
   U('elixir_power', 'Юнашка сила', 'potion_red', '#e0503a', 600, { add: { power: 8 }, desc: '+8 сила.' }),
   U('elixir_armor', 'Дъбова кора', 'potion_green', '#8a6a3a', 600, { add: { armor: 45 }, desc: '+45 броня.' }),
@@ -50,6 +50,8 @@ export const AURAS = byId([
   U('gift_strateg', 'Дар: Имперска дисциплина', 'crown', '#d8b24a', 1200, { mods: { damageTaken: 0.92 }, desc: '-8% поети щети.' }),
   U('gift_vampir', 'Дар: Гореща кръв', 'heart', '#c02a3a', 1200, { add: { hpRegen: 8 }, desc: '+8 живот в секунда.' }),
   U('gift_zmey', 'Дар: Змейово сърце', 'fire_ember', '#ff9a2e', 1200, { mods: { damageDealt: 1.12 }, desc: '+12% щети.' }),
+  // Хоро: множителят ×1.10 върху показателите е във formulas.js (HORO_MULT)
+  U('horo_blessing', 'Сила от хорото', 'people', '#ffcf5a', 1800, { desc: '+10% на всички показатели за 30 минути. Не се губи при смърт.' }),
   // Мобове: щетите на тик са power * mob.damage
   D('mob_bleed', 'Разкъсан', 'bleed', '#d13a2e', 6, { tick: tick(2, 0, 0.2, 'physical'), desc: 'Губи кръв.' }),
   D('mob_poison', 'Отровен', 'poison', '#7fd45a', 8, { tick: tick(2, 0, 0.2, 'nature'), desc: 'Отровата гложди.' }),

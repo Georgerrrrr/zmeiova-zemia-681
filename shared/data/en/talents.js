@@ -29,7 +29,7 @@ const T = {
 const sign = (v) => (v > 0 ? '+' : '') + v;
 const pct = (v) => sign(Math.round(v * 1000) / 10) + '%';
 const LABEL = { hp: [sign, 'health'], res: [sign, 'mana'], power: [sign, 'power'], armor: [sign, 'armor'], stamina: [sign, 'stamina'], hpRegen: [sign, 'health per second out of combat'],
-  crit: [pct, 'critical strike chance'], speed: [pct, 'speed'], damageDealt: [pct, 'damage'], damageTaken: [pct, 'damage taken'], healingDone: [pct, 'healing'], cooldown: [pct, 'cooldown time'], attackSpeed: [pct, 'attack speed'] };
+  crit: [pct, 'critical strike chance'], block: [pct, 'block chance'], parry: [pct, 'parry chance'], speed: [pct, 'speed'], damageDealt: [pct, 'damage'], damageTaken: [pct, 'damage taken'], healingDone: [pct, 'healing'], cooldown: [pct, 'cooldown time'], attackSpeed: [pct, 'attack speed'] };
 const out = {};
 for (const t of Object.values(TALENTS)) {
   const row = T[t.classId]?.[t.branch]?.[t.tier]; if (!row) continue;

@@ -14,7 +14,7 @@ const ARMOR = {
   leather: (il, w) => ({ hp: r((3 + 2 * il) * w), armor: r((3 + 3.6 * il) * w), power: r((0.5 + 0.65 * il) * w), crit: r(0.7 * il * w) / 1000 }),
   cloth: (il, w) => ({ hp: r((2 + 1.6 * il) * w), armor: r((2 + 1.6 * il) * w), power: r((0.7 + 0.75 * il) * w), res: r((3 + 2.2 * il) * w) }),
   cape: (il, w) => ({ hp: r((3 + 2 * il) * w), armor: r((2 + 2 * il) * w), stamina: r((6 + il) * w) }),
-  shield: (il, w) => ({ hp: r((3 + 2 * il) * w), armor: r((8 + 8 * il) * w) }),
+  shield: (il, w) => ({ hp: r((3 + 2 * il) * w), armor: r((8 + 8 * il) * w), block: r((30 + 6 * il) * w / SLOT_W.offhand) / 1000 }), // само щитът дава сериозен блок
   bells: (il, w) => ({ hp: r((3 + 1.8 * il) * w), power: r((1 + 0.8 * il) * w), stamina: r((4 + 0.8 * il) * w) }),
   amulet: (il, w) => ({ hp: r((2 + 1.2 * il) * w), power: r((1 + 0.8 * il) * w), res: r((3 + il) * w), crit: r(0.8 * il * w) / 1000 }),
 };
@@ -22,6 +22,7 @@ const WEAPONS = { // speed, множител на щетите в секунда
   sword: [2, 1, 3.2, 0.55], axe: [2.6, 1.1, 3.2, 0.5], mace: [2.4, 1.05, 3.2, 0.55],
   dagger: [1.5, 0.95, 3, 0.6], staff: [2.8, 0.75, 3.4, 1.1], bow: [2.3, 0.9, 28, 0.6],
 };
+const PARRY = { sword: [10, 1], dagger: [6, 1] }; // с меч и кинжал се отбива: (основа + на ниво) хилядни
 const FAM = { // семейство → място, икона, класове
   heavy: { classes: HEAVY, armorClass: 'heavy' }, leather: { classes: LEATHER, armorClass: 'leather' }, cloth: { armorClass: 'cloth' },
   cape: { slot: 'cape', icon: 'cape' }, shield: { slot: 'offhand', icon: 'shield', classes: ['warrior'] },
@@ -45,9 +46,10 @@ function gear(id, family, tier, quality, name, desc, o = {}) {
     it.weapon = { kind: family, damage: [r(hit * 0.82), Math.max(r(hit * 0.82) + 1, r(hit * 1.18))], speed, range };
     it.stats = { power: r((1 + pw * il) * m) };
     if (family === 'staff') it.stats.res = r((4 + 2 * il) * m);
+    if (PARRY[family]) it.stats.parry = r((PARRY[family][0] + PARRY[family][1] * il) * m) / 1000;
     if (family === 'dagger' || family === 'bow') it.stats.crit = r((5 + il) * m) / 1000;
   } else it.stats = ARMOR[family](il, w);
-  for (const k in o.stats || {}) it.stats[k] = (it.stats[k] || 0) + o.stats[k];
+  for (const k in o.stats || {}) it.stats[k] = r(((it.stats[k] || 0) + o.stats[k]) * 1000) / 1000;
   for (const k in it.stats) if (!it.stats[k]) delete it.stats[k];
   return it;
 }
@@ -186,16 +188,16 @@ const LADDERS = [
 const MASTER = [ // Рядко качество: само от майстор на занаята
   gear('m_boar_helm', 'heavy', 2, 2, 'Шлем с глигански зъби', 'Зъбите сочат напред. Врагът също ги вижда.', { slot: 'head' }),
   gear('m_navi_staff', 'staff', 2, 2, 'Навска гега', 'По нея са вързани конците на неродени съдби.'),
-  gear('m_tamga_shield', 'shield', 3, 2, 'Щит с родова тамга', 'Родът стои зад него.'),
+  gear('m_tamga_shield', 'shield', 3, 2, 'Щит с родова тамга', 'Родът стои зад него.', { stats: { block: 0.02 } }),
   gear('m_wolf_cape', 'cape', 3, 2, 'Наметало на вълчия цар', 'Глутницата ти прави път.'),
   gear('m_enyov_wreath', 'cloth', 3, 2, 'Еньовденски венец', 'Който мине през него, цяла година е здрав.', { slot: 'head' }),
   gear('m_stone_mace', 'mace', 3, 2, 'Боздуган с каменно сърце', 'Сърцето на великана още бие, бавно.'),
   gear('m_falcon_bow', 'bow', 4, 2, 'Лък „Буревестник“', 'Перата по него настръхват преди гръм.'),
   gear('m_silk_vest', 'leather', 4, 2, 'Копринен потайник', 'Паяжина в три ката спира и стрела.', { slot: 'chest' }),
-  gear('m_silver_mail', 'heavy', 4, 2, 'Сребърна ризница', 'Лунният блясък заслепява нечистото.', { slot: 'chest' }),
+  gear('m_silver_mail', 'heavy', 4, 2, 'Сребърна ризница', 'Лунният блясък заслепява нечистото.', { slot: 'chest', stats: { block: 0.02 } }),
   gear('m_bark_staff', 'staff', 4, 2, 'Жезъл от жива кора', 'Напролет пуска листа.'),
   gear('m_veil_robe', 'cloth', 5, 2, 'Роба на Седемте езера', 'Гънките ѝ помнят всяко езеро по име.', { slot: 'chest' }),
-  gear('m_glass_dagger', 'dagger', 5, 2, 'Стъклен шепот', 'Чуваш го, след като е отминал.'),
+  gear('m_glass_dagger', 'dagger', 5, 2, 'Стъклен шепот', 'Чуваш го, след като е отминал.', { stats: { parry: 0.02 } }),
   gear('m_ember_amulet', 'amulet', 5, 2, 'Нестинарски въглен', 'Танцува в дланта.'),
   gear('m_ember_bells', 'bells', 5, 2, 'Огнени чанове', 'Зимата не понася този звън.'),
 ];
@@ -203,32 +205,41 @@ const BOSS = [ // Епично: от босовете
   gear('e_kk_mask', 'leather', 2, 3, 'Маската на караконджула', 'Един рог, едно око и никакъв срам.', { slot: 'head', il: 7, icon: 'mask_kuker' }),
   gear('e_kk_staff', 'staff', 2, 3, 'Жезъл на Мръсните дни', 'През дванайсетте нощи след слънцеврата не го оставяй сам.', { il: 7 }),
   gear('e_kk_mace', 'mace', 2, 3, 'Кривак от тисов корен', 'С него го биха, него и пазеше.', { il: 7 }),
-  gear('e_lamya_shield', 'shield', 3, 3, 'Ламски щит', 'Трите очи по него мигат.', { il: 11 }),
+  gear('e_lamya_shield', 'shield', 3, 3, 'Ламски щит', 'Трите очи по него мигат.', { il: 11, stats: { block: 0.03 } }),
   gear('e_lamya_bow', 'bow', 3, 3, 'Лък от ламско ребро', 'Тетивата съска.', { il: 11 }),
   gear('e_lamya_cape', 'cape', 3, 3, 'Плащ от ламска кожа', 'Водата сама се отдръпва от него.', { il: 11 }),
   gear('e_hala_staff', 'staff', 3, 3, 'Градоносен жезъл', 'Нивите се кланят, когато минеш.', { il: 13 }),
   gear('e_hala_crown', 'cloth', 3, 3, 'Венец от мълнии', 'Косата под него винаги е настръхнала.', { slot: 'head', il: 13, icon: 'crown' }),
   gear('e_hala_axe', 'axe', 3, 3, 'Секира на вихъра', 'Замахни и слушай.', { il: 13 }),
-  gear('e_strateg_sword', 'sword', 4, 3, 'Спатата на стратега', 'Предадена на колене, взета с чест.', { il: 15 }),
-  gear('e_strateg_mail', 'heavy', 4, 3, 'Имперска ризница', 'Позлатата е изтъркана от страх.', { slot: 'chest', il: 15 }),
+  gear('e_strateg_sword', 'sword', 4, 3, 'Спатата на стратега', 'Предадена на колене, взета с чест.', { il: 15, stats: { parry: 0.03 } }),
+  gear('e_strateg_mail', 'heavy', 4, 3, 'Имперска ризница', 'Позлатата е изтъркана от страх.', { slot: 'chest', il: 15, stats: { block: 0.03 } }),
   gear('e_strateg_seal', 'amulet', 4, 3, 'Печатът на автократора', 'Оловен, тежък и вече без сила. Почти.', { il: 15 }),
   gear('e_vampir_dagger', 'dagger', 5, 3, 'Нокът от Гърлото', 'Раната шепне името на жертвата.', { il: 18 }),
   gear('e_vampir_coat', 'leather', 5, 3, 'Кожухът на незаровения', 'Не го съблякоха навреме.', { slot: 'chest', il: 18 }),
   gear('e_vampir_shroud', 'cloth', 5, 3, 'Саван с червен конец', 'Конецът държи онова, което не бива да става.', { slot: 'legs', il: 18 }),
-  gear('e_zmey_bells', 'bells', 5, 3, 'Чанове от змейово злато', 'Чуват се от Мусала до морето.', { il: 20 }),
-  gear('e_zmey_helm', 'heavy', 5, 3, 'Короната на Мусала', 'Змеят я носеше като човек, когато слизаше при хората.', { slot: 'head', il: 20, icon: 'crown' }),
+  gear('e_zmey_bells', 'bells', 5, 3, 'Чанове от змейово злато', 'Чуват се от Мусала до морето.', { il: 20, stats: { parry: 0.03 } }),
+  gear('e_zmey_helm', 'heavy', 5, 3, 'Короната на Мусала', 'Змеят я носеше като човек, когато слизаше при хората.', { slot: 'head', il: 20, icon: 'crown', stats: { block: 0.03 } }),
   gear('e_zmey_wings', 'cape', 5, 3, 'Криле на змея', 'Не летят вече, но още помнят как.', { il: 20, icon: 'wings' }),
 ];
 const LEGEND = [ // Легендарно: коване от трофеите на босовете
-  gear('l_asparuh_sword', 'sword', 5, 4, 'Сабята на Аспарух', 'С такава беше прокарана границата при Дунав.', { il: 20, classes: ['warrior', 'rogue'] }),
-  gear('l_oldman_mace', 'mace', 5, 4, 'Кривакът на Стария кукер', 'Един удар по земята и пролетта идва.', { il: 20, classes: ['berserker', 'warrior'] }),
+  gear('l_asparuh_sword', 'sword', 5, 4, 'Сабята на Аспарух', 'С такава беше прокарана границата при Дунав.', { il: 20, classes: ['warrior', 'rogue'], stats: { parry: 0.04 } }),
+  gear('l_oldman_mace', 'mace', 5, 4, 'Кривакът на Стария кукер', 'Един удар по земята и пролетта идва.', { il: 20, classes: ['berserker', 'warrior'], stats: { parry: 0.04 } }),
   gear('l_perun_staff', 'staff', 5, 4, 'Жезълът на Перун', 'Дъб, видял хиляда гръмотевици.', { il: 20, classes: ['mage'] }),
   gear('l_tangra_bow', 'bow', 5, 4, 'Лъкът на Тангра', 'Който го опъне, опъва и небето.', { il: 20 }),
   gear('l_banner_staff', 'staff', 5, 4, 'Ханската конска опашка', 'Знамето, зад което върви цял народ.', { il: 20, icon: 'banner', classes: ['priest'] }),
-  gear('l_night_dagger', 'dagger', 5, 4, 'Кинжалът „Последна дума“', 'Никой не е чул каква е тя.', { il: 20, classes: ['rogue'] }),
+  gear('l_night_dagger', 'dagger', 5, 4, 'Кинжалът „Последна дума“', 'Никой не е чул каква е тя.', { il: 20, classes: ['rogue'], stats: { parry: 0.03 } }),
+];
+const NAMED = [ // Рядко: само от именуваните елитни врагове
+  gear('u_krivozub_fang', 'amulet', 2, 2, 'Кривият зъб', 'Сочи нагоре, както сочеше и на него.', { il: 5, icon: 'fang', classes: ['warrior', 'berserker', 'mage', 'priest', 'ranger', 'rogue'], stats: { parry: 0.01 } }),
+  gear('u_shtipan_shield', 'shield', 2, 2, 'Черупката на Щипан', 'Сто години е пазила рак. Ще опази и теб.', { il: 7, stats: { block: 0.02 } }),
+  gear('u_sivogriva_cape', 'cape', 3, 2, 'Сивата грива', 'Вълците още се обръщат след нея.', { il: 9, stats: { parry: 0.01 } }),
+  gear('u_lapa_head', 'leather', 3, 2, 'Мечата глава', 'Гледа през теб и малко над теб.', { slot: 'head', il: 12, stats: { block: 0.02 } }),
+  gear('u_pepel_staff', 'staff', 4, 2, 'Жезъл от вечна пепел', 'Духни върху него и пак ще светне.', { il: 16 }),
+  gear('u_zalmoks_mace', 'mace', 5, 2, 'Тирсът на Залмокс', 'Бръшлян, шишарка и един дълъг празник.', { il: 17, stats: { parry: 0.02 } }),
+  gear('u_rosina_legs', 'cloth', 5, 2, 'Полите на Росина', 'Въртят се още малко, след като си спрял.', { slot: 'legs', il: 19 }),
 ];
 const REWARD = [ // Само от куестове
-  gear('q_scout_cape', 'cape', 2, 2, 'Плащът на северите', 'Дар от племето, което пази проходите.', { il: 8 }),
+  gear('q_scout_cape', 'cape', 2, 2, 'Плащът на северите', 'Дар от племето, което пази проходите.', { il: 8, stats: { parry: 0.01 } }),
   gear('q_treaty_amulet', 'amulet', 4, 3, 'Препис от договора', 'Ромеите плащат данък. Подписано е.', { il: 14, icon: 'scroll', classes: ['warrior', 'berserker', 'mage', 'priest', 'ranger', 'rogue'] }),
   gear('q_orpheus_cape', 'cape', 5, 2, 'Орфеево було', 'Който го носи, не бива да се обръща назад.', { il: 17 }),
   gear('q_founder_cape', 'cape', 5, 4, 'Плащ на основателя', '681. Ти беше там.', { il: 20 }),
@@ -244,12 +255,11 @@ const TOOLS = [
   tool('pickaxe_copper', 'Медна кирка', 'Отваря пътя към желязото.', 'pickaxe', 1, 18, '#c8763c', 6),
   tool('pickaxe_iron', 'Желязна кирка', 'Отваря пътя към среброто.', 'pickaxe', 2, 26, '#9aa3ad', 15),
   tool('pickaxe_silver', 'Кирка със сребърен връх', 'Единствена троши змейово стъкло.', 'pickaxe', 3, 36, '#dfe6f0', 35),
-  tool('hammer', 'Строителен чук', 'Носи го в торбата и можеш да строиш.', 'hammer', 0, 6, '#a07a48', 1),
 ];
 
 const mat = (id, name, icon, color, value, desc, o) => ({ id, name, desc, icon, color, type: 'material', quality: 0, stack: 50, level: 1, value: Math.max(1, r(value * 4)), ...o });
 const MATERIALS = [
-  mat('wood', 'Дърво', 'wood', '#8a5f34', 0.2, 'Дъб и бук за строеж и огън.'),
+  mat('wood', 'Дърво', 'wood', '#8a5f34', 0.2, 'Дъб и бук за огън, дръжки и дъги.'),
   mat('finewood', 'Здраво дърво', 'finewood', '#c79a52', 0.6, 'Право и без чепове: за лъкове и жезли.'),
   mat('stone', 'Камък', 'stone', '#8f9296', 0.2, 'От него ще се вдигне Плиска.'),
   mat('flint', 'Кремък', 'flint', '#6a6a70', 0.3, 'Реже, пали и кове съдби.'),
@@ -360,8 +370,21 @@ const POTIONS = [
   potion('gift_vampir', 'Дар на вампира', 'heart', '#c02a3a', 17, 17, { aura: 'gift_vampir', cooldown: 300 }, '+8 живот в секунда за 20 минути.'),
   potion('gift_zmey', 'Дар на змея', 'fire_ember', '#ff9a2e', 20, 20, { aura: 'gift_zmey', cooldown: 300 }, '+12% щети за 20 минути.'),
 ];
+/** Чанти: slots места в раницата. Нямат ниво, всеки ги носи; петте места са в SELF.bags. */
+const bag = (slots, name, color, quality, value, desc) => ({ id: 'bag_' + slots, name, desc, icon: 'bag', color, type: 'bag', slots, quality, stack: 1, level: 1, value });
+const BAGS = [
+  bag(6, 'Кожена кесия', '#a0703c', 0, 5, 'Връзва се на пояса и подрънква. Побира 6 вещи.'),
+  bag(8, 'Конопена торба', '#c8b48a', 0, 14, 'С нея се ходи и за билки, и за беля. Побира 8 вещи.'),
+  bag(10, 'Шарена вълнена торба', '#b0483a', 1, 34, 'Тъкана на седянка, шарките пазят от крадци. Побира 10 вещи.'),
+  bag(12, 'Кожени дисаги', '#7a4a28', 2, 80, 'Две гърла, едно седло. Побират 12 вещи.'),
+  bag(16, 'Ханските дисаги', '#d8a040', 3, 220, 'Такива е носил конят на Аспарух от Онгъла дотук. Побират 16 вещи.'),
+];
+/** Вехтории: вече не се правят и не падат, но стоят в раниците на стари герои и се продават. */
+const LEGACY = [
+  mat('hammer', 'Стар дърводелски чук', 'hammer', '#a07a48', 1, 'Свърши си работата. Търговците още го купуват.', { type: 'misc', stack: 1, legacy: true }),
+];
 const MISC = [
   mat('saddle_horse', 'Оседлан степен кон', 'saddle', '#8a5f34', 20, 'Нисък, рошав и неуморим. Викаш го и идва. Иска ниво 5.', { type: 'misc', quality: 2, stack: 1, level: 5 }),
   mat('martenitsa', 'Бяло-червен конец', 'thread', '#e0404a', 1, 'Вързан от Аспарух на крака на сокола. Носи здраве.', { type: 'misc', quality: 1, stack: 5 }),
 ];
-export const ITEMS = byId([...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...REWARD, ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...MISC]);
+export const ITEMS = byId([...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...NAMED, ...REWARD, ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...BAGS, ...LEGACY, ...MISC]);

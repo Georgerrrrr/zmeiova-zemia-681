@@ -75,6 +75,20 @@ add({ // Masterwork
   l_tangra_bow: ['Bow of Tangra', 'Whoever draws it draws the sky as well.'],
   l_banner_staff: ["The Khan's Horsetail Banner", 'The standard a whole people walks behind.'],
   l_night_dagger: ['The Dagger “Last Word”', 'Nobody has ever heard what the word is.'],
+  // From named elites
+  u_krivozub_fang: ['The Crooked Tusk', 'It points upward, just as it did on him.'],
+  u_shtipan_shield: ["Old Pincher's Shell", 'It guarded a crab for a hundred years. It will guard you too.'],
+  u_sivogriva_cape: ['The Gray Mane', 'Wolves still turn to look at it.'],
+  u_lapa_head: ["The Bear's Head", 'It looks through you, and a little above you.'],
+  u_pepel_staff: ['Staff of Undying Ash', 'Breathe on it, and it glows again.'],
+  u_zalmoks_mace: ['Thyrsus of Zalmox', 'Ivy, a pine cone, and one very long feast.'],
+  u_rosina_legs: ["Rosina's Skirts", 'They keep spinning a little after you have stopped.'],
+  // Bags
+  bag_6: ['Leather Purse', 'It hangs from the belt and jingles. Holds 6 items.'],
+  bag_8: ['Hempen Sack', 'Good for gathering herbs, and for getting into trouble. Holds 8 items.'],
+  bag_10: ['Patterned Wool Bag', 'Woven among neighbors; the patterns keep thieves away. Holds 10 items.'],
+  bag_12: ['Leather Saddlebags', 'Two mouths, one saddle. Holds 12 items.'],
+  bag_16: ["The Khan's Saddlebags", "Asparuh's horse carried a pair like these all the way from Ongal. Holds 16 items."],
   // Quest rewards
   q_scout_cape: ['Cloak of the Severi', 'A gift from the tribe that guards the passes.'],
   q_treaty_amulet: ['Copy of the Treaty', 'The Romans pay tribute. It is signed.'],
@@ -89,9 +103,9 @@ add({ // Masterwork
   pickaxe_copper: ['Copper Pickaxe', 'It opens the way to iron.'],
   pickaxe_iron: ['Iron Pickaxe', 'It opens the way to silver.'],
   pickaxe_silver: ['Silver-Tipped Pickaxe', 'The only one that can break dragonglass.'],
-  hammer: ["Builder's Hammer", 'Carry it in your bag, and you can build.'],
+  hammer: ["Old Carpenter's Hammer", 'Its work is done. Merchants still buy them.'],
   // Materials
-  wood: ['Wood', 'Oak and beech, for building and burning.'],
+  wood: ['Wood', 'Oak and beech, for fires, handles, and bows.'],
   finewood: ['Sturdy Timber', 'Straight and free of knots: for bows and staves.'],
   stone: ['Stone', 'Pliska will rise from this.'],
   flint: ['Flint', 'It cuts, it kindles, it forges fates.'],

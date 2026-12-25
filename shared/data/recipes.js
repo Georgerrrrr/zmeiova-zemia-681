@@ -31,7 +31,7 @@ const ladders = Object.values(ITEMS).filter((it) => it.family && it.tier >= 1 &&
 });
 
 const TOOLS_AND_BASICS = [
-  R('axe_flint', 1, 'wood:3 flint:2', null, null, 0, 0, 1), R('pickaxe_flint', 1, 'wood:3 flint:3', null, null, 0, 0, 1), R('hammer', 1, 'wood:3 flint:1', null, null, 0, 0, 1),
+  R('axe_flint', 1, 'wood:3 flint:2', null, null, 0, 0, 1), R('pickaxe_flint', 1, 'wood:3 flint:3', null, null, 0, 0, 1),
   R('axe_copper', 1, 'copper_ingot:3 wood:3', 'forge', null, 0, 0, 5), R('pickaxe_copper', 1, 'copper_ingot:3 wood:3', 'forge', null, 0, 0, 5),
   R('axe_iron', 1, 'iron_ingot:4 finewood:2', 'forge', null, 0, 0, 9), R('pickaxe_iron', 1, 'iron_ingot:4 finewood:2', 'forge', null, 0, 0, 9),
   R('axe_silver', 1, 'silver_ingot:4 finewood:3', 'forge', null, 0, 0, 13), R('pickaxe_silver', 1, 'silver_ingot:4 finewood:3', 'forge', null, 0, 0, 13),
@@ -67,6 +67,11 @@ const LEGENDS = [
   R('l_banner_staff', 1, 'trophy_zmey:1 trophy_lamya:1 finewood:10 samodiva_veil:5', 'workbench', null, 0, 0, 20),
   R('l_night_dagger', 1, 'trophy_zmey:1 trophy_vampir:1 dragonglass:8 venom:8', 'forge', null, 0, 0, 20),
 ];
+const sew = (slots, mats, profLevel, xp, level) => R('bag_' + slots, 1, mats, 'loom', 'tailoring', profLevel, xp, level);
+const BAGS = [ // шивачите шият чанти; босовете и елитите ги носят готови
+  sew(6, 'hide:2 thread:2', 1, 80, 1), sew(8, 'linen:3 thread:3', 8, 130, 4), sew(10, 'wool_cloth:4 thread:4 leather:2', 22, 330, 9),
+  sew(12, 'thick_leather:5 wool_cloth:3 thread:6', 42, 560, 13), sew(16, 'thick_leather:8 silk:10 silver_ingot:3', 62, 820, 17),
+];
 const cook = (id, qty, mats, profLevel, xp, level) => R(id, qty, mats, 'cooking', 'cooking', profLevel, Math.round(xp * 1.25), level);
 const COOKING = [
   cook('cooked_meat', 1, 'meat:1', 0, 20, 1), cook('cooked_fish', 1, 'fish:1', 0, 22, 1), cook('bread', 2, 'grain:3', 0, 25, 1),
@@ -87,4 +92,4 @@ const ALCHEMY_AND_RUNES = [
   // Даровете на босовете са за всички
   ...['karakondzhul', 'lamya', 'hala', 'strateg', 'vampir', 'zmey'].map((b, i) => R('gift_' + b, 5, `trophy_${b}:1 vial:5 ${['navi_dust:3', 'black_pearl:2', 'storm_feather:2', 'imperial_seal:2', 'vampire_ash:2', 'ember_heart:2'][i]}`, 'cauldron', null, 0, 0, [5, 9, 12, 14, 17, 20][i])),
 ];
-export const RECIPES = byId([...TOOLS_AND_BASICS, ...ladders, ...MASTERWORK, ...LEGENDS, ...COOKING, ...ALCHEMY_AND_RUNES]);
+export const RECIPES = byId([...TOOLS_AND_BASICS, ...ladders, ...MASTERWORK, ...LEGENDS, ...BAGS, ...COOKING, ...ALCHEMY_AND_RUNES]);

@@ -61,7 +61,18 @@ const L = {
   m_boss_vampir: { aggro: ['I hear your heart. It beats much too fast.'], boss_phase: ['Rise, unburied ones! We have a guest!', 'One more drop. Only one more.'], death: ['At last… morning…'] },
   m_boss_zmey: { aggro: ['I was god of this peak before there was anyone to name it.'], boss_phase: ['Burn, as the stars burn!', 'My children! I need your wings!'], death: ['Marena… it no longer… hurts…'] },
 
+  // ===== Travelers under escort =====
+  m_putnik_kulin: { greet: ['Chisel in my belt, hammer in my hand. Let us go.'], idle: ['This is a good stone. So is this one. That one is lying.'], low_hp: ['Hit them! I only hit rocks!'], bye: ['There is the cliff. Do you see the horse? I see it.'] },
+  m_putnik_kalinka: { greet: ['Will you hold my hand?'], idle: ["Right, left, right… that's how you dance it."], low_hp: ["I'm scared! Make them go away!"], bye: ["Daddy! Daddy, I'm home!"] },
+  m_putnik_vardan: { greet: ['I walk, you guard. An honest bargain.'], idle: ['These goods are worth three horses. Tell no one.'], low_hp: ['Take that one! I am only a merchant!'], bye: ['We made it, and my purse is whole! Wonders!'] },
+  m_putnik_prokopii: { greet: ['I packed ink, quills, and a little courage. Very little.'], idle: ['Write this down: we set out by daylight, and marched bravely.'], low_hp: ['Not the scrolls! And not me!'], bye: ['Deultum! Who drank from this fountain before me? A legion, it says!'] },
+  m_putnik_kuber: { greet: ['The leg will heal. An oath does not.'], idle: ['He stood on the left, I on the right. That is how they knew us.'], low_hp: ['Come on, then! One leg is enough for you!'], bye: ['Drink, brother. I am late, but I came.'] },
+  m_putnik_ruzha: { greet: ["Let's go, the drum won't wait."], idle: ["I'm not crying. It's the veil."], low_hp: ['Today? It had to be today?'], bye: ['Do you hear the bagpipe? It plays for me!'] },
+
   // ===== Ringleaders and human foes =====
+  m_pepelen_starets: { aggro: ['Step onto the embers, child. I will teach you.'], death: ['At last… it is cold…'] },
+  m_zalmoks: { aggro: ['A guest! Pour the wine, the feast is not over!'], death: ['My cup… who will… fill it…'] },
+  m_rosina: { aggro: ['Join the dance. It is a long way till dawn.'], death: ['Who will… lead it… now…'] },
   m_voivoda_dragul: { aggro: ['So the Khan sends children now?'], death: ["Tell him… that I'm sorry…"] },
   m_kapitan_kosta: { aggro: ['I heard you! Only one ear, but I heard you!'], death: ["She's going… under…"] },
   m_avarski_kapkan: { aggro: ['The griffin will tear you open!'], death: ['The Khagan… will hear of this…'] },
