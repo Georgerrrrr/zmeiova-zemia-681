@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { createUpdater } from './updater.js';
 import { useLocalAssets } from './local-assets.js';
-import { createReports, createVault, apiFor } from './reports.js';
+import { createReports, createVault, apiFor, receiverUrl } from './reports.js';
 import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, safeStorage, session, shell, utilityProcess } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -201,7 +201,8 @@ else {
     // Файловете са на диска: кешът на PWA само би показал стара версия след обновяване.
     await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
     const vault = createVault({ safeStorage, read: () => readPrefs().reports, write: (r) => writePrefs({ reports: r }) });
-    reports = createReports({ dir: REPORTS, vault, api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
+    const { REPORT_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
+    reports = createReports({ dir: REPORTS, vault, receiver: receiverUrl(REPORT_URL), api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
     showLauncher(); updater.check(); setInterval(() => { if (!gameWin) updater.check(); }, 3600e3).unref?.();
   });

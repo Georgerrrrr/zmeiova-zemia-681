@@ -1,4 +1,6 @@
 // Общи константи за клиент и сървър. Собственик: lead.
+/** Приемник на докладите от F2 (cloud/doklad-worker.js): 'https://….workers.dev/report'. Празно = няма приемник. Само адрес, НИКОГА ключ. */
+export const REPORT_URL = '';
 export const WORLD_SEED = 1337;
 export const WORLD_W = 4800, WORLD_D = 3104; // м; x: -2400..2400 (запад→изток), z: -1552..1552 (СЕВЕР = -z)
 export const HEIGHT_SCALE = 0.045;       // реални метри → игрови метри (основата; скулптираният релеф вдига Мусала до ≈ 252)
@@ -38,7 +40,7 @@ export const REGIONS = {
   sea:       { name: 'Черно море', sub: 'Понт Евксински', level: [1, 20], color: '#2f6fa8' },
 };
 export const QUALITY = [
-  { name: 'Обикновен', color: '#b8b8b8' },
+  { name: 'Обикновен', color: '#ffffff' },
   { name: 'Добър', color: '#4fd154' },
   { name: 'Рядък', color: '#4a9bff' },
   { name: 'Епичен', color: '#b45cff' },

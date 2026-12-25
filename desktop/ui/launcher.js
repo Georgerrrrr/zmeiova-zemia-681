@@ -58,9 +58,9 @@ let owner = false;
 addEventListener('keydown', async (e) => { if (e.code !== 'F2' || !e.ctrlKey || !e.shiftKey || e.repeat) return; e.preventDefault(); owner = !owner; const r = await api.reports(); if (r.ok) showReports(r); if (owner) $('reports').scrollIntoView({ block: 'end' }); });
 function showReports(s) {
   if (!s) return; const n = s.pending; $('reports').hidden = !owner && !s.connected;
-  $('repCount').textContent = n === 1 ? 'Доклади: 1 чака' : `Доклади: ${n} чакат`; $('repRun').hidden = !s.connected || !n; $('repRun').disabled = s.working; $('repOff').hidden = !s.connected;
+  $('repCount').textContent = n === 1 ? 'Доклади: 1 чака' : `Доклади: ${n} чакат`; $('repRun').hidden = !(s.connected || s.receiver) || !n; $('repRun').disabled = s.working; $('repOff').hidden = !s.connected;
   $('repSetup').textContent = s.connected ? 'Смени ключа' : 'Свържи с GitHub'; if (s.repo && !$('repRepo').value) $('repRepo').value = s.repo;
-  const link = s.connected ? `Свързано с ${s.repo}.${s.saved ? '' : ' Този компютър не може да пази ключа шифрован, затова той не е записан: след затваряне на приложението го въведи пак.'}` : 'Когато играч натисне F2, докладът идва в папката на този компютър.';
+  const link = s.connected ? `Свързано с ${s.repo}.${s.saved ? '' : ' Този компютър не може да пази ключа шифрован, затова той не е записан: след затваряне на приложението го въведи пак.'}` : s.receiver ? 'Докладите от F2 отиват сами при създателя на играта, ключ не е нужен.' : 'Когато играч натисне F2, докладът идва в папката на този компютър.';
   $('repText').textContent = [s.working && n ? 'Качвам…' : s.error, link].filter(Boolean).join(' ');
 }
 const showForm = (on) => { $('repForm').hidden = !on; $('repSetup').setAttribute('aria-expanded', String(on)); if (on) $($('repRepo').value ? 'repKey' : 'repRepo').focus(); else $('repKey').value = ''; };

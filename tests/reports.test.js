@@ -9,7 +9,9 @@ import http from 'node:http';
 import WebSocket from 'ws';
 import { startServer } from '../server/index.js';
 import { createReports as createInbox, parseReport, ID_RE, MAX_BODY, MAX_ON_DISK } from '../server/reports.js';
-import { createReports as createUploader, createVault, blobSha, repoName, apiFor, DEFAULT_REPO } from '../desktop/reports.js';
+import { createReports as createUploader, createVault, blobSha, repoName, apiFor, receiverUrl, DEFAULT_REPO } from '../desktop/reports.js';
+import { REPORT_URL } from '../shared/constants.js';
+import worker from '../cloud/doklad-worker.js';
 
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(3000, 7), Buffer.from([0xff, 0xd9])]);
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'z681-rep-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
@@ -111,6 +113,13 @@ async function fakeGitHub(t) {
     g.log.push(`${req.method} ${req.url}`);
     if (req.headers.authorization !== `Bearer ${g.key}`) return say(401, { message: 'Bad credentials' });
     if (req.url === '/repos/ivan/dokladi') return g.down ? say(g.down, { message: 'down' }) : say(200, { private: g.priv, permissions: { push: true } });
+    const u = new URL(req.url, 'http://x'), c = '/repos/ivan/dokladi/contents/';
+    if (u.pathname === '/repos/ivan/dokladi/commits') { // като истинския: по един на страница, а броят е в Link
+      if (!g.commits) return say(409, { message: 'Git Repository is empty.' }); assert.equal(u.searchParams.get('per_page'), '1'); assert.match(u.searchParams.get('since'), /T00:00:00Z$/);
+      return say(200, [{}], g.commits > 1 ? { link: `<${g.api}${u.pathname}?path=reporti&per_page=1&page=2>; rel="next", <${g.api}${u.pathname}?path=reporti&per_page=1&page=${g.commits}>; rel="last"` } : {});
+    }
+    const kids = req.method === 'GET' && u.pathname.startsWith(c) ? [...g.files].filter(([k]) => k.startsWith(u.pathname.slice(c.length) + '/')) : [];
+    if (kids.length) return say(200, kids.map(([k, f]) => ({ name: k.split('/').pop(), sha: blobSha(f), size: f.length })));
     const p = /^\/repos\/ivan\/dokladi\/contents\/(reporti\/.+)$/.exec(req.url)?.[1]; if (!p) return say(404, { message: 'Not Found' });
     const old = g.files.get(p);
     if (req.method === 'GET') return old ? say(200, { sha: blobSha(old) }) : say(404, { message: 'Not Found' });
@@ -192,4 +201,98 @@ test('предаване: докладът от чужд свят стига д�
   const got = ls(box.dir).filter((n) => ID_RE.test(n)); assert.equal(got.length, 1); assert.ok(fs.readFileSync(path.join(box.dir, got[0], 'shot.jpg')).equals(JPG)); assert.equal(await u.up.forward(origin), 0);
   let last; for (let i = 0; i < 21; i++) last = await fetch(box.url, { method: 'POST', headers: { 'x-681-forward': '1' }, body: JSON.stringify(good({ shot: null })) }); assert.equal(last.status, 429);
   const mine = uploader(t, g), k = mine.add(3); assert.equal(await mine.up.forward(origin), 0, 'със свой ключ не минава през чужд'); assert.ok(!mine.sent(k));
+});
+
+// ---------- приемникът в Cloudflare (cloud/doklad-worker.js) ----------
+/** Worker-ът зад истински HTTP; единствената му врата навън е фалшивият GitHub, всичко друго гърми. */
+let nextIp = 1;
+async function receiver(t, g, env = {}) {
+  const real = globalThis.fetch, logs = [], err = console.error; console.error = (...a) => logs.push(a.join(' '));
+  globalThis.fetch = (u, o) => { const s = String(u); if (/^http:\/\/127\.0\.0\.1:/.test(s)) return real(u, o); assert.ok(s.startsWith('https://api.github.com/repos/ivan/'), 'чужд адрес: ' + s); assert.ok(o.headers['User-Agent'], 'GitHub отказва без User-Agent'); assert.equal(o.redirect, 'manual'); return real(g.api + s.slice('https://api.github.com'.length), o); };
+  t.after(() => { globalThis.fetch = real; console.error = err; });
+  const b = { env: { GITHUB_KEY: KEY, REPO: 'ivan/dokladi', ...env }, ip: `10.9.0.${nextIp++}`, logs, answers: [], cut: 0 };
+  const srv = http.createServer(async (req, res) => {
+    const parts = []; for await (const c of req) parts.push(c);
+    const r = await worker.fetch(new Request('https://x.workers.dev' + req.url, { method: req.method, headers: { ...req.headers, 'cf-connecting-ip': b.ip }, body: parts.length ? Buffer.concat(parts) : undefined }), b.env, { waitUntil() {} });
+    const text = await r.text(); b.answers.push(text); if (b.cut-- > 0) return req.socket.destroy(); // приет, но отговорът се губи
+    res.writeHead(r.status, Object.fromEntries(r.headers)); res.end(text);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r)); t.after(() => { srv.closeAllConnections(); srv.close(); });
+  b.url = `http://127.0.0.1:${srv.address().port}/report`;
+  b.post = async (body) => { const r = await real(b.url, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }); return { status: r.status, wait: r.headers.get('retry-after'), cors: r.headers.get('access-control-allow-origin'), ...(await r.json()) }; };
+  b.noKey = () => assert.doesNotMatch(JSON.stringify([b.answers, logs]) + [...g.files.values()].map((x) => x.toString('latin1')).join(), new RegExp(KEY));
+  return b;
+}
+const RID = '20261225-173011-000000aa';
+test('приемник: доклад със снимка влиза цял, чист и без следа от ключ и адрес', async (t) => {
+  const g = await fakeGitHub(t), b = await receiver(t, g);
+  assert.deepEqual(await (await fetch(b.url)).json(), { ok: true, collects: true }); assert.equal(g.files.size, 0, 'проверката не записва');
+  const r = await b.post(good({ id: RID, info: { level: 3, password: 'тайна', errors: ['от 192.168.1.7:80 C:\\Users\\Ivan\\x.js'] } }));
+  assert.deepEqual([r.status, r.ok, r.id, r.cors], [200, true, RID, '*']); assert.ok(g.files.get(`reporti/${RID}/shot.jpg`).equals(JPG));
+  const s = g.files.get(`reporti/${RID}/report.json`).toString(), j = JSON.parse(s); assert.equal(j.text, good().text); assert.equal(j.shot, true); assert.deepEqual(j.info, { level: 3, errors: ['от * C:\\Users\\*\\x.js'] }); assert.ok(!s.includes(b.ip));
+  assert.deepEqual(g.log.filter((l) => l.startsWith('PUT') && !l.endsWith('proba')).map((l) => l.split('/').pop()), ['shot.jpg', 'report.json']);
+  const n = await b.post(good({ shot: null })); assert.match(n.id, ID_RE); assert.ok(g.files.has(`reporti/${n.id}/report.json`));
+  const o = await fetch(b.url, { method: 'OPTIONS' }); assert.equal(o.status, 204); assert.match(o.headers.get('access-control-allow-headers'), /content-type/);
+  assert.equal((await fetch(b.url, { method: 'PUT' })).status, 405); assert.match((await (await fetch(b.url.replace('/report', '/'))).json()).msg, /\/report/); b.noKey();
+});
+test('приемник: същият номер не прави втори доклад, дори наведнъж или след прекъсване', async (t) => {
+  const g = await fakeGitHub(t), b = await receiver(t, g);
+  const two = await Promise.all([b.post(good({ id: RID })), b.post(good({ id: RID }))]); assert.deepEqual(two.map((r) => r.id), [RID, RID]); assert.equal(g.commits, 2);
+  assert.ok((await b.post(good({ id: RID, text: 'друг текст' }))).ok); assert.equal(g.commits, 2); assert.doesNotMatch(g.files.get(`reporti/${RID}/report.json`).toString(), /друг/);
+  const id = RID.replace('aa', 'bb'); g.fail = [null, 500, 500, 500]; const r = await b.post(good({ id })); assert.deepEqual([r.status, r.code], [503, 'busy']); assert.ok(g.files.has(`reporti/${id}/shot.jpg`) && !g.files.has(`reporti/${id}/report.json`));
+  assert.ok((await b.post(good({ id }))).ok); assert.equal(g.commits, 4, 'снимката не се качва втори път');
+  g.fail = ['cut', 409, 'cut']; assert.ok((await b.post(good({ id: RID.replace('aa', 'cc') }))).ok); assert.equal(g.commits, 6); assert.equal(g.files.size, 6); b.noKey();
+});
+test('приемник: отказва същото като сървъра и нищо не стига до GitHub', async (t) => {
+  const g = await fakeGitHub(t), b = await receiver(t, g), a = JPG.toString('base64');
+  const bodies = ['', '{', '[]', 'null', '"x"', ...[{ kind: 'x' }, { kind: '__proto__' }, { text: '' }, { text: ' \n ' }, { text: 5 }, { text: 'а'.repeat(2001) }, { info: [] }, { info: 'x' }, ...[5, {}, '', 'не е base64', '../../x', '/9j/', a.slice(1), a.slice(0, 40) + '"},{', Buffer.from('\x89PNG\r\n\x1a\n0000').toString('base64')].map((shot) => ({ shot }))].map((o) => JSON.stringify(good(o)))];
+  for (const [i, x] of bodies.entries()) { b.ip = `10.8.${i}.1`; let code; try { parseReport(x); } catch (e) { code = e.code; } assert.ok(code, x.slice(0, 60)); const r = await b.post(x); assert.deepEqual([r.status, r.code], [400, code], x.slice(0, 80)); }
+  for (const [i, id] of ['../../evil', RID + '\n', 'a'.repeat(24), 5, [RID]].entries()) { b.ip = `10.7.${i}.1`; assert.equal((await b.post(good({ id }))).code, 'bad'); }
+  const ask = (headers, body) => worker.fetch(new Request('https://x.workers.dev/report', { method: 'POST', duplex: 'half', headers: { 'cf-connecting-ip': '10.6.0.1', ...headers }, body }), b.env);
+  let read = 0; const flood = () => new ReadableStream({ pull(c) { read++; c.enqueue(new Uint8Array(1 << 20).fill(97)); } }, { highWaterMark: 0 });
+  assert.equal((await ask({ 'content-length': String(50e6) }, flood())).status, 413); assert.equal(read, 0, 'обявеното огромно тяло не се чете');
+  assert.equal((await ask({}, flood())).status, 413); assert.ok(read <= 5, `прочетени ${read} MB`); assert.deepEqual(g.log, []);
+  b.ip = '10.6.0.9'; const big = Buffer.concat([JPG.subarray(0, 4), Buffer.alloc(2.2e6)]); assert.ok((await b.post(good({ id: RID, shot: big.toString('base64') }))).ok); assert.ok(g.files.get(`reporti/${RID}/shot.jpg`).equals(big));
+});
+test('приемник: лимит по адрес, дневен таван и допълнителен лимит на Cloudflare', async (t) => {
+  const g = await fakeGitHub(t), b = await receiver(t, g), one = () => b.post(good({ shot: null }));
+  b.ip = '2001:db8:1:2::5'; for (let i = 0; i < 10; i++) assert.equal((await one()).status, 200);
+  b.ip = '2001:db8:1:2:9:9:9:9'; const n = g.log.length, r = await one(); assert.deepEqual([r.status, r.code], [429, 'rate']); assert.ok(Number(r.wait) > 0); assert.equal(g.log.length, n);
+  b.ip = '2001:db8:1:3::5'; assert.equal((await one()).status, 200, 'съседът не страда');
+  const now = Date.now; t.after(() => { Date.now = now; }); Date.now = () => now() + 601e3; b.ip = '2001:db8:1:2::5'; assert.equal((await one()).status, 200); Date.now = now;
+  b.env.DAY_MAX = '12'; b.ip = '10.5.0.1'; const d = await one(); assert.deepEqual([d.status, d.code], [429, 'day']); assert.equal(g.commits, 12); delete b.env.DAY_MAX;
+  let key; b.env.RATE = { limit: async (o) => { key = o.key; return { success: false }; } }; b.ip = '10.5.0.2'; assert.equal((await one()).code, 'rate'); assert.match(key, /^[0-9a-f]{24}$/);
+});
+test('приемник: публично хранилище, грешен ключ и липсваща настройка се казват ясно и без ключа', async (t) => {
+  const g = await fakeGitHub(t), b = await receiver(t, g), is = async (re) => { const x = await b.post(good()); assert.deepEqual([x.status, x.code], [503, 'setup']); assert.match(x.msg, re); };
+  g.priv = false; await is(/публично/); g.priv = true; const n = g.log.length; g.key = 'друг'; await is(/не приема ключа/); assert.equal(g.log.length, n + 1, 'грешен ключ не се чука повторно'); g.key = KEY;
+  g.readOnly = true; await is(/Read and write/); const now = Date.now; t.after(() => { Date.now = now; }); Date.now = () => now() + 61e3; const q = await fetch(b.url); Date.now = now; /* проверката се помни минута */ assert.equal(q.status, 503); assert.match((await q.json()).msg, /Read and write/); g.readOnly = false;
+  b.env.REPO = 'ivan/nyama'; await is(/Няма такова/); b.env.REPO = ''; await is(/REPO/); b.env = { REPO: 'ivan/dokladi' }; await is(/GITHUB_KEY/); assert.match((await (await fetch(b.url)).json()).msg, /GITHUB_KEY/);
+  b.env = { REPO: 'https://github.com/ivan/dokladi.git', GITHUB_KEY: ` ${KEY}\n` }; g.fail = [{ wait: true }]; const w = await b.post(good()); assert.deepEqual([w.code, w.wait], ['busy', '60']); assert.equal(g.files.size, 0); assert.ok((await b.post(good())).ok); b.noKey();
+});
+/** Приложение с приемник: истински доклад през сървъра на домакина, после качване без ключ. */
+async function viaApp(t, b, g) {
+  const box = await inbox(t), make = (o) => createUploader({ dir: box.dir, receiver: b.url, api: g.api, fetch, delays: [1, 1], vault: { load: () => null, save: () => true, clear() {} }, ...o });
+  return { box, make, up: make(), sent: (id) => fs.existsSync(path.join(box.dir, id, 'sent')) };
+}
+test('приложение → приемник: без ключ, веднъж, „sent“ чак след успех', async (t) => {
+  const g = await fakeGitHub(t), b = await receiver(t, g), a = await viaApp(t, b, g), { id } = await a.box.post(good());
+  b.cut = 1; await Promise.all([a.up.run(), a.up.run()]); assert.ok(a.sent(id)); assert.equal(g.commits, 2, 'изгубеният отговор не прави втори доклад'); assert.ok(g.files.get(`reporti/${id}/shot.jpg`).equals(JPG));
+  const s = a.up.state(); assert.deepEqual([s.pending, s.connected, s.receiver, s.error], [0, false, true, '']); const n = b.answers.length; await a.make().run(); assert.equal(b.answers.length, n);
+  const two = (await a.box.post(good())).id; g.down = 500; await a.up.run(); assert.ok(!a.sent(two)); assert.match(a.up.state().error, /не отговаря/); g.down = 0;
+  g.priv = false; await a.up.run(); assert.ok(!a.sent(two)); assert.match(a.up.state().error, /не е настроен/); g.priv = true;
+  assert.equal(await a.up.forward('http://127.0.0.1:1'), 0, 'с приемник не се минава през чужд домакин'); await a.up.run(); assert.ok(a.sent(two)); assert.equal(g.commits, 4); b.noKey();
+});
+test('приложение → приемник: лимит, отказан доклад и чужда страница за вход', async (t) => {
+  const g = await fakeGitHub(t), b = await receiver(t, g), a = await viaApp(t, b, g), bad = '20260101-000000-00000001';
+  fs.mkdirSync(path.join(a.box.dir, bad), { recursive: true }); fs.writeFileSync(path.join(a.box.dir, bad, 'report.json'), '{"kind":"x","text":"y"}');
+  const { id } = await a.box.post(good()); await a.up.run(); assert.ok(a.sent(id) && !a.sent(bad)); assert.match(a.up.state().error, /отказа/); const n = b.answers.length; await a.up.run(); assert.equal(b.answers.length, n, 'отказаният не се праща пак');
+  fs.rmSync(path.join(a.box.dir, bad), { recursive: true }); b.env.DAY_MAX = '1'; const late = (await a.box.post(good())).id; await a.up.run(); assert.match(a.up.state().error, /изчакаме/); const m = b.answers.length; await a.up.run(); assert.equal(b.answers.length, m); assert.ok(!a.sent(late));
+  const portal = a.make({ fetch: async () => new Response('<h1>Влез в мрежата</h1>') }); await portal.run(); assert.ok(!a.sent(late));
+  const own = a.make({ vault: { load: () => ({ repo: 'ivan/dokladi', key: KEY }) } }); await own.run(); assert.ok(a.sent(late), 'със свой ключ се качва направо'); assert.equal(b.answers.length, m);
+});
+test('адресът на приемника в играта е празен или https …/report, без ключ', () => {
+  assert.ok(REPORT_URL === '' || (REPORT_URL.startsWith('https://') && receiverUrl(REPORT_URL)), REPORT_URL);
+  for (const x of ['http://evil.com/report', 'https://x.workers.dev', 'https://u:p@x.dev/report', 'https://x.dev/report?k=1', undefined]) assert.equal(receiverUrl(x), '');
+  assert.doesNotMatch(fs.readFileSync(path.join(import.meta.dirname, '../cloud/doklad-worker.js'), 'utf8') + REPORT_URL, /github_pat_\w|gh[pousr]_\w{20}/);
 });

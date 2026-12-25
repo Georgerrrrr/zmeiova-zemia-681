@@ -1,4 +1,5 @@
-// Докладите за бъгове (F2) от папката на домакина → частно хранилище в GitHub. Без Electron вътре, за да се проверява отделно.
+// Докладите за бъгове (F2) от папката на домакина → частно хранилище в GitHub: направо с ключа на собственика или без ключ през приемника (cloud/doklad-worker.js).
+// Без Electron вътре, за да се проверява отделно.
 // Ключът живее само тук: не влиза в грешка, в дневник или в отговор към прозореца.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +20,10 @@ const TEXT = {
   net: 'Няма връзка с GitHub. Опитвам пак сам.',
   busy: 'GitHub има затруднение. Опитвам пак сам.',
   disk: 'Доклад от папката не може да се прочете.',
+  off: 'Приемникът на докладите не отговаря. Опитвам пак сам.',
+  later: 'Приемникът иска да изчакаме. Опитвам пак сам.',
+  setup: 'Приемникът на докладите не е настроен докрай. Отвори адреса му в браузър, за да видиш какво липсва.',
+  refused: 'Приемникът отказа доклад. Той остава в папката.',
 };
 class Fail extends Error { constructor(kind) { super(TEXT[kind]); this.kind = kind; } }
 
@@ -30,10 +35,13 @@ export function repoName(input) {
 }
 export const blobSha = (buf) => createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex');
 
-/** vault: {load() → {repo, key?, broken?}, save({repo, key}) → bool дали ключът е записан шифрован, clear()}; fetch: като браузърния. */
-export function createReports({ dir, vault, fetch, api = 'https://api.github.com', onState = () => {}, delays = [1000, 4000] }) {
+/** Адресът на приемника: https (или този компютър, за проба), иначе няма приемник. */
+export const receiverUrl = (s) => (/^(https:\/\/[a-z0-9.-]+(:\d+)?|http:\/\/127\.0\.0\.1:\d+)\/report$/i.test(s || '') ? s : '');
+
+/** receiver: адресът на приемника или ''. vault: {load() → {repo, key?, broken?}, save({repo, key}) → bool дали ключът е записан шифрован, clear()}; fetch: като браузърния. */
+export function createReports({ dir, vault, fetch, receiver = '', api = 'https://api.github.com', onState = () => {}, delays = [1000, 4000] }) {
   let { repo, key = '', broken = false } = vault.load() || {}; repo ||= DEFAULT_REPO; let saved = !!key, error = broken ? 'Записаният ключ не може да се прочете. Въведи го пак.' : '', pending = 0, working = null, again = false, epoch = 0, quietUntil = 0;
-  const state = () => ({ pending, repo, connected: !!key, saved, error, working: !!working }), emit = () => onState(state());
+  const state = () => ({ pending, repo, receiver: !!receiver, connected: !!key, saved, error, working: !!working }), emit = () => onState(state());
   const list = async () => {
     let names = []; try { names = await fs.promises.readdir(dir); } catch { /* още няма доклади */ }
     return names.filter((n) => ID_RE.test(n) && fs.existsSync(path.join(dir, n, 'report.json')) && !fs.existsSync(path.join(dir, n, 'sent'))).sort();
@@ -52,7 +60,7 @@ export function createReports({ dir, vault, fetch, api = 'https://api.github.com
     if (r.status >= 500) throw new Fail('busy');
     return { status: r.status, body: o };
   }
-  async function patient(fn) { for (let n = 0; ; n++) try { return await fn(); } catch (e) { if (!['net', 'busy'].includes(e.kind) || n >= delays.length) throw e; await new Promise((ok) => setTimeout(ok, delays[n])); } }
+  async function patient(fn) { for (let n = 0; ; n++) try { return await fn(); } catch (e) { if (!['net', 'busy', 'off'].includes(e.kind) || n >= delays.length) throw e; await new Promise((ok) => setTimeout(ok, delays[n])); } }
 
   /** Преди всяко качване: хранилището да е там и още да е частно (на снимките има имена на играчи). */
   async function check(cfg) {
@@ -86,8 +94,8 @@ export function createReports({ dir, vault, fetch, api = 'https://api.github.com
   }
   async function upload() {
     const cfg = { repo, key }, mine = epoch; let ids = await list(); pending = ids.length;
-    if (!cfg.key || !ids.length || Date.now() < quietUntil) return;
-    emit();
+    if ((!cfg.key && !receiver) || !ids.length || Date.now() < quietUntil) return;
+    emit(); if (!cfg.key) return deliver(ids, mine);
     try {
       await check(cfg); let skipped = false;
       for (const id of ids) {
@@ -101,6 +109,41 @@ export function createReports({ dir, vault, fetch, api = 'https://api.github.com
       if (mine === epoch) error = skipped ? TEXT.disk : '';
     } catch (e) { if (mine === epoch) error = e instanceof Fail ? e.message : TEXT.disk; }
   }
+  /** Докладът от папката като тяло на POST /report; номерът го прави еднократен при приемника. */
+  async function bodyOf(id, withId) {
+    const file = (n) => path.join(dir, id, n), r = JSON.parse(await fs.promises.readFile(file('report.json'), 'utf8'));
+    return JSON.stringify({ ...(withId ? { id } : {}), kind: r.kind, text: r.text, info: r.info, shot: r.shot && fs.existsSync(file('shot.jpg')) ? (await fs.promises.readFile(file('shot.jpg'))).toString('base64') : null });
+  }
+  /** Един доклад към приемника; „приет“ е само отговор със същия номер (страница за вход в чужда мрежа също връща 200). */
+  async function post(body, id) {
+    let r, o = null;
+    try {
+      r = await fetch(receiver, { method: 'POST', redirect: 'error', credentials: 'omit', cache: 'no-store', headers: { 'Content-Type': 'application/json' }, body, signal: AbortSignal.timeout(130000) });
+      const t = await r.text(); try { o = JSON.parse(t); } catch { /* не е JSON */ }
+    } catch { throw new Fail('off'); }
+    if (r.ok && o?.ok === true && o.id === id) return;
+    if (['bad', 'shot', 'big'].includes(o?.code)) throw new Fail('refused');
+    const wait = Math.min(3600, Number(r.headers.get('retry-after')) || 0) * 1000;
+    if (r.status === 429) { quietUntil = Date.now() + Math.max(60e3, wait); throw new Fail('later'); }
+    throw new Fail(o?.code === 'setup' ? 'setup' : 'off');
+  }
+  const refused = new Set(); // отказаните не се пращат пак до следващото пускане
+  /** Без ключ: чакащите отиват при приемника; „sent“ се пише чак след неговото „да“. */
+  async function deliver(ids, mine) {
+    let trouble = refused.size ? 'refused' : '', lost = 0;
+    for (const id of ids) {
+      if (mine !== epoch) return; if (refused.has(id)) continue;
+      let body; try { body = await bodyOf(id, true); } catch { trouble = 'disk'; continue; } // един счупен доклад не спира останалите
+      try { await patient(() => post(body, id)); lost = 0; } catch (e) {
+        if (!(e instanceof Fail)) throw e;
+        trouble = e.kind; if (e.kind === 'refused') { refused.add(id); continue; }
+        if (e.kind === 'off' && ++lost < 2) continue; // може само този да е твърде тежък за приемника
+        break;
+      }
+      await fs.promises.writeFile(path.join(dir, id, 'sent'), new Date().toISOString() + '\n'); pending--; emit();
+    }
+    if (mine === epoch) error = TEXT[trouble] || '';
+  }
   /** Качва чакащите; второ викане по същото време само заявява още един кръг. */
   function run() {
     if (working) { again = true; return working; }
@@ -108,19 +151,18 @@ export function createReports({ dir, vault, fetch, api = 'https://api.github.com
     return working;
   }
 
-  /** Гост: чакащите доклади от собствените светове отиват при домакин, който ги качва. → брой предадени. */
+  /** Гост, когато няма приемник: чакащите доклади от собствените светове отиват при домакин, който ги качва. → брой предадени. */
   let handing = null;
   async function hand(origin) {
-    if (key) return 0; const ids = await list(); if (!ids.length) return 0; // със свой ключ се качват направо
+    if (key || receiver) return 0; const ids = await list(); if (!ids.length) return 0; // със свой ключ се качват направо, а с приемник отиват при него
     const opt = { redirect: 'error', credentials: 'omit', cache: 'no-store' }, url = origin + '/report';
     const q = await fetch(url, { ...opt, signal: AbortSignal.timeout(15000) }); if (!q.ok || (await q.json())?.collects !== true) return 0;
     let done = 0;
     for (const id of ids) {
-      let body; const file = (n) => path.join(dir, id, n);
-      try { const r = JSON.parse(await fs.promises.readFile(file('report.json'), 'utf8')); body = JSON.stringify({ kind: r.kind, text: r.text, info: r.info, shot: r.shot && fs.existsSync(file('shot.jpg')) ? (await fs.promises.readFile(file('shot.jpg'))).toString('base64') : null }); } catch { continue; } // счупен доклад не спира останалите
+      let body; try { body = await bodyOf(id, false); } catch { continue; } // счупен доклад не спира останалите
       const r = await fetch(url, { ...opt, method: 'POST', headers: { 'Content-Type': 'application/json', 'x-681-forward': '1' }, body, signal: AbortSignal.timeout(130000) });
       await r.arrayBuffer().catch(() => null); if (r.status === 400 || r.status === 413) continue; if (!r.ok) break;
-      await fs.promises.writeFile(file('sent'), new Date().toISOString() + '\n'); done++;
+      await fs.promises.writeFile(path.join(dir, id, 'sent'), new Date().toISOString() + '\n'); done++;
     }
     await refresh(); return done;
   }
