@@ -429,3 +429,21 @@ test('неутрална глутница не се намесва вкупом,
   if (g) assert.deepEqual(a.of('self').findLast((m) => m.graves)?.graves, [[Math.round(g.x), Math.round(g.z)]]);
   else assert.fail('няма гроб');
 });
+
+test('админ: само домакинът, максимален герой за всеки клас, телепорти и безсмъртие', async () => {
+  const { isHost } = await import('../server/index.js'); const req = (h, a = '127.0.0.1') => ({ headers: h, socket: { remoteAddress: a } });
+  assert.ok(isHost(req({ host: '127.0.0.1:8080' }))); assert.ok(isHost(req({ host: 'localhost:8080', origin: 'http://localhost:8080' }, '::1')));
+  for (const r of [req({ host: 'x.trycloudflare.com', 'cf-connecting-ip': '1.2.3.4' }), req({ host: '127.0.0.1:8080', 'x-forwarded-for': '1.2.3.4' }), req({ host: '192.168.1.5:8080' }, '192.168.1.9'), req({ host: 'localhost:8080', origin: 'https://evil.example' }), req({ host: 'evil.example:8080' })]) assert.ok(!isHost(r), JSON.stringify(r.headers));
+  const { game, client } = setup(), g = client(); g.enter('gost1', 'Гостенин'); g.send({ t: 'admin', op: 'max' }); assert.match(g.err(), /домакина/); assert.equal(g.p.level, 1);
+  for (const [i, classId] of Object.keys(CLASSES).entries()) {
+    const log = []; const c = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'adm' + i, admin: true }), nm = 'Майстор' + 'абвгде'[i];
+    c.receive({ t: 'auth', mode: 'register', user: 'adm' + i + 'x', pass: 'tayna1' }); c.receive({ t: 'createChar', name: nm, race: 'bulgar', classId, look: { hair: 1, hairColor: '#112233', skin: '#aabbcc', beard: 1, sex: 'm' } });
+    c.receive({ t: 'enter', charId: log.findLast((m) => m.t === 'chars').chars[0].id }); const p = [...game.world.players.values()].find((q) => q.name === nm); assert.equal(log.find((m) => m.t === 'welcome').admin, true);
+    c.receive({ t: 'admin', op: 'max' }); assert.equal(p.level, 20); assert.ok(p.profs.smithing.level === 100);
+    for (const k of ['weapon', 'offhand', 'head', 'chest', 'legs', 'cape']) { const it = ITEMS[p.equipment[k]?.item]; assert.ok(it?.level >= 14, `${classId} ${k}: ${it?.id}`); assert.ok(!it.classes || it.classes.includes(classId)); }
+    for (const o of Object.values(POIS).filter((q) => q.kind === 'city' || q.boss)) { c.receive({ t: 'admin', op: 'tp', poi: o.id }); assert.ok(Math.hypot(p.x - o.x, p.z - o.z) < 62 && isWalkable(p.x, p.z), o.id); }
+    c.receive({ t: 'admin', op: 'god', on: true }); const hp = p.hp; game.world.combat.dealDamage(null, p, 1e6, {}); assert.equal(p.hp, hp); assert.ok(!p.dead);
+    c.receive({ t: 'admin', op: 'level', level: 3 }); assert.equal(p.level, 3); for (const e of Object.values(p.equipment)) assert.ok(!e || (ITEMS[e.item].level || 1) <= 3);
+    for (const bad of ['constructor', '__proto__', 5, null]) c.receive({ t: 'admin', op: bad }); c.close();
+  }
+});

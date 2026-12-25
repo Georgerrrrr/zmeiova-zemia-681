@@ -13,6 +13,7 @@ import { createCombat } from './combat.js';
 import { createAI } from './ai.js';
 import { installAccounts, abilitiesOf, knowsAbility } from './accounts.js';
 import { installQuests } from './quests.js';
+import { installAdmin } from './admin.js';
 import { installItems, SADDLE } from './items.js';
 import { installBuild } from './build.js';
 import { installSocial } from './social.js';
@@ -161,7 +162,7 @@ export function createGame({ storage, now }) {
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
     inventory: (p) => p.inventory, equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
-    auras: netAuras, cast: (p) => netCast(p.cast), bind: (p) => p.bind, graves: (p) => G.gravesOf(p), pvp: (p) => p.pvp, target: (p) => p.target,
+    auras: netAuras, cast: (p) => netCast(p.cast), bind: (p) => p.bind, graves: (p) => G.gravesOf(p), god: (p) => !!p.god, pvp: (p) => p.pvp, target: (p) => p.target,
   };
   const SELF_KEYS = Object.keys(SELF);
   const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
@@ -195,7 +196,7 @@ export function createGame({ storage, now }) {
   };
   function welcome(s, p) {
     p.evFrom = events.length; p.dirtyKeys.clear();
-    s.send({ t: 'welcome', id: p.id, time: world.now, you: selfOf(p), down: [...G.down.keys()], structs: [...world.structures.values()].map(G.netStruct), online: world.players.size });
+    s.send({ t: 'welcome', id: p.id, time: world.now, you: selfOf(p), down: [...G.down.keys()], structs: [...world.structures.values()].map(G.netStruct), online: world.players.size, admin: s.admin });
   }
   const pickXYZ = ({ x, y, z }) => ({ x, y, z });
   G.leaveWorld = (s) => {
@@ -304,7 +305,7 @@ export function createGame({ storage, now }) {
   });
   G.on('ping', { state: 'any', dead: true }, (s, m) => s.send({ t: 'pong', c: isNum(m.c) || Number.isFinite(m.c) ? m.c : null, time: world.now, online: world.players.size }));
 
-  installAccounts(G); installQuests(G); installItems(G); installBuild(G); installSocial(G);
+  installAccounts(G); installQuests(G); installAdmin(G); installItems(G); installBuild(G); installSocial(G);
 
   for (const d of Object.values(NPCS)) {
     const c = Object.hasOwn(POIS_, d.city) ? POIS_[d.city] : null;
@@ -438,7 +439,7 @@ export function createGame({ storage, now }) {
   function connect(send, meta = {}) {
     const flood = bucket(60, 150); let strikes = 0, errAt = 0, errMsg = '';
     const s = {
-      ip: meta.ip || 'local', account: null, player: null, closed: false,
+      ip: meta.ip || 'local', admin: meta.admin === true, account: null, player: null, closed: false,
       send(o) { if (!s.closed) try { send(o); } catch (e) { warn('пращането', e); } },
       error({ text: msg, k, v }, code) { // еднакви грешки не заливат клиента
         if (msg === errMsg && world.now - errAt < 400) return; errMsg = msg; errAt = world.now;

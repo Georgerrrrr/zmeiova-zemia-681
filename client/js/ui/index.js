@@ -11,10 +11,11 @@ import { crafting, build, professions } from './win/craft.js';
 import { quests, talents, spells } from './win/hero.js';
 import { npc, chest } from './win/town.js';
 import { social, menu, help, credits } from './win/misc.js';
+import { admin } from './win/admin.js';
 import map from './win/map.js';
 import { T } from '../i18n/index.js';
 
-const DEFS = Object.fromEntries([inventory, character, crafting, build, professions, quests, talents, spells, npc, chest, social, menu, help, credits, map].map((d) => [d.id, d]));
+const DEFS = Object.fromEntries([inventory, character, crafting, build, professions, quests, talents, spells, npc, chest, social, menu, help, credits, map, admin].map((d) => [d.id, d]));
 const PAIR = new Set(['inventory>character', 'character>inventory']); // тези могат да стоят отворени заедно
 
 export function createUI({ root, state, bus, net, actions }) {
@@ -45,7 +46,7 @@ export function createUI({ root, state, bus, net, actions }) {
     if (p) return at(w, Math.min(p[0], innerWidth - W), Math.min(p[1], Math.max(0, innerHeight - H))); const mid = (innerWidth - W) / 2; at(w, w.d.side === 'left' ? Math.max(20, Math.min(mid, innerWidth * 0.06)) : w.d.side === 'right' ? innerWidth - W - Math.max(20, innerWidth * 0.06) : mid, w.d.side ? Math.max(8, (innerHeight - H) / 2 - 20) : y);
   }
   function openW(id, o, swap) {
-    if (!DEFS[id] || state.phase !== 'game') return; const w = wins[id] || make(id); if (swap) close('menu', true);
+    if (!DEFS[id] || state.phase !== 'game' || id === 'admin' && !state.admin) return; const w = wins[id] || make(id); if (swap) close('menu', true);
     if (!open.has(id)) { for (const k of [...open]) if (small() || !PAIR.has(id + '>' + k)) close(k, true); open.add(id); w.el.hidden = false; w.el.style.zIndex = ++z; root.classList.add('has-win'); w.api.open?.(o); place(w); w.el.classList.remove('in'); void w.el.offsetWidth; w.el.classList.add('in'); ctx.sfx('open'); } else w.api.open?.(o);
   }
   function close(id, quiet) { if (!open.delete(id)) return; const w = wins[id]; ctx.tips.hide(); w.el.hidden = true; w.api.close?.(); root.classList.toggle('has-win', open.size > 0); if (w.el.contains(document.activeElement)) document.activeElement.blur(); if (!quiet) ctx.sfx('close'); }

@@ -122,6 +122,7 @@ altar {poi}                                   // призовава боса с�
 quest {op:'accept'|'complete'|'abandon',id}   mobAreas {mobs:[mobId ≤24]}   // пита къде живеят, за помощника на картата
 vendor {npc,op:'buy'|'sell',item?|inv?,qty}
 travel {npc,to:cityId}   mount {on}   learnProf {npc,prof}   forgetProf {prof}   talent {id}   resetTalents {}   setBar {bar:[abilityId|'item:<id>'|null × 10]}   respawn {}
+admin {op,…}   // проба: само s.admin (домакинът по местен адрес или играта сам); виж server/game/admin.js; welcome носи admin:bool
 chat {ch:'say'|'world'|'party'|'whisper',text,to?}   emote {id:'wave'|'dance'|'cheer'|'bow'|'sit'}
 party {op:'invite'|'accept'|'decline'|'leave'|'kick',name?}   pvp {on}   ping {c}
 ```

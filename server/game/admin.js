@@ -1,0 +1,84 @@
+// Админски панел за проба: само за домакина (местна връзка) и за играта сам. Сървърът решава кой е админ (meta.admin), никога клиентът.
+import { EQUIP_SLOTS, MAX_LEVEL, PROF_MAX, POIS_, CITIES_ } from './refs.js';
+import { CLASSES, ITEMS, MOBS, PROFESSIONS, QUESTS } from '../../shared/data/index.js';
+import { xpForLevel } from '../../shared/formulas.js';
+import { own, isInt } from './util.js';
+import { addItem, countItem } from './inventory.js';
+import { tx } from './text.js';
+
+/** Полза от предмет: тежестите приравняват характеристиките към мощ. */
+const WEIGHT = { power: 4, hp: 1, armor: 0.5, res: 0.3, stamina: 1, crit: 400 };
+const worth = (it) => Object.entries(it.stats || {}).reduce((n, [k, v]) => n + v * (WEIGHT[k] || 0), 0) + (it.weapon?.damage ? 2 * (it.weapon.damage[0] + it.weapon.damage[1]) / (it.weapon.speed || 1) : 0) + (it.quality || 0) + (it.level || 0) / 100;
+/** Най-силният предмет за всяко място, който класът може да носи на това ниво. */
+export function bestGear(classId, level) {
+  const out = {}, cls = CLASSES[classId];
+  for (const it of Object.values(ITEMS)) {
+    if (!it.slot || (it.level || 1) > level || it.classes && !it.classes.includes(classId) || it.weapon && it.slot === 'weapon' && !cls.weapons.includes(it.weapon.kind)) continue;
+    if (!out[it.slot] || worth(it) > worth(out[it.slot])) out[it.slot] = it;
+  }
+  return out;
+}
+
+export function installAdmin(G) {
+  const { world } = G;
+  const refill = (p) => { p.hp = p.maxHp; p.res = p.maxRes; p.stamina = p.maxStamina; p.cooldowns = {}; world.dirty(p, 'hp', 'res', 'stamina', 'cooldowns'); };
+  function setLevel(s, p, n) {
+    if (p.level < n) { let need = -p.xp; for (let l = p.level; l < n; l++) need += xpForLevel(l); world.gainXp(p, need); } // наведнъж: един надпис вместо деветнайсет
+    if (p.level > n) {
+      const heavy = EQUIP_SLOTS.filter((k) => (ITEMS[p.equipment[k]?.item]?.level || 1) > n);
+      if (p.inventory.filter((x) => !x).length < heavy.length) return s.error(tx('Раницата е пълна.'));
+      for (const k of heavy) { addItem(p.inventory, p.equipment[k].item, 1); p.equipment[k] = null; }
+      p.level = n; p.xp = 0; p.talents = {}; p.questVer++; G.invChanged(p);
+      world.dirty(p, 'level', 'xp', 'xpNext', 'talents', 'talentPoints', 'equipment');
+    }
+    world.recalc(p); refill(p);
+  }
+  function gear(p) {
+    const best = bestGear(p.classId, p.level);
+    for (const k of EQUIP_SLOTS) if (best[k] && p.equipment[k]?.item !== best[k].id) { if (p.equipment[k]) addItem(p.inventory, p.equipment[k].item, 1); p.equipment[k] = { item: best[k].id }; }
+    const top = (test) => Object.values(ITEMS).filter((i) => test(i) && (i.level || 1) <= p.level).sort((a, b) => worth(b) - worth(a) || (b.value || 0) - (a.value || 0))[0];
+    for (const it of [top((i) => i.type === 'potion' && i.id.startsWith('potion_heal')), top((i) => i.type === 'potion' && i.id.startsWith('potion_res')), top((i) => i.type === 'food')]) if (it && countItem(p.inventory, it.id) < 10) addItem(p.inventory, it.id, 10);
+    world.recalc(p); world.dirty(p, 'equipment'); G.invChanged(p); refill(p);
+  }
+  function profs(p) { for (const id of Object.keys(PROFESSIONS)) p.profs[id] = { level: PROF_MAX, xp: 0 }; world.dirty(p, 'profs'); }
+  function go(p, x, z) {
+    G.dismount(p); world.combat.cancelCast(p); world.combat.setAttack(p, false); p.combatUntil = 0;
+    const at = G.findSpot(x, z); world.place(p, at.x, at.y, at.z);
+  }
+  function revive(p) {
+    if (!p.dead) return refill(p);
+    p.dead = false; p.cast = null; p.target = null; p.attacking = false; p.combatUntil = 0; p.anim = 'idle'; world.recalc(p); refill(p);
+    world.emit({ k: 'respawn', id: p.id }, p.x, p.z); world.dirty(p, 'dead', 'auras', 'cast', 'target', 'combat');
+  }
+  const OPS = {
+    max(s, p) { setLevel(s, p, MAX_LEVEL); profs(p); gear(p); if (!countItem(p.inventory, 'saddle_horse')) addItem(p.inventory, 'saddle_horse', 1); p.gold = Math.max(p.gold, 10000); G.invChanged(p); world.dirty(p, 'gold'); },
+    level(s, p, m) { if (isInt(m.level, 1, MAX_LEVEL)) setLevel(s, p, m.level); },
+    gear: (s, p) => gear(p),
+    profs: (s, p) => profs(p),
+    gold(s, p) { p.gold += 1000; world.dirty(p, 'gold'); },
+    heal: (s, p) => revive(p),
+    god(s, p, m) { p.god = m.on === true; if (p.god) refill(p); world.dirty(p, 'god'); },
+    reveal(s, p) { p.visited = CITIES_.map((c) => c.id); p.discovered = new Set(Object.keys(POIS_)); world.dirty(p, 'visited', 'discovered'); },
+    tp(s, p, m) { const o = own(POIS_, m.poi); if (o) go(p, o.x, o.z); },
+    tpMob(s, p, m) { const l = world.ai?.slots?.filter((k) => k.def.id === m.mob); if (l?.length) go(p, l[0].x, l[0].z); },
+    summon(s, p, m) {
+      const o = own(POIS_, m.poi), def = o?.boss && own(MOBS, o.boss); if (!def) return;
+      for (const e of world.entities.values()) if (e.kind === 'mob' && e.mob === def.id && !e.dead) return s.error(tx('{mob} вече е тук!', { mob: ['MOBS', def.id] }));
+      if (Math.hypot(p.x - o.x, p.z - o.z) > o.radius) go(p, o.x, o.z);
+      const boss = world.ai?.summon(def.id, o.x, o.z, p); if (boss) world.emitAll({ k: 'boss', id: boss.id, mob: def.id, poi: o.id });
+    },
+    kill(s, p) { const e = world.entities.get(p.target); if (e?.kind === 'mob' && !e.dead) world.combat.dealDamage(p, e, e.maxHp * 50, {}); },
+    item(s, p, m) { if (!own(ITEMS, m.item)) return; if (addItem(p.inventory, m.item, isInt(m.qty, 1, 100) ? m.qty : 1)) s.error(tx('Раницата е пълна.')); G.invChanged(p); },
+    quest(s, p, m) {
+      const a = p.quests.active.find((k) => k.id === m.id); if (!a) return;
+      QUESTS[a.id].objectives.forEach((o, i) => { const n = o.count || 1; if (o.kind === 'collect') { const miss = n - countItem(p.inventory, o.item); if (miss > 0) addItem(p.inventory, o.item, miss); } else a.progress[i] = n; });
+      G.invChanged(p); G.refreshQuests(p); p.questVer++; world.dirty(p, 'quests');
+    },
+  };
+  G.on('admin', { state: 'game', dead: true }, (s, m) => {
+    if (!s.admin) return s.error(tx('Това е само за домакина на света.'));
+    const fn = typeof m.op === 'string' && own(OPS, m.op); if (!fn) return;
+    if (s.player.dead && m.op !== 'heal') revive(s.player);
+    fn(s, s.player, m);
+  });
+}

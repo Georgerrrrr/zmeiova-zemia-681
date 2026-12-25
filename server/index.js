@@ -15,6 +15,13 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SAVE_MS = 30e3, MAX_MSG = 16 * 1024, MAX_CONN = 300, MAX_BUFFER = 8 * 1024 * 1024;
 /** През тунела всички идват от този компютър; истинският адрес е в заглавката и се вярва само на местна връзка. */
 export const clientIp = (req) => { const a = req.socket.remoteAddress || ''; return /^(::ffff:)?127\.|^::1$/.test(a) && typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'].slice(0, 45) : a; };
+/** Админ е само домакинът: от същия компютър, по местен адрес, не през тунел или прокси и не от чужда страница. ADMIN=off го изключва. */
+export const isHost = (req) => {
+  const h = req.headers, local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+  if (process.env.ADMIN === 'off' || !/^(::ffff:)?127\.|^::1$/.test(req.socket.remoteAddress || '') || !local.test(h.host || '')) return false;
+  if (Object.keys(h).some((k) => k.startsWith('cf-') || k.startsWith('x-forwarded') || k === 'forwarded' || k === 'via' || k === 'x-real-ip')) return false;
+  return !h.origin || h.origin === `http://${h.host}`;
+};
 const gzip = promisify(zlib.gzip);
 
 const threeRoot = () => { // в пакетирано приложение node_modules може да е на друго място
@@ -108,7 +115,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
       if (ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > MAX_BUFFER) { console.log(`Връзка прекъсната: не смогва да приема (${game.world.players.size} играчи)`); return ws.terminate(); }
       ws.send(JSON.stringify(o));
-    }, { ip: clientIp(req), close: () => ws.close(4000, 'bye') });
+    }, { ip: clientIp(req), admin: isHost(req), close: () => ws.close(4000, 'bye') });
     ws.on('message', (raw, binary) => {
       ws.silent = 0;
       if (binary) return;

@@ -241,7 +241,7 @@ function click(x, y, button) {
 }
 function demolish(x = 0, y = 0) { v2.set(x, y); ray.setFromCamera(v2, camera); const id = structs.pick(ray); if (id) net.send({ t: 'demolish', id }); }
 
-const WIN = { KeyI: 'inventory', KeyC: 'character', KeyK: 'crafting', KeyB: 'build', KeyL: 'quests', KeyN: 'talents', KeyP: 'spells', KeyM: 'map', KeyO: 'social', KeyJ: 'professions', F1: 'help' };
+const WIN = { KeyI: 'inventory', KeyC: 'character', KeyK: 'crafting', KeyB: 'build', KeyL: 'quests', KeyN: 'talents', KeyP: 'spells', KeyM: 'map', KeyO: 'social', KeyJ: 'professions', F1: 'help', F8: 'admin' };
 const input = createInput(canvas, {
   typing: () => ui.isTyping(),
   look(dx, dy) { const k = 0.0045 * S.sensitivity; cam.yaw -= dx * k; cam.pitch = Math.max(-0.5, Math.min(1.35, cam.pitch + dy * k)); },

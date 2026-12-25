@@ -30,6 +30,6 @@ export async function createSoloLink(receive) {
     document.addEventListener('visibilitychange', () => { if (document.hidden) game.save(); });
   }
   // structuredClone пази клиента и сървъра от споделени обекти
-  const conn = game.connect((m) => { const c = structuredClone(m); queueMicrotask(() => receive(c)); });
+  const conn = game.connect((m) => { const c = structuredClone(m); queueMicrotask(() => receive(c)); }, { admin: true });
   return { send: (m) => { const c = structuredClone(m); queueMicrotask(() => conn.receive(c)); }, close: () => conn.close() };
 }

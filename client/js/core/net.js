@@ -99,7 +99,7 @@ const apply = {
   chars(m) { state.chars = m.chars; if (state.phase === 'game') { reset(); setPhase('chars'); } },
   welcome(m) {
     reset();
-    state.timeOffset = m.time - Date.now(); state.me = m.you; state.online = m.online || 1;
+    state.timeOffset = m.time - Date.now(); state.me = m.you; state.admin = m.admin === true; state.online = m.online || 1;
     for (const id of m.down || []) state.nodesDown.add(id);
     for (const s of m.structs || []) state.structs.set(s.id, s);
     Object.assign(state.pos, { x: m.you.x, y: m.you.y, z: m.you.z, yaw: m.you.yaw || 0 });
