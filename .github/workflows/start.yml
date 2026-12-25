@@ -16,4 +16,4 @@ jobs:
         with: { node-version: 22 }
       - run: npm ci
       - run: npm install --no-save --no-package-lock playwright-core
-      - run: node tools/ci/start-check.mjs auto,high
+      - run: node tools/ci/start-check.mjs auto,ultra

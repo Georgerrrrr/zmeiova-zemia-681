@@ -2,15 +2,15 @@
 import fs from 'node:fs'; import os from 'node:os'; import path from 'node:path';
 import { chromium } from 'playwright-core'; import { startServer } from '../../server/index.js';
 const srv = await startServer({ port: 0, saveDir: fs.mkdtempSync(path.join(os.tmpdir(), 'start-')) }), Q = (process.argv[2] || 'auto').split(',');
-const browser = await chromium.launch(process.platform === 'win32' ? { channel: 'msedge', args: ['--enable-unsafe-swiftshader'] } : { executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+const browser = await chromium.launch(process.platform === 'win32' ? { channel: 'msedge', args: ['--use-angle=d3d11-warp', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader'] } : { executablePath: '/opt/pw-browsers/chromium', args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 for (const q of Q) {
-  const p = await (await browser.newContext({ viewport: { width: 1024, height: 700 } })).newPage(); p.setDefaultTimeout(240000); p.on('pageerror', (e) => console.log('ГРЕШКА', e.message));
+  const p = await (await browser.newContext({ viewport: { width: 480, height: 300 } })).newPage(); p.setDefaultTimeout(240000); p.on('pageerror', (e) => console.log('ГРЕШКА', e.message));
   await p.addInitScript((q) => {
     if (q !== 'auto') localStorage.setItem('z681.settings', JSON.stringify({ quality: q, dynamicRes: false }));
     const M = window.__m = { prog: [], gl: {}, long: [] }, P = WebGL2RenderingContext.prototype, src = new WeakMap(), of = new WeakMap(), cur = new WeakMap();
     try { new PerformanceObserver((l) => { for (const e of l.getEntries()) M.long.push([Math.round(e.startTime), Math.round(e.duration)]); }).observe({ entryTypes: ['longtask'] }); } catch { /* няма */ }
     const ss = P.shaderSource; P.shaderSource = function (s, t) { src.set(s, t); return ss.call(this, s, t); };
-    const at = P.attachShader; P.attachShader = function (g, s) { const t = src.get(s) || '', o = of.get(g) || { name: '', len: 0, ms: 0 }; o.name = /#define SHADER_NAME (.*)/.exec(t)?.[1] || o.name; o.len += t.length; if (!of.has(g)) { of.set(g, o); M.prog.push(o); } return at.call(this, g, s); };
+    const at = P.attachShader; P.attachShader = function (g, s) { const t = src.get(s) || '', o = of.get(g) || { name: '', len: 0, ms: 0 }; o.name = /#define SHADER_NAME (.*)/.exec(t)?.[1] || o.name || (/#define (USE_[A-Z_]+|[A-Z]+_[A-Z_]+)/.exec(t.replace(/#define (varying|HIGH_PRECISION|SHADER_TYPE)[^\n]*/g, '')) || [])[1]; o.len += t.length; if (!of.has(g)) { of.set(g, o); M.prog.push(o); } return at.call(this, g, s); };
     const timed = (n, pick) => { const f = P[n]; P[n] = function (...a) { const t = performance.now(), r = f.apply(this, a), d = performance.now() - t; const g = M.gl[n] ||= [0, 0]; g[0] += d; g[1]++; const o = pick?.(this, a); if (o) o.ms += d; return r; }; };
     timed('linkProgram', (g, a) => of.get(a[0])); timed('getProgramParameter', (g, a) => of.get(a[0])); timed('getProgramInfoLog', (g, a) => of.get(a[0])); timed('getActiveUniform', (g, a) => of.get(a[0])); timed('getUniformLocation', (g, a) => of.get(a[0]));
     const up = P.useProgram; P.useProgram = function (x) { cur.set(this, of.get(x)); return up.call(this, x); };
