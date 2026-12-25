@@ -237,3 +237,4 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 - Говор: `client/assets/voice/bg/` и `client/assets/voice/en/`, всеки със свой `manifest.json` (audio-bard). Ключът по текст е хеш на текста на съответния език.
 - Имената от фолклора се пазят и на английски: Kuker, Samodiva, Karakondzhul, Zmey, Lamya, Khan Asparuh, Pliska.
 - ENT с `kind:'grave'` също носи `k` и `v` за `name`; клиентът показва `trMsg(e, 'name')`.
+- В клиента `T` се внася от `client/js/i18n/index.js`. Смяна на език: `actions.setLang(l)`; множествено число в речника: `{n:one|many}`; `addRefs` регистрира таблиците за препратки.
