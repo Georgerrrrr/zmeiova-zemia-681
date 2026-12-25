@@ -47,11 +47,6 @@ export function abilityCard(id, { me } = {}) {
     line(a.desc), parts, low ? line(T('Научаваш го на ниво {level}', { level: a.level }), 'bad') : null);
 }
 export function auraCard(a, left) { const d = pick(AURAS, a.aura) || { name: a.aura }; return h('div', { class: 'card', style: { '--q': d.color || '#d8a93a' } }, h('h4', null, d.name + (a.stacks > 1 ? ` ×${a.stacks}` : '')), line(d.desc || ''), left ? line(T('Остава ') + left, 'dim') : null); }
-export function talentCard(t, rank, why) {
-  const per = (r) => Object.entries(t.perRank || {}).map(([k, v]) => statText(k, v * r)).join(', ');
-  return h('div', { class: 'card' }, h('header', null, h('span', { class: 'slot big' }, ico(t.icon)), h('div', null, h('h4', null, t.name), h('small', null, T('Степен {rank} от {maxRank}', { rank, maxRank: t.maxRank })))), line(t.desc),
-    rank ? line(T('Сега: ') + per(rank), 'good') : null, rank < t.maxRank ? line(T('Следваща: ') + per(rank + 1), 'warn') : null, why ? line(why, 'bad') : null);
-}
 export const textCard = (title, text) => h('div', { class: 'card' }, h('h4', null, title), text ? line(text) : null);
 export const profOf = (id) => pick(PROFESSIONS, id);
 

@@ -1,8 +1,8 @@
 import { QUESTS, NPCS, CLASSES, TALENTS, ABILITIES, RACES } from '../../../shared/data/index.js';
 import { h, ico, fill, btn, store } from '../dom.js';
 import { slotEl, itemIcon, barIcon, barCard, wireBar } from '../slots.js';
-import { coins, itemCard, abilityCard, talentCard } from '../tips.js';
-import { objective, item, pick, npcCity, num, resOf } from '../names.js';
+import { coins, itemCard, abilityCard } from '../tips.js';
+import { objective, item, pick, npcCity, num, resOf, statText } from '../names.js';
 import { T } from '../../i18n/index.js';
 
 export const rewards = (ctx, q) => h('div', { class: 'rewards' }, h('h5', null, T('Награда')), h('p', { class: 'row' }, q.rewards?.xp ? h('span', { class: 'xpv' }, T('{xp} опит', { xp: q.rewards.xp })) : null, q.rewards?.gold ? coins(q.rewards.gold) : null), h('div', { class: 'cost' }, (q.rewards?.items || []).map((r) => ctx.tips.attach(h('span', { class: 'ok' }, itemIcon(r.item), h('b', null, r.qty > 1 ? '×' + r.qty : ''), h('small', null, item(r.item).name)), () => itemCard(r.item, { me: ctx.state.me, qty: r.qty })))));
@@ -25,21 +25,42 @@ export const quests = {
   },
 };
 
+const perOf = (t, r) => Object.entries(t.perRank || {}).map(([k, v]) => statText(k, v * r)).join(', ');
 export const talents = {
   id: 'talents', title: T('Таланти'), icon: 'star', cls: 'w-tal',
   build(ctx) {
-    const { state, net, tips } = ctx, el = h('div', { class: 'col' }), head = h('div', { class: 'talhead' }), body = h('div', { class: 'tals scroll' }); el.append(head, body);
+    const { state, net } = ctx, el = h('div', { class: 'col' }), head = h('div', { class: 'talhead' }), sum = h('p', { class: 'talsum' }), body = h('div', { class: 'tals scroll' }), info = h('div', { class: 'talinfo' }); el.append(head, sum, body, info);
+    let sel = null, hov = null, was = null, flash = 0; // sel: избраният, hov: посоченият; панелът долу винаги казва какво прави
+    const of = () => Object.values(TALENTS).filter((t) => t.classId === state.me.classId), rk = (t) => state.me.talents?.[t.id] || 0;
+    function why(t) {
+      const m = state.me, sp = of().filter((q) => q.branch === t.branch).reduce((n, q) => n + rk(q), 0);
+      return rk(t) >= t.maxRank ? T('Вдигнат докрай') : sp < 3 * t.tier ? T('Нужни са {tier} точки в този клон', { tier: 3 * t.tier }) : (t.level || 1) > m.level ? T('Нужно е ниво {level}', { level: t.level }) : !m.talentPoints ? T('Нямаш свободни точки') : '';
+    }
+    const learn = (t) => { if (why(t)) return ctx.sfx('error'); net.send({ t: 'talent', id: t.id }); ctx.sfx('talent'); };
+    function panel() {
+      const t = TALENTS[hov || sel]; info.classList.toggle('up', !!t && t.id === sel && performance.now() < flash);
+      if (!t) return fill(info, h('p', { class: 'dim' }, T('Посочи талант, за да видиш какво прави. Кликни го, за да го избереш, и натисни „Вдигни“.')));
+      const r = rk(t), w = why(t);
+      fill(info, h('span', { class: 'slot big full' }, ico(t.icon)), h('div', { class: 'ti' }, h('h4', null, t.name, h('small', null, T('Степен {rank} от {maxRank}', { rank: r, maxRank: t.maxRank }))), h('p', null, t.desc)),
+        h('div', { class: 'tn' }, h('p', null, h('small', null, T('Сега')), h('b', { class: r ? 'good' : 'dim' }, r ? perOf(t, r) : T('нищо'))), r < t.maxRank ? h('p', null, h('small', null, T('След вдигане')), h('b', { class: 'warn' }, perOf(t, r + 1))) : null),
+        h('div', { class: 'ta' }, w ? h('small', { class: r >= t.maxRank ? 'good' : 'bad' }, w) : btn(T('Вдигни'), () => { sel = t.id; learn(t); }, 'gold', 'star')));
+    }
     function render() {
-      const m = state.me; if (!m) return; const cls = pick(CLASSES, m.classId) || {}, all = Object.values(TALENTS).filter((t) => t.classId === m.classId), rk = (t) => m.talents?.[t.id] || 0, spent = [0, 1, 2].map((b) => all.filter((t) => t.branch === b).reduce((n, t) => n + rk(t), 0)), pts = m.talentPoints || 0;
+      const m = state.me; if (!m) return; const cls = pick(CLASSES, m.classId) || {}, all = of(), spent = [0, 1, 2].map((b) => all.filter((t) => t.branch === b).reduce((n, t) => n + rk(t), 0)), pts = m.talentPoints || 0;
+      if (was) { const up = all.find((t) => rk(t) > (was[t.id] || 0)); if (up) { sel = up.id; flash = performance.now() + 900; setTimeout(panel, 950); ctx.toast(T('{name} {rank}/{max}: {effect}', { name: up.name, rank: rk(up), max: up.maxRank, effect: perOf(up, rk(up)) }), 'info'); } } was = { ...m.talents };
+      if (sel && !all.some((t) => t.id === sel)) sel = null;
+      const total = {}; for (const t of all) for (const [k, v] of Object.entries(t.perRank || {})) if (rk(t)) total[k] = (total[k] || 0) + v * rk(t);
       fill(head, h('p', null, pts ? h('b', { class: 'good' }, T('Свободни точки: {pts}', { pts })) : m.level < 2 ? T('Първата точка идва на ниво 2.') : T('Нямаш свободни точки. Следващата идва с ново ниво.')), spent.some(Boolean) ? btn(T('Забрави всички'), () => ctx.confirm(T('Да забравиш всички таланти? Точките ти се връщат.'), () => net.send({ t: 'resetTalents' }), T('Забрави')), 'small red') : null);
+      fill(sum, Object.keys(total).length ? [T('Всичко от таланти: '), h('b', { class: 'good' }, Object.entries(total).map(([k, v]) => statText(k, v)).join(', '))] : null); sum.hidden = !Object.keys(total).length;
       fill(body, [0, 1, 2].map((b) => { const B = cls.branches?.[b] || {}; return h('section', { class: 'branch', style: { '--cc': cls.color } }, h('header', null, ico(B.icon || 'star'), h('h4', null, B.name || ''), h('small', null, B.desc || ''), h('b', null, spent[b])),
         h('div', { class: 'tree' }, [0, 1, 2, 3].map((tier) => { const open = spent[b] >= 3 * tier; return h('div', { class: 'tier' + (open ? ' open' : '') }, all.filter((t) => t.branch === b && t.tier === tier).map((t) => {
-          const r = rk(t), why = r >= t.maxRank ? '' : !open ? T('Нужни са {tier} точки в този клон', { tier: 3 * tier }) : (t.level || 1) > m.level ? T('Нужно е ниво {level}', { level: t.level }) : !pts ? T('Нямаш свободни точки') : '', can = !why && r < t.maxRank;
-          const n = h('button', { class: 'tal' + (r ? ' has' : '') + (r >= t.maxRank ? ' max' : '') + (can ? ' can' : '') + (open ? '' : ' lock'), 'aria-label': T('{name}, {n} от {maxRank}', { name: t.name, n: r, maxRank: t.maxRank }) }, h('span', { class: 'slot full' }, ico(t.icon), h('b', { class: 'rk' }, `${r}/${t.maxRank}`)), h('span', { class: 'nm' }, t.name));
-          n._ownTap = true; const card = () => talentCard(t, r, why); tips.attach(n, card); const learn = () => { tips.hide(); net.send({ t: 'talent', id: t.id }); ctx.sfx('talent'); };
-          n.addEventListener('click', (e) => { if (can && e.pointerType === 'mouse') return learn(); tips.show(n, h('div', null, card(), can ? h('div', { class: 'acts' }, h('button', { class: 'btn small gold', onclick: learn }, T('Научи'))) : null), true); }); return n; })); }))); }));
+          const r = rk(t), can = !why(t), n = h('button', { class: 'tal' + (r ? ' has' : '') + (r >= t.maxRank ? ' max' : '') + (can ? ' can' : '') + (open ? '' : ' lock') + (sel === t.id ? ' sel' : ''), 'aria-label': `${T('{name}, {n} от {maxRank}', { name: t.name, n: r, maxRank: t.maxRank })}. ${perOf(t, r || 1)}` },
+            h('span', { class: 'slot full' }, ico(t.icon), h('b', { class: 'rk' }, `${r}/${t.maxRank}`)), h('span', { class: 'nm' }, t.name), h('small', { class: 'ef' }, perOf(t, r || 1)));
+          n.addEventListener('pointerenter', () => { hov = t.id; panel(); }); n.addEventListener('pointerleave', () => { hov = null; panel(); }); n.addEventListener('focus', () => { hov = null; });
+          n.addEventListener('click', () => { if (sel === t.id && can) return learn(t); sel = t.id; for (const q of body.querySelectorAll('.tal.sel')) q.classList.remove('sel'); n.classList.add('sel'); panel(); }); return n; })); }))); }));
+      panel();
     }
-    return { el, open: render, refresh(k) { if (k.has('talents') || k.has('talentPoints') || k.has('level')) render(); } };
+    return { el, open() { sel = hov = was = null; render(); }, refresh(k) { if (k.has('talents') || k.has('talentPoints') || k.has('level')) render(); } };
   },
 };
 
