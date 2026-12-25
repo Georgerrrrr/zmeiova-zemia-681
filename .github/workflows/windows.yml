@@ -50,3 +50,8 @@ jobs:
           f=$(ls dist/desktop/*-instalator.exe); cp "$f" Zemia-na-zmeiove-instalator.exe
           gh release view windows >/dev/null 2>&1 || gh release create windows --title "681: Земя на змейове за Windows" --notes "Свали файла, който завършва на instalator.exe, и го пусни."
           gh release upload windows Zemia-na-zmeiove-instalator.exe --clobber
+          # за обновяването от самата игра; latest.yml е последен, за да не сочи към още некачен файл
+          gh release upload windows "$f" "$f.blockmap" --clobber
+          gh release upload windows dist/desktop/latest.yml --clobber
+          # пазят се последните две версии; малките .blockmap остават, за да се тегли само разликата
+          gh release view windows --json assets --jq '[.assets[]|select(.name|test("^Zemia-na-zmeiove-[0-9].*-instalator[.]exe$"))]|sort_by(.createdAt)|.[:-2][].name' | tr -d '\r' | while read -r n; do gh release delete-asset windows "$n" --yes; done
