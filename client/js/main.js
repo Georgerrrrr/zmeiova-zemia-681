@@ -47,7 +47,7 @@ function resize() {
   composer?.setPixelRatio(maxPR() * pixelScale); composer?.setSize(w, h);
 }
 async function setupComposer() {
-  composer?.dispose?.(); composer = null;
+  composer?.passes.forEach((p) => p.dispose?.()); composer?.dispose?.(); composer = null; // и буферите на проходите: при слизане на нивото паметта се връща
   if (!isHigh(S.quality)) return;
   const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { WorldPost }, { SMAAPass }] = await Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
@@ -55,6 +55,8 @@ async function setupComposer() {
   if (!isHigh(S.quality)) return;
   const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(innerWidth, innerHeight) });
   composer = new EffectComposer(renderer, rt);
+  { const c = composer, a = c.renderTarget1, b = c.renderTarget2, draw = c.render.bind(c); a.depthTexture?.dispose(); a.depthTexture = null; a.depthBuffer = false; a.samples = 0; // MSAA и дълбочина само там, където се рисува сцената
+    c.render = (d) => { c.writeBuffer = a; c.readBuffer = b; draw(d); }; }
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(new WorldPost(camera, world.uniforms));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.28, 0.6, 0.92));
   composer.addPass(new SMAAPass()); // след сиянието, преди тоналната крива: доизглажда ръбовете, които MSAA не лови (алфа, отблясъци)

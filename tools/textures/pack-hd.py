@@ -116,7 +116,7 @@ G = [ # име, рецепта, приоритет по област: '*' нав
 B = [
   ('plaster', lambda: soft(simple('medieval_wall_01', (196, 182, 154), .6, .95, .55, 1), .8), '*'),
   ('roman', lambda: bands('castle_wall_slates', 'medieval_red_brick', (150, 138, 116), (140, 90, 68), (600, 1280)), 'thrace coast danube rila'),
-  ('tiles', lambda: soft(simple('clay_roof_tiles_02', (138, 82, 58), .5, .95, .4), .5), 'thrace coast danube rila'),
+  ('tiles', lambda: soft(simple('roof_09', (146, 92, 66), .75, 1.05, .5), .5), 'thrace coast danube rila'),
   ('planks', lambda: simple('brown_planks_09', (122, 98, 72), .65, 1.15, .5), '*'),
   ('logs', lambda: simple('beam_wall_01', (118, 96, 74), .55, 1.05, .3), '*'),
   ('thatch', lambda: thatch('reed_roof_04', 140, 2048, (134, 112, 74)), '*'),
@@ -135,7 +135,7 @@ B = [
   ('roman2', lambda: bands('castle_wall_varriation', 'church_bricks_03', (146, 136, 118), (138, 88, 64), (700, 1500), .6), 'thrace coast rila'),
   ('ashlar2', lambda: simple('rustic_stone_wall', (148, 138, 118), .5, .95, .5), 'ludogorie thrace danube'),
   ('rubble', lambda: simple('mossy_stone_wall', (112, 106, 84), .8, .95, .4), 'balkan strandzha rhodope rila'),
-  ('tiles2', lambda: simple('roof_3', (134, 100, 66), .7, .95, .4), 'thrace coast rila'),
+  ('tiles2', lambda: simple('roof_3', (146, 92, 62), .6, .95, .4), 'thrace coast rila'),
   ('thatch2', lambda: thatch('reed_roof_03', 560, 2048, (112, 98, 66), .7), 'balkan rhodope rila strandzha'),
   ('planks2', lambda: simple('weathered_brown_planks', (116, 90, 70), .55, 1.05, .4), 'balkan danube rhodope coast'),
   ('logs2', lambda: simple('wooden_rough_planks', (102, 94, 62), .6, 1.0, .3), 'balkan rhodope strandzha rila'),

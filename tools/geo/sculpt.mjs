@@ -86,6 +86,9 @@ slump((k) => 2.3, 0.5); slump((k) => 2.3, 0.5);
 const keep = (k) => { let v = 1; for (const [x, z, y] of TOPS) if (y > 180) v = Math.min(v, smooth(40, 110, Math.hypot(X(k) - x, Z(k) - z))); return v; };
 for (let k = 0; k < N; k++) { H[k] = lerp(H[k], Math.min(H[k], V[k] + 2), smooth(0.05, 0.4, M[k]) * 0.85 * keep(k)); if (M[k] <= 0) H[k] = base[k]; else H[k] = lerp(base[k], H[k], smooth(0, 0.12, M[k])); }
 
+{ // подножията: заоблени, накъдрени ридове с долчинки вместо голи конуси
+  const S2 = blur(H, 2), S4 = blur(H, 4); for (let k = 0; k < N; k++) { const w = smooth(0.02, 0.3, M[k]) * (1 - smooth(50, 88, S2[k])); if (w <= 0) continue; const x = X(k), z = Z(k);
+    const s = lerp(S4[k], S2[k], smooth(28, 60, S2[k])) + (ridged(x / 88 + 5, z / 88, 2) - 0.5) * 9 * smooth(16, 40, S2[k]) + noise2(x / 34, z / 34 + 6) * 3 * smooth(16, 34, S2[k]); H[k] = lerp(H[k], Math.min(s, V[k] + 2), w * 0.8); } }
 const out = Buffer.alloc(N * 2); let hi = 0; for (let k = 0; k < N; k++) { const v = M[k] <= 0 ? real[k] : Math.max(1, Math.round(H[k] / HEIGHT_SCALE)); hi = Math.max(hi, v); out.writeInt16LE(clamp(v, -32768, 32767), k * 2); }
 const file = here('../../shared/geodata.js'), s = fs.readFileSync(file, 'utf8'); fs.writeFileSync(file, s.replace(/DEM_B64 = '[^']*'/, () => `DEM_B64 = '${out.toString('base64')}'`));
 const pv = process.argv.find((a) => a.startsWith('--preview='))?.slice(10); if (pv) fs.writeFileSync(pv, out);

@@ -1,8 +1,9 @@
 // Разопакова HD слой извън главната нишка: WebP → цвят+засенчване и нормали+грапавост+височина, с готови mip нива.
+const last = new Map(); // последните файлове: на „високо" два слоя делят един файл и той се тегли веднъж
+function get(url) { let p = last.get(url); if (!p) { p = fetch(url).then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.blob(); }); last.set(url, p); if (last.size > 3) last.delete(last.keys().next().value); } return p; }
 self.onmessage = async ({ data: { id, url, x, s, signal } }) => {
   try {
-    const r = await fetch(url); if (!r.ok) throw new Error(String(r.status));
-    const im = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), w = im.width, h = im.height;
+    const im = await createImageBitmap(await get(url), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }), w = im.width, h = im.height;
     if (h % 4 || h / 4 < s) throw new Error('неочакван размер');
     const q = h / 4, cv = new OffscreenCanvas(q, h), g = cv.getContext('2d', { willReadFrequently: true }); if ((x + 1) * q > w) throw new Error('неочакван размер');
     g.drawImage(im, x * q, 0, q, h, 0, 0, q, h); im.close(); const d = g.getImageData(0, 0, q, h).data, c = new Uint8Array(q * q * 4), m = new Uint8Array(q * q * 4), H = q >> 1, W = q * 4;

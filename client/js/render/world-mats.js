@@ -122,7 +122,7 @@ export function leafMaterial(atlas, quality, defines = {}) {
         #else
           if (diffuseColor.a < 0.42) discard; diffuseColor.a = 1.0;
         #endif
-        if (cd < 3.2 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.23))) * 43758.5) > (cd - 0.8) / 2.4) discard;`)
+        if (cd < 3.6 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.23))) * 43758.5) > (cd - 2.3) / 1.3) discard;`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float b = pow(max(dot(normalize(vWPos - cameraPosition), uLightDir), 0.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.04, 0.5) * uLightCol * (0.05 + 0.46 * b); }`); // просветване на листата срещу слънцето

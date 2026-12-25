@@ -28,10 +28,17 @@ export function fieldAt(x, z) {
   const r = regionIndexAt(x, z); if (r !== 0 && r !== 2 && r !== 4 && r !== 1) return 0;
   const a = noise2(x / 420, z / 420) > 0 ? 0.42 : -0.27, u = x + z * a, v = z - x * a, cu = Math.floor(u / 52), cv = Math.floor(v / 36), fu = u / 52 - cu, fv = v / 36 - cv;
   if (fu < 0.05 || fu > 0.95 || fv < 0.07 || fv > 0.93) return 0;
+  const ck = cu * 4096 + cv; let ty = FIELDS.get(ck); if (ty === undefined) { if (FIELDS.size > 6000) FIELDS.clear(); FIELDS.set(ck, ty = fieldType(r, cu, cv, a)); }
+  if (!ty || forestAt(x, z) > 0.2 || riverDist(x, z) < 6 || roadDist(x, z) < 1.6 || seaDist(x, z) < 40 || poiAt(x, z)) return 0;
+  return ty;
+}
+const FIELDS = new Map();
+/** Какво расте в нивата (cu, cv): само по равно и ниско, никога по планинските склонове. */
+function fieldType(r, cu, cv, a) {
   const h = hash2(cu, cv, 5), cx = (cu + 0.5) * 52, cz = (cv + 0.5) * 36, q = 1 / (1 + a * a), wx = (cx - cz * a) * q, wz = (cz + cx * a) * q;
   if (h > [0.3, 0.12, 0.52, 0, 0.42][r] || noise2(wx / 170 + 9, wz / 170) < -0.1) return 0;
-  if (forestAt(wx, wz) > 0.12 || forestAt(x, z) > 0.2 || riverDist(x, z) < 6 || roadDist(x, z) < 1.6 || seaDist(x, z) < 40) return 0;
-  const p = poiAt(x, z); if (p) return 0;
+  if (forestAt(wx, wz) > 0.12) return 0;
+  let lo = 1e9, hi = -1e9; for (const [i, j] of [[0, 0], [-24, -16], [24, -16], [-24, 16], [24, 16], [0, -20], [0, 20], [-30, 0], [30, 0]]) { const y = heightRaw(wx + i, wz + j); lo = Math.min(lo, y); hi = Math.max(hi, y); } if (hi - lo > 5.5 || hi > 34) return 0;
   const g = hash2(cu, cv, 9); return r === 4 ? (g < 0.3 ? 3 : g < 0.5 ? 5 : g < 0.78 ? 1 : 2) : g < 0.55 ? 1 : g < 0.72 ? 2 : g < 0.9 ? 4 : 0;
 }
 const mix3 = (o, r, g, b, t) => { o[0] += (r - o[0]) * t; o[1] += (g - o[1]) * t; o[2] += (b - o[2]) * t; };
@@ -123,17 +130,17 @@ function material(T, noiseTex, quality) {
       float wood = vSplat.z * smoothstep(30.0, 60.0, vWPos.y); if (wood > 0.01) col = mix(col, vec3(0.040, 0.062, 0.026) * (0.55 + 1.1 * nf.g), wood * smoothstep(90.0, 260.0, dist) * 0.72); /* отдалеч склонът се слива в гора */
       float wR = 1.0 - smoothstep(0.7 - wood * 0.17, 0.82 - wood * 0.17, st);
       if (wR > 0.01) {
-        float ax = step(abs(nW.z), abs(nW.x)); vec2 q = mix(vWPos.xy, vWPos.zy, ax) * 0.085; vec2 qa = clamp(dFdx(q), -0.2, 0.2), qb = clamp(dFdy(q), -0.2, 0.2);
+        float ax = step(abs(nW.z), abs(nW.x)); vec3 wp = vWPos + (nf.rgb - 0.5) * 16.0 + (nz.rgb - 0.5) * 4.0; vec2 q = mix(wp.xy, wp.zy, ax) * 0.085; /* изкривено: пластовете не вървят по конец */ vec2 qa = clamp(dFdx(q), -0.2, 0.2), qb = clamp(dFdy(q), -0.2, 0.2);
         vec3 r = gt(q, 2.0, qa, qb); vec2 rn = gn(q, 2.0, qa, qb);
         #ifndef LOWQ
         r = mix(r, gt(q * 0.27 + 0.4, 2.0, qa * 0.27, qb * 0.27), 0.45); rn = rn * 0.8 + gn(q * 0.27 + 0.4, 2.0, qa * 0.27, qb * 0.27) * 0.9;
         #endif
-        r *= mix(vec3(1.12, 1.02, 0.86), vec3(0.94, 0.98, 1.04), smoothstep(45.0, 140.0, vWPos.y)) * (0.72 + 0.4 * nf.g + 0.14 * sin(vWPos.y * 0.7 + nz.r * 5.0)); // пластове
+        r *= mix(vec3(1.12, 1.02, 0.86), vec3(0.94, 0.98, 1.04), smoothstep(45.0, 140.0, vWPos.y)) * (0.72 + 0.4 * nf.g + 0.05 * sin(vWPos.y * 0.5 + nz.r * 9.0 + nf.g * 14.0)); // пластове
         r = mix(r, r * vec3(0.66, 0.82, 0.42), smoothstep(0.5, 0.75, st) * 0.6 * (1.0 - smoothstep(130.0, 165.0, vWPos.y))); wR = hb(wR, 0.5 + (dot(r, vec3(0.333)) - 0.2) * 2.0);
         col = mix(col, r, wR); gNW = mix(gNW, nW + (ax > 0.5 ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0)) * (1.0 - smoothstep(80.0, 300.0, dist)), wR);
       }
-      float wN = smoothstep(196.0, 214.0, vWPos.y + (nz.r - 0.5) * 34.0 + (nf.r - 0.5) * 44.0 + (nW.y - 0.8) * 46.0 - nW.z * 46.0) * smoothstep(0.5, 0.7, st);
-      if (wN > 0.01) { vec3 sn = gt(p * 0.13, 4.0, dx * 0.13, dy * 0.13); wN = hb(wN, 1.0 - h); col = mix(col, sn * 0.88, wN); gNW = mix(gNW, nW + vec3(gn(p * 0.13, 4.0, dx * 0.13, dy * 0.13) * 0.8, 0.0).xzy, wN); gSpec = mix(gSpec, 1.2, wN); }
+      float wN = smoothstep(182.0, 226.0, vWPos.y + (nz.r - 0.5) * 40.0 + (nz.a - 0.5) * 22.0 + (nf.r - 0.5) * 44.0 + (nW.y - 0.8) * 46.0 - nW.z * 46.0) * smoothstep(0.5, 0.74, st);
+      if (wN > 0.01) { vec3 sn = gt(p * 0.13, 4.0, dx * 0.13, dy * 0.13); wN = mix(wN, hb(wN, 1.0 - h), 0.5); /* мек преход: рехав сняг между тревата и камъка */ col = mix(col, sn * 0.88, wN); gNW = mix(gNW, nW + vec3(gn(p * 0.13, 4.0, dx * 0.13, dy * 0.13) * 0.8, 0.0).xzy, wN); gSpec = mix(gSpec, 1.2, wN); }
       if (vWPos.y < 0.12) col *= mix(1.0, 0.6, smoothstep(0.12, -0.35, vWPos.y));
       float cl = smoothstep(0.5, 0.72, texture2D(uNoise, p * 0.0011 + vec2(uTime * 0.0016, uTime * 0.0007)).r) * (1.0 - uNight);
       gLum = dot(col, vec3(0.333)); diffuseColor.rgb = col * (1.0 - 0.38 * cl);`)

@@ -5,6 +5,7 @@ import { rng, hash2, noise2 } from '../../shared/noise.js';
 import { GB } from './world-geo.js';
 import { U } from './world-atmo.js';
 import { buildVariant, tagVariants } from './hd-mats.js';
+import { isHigh } from '../core/quality.js';
 import { LEAF } from './world-tex.js';
 import { Leaf } from './world-flora.js';
 
@@ -220,7 +221,7 @@ function blossomTree(x, y, z) {
   const g = L.build(); g.translate(x, y, z); return g;
 }
 export function createTowns({ scene, atlas, noiseTex, quality }) {
-  let mat = null, leafMat = null;
+  let mat = null, leafMat = null, hq = false;
   const by = new Map(); for (const p of TOWN_LAYOUT) { if (!by.has(p.poi)) by.set(p.poi, []); by.get(p.poi).push(p); }
   const built = new Map(); let view = 900, dview = 130, nl = 2;
   const lights = [0, 1].map(() => { const l = new THREE.PointLight('#ff9a48', 0, 17, 1.6); scene.add(l); return l; });
@@ -228,15 +229,15 @@ export function createTowns({ scene, atlas, noiseTex, quality }) {
   const fm = new THREE.Mesh(fg, new THREE.ShaderMaterial({ vertexShader: FV, fragmentShader: FF, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, map: { value: atlas }, uNoise: { value: noiseTex }, uC0: { value: new THREE.Vector4(...LEAF.flame) }, uC1: { value: new THREE.Vector4(...LEAF.smoke) } } })); fm.frustumCulled = false; fm.renderOrder = 6; fm.name = 'fires'; scene.add(fm);
   function build(id) {
     const main = new GB(), det = new GB(), vr = new Map([[main, []], [det, []]]), fx = FX = { fires: [], smokes: [] }; main.fl = det.fl = 0;
-    for (const p of by.get(id)) { const f = B[p.t]; if (!f) continue; const g = DETAIL.has(p.t) ? det : main, R = rng((hash2(Math.round(p.x * 10), Math.round(p.z * 10), 8) * 4294967296) >>> 0); vr.get(g).push([g.p.length / 3, buildVariant(p, p.x, p.z)]); g.push(p.x, heightAt(p.x, p.z), p.z, p.rot); f(g, p, R); g.st.length = 1; }
+    for (const p of by.get(id)) { const f = B[p.t]; if (!f) continue; const g = DETAIL.has(p.t) ? det : main, R = rng((hash2(Math.round(p.x * 10), Math.round(p.z * 10), 8) * 4294967296) >>> 0); vr.get(g).push([g.p.length / 3, buildVariant(p, p.x, p.z), heightAt(p.x, p.z)]); g.push(p.x, heightAt(p.x, p.z), p.z, p.rot); f(g, p, R); g.st.length = 1; }
     FX = null; const c = POIS[id], out = { x: c.x, z: c.z, r: c.radius, fx, meshes: [] };
-    for (const [g, d] of [[main, false], [det, true]]) if (g.i.length) { const o = g.build(); tagVariants(o, vr.get(g)); o.translate(-c.x, 0, -c.z); const m = new THREE.Mesh(o, mat); m.position.set(c.x, 0, c.z); m.castShadow = m.receiveShadow = true; m.userData.detail = d; m.name = `town:${id}${d ? ':d' : ''}`; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); out.meshes.push(m); out.tris = (out.tris || 0) + g.tris; }
+    for (const [g, d] of [[main, false], [det, true]]) if (g.i.length) { const o = g.build(); o.userData.vr = vr.get(g); tagVariants(o, hq); o.translate(-c.x, 0, -c.z); const m = new THREE.Mesh(o, mat); m.position.set(c.x, 0, c.z); m.castShadow = m.receiveShadow = true; m.userData.detail = d; m.name = `town:${id}${d ? ':d' : ''}`; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); out.meshes.push(m); out.tris = (out.tris || 0) + g.tris; }
     for (const p of by.get(id)) if (p.t === 'samodiva_tree') { const m = new THREE.Mesh(blossomTree(0, 0, 0), leafMat); m.position.set(p.x, heightAt(p.x, p.z), p.z); m.castShadow = m.receiveShadow = true; m.name = 'blossom'; m.userData.leaf = true; scene.add(m); out.meshes.push(m); }
     return out;
   }
   let fx_ = -1, fz_ = 1e9, near = [];
   function fires(x, z) { near = []; let n = 0; for (const b of built.values()) { if (Math.hypot(b.x - x, b.z - z) > 320) continue; for (const f of b.fx.fires) { near.push(f); for (let k = 0; k < 3 && n < MAX; k++, n++) { fP.array.set(f, n * 4); fK.array[n * 2] = 0; fK.array[n * 2 + 1] = k; } } for (const f of b.fx.smokes) for (let k = 0; k < 5 && n < MAX; k++, n++) { fP.array.set(f, n * 4); fK.array[n * 2] = 1; fK.array[n * 2 + 1] = k; } } fg.instanceCount = n; fm.visible = n > 0; fP.needsUpdate = fK.needsUpdate = true; }
-  const setQuality = (q, mats) => { if (mats) { mat = mats.town; leafMat = mats.leaf; for (const b of built.values()) for (const m of b.meshes) m.material = m.userData.leaf ? leafMat : mat; } view = { low: 520, medium: 900, high: 1400 }[q]; dview = { low: 80, medium: 140, high: 220 }[q]; nl = q === 'low' ? 0 : 2; lights.forEach((l) => { l.visible = nl > 0; }); };
+  const setQuality = (q, mats) => { hq = isHigh(q); for (const b of built.values()) for (const m of b.meshes) tagVariants(m.geometry, hq); if (mats) { mat = mats.town; leafMat = mats.leaf; for (const b of built.values()) for (const m of b.meshes) m.material = m.userData.leaf ? leafMat : mat; } view = { low: 520, medium: 900, high: 1400 }[q]; dview = { low: 80, medium: 140, high: 220 }[q]; nl = q === 'low' ? 0 : 2; lights.forEach((l) => { l.visible = nl > 0; }); };
   setQuality(quality);
   return {
     setQuality,

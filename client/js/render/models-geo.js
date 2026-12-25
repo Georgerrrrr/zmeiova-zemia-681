@@ -227,7 +227,7 @@ export class Geo {
     const nn = new Int8Array(N * 4), cc = new Uint8Array(N * 4), mm = new Uint8Array(N * 4), nr = this.n;
     for (let k = 0; k < N; k++) {
       for (let j = 0; j < 3; j++) { nn[k * 4 + j] = Math.round(Math.max(-1, Math.min(1, nr[k * 3 + j])) * 127); cc[k * 4 + j] = Math.round(Math.sqrt(Math.max(0, Math.min(1, this.c[k * 3 + j]))) * 255); }
-      cc[k * 4 + 3] = ao[k]; mm[k * 4] = this.m[k * 3]; mm[k * 4 + 1] = Math.round(Math.min(1, this.m[k * 3 + 1]) * 255); mm[k * 4 + 2] = Math.round(Math.min(1, this.m[k * 3 + 2]) * 255);
+      cc[k * 4 + 3] = this.m[k * 3] === 17 ? 255 - (255 - ao[k]) * 0.4 : ao[k]; mm[k * 4] = this.m[k * 3]; mm[k * 4 + 1] = Math.round(Math.min(1, this.m[k * 3 + 1]) * 255); mm[k * 4 + 2] = Math.round(Math.min(1, this.m[k * 3 + 2]) * 255);
     }
     g.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(cc, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(mm, 4, false));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.u), 2));

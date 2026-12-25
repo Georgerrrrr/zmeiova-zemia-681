@@ -147,13 +147,13 @@ export function createFlora({ scene, renderer, atlas, quality }) {
     const key = i * 4096 + j; let o = cl.get(key); if (o) return o; if (cl.size > 900) cl.clear(); cl.set(key, o = []); const R = rng((hash2(i, j, 21) * 4294967296) >>> 0), x0 = i * CL, z0 = j * CL;
     for (let n = 0; n < 9; n++) { const x = x0 + R() * CL, z = z0 + R() * CL, u = R(), v = R(), w = R(); if (isSea(x, z) || Math.abs(x) > WORLD_W / 2 - 8 || Math.abs(z) > WORLD_D / 2 - 8) continue; const y = heightAt(x, z), P = poiAt(x, z); if (P && P.kind !== 'landmark' && P.kind !== 'altar') continue; if (waterAt(x, z) > y - 0.05 || roadDist(x, z) < 0.4) continue;
       const dx = (heightAt(x + 1.5, z) - heightAt(x - 1.5, z)) / 3, dz = (heightAt(x, z + 1.5) - heightAt(x, z - 1.5)) / 3, g = Math.hypot(dx, dz), mt = clamp((y - 45) / 90, 0, 1), rg = regionIndexAt(x, z), nn = noise2(x / 23, z / 23) * 0.5 + 0.5; let type = null, s = 1;
-      if (g > 1.0 && n < 5 && !P) { if (u < 0.34 + mt * 0.1) { type = 'x_crag'; s = 1 + w * w * 3.2; } }
+      if (g > 1.0 && n < 5 && !P) { if (g < 2.2 && u < 0.24 + mt * 0.1) { type = 'x_crag'; s = 1 + w * w * 3.2; } }
       else if (g > 0.95) continue;
       else if (u < 0.05 + mt * 0.34 * nn + (riverDist(x, z) < 4 ? 0.3 : 0) + (roadDist(x, z) < 3 ? 0.12 : 0)) { type = 'x_pebble'; s = 0.5 + w * w * 1.3; }
       else if (P) continue;
       else if (y > 100 && y < 205 && nn > 0.5 && v < 0.3 && rg !== 0) { type = 'x_klek'; s = 0.7 + w * 0.7; }
       else if (y < 118 && v < 0.05 + forestAt(x, z) * 0.13) { type = 'x_shrub'; s = 0.6 + w * 0.6; }
-      if (type) o.push({ id: -1, type, x, y: y - (type === 'x_crag' ? s * (0.35 + Math.min(0.42, (g - 1) * 0.6)) : type === 'x_pebble' ? 0.05 * s : 0.05), z, rot: v * TAU * 7 % TAU, scale: s }); }
+      if (type) o.push({ id: -1, type, x, y: y - (type === 'x_crag' ? s * 0.25 : type === 'x_pebble' ? 0.05 * s : 0.05), z, rot: v * TAU * 7 % TAU, scale: s }); }
     return o;
   }
   const clutterNear = (x, z, r, out) => { for (let i = Math.floor((x - r) / CL); i <= Math.floor((x + r) / CL); i++) for (let j = Math.floor((z - r) / CL); j <= Math.floor((z + r) / CL); j++) if (Math.hypot((i + 0.5) * CL - x, (j + 0.5) * CL - z) < r + 8) for (const n of clutter(i, j)) out.push(n); return out; };
@@ -168,12 +168,18 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   const tw = (t) => t.startsWith('tree_');
   // ---- близки модели
   const dead_ = new Set(), shakes = new Map(), falls = new Map(), mat = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(); let cx = 1e9, cz = 1e9, dirty = true; const bins = {};
+  const nY = new THREE.Vector3();
+  /** Камък по склон: накланя се по терена и потъва толкова, че да не виси откъм ниското. */
+  function seat(n) {
+    const e = 1.1 * n.scale + 0.4, dx = (heightAt(n.x + e, n.z) - heightAt(n.x - e, n.z)) / (2 * e), dz = (heightAt(n.x, n.z + e) - heightAt(n.x, n.z - e)) / (2 * e), g = Math.hypot(dx, dz), t = Math.min(1, g / 0.35);
+    nY.set(-dx * t, 1, -dz * t).normalize(); const o = new THREE.Quaternion().setFromUnitVectors(Y, nY); return { x: o.x, y: o.y, z: o.z, w: o.w, d: Math.min(0.62, Math.max(0, g - 0.25) * 0.55), nx: nY.x, ny: nY.y, nz: nY.z };
+  }
   function refill(x, z) {
     for (const t in M) (bins[t] ??= []).length = 0; const R = rad.tree, r2 = rad.small ** 2, L = clutterNear(x, z, rad.clutter, decorNear(x, z, R, nodesNear(x, z, R)));
     for (const n of L) { const tree = n.type.startsWith('tree_'); if (n.id >= 0 && dead_.has(n.id)) { if (tree) { bins.stump.push(n); if (falls.has(n.id)) bins[n.type].push(n); } continue; } if (!tree && n.type !== 'x_crag' && (n.x - x) ** 2 + (n.z - z) ** 2 > r2) continue; bins[n.type]?.push(n); }
     for (const t in bins) { let m = M[t]; const b = bins[t]; if (b.length > m.instanceMatrix.count) m = mk(t, Math.ceil(b.length * 1.4)); const inst = m.geometry.attributes.aInst;
-      for (let i = 0; i < b.length; i++) { const n = b[i], f = t !== 'stump' && falls.get(n.id); q.setFromAxisAngle(Y, n.rot); if (f) { const k = Math.min(1, (U.uTime.value - f.t) / 1.5); ax.set(Math.cos(f.a), 0, -Math.sin(f.a)); q.premultiply(q2.setFromAxisAngle(ax, k * k * 1.5)); }
-        const sc = n.scale; p.set(n.x, n.y - (f ? Math.max(0, U.uTime.value - f.t - 2) * 1.5 : 0) - (isRock.has(t) ? 0.12 * sc : 0), n.z); { const h1 = hash2(n.x * 10 | 0, n.z * 10 | 0, 2), h3 = tw(t) ? hash2(n.x * 10 | 0, n.z * 10 | 0, 6) : 0.4; s.set(sc * (0.86 + 0.34 * h3), sc * (tw(t) ? 0.86 + 0.3 * h1 : 0.92 + 0.16 * h1), sc * (0.86 + 0.34 * h3)); } m.setMatrixAt(i, mat.compose(p, q, s)); inst.array[i * 2] = shakes.get(n.id) ?? -99; inst.array[i * 2 + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); }
+      for (let i = 0; i < b.length; i++) { const n = b[i], f = t !== 'stump' && falls.get(n.id); q.setFromAxisAngle(Y, n.rot); if (f) { const k = Math.min(1, (U.uTime.value - f.t) / 1.5); ax.set(Math.cos(f.a), 0, -Math.sin(f.a)); q.premultiply(q2.setFromAxisAngle(ax, k * k * 1.5)); } const st = isRock.has(t) ? n.seat ??= seat(n) : null; if (st) q.premultiply(q2.set(st.x, st.y, st.z, st.w));
+        const sc = n.scale; p.set(n.x, n.y - (f ? Math.max(0, U.uTime.value - f.t - 2) * 1.5 : 0) - (st ? 0.12 * sc : 0), n.z); if (st) { const d = st.d * sc; p.x -= st.nx * d; p.y -= st.ny * d; p.z -= st.nz * d; } { const h1 = hash2(n.x * 10 | 0, n.z * 10 | 0, 2), h3 = tw(t) ? hash2(n.x * 10 | 0, n.z * 10 | 0, 6) : 0.4; s.set(sc * (0.86 + 0.34 * h3), sc * (tw(t) ? 0.86 + 0.3 * h1 : 0.92 + 0.16 * h1), sc * (0.86 + 0.34 * h3)); } m.setMatrixAt(i, mat.compose(p, q, s)); inst.array[i * 2] = shakes.get(n.id) ?? -99; inst.array[i * 2 + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); }
       m.count = b.length; m.visible = b.length > 0; m.instanceMatrix.needsUpdate = true; inst.needsUpdate = true; }
     im.uniforms.uNear.value.set(x, 0, z, R); cx = x; cz = z; dirty = false;
   }
@@ -194,12 +200,12 @@ export function createFlora({ scene, renderer, atlas, quality }) {
     for (let i = 0; i < per; i++) {
       const x = x0 + (s0 + i * 0.7548777 + R() * 0.02) % 1 * GT, z = z0 + (s1 + i * 0.5698403 + R() * 0.02) % 1 * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = heightAt(x, z); if (y < 0.5 || y > 196 + u * 22 || waterAt(x, z) > y - 0.1) continue;
       const g = groundAt(x, z, y); if (g.dirt > 0.3 + u * 0.3 || g.sand > 0.35 + u * 0.4) continue;
-      const e = 1.1, dx = heightAt(x + e, z) - y, dz = heightAt(x, z + e) - y; if (dx * dx + dz * dz > 0.85) continue; if (y > 150) { const ny = 1 / Math.sqrt(1 + (dx * dx + dz * dz) / 1.21); if (y + (ny - 0.8) * 46 + dz / 1.1 * ny * 46 > 184 + u * 14) continue; } // върху снега няма трева
+      const e = 1.1, dx = heightAt(x + e, z) - y, dz = heightAt(x, z + e) - y; if (dx * dx + dz * dz > 0.85) continue; if (y > 150) { const ny = 1 / Math.sqrt(1 + (dx * dx + dz * dz) / 1.21); if (y + (ny - 0.8) * 46 + dz / 1.1 * ny * 46 > 172 + u * 20) continue; } // върху снега няма трева
       let kind, lo = 0.8, hi = 1.1; const r = regionIndexAt(x, z);
       if (g.f === 2) continue; if (g.f && (g.f !== 4 || u < 0.6)) { kind = FIELD[g.f]; if (g.f === 3 || g.f === 5) { if (Math.abs(((x * 0.39 + z * 0.92) / 1.5) % 1) > 0.45) continue; lo = 0.7; hi = 0.95; } }
       else { const patch = noise2(x / 13, z / 13); if (patch < -0.55 + v * 0.2) continue; const F = FLOW[r]; let t = 0; for (const f of F) t += f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); let k = v * t; for (const f of F) { k -= f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); kind = f[0]; lo = f[2]; hi = f[3]; if (k <= 0) break; } if (g.forest > 0.5 && kind !== 'fern' && u < g.forest * 0.55) continue; }
       const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (g.city ? 0.62 : 1) * (lo + (hi - lo) * w) * (y > 112 ? 0.8 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5));
-      const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; const al = tint ? clamp((y - 60) / 45, 0, 1) : 0; C[k + 3] = tint ? 0.12 + 0.36 * al : 1; if (al) { P[k + 3] *= 1 - 0.34 * al; for (let q = 0; q < 3; q++) C[k + q] *= 1 + al * 0.18; } // високо: нисък широк чим с цвета на земята D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
+      const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; const sl = Math.sqrt(dx * dx + dz * dz) / e; if (y > 120 && sl > 0.42 && u > 0.3) continue; const al = tint ? clamp((y - 60) / 45, 0, 1) * clamp(1.25 - 1.7 * sl, 0.1, 1) : 0; /* по стръмното туфите са тесни: широките биха висели */ C[k + 3] = tint ? 0.12 + 0.36 * al : 1; if (al) { P[k + 3] *= 1 - 0.34 * al; for (let q = 0; q < 3; q++) C[k + q] *= 1 + al * 0.18; } /* високо: нисък широк чим с цвета на земята */ D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
     }
     for (let k = (b + n) * 4; k < (b + per) * 4; k += 4) P[k + 3] = 0;
     for (const a of ['iPos', 'iCol', 'iCell']) { A[a].addUpdateRange(b * 4, per * 4); A[a].needsUpdate = true; }

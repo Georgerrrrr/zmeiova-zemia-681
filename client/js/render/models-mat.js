@@ -158,8 +158,8 @@ function patch(sh, ghost) {
           vec3 ev = mix(gr * .22, sk * .62, smoothstep(-w, w, u)) + sk * .55 * exp(-u * u * (14. - 10. * rg)); if (metal) ev = mix(ev, vec3(dot(ev, vec3(.33))) * vec3(1.03, 1., .96), .75); outgoingLight += ev * ao * (metal ? diffuseColor.rgb * (.45 + .75 * gl) : vec3(.05 + .5 * r3) * gl * gl) * (1.1 - .5 * rg); }
       #endif
       #if NUM_DIR_LIGHTS > 0
-        ${HD ? `if (skin) { vec3 Ld = directionalLights[0].direction; float w = saturate((dot(normal, Ld) + .5) / 1.5), n0 = saturate(dot(normal, Ld)); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (vec3(.115, .034, .016) * max(0., w - n0) * 1.4 + vec3(.34, .07, .03) * pow(saturate(dot(vd, -Ld)), 3.) * r3) * vAo; }` : ''}
-        if (skin) { float nl = dot(normal, directionalLights[0].direction); outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(.105, .026, .012) * smoothstep(-.45, .12, nl) * (1. - smoothstep(.12, .7, nl)) * vAo; }
+        ${HD ? `if (skin) { vec3 Ld = directionalLights[0].direction; float w = saturate((dot(normal, Ld) + .5) / 1.5), n0 = saturate(dot(normal, Ld)); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (vec3(.070, .030, .018) * max(0., w - n0) + vec3(.34, .07, .03) * pow(saturate(dot(vd, -Ld)), 3.) * r3) * vAo; }` : ''}
+        if (skin) { float nl = dot(normal, directionalLights[0].direction); outgoingLight += diffuseColor.rgb * directionalLights[0].color * ${HD ? 'vec3(.026, .012, .008)' : 'vec3(.105, .026, .012)'} * smoothstep(-.45, .12, nl) * (1. - smoothstep(.12, .7, nl)) * vAo; }
         if (card || vLay == ${L.hair}.) { vec3 hv = normalize(vd + directionalLights[0].direction); float s = dot(hv, normal); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (.10 * pow(max(s, 0.), 18.)) * vAo * dt.g * (soft ? .15 : 1.); }
       #endif
       outgoingLight = mix(outgoingLight, vFx.rgb, vFx.a);

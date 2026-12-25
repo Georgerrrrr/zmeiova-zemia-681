@@ -25,7 +25,7 @@ struct Sur { vec3 c; vec2 n; float r, h, a; };
 Sur rd(int l, vec2 u, vec2 a, vec2 b){
   float k = uHas[l]; Sur s = Sur(vec3(0.0), vec2(0.0), 0.9, 0.5, 1.0);
   if (k < 1.0) { float f = float(FB[l]); s.c = textureGrad(uG, vec3(u, f), a, b).rgb; s.n = textureGrad(uGN, vec3(u, f), a, b).rg * 2.0 - 1.0; s.h = clamp(dot(s.c, vec3(0.8)), 0.0, 1.0); }
-  if (k > 0.0) { vec4 C = textureGrad(uHC, vec3(u, float(l)), a, b), M = textureGrad(uHM, vec3(u, float(l)), a, b); s.c = mix(s.c, C.rgb, k); s.a = mix(1.0, C.a, k); s.n = mix(s.n, M.rg * 2.0 - 1.0, k); s.r = mix(s.r, M.b, k); s.h = mix(s.h, M.a, k); }
+  if (k > 0.0) { vec4 C = textureGrad(uHC, vec3(u, float(l)), a, b), M = textureGrad(uHM, vec3(u, float(l)), a, b); s.c = mix(s.c, C.rgb KC, k); s.a = mix(1.0, C.a, k); s.n = mix(s.n, M.rg * 2.0 - 1.0, k); s.r = mix(s.r, M.b, k); s.h = mix(s.h, M.a, k); }
   return s;
 }
 Sur mx(Sur p, Sur q, float t){ return Sur(mix(p.c, q.c, t), mix(p.n, q.n, t), mix(p.r, q.r, t), mix(p.h, q.h, t), mix(p.a, q.a, t)); }
@@ -33,14 +33,14 @@ Sur mx(Sur p, Sur q, float t){ return Sur(mix(p.c, q.c, t), mix(p.n, q.n, t), mi
 float hw(float hp, float hq, float w){ float A = hp + 1.0 - w, B = hq * 0.9 + w, m = max(A, B) - 0.16, x = max(A - m, 0.0), y = max(B - m, 0.0); return y / (x + y) * smoothstep(0.0, 0.05, w); }
 vec3 envSky(vec3 N, vec3 V, float r){ // небето като източник: отражението се размива с грапавостта
   vec3 R = normalize(mix(reflect(-V, N), N, r * r)); vec3 avg = uSkyHor * 0.62 + uSkyTop * 0.38, gr = (uAmb * 0.5 + uLightCol * max(uLightDir.y, 0.0) * 0.16) * vec3(0.30, 0.27, 0.19);
-  vec3 s = mix(skyBase(normalize(vec3(R.x, max(R.y, 0.0) + 0.01, R.z))), avg, smoothstep(0.25, 0.9, r)); float e = 0.10 + r * 0.45; return mix(gr, s, smoothstep(-e, e, R.y));
+  vec3 s = mix(skyBase(normalize(vec3(R.x, max(R.y, 0.0) + 0.01, R.z))), avg, smoothstep(0.25, 0.9, r)); float e = 0.10 + r * 0.45; return mix(gr, s, smoothstep(-e, e, R.y)) * mix(1.0, 0.22, smoothstep(0.35, 0.8, r)); // грапавото се самозасенчва под полегат ъгъл
 }`;
 const LIGHT = (s) => s
   .replace('#include <roughnessmap_fragment>', 'float roughnessFactor = gR;').replace('#include <metalnessmap_fragment>', 'float metalnessFactor = gM;')
   .replace('#include <lights_fragment_end>', /* glsl */`{ vec3 Nw = inverseTransformDirection(geometryNormal, viewMatrix), Vw = normalize(cameraPosition - vWPos); radiance += envSky(Nw, Vw, material.roughness);
       irradiance *= 0.93 + 0.14 * dot(Nw, normalize(vec3(uSunDir.x, 0.3, uSunDir.z))); } // откъм слънцето небето е по-светло
     #include <lights_fragment_end>`)
-  .replace('#include <aomap_fragment>', /* glsl */`{ float nv = saturate(dot(geometryNormal, geometryViewDir)); reflectedLight.indirectDiffuse *= gA; reflectedLight.indirectSpecular *= computeSpecularOcclusion(nv, gA, material.roughness); reflectedLight.directDiffuse *= mix(1.0, gA, 0.4); reflectedLight.directSpecular *= gA; }`);
+  .replace('#include <aomap_fragment>', /* glsl */`{ float nv = saturate(dot(geometryNormal, geometryViewDir)); reflectedLight.indirectDiffuse *= mix(1.0, gA, 0.5) * GAIN; reflectedLight.indirectSpecular *= computeSpecularOcclusion(nv, gA, material.roughness); reflectedLight.directDiffuse *= mix(1.0, gA, 0.15) * GAIN; reflectedLight.directSpecular *= gA; float mt = mix(1.0, 0.22, smoothstep(0.25, 0.7, material.roughness)); reflectedLight.directSpecular *= mt; reflectedLight.indirectSpecular *= mt; }`);
 const bind = (s, T, k) => { const h = T.hd.uniforms[k]; Object.assign(s.uniforms, { uG: { value: T[k] }, uGN: { value: T[k + 'N'] }, uHC: h.c, uHM: h.m, uHas: h.has, uLightDir: U.uLightDir, uLightCol: U.uLightCol, uAmb: U.uAmb }); };
 
 // ---------- земя
@@ -94,25 +94,33 @@ gNW = nW + vec3(A.n.x, 0.0, A.n.y) * nearK * 0.95;
 #ifdef ULTRA
 { float k = (1.0 - smoothstep(3.0, 11.0, dist)) * uHas[1]; if (k > 0.0) { vec4 d = textureGrad(uHM, vec3(p * 1.73, 1.0), dx * 1.73, dy * 1.73); gNW.xz += (d.rg * 2.0 - 1.0) * 0.4 * k; A.c *= 1.0 + (d.a - 0.45) * 0.3 * k; } } // зърно отблизо
 #endif
-float wR = 1.0 - smoothstep(0.7, 0.82, stp);
+float wood = vSplat.z * smoothstep(30.0, 60.0, vWPos.y); if (wood > 0.01) A.c = mix(A.c, vec3(0.040, 0.062, 0.026) * (0.55 + 1.1 * nf.g), wood * smoothstep(90.0, 260.0, dist) * 0.72); // като в world-terrain.js: отдалеч склонът се слива в гора
+float wR = 1.0 - smoothstep(0.7 - wood * 0.17, 0.82 - wood * 0.17, stp);
 if (wR > 0.01) {
-  vec3 w3 = pow(abs(nW), vec3(6.0)); float zx = w3.x / (w3.x + w3.z + 1e-4); Sur R = Sur(vec3(0.0), vec2(0.0), 0.0, 0.0, 0.0); vec3 rn = vec3(0.0); float W = 0.0;
-  float ss = (1.0 - rg.g) * (1.0 - rg.b) * smoothstep(0.45, 0.6, nf.b + 0.3 * rg.r), ms = smoothstep(0.35, 0.7, rg.b + (nz.g - 0.5) * 0.8) * (1.0 - smoothstep(110.0, 160.0, vWPos.y)); int alt = ss > ms * 0.8 ? 16 : 17; float wa = abs(ss - ms * 0.8) * 1.6; wa = clamp(wa, 0.0, 1.0) * (alt == 17 ? 0.75 : 1.0);
-  for (int i = 0; i < 2; i++) { float w = i == 0 ? zx : 1.0 - zx; if (w < 0.08) continue; vec2 q = (i == 0 ? vWPos.zy : vWPos.xy) * 0.085, qa = clamp(dFdx(q), -0.2, 0.2), qb = clamp(dFdy(q), -0.2, 0.2);
-    Sur s = rd(2, q, qa, qb), t = rd(2, q * 0.27 + 0.4, qa * 0.27, qb * 0.27); s.c = mix(s.c, t.c, 0.4); s.n = s.n * 0.9 + t.n * 0.8; if (wa > 0.02) { float sc = alt == 16 ? 1.3 : 2.6; Sur m = rd(alt, q * sc, qa * sc, qb * sc); s = mx(s, m, hw(s.h, m.h, wa)); }
-    w *= 0.4 + s.h; W += w; R.c += s.c * w; R.r += s.r * w; R.h += s.h * w; R.a += s.a * w; rn += (i == 0 ? vec3(0.0, s.n.y, s.n.x) : vec3(s.n, 0.0)) * w; }
-  R.c /= W; R.r /= W; R.h /= W; R.a /= W; rn /= W;
-  R.c *= mix(vec3(1.10, 1.02, 0.88), vec3(0.94, 0.98, 1.04), smoothstep(45.0, 140.0, vWPos.y)) * (0.74 + 0.4 * nf.g + 0.12 * sin(vWPos.y * 0.7 + nz.r * 5.0));
+  vec3 w3 = pow(abs(nW), vec3(4.0)); w3 /= w3.x + w3.y + w3.z; Sur R = Sur(vec3(0.0), vec2(0.0), 0.0, 0.0, 0.0); vec3 rn = vec3(0.0); float W = 0.0; // три проекции: нищо не се разтяга и по полегатото
+  float ss = (1.0 - rg.g) * smoothstep(-300.0, -620.0, vWPos.z + (nf.r - 0.5) * 300.0) * smoothstep(0.42, 0.6, nz.b * 0.4 + nf.g * 0.6) * (1.0 - far * 0.35) * 0.85, ms = smoothstep(0.35, 0.7, rg.b + (nz.g - 0.5) * 0.8) * (1.0 - smoothstep(110.0, 160.0, vWPos.y));
+  int alt = ss > ms * 0.8 ? 16 : 17; float wa = clamp(abs(ss - ms * 0.8) * 1.6, 0.0, 1.0) * (alt == 17 ? 0.75 : 1.0), big = smoothstep(60.0, 260.0, dist), nr = 1.0 - smoothstep(9.0, 26.0, dist);
+  vec3 P = vWPos + (nf.rgb - 0.5) * 9.0, Px = dFdx(vWPos), Py = dFdy(vWPos); // леко изкривяване: редовете камък не вървят по конец
+  for (int i = 0; i < 3; i++) { float w = i == 0 ? w3.x : i == 1 ? w3.z : w3.y; if (w < 0.12) continue; vec2 q = (i == 0 ? P.zy : i == 1 ? P.xy : P.xz) * 0.085, qa = (i == 0 ? Px.zy : i == 1 ? Px.xy : Px.xz) * 0.085, qb = (i == 0 ? Py.zy : i == 1 ? Py.xy : Py.xz) * 0.085;
+    const mat2 m1 = mat2(0.921, 0.389, -0.389, 0.921); Sur s = rd(2, q, qa, qb), t = rd(2, m1 * q * 0.27 + 0.4, m1 * qa * 0.27, m1 * qb * 0.27); t.n = transpose(m1) * t.n; s = mx(s, t, 0.42 + 0.3 * big);
+    #ifdef ULTRA
+    if (nr > 0.0) { Sur v = rd(2, m1 * q * 4.3, m1 * qa * 4.3, m1 * qb * 4.3); s.c *= mix(vec3(1.0), clamp(v.c * 4.6, 0.45, 1.8), 0.6 * nr); s.n += transpose(m1) * v.n * 0.8 * nr; s.h = mix(s.h, v.h, 0.35 * nr); } // отблизо скалата има и дребни пукнатини
+    #endif
+    if (big > 0.0) { Sur v = rd(2, m1 * q.yx * 0.083, m1 * qa.yx * 0.083, m1 * qb.yx * 0.083); s.c = mix(s.c, v.c, 0.55 * big); }
+    if (wa > 0.02) { float sc = alt == 16 ? 1.3 : 2.6; Sur m = rd(alt, q * sc, qa * sc, qb * sc); m.c = mix(m.c, rd(alt, q * sc * 0.23, qa * sc * 0.23, qb * sc * 0.23).c, 0.45 + 0.3 * big); s = mx(s, m, hw(s.h, m.h, wa)); }
+    w *= 0.4 + s.h; W += w; R.c += s.c * w; R.r += s.r * w; R.h += s.h * w; R.a += s.a * w; rn += (i == 0 ? vec3(0.0, s.n.y, s.n.x) : i == 1 ? vec3(s.n, 0.0) : vec3(s.n.x, 0.0, s.n.y)) * w; }
+  R.c /= W; R.r /= W; R.h /= W; R.a /= W; rn *= 1.5 / W;
+  R.c *= mix(vec3(1.14, 1.03, 0.86), vec3(0.97, 0.99, 1.02), smoothstep(45.0, 140.0, vWPos.y)) * (0.78 + 0.44 * nf.g) * (0.7 + 0.55 * R.h);
   R.c = mix(R.c, R.c * vec3(0.66, 0.82, 0.42), smoothstep(0.5, 0.75, stp) * 0.6 * (1.0 - smoothstep(130.0, 165.0, vWPos.y))); wR = hw(A.h, R.h, wR); A = mx(A, R, wR); gNW = mix(gNW, nW + rn * 1.1 * (1.0 - smoothstep(120.0, 420.0, dist)), wR);
 }
 { // влага: край морето приливът, край реките брегът; водата пълни ниското и заглажда
   float wet = smoothstep(0.75, 0.1, vWPos.y + (nz.g - 0.5) * 0.4) * wS; wet = max(wet, smoothstep(0.2, 0.62, vSplat.y + (nz.g - 0.5) * 0.3) * smoothstep(1.0, 2.0, vWPos.y) * (1.0 - smoothstep(0.9, 0.7, nW.y))); wet = max(wet, wM * 0.75);
   if (wet > 0.0) { float pool = smoothstep(0.55, 0.15, A.h + (1.0 - wet) * 0.8); A.c *= mix(1.0, 0.52, wet); A.r = mix(A.r, mix(0.42, 0.07, pool), wet); gNW = mix(gNW, nW, wet * (0.25 + 0.7 * pool)); A.a = mix(A.a, 1.0, pool); } }
-float wN = smoothstep(196.0, 214.0, vWPos.y + (nz.r - 0.5) * 34.0 + (nf.r - 0.5) * 44.0 + (nW.y - 0.8) * 46.0 - nW.z * 46.0) * smoothstep(0.5, 0.7, stp);
-if (wN > 0.01) { Sur q = AT(4, 0.13); q.c *= 0.88; float t = hw(A.h, q.h, wN); A = mx(A, q, t); gNW = mix(gNW, nW + vec3(q.n.x, 0.0, q.n.y) * 0.8, t); }
+float wN = smoothstep(182.0, 226.0, vWPos.y + (nz.r - 0.5) * 40.0 + (nz.a - 0.5) * 22.0 + (nf.r - 0.5) * 44.0 + (nW.y - 0.8) * 46.0 - nW.z * 46.0) * smoothstep(0.5, 0.74, stp); // снежната линия е като в world-terrain.js
+if (wN > 0.01) { Sur q = AT(4, 0.13); q.c *= 0.88; float t = mix(wN, hw(A.h, q.h, wN), 0.5); A = mx(A, q, t); gNW = mix(gNW, nW + vec3(q.n.x, 0.0, q.n.y) * 0.8, t); }
 if (vWPos.y < 0.12) A.c *= mix(1.0, 0.6, smoothstep(0.12, -0.35, vWPos.y));
 float cl = smoothstep(0.5, 0.72, texture2D(uNoise, vWPos.xz * 0.0011 + vec2(uTime * 0.0016, uTime * 0.0007)).r) * (1.0 - uNight);
-gR = clamp(mix(A.r, 0.92, far * 0.6), 0.05, 1.0); gA = mix(A.a, 1.0, far * 0.6); diffuseColor.rgb = A.c * (1.0 - 0.38 * cl);`;
+gR = clamp(mix(A.r, 0.92, far * 0.6), 0.05, 1.0); gA = mix(A.a, 1.0, far * 0.6); A.c = max(mix(vec3(dot(A.c, vec3(0.3, 0.55, 0.15))), A.c, 1.14), 0.0); diffuseColor.rgb = A.c * (1.0 - 0.38 * cl);`;
 
 /** Земя за високо/ултра. Геометрията, цветът по области и маските идват от world-terrain.js. */
 export function groundHD(T, noiseTex, quality) {
@@ -124,7 +132,7 @@ export function groundHD(T, noiseTex, quality) {
         float k = clamp((distance(wp, uCam.xz) / r - 0.68) / 0.27, 0.0, 1.0); transformed.y = mix(position.y, aMorph, k); }
         vTint = aTint; { float L = floor(aTint.a * 255.0 / 40.0 + 0.2); vTint.a = (aTint.a * 255.0 - L * 40.0) / 15.0; } vSplat = aSplat; vN = normal;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;').replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(objectNormal, 0.0)).xyz);');
-    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', COMMON(FALL.ground.length, 10, FALL.ground) + G_PARS).replace('#include <map_fragment>', G_MAP)
+    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', '#define GAIN 1.08\n#define KC\n' + COMMON(FALL.ground.length, 10, FALL.ground) + G_PARS).replace('#include <map_fragment>', G_MAP)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(gNW), 0.0)).xyz);'));
   }, 'terrHD' + quality);
   m.userData.morph = { value: new THREE.Vector2(100, 0) }; m.defines = { ...m.defines, ...(quality === 'ultra' ? { ULTRA: 1 } : {}) }; return m;
@@ -134,14 +142,22 @@ export function groundHD(T, noiseTex, quality) {
 /** Вариант на градежа 0..3 по област: 0 чисто, 1 друг майстор, 2 мъх и старост. Стените и кулите на един град са от един камък. */
 const VAR = [[0.45, 0.85], [0.5, 0.92], [0.4, 0.85], [0.2, 0.55], [0.5, 0.95], [0.2, 0.55], [0.15, 0.45], [0.2, 0.55]];
 export function buildVariant(piece, x, z) { const f = Math.abs(/^stone$|wall|tower|gate|palisade/.test(piece.t) ? [...String(piece.poi)].reduce((a, c) => a * 31 + c.charCodeAt(0) | 0, 7) * 0.6180339 % 1 : (Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1)), v = VAR[regionIndexAt(x, z)] || VAR[0]; return f < v[0] ? 0 : f < v[1] ? 1 : 2; }
-/** Записва варианта в алфата на цвета: [[първи връх, вариант], …]. */
-export function tagVariants(geo, ranges) { const c = geo.attributes.aCol; ranges.forEach(([a, v], i) => { const b = ranges[i + 1]?.[0] ?? c.count; for (let k = a; k < b; k++) c.array[k * 4 + 3] = v * 60; }); }
+/** Към върховете: вариант, случайност на зида и височина над основата му (за калта и мъха). Само за високо/ултра; на по-ниско се маха и не заема памет.
+ * geo.userData.vr: [[първи връх, вариант, y на основата], …]. */
+export function tagVariants(geo, on) {
+  const ranges = geo.userData.vr; if (!ranges || on === !!geo.attributes.aBase) return; if (!on) { geo.dispose(); geo.deleteAttribute('aBase'); return; }
+  const P = geo.attributes.position, n = P.count, d = new Uint8Array(n * 4);
+  ranges.forEach(([a, v, y0], i) => { const b = ranges[i + 1]?.[0] ?? n, h = (Math.abs(Math.sin(a * 0.37 + y0 * 12.9)) * 9973 % 1) * 255; for (let k = a; k < b; k++) { d[k * 4] = v; d[k * 4 + 1] = h; d[k * 4 + 2] = Math.min(255, Math.max(0, P.getY(k) - y0) * 10); } });
+  geo.setAttribute('aBase', new THREE.BufferAttribute(d, 4, true));
+}
 
-const B_PARS = /* glsl */`varying vec3 vC; varying vec2 vT; varying vec3 vL; varying vec3 vO; varying vec3 vNO; varying vec2 vVr; vec3 gN = vec3(0.0); float gR = 0.9, gM = 0.0, gA = 1.0;
+// снимките са по-тъмни от обикновените слоеве: изравняване на средния цвят (plaster … pinebark), за да не потъмнява при смяната
+const BG = [[1.15, 1.18, 1.26], [1, 1, 1], [0.92, 0.88, 0.9], [1.85, 1.85, 1.9], [1.62, 1.54, 1.44], [1, 1, 1], [1.1, 1.1, 1.1], [1, 1, 1], [1.12, 1.16, 1.25], [1.15, 1.2, 1.24], [1.55, 1.6, 1.7], [1, 1, 1], [1.42, 1.44, 1.46], [1.1, 1.1, 1.1], [1.5, 1.42, 1.36], [1, 1, 1], [1.25, 1.25, 1.25], [1.25, 1.25, 1.25], [1.05, 1.05, 1.05], [1.15, 1.18, 1.25], [1.5, 1.5, 1.6], [0.95, 0.92, 0.95], [1.2, 1.18, 1.15], [1.95, 1.95, 1.9], [1.6, 1.5, 1.45], [1.45, 1.45, 1.5], [1.3, 1.3, 1.3], [1.5, 1.45, 1.4]];
+const B_PARS = /* glsl */`varying vec3 vC; varying vec2 vT; varying vec3 vL; varying vec3 vO; varying vec3 vNO; varying vec4 vVr; vec3 gN = vec3(0.0); float gR = 0.9, gM = 0.0, gA = 1.0;
 int pick(int l, int v){ if (v == 0) return l; if (l == 0) return v == 1 ? 16 : 17; if (l == 1) return 18; if (l == 2) return 21; if (l == 3) return 23; if (l == 4) return v == 1 ? 4 : 24; if (l == 5) return 22; if (l == 8) return v == 1 ? 19 : 20; return l; }
 float deep(int l){ // дълбочина на релефа в метри
   return l == 1 || l == 18 ? 0.05 : l == 8 || l == 19 || l == 20 ? 0.045 : l == 2 || l == 21 ? 0.055 : l == 4 || l == 24 ? 0.07 : l == 5 || l == 22 ? 0.07 : l == 3 || l == 23 ? 0.014 : l == 0 || l == 16 ? 0.02 : l == 17 ? 0.03 : l == 14 || l == 27 ? 0.03 : l == 7 ? 0.006 : 0.0; }`;
-const B_MAP = /* glsl */`float layF = floor(vL.x + 0.5); int lay = int(layF); float bd = distance(vWPos, cameraPosition); bool tri = lay == 10 || lay == 11; Sur S; vec2 dux = dFdx(vT), duy = dFdy(vT); vec3 q3 = vO * vL.z, qx = dFdx(q3), qy = dFdy(q3);
+const B_MAP = /* glsl */`float layF = floor(vL.x + 0.5); int lay = int(layF); float bd = distance(vWPos, cameraPosition); bool tri = lay == 10 || lay == 11; Sur S; vec2 vT2 = vT; vec2 dux = dFdx(vT), duy = dFdy(vT); vec3 q3 = vO * vL.z, qx = dFdx(q3), qy = dFdy(q3);
 vec3 e1 = dFdx(vWPos), e2 = dFdy(vWPos), Nf = normalize(cross(e1, e2)); float det = dux.x * duy.y - dux.y * duy.x; bool okT = abs(det) > 1e-12; vec3 tgU = vec3(0.0), btU = vec3(0.0); if (okT) { tgU = (e1 * duy.y - e2 * dux.y) / det; btU = (e2 * dux.x - e1 * duy.x) / det; }
 if (tri) {
   vec3 Nt = normalize(vNO), w = pow(abs(Nt), vec3(5.0)); w /= w.x + w.y + w.z; S = Sur(vec3(0.0), vec2(0.0), 0.0, 0.0, 0.0); float W = 0.0; int alt = lay; float wa = 0.0;
@@ -151,19 +167,24 @@ if (tri) {
     k *= 0.35 + s.h; W += k; S.c += s.c * k; S.r += s.r * k; S.a += s.a * k; S.h += s.h * k; gN += (i == 0 ? vec3(0.0, s.n.y, s.n.x) : i == 1 ? vec3(s.n.x, 0.0, s.n.y) : vec3(s.n, 0.0)) * k; }
   S.c /= W; S.r /= W; S.a /= W; S.h /= W; gN /= W; if (lay == 10) S.c = mix(S.c, S.c * vec3(0.72, 0.86, 0.5), smoothstep(0.55, 0.95, Nt.y) * 0.45);
 } else {
-  int l2 = pick(lay, int(vVr.x + 0.5)); if (lay == 14) l2 = fract(vVr.y * 5.1) < 0.35 ? 27 : 14; vec2 u = vT;
+  int l2 = pick(lay, int(vVr.x + 0.5)); if (lay == 14) l2 = fract(vVr.y * 5.1) < 0.35 ? 27 : 14; if (l2 == 2 || l2 == 21) { vT2 = vT * 0.62; dux *= 0.62; duy *= 0.62; tgU /= 0.62; btU /= 0.62; } vec2 u = vT2; // керемидите в истински размер
   #ifdef ULTRA
   { float D = deep(l2) * (1.0 - smoothstep(10.0, 22.0, bd)); if (D > 0.0005 && okT && uHas[l2] >= 1.0) { // паралакс
     vec3 V = (cameraPosition - vWPos) / bd; float vn = max(abs(dot(V, Nf)), 0.28); vec2 o = -vec2(dot(V, tgU) / max(dot(tgU, tgU), 1e-6), dot(V, btU) / max(dot(btU, btU), 1e-6)) / vn * D; const float n = 14.0; float t = 0.0, h0 = 1.0, h = 1.0;
     for (float i = 0.0; i < n; i++) { h = textureGrad(uHM, vec3(u + o * t, float(l2)), dux, duy).a; if (h >= 1.0 - t) break; h0 = h; t += 1.0 / n; } float a = h - (1.0 - t), b = (1.0 - t + 1.0 / n) - h0; u += o * (t - clamp(a / max(a + b, 1e-3), 0.0, 1.0) / n); } }
   #endif
-  S = rd(l2, u, dux, duy);
+  S = rd(l2, u, dux, duy); float kr = uHas[l2]; bool stone = l2 == 1 || l2 == 18 || l2 == 8 || l2 == 19 || l2 == 20, roof = l2 == 2 || l2 == 21 || l2 == 5 || l2 == 22;
+  S.n *= stone ? 1.7 : roof ? 1.8 : 1.3; if (stone || roof || l2 == 4 || l2 == 24) S.c *= mix(1.0, 0.58 + 0.78 * S.h, kr); // изпъкналото е светло, фугите тъмни: релефът се чете и отдалеч
+  if (l2 != 7 && l2 != 13 && l2 != 9) { float hs = vVr.y; S.c *= mix(vec3(1.0), vec3(1.10, 1.0, 0.88) * (0.86 + 0.3 * fract(hs * 7.7)), fract(hs * 3.3) * 0.8 * kr); } // всеки зид с малко друг цвят
+  if (vVr.w > 0.5 && l2 != 7 && l2 != 13 && l2 != 9 && !roof) { // кал и мъх в основата
+    float ns = textureLod(uHM, vec3(vWPos.xz * 0.11 + vWPos.y * 0.07, 15.0), 3.0).a * 0.6 + textureLod(uHM, vec3((vWPos.xz + vWPos.yy) * 0.031, 15.0), 4.0).a * 0.4, dm = smoothstep(1.5, 0.05, vVr.z + (ns - 0.5) * 2.2 + (S.h - 0.5) * 0.7) * kr;
+    vec3 mud = vec3(0.115, 0.080, 0.050), moss = vec3(0.075, 0.095, 0.030); float mo = smoothstep(0.45, 0.6, ns + (vVr.x - 1.0) * 0.12); S.c = mix(S.c, mix(mud, moss, mo) * (0.6 + 0.8 * S.h), dm * (0.42 + 0.3 * mo)); S.r = mix(S.r, 0.95, dm); }
   #ifdef ULTRA
   { float k = (1.0 - smoothstep(2.5, 9.0, bd)) * uHas[15]; if (k > 0.0 && lay != 7 && lay != 13 && lay != 6) { vec4 d = textureGrad(uHM, vec3(vT * 4.7, 15.0), dux * 4.7, duy * 4.7); S.n += (d.rg * 2.0 - 1.0) * 0.3 * k; S.c *= 1.0 + (d.a - 0.45) * 0.22 * k; } }
   #endif
 }
 if (lay == 9) { S.c = mix(vec3(0.66, 0.64, 0.59), S.c * (1.0 + 0.25 * (1.0 - uHas[9])), mix(0.42, 0.85, uHas[9])); if (dot(vC, vec3(0.333)) < 0.2) { gM = 0.85; S.r = 0.5; S.c = vec3(0.75); } } // мрамор; тъмното е ковано желязо
-vec3 bC = S.c * vC; if (lay >= 1 && lay <= 4) { float bl = dot(bC, vec3(0.3, 0.55, 0.15)); bC = mix(vec3(bl) * vec3(1.06, 1.0, 0.92), bC, 0.72); }
+vec3 bC = S.c * vC; if (lay >= 1 && lay <= 4) { float bl = dot(bC, vec3(0.3, 0.55, 0.15)); bC = mix(vec3(bl) * vec3(1.06, 1.0, 0.92), bC, 0.86); } bC = max(mix(vec3(dot(bC, vec3(0.3, 0.55, 0.15))), bC, 1.2) * vec3(1.03, 1.0, 0.95), 0.0);
 float bL = dot(S.c, vec3(0.333)); bC *= 0.88 + 0.24 * (0.5 + 0.5 * sin(vWPos.x * 0.31 + vWPos.y * 0.9 + sin(vWPos.z * 0.27) * 2.0));
 float lampM = lay == 13 ? step(0.8, vL.y) : 0.0; diffuseColor.rgb = mix(bC, vec3(0.035, 0.032, 0.03), lampM * (1.0 - uNight)); gR = clamp(mix(S.r, 0.16, lampM), 0.05, 1.0); gA = S.a;`;
 
@@ -173,13 +194,13 @@ export function buildHD(T, quality, defines = {}) {
   return atmo(m, (s) => {
     bind(s, T, 'build');
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
-      attribute vec4 aCol, aLay; varying vec3 vC; varying vec2 vT; varying vec3 vL; varying vec3 vO; varying vec3 vNO; varying vec2 vVr; uniform float uTime;
+      attribute vec4 aCol, aLay; varying vec3 vC; varying vec2 vT; varying vec3 vL; varying vec3 vO; varying vec3 vNO; varying vec4 vVr; uniform float uTime; attribute vec4 aBase;
       #ifdef SHAKE
       attribute vec2 aInst;
-      #endif`).replace('#include <begin_vertex>', `vec3 transformed = position; vC = aCol.rgb * aCol.rgb * 2.0; vT = uv; vL = vec3(aLay.x, aLay.y / 255.0, aLay.w / 200.0); vO = position; vNO = normal; vVr = vec2(aCol.a * 4.25, 0.0);
+      #endif`).replace('#include <begin_vertex>', `vec3 transformed = position; vC = aCol.rgb * aCol.rgb * 2.0; vT = uv; vL = vec3(aLay.x, aLay.y / 255.0, aLay.w / 200.0); vO = position; vNO = normal; vVr = vec4(floor(aBase.x * 255.0 + 0.5), aBase.y, aBase.z * 25.5, 1.0);
       #ifdef SHAKE
         float sh = uTime - aInst.x; if (sh >= 0.0 && sh < 0.6) transformed.xz += sin(sh * 48.0) * exp(-sh * 7.0) * 0.07;
-        vC *= 0.84 + 0.3 * aInst.y; vO += aInst.y * 7.0; vVr = vec2(0.0, aInst.y);
+        vC *= 0.84 + 0.3 * aInst.y; vO += aInst.y * 7.0; vVr = vec4(0.0, aInst.y, 9.0, 0.0);
         #ifdef USE_INSTANCING
           vL.z *= clamp(length(instanceMatrix[0].xyz), 0.6, 6.0);
         #endif
@@ -187,7 +208,7 @@ export function buildHD(T, quality, defines = {}) {
       #ifdef FLAG
         if (aLay.z > 0.5) { float w = uv.x; vec4 q = modelMatrix * vec4(position, 1.0); transformed.y += sin(uTime * 3.1 - w * 5.0 + q.x) * 0.16 * w; transformed.x += cos(uTime * 2.3 - w * 4.0 + q.z) * 0.12 * w; }
       #endif`);
-    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', COMMON(FALL.build.length, 16, FALL.build) + B_PARS).replace('#include <map_fragment>', B_MAP)
+    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', `#define GAIN 1.10\n#define KC * GC[l]\nconst vec3 GC[28] = vec3[28](${BG.map((v) => `vec3(${v.map((x) => x.toFixed(2)).join(', ')})`).join(', ')});\n` + COMMON(FALL.build.length, 16, FALL.build) + B_PARS).replace('#include <map_fragment>', B_MAP)
       .replace('#include <normal_fragment_maps>', /* glsl */`{ float nk = 1.0 - smoothstep(60.0, 160.0, bd); if (nk > 0.0) { if (tri) normal = normalize(normal + mat3(viewMatrix) * gN * 1.0 * nk); else if (okT) normal = normalize(normal + mat3(viewMatrix) * (normalize(tgU) * S.n.x + normalize(btU) * S.n.y) * nk); } }`)
       .replace('#include <emissivemap_fragment>', /* glsl */`{ float em = vL.y; vec3 eC = S.c * vC;
         if (lay == 10 && em > 0.005 && em < 0.6) totalEmissiveRadiance += vec3(3.2, 0.62, 0.08) * smoothstep(0.17, 0.02, bL) * em * (0.75 + 0.35 * sin(uTime * 1.3 + vWPos.y * 1.5 + vWPos.x)) * mix(0.8, 1.6, uNight);

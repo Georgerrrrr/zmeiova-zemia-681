@@ -17,7 +17,7 @@ export function createHD(renderer) {
   for (const k of kinds) u[k] = { c: { value: no[0] }, m: { value: no[1] }, has: { value: new Float32Array(FALL[k].length) } };
   let q = null, man = null, worker = null, busy = 0, seq = 0, age = 0, asked = false, dead = false, bytes = 0; const jobs = new Map(), up = [], left = [], fade = [];
 
-  function drop() { seq++; busy = 0; jobs.clear(); up.length = left.length = fade.length = 0; bytes = 0; worker?.terminate(); worker = null; for (const k of kinds) { for (const p of ['c', 'm']) { const t = u[k][p].value; u[k][p].value = no[p === 'c' ? 0 : 1]; if (!no.includes(t)) t.dispose(); } u[k].has.value.fill(0); } }
+  let full = false, lastF = ''; function drop() { full = false; seq++; busy = 0; jobs.clear(); up.length = left.length = fade.length = 0; bytes = 0; worker?.terminate(); worker = null; for (const k of kinds) { for (const p of ['c', 'm']) { const t = u[k][p].value; u[k][p].value = no[p === 'c' ? 0 : 1]; if (!no.includes(t)) t.dispose(); } u[k].has.value.fill(0); } }
   /** Ниво: 'high' → 1K, 'ultra' → 2K, друго → нищо не се сваля и паметта се освобождава. */
   function setQuality(nq) { nq = nq === 'high' || nq === 'ultra' ? nq : null; if (nq === q) return; q = nq; drop(); asked = false; age = 0; }
   async function begin() {
@@ -31,7 +31,7 @@ export function createHD(renderer) {
     for (const k of kinds) { const n = FALL[k].length; for (const p of ['c', 'm']) { const t = empty(s, n, p === 'c', an); renderer.initTexture(t); u[k][p].value = t; } man[k].slice(0, n).forEach((e, i) => left.push({ k, i, n: e.n, r: e.r, f: q === 'ultra' ? e.u : e.h, x: q === 'ultra' ? 0 : e.x, s })); }
   }
   /** Кой слой е най-нужен сега: общите, после тези за областта. Слой от вече свален файл върви веднага след съседа си. */
-  function next(region) { let b = -1, bs = -1; for (let i = 0; i < left.length; i++) { const e = left[i], s = (e.r === '*' ? 4 : e.r.includes(region) ? 3 : 0) + (e.k === 'ground' ? 0.5 : 0) - i * 1e-3; if (s > bs) { bs = s; b = i; } } return b < 0 ? null : left.splice(b, 1)[0]; }
+  function next(region) { let b = -1, bs = -1; for (let i = 0; i < left.length; i++) { const e = left[i], s = (e.f === lastF ? 9 : 0) + (e.r === '*' ? 4 : e.r.includes(region) ? 3 : 0) + (e.k === 'ground' ? 0.5 : 0) - i * 1e-3; if (s > bs) { bs = s; b = i; } } if (b < 0) return null; lastF = left[b].f; return left.splice(b, 1)[0]; }
   function upload(t0) {
     const st = renderer.state; let bound = null;
     while (up.length && performance.now() - t0 < api.budget) {
@@ -43,10 +43,10 @@ export function createHD(renderer) {
     if (bound) st.unbindTexture();
   }
   const api = {
-    uniforms: u, setQuality,
+    uniforms: u, setQuality, onFull: () => true, get full() { return full; },
     /** На всеки кадър: сваля, качва на порции до няколко милисекунди и прелива готовите слоеве. */
     update(dt, region) {
-      if (!q || dead) return; age += Math.min(dt, 0.1); if (!asked) { if (age > 2.5) begin(); return; } if (!worker) return;
+      if (!q || dead) return; age += Math.min(dt, 0.1); if (!asked) { if (age > 2.5) begin(); return; } if (!worker) { if (!full && !worker && !fade.length && kinds.every((k) => u[k].has.value.every((v) => v >= 1))) full = api.onFull(); return; }
       while (busy + up.length < 2 && left.length) { const e = next(region); busy++; const id = ++api.count; jobs.set(id, { ...e, seq }); worker.postMessage({ id, url: dir + e.f, x: e.x, s: e.s }); }
       if (up.length) upload(performance.now()); else if (!left.length && !busy && !fade.length) { worker.terminate(); worker = null; }
       for (let i = fade.length - 1; i >= 0; i--) { const [a, k] = fade[i]; a[k] = Math.min(1, a[k] + dt * 0.8); if (a[k] >= 1) fade.splice(i, 1); }

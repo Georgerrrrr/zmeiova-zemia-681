@@ -1,5 +1,6 @@
 // Рисуване и анимация на героите, чудовищата и NPC. Всеки герой е един draw call; геометриите и материалът са общи.
 import * as THREE from 'three';
+import { createLife } from './entities-life.js';
 import { ITEMS } from '../../../shared/data/items.js';
 import { RACES } from '../../../shared/data/races.js';
 import { MOBS } from '../../../shared/data/mobs.js';
@@ -37,6 +38,7 @@ function modelOf(e) {
     const b = BEASTS[m.shape] || BEASTS.wolf; return { type: 'beast', b, m, key: 'q:' + e.mob, scale: m.scale, h: b.h, r: b.r, fly: b.fly };
   }
   if (e.kind === 'npc') { const d = NPCS[e.npc] || {}, o = npcLook(e.npc, d); const a = resolveLook({ race: d.race, look: d.look, ...o, bareHead: true, faceId: e.npc }); return { type: 'human', a, key: a.key, scale: 1, h: 1.95, r: 1.5 }; }
+  if (e.kind === 'life') { const a = resolveLook(e); return { type: 'human', a, key: a.key, scale: e.scale || 1, h: 1.95, r: 1.5, child: e.child }; }
   const a = resolveLook(e); return { type: 'human', a, key: a.key, scale: 1, h: 1.95, r: 1.5 };
 }
 const buildFn = (M, q) => M.type === 'human' ? () => buildHuman(M.a, q) : () => M.b.make(M.m, q);
@@ -85,6 +87,7 @@ function animateHuman(o, dt) {
     o.look = damp(o.look, o.lookYaw, 5, dt); o.lookP = damp(o.lookP, o.lookPitch, 5, dt); const lk = o.look * (o.act?.full ? 0 : 1); P.addE(2, 0, lk * 0.25, 0); P.addE(3, o.lookP, lk * 0.6 + 0.0, 0);
   }
   if (hum) { P.t[10] -= 0.020; const wp = M.a.weapon; if (wp && !dead) { const w = (1 - o.wCombat) * (1 - o.wCast) * (1 - o.wBlock) * (o.act ? 0 : 1); o.wAim = damp(o.wAim || 0, w, 10, dt); const kd = wp.kind === 'staff' ? 'staff' : wp.kind === 'spear' ? 'spear' : wp.kind === 'bow' ? 'bow' : 'blade', pole = kd === 'staff' || kd === 'spear'; if (pole) { P.addE(8, -0.42 * o.wAim * (1 - o.wMove * 0.6), 0, 0.10 * o.wAim); } aimWeapon(P, kd, wp.kind === 'bow', o.wAim); if (wp.dual) aimWeapon(P, 'blade', true, o.wAim); } }
+  if (M.child) { P.s[3] = 1.42; P.t[10] -= 0.016; P.t[12] *= 0.84; P.t[24] *= 0.84; } if (hum && M.a.yoke) for (const [i, g] of [[4, 1], [8, -1]]) { P.setE(i, 0.1, g * -0.35, g * -0.75); P.setE(i + 1, 0, g * -0.7, g * 1.35); }
   if (!hum) { P.t[1] *= k; if (M.float) wraithExtras(o, P, dt); else bipedExtras(o, P); }
   else humanExtras(o, P, dt, dead);
 }
@@ -118,7 +121,7 @@ function animateBeast(o, dt) {
 
 export function createEntityRenderer({ scene, camera, heightAt, quality = 'medium' }) {
   const ents = new Map(), group = new THREE.Group(); group.name = 'entities'; scene.add(group); const labels = createLabels({ scene, camera }), vfx = createVfx({ scene, heightAt, quality }); vfx.setCamera?.(camera);
-  let Q = quality, target = null, frame = 0, time = 0, selfId = null, shake = 0; const queue = []; let crowd = 1; const LODQ = { low: [0.55, 0.32], medium: [0.8, 0.42], high: [1, 0.55], ultra: [1.35, 0.8] };
+  let Q = quality, target = null, frame = 0, time = 0, selfId = null, shake = 0; const queue = []; let crowd = 1; const LODQ = { low: [0.55, 0.32], medium: [0.72, 0.37], high: [1, 0.55], ultra: [1.35, 0.8] };
   setMatQuality(quality); let ready = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded()]).then(() => { ready = true; });
   const blob = blobShadows(scene); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
 
@@ -176,10 +179,12 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
       case 'boss': { const o = ents.get(e.id); if (o?.M) { const p = o.g.position; vfx.nova(p.x, p.y, p.z, 9, 'shadow', '#a02a3a'); shake = 0.5; if (o.M.type === 'human') action(o, 'taunt'); } break; }
     }
   }
-  function update(dt, timeMs) {
+  const near6 = (o, s) => { if (!s?.M) return null; const a = o.g.position, b = s.g.position; return (a.x - b.x) ** 2 + (a.z - b.z) ** 2 < 42 ? s : null; };
+  const life = createLife({ ents, spawn, remove, setTransform, action, vfx, self: () => selfId, quality: () => Q });
+  function update(dt, timeMs) { life.update(dt);
     time += dt; frame++; uni.uTime.value = time; void timeMs; const cp = camera.position; pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
     if (ready && queue.length) { queue.sort((a, b) => a.dist - b.dist); const t0 = performance.now(); while (queue.length && performance.now() - t0 < 7) { const o = queue.shift(); if (o.dirty && ents.has(o.id)) { try { setLod(o, o.id === selfId || o.dist < 15.5 * (Q === 'low' ? 0.6 : Q === 'ultra' ? 1.9 : Q === 'high' ? 1.4 : 1) * crowd ? 0 : 1); } catch (err) { console.error('Модел', o.M?.key, err); o.dirty = false; } } } trimCache(); }
-    { let n = 0; const R = Q === 'low' ? 10 : Q === 'ultra' ? 40 : Q === 'high' ? 24 : 17; for (const o of ents.values()) if (o.h && o.dist < R) n++; crowd = damp(crowd, clamp(16 / Math.max(1, n), 0.45, 1), 2, dt); } /* в тълпа подробният модел остава за най-близките */ blob.begin(); const maxShadow = Q === 'high' ? 40 : Q === 'medium' ? 24 : 0;
+    { let n = 0; const R = Q === 'low' ? 10 : Q === 'ultra' ? 40 : Q === 'high' ? 24 : 17; for (const o of ents.values()) if (o.h && o.dist < R) n++; crowd = damp(crowd, clamp(16 / Math.max(1, n), 0.45, 1), 2, dt); } /* в тълпа подробният модел остава за най-близките */ blob.begin(); const maxShadow = Q === 'ultra' ? 34 : Q === 'high' ? 40 : Q === 'medium' ? 24 : 0;
     for (const o of ents.values()) {
       const p = o.g.position; o.dist = Math.hypot(p.x - cp.x, p.y - cp.y, p.z - cp.z); if (o.M.type === 'grave') { labels.item(o, target === o.id); continue; }
       // --- движение: гладки производни ---
@@ -187,10 +192,10 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
       let ty = o.yaw; if (o.rollYaw != null) { if (o.act?.c === clips.roll) ty = o.rollYaw; else o.rollYaw = null; } const dy = angd(ty - o.yawS), y0 = o.yawS; o.yawS += dy * (1 - Math.exp(-dt * (o.id === selfId ? 22 : 12))); o.yawRate = damp(o.yawRate, (o.yawS - y0) / dt, 9, dt); o.g.rotation.y = o.yawS;
       o.combatT = Math.max(0, o.combatT - dt); const effort = o.anim === 'sprint' ? 1 : o.combatT > 0 ? 0.6 : o.anim === 'run' && o.sp > 3 ? 0.45 : o.e.hp && o.e.hp < o.e.maxHp * 0.3 ? 0.75 : 0; o.exert = damp(o.exert, effort, effort > o.exert ? 0.5 : 0.22, dt);
       if ((o.anim === 'dance' || o.anim === 'sit') && 0) o.act = null; if (o.act?.c === clips.horo && o.sp > 0.5) o.act = null;
-      const tg = o.e.target && ents.get(o.e.target) || (o.id === selfId && target ? ents.get(target) : null); if (tg && tg !== o && tg.g && o.M.type !== 'beast') { const q = tg.g.position, a = angd(Math.atan2(q.x - p.x, q.z - p.z) - o.yawS); o.lookYaw = Math.abs(a) < 1.7 ? clamp(a, -1.1, 1.1) : 0; o.lookPitch = clamp(-(q.y + (tg.M.h || 1.8) * tg.M.scale * 0.8 - p.y - 1.6) / 6, -0.35, 0.35); } else { o.lookPitch = 0; o.lookYaw = o.M.type !== 'beast' && o.wMove < 0.2 ? 0.4 * S(o.t * 0.31 + o.seed) * smooth(0.2, 0.8, S(o.t * 0.23 + o.seed * 2)) : 0; }
+      const tg = o.e.target && ents.get(o.e.target) || (o.e.kind === 'npc' && o.dist < 14 && near6(o, ents.get(selfId))) || (o.id === selfId && target ? ents.get(target) : null); if (tg && tg !== o && tg.g && o.M.type !== 'beast') { const q = tg.g.position, a = angd(Math.atan2(q.x - p.x, q.z - p.z) - o.yawS); o.lookYaw = Math.abs(a) < 1.7 ? clamp(a, -1.1, 1.1) : 0; o.lookPitch = clamp(-(q.y + (tg.M.h || 1.8) * tg.M.scale * 0.8 - p.y - 1.6) / 6, -0.35, 0.35); } else { o.lookPitch = 0; o.lookYaw = o.M.type !== 'beast' && o.wMove < 0.2 ? 0.4 * S(o.t * 0.31 + o.seed) * smooth(0.2, 0.8, S(o.t * 0.23 + o.seed * 2)) : 0; }
       if (o.h) {
         sph.center.set(p.x, p.y + o.M.h * 0.5 * o.M.scale, p.z); sph.radius = o.M.r * 1.4 * o.M.scale + (o.mounted ? 1.2 : 0); const vis = fr.intersectsSphere(sph) && o.dist < 170; o.g.visible = vis || o.dist < 30;
-        const d = o.dist, near = Q === 'low' ? 0.6 : Q === 'high' ? 1.4 : 1; o.acc += dt; const step = !vis ? 0.3 : o.id === selfId || o.first ? 0 : d < 20 * near ? 0 : d < 38 * near ? 1 / 32 : d < 70 * near ? 1 / 16 : 1 / 8;
+        const d = o.dist, near = Q === 'low' ? 0.6 : Q === 'high' || Q === 'ultra' ? 1.4 : 1; o.acc += dt; const step = !vis ? 0.3 : o.id === selfId || o.first ? 0 : d < 20 * near ? 0 : d < 38 * near ? 1 / 32 : d < 70 * near ? 1 / 16 : 1 / 8;
         const wl = o.id === selfId || d < 14 * near * crowd ? 0 : d > 17 * near * crowd ? 1 : o.lod; if (wl !== o.lod && o.lod >= 0 && !o.dirty && queue.length < 3) { const key = o.M.key + '|' + LODQ[Q][wl]; if (cache.has(key)) setLod(o, wl); else { o.dirty = true; o.lod = -1; queue.push(o); } }
         if (o.acc >= step - 0.004) {
           const a = Math.min(0.35, o.acc); o.acc = 0; o.first = false; if (o.hh) { const s = o.hst, HS = HORSE; s.t += a; s.speed = damp(s.speed, o.sp, 7, a); s.phase = (s.phase + s.speed / Math.max(0.2, HS.stride(s.speed)) * a) % 1; o.hh.pose.reset(); HS.pose(o.hh.pose, s); o.hh.pose.solve(); o.hh.flush(); o.hh.pose.point(0, 0, 0, 0, v1); o.h.mesh.position.set(0, v1.y + 0.30 - 0.95 + 0.0, v1.z - 0.05); }
@@ -207,12 +212,12 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
           if (gl && Math.random() < dt * 5) vfx.emit(p.x + (Math.random() - 0.5), p.y + Math.random() * 1.8, p.z + (Math.random() - 0.5), 0, 0.3, 0, vfx.SP.star, '#c8fff0', 0.16, 0.02, 1.1, {});
         }
       }
-      labels.item(o, target === o.id);
+      if (o.e.kind !== 'life') labels.item(o, target === o.id);
     }
     blob.end(); const T = target && ents.get(target); if (T?.M) { const p = T.g.position, dead = T.anim === 'dead'; vfx.targetRing(!dead, p.x, p.y, p.z, Math.max(0.75, T.M.r * 0.62 * T.M.scale), hostileColor(T, ents.get(selfId))); } else vfx.targetRing(false);
     labels.update(dt, selfId, ents.get(selfId)); vfx.update(dt); if (shake > 0) { shake = Math.max(0, shake - dt); const k = shake * 0.09; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; }
   }
-  function pick(rc) { let best = null, bd = 1e9; const r = rc.ray; for (const o of ents.values()) { if (o.id === selfId || !o.g.visible || !o.M) continue; const p = o.g.position, h = o.M.h * o.M.scale + (o.mounted ? 0.9 : 0), w = Math.max(0.45, o.M.r * (o.M.type === 'beast' ? 0.6 : 0.38) * o.M.scale); v0.set(p.x, p.y + w * 0.5, p.z); v1.set(p.x, p.y + Math.max(w * 0.6, h - w * 0.4), p.z); const d2 = r.distanceSqToSegment(v0, v1, v2, v3); const slack = w + o.dist * 0.004; if (d2 < slack * slack) { const d = v2.distanceTo(r.origin) + Math.sqrt(d2) * 1.5 + (o.anim === 'dead' ? 2 : 0); if (d < bd) { bd = d; best = o.id; } } } return best; }
+  function pick(rc) { let best = null, bd = 1e9; const r = rc.ray; for (const o of ents.values()) { if (o.id === selfId || o.e.kind === 'life' || !o.g.visible || !o.M) continue; const p = o.g.position, h = o.M.h * o.M.scale + (o.mounted ? 0.9 : 0), w = Math.max(0.45, o.M.r * (o.M.type === 'beast' ? 0.6 : 0.38) * o.M.scale); v0.set(p.x, p.y + w * 0.5, p.z); v1.set(p.x, p.y + Math.max(w * 0.6, h - w * 0.4), p.z); const d2 = r.distanceSqToSegment(v0, v1, v2, v3); const slack = w + o.dist * 0.004; if (d2 < slack * slack) { const d = v2.distanceTo(r.origin) + Math.sqrt(d2) * 1.5 + (o.anim === 'dead' ? 2 : 0); if (d < bd) { bd = d; best = o.id; } } } return best; }
   return { spawn, patch, remove, setTransform, event, update, pick, vfx,
     setTarget(id) { target = id ?? null; }, position(id) { const o = ents.get(id); return o ? o.g.position : null; },
     setQuality(q) { if (!LODQ[q] || q === Q) return; Q = q; setMatQuality(q); vfx.setQuality(q); for (const o of ents.values()) if (o.M?.type !== 'grave') { o.dirty = true; o.lod = -1; if (!queue.includes(o)) queue.push(o); } },

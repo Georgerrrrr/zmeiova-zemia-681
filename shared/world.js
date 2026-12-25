@@ -128,7 +128,7 @@ const smoothArr = (a, r) => a.map((_, i) => { let s = 0, n = 0; const q = Math.m
       if (end) p = p.concat([[end.x, end.z]]);
     }
     p = relax(resample(p, 6), big ? 3 : 2);
-    if (!big) { let k = 0; while (p.length - k > 60 && dem(p[k][0], p[k][1]) > 112) k++; p = p.slice(k); } // реките тръгват от подножието, не от скалите на върха
+    if (!big) { let k = 0; while (p.length - k > 60 && (dem(p[k][0], p[k][1]) > 112 || (k < 90 && dem(p[k][0], p[k][1]) - dem(p[k + 6][0], p[k + 6][1]) > 14))) k++; p = p.slice(k); } // реките тръгват от подножието, не от скалите на върха
     if (!big) { // прилепване към дъното на долината
       const off = p.map((q, i) => {
         const a = p[Math.max(0, i - 1)], b = p[Math.min(p.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = -(b[1] - a[1]) / l, nz = (b[0] - a[0]) / l;
@@ -149,6 +149,7 @@ const smoothArr = (a, r) => a.map((_, i) => { let s = 0, n = 0; const q = Math.m
     w = w.map((v, i) => { m = Math.min(m, Math.max(v, big ? 0.5 : 0.02)); return m; });
     if (end) { for (let i = w.length - 1, k = 0; i >= 0 && k < 26; i--, k++) w[i] = Math.max(end.w, Math.min(w[i], end.w + k * k * 0.035)); w = w.map((v) => Math.max(v, end.w)); }
     w = smoothArr(w, 5).map((v, i, a) => v + (a.length - i) * 0.0006 - (end ? 0 : 0));
+    if (!big) for (let i = w.length - 2; i >= 0; i--) w[i] = Math.min(w[i], w[i + 1] + 6 * lerp(0.42, 0.085, smooth(0, 44, i))); // пролом вместо пързалка: в подножието реката се врязва и слиза полегато
     if (end) w[w.length - 1] = Math.min(w[w.length - 1], w[w.length - 2]);
     RIVER_PATHS.push({ id: r.id, name: r.name, width: r.width, p, w, hw: p.map((_, i) => r.width / 2 * taper(i)), dep: big ? 3.6 : r.width >= 14 ? 1.9 : 1.05 });
   }
@@ -595,7 +596,7 @@ const FOREST_BASE = [0.04, -0.12, -0.24, 0.17, -0.27, 0.22, 0.2, 0.13, -9];
 export function forestAt(x, z) {
   const r = REG[gi(x, z)]; if (r === 8) return 0;
   const n = fbm(x / 130 + 3, z / 130 - 7, 3) + noise2(x / 34, z / 34) * 0.22, y = dem(x, z);
-  let v = smooth(-0.02, 0.3, n + FOREST_BASE[r] + (r === 3 || r === 6 || r === 7 ? 0.27 * smooth(26, 62, y) : 0)); // по планинските склонове гората е почти сплошна
+  let v = smooth(-0.02, 0.3, n + FOREST_BASE[r] + (r === 3 || r === 6 || r === 7 ? 0.27 * smooth(26, 62, y) : r === 4 || r === 5 ? 0.42 * smooth(19, 36, y) : 0.14 * smooth(24, 44, y))); // по планинските склонове гората е почти сплошна
   v *= 1 - smooth(128, 152, y + n * 14);
   return v * smooth(4, 16, D_SEA[gi(x, z)]);
 }

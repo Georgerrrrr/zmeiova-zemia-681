@@ -42,8 +42,11 @@ void main(){
     vec4 n0 = texture2D(uNoise, q - fl * p0 * spd * 0.42), n1 = texture2D(uNoise, q - fl * p1 * spd * 0.42 + 0.37);
     vec4 nn = mix(n0, n1, bl); vec2 rip = (nn.rg - 0.5) + (texture2D(uNoise, q * 2.7 - fl * t * 0.11 * spd).gr - 0.5) * 0.6;
     float depth = (1.0 - edge * edge) * 2.4;
+    vec3 gN = normalize(cross(dFdx(vP), dFdy(vP))); if (gN.y < 0.0) gN = -gN; float steep = smoothstep(0.05, 0.28, length(gN.xz)); // поток по склон: бързеи между камъни, а не гладка лента
+    float rag = steep * (texture2D(uNoise, vP.xz * 0.043).b * 0.5 + nn.b * 0.3 - 0.36);
     float foam = smoothstep(0.80, 0.97, edge + (nn.b - 0.45) * 0.22) * 0.75 + smoothstep(0.62, 0.8, nn.g + max(spd - 1.3, 0.0) * 0.18) * smoothstep(1.4, 2.6, spd) * 0.7;
     foam = foam * smoothstep(0.15, 0.9, spd) + smoothstep(0.955, 0.985, edge + (nn.b - 0.5) * 0.05) * 0.3 * (1.0 - smoothstep(0.15, 0.9, spd)); // езерата са тихи: само тънка мокра ивица
+    foam = foam * (1.0 - steep * 0.55) + steep * smoothstep(0.56, 0.78, texture2D(uNoise, vP.xz * 0.19 - fl * t * 0.16 * spd).g * 0.6 + nn.r * 0.45) * 0.75;
     vec3 deep = mix(vec3(0.022, 0.07, 0.062), vec3(0.012, 0.06, 0.085), uClear), shal = vec3(0.10, 0.19, 0.13);
     float alpha = clamp(0.35 + depth * 0.45, 0.0, 0.94) * smoothstep(1.0, 0.93, edge);
   #else
@@ -62,12 +65,15 @@ void main(){
     float alpha = clamp(0.18 + depth * 0.75, 0.0, 0.97);
   #endif
   vec3 N = normalize(vec3(rip.x * 0.5, 1.0, rip.y * 0.5)); float nd = smoothstep(420.0, 40.0, dist); N = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.35 + 0.65 * nd));
+  #ifdef RIVER
+    N = normalize(N + vec3(gN.x, 0.0, gN.z) * 1.2 + vec3(rip.x, 0.0, rip.y) * steep * 0.9);
+  #endif
   float fres = 0.025 + 0.975 * pow(1.0 - max(dot(N, V), 0.0), 5.0); fres = min(fres, 0.86);
   vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.02; R = normalize(R); vec3 sky = skyBase(R);
   { // отражение на облаците и на далечните брегове
     vec2 u = R.xz / (R.y + 0.13); float cn = texture2D(uNoise, u * 0.121 + vec2(uTime * 0.0011, uTime * 0.0005)).r * 0.62 + texture2D(uNoise, u * 0.33 + 0.3).g * 0.38; sky = mix(sky, uSkyHor * 0.5 + uLightCol * 0.36, smoothstep(0.54, 0.68, cn) * smoothstep(0.03, 0.3, R.y) * 0.6);
     #ifdef RIVER
-      sky = mix(sky, uSkyHor * 0.42 * vec3(0.75, 0.95, 0.7), smoothstep(0.30, 0.04, R.y + (nn.r - 0.5) * 0.1) * 0.6);
+      sky = mix(sky, uSkyHor * 0.42 * vec3(0.75, 0.95, 0.7), smoothstep(0.30, 0.04, R.y + (nn.r - 0.5) * 0.1) * 0.6); sky *= 1.0 - steep * 0.62; // по склона се оглеждат бреговете, не небето
     #endif
   }
   if (uReflP.x > 0.5 && abs(vP.y - uReflP.y) < 0.35) { vec4 q4 = uReflM * vec4(vP.x, uReflP.y, vP.z, 1.0); vec2 uv = q4.xy / q4.w + N.xz * vec2(0.05, 0.09); vec4 rf = texture2D(uRefl, clamp(uv, 0.002, 0.998)); sky = mix(sky, rf.rgb, rf.a * 0.95); }
@@ -82,7 +88,7 @@ void main(){
   col = mix(col, vec3(0.88, 0.93, 0.95) * light * 0.62, foam); alpha = max(alpha, foam * 0.92);
   alpha = max(alpha, fres * 0.92 * step(0.02, depth));
   #ifdef RIVER
-    alpha *= smoothstep(1.0, 0.94, edge);
+    alpha *= smoothstep(1.0, 0.94, edge + max(0.0, rag));
   #endif
   col = atmoFog(col, vP, cameraPosition);
   gl_FragColor = vec4(col, alpha);
