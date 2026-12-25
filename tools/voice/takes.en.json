@@ -1,4 +1,9 @@
 {
+ "F1|Among the stones of Perperikon, an old priest still pours wine for a god who left long ago. His name is Zalmox. Whoever drinks with him stays to keep him company. Take the cup out of his hand.": {
+  "seed": 4,
+  "steps": 16,
+  "tempo": 0.9
+ },
  "F2|Tangra grant you good fortune!": {
   "seed": 2,
   "steps": 24
@@ -8,8 +13,20 @@
   "steps": 16,
   "tempo": 0.95
  },
+ "F3|Ruzha is to be married at the old stones of Beglik Tash, southeast of here. The wedding party ran from the spiders, but she did not. You take her there. Do not step on her skirts, and let nothing with more than two legs come near her.": {
+  "seed": 5,
+  "steps": 24
+ },
  "F4|Tangra grant you good fortune!": {
   "seed": 2,
+  "steps": 24
+ },
+ "F5|The caravan left full, and Vardan is still singing your praises. He says half the profit is yours. Well, all right, not half.": {
+  "seed": 5,
+  "steps": 24
+ },
+ "F5|Vardan is carrying goods for the caravan that waits at the standing stones. Pirates can smell a full purse better than dogs. See him there. If they draw their knives, stand in front. He will hide behind you. He is an honest man.": {
+  "seed": 9,
   "steps": 24
  },
  "M1|Health and good order!": {
@@ -36,10 +53,22 @@
   "seed": 2,
   "steps": 24
  },
+ "M3|Deultum! Who drank from this fountain before me? A legion, it says!": {
+  "seed": 5,
+  "steps": 24
+ },
  "M3|Don't haggle with me, I've a child to feed.": {
   "seed": 3,
   "steps": 16,
   "tempo": 0.95
+ },
+ "M3|I want to see what the Avars buckle themselves up with. Bring me two of their buckles, the ones with the griffin, and ten lumps of iron ore. A copper pickaxe will bite it, and the Avars carry a little in their saddlebags too.": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M3|Not the scrolls! And not me!": {
+  "seed": 2,
+  "steps": 24
  },
  "M3|Tangra grant you good fortune!": {
   "seed": 2,
@@ -57,6 +86,11 @@
  "M4|Don't haggle with me, I've a child to feed.": {
   "seed": 2,
   "steps": 24
+ },
+ "M4|For five winters the hunters have set traps for her, and she gives them back empty. She walks with a twist, so we know her by the track. Her den is high up, just below Thunder Peak. Take a warband and find her, before hunger drives her down to us.": {
+  "seed": 4,
+  "steps": 16,
+  "tempo": 0.9
  },
  "M4|So. Zmeitsas, black fire, and empty graves. It all points to one peak.": {
   "seed": 3,
@@ -76,6 +110,11 @@
   "seed": 2,
   "steps": 24
  },
+ "M5|Kulin carves stone the way others knead bread. He is off to the cliffs at Madara, to see whether they could hold a horseman. The road is short, but wolves do not ask a man his trade. Walk beside him. If you lose sight of him, he will come back to me.": {
+  "seed": 4,
+  "steps": 16,
+  "tempo": 0.9
+ },
  "M5|Lay five karakondzhul claws on the altar at Madara, and he will come. He is huge, he has one eye, and he hates the light. When the earth beneath you turns black, do not stand there. Bring companions.": {
   "seed": 2,
   "steps": 24
@@ -90,6 +129,10 @@
   "steps": 24
  },
  "M5|The Avars still remember that we used to pay them tribute. Their camp is by the Danube, to the west. The kapkhan Bayandur, their warlord, is gathering men for one last raid. Let it truly be the last.": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M5|You made it. Kulin is already measuring the cliff with his thumb and muttering. One day a horseman will ride out of that rock. Remember my words.": {
   "seed": 2,
   "steps": 24
  }

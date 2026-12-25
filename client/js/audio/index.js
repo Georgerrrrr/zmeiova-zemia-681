@@ -114,7 +114,7 @@ export function createAudio() {
     ambient = createAmbience({ ctx, out: bus.amb, bank, playAt: (n2, p, g) => play(n2, p, { gain: g, ref: 30 }), getListener: () => L, getState: () => lastState, quality: () => quality });
     music.setSong(songs.song); if (amb) ambience(amb); applyVolumes(); if (depth) submerge(depth, true);
     PREWARM.reduce((p, n2) => p.then(() => bank.get(n2, 0)), Promise.resolve());
-    timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); if (depth && ctx.currentTime > bubbleAt) { bubbleAt = ctx.currentTime + 1.6 + Math.random() * 3.2; play('bubbles', null, { gain: 0.5 + Math.random() * 0.4 }); } }, 250); timer?.unref?.();
+    timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); if (amb?.region) events.travel(lastState, L, voice.status().speaking); if (depth && ctx.currentTime > bubbleAt) { bubbleAt = ctx.currentTime + 1.6 + Math.random() * 3.2; play('bubbles', null, { gain: 0.5 + Math.random() * 0.4 }); } }, 250); timer?.unref?.();
     return true;
   }
 
@@ -142,7 +142,7 @@ export function createAudio() {
     /** Вика се при първия жест на играча; може да се вика многократно. */
     async resume() { if (!ctx && !build()) return false; if (ctx.state !== 'running') { try { await ctx.resume(); } catch { return false; } } return ctx.state === 'running'; },
     play: (name, pos, o) => play(name, pos, o),
-    event(ev, state) { if (state) lastState = state; if (ctx) events(ev, state || lastState); },
+    event(ev, state) { if (state) lastState = state; if (ctx) events.event(ev, state || lastState); },
     ui(name) { play(KNOWN.has(name) || ALIAS[name] ? name : 'click', null, { ui: true }); },
     /** По желание: anim ('run'…) + mounted включват автоматични стъпки. */
     setListener(p) {

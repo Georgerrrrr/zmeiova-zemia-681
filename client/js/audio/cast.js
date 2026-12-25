@@ -33,6 +33,9 @@ export const MOB_CAST = {
   getski_tsar: ['M5', 0.92, 0.95, 'ghost'], yuda: ['F4', 0.92, 1, 'ghost'], samodiva_mob: ['F3', 0.92, 1, 'ghost'],
   boss_strateg: ['M4', 0.97], boss_vampir: ['M5', 0.88], vampir: ['M5', 0.9], voivoda_dragul: ['M4', 1], kapitan_kosta: ['M3', 1], avarski_kapkan: ['M1', 0.96], kentarh_leontii: ['M1', 1.02],
   razboinik: ['M3', 1.04], pirat: ['M4', 1.04], avarin: ['M1', 1.02], stratiot: ['M4', 1.02], cheren_nestinar: ['M3', 0.92],
+  // пътници: друг глас от този, който ги е поверил; Калинка е дете
+  putnik_kulin: ['M3', 0.95], putnik_kalinka: ['F2', 1, 1.1], putnik_vardan: ['M1', 1.04], putnik_prokopii: ['M3', 1.06], putnik_kuber: ['M3', 0.92], putnik_ruzha: ['F4', 1],
+  pepelen_starets: ['M5', 0.88, 0.94, 'ghost'], zalmoks: ['M4', 0.92, 0.94, 'cave'], rosina: ['F4', 0.92, 1, 'ghost'],
 };
 const DEFAULT = { m: ['M1', 1], f: ['F1', 1] };
 const sexOf = (s) => (s === 'f' ? 'f' : 'm');
@@ -43,8 +46,8 @@ export const castMob = (id, sex) => MOB_CAST[id] || DEFAULT[sexOf(sex)];
 
 /** Възможните реплики: own = собствени (или на расата за героя), common = общи. Общите имат отделен запис за всеки глас: `id@глас`. */
 export function linesFor(D, { who, def, race, sex, when }) {
+  if (who === 'mob') return { own: Object.values(D.VOICE).filter((v) => v.when === when && v.mob === def), common: [] }; // всяко чудовище има един глас, полът е без значение
   sex = sexOf(sex); const all = Object.values(D.VOICE).filter((v) => v.when === when && (!v.sex || v.sex === sex)), free = all.filter((v) => !v.npc && !v.mob);
-  if (who === 'mob') return { own: all.filter((v) => v.mob === def), common: [] };
   if (who === 'npc') { const own = all.filter((v) => v.npc === def); return { own, common: own.length ? [] : free.filter((v) => !v.race || v.race === race) }; }
   return { own: free.filter((v) => v.race && v.race === race), common: free.filter((v) => !v.race) };
 }

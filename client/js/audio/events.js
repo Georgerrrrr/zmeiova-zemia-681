@@ -6,12 +6,30 @@ const SCHOOLS = ['physical', 'fire', 'frost', 'holy', 'nature', 'shadow', 'arcan
 const MAT = { skeleton: 'hit_bone', golem: 'hit_stone', treant: 'hit_wood', crab: 'hit_bone' };
 
 export function createEvents({ play, getData, line = () => {} }) {
+  const trips = new Map(); let tripWho = null;
   const casts = new Map(), shots = new Map(), structs = new Map(), heard = new Map(); let nodes = null, types = null;
   import('../../../shared/world.js').then((w) => { nodes = w.RESOURCE_NODES; types = w.NODE_TYPES; }).catch(() => {});
   const school = (s) => (SCHOOLS.includes(s) ? s : 'physical');
   const once = (k, sec) => { const n = performance.now(); if (n - (heard.get(k) ?? -1e9) < sec * 1000) return false; if (heard.size > 400) heard.clear(); heard.set(k, n); return true; };
 
-  return function event(ev, state) {
+  /** Пътникът от поръка „заведи го“: тръгва (greet), говори по пътя (idle), вика при нападение (low_hp), стига (bye). Вика се често. */
+  function travel(state, L, busy = false) {
+    const me = state?.me; if (!me || !state.ents) return; const n = performance.now() / 1000;
+    if (tripWho !== me.id) { tripWho = me.id; trips.clear(); }
+    for (const id of trips.keys()) if (!state.ents.has(id)) trips.delete(id);
+    for (const e of state.ents.values()) {
+      if (!e.escort || e.dead || Math.hypot(e.x - L.x, e.z - L.z) > 26) continue;
+      let t = trips.get(e.id); if (!t) trips.set(e.id, (t = { at: n, idle: n + 22 + Math.random() * 14, met: false, cry: -99, hp: e.hp }));
+      const say = (when) => line({ who: 'mob', def: e.mob, when, pos: { x: e.x, y: e.y, z: e.z } }, e.id), hurt = e.hp < t.hp; t.hp = e.hp;
+      const q = me.quests?.active?.find((a) => a.id === e.escort), i = getData()?.QUESTS?.[e.escort]?.objectives.findIndex((o) => o.kind === 'escort') ?? -1, there = q && i >= 0 && q.progress?.[i] > 0;
+      if (there) { t.end ??= n; if (!t.bye && (!busy || n - t.end > 3)) { t.bye = true; if (t.met || n - t.at > 3) say('bye'); } continue; }
+      if (!t.met) { if (e.owner !== me.id) t.met = true; else if (n - t.at > (busy ? 14 : 1.8)) { t.met = true; say('greet'); } continue; } // след думите на този, който го е поверил
+      if (hurt && n - t.cry > 28) { t.cry = n; t.idle = Math.max(t.idle, n + 20); say('low_hp'); continue; }
+      if (n > t.idle && !busy && !me.combat && e.anim !== 'idle') { t.idle = n + 45 + Math.random() * 35; say('idle'); }
+    }
+  }
+
+  function event(ev, state) {
     if (!ev) return;
     const D = getData() || {}, me = state?.me, mine = (id) => id != null && me?.id === id;
     const ent = (id) => (mine(id) ? me : state?.ents?.get?.(id));
@@ -69,5 +87,6 @@ export function createEvents({ play, getData, line = () => {} }) {
       case 'structOpen': { const s = state?.structs?.get?.(ev.id) || structs.get(ev.id); if (s) play(/chest/.test(s.piece) ? 'chest_open' : ev.open ? 'door_open' : 'door_close', s); break; }
       case 'boss': { play('boss_spawn', null); const s = D.MOBS?.[ev.mob]?.model?.shape; if (s) play(s + '_aggro', null, { delay: 1.6 }); break; }
     }
-  };
+  }
+  return { event, travel };
 }

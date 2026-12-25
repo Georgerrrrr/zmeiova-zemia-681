@@ -70,6 +70,7 @@ def main():
     ap.add_argument("--lang", required=True, choices=["bg", "en"])
     ap.add_argument("--fix", type=int, default=0, metavar="N")
     ap.add_argument("--min", type=float, default=0.0, help="презаписва само при по-голяма грешка по звук (0..1)")
+    ap.add_argument("--keys", type=Path, help="файл с ключове, по един на ред: слуша и презаписва само тях")
     ap.add_argument("--model", default=MODEL)
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--threads", type=int, default=2)
@@ -77,6 +78,9 @@ def main():
     ap.add_argument("--show", type=int, default=40, help="колко от най-лошите да покаже")
     a = ap.parse_args()
     js, rules, tk = jobs(a.lang), say_rules(a.lang), takes(a.lang)
+    if a.keys:
+        only = set(a.keys.read_text("utf-8").split("\n"))
+        js = [j for j in js if only & set(j["keys"])]
     cf = Path(a.cache) / f"heard.{a.lang}.json"
     cf.parent.mkdir(parents=True, exist_ok=True)
     heard = json.loads(cf.read_text("utf-8")) if cf.exists() else {}
