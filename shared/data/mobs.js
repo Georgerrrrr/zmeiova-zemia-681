@@ -27,7 +27,7 @@ const LUDOGORIE = [
   mob('stopan', 'Смок стопанин', [3, 5], ['ludogorie'], 14, 'drake', ['#5a7a3a', '#d8c860'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4', { ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
   mob('nava', 'Нава', [3, 5], ['ludogorie'], 18, 'wraith', ['#a8a0d0', '#e8e4ff'], 'navi_dust:0.8:1-2 feather:0.5:1-2 bone:0.2', { night: true, hp: 0.85, dps: 0.9, range: 2.6, model: { scale: 0.8 }, abilities: ab(['mob_shadowbolt', 9]) }),
   mob('karakondzhulche', 'Караконджулче', [4, 5], ['ludogorie'], 20, 'karakondzhul', ['#4a3a4a', '#a05a3a'], 'karakondzhul_claw:0.6 wool:0.6:1-2 bone:0.4 honey:0.1', { night: true, pack: [1, 2], as: 1.8, model: { scale: 0.7 }, abilities: ab(['mob_howl', 12, 0.5]) }),
-  mob('razboinik', 'Разбойник', [3, 5], ['ludogorie'], 14, 'humanoid', ['#6a4a30', '#8a2a20'], 'bread:0.25 leather:0.3 copper_ore:0.4:1-2 thread:0.3:1-2', { poi: ['camp_razboinici'], pack: [1, 2], armor: 6, model: { weapon: 'axe' } }),
+  mob('razboinik', 'Разбойник', [3, 5], ['ludogorie'], 10, 'humanoid', ['#6a4a30', '#8a2a20'], 'bread:0.25 leather:0.3 copper_ore:0.4:1-2 thread:0.3:1-2', { poi: ['camp_razboinici'], pack: [1, 1], aggro: 9, armor: 6, model: { weapon: 'axe' } }),
   mob('voivoda_dragul', 'Войводата Драгул', [5, 5], ['ludogorie'], 1, 'humanoid', ['#4a3020', '#b8862a'], 'axe_2:0.35 copper_ingot:1:2-4 potion_heal_1:0.6:1-2 heavy_head_2:0.25', { poi: ['camp_razboinici'], elite: true, hp: 2.6, dps: 1.4, as: 2.4, armor: 8, model: { weapon: 'axe', scale: 1.15 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
 ];
 const COAST = [

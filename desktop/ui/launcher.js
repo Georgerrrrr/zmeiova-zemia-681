@@ -13,7 +13,7 @@ const KIND = { lan: 'домашна мрежа', vpn: 'частна мрежа �
 function showLink(s) {
   const ready = s?.state === 'ready';
   $('linkRow').hidden = !ready; $('retryLink').hidden = s?.state !== 'failed'; $('link').textContent = ready ? s.url : '';
-  $('linkText').textContent = ready ? 'Готов е:' : s?.state === 'failed' ? 'Линкът не стана. Провери интернета си. Ако антивирусната е спряла „cloudflared“, разреши го.' : 'Правя линк… обикновено отнема до половин минута. През това време можеш да влезеш в играта.';
+  $('linkText').textContent = ready ? 'Готов е:' : s?.state === 'failed' ? 'Линкът не стана. Провери интернета си. Ако антивирусната е спряла „cloudflared“, разреши го.' : 'Правя линк… обикновено отнема до половин минута. Изчакай го и го прати на приятелите си.';
 }
 function showHosting(h) {
   show('hosting'); showLink(h.link);
@@ -41,6 +41,7 @@ $('hostOpen').onclick = () => { show('hostSetup'); $('port').focus(); };
 $('joinOpen').onclick = () => { show('join'); $('address').focus(); };
 for (const b of document.querySelectorAll('.back')) b.onclick = () => show('home');
 $('joinForm').onsubmit = (e) => { e.preventDefault(); join($('address').value); };
+$('paste').onclick = async () => { const r = await run('', api.paste); if (r?.text) $('address').value = (/(https?:\/\/)?[\w-]+\.trycloudflare\.com/i.exec(r.text)?.[0] || r.text.trim()).slice(0, 200); };
 $('hostForm').onsubmit = async (e) => { e.preventDefault(); const r = await run('Пускам сървъра…', () => api.host($('port').value)); if (r) showHosting(r.hosting); };
 $('enter').onclick = () => run('Влизаш…', api.enterHosted);
 $('stop').onclick = async () => { if (await run('Записвам и спирам…', api.stopHost)) show('home'); };

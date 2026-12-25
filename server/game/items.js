@@ -220,7 +220,7 @@ export function installItems(G) {
     if (p.level < MOUNT_LEVEL) return s.error(tx('Нужно е ниво {level}.', { level: MOUNT_LEVEL }));
     if (p.combatUntil > world.now || p.cast) return s.error(tx('Не може по време на бой.'));
     if (p.anim === 'swim') return s.error(tx('Конят не иска във водата.'));
-    p.mountAt = world.now + MOUNT_CAST_MS; p.mountPos = { x: p.x, z: p.z };
+    G.horoStop(p); p.mountAt = world.now + MOUNT_CAST_MS; p.mountPos = { x: p.x, z: p.z };
   }
   G.on('mount', { state: 'game' }, (s, m) => mount(s, m.on === true));
   G.mountTick = (p) => {

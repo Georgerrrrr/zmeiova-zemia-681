@@ -434,6 +434,7 @@ test('админ: само домакинът, максимален герой �
   const { isHost } = await import('../server/index.js'); const req = (h, a = '127.0.0.1') => ({ headers: h, socket: { remoteAddress: a } });
   assert.ok(isHost(req({ host: '127.0.0.1:8080' }))); assert.ok(isHost(req({ host: 'localhost:8080', origin: 'http://localhost:8080' }, '::1')));
   for (const r of [req({ host: 'x.trycloudflare.com', 'cf-connecting-ip': '1.2.3.4' }), req({ host: '127.0.0.1:8080', 'x-forwarded-for': '1.2.3.4' }), req({ host: '192.168.1.5:8080' }, '192.168.1.9'), req({ host: 'localhost:8080', origin: 'https://evil.example' }), req({ host: 'evil.example:8080' })]) assert.ok(!isHost(r), JSON.stringify(r.headers));
+  process.env.ADMIN_KEY = 'k1'; assert.ok(!isHost(req({ host: '127.0.0.1:8080' }))); assert.ok(isHost(req({ host: '127.0.0.1:8080', 'x-681-host': 'k1' }))); delete process.env.ADMIN_KEY;
   const { game, client } = setup(), g = client(); g.enter('gost1', 'Гостенин'); g.send({ t: 'admin', op: 'max' }); assert.match(g.err(), /домакина/); assert.equal(g.p.level, 1);
   for (const [i, classId] of Object.keys(CLASSES).entries()) {
     const log = []; const c = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'adm' + i, admin: true }), nm = 'Майстор' + 'абвгде'[i];
@@ -458,5 +459,7 @@ test('хоро: минута, хващане в общ кръг, излизан�
   assert.equal(resets(), r0, 'стъпките не се връщат от сървъра'); assert.equal(a.p.anim, 'dance'); const gap = Math.hypot(a.p.x - b.p.x, a.p.z - b.p.z); assert.ok(Math.abs(gap - SPACING) < 0.15, 'на една ръка: ' + gap);
   b.send({ t: 'move', x: b.p.x, y: b.p.y, z: b.p.z, yaw: 0, anim: 'run' }); assert.equal(b.p.horo, null); assert.equal(a.p.horo.n, 1);
   run(HORO_MS - 32600 - 1000); assert.ok(a.p.horo, 'до минутата играе'); run(2500); assert.equal(a.p.horo, null, 'след минута спира');
+  a.send({ t: 'emote', id: 'dance' }); b.send({ t: 'emote', id: 'dance' }); assert.ok(a.p.horo && b.p.horo); b.at(wild.x + 200, wild.z); assert.equal(b.p.horo, null, 'пътуване вади от хорото'); assert.equal(a.p.horo.n, 1);
+  run(1000); a.p.x += 20; a.send({ t: 'move', x: a.p.x, y: heightAt(a.p.x, a.p.z), z: a.p.z, yaw: 0, anim: 'dance' }); assert.equal(a.p.horo, null, 'далеч от кръга не се танцува');
   a.p.dead = true; a.send({ t: 'emote', id: 'dance' }); assert.equal(a.p.horo, null);
 });

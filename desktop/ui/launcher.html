@@ -14,17 +14,18 @@
 <p id="error" role="alert" hidden></p>
 <main id="home">
   <button class="card" id="solo"><b>Играй сам</b><span>Светът е само твой и се пази на този компютър. Не иска интернет.</span></button>
-  <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Приятелите ти влизат при теб и играете в група. Светът е същият като в „Играй сам“.</span></button>
-  <button class="card" id="joinOpen"><b>Влез в сървър</b><span>Приятел вече е пуснал сървър и ти е дал адрес.</span></button>
+  <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Получаваш линк, пращаш го и те влизат от своя дом, с всеки интернет. Светът е същият като в „Играй сам“.</span></button>
+  <button class="card" id="joinOpen"><b>Влез в сървър</b><span>Приятел е пуснал сървър и ти е пратил линк.</span></button>
 </main>
 <section id="join" hidden>
   <h2>Влез в сървър</h2>
   <form id="joinForm">
-    <label for="address">Адрес от приятеля ти</label>
-    <div class="row"><input id="address" placeholder="https://….trycloudflare.com или 192.168.1.20:8080" autocomplete="off" spellcheck="false" list="recent"><button class="gold">Влез</button></div>
+    <label for="address">Линк от приятеля ти</label>
+    <div class="row"><input id="address" placeholder="https://….trycloudflare.com" autocomplete="off" spellcheck="false" list="recent"><button type="button" id="paste">Постави</button><button class="gold">Влез</button></div>
     <datalist id="recent"></datalist>
   </form>
   <div id="recentList" class="row"></div>
+  <p class="note">Приятелят ти избира „Пусни сървър за приятели“, изчаква линка, натиска „Копирай линка“ и ти го праща. Можете да сте в различни домове и с различен интернет.</p>
   <p class="note">Влизай само при хора, на които вярваш, и не ползвай парола, която имаш другаде.</p>
   <button class="back">Назад</button>
 </section>

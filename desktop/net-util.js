@@ -6,7 +6,8 @@ export const DEFAULT_PORT = 8080;
 
 /** „192.168.1.5", „host:9000", „https://…" → origin за зареждане; хвърля Error с текст за играча. */
 export function serverOrigin(input) {
-  const s = String(input || '').trim().replace(/^ws(s?):\/\//i, 'http$1://');
+  let s = String(input || '').trim().replace(/^ws(s?):\/\//i, 'http$1://');
+  s = /(?:https?:\/\/)?([\w-]+\.trycloudflare\.com)/i.exec(s)?.[1].replace(/^/, 'https://') || s; // поставено е цяло съобщение или линкът е без https
   if (!s) throw new Error('Напиши адреса на сървъра.');
   let u;
   try { u = new URL(/^https?:\/\//i.test(s) ? s : `http://${s}`); } catch { throw new Error('Този адрес не изглежда верен. Пример: 192.168.1.20:8080'); }
@@ -15,6 +16,15 @@ export function serverOrigin(input) {
   const explicit = u.port || /^[^/]*:80(\/|$)/.test(s.replace(/^https?:\/\//i, ''));
   if (u.protocol === 'http:' && !explicit) u.port = String(DEFAULT_PORT);
   return u.origin;
+}
+
+/** Защо няма отговор: по вида на адреса се вижда какво е объркано. */
+export function noAnswer(origin) {
+  const h = new URL(origin).hostname.replace(/^\[|\]$/g, '');
+  if (/^(127\.|0\.0\.0\.0$|localhost$|::1$)/.test(h)) return `${h} е адрес на твоя собствен компютър, не на приятеля ти. Кажи му да натисне „Копирай линка“ и да ти прати линка, който завършва на trycloudflare.com.`;
+  if (/\.trycloudflare\.com$/i.test(h)) return 'Линкът не отговаря. Линкът е нов при всяко пускане на сървъра: поискай от приятеля си последния и провери дали играта при него е отворена.';
+  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return `${h} работи само ако сте в една и съща къща. Ако сте на различен интернет, поискай линка, който завършва на trycloudflare.com.`;
+  return 'Няма отговор от този адрес. Провери дали сървърът е пуснат и дали адресът и портът са верни.';
 }
 
 /** Адресите на този компютър, най-полезните първи. */

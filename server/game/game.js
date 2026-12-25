@@ -50,6 +50,7 @@ export function createGame({ storage, now }) {
     system(p, { text, k, v }) { world.send(p, { t: 'chat', ch: 'system', text, k, v }); },
     dirty(p, ...keys) { if (p?.dirtyKeys) for (const k of keys) p.dirtyKeys.add(k); },
     place(p, x, y, z) {
+      G.horoStop?.(p);
       p.x = x; p.y = y; p.z = z; grids.ents.put(p);
       p.budget = SYNC_RADIUS; p.lastMove = world.now; p.airAt = 0; resync(p);
     },

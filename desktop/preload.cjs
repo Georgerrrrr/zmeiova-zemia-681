@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('app681', {
   host: (port) => ipcRenderer.invoke('host', port),
   stopHost: () => ipcRenderer.invoke('stopHost'),
   enterHosted: () => ipcRenderer.invoke('enterHosted'),
+  paste: () => ipcRenderer.invoke('paste'),
   join: (address) => ipcRenderer.invoke('join', address),
   copy: (text) => ipcRenderer.invoke('copy', text),
   openSaves: () => ipcRenderer.invoke('openSaves'),

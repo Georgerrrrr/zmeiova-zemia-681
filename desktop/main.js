@@ -1,11 +1,12 @@
 // 681: Земя на змейове. Приложение за компютър: сам, сървър за приятели или влизане в чужд сървър.
+import { randomUUID } from 'node:crypto';
 import { useLocalAssets } from './local-assets.js';
 import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, session, shell, utilityProcess } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { openTunnel } from './tunnel.js';
-import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin } from './net-util.js';
+import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin, noAnswer } from './net-util.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const GAME = app.isPackaged ? path.join(process.resourcesPath, 'game') : path.join(DIR, '..');
@@ -33,7 +34,9 @@ const writePrefs = (p) => { try { fs.writeFileSync(PREFS, JSON.stringify({ ...re
 async function startLocal(mode, port) {
   await stopLocal();
   fs.mkdirSync(SAVES, { recursive: true });
-  const proc = utilityProcess.fork(path.join(DIR, 'server-host.js'), [], { serviceName: '681-server', stdio: 'inherit' });
+  const key = randomUUID(), proc = utilityProcess.fork(path.join(DIR, 'server-host.js'), [], { serviceName: '681-server', stdio: 'inherit', env: { ...process.env, ADMIN_KEY: key } });
+  // само нашият прозорец знае ключа на домакина; гостите не могат да отворят админ панела
+  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`http://127.0.0.1:${port}/*`, `ws://127.0.0.1:${port}/*`] }, (d, cb) => cb({ requestHeaders: { ...d.requestHeaders, 'x-681-host': key } }));
   const srv = { proc, port, mode, stopping: false };
   server = srv;
   await new Promise((ok, fail) => {
@@ -141,7 +144,7 @@ function handle(name, fn, exclusive = false) {
   });
 }
 const hostInfo = () => (server?.mode === 'host' && server.ready ? { port: server.port, addresses: lanAddresses(), link } : null);
-handle('info', () => ({ version: app.getVersion(), recent: readPrefs().recent || [], port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
+handle('info', () => ({ version: app.getVersion(), recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
 handle('solo', async () => { const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
 handle('host', async (arg) => {
   const port = Number(arg) || DEFAULT_PORT;
@@ -156,14 +159,16 @@ handle('stopHost', async () => { gameWin?.destroy(); await stopLocal(); }, true)
 handle('enterHosted', async () => { if (!hostInfo()) throw new Error('Сървърът не работи.'); await openGame(`http://127.0.0.1:${server.port}`); }, true);
 handle('join', async (address) => {
   const origin = serverOrigin(address);
-  try {
+  for (let n = origin.startsWith('https:') ? 3 : 1; ; ) try { // нов линк понякога тръгва след няколко секунди
     const r = await session.defaultSession.fetch(origin + '/', { signal: AbortSignal.timeout(8000), cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
-  } catch (e) { throw new Error('Няма отговор от този адрес. Провери дали сървърът е пуснат, дали адресът и портът са верни и дали сте в една мрежа.', { cause: e }); }
+    break;
+  } catch (e) { if (!--n) throw new Error(noAnswer(origin), { cause: e }); await new Promise((r) => setTimeout(r, 2500)); }
   await openGame(origin, true);
   const shown = origin.replace(/^http:\/\//, '');
-  writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
+  if (!/trycloudflare\.com$|^(127\.|localhost)/.test(shown)) writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
 }, true);
+handle('paste', () => ({ text: clipboard.readText().slice(0, 2000) }));
 handle('copy', (text) => { clipboard.writeText(String(text).slice(0, 200)); });
 handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.openPath(SAVES); });
 

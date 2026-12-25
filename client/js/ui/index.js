@@ -36,14 +36,15 @@ export function createUI({ root, state, bus, net, actions }) {
   function make(id) {
     const d = DEFS[id], x = h('button', { class: 'ib close', 'aria-label': T('Затвори'), onclick: () => close(id) }, h('b', null, '×')), head = h('header', { class: 'wh' }, h('span', { class: 'wi' }, ico(d.icon)), h('h2', null, d.title), x), body = h('div', { class: 'wb' }), el = h('section', { class: 'win ' + (d.cls || ''), role: 'dialog', 'aria-label': d.title, hidden: true }, head, body);
     const w = { d, el, api: d.build(ctx) }; body.append(w.api.el); layer.append(el); wins[id] = w; el.addEventListener('pointerdown', () => { el.style.zIndex = ++z; }, true);
-    let g = null; head.addEventListener('pointerdown', (e) => { if (small() || e.target.closest('button') || e.button) return; const r = el.getBoundingClientRect(); g = { x: e.clientX - r.left, y: e.clientY - r.top }; head.setPointerCapture(e.pointerId); });
+    let g = null, W0 = 0; new ResizeObserver(() => { const W = el.offsetWidth; if (W && W0 && W !== W0 && !g && open.has(id)) place(w); W0 = W; }).observe(el); // магазинът е по-широк от разговора
+    head.addEventListener('pointerdown', (e) => { if (small() || e.target.closest('button') || e.button) return; const r = el.getBoundingClientRect(); g = { x: e.clientX - r.left, y: e.clientY - r.top }; head.setPointerCapture(e.pointerId); });
     head.addEventListener('pointermove', (e) => { if (g) at(w, e.clientX - g.x, e.clientY - g.y); }); const end = () => { if (g) { g = null; store.set('pos.' + id, w.pos); } }; head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
     return w;
   }
   function at(w, x, y) { x = Math.round(Math.max(60 - w.el.offsetWidth, Math.min(innerWidth - 60, x))); y = Math.round(Math.max(0, Math.min(innerHeight - 50, y))); w.pos = [x, y]; w.el.style.left = x + 'px'; w.el.style.top = y + 'px'; }
   function place(w) {
     if (small()) { w.el.style.left = w.el.style.top = ''; return; } const p = store.get('pos.' + w.d.id, null), W = w.el.offsetWidth, H = w.el.offsetHeight, y = Math.max(8, Math.min(90, (innerHeight - H) / 2 - 20));
-    if (p) return at(w, Math.min(p[0], innerWidth - W), Math.min(p[1], Math.max(0, innerHeight - H))); const mid = (innerWidth - W) / 2; at(w, w.d.side === 'left' ? Math.max(20, Math.min(mid, innerWidth * 0.06)) : w.d.side === 'right' ? innerWidth - W - Math.max(20, innerWidth * 0.06) : mid, w.d.side ? Math.max(8, (innerHeight - H) / 2 - 20) : y);
+    if (p) return at(w, Math.min(p[0], innerWidth - W), Math.min(p[1], Math.max(0, innerHeight - H))); const mid = (innerWidth - W) / 2; at(w, w.d.side === 'left' ? Math.min(Math.max(20, Math.min(mid, innerWidth * 0.06)), Math.max(0, mid * 2 - 4)) : w.d.side === 'right' ? innerWidth - W - Math.max(20, innerWidth * 0.06) : mid, w.d.side ? Math.max(8, (innerHeight - H) / 2 - 20) : y);
   }
   function openW(id, o, swap) {
     if (!DEFS[id] || state.phase !== 'game' || id === 'admin' && !state.admin) return; const w = wins[id] || make(id); if (swap) close('menu', true);

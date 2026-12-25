@@ -39,6 +39,6 @@ export function installHoro(G) {
   };
   /** На всяка бавна проверка. */
   G.horoTick = (p) => { if (p.ring && (world.now >= p.horoUntil || p.dead || p.mounted || p.cast || p.combatUntil > world.now || p.linger)) G.horoStop(p); };
-  /** Тръгне ли нанякъде, излиза от хорото; половин секунда за първите съобщения. */
-  G.horoMove = (p, anim) => { if (p.ring && anim !== 'dance' && anim !== 'idle' && world.now - p.horoAt > 500) G.horoStop(p); };
+  /** Тръгне ли нанякъде, излиза от хорото; половин секунда за първите съобщения. Далеч от кръга също не се танцува. */
+  G.horoMove = (p, anim) => { const R = p.ring; if (R && world.now - p.horoAt > 500 && (anim !== 'dance' && anim !== 'idle' || !R.still && Math.hypot(R.x - p.x, R.z - p.z) > R.r + HORO_JOIN + 3)) G.horoStop(p); };
 }
