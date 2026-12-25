@@ -48,6 +48,7 @@ export function parseReport(raw) {
 /** Чете до MAX_BODY; null = връзката прекъсна. keep=false само изчаква клиента да допрати, за да види отговора. */
 function readBody(req, keep = true) {
   return new Promise((ok, no) => {
+    if (req.destroyed) return ok(null); // прекъснала е, преди да почнем да четем: „close“ вече е минал
     const parts = []; let n = 0;
     const end = (fn, v) => { clearTimeout(timer); req.off('data', data); fn(v); };
     const data = (b) => { n += b.length; if (n > MAX_BODY) end(no, new Refuse('big')); else if (keep) parts.push(b); };
