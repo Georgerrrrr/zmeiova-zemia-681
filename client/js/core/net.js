@@ -15,7 +15,8 @@ function wsUrl(server) {
   const secure = /^https:/.test(s) || (!/^http:/.test(s) && location.protocol === 'https:');
   s = s.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   if (!secure && !/:\d+$/.test(s) && s !== location.host) s += ':8080';
-  return `${secure ? 'wss' : 'ws'}://${s}/ws`;
+  const key = s === location.host && /^#host=([\w-]+)$/.exec(location.hash)?.[1]; // приложението дава на домакина ключ за админ панела
+  return `${secure ? 'wss' : 'ws'}://${s}/ws${key ? '?k=' + key : ''}`;
 }
 
 // Кратко прекъсване (домашен интернет, тунел): връща се сам в същия герой, без нова парола
@@ -35,7 +36,7 @@ async function comeBack() {
 
 export async function connect(server) {
   net.close(); back.until = 0; back.token = null; back.server = server;
-  return open(server);
+  try { return await open(server); } catch (e) { if (!e.slow) throw e; return open(server); } // много бавна машина: още един опит
 }
 async function open(server) {
   if (state.solo) {
@@ -46,7 +47,7 @@ async function open(server) {
   await new Promise((ok, fail) => {
     let ws; try { ws = new WebSocket(wsUrl(server)); } catch { fail(new Error(T('Невалиден адрес на сървър.'))); return; }
     // На слаба машина първото рисуване спира страницата за секунди: преди отказ даваме ход на вече дошлия отговор
-    const timer = setTimeout(() => setTimeout(() => { if (ws.readyState === 1) return; ws.close(); fail(new Error(T('Сървърът не отговаря.'))); }, 1000), 20000);
+    const timer = setTimeout(() => setTimeout(() => { if (ws.readyState === 1) return; link = null; ws.close(); fail(Object.assign(new Error(T('Сървърът не отговаря.')), { slow: true })); }, 1000), 20000);
     ws.onopen = () => { clearTimeout(timer); ok(); };
     ws.onerror = () => { clearTimeout(timer); fail(new Error(T('Няма връзка със сървъра.'))); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } receive(m); };

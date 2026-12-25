@@ -21,7 +21,7 @@ export const isHost = (req) => {
   const h = req.headers, local = /^(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
   if (process.env.ADMIN === 'off' || !/^(::ffff:)?127\.|^::1$/.test(req.socket.remoteAddress || '') || !local.test(h.host || '')) return false;
   if (Object.keys(h).some((k) => k.startsWith('cf-') || k.startsWith('x-forwarded') || k === 'forwarded' || k === 'via' || k === 'x-real-ip')) return false;
-  if (process.env.ADMIN_KEY && h['x-681-host'] !== process.env.ADMIN_KEY) return false;
+  if (process.env.ADMIN_KEY && !String(req.url).endsWith('?k=' + process.env.ADMIN_KEY)) return false;
   return !h.origin || h.origin === `http://${h.host}`;
 };
 const gzip = promisify(zlib.gzip);

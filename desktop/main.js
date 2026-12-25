@@ -35,9 +35,7 @@ async function startLocal(mode, port) {
   await stopLocal();
   fs.mkdirSync(SAVES, { recursive: true });
   const key = randomUUID(), proc = utilityProcess.fork(path.join(DIR, 'server-host.js'), [], { serviceName: '681-server', stdio: 'inherit', env: { ...process.env, ADMIN_KEY: key } });
-  // само нашият прозорец знае ключа на домакина; гостите не могат да отворят админ панела
-  session.defaultSession.webRequest.onBeforeSendHeaders({ urls: [`http://127.0.0.1:${port}/*`, `ws://127.0.0.1:${port}/*`] }, (d, cb) => cb({ requestHeaders: { ...d.requestHeaders, 'x-681-host': key } }));
-  const srv = { proc, port, mode, stopping: false };
+  const srv = { proc, port, mode, key, stopping: false };
   server = srv;
   await new Promise((ok, fail) => {
     const timer = setTimeout(() => { proc.kill(); fail(new Error('Сървърът не тръгна навреме.')); }, 60000);
@@ -127,7 +125,8 @@ async function openGame(origin, guest = false) {
     if (server?.mode === 'solo') await stopLocal();
     showLauncher();
   });
-  try { await win.loadURL(origin + '/'); } catch (e) { win.destroy(); throw new Error('Играта не можа да се зареди от този адрес.', { cause: e }); }
+  // само нашият прозорец знае ключа на домакина; гостите не могат да отворят админ панела
+  try { await win.loadURL(origin + '/' + (!guest && server ? '#host=' + server.key : '')); } catch (e) { win.destroy(); throw new Error('Играта не можа да се зареди от този адрес.', { cause: e }); }
   if (win.isDestroyed()) return;
   win.maximize(); win.show();
   if (server?.mode !== 'host') launcher?.hide();

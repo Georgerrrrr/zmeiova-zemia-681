@@ -431,10 +431,10 @@ test('неутрална глутница не се намесва вкупом,
 });
 
 test('админ: само домакинът, максимален герой за всеки клас, телепорти и безсмъртие', async () => {
-  const { isHost } = await import('../server/index.js'); const req = (h, a = '127.0.0.1') => ({ headers: h, socket: { remoteAddress: a } });
+  const { isHost } = await import('../server/index.js'); const req = (h, a = '127.0.0.1') => ({ headers: h, url: h.url || '/ws', socket: { remoteAddress: a } });
   assert.ok(isHost(req({ host: '127.0.0.1:8080' }))); assert.ok(isHost(req({ host: 'localhost:8080', origin: 'http://localhost:8080' }, '::1')));
   for (const r of [req({ host: 'x.trycloudflare.com', 'cf-connecting-ip': '1.2.3.4' }), req({ host: '127.0.0.1:8080', 'x-forwarded-for': '1.2.3.4' }), req({ host: '192.168.1.5:8080' }, '192.168.1.9'), req({ host: 'localhost:8080', origin: 'https://evil.example' }), req({ host: 'evil.example:8080' })]) assert.ok(!isHost(r), JSON.stringify(r.headers));
-  process.env.ADMIN_KEY = 'k1'; assert.ok(!isHost(req({ host: '127.0.0.1:8080' }))); assert.ok(isHost(req({ host: '127.0.0.1:8080', 'x-681-host': 'k1' }))); delete process.env.ADMIN_KEY;
+  process.env.ADMIN_KEY = 'k1'; assert.ok(!isHost(req({ host: '127.0.0.1:8080' }))); assert.ok(isHost(req({ host: '127.0.0.1:8080', url: '/ws?k=k1' }))); delete process.env.ADMIN_KEY;
   const { game, client } = setup(), g = client(); g.enter('gost1', 'Гостенин'); g.send({ t: 'admin', op: 'max' }); assert.match(g.err(), /домакина/); assert.equal(g.p.level, 1);
   for (const [i, classId] of Object.keys(CLASSES).entries()) {
     const log = []; const c = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'adm' + i, admin: true }), nm = 'Майстор' + 'абвгде'[i];

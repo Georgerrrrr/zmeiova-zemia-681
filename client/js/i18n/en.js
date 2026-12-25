@@ -15,6 +15,7 @@ const ui = {
   'Паролата трябва да е поне 4 знака.': 'The password must be at least 4 characters.',
   'Сървърът мълчи. Провери адреса и опитай пак.': 'The server is silent. Check the address and try again.',
   'Сам в света: героят се пази само в този браузър.': 'Playing solo: your hero is saved only in this browser.',
+  'Това е твоят свят. Приятелите влизат с линка от приложението: „Копирай линка“.': 'This is your world. Friends join with the link you copy from the app.', 'Влизаш в света на приятеля си. Името и паролата важат само за този свят.': 'You are joining your friend\'s world. The name and password are only for this world.', 'Сървърът мълчи. Опитай пак.': 'The server is silent. Try again.',
   'За да играете заедно, въведете адреса на приятеля, който е пуснал сървъра.': 'To play together, enter the address of the friend who is running the server.',
   'Невалиден адрес на сървър.': 'That server address is not valid.', 'Сървърът не отговаря.': 'The server is not responding.',
   'Няма връзка със сървъра.': 'Could not connect to the server.', 'Връзката със сървъра прекъсна.': 'The connection to the server was lost.',
