@@ -75,6 +75,7 @@ export function createUI({ root, state, bus, net, actions }) {
   root.addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b) { ctx.sfx('click'); if (state.phase === 'game' && e.detail > 0 && !b.closest('.modal')) b.blur(); } });
   let acc = 1;
   return {
+    isOpen: (id) => open.has(id),
     update(dt) {
       if (state.phase !== 'game') return; acc += dt; if (acc < 0.1) { if (open.has('map')) wins.map.api.tick(); return; } acc = 0;
       hud.tick(); if (!ctx.dnd.active && pending.size) { const p = pending; pending = new Set(); for (const id of open) wins[id].api.refresh?.(p); } for (const id of [...open]) wins[id].api.tick?.(); ctx.tips.check();

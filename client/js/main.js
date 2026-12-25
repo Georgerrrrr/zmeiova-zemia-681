@@ -5,6 +5,7 @@ import { isHigh, baseQuality, lowerQuality, weakGpu } from './core/quality.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
 import { interp } from './core/interp.js';
+import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
 import { step, groundAt } from './core/physics.js';
 import { placement } from './core/build.js';
@@ -241,6 +242,7 @@ function click(x, y, button) {
 }
 function demolish(x = 0, y = 0) { v2.set(x, y); ray.setFromCamera(v2, camera); const id = structs.pick(ray); if (id) net.send({ t: 'demolish', id }); }
 
+initFullscreen(() => { if (state.phase === 'game' && !ui.isOpen('menu')) { ui.closeAll(); ui.toggle('menu'); } });
 const WIN = { KeyI: 'inventory', KeyC: 'character', KeyK: 'crafting', KeyB: 'build', KeyL: 'quests', KeyN: 'talents', KeyP: 'spells', KeyM: 'map', KeyO: 'social', KeyJ: 'professions', F1: 'help', F8: 'admin' };
 const input = createInput(canvas, {
   typing: () => ui.isTyping(),
@@ -249,7 +251,7 @@ const input = createInput(canvas, {
   click,
   key(code) {
     if (state.phase !== 'game') return;
-    if (code === 'Escape') { if (state.buildPiece) cancelBuild(); else if (!ui.closeAll()) { if (state.targetId) pickTarget(null); else ui.toggle('menu'); } return; }
+    if (code === 'Escape') { if (state.buildPiece) cancelBuild(); else if (!ui.closeAll()) ui.toggle('menu'); return; }
     if (WIN[code]) return ui.toggle(WIN[code]);
     if (/^Digit\d$/.test(code)) return cast((+code[5] + 9) % 10);
     switch (code) {
