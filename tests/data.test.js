@@ -3,6 +3,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import * as DATA from '../shared/data/index.js';
 import { REGIONS, EQUIP_SLOTS, MAX_LEVEL, PROF_MAX, DAY_MS, SPEED } from '../shared/constants.js';
 import { POIS, CITIES } from '../shared/geo.js';
@@ -10,6 +11,8 @@ import * as WORLD from '../shared/world.js';
 import { deriveStats, armorReduction, mobDamageAt, mobHpAt, xpForLevel, mobXp, talentPointsAt, profXpFor } from '../shared/formulas.js';
 import { buildCombat } from '../server/game/combat-core.js';
 import { buildAI } from '../server/game/ai-core.js';
+import { SELL_RATE } from '../server/game/items.js';
+import { localize, loadTexts, textTargets, mergeText } from '../shared/data/localize.js';
 
 const { RACES, CLASSES, PROFESSIONS, ABILITIES, AURAS, ITEMS, RECIPES, MOBS, NPCS, QUESTS, PIECES, TALENTS, VOICE } = DATA;
 const { NODE_TYPES } = WORLD;
@@ -142,11 +145,13 @@ test('всеки предмет е добиваем и сечивата върв
   const forgeOnly = all(RECIPES).filter((r) => r.station === 'forge').map((r) => r.out.item); for (const c of PIECES.forge.cost) assert.ok(!forgeOnly.includes(c.item));
 });
 
-test('търговците не са извор на безкрайно злато', () => {
+test('продажната цена не надвишава цената на купуваемите съставки', () => {
   const price = {}; for (const n of all(NPCS)) for (const v of n.vendor || []) { has(ITEMS, v.item, n.id); assert.ok(Number.isInteger(v.price) && v.price >= ITEMS[v.item].value, `${n.id}: ${v.item} е по-евтин от стойността си`); price[v.item] = Math.min(price[v.item] ?? Infinity, v.price); }
   const cost = { ...price };
   for (let grew = true; grew;) { grew = false; for (const r of all(RECIPES)) { const c = r.cost.reduce((s, x) => s + (cost[x.item] ?? Infinity) * x.qty, 0) / r.out.qty; if (c < (cost[r.out.item] ?? Infinity) - 1e-9) { cost[r.out.item] = c; grew = true; } } }
-  for (const id in cost) assert.ok(cost[id] >= Math.max(1, Math.floor(ITEMS[id].value * 0.25)), `${id}: купува се за ${cost[id]}, продава се за повече`);
+  // cost = най-евтиният път до предмета само с купуване и изработка; търговецът плаща най-много value (SELL_RATE = 1)
+  assert.ok(SELL_RATE <= 1, 'търговецът плаща над стойността');
+  for (const id in cost) assert.ok(cost[id] >= ITEMS[id].value, `${id}: струва ${cost[id].toFixed(1)}, продава се за ${ITEMS[id].value}`);
 });
 
 test('NPC: всяко селище има търговец, учител, водач и проходимо място', () => {
@@ -269,4 +274,49 @@ test('баланс: всеки клас бие моб на своето ниво
   for (const c in sum) {
     for (const r of sum[c]) { assert.ok(r.time >= 7 && r.time <= 21, `${c} ниво ${r.L}: ${r.time.toFixed(1)} сек`); assert.ok(r.left >= 0.27 && r.left <= 0.75, `${c} ниво ${r.L}: остава ${Math.round(r.left * 100)}%`); assert.ok(r.wins >= 0.9, `${c} ниво ${r.L}: печели ${Math.round(r.wins * 100)}%`); }
   }
+});
+
+// ---------- английски ----------
+/** Всички низове по път: 'ITEMS.wood.name' → текст. */
+function strings(v, path, out = new Map()) {
+  if (typeof v === 'string') out.set(path, v);
+  else if (Array.isArray(v)) v.forEach((e, i) => strings(e, `${path}.${e?.id ?? i}`, out));
+  else if (v && typeof v === 'object') for (const k in v) strings(v[k], `${path}.${k}`, out);
+  return out;
+}
+const numbers = (s) => (s.match(/[+-]?\d+(?:[.,]\d+)?%?/g) || []).map((n) => n.replace(',', '.')).sort();
+
+test('английски: всяко видимо поле е преведено, без кирилица и със същите числа', async () => {
+  const targets = await textTargets(), texts = await loadTexts('en');
+  for (const name of Object.keys(DATA)) assert.ok(targets[name], `${name} не се превежда`);
+  // копие: останалите тестове работят с българските данни
+  const copy = structuredClone(targets), before = strings(targets, ''), problems = [];
+  // излишен превод: ключ, който го няма в оригинала
+  for (const table in texts) { assert.ok(targets[table], table); for (const id in texts[table]) if (!(Array.isArray(targets[table]) && !Array.isArray(texts[table]) ? targets[table].some((e) => e.id === id) : targets[table][id])) problems.push(`${table}.${id}: излишен превод`); }
+  for (const table in texts) mergeText(copy[table], texts[table]);
+  const after = strings(copy, '');
+  assert.deepEqual([...after.keys()], [...before.keys()]);
+  let n = 0;
+  for (const [path, bg] of before) {
+    const en = after.get(path);
+    if (!/[а-я]/i.test(bg)) { if (en !== bg) problems.push(`${path}: променено служебно поле „${bg}“ → „${en}“`); continue; }
+    n++;
+    if (!en.trim() || en !== en.trim()) problems.push(`${path}: празно или с интервали`);
+    if (/[\u0400-\u04ff]/.test(en)) problems.push(`${path}: кирилица „${en}“`);
+    if (/[„—]| {2}|undefined/.test(en)) problems.push(`${path}: знаци „${en}“`);
+    if (numbers(bg).join() !== numbers(en).join()) problems.push(`${path}: числа ${numbers(bg)} / ${numbers(en)}`);
+    if (path.startsWith('.VOICE') && (en.length > 90 || /\d/.test(en))) problems.push(`${path}: реплика`);
+    if (/^\.(QUESTS|NPCS)\..*(text|done|greeting)$/.test(path) && /\d/.test(en)) problems.push(`${path}: цифри в говор`);
+  }
+  assert.deepEqual(problems, []); assert.ok(n > 1000, `само ${n} низа`);
+});
+
+test('английски: localize слива на място, веднъж, и не пипа българския', async () => {
+  const run = (code) => { const r = spawnSync(process.execPath, ['--input-type=module', '-e', code], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return JSON.parse(r.stdout); };
+  const code = (lang) => `import * as D from './shared/data/index.js'; import { POIS, CITIES } from './shared/geo.js'; import { REGIONS } from './shared/constants.js'; import { localize } from './shared/data/localize.js';
+    const item = D.ITEMS.wood; await localize('${lang}'); await localize('${lang}');
+    console.log(JSON.stringify([item.name, D.CLASSES.warrior.branches[0].name, D.RACES.zmey.trait.name, CITIES[0].name, POIS.serdika.name, REGIONS.thrace.sub, D.CLASSES.warrior.branches.length, D.TALENTS.t_warrior_0_0.desc]));`;
+  assert.deepEqual(run(code('en')), ['Wood', 'Shield of Pliska', 'Fire in the Veins', 'Pliska', 'Serdica', 'Land of Romans and Roses', 3, 'The plates of your armor are stitched on twice. Per point: +14 armor.']);
+  assert.equal(run(code('bg'))[0], 'Дърво');
+  await localize('bg'); assert.equal(ITEMS.wood.name, 'Дърво');
 });

@@ -560,7 +560,7 @@ export const NODE_TYPES = {
   obsidian_vein: T('Змейово стъкло', 'pickaxe', 3, 190, 0.9, 1800, [['dragonglass', 1, 3]], 45, 'mining', 70),
   bush_berry: T('Малинов храст', null, 0, 1, 0, 420, [['raspberry', 2, 4]], 4, 'herbalism'),
   mushroom: T('Манатарка', null, 0, 1, 0, 420, [['mushroom', 1, 2]], 4, 'herbalism'),
-  herb_sage: T('Риган', null, 0, 1, 0, 420, [['sage', 1, 2]], 6, 'herbalism'),
+  herb_sage: T('Чубрица', null, 0, 1, 0, 420, [['sage', 1, 2]], 6, 'herbalism'),
   herb_edelweiss: T('Еделвайс', null, 0, 1, 0, 900, [['edelweiss', 1, 2]], 20, 'herbalism', 45),
   herb_rose: T('Дива роза', null, 0, 1, 0, 600, [['rose', 1, 2]], 12, 'herbalism', 20),
   reed: T('Тръстика', null, 0, 1, 0, 420, [['reed', 1, 3]], 4, 'herbalism'),
