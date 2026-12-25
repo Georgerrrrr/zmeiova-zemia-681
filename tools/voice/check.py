@@ -13,7 +13,7 @@ import argparse, json, time
 from multiprocessing import Pool
 from pathlib import Path
 
-from lib import OUT, Ears, Synth, filename, jobs, plan, save_takes, say_rules, score, split_words, takes, tkey
+from lib import OUT, Ears, Synth, filename, jobs, plan, save_takes, say_rules, score, split_words, take_id, takes, tkey
 
 MODEL = "deepdml/faster-whisper-large-v3-turbo-ct2"
 E = S = None
@@ -28,20 +28,20 @@ def init(model, threads, synth):
 def hear(pack):
     """Няколко кратки записа в един прозорец от 30 сек; който не излезе точен, се слуша и сам."""
     import numpy as np
-    x = [E.pcm(OUT / lang / f) for f, _, lang in pack]
+    x = [E.pcm(OUT / lang / f) for _, f, _, lang in pack]
     gap, out = np.zeros(11200, np.float32), []
-    joint = split_words([t for _, t, _ in pack], E.text(np.concatenate([y for w in x for y in (w, gap)]), pack[0][2]), pack[0][2]) if len(pack) > 1 else [None]
-    for (f, text, lang), w, t in zip(pack, x, joint):
+    joint = split_words([t for _, _, t, _ in pack], E.text(np.concatenate([y for w in x for y in (w, gap)]), pack[0][3]), pack[0][3]) if len(pack) > 1 else [None]
+    for (key, _, text, lang), w, t in zip(pack, x, joint):
         if t is None or score(text, t, lang)["c"]:
             t = E.text(w, lang)
-        out.append((f, {"hyp": t, **score(text, t, lang)}))
+        out.append((key, {"hyp": t, **score(text, t, lang)}))
     return out
 
 
 def packs(todo, lang):
     out, cur, size = [], [], 0.0
-    for f, x in todo.items():
-        sec = (OUT / lang / f).stat().st_size / 6000 + 0.7  # грубо, с резерв
+    for x in todo.values():
+        sec = (OUT / lang / x[1]).stat().st_size / 16000 + 0.7
         if cur and size + sec > 28:
             out.append(cur)
             cur, size = [], 0.0
@@ -81,8 +81,8 @@ def main():
     cf.parent.mkdir(parents=True, exist_ok=True)
     heard = json.loads(cf.read_text("utf-8")) if cf.exists() else {}
     items = [(j, plan(j, a.lang, rules, tk)) for j in js]
-    items = [(j, p, filename(p)) for j, p in items]
-    todo = {f: (f, j["text"], a.lang) for j, p, f in items if f not in heard}
+    items = [(j, p, take_id(p)) for j, p in items]
+    todo = {f: (f, filename(p), j["text"], a.lang) for j, p, f in items if f not in heard}
     t0 = time.time()
     if todo:
         with Pool(min(a.workers, len(todo)), init, (a.model, a.threads, False)) as pool:

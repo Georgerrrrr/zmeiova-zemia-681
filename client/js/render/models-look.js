@@ -45,9 +45,10 @@ export function weaponSpec(it, classId, hasOff) {
  * s: {race, classId, look:{hair,hairColor,skin,beard,sex}, equip:{slot:itemId}, npc?:role, over?:{...}}
  * → пълно описание за buildHuman + ключ за кеша.
  */
+const mixHex = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 export function resolveLook(s) {
   const race = RACECOL[s.race] ? s.race : 'bulgar', cls = s.classId || 'none', k = s.look || {}, eq = s.equip || {}, f = k.sex === 'f', RC = RACECOL[race], it = (x) => (x !== 'weapon' && x !== 'offhand' && /^start_/.test(eq[x] || '')) ? null : ITEMS[eq[x]] || null; const R = RACES[race];
-  const a = { race, classId: cls, f, skin: k.skin || SKIN[race], hairC: k.hairColor || '#3a2618', style: (k.hair ?? 0) % 6, beard: f ? 0 : (k.beard ?? 0), eye: (R && R.look && R.look.eye) || EYE[race], stubble: !f && !(k.beard > 0) && race !== 'samodiva', marten: true, linen: { slav: '#f6efe0', romei: '#e8dcc4', samodiva: '#fbf8f2', zmey: '#d8d0b8' }[race] };
+  const a = { race, classId: cls, f, skin: k.skin || SKIN[race], hairC: k.hairColor || '#3a2618', style: [0, 1, 4, 2, 5, 3][(k.hair ?? 0) % 6], beard: f ? 0 : (k.beard ?? 0), eye: (R && R.look && R.look.eye) || EYE[race], stubble: !f && !(k.beard > 0) && race !== 'samodiva', marten: true, linen: { slav: '#f6efe0', romei: '#e8dcc4', samodiva: '#fbf8f2', zmey: '#d8d0b8' }[race] };
   const poturi = { kind: 'poturi', col: { bulgar: '#4a3424', slav: '#d8ceb8', thracian: '#5a4632', romei: '#7a6a58', zmey: '#33403a', samodiva: '#b8c8cc' }[race], cord: '#2a1c14', shoe: '#6a4326' }; a.legs = poturi; a.torso = { style: 'shirt' };
   switch (cls) { // класов облик по подразбиране
     case 'warrior': a.torso = { style: 'mail', col: '#8d8a86', accent: RC[2] }; a.legs = { kind: 'poturi', col: RC[0], boots: '#4a2c1c' }; a.amulet = null; break;
@@ -73,7 +74,13 @@ export function resolveLook(s) {
   if (s.over) { for (const x in s.over) a[x] = s.over[x]; }
   { const fid = s.faceId || JSON.stringify([race, cls, k]), h = hash(fid + 'q'), u = (n) => ((h >>> n) & 15) / 15, gray = /^#(c8c4bc|b0a8a0|d8d|e8e8)/i.test(a.hairC); a.age = gray ? 0.8 + u(0) * 0.2 : (f ? 0.0 : 0.04) + u(0) ** 1.4 * (f ? 0.5 : 0.8); a.lean = u(4) * 0.75; a.face = [u(8) * 2 - 1, u(12) * 2 - 1, u(16) * 2 - 1, u(20) * 2 - 1];
     if (/vampir/.test(fid)) { a.age = 0.5; a.lean = 1; a.eye = '#ff2a14'; a.glowEye = true; a.skin = '#b8b4b0'; a.style = 1; a.vamp = true; } }
-  if (a.head) a.covers = /^(mask|helm|helm2|roman|scarf|alopekis)$/.test(a.head.kind) ? 'full' : 'top'; if (a.hood) { a.covers = 'full'; } if (a.head && a.headband) a.headband = null;
-  a.kind = a.weapon ? a.weapon.kind : 'unarmed'; a.twoHand = !!(a.weapon && (a.weapon.big || a.weapon.kind === 'spear' && !a.offhand)); a.key = JSON.stringify([a.age, a.lean, a.face, a.glowEye, a.race, a.f, a.skin, a.hairC, a.style, a.beard, a.eye, a.linen, a.torso, a.legs, a.head, a.hood, a.cape, a.weapon, a.offhand, a.quiver, a.amulet, a.beads, a.headband, a.covers, a.marten]);
+  if (f) { // женски накити и забрадки според род, възраст и занаят
+    if (race !== 'samodiva' && race !== 'zmey') a.skin = mixHex(a.skin, '#ecd2be', 0.22);
+    const v = hash((s.faceId || '') + race + (k.hair ?? 0) + (k.hairColor || '') + (k.skin || '')), old = a.age > 0.6, own = !!(s.over && 'head' in s.over); a.fs = v % 3; a.headband = null; a.beads = a.beads && !(v & 1);
+    if (!hd && !own && a.head && a.head.kind !== 'maskUp' && !(cls === 'ranger' && race === 'bulgar')) a.head = null; if (!hd && cls === 'rogue' && !s.over) { a.hood = null; a.head = { kind: 'scarf', col: shade(a.torso.col, 1.3), tie: 1 }; }
+    if (!hd && !own && !a.head && !a.hood) { if (old || cls === 'priest') a.head = { kind: 'scarf', col: cls === 'priest' ? '#f4eee0' : ['#efe6d2', '#8a2a22', '#e8dcc0'][v % 3], tie: 0, coins: cls === 'priest' }; else if (race === 'slav') a.wreath = true; else if (race === 'thracian') a.head = { kind: 'scarf', col: '#a8281e', tie: 1, coins: true }; else if (race !== 'samodiva') a.coins = true; }
+    if (a.head && a.head.kind === 'scarf') a.head = { tie: (v >> 2) & 1, coins: a.age < 0.45 && !!(v & 2), ...a.head }; a.pendari = cls === 'none' || cls === 'mage' || cls === 'priest'; if (a.pendari) { a.amulet = null; a.beads = false; } a.temple = race !== 'samodiva' && race !== 'zmey' && a.style !== 1 && a.style !== 5; a.coinsOn = a.coins; a.ribbon = ['#a81c1c', '#c98a1c', '#2f4a7a'][v % 3]; }
+  if (a.head) a.covers = /^(mask|helm|helm2|roman|alopekis)$/.test(a.head.kind) ? 'full' : 'top'; if (a.hood) { a.covers = 'full'; } if (a.head && a.headband) a.headband = null;
+  a.kind = a.weapon ? a.weapon.kind : 'unarmed'; a.twoHand = !!(a.weapon && (a.weapon.big || a.weapon.kind === 'spear' && !a.offhand)); a.key = JSON.stringify([a.fs, a.pendari, a.coins, a.temple, a.wreath, a.ribbon, a.brow, a.age, a.lean, a.face, a.glowEye, a.race, a.f, a.skin, a.hairC, a.style, a.beard, a.eye, a.linen, a.torso, a.legs, a.head, a.hood, a.cape, a.weapon, a.offhand, a.quiver, a.amulet, a.beads, a.headband, a.covers, a.marten]);
   return a;
 }

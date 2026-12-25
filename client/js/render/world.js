@@ -3,6 +3,8 @@ import * as THREE from 'three';
 import { heightAt, regionAt } from '../../shared/world.js';
 import { dayFraction } from '../../shared/constants.js';
 import { U, dayAt } from './world-atmo.js';
+import { baseQuality } from '../core/quality.js';
+import { createCascades } from './hd-shadow.js';
 import { noiseTexture } from './world-tex.js';
 import { createTextures } from './world-load.js';
 import { createTerrain } from './world-terrain.js';
@@ -24,7 +26,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   const noiseTex = noiseTexture(256), T = createTextures(renderer), atlas = T.leaves, sets = {};
   const mats = (q) => sets[q] ??= { town: buildMaterial(T, q, { FLAG: 1 }), rock: buildMaterial(T, q, { SHAKE: 1 }), leaf: leafMaterial(atlas, q), grass: leafMaterial(atlas, q, { GRASS: 1 }) };
   const sky = createSky({ scene, noiseTex }), terrain = createTerrain({ scene, tex: T, noiseTex, quality }), water = createWater({ scene, noiseTex, renderer });
-  const flora = createFlora({ scene, renderer, atlas, quality }), towns = createTowns({ scene, atlas, noiseTex, quality }), fx = createFx({ scene, noiseTex, quality });
+  const flora = createFlora({ scene, renderer, atlas, quality: baseQuality(quality) }), towns = createTowns({ scene, atlas, noiseTex, quality: baseQuality(quality) }), fx = createFx({ scene, noiseTex, quality: baseQuality(quality) });
   createRange({ scene, noiseTex });
   T.onLeaves(() => flora.bake());
   const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x888866, 1.5); scene.add(sun, sun.target, hemi);
@@ -32,15 +34,17 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   renderer.shadowMap.type = THREE.PCFShadowMap;
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2;
   const mood = { fog: 1, cloud: 0.45, tint: new THREE.Color('#cfe6c8'), k: 0.05, mist: 0.6, base: 0 }, tc = new THREE.Color(), right = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
+  const cascades = createCascades(scene, sun);
   let q = quality, region = null, first = true, mx = 0, mz = 0, low = 0;
   camera.far = Math.max(camera.far, 4200); camera.updateProjectionMatrix();
 
   function setQuality(nq) {
-    q = nq; const [size, ext] = SHADOW[q]; sun.castShadow = size > 0; renderer.shadowMap.enabled = size > 0;
+    q = nq; const b = baseQuality(q), [size, ext] = SHADOW[b]; sun.castShadow = size > 0; renderer.shadowMap.enabled = size > 0;
     if (size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; const c = sun.shadow.camera; c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = 420; c.updateProjectionMatrix(); }
-    const M = mats(q); terrain.setQuality(q); sky.setQuality(q); water.setQuality(q);
-    flora.setQuality(q, M); towns.setQuality(q, M); T.load(q);
-    fx.setQuality(q);
+    sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; cascades.setQuality(q);
+    const M = mats(q); terrain.setQuality(q); sky.setQuality(b); water.setQuality(b);
+    flora.setQuality(b, M); towns.setQuality(b, M); T.load(q);
+    fx.setQuality(b);
     scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   }
   setQuality(quality);
@@ -59,7 +63,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     sun.color.copy(D.light); sun.intensity = D.li; hemi.color.copy(D.hemi); hemi.groundColor.copy(D.gnd); hemi.intensity = D.hi;
     scene.fog.color.copy(U.uSkyHor.value); scene.fog.density = U.uFog.value.x * 0.9;
     // сенките следват героя, прикрепени към текселите, за да не трептят
-    const L = U.uLightDir.value, [size, ext] = SHADOW[q]; sun.target.position.copy(focus);
+    const L = U.uLightDir.value, [size, ext] = SHADOW[baseQuality(q)]; if (cascades.update(focus, L)) return; sun.target.position.copy(focus);
     if (size) { fwd.copy(L); right.crossVectors(Y, fwd).normalize(); up.crossVectors(fwd, right); const s = ext * 2 / size, a = focus.x * right.x + focus.y * right.y + focus.z * right.z, b = focus.x * up.x + focus.y * up.y + focus.z * up.z; sun.target.position.addScaledVector(right, Math.round(a / s) * s - a).addScaledVector(up, Math.round(b / s) * s - b); }
     sun.position.copy(sun.target.position).addScaledVector(L, 200); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
   }
@@ -71,7 +75,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
       light(foc, timeMs, dt); terrain.update(camera.position, q === 'low' ? 3 : 5); water.update(camera, foc, scene);
       flora.update(camera.position, foc, first);
       towns.update(camera.position, foc, first);
-      fx.update(dt, foc, renderer);
+      fx.update(dt, foc, renderer); T.hd.update(dt, region);
       first = false;
     },
     setNodeAlive(id, alive) { flora.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, pickNode(ray, max = 30) { return flora.pick(ray, max); },

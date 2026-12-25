@@ -181,6 +181,8 @@ export class Geo {
     const rings = P.map((p, k) => { const a = P[full && k === 0 ? n - 1 : Math.max(0, k - 1)], b = P[full && k === n ? 1 : Math.min(n, k + 1)]; return { c: p, rx: o.r2 || r, rz: r, t: [b[0] - a[0], b[1] - a[1], b[2] - a[2]] }; });
     return this.loft(rings, { n: o.m || 6, front: f, cap0: !full, cap1: !full, flat: o.flat, uv: o.uv || [1, 6] });
   }
+  /** Жълтица: отблизо обемна, отдалеч плосък едностранен диск към +z. */
+  coin(c, r, t = r * 0.24, n = 7, star = 0) { if (this.q > 0.7 && !star) return this.ball(c, [r, r, t], { n: 9, h: 4 }); const v0 = this.p.length / 3, i0 = this.i.length; this.vert(c[0], c[1], c[2] + t, 0.5, 0.5); for (let i = 0; i < n; i++) { const a = i / n * 6.28318, k = r * (star && i & 1 ? star : 1); this.vert(c[0] + Math.sin(a) * k, c[1] + Math.cos(a) * k, c[2], 0.5 + Math.sin(a) / 2, 0.5 + Math.cos(a) / 2); } for (let i = 0; i < n; i++) this.tri(v0, v0 + 1 + (i + 1) % n, v0 + 1 + i); return this.finish(v0, i0); }
   /** Платно: f(u,v)→[x,y,z], двустранно. wf(u,v)→тегла, cf(u,v)→цвят */
   sheet(nu, nv, f, o = {}) {
     nu = this.seg(nu, 2); nv = this.seg(nv, 2); const uv = o.uv || [1, 1];
@@ -196,7 +198,7 @@ export class Geo {
   nrm(x, y, z) { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; }
   /** Кичури козина/коса: ленти с прозрачни краища; place(k)→{p корен, d посока, l, r, col, w, n навън}. */
   tufts(n, place) {
-    n = Math.round(n * Math.min(1, this.q * 1.1)); const L0 = this.layer, card = { 6: 29, 11: 28, 25: 29 }[L0]; const uv = this.uvs, K = this.q > 0.7 ? 2 : 1;
+    n = Math.round(n * (this.q > 1.2 ? 1.35 : Math.min(1, this.q * 1.1))); const L0 = this.layer, card = { 6: 29, 11: 28, 25: 29 }[L0]; const uv = this.uvs, K = this.q > 1.2 ? 4 : this.q > 0.7 ? 2 : 1;
     for (let k = 0; k < n; k++) { const t = place(k / n, k); if (!t) continue; const { p, l, r } = t, d = this.nrm(...t.d); let N = t.n;
       if (!N) { N = [...d]; const a = [Math.abs(d[0]), Math.abs(d[1]), Math.abs(d[2])], i = a[0] > a[1] && a[0] > a[2] ? 0 : a[1] > a[2] ? 1 : 2; if (i) N[i] = 0; else N[1] += 0.6; if (Math.hypot(...N) < 0.05) N = [0.3, 0.8, 0.3]; }
       const dn = d[0] * N[0] + d[1] * N[1] + d[2] * N[2]; N = this.nrm(N[0] - d[0] * dn, N[1] - d[1] * dn, N[2] - d[2] * dn); const c = t.col ? lin(t.col) : this.col, X = this.nrm(d[1] * N[2] - d[2] * N[1], d[2] * N[0] - d[0] * N[2], d[0] * N[1] - d[1] * N[0]), w = r * (card ? 2.3 : 1.2), l2 = l * (card ? 1.22 : 1), v0 = this.p.length / 3; this.layer = card || L0; this.uvs = 1; const u0 = (k * 0.37) % 0.5, us = card ? 0.5 : 0.3;

@@ -1,9 +1,12 @@
 // Материали за градежи/скали (масив от текстури) и за листа/треви (атлас с алфа).
 import * as THREE from 'three';
 import { atmo, U } from './world-atmo.js';
+import { isHigh } from '../core/quality.js';
+import { buildHD } from './hd-mats.js';
 
 /** Градежи и скали. low: само цвят; иначе нормали от снимка и слаб блясък. Скалите и чимът се текстурират триизмерно, без шевове. */
 export function buildMaterial(T, quality, defines = {}) {
+  if (isHigh(quality)) return buildHD(T, quality, defines);
   const lo = quality === 'low', m = lo ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x1c1a18, shininess: 14 }); m.defines = { ...defines, ...(lo ? { LOWQ: 1 } : {}) };
   return atmo(m, (s) => {
     s.uniforms.uB = { value: T.build }; s.uniforms.uBN = { value: T.buildN };
@@ -88,7 +91,7 @@ export function leafMaterial(atlas, quality, defines = {}) {
       .replace('#include <begin_vertex>', `vec3 transformed;
       #ifdef GRASS
         { float a = fract(iPos.x * 7.31 + iPos.z * 3.17) * 6.283, c = cos(a), sn = sin(a); float d = distance(iPos.xyz, uCam); float k = iPos.w * smoothstep(uRad.y, uRad.x, d);
-          vec3 q = vec3(position.x * c + position.z * sn, position.y, position.z * c - position.x * sn) * k;
+          vec3 q = vec3(position.x * c + position.z * sn, position.y, position.z * c - position.x * sn) * k; if (iCol.a < 0.5) q.xz *= 1.0 + iCol.a * 5.2; // чим: ниски широки снопове, които се застъпват
           float g = sin(uTime * 1.7 + iPos.x * 0.35 + iPos.z * 0.22) * 0.6 + sin(uTime * 3.9 + iPos.x * 1.3) * 0.25; q.xz += vec2(0.16, 0.10) * g * uWind * uv.y * uv.y * k;
           vec2 fd = iPos.xz - uFocusG.xz; float fl = length(fd); if (fl < 0.9) q.xz += normalize(fd + 1e-4) * (0.9 - fl) * 0.7 * uv.y; // героят приляга тревата
           vQ = uv; transformed = q + iPos.xyz; vC = iCol.rgb * iCol.rgb * mix(1.25, 2.8, uv.y) * (0.82 + 0.36 * fract(a * 5.7)); if (iCol.a > 0.5) vC = vec3(mix(0.55, 1.15, uv.y)); }

@@ -135,25 +135,25 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   // ---- декоративни дървета там, където не се стига: извън границата и по урвите
   const decor = [], DC = 32, dgrid = new Map();
   { const R = rng(77), kinds = [0, 0, 0, 1, 0, 0, 3, 4];
-    for (let z = -WORLD_D / 2 + 20; z < WORLD_D / 2 - 20; z += 13) for (let x = -WORLD_W / 2 + 20; x < WORLD_W / 2 - 20; x += 13) {
-      const px = x + R() * 11, pz = z + R() * 11, u = R(), v = R(), s = R(); if (isSea(px, pz)) continue; const b = boundaryDist(px, pz); if (b < -520 || b > 0 && b < 4) continue;
-      const f = forestAt(px, pz); if (u > f * 0.5 + (b < 0 ? 0.02 : 0)) continue; const y = heightRaw(px, pz); if (y > 88) continue;
+    for (let z = -WORLD_D / 2 + 20; z < WORLD_D / 2 - 20; z += 9.5) for (let x = -WORLD_W / 2 + 20; x < WORLD_W / 2 - 20; x += 9.5) {
+      const px = x + R() * 8.5, pz = z + R() * 8.5, u = R(), v = R(), s = R(); if (isSea(px, pz)) continue; const b = boundaryDist(px, pz); if (b < -520 || b > 0 && b < 4) continue;
+      const f = forestAt(px, pz); if (u > (b < 0 ? f * 0.27 + 0.01 : f * 0.62)) continue; const y = heightRaw(px, pz); if (y > 150) continue;
       if (b >= 0) { const dx = (heightRaw(px + 3, pz) - heightRaw(px - 3, pz)) / 6, dz = (heightRaw(px, pz + 3) - heightRaw(px, pz - 3)) / 6, g = dx * dx + dz * dz; if (g < 1.5 || g > 4 || riverDist(px, pz) < 2 || roadDist(px, pz) < 3 || poiAt(px, pz)) continue; } else if (riverDist(px, pz) < 2) continue;
-      const r = regionIndexAt(px, pz), t = y > 55 ? 4 : v < 0.65 ? kinds[r] : v < 0.85 ? (r === 7 ? 3 : r === 6 ? 4 : 2) : 1, n = { id: -1, type: TREES[t], x: px, y, z: pz, rot: s * TAU, scale: 0.8 + s * 0.5 }; decor.push(n); const k = Math.floor(px / DC) * 4096 + Math.floor(pz / DC); let c = dgrid.get(k); if (!c) dgrid.set(k, c = []); c.push(n);
+      const r = regionIndexAt(px, pz), t = y > 84 ? 4 : v < 0.65 ? kinds[r] : v < 0.85 ? (r === 7 ? 3 : r === 6 ? 4 : 2) : 1, n = { id: -1, type: TREES[t], x: px, y, z: pz, rot: s * TAU, scale: 0.8 + s * 0.5 }; decor.push(n); const k = Math.floor(px / DC) * 4096 + Math.floor(pz / DC); let c = dgrid.get(k); if (!c) dgrid.set(k, c = []); c.push(n);
     } }
   // ---- само за окото: камъчета, клек, храсти и канари по стръмното (без колизия, затова малки или на непроходими места)
   const CL = 16, cl = new Map();
   function clutter(i, j) {
     const key = i * 4096 + j; let o = cl.get(key); if (o) return o; if (cl.size > 900) cl.clear(); cl.set(key, o = []); const R = rng((hash2(i, j, 21) * 4294967296) >>> 0), x0 = i * CL, z0 = j * CL;
     for (let n = 0; n < 9; n++) { const x = x0 + R() * CL, z = z0 + R() * CL, u = R(), v = R(), w = R(); if (isSea(x, z) || Math.abs(x) > WORLD_W / 2 - 8 || Math.abs(z) > WORLD_D / 2 - 8) continue; const y = heightAt(x, z), P = poiAt(x, z); if (P && P.kind !== 'landmark' && P.kind !== 'altar') continue; if (waterAt(x, z) > y - 0.05 || roadDist(x, z) < 0.4) continue;
-      const dx = (heightAt(x + 1.5, z) - heightAt(x - 1.5, z)) / 3, dz = (heightAt(x, z + 1.5) - heightAt(x, z - 1.5)) / 3, g = Math.hypot(dx, dz), mt = clamp((y - 34) / 50, 0, 1), rg = regionIndexAt(x, z), nn = noise2(x / 23, z / 23) * 0.5 + 0.5; let type = null, s = 1;
-      if (g > 1.0 && n < 5 && !P) { if (u < 0.55 + mt * 0.3) { type = 'x_crag'; s = 1.1 + w * 2.6 + Math.min(1.6, g); } }
+      const dx = (heightAt(x + 1.5, z) - heightAt(x - 1.5, z)) / 3, dz = (heightAt(x, z + 1.5) - heightAt(x, z - 1.5)) / 3, g = Math.hypot(dx, dz), mt = clamp((y - 45) / 90, 0, 1), rg = regionIndexAt(x, z), nn = noise2(x / 23, z / 23) * 0.5 + 0.5; let type = null, s = 1;
+      if (g > 1.0 && n < 5 && !P) { if (u < 0.34 + mt * 0.1) { type = 'x_crag'; s = 1 + w * w * 3.2; } }
       else if (g > 0.95) continue;
       else if (u < 0.05 + mt * 0.34 * nn + (riverDist(x, z) < 4 ? 0.3 : 0) + (roadDist(x, z) < 3 ? 0.12 : 0)) { type = 'x_pebble'; s = 0.5 + w * w * 1.3; }
       else if (P) continue;
-      else if (y > 58 && y < 112 && nn > 0.5 && v < 0.3 && rg !== 0) { type = 'x_klek'; s = 0.7 + w * 0.7; }
-      else if (y < 70 && v < 0.05 + forestAt(x, z) * 0.13) { type = 'x_shrub'; s = 0.6 + w * 0.6; }
-      if (type) o.push({ id: -1, type, x, y: y - (type === 'x_crag' ? s * 0.35 : type === 'x_pebble' ? 0.05 * s : 0.05), z, rot: v * TAU * 7 % TAU, scale: s }); }
+      else if (y > 100 && y < 205 && nn > 0.5 && v < 0.3 && rg !== 0) { type = 'x_klek'; s = 0.7 + w * 0.7; }
+      else if (y < 118 && v < 0.05 + forestAt(x, z) * 0.13) { type = 'x_shrub'; s = 0.6 + w * 0.6; }
+      if (type) o.push({ id: -1, type, x, y: y - (type === 'x_crag' ? s * (0.35 + Math.min(0.42, (g - 1) * 0.6)) : type === 'x_pebble' ? 0.05 * s : 0.05), z, rot: v * TAU * 7 % TAU, scale: s }); }
     return o;
   }
   const clutterNear = (x, z, r, out) => { for (let i = Math.floor((x - r) / CL); i <= Math.floor((x + r) / CL); i++) for (let j = Math.floor((z - r) / CL); j <= Math.floor((z + r) / CL); j++) if (Math.hypot((i + 0.5) * CL - x, (j + 0.5) * CL - z) < r + 8) for (const n of clutter(i, j)) out.push(n); return out; };
@@ -162,7 +162,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   // ---- импостори
   const imp = createImpostors(renderer, atlas), slot = new Map(), all = RESOURCE_NODES.filter((n) => n.type.startsWith('tree_')).concat(decor);
   const iP = new Float32Array(all.length * 4), iD = new Float32Array(all.length * 4); all.forEach((n, i) => { iP.set([n.x, n.y - 0.15, n.z, n.scale], i * 4); iD.set([(n.type === 'tree_oak' || n.type === 'tree_beech') && hash2(i, 8) > 0.5 ? TREES.indexOf(n.type) + 6 : TREES.indexOf(n.type), hash2(i, 3), 1, n.rot > Math.PI ? 1 : 0], i * 4); if (n.id >= 0) slot.set(n.id, i); });
-  const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); ig.setIndex([0, 1, 2, 0, 2, 3]); ig.setAttribute('iP', new THREE.InstancedBufferAttribute(iP, 4)); const dAttr = new THREE.InstancedBufferAttribute(iD, 4); ig.setAttribute('iD', dAttr); ig.instanceCount = all.length;
+  const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); ig.setIndex([0, 1, 2, 0, 2, 3]); ig.setAttribute('iP', new THREE.InstancedBufferAttribute(iP, 4)); const dAttr = new THREE.InstancedBufferAttribute(iD, 4); ig.setAttribute('iD', dAttr); const impCount = (q) => (q === 'low' ? Math.min(all.length, 15500) : all.length); /* гората по скалите без колизия е последна в списъка */ ig.instanceCount = impCount(quality);
   const im = new THREE.ShaderMaterial({ vertexShader: IMP_V, fragmentShader: IMP_F, side: THREE.DoubleSide, uniforms: { ...U, map: { value: imp.map }, uNor: { value: imp.nor }, uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uSz: { value: imp.size } } }), iMesh = new THREE.Mesh(ig, im); iMesh.frustumCulled = false; iMesh.name = 'impostors'; scene.add(iMesh);
 
   const tw = (t) => t.startsWith('tree_');
@@ -190,16 +190,16 @@ export function createFlora({ scene, renderer, atlas, quality }) {
     grass = new THREE.Mesh(g, grassMat); grass.frustumCulled = false; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass); grassMat.userData.rad ??= { value: new THREE.Vector2() }; grassMat.userData.rad.value.set(rad.grass * 0.72, rad.grass);
   }
   function fillTile(ti, tj, sl) {
-    const A = grass.geometry.attributes, P = A.iPos.array, C = A.iCol.array, D = A.iCell.array, b = sl * per, x0 = ti * GT, z0 = tj * GT, R = rng((hash2(ti, tj, 4) * 4294967296) >>> 0); let n = 0;
+    const A = grass.geometry.attributes, P = A.iPos.array, C = A.iCol.array, D = A.iCell.array, b = sl * per, x0 = ti * GT, z0 = tj * GT, R = rng((hash2(ti, tj, 4) * 4294967296) >>> 0), s0 = R(), s1 = R(); let n = 0; // равномерно разпръскване: без струпвания и голи дупки
     for (let i = 0; i < per; i++) {
-      const x = x0 + R() * GT, z = z0 + R() * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = heightAt(x, z); if (y < 0.5 || y > 100 + u * 14 || waterAt(x, z) > y - 0.1) continue;
+      const x = x0 + (s0 + i * 0.7548777 + R() * 0.02) % 1 * GT, z = z0 + (s1 + i * 0.5698403 + R() * 0.02) % 1 * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = heightAt(x, z); if (y < 0.5 || y > 196 + u * 22 || waterAt(x, z) > y - 0.1) continue;
       const g = groundAt(x, z, y); if (g.dirt > 0.3 + u * 0.3 || g.sand > 0.35 + u * 0.4) continue;
-      const e = 1.1, dx = heightAt(x + e, z) - y, dz = heightAt(x, z + e) - y; if (dx * dx + dz * dz > 0.85) continue;
+      const e = 1.1, dx = heightAt(x + e, z) - y, dz = heightAt(x, z + e) - y; if (dx * dx + dz * dz > 0.85) continue; if (y > 150) { const ny = 1 / Math.sqrt(1 + (dx * dx + dz * dz) / 1.21); if (y + (ny - 0.8) * 46 + dz / 1.1 * ny * 46 > 184 + u * 14) continue; } // върху снега няма трева
       let kind, lo = 0.8, hi = 1.1; const r = regionIndexAt(x, z);
       if (g.f === 2) continue; if (g.f && (g.f !== 4 || u < 0.6)) { kind = FIELD[g.f]; if (g.f === 3 || g.f === 5) { if (Math.abs(((x * 0.39 + z * 0.92) / 1.5) % 1) > 0.45) continue; lo = 0.7; hi = 0.95; } }
       else { const patch = noise2(x / 13, z / 13); if (patch < -0.55 + v * 0.2) continue; const F = FLOW[r]; let t = 0; for (const f of F) t += f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); let k = v * t; for (const f of F) { k -= f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); kind = f[0]; lo = f[2]; hi = f[3]; if (k <= 0) break; } if (g.forest > 0.5 && kind !== 'fern' && u < g.forest * 0.55) continue; }
-      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (g.city ? 0.62 : 1) * (lo + (hi - lo) * w) * (y > 70 ? 0.72 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5));
-      const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; C[k + 3] = tint ? 0 : 1; D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
+      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (g.city ? 0.62 : 1) * (lo + (hi - lo) * w) * (y > 112 ? 0.8 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5));
+      const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; const al = tint ? clamp((y - 60) / 45, 0, 1) : 0; C[k + 3] = tint ? 0.12 + 0.36 * al : 1; if (al) { P[k + 3] *= 1 - 0.34 * al; for (let q = 0; q < 3; q++) C[k + q] *= 1 + al * 0.18; } // високо: нисък широк чим с цвета на земята D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
     }
     for (let k = (b + n) * 4; k < (b + per) * 4; k += 4) P[k + 3] = 0;
     for (const a of ['iPos', 'iCol', 'iCell']) { A[a].addUpdateRange(b * 4, per * 4); A[a].needsUpdate = true; }
@@ -217,7 +217,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   /** Ново качество: материали от world.js, модели и импостори според нивото. */
   function setQuality(qq, mats) {
     Object.assign(rad, { low: { tree: 46, small: 40, grass: 0, clutter: 34 }, medium: { tree: 72, small: 60, grass: 42, clutter: 62 }, high: { tree: 78, small: 80, grass: 54, clutter: 92 } }[qq]); per = { low: 0, medium: 230, high: 430 }[qq];
-    ({ rock: rockMat, leaf: leafMat, grass: grassMat } = mats); quality = qq; for (const t in M) M[t].geometry.dispose(); GB.fine = qq !== 'low'; G = makeGeos(qq); for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32); if (texOk) bake();
+    ({ rock: rockMat, leaf: leafMat, grass: grassMat } = mats); quality = qq; ig.instanceCount = impCount(qq); for (const t in M) M[t].geometry.dispose(); GB.fine = qq !== 'low'; G = makeGeos(qq); for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32); if (texOk) bake();
     mkGrass(); dirty = true;
   }
   const bake = () => { texOk = true; imp.bake([...TREES.map((t) => G[t]), ...makeVariants(quality)], { low: 256, medium: 384, high: 512 }[quality]); };

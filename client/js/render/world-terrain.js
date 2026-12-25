@@ -4,6 +4,8 @@ import { heightRaw, heightTile, HTILE, HCELL, regionIndexAt, forestAt, seaDist, 
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { noise2, hash2, smooth, clamp } from '../../shared/noise.js';
 import { atmo, U } from './world-atmo.js';
+import { baseQuality, isHigh } from '../core/quality.js';
+import { groundHD } from './hd-mats.js';
 
 const HX = WORLD_W / 2, HZ = WORLD_D / 2, N = HTILE, V = N + 1, LEVELS = 5; // 64, 128, 256, 512, 1024 м
 const refl = (v, h) => (v > h ? 2 * h - v : v < -h ? -2 * h - v : v);
@@ -41,7 +43,7 @@ export function groundAt(x, z, y, fine = true) {
   for (let q = 0; q < 3; q++) c[q] = (TMAP[k + q] * (1 - u) + TMAP[k + 3 + q] * u) * (1 - v) + (TMAP[k + w + q] * (1 - u) + TMAP[k + w + 3 + q] * u) * v;
   const n1 = noise2(x / 75, z / 75 + 3), n2 = noise2(x / 19, z / 19), n = n1 * 0.6 + n2 * 0.4;
   c[0] *= 1 + n * 0.3; c[1] *= 1 + n * 0.13; c[2] *= 1 - n * 0.12;
-  const alp = smooth(66, 86, y + n2 * 6); if (alp > 0) mix3(c, 0.40, 0.405, 0.29, alp * 0.75);
+  const alp = smooth(112, 150, y + n2 * 12); if (alp > 0) mix3(c, 0.40, 0.405, 0.29, alp * 0.75);
   const fo = forestAt(x, z); G.forest = smooth(0.18, 0.75, fo + n2 * 0.12); mix3(c, 0.27, 0.315, 0.18, G.forest * 0.55);
   const sd = seaDist(x, z); G.sand = y < -0.1 && sd < 12 ? 1 : smooth(30, 9, sd + n2 * 9) * smooth(2.6, 1.0, y);
   const rd = riverDist(x, z); if (rd < 5) { const s = smooth(3.4, 0.2, rd + n2 * 1.2); G.sand = Math.max(G.sand, s * 0.75); }
@@ -63,6 +65,7 @@ export function groundAt(x, z, y, fine = true) {
 
 // ---------- материал: снимкови слоеве, смесени по наклон, височина, област и светлост на самата текстура
 function material(T, noiseTex, quality) {
+  if (isHigh(quality)) return groundHD(T, noiseTex, quality); // снимкови материали с паралакс и влага
   const lo = quality === 'low', m = atmo(lo ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x191919, shininess: 10 }), (s) => {
     s.uniforms.uG = { value: T.ground }; s.uniforms.uGN = { value: T.groundN }; s.uniforms.uNoise = { value: noiseTex }; s.uniforms.uMorph = m.userData.morph;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
@@ -100,11 +103,11 @@ function material(T, noiseTex, quality) {
       if (wF > 0.01) { vec3 f = gt(p * 0.23, 5.0, dx * 0.23, dy * 0.23); wF = hb(wF, 1.0 - h) * (1.0 - far * 0.45); col = mix(col, f * (0.8 + 0.4 * nz.r), wF); bump = mix(bump, gn(p * 0.23, 5.0, dx * 0.23, dy * 0.23), wF); }
       if (vSplat.w > 0.01 && vTint.a < 0.5) { mat2 rt = mat2(0.92, -0.39, 0.39, 0.92); vec2 q = rt * p * 0.11, qa = rt * dx * 0.11, qb = rt * dy * 0.11; vec3 f = gt(q, 6.0, qa, qb); float k = smoothstep(0.0, 0.3, vSplat.w); col = mix(col, vSplat.w > 0.8 ? f : mix(col, f, 0.45), k); bump = mix(bump, transpose(rt) * gn(q, 6.0, qa, qb), k * 0.8); }
       // високопланински тревник с камъни и сипеи
-      float hy = vWPos.y + (nz.r - 0.5) * 16.0 + (nf.g - 0.5) * 14.0, st = nW.y + (nz.r - 0.5) * 0.14 + (nz.a - 0.5) * 0.06, dry1 = 1.0 - clamp(vSplat.x * 1.6 + vSplat.y * 1.6, 0.0, 1.0);
-      float wA = smoothstep(44.0, 72.0, hy) * smoothstep(0.98, 0.9, nW.y + (nf.r - 0.5) * 0.12) * dry1;
-      wA = max(wA, smoothstep(72.0, 92.0, hy) * smoothstep(0.42, 0.62, nz.g) * dry1) * 0.92;
+      float hy = vWPos.y + (nz.r - 0.5) * 24.0 + (nf.g - 0.5) * 34.0, st = nW.y + (nz.r - 0.5) * 0.14 + (nz.a - 0.5) * 0.06, dry1 = 1.0 - clamp(vSplat.x * 1.6 + vSplat.y * 1.6, 0.0, 1.0);
+      float wA = smoothstep(78.0, 128.0, hy) * smoothstep(0.98, 0.9, nW.y + (nf.r - 0.5) * 0.12) * dry1;
+      wA = max(wA, smoothstep(128.0, 165.0, hy) * smoothstep(0.42, 0.62, nz.g) * dry1) * 0.92;
       if (wA > 0.01) { vec3 a = gt(p * 0.085, 9.0, dx * 0.085, dy * 0.085); wA = hb(wA, dot(a, vec3(2.2))); col = mix(col, a * mix(vec3(1.0), vTint.rgb * 2.4, 0.4), wA); bump = mix(bump, gn(p * 0.085, 9.0, dx * 0.085, dy * 0.085), wA); }
-      float wC = smoothstep(0.88, 0.8, st) * smoothstep(0.62, 0.76, st) * smoothstep(0.38, 0.6, nz.g + 0.12) * smoothstep(20.0, 60.0, hy); wC = max(wC, smoothstep(84.0, 104.0, hy) * smoothstep(0.56, 0.66, nz.r * 0.6 + nf.r * 0.4) * dry1);
+      float wC = smoothstep(0.88, 0.8, st) * smoothstep(0.62, 0.76, st) * smoothstep(0.38, 0.6, nz.g + 0.12) * smoothstep(24.0, 90.0, hy); wC = max(wC, smoothstep(150.0, 190.0, hy) * smoothstep(0.56, 0.66, nz.r * 0.6 + nf.r * 0.4) * dry1);
       wC = max(wC, smoothstep(0.05, 0.5, vSplat.y) * smoothstep(3.0, 9.0, vWPos.y)); // чакъл край планинските реки
       if (wC > 0.01) { vec3 a = gt(p * 0.16, 8.0, dx * 0.16, dy * 0.16); wC = hb(wC, dot(a, vec3(1.6))); col = mix(col, a * 0.9, wC); bump = mix(bump, gn(p * 0.16, 8.0, dx * 0.16, dy * 0.16) * 1.2, wC); }
       float wS = smoothstep(0.3, 0.7, vSplat.y + (nz.g - 0.5) * 0.5) * (1.0 - smoothstep(4.0, 10.0, vWPos.y));
@@ -117,18 +120,19 @@ function material(T, noiseTex, quality) {
         wD = hb(clamp((wD - 0.12) * 1.35, 0.0, 1.0), 1.0 - h); col = mix(col, d1 * (0.86 + nz.r * 0.3 + nf.g * 0.2), wD); bump = mix(bump, gn(p * 0.27, 1.0, dx * 0.27, dy * 0.27), wD); }
       if (vTint.a > 0.5 && vSplat.w > 0.02) { float wP = hb(clamp(vSplat.w * 1.3 - 0.15 + (nz.r - 0.5) * 0.5, 0.0, 1.0), 0.5); vec3 q = gt(p * 0.36, 7.0, dx * 0.36, dy * 0.36); col = mix(col, q * vec3(1.03, 0.97, 0.88) * (0.82 + 0.35 * nz.g), wP); bump = mix(bump, gn(p * 0.36, 7.0, dx * 0.36, dy * 0.36) * 1.2, wP); gSpec = max(gSpec, wP * 0.25); }
       gNW = nW + vec3(bump.x, 0.0, bump.y) * nearK * 0.9;
-      float wR = 1.0 - smoothstep(0.7, 0.82, st);
+      float wood = vSplat.z * smoothstep(30.0, 60.0, vWPos.y); if (wood > 0.01) col = mix(col, vec3(0.040, 0.062, 0.026) * (0.55 + 1.1 * nf.g), wood * smoothstep(90.0, 260.0, dist) * 0.72); /* отдалеч склонът се слива в гора */
+      float wR = 1.0 - smoothstep(0.7 - wood * 0.17, 0.82 - wood * 0.17, st);
       if (wR > 0.01) {
         float ax = step(abs(nW.z), abs(nW.x)); vec2 q = mix(vWPos.xy, vWPos.zy, ax) * 0.085; vec2 qa = clamp(dFdx(q), -0.2, 0.2), qb = clamp(dFdy(q), -0.2, 0.2);
         vec3 r = gt(q, 2.0, qa, qb); vec2 rn = gn(q, 2.0, qa, qb);
         #ifndef LOWQ
         r = mix(r, gt(q * 0.27 + 0.4, 2.0, qa * 0.27, qb * 0.27), 0.45); rn = rn * 0.8 + gn(q * 0.27 + 0.4, 2.0, qa * 0.27, qb * 0.27) * 0.9;
         #endif
-        r *= mix(vec3(1.12, 1.02, 0.86), vec3(0.94, 0.98, 1.04), smoothstep(35.0, 85.0, vWPos.y)) * (0.72 + 0.4 * nf.g + 0.14 * sin(vWPos.y * 0.7 + nz.r * 5.0)); // пластове
-        r = mix(r, r * vec3(0.66, 0.82, 0.42), smoothstep(0.5, 0.75, st) * 0.6 * (1.0 - smoothstep(80.0, 100.0, vWPos.y))); wR = hb(wR, 0.5 + (dot(r, vec3(0.333)) - 0.2) * 2.0);
+        r *= mix(vec3(1.12, 1.02, 0.86), vec3(0.94, 0.98, 1.04), smoothstep(45.0, 140.0, vWPos.y)) * (0.72 + 0.4 * nf.g + 0.14 * sin(vWPos.y * 0.7 + nz.r * 5.0)); // пластове
+        r = mix(r, r * vec3(0.66, 0.82, 0.42), smoothstep(0.5, 0.75, st) * 0.6 * (1.0 - smoothstep(130.0, 165.0, vWPos.y))); wR = hb(wR, 0.5 + (dot(r, vec3(0.333)) - 0.2) * 2.0);
         col = mix(col, r, wR); gNW = mix(gNW, nW + (ax > 0.5 ? vec3(0.0, rn.y, rn.x) : vec3(rn.x, rn.y, 0.0)) * (1.0 - smoothstep(80.0, 300.0, dist)), wR);
       }
-      float wN = smoothstep(103.0, 120.0, vWPos.y + (nz.r - 0.5) * 26.0 + (nf.r - 0.5) * 22.0 + (nW.y - 0.86) * 26.0 - nW.z * 9.0) * smoothstep(0.5, 0.7, st);
+      float wN = smoothstep(196.0, 214.0, vWPos.y + (nz.r - 0.5) * 34.0 + (nf.r - 0.5) * 44.0 + (nW.y - 0.8) * 46.0 - nW.z * 46.0) * smoothstep(0.5, 0.7, st);
       if (wN > 0.01) { vec3 sn = gt(p * 0.13, 4.0, dx * 0.13, dy * 0.13); wN = hb(wN, 1.0 - h); col = mix(col, sn * 0.88, wN); gNW = mix(gNW, nW + vec3(gn(p * 0.13, 4.0, dx * 0.13, dy * 0.13) * 0.8, 0.0).xzy, wN); gSpec = mix(gSpec, 1.2, wN); }
       if (vWPos.y < 0.12) col *= mix(1.0, 0.6, smoothstep(0.12, -0.35, vWPos.y));
       float cl = smoothstep(0.5, 0.72, texture2D(uNoise, p * 0.0011 + vec2(uTime * 0.0016, uTime * 0.0007)).r) * (1.0 - uNight);
@@ -157,7 +161,7 @@ const EDGE = [(i) => [N - i, 0], (i) => [i, N], (i) => [0, i], (i) => [N, N - i]
 export function createTerrain({ scene, tex, noiseTex, quality }) {
   const group = new THREE.Group(); group.name = 'terrain'; scene.add(group); const shade = [];
   const chunks = new Map(); let mat, base = 100, sel = [], px = 1e9, pz = 1e9, stamp = 0, pending = [];
-  const setQuality = (q) => { mat?.dispose(); mat = material(tex, noiseTex, q); base = { low: 78, medium: 104, high: 150 }[q]; mat.userData.morph.value.x = base; for (const c of chunks.values()) c.mesh.material = mat; px = 1e9; };
+  const setQuality = (q) => { mat?.dispose(); mat = material(tex, noiseTex, q); base = { low: 78, medium: 104, high: 150 }[baseQuality(q)]; mat.userData.morph.value.x = base; for (const c of chunks.values()) c.mesh.material = mat; px = 1e9; };
   function build(l, ci, cj) {
     const size = 64 << l, cell = size / N, x0 = -HX + ci * size, z0 = -HZ + cj * size, W = V + 2, h = new Float32Array(W * W);
     if (l === 0) for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) { // общи точки с плочките на heightAt

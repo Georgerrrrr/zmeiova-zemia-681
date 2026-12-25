@@ -5,9 +5,9 @@ import { U, ATMO_GLSL } from './world-atmo.js';
 
 // [точки (x,z), ширина, най-голяма височина по точки, семе]
 const RANGES = [
-  [[[-3050, -1100], [-3120, -300], [-3080, 500], [-2950, 1300], [-2700, 1960]], 620, [90, 190, 300, 390, 340], 3],
-  [[[-2700, 1960], [-1700, 2130], [-600, 2160], [500, 2180], [1500, 2200]], 640, [350, 400, 300, 210, 70], 9],
-  [[[-2700, -2500], [-1400, -2720], [0, -2800], [1300, -2750]], 700, [240, 330, 290, 90], 17]];
+  [[[-3050, -1100], [-3120, -300], [-3080, 500], [-2950, 1300], [-2700, 1960]], 620, [130, 280, 430, 540, 480], 3],
+  [[[-2700, 1960], [-1700, 2130], [-600, 2160], [500, 2180], [1500, 2200]], 640, [490, 540, 410, 270, 80], 9],
+  [[[-2700, -2500], [-1400, -2720], [0, -2800], [1300, -2750]], 700, [330, 460, 400, 120], 17]];
 const STEP = 42, ROWS = 14;
 
 export function createRange({ scene, noiseTex }) {
@@ -27,7 +27,7 @@ export function createRange({ scene, noiseTex }) {
     fragmentShader: /* glsl */`precision highp float; varying vec3 vP; varying vec3 vN; uniform sampler2D uNoise; uniform vec3 uLightDir, uLightCol, uAmb; ${ATMO_GLSL}
     void main(){
       vec4 a = texture2D(uNoise, vP.xz * 0.0021), b = texture2D(uNoise, vP.xz * 0.0093 + vP.y * 0.004); vec3 n = normalize(normalize(vN) + vec3(b.r - 0.5, 0.0, b.g - 0.5) * 0.9); float y = vP.y + (a.r - 0.5) * 70.0 + (b.r - 0.5) * 40.0;
-      vec3 c = mix(vec3(0.030, 0.052, 0.024), vec3(0.105, 0.11, 0.055), smoothstep(120.0, 175.0, y)); c = mix(c, vec3(0.20, 0.19, 0.175) * (0.7 + 0.6 * b.b), smoothstep(0.82, 0.66, n.y) * smoothstep(90.0, 170.0, y)); c = mix(c, vec3(0.74, 0.79, 0.86), smoothstep(235.0, 300.0, y - n.z * 26.0) * smoothstep(0.62, 0.84, n.y));
+      vec3 c = mix(vec3(0.030, 0.052, 0.024), vec3(0.105, 0.11, 0.055), smoothstep(150.0, 230.0, y)); c = mix(c, vec3(0.20, 0.19, 0.175) * (0.7 + 0.6 * b.b), smoothstep(0.82, 0.66, n.y) * smoothstep(110.0, 230.0, y)); c = mix(c, vec3(0.74, 0.79, 0.86), smoothstep(300.0, 390.0, y - n.z * 26.0) * smoothstep(0.62, 0.84, n.y));
       vec3 l = uLightCol * max(dot(n, uLightDir), 0.0) + uAmb * (0.6 + 0.4 * n.y);
       gl_FragColor = vec4(atmoFog(c * l, vP, cameraPosition), 1.0);
       #include <tonemapping_fragment>

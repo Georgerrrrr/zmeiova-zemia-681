@@ -1,5 +1,7 @@
 // Зареждане на снимковите текстури (Poly Haven, CC0): ленти WebP → масиви с mip нива и нормали. Ако липсват, рисуват се в браузъра.
 import * as THREE from 'three';
+import { createHD } from './hd-load.js';
+import { baseQuality } from '../core/quality.js';
 import { GROUND_LAYERS, BUILD_LAYERS, paintGround, paintBuild, paintLeaves } from './world-tex.js';
 
 const url = (n) => new URL(`../../assets/world/${n}.webp`, import.meta.url).href;
@@ -21,7 +23,7 @@ export function createTextures(renderer) {
   const L = T.leaves; L.colorSpace = THREE.SRGBColorSpace; L.flipY = false; L.minFilter = THREE.LinearMipmapLinearFilter; L.generateMipmaps = true; L.unpackAlignment = 1;
   for (const k of ['ground', 'build']) { const n = names[k].length, d = new Uint8Array(n * 4), m = new Uint8Array(n * 2).fill(128); AVG[k].forEach((c, i) => { d.set(c, i * 4); d[i * 4 + 3] = 255; }); setData(T[k], d, 1, n); setData(T[k + 'N'], m, 1, n); }
   L.image = { data: new Uint8Array(4), width: 1, height: 1 }; L.isDataTexture = true; L.needsUpdate = true;
-  let have = '', job = 0, ready = false; const cur = {}; // какъв размер е качен
+  const hd = createHD(renderer); let have = '', job = 0, ready = false; const cur = {}; // какъв размер е качен
 
   async function color(k, s, mine) {
     const n = names[k].length, want = s; let data;
@@ -45,14 +47,14 @@ export function createTextures(renderer) {
     if (mine !== job) return; L.dispose(); if (im) { L.isDataTexture = false; L.image = im; } else { L.isDataTexture = true; L.image = { data: paintLeaves(), width: 1024, height: 1024 }; } L.needsUpdate = true; cur.leaves = s;
   }
   /** Зарежда размерите за дадено качество. */
-  async function load(q, force) {
-    if (have === q && !force) return; const S = SIZE[q], mine = ++job; have = q; const an = Math.min(q === 'low' ? 2 : q === 'medium' ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); for (const k in T) T[k].anisotropy = an;
+  async function load(q, force, keep) {
+    if (!keep) hd.setQuality(q); q = baseQuality(q); if (have === q && !force) return; const S = SIZE[q], mine = ++job; have = q; const an = Math.min(q === 'low' ? 2 : q === 'medium' ? 4 : 8, renderer.capabilities.getMaxAnisotropy()); for (const k in T) T[k].anisotropy = an;
     const diff = (k) => force || cur[k] !== S[k];
     if (diff('leaves')) { await leaves(S.leaves, mine); if (mine === job) for (const f of listeners) f(); }
     if (diff('ground')) await color('ground', S.ground, mine); if (diff('build')) await color('build', S.build, mine);
     if (diff('n')) { await normal('ground', S.n, mine); await normal('build', S.n, mine); if (mine === job) cur.n = S.n; }
     if (mine === job) ready = true;
   }
-  renderer.domElement.addEventListener('webglcontextrestored', () => load(have, true));
-  return { ...T, load, onLeaves: (f) => listeners.push(f), get ready() { return ready; } };
+  renderer.domElement.addEventListener('webglcontextrestored', () => { hd.restore(); load(have, true, true); });
+  return { ...T, load, hd, onLeaves: (f) => listeners.push(f), get ready() { return ready; } };
 }

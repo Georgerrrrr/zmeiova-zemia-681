@@ -8,6 +8,7 @@ OUT = ROOT / "client" / "assets" / "voice"
 SR = 44100
 VERSION = "st3-1"  # смени, ако промениш обработката: всичко се прави наново
 STEPS = 16
+BITRATE = "128k"  # моно mp3
 BASE_SPEED = 1.05  # нормалното темпо на модела
 LOUDNESS, PEAK = -16.0, -1.0  # LUFS и dBFS; човешките гласове минават само през усилване
 FX = {
@@ -59,9 +60,14 @@ def plan(j, lang, rules, tk):
             "pitch": j["pitch"], "fx": j["fx"], "seed": k.get("seed", 1), "steps": k.get("steps", STEPS), "lang": lang}
 
 
-def filename(p):
+def take_id(p):
+    """Един и същ дубъл → един и същ ключ, независимо от кодирането."""
     raw = json.dumps([VERSION, FX.get(p["fx"], ""), p], ensure_ascii=False, sort_keys=True)
     return hashlib.sha1(raw.encode()).hexdigest()[:12] + ".mp3"
+
+
+def filename(p):
+    return hashlib.sha1(f"{take_id(p)} {BITRATE}".encode()).hexdigest()[:12] + ".mp3"
 
 
 class Synth:
@@ -135,9 +141,9 @@ def level(np, w):
     return np.clip(w, -top, top).astype(np.float32)
 
 
-def encode(w, path, quality):
+def encode(w, path):
     tmp = path.with_suffix(".part")
-    ff(["-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0", "-c:a", "libmp3lame", "-q:a", str(quality), "-map_metadata", "-1", "-f", "mp3", str(tmp)], w.tobytes())
+    ff(["-f", "f32le", "-ar", str(SR), "-ac", "1", "-i", "pipe:0", "-c:a", "libmp3lame", "-b:a", BITRATE, "-map_metadata", "-1", "-f", "mp3", str(tmp)], w.tobytes())
     tmp.replace(path)
 
 

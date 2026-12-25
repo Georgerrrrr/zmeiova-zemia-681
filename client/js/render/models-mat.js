@@ -4,7 +4,8 @@ import * as THREE from 'three';
 import { rnd } from './models-geo.js';
 
 export const L = { plain: 0, wool: 1, shev1: 2, shev2: 3, mail: 4, lamellar: 5, fur: 6, leather: 7, sash: 8, wood: 9, scales: 10, hair: 11, metal: 12, stone: 13, bone: 14, rug: 15, thatch: 16, skin: 17, planks: 18, wall: 19, felt: 20, feather: 21, tiles: 22, shev3: 23,
-  linen: 24, fleece: 25, bark: 26, hide: 27, strand: 28, furc: 29, web: 30 };
+  linen: 24, fleece: 25, bark: 26, hide: 27, strand: 28, furc: 29, web: 30,
+  brocade: 31, suede: 32, boucle: 33 }; // последните три имат снимка само в HD; без нея ползват лен, кожа и вълна
 const LAYERS = 31, CARD = L.strand; // strand и furc имат прозрачност (кичури)
 let S = 256, tex = null, ntex = null, photos = null;
 
@@ -76,7 +77,7 @@ function fillLayer(k, g, data, nd, hb) {
 const arr = (d, srgb) => { const t = new THREE.DataArrayTexture(d, S, S, LAYERS); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = srgb ? 4 : 2; t.needsUpdate = true; return t; };
 let MQ = 1; // 0 ниско: без релеф; 1 средно; 2 високо
 const NONE = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 128]), 1, 1, 1); NONE.needsUpdate = true;
-export const uni = { uTime: { value: 0 }, uRim: { value: 1 }, uGhost: { value: new THREE.Vector4(0, 0, 0, 0) }, tDetail: { value: null }, tNorm: { value: NONE } };
+export const uni = { uTime: { value: 0 }, uRim: { value: 1 }, uGhost: { value: new THREE.Vector4(0, 0, 0, 0) }, tDetail: { value: null }, tNorm: { value: NONE }, tHd: { value: NONE }, tHdN: { value: NONE }, uHd: { value: 0 } };
 export function detailTexture() {
   if (tex) return tex; S = MQ ? 512 : 256;
   const data = new Uint8Array(S * S * 4 * LAYERS), nd = MQ ? new Uint8Array(S * S * 4 * LAYERS) : null, cv = document.createElement('canvas'), hb = new Float32Array(S * S); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });
@@ -90,10 +91,32 @@ export const matsLoaded = () => ml || (ml = fetch(new URL('../../assets/models/m
 }).catch((e) => { console.warn('Снимките на материалите не се заредиха, ползвам рисувани', e); return false; }));
 function rebuild() { tex?.dispose(); ntex?.dispose(); tex = ntex = null; uni.tNorm.value = NONE; detailTexture(); }
 /** Ниво на материала: 'low' без релеф, 'medium', 'high'. */
-export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2 }[q] ?? 1; if (m === MQ) return; const re = !m !== !MQ; MQ = m; if (tex && re) rebuild(); bodyMaterial.needsUpdate = ghostMaterial.needsUpdate = true; }
+export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2, ultra: 3 }[q] ?? 1; hdWant(Math.max(0, m - 1)); if (m === MQ) return; const re = !m !== !MQ; MQ = m; if (tex && re) rebuild(); bodyMaterial.needsUpdate = ghostMaterial.needsUpdate = true; }
+
+// ---------- HD материали (високо и ултра): снимки и релеф с 2-3 пъти по-висока резолюция, свалят се след тръгването ----------
+const HDL = [1, 20, 24, 7, 25, 26, 13, 12, 31, 32, 33, 2, 3, 23, 15, 8, 4, 5, 10, 17, 6, 27, 11]; // слой → място в HD масива; файлове chars-<слой>-{c,n}{1,2}.webp
+const hdIx = Array.from({ length: 34 }, (_, k) => HDL.indexOf(k)), hd = { lvl: 0, gen: 0, q: [], left: 0, frame: -1, c: null, n: null, tries: 0 };
+const hdDrop = () => { hd.gen++; hd.lvl = 0; hd.q.forEach((e) => e.bm.close?.()); hd.q.length = 0; hd.left = 0; uni.uHd.value = 0; hd.c?.dispose(); hd.n?.dispose(); hd.c = hd.n = null; uni.tHd.value = uni.tHdN.value = NONE; };
+/** Пуска лениво сваляне за нивото; липсва ли файл, оставаме на обикновените текстури. */
+function hdWant(lvl) {
+  if (hd.lvl === lvl) return; hdDrop(); if (!lvl) return; hd.lvl = lvl; const gen = hd.gen; const jobs = []; HDL.forEach((k, i) => { for (const t of 'cn') jobs.push([k, i, t]); }); hd.left = jobs.length;
+  const next = async () => { while (jobs.length && gen === hd.gen) { if (hd.q.length > 3) { await new Promise((r) => setTimeout(r, 60)); continue; } const [k, i, t] = jobs.shift(); const r = await fetch(new URL(`../../assets/hd/chars-${k}-${t}${lvl}.webp`, import.meta.url)); if (!r.ok) throw new Error('hd ' + r.status); const bm = await createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); if (gen !== hd.gen) { bm.close?.(); return; } hd.q.push({ bm, i, t }); } };
+  setTimeout(() => { if (gen === hd.gen) Promise.all([next(), next(), next()]).catch((e) => { if (gen !== hd.gen) return; console.warn('HD материалите липсват, оставам на обикновените', e.message); hdDrop(); hd.lvl = lvl; }); }, 2500);
+}
+/** По една текстура на кадър към видеопаметта, после плавно преливане. */
+const at3 = new THREE.Vector3();
+function hdPump(rd) {
+  if (!hd.lvl || (!hd.left && uni.uHd.value >= 1)) return; const f = rd.info.render.frame; if (f === hd.frame) return; hd.frame = f;
+  if (!hd.left) { if (hd.c) uni.uHd.value = Math.min(1, uni.uHd.value + 0.04); return; } const e = hd.q.shift(); if (!e) return;
+  const mk = (srgb) => { const t = new THREE.DataArrayTexture(null, e.bm.width, e.bm.height, HDL.length); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.mipmapsAutoUpdate = false; t.anisotropy = srgb ? 8 : 4; t.source.dataReady = false; t.userData.n = 0; t.needsUpdate = true; return t; };
+  if (!hd.c) { hd.c = mk(true); hd.n = mk(false); rd.initTexture(hd.c); rd.initTexture(hd.n); }
+  const src = new THREE.Texture(e.bm); src.flipY = false; hd.left--; const T = e.t === 'c' ? hd.c : hd.n; T.mipmapsAutoUpdate = ++T.userData.n === HDL.length; rd.copyTextureToTexture(src, T, null, at3.set(0, 0, e.i)); T.mipmapsAutoUpdate = false; src.dispose(); e.bm.close?.();
+  if (!hd.left) { uni.tHd.value = hd.c; uni.tHdN.value = hd.n; }
+}
+export const hdState = () => ({ lvl: hd.lvl, left: hd.left, mix: uni.uHd.value });
 
 function patch(sh, ghost) {
-  detailTexture(); Object.assign(sh.uniforms, uni); const hq = MQ > 0;
+  detailTexture(); Object.assign(sh.uniforms, uni); const hq = MQ > 0, HD = MQ > 1;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
     attribute vec4 aMat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;`)
     .replace('#include <color_vertex>', `#include <color_vertex>
@@ -102,18 +125,19 @@ function patch(sh, ghost) {
       { mat4 pm = getBoneMatrix(0.); vFx = pm[0]; vTn = pm[1]; vMt.z = pm[2].x; vMt.y *= pm[2].y; }
     #endif`);
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform mediump sampler2DArray tDetail, tNorm; uniform float uTime, uRim; uniform vec4 uGhost; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
+    uniform mediump sampler2DArray tDetail, tNorm; ${HD ? `uniform mediump sampler2DArray tHd, tHdN; uniform float uHd; const int hdIx[34] = int[34](${hdIx.join(',')});` : ''} uniform float uTime, uRim; uniform vec4 uGhost; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
     float bayer4(vec2 p){ ivec2 i=ivec2(p)&3; int k=i.x+i.y*4; float m[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[k]+.5)/16.; }`)
     .replace('#include <color_fragment>', `#include <color_fragment>
     if (vMt.z < .99 && vMt.z < bayer4(gl_FragCoord.xy)) discard;
-    vec4 dt = texture(tDetail, vec3(vDuv, vLay)); bool card = vLay > ${CARD}.0 - .5 && vLay < ${CARD}.0 + 1.5;
+    float bl = vLay < 30.5 ? vLay : vLay < 31.5 ? ${L.linen}. : vLay < 32.5 ? ${L.leather}. : ${L.wool}.; vec4 dt = texture(tDetail, vec3(vDuv, bl));
+    ${HD ? 'int hx = hdIx[int(vLay + .5)]; float hw = hx < 0 ? 0. : uHd * (1. - smoothstep(24., 40., vViewPosition.z)); vec2 gx = dFdx(vDuv), gy = dFdy(vDuv); if (hw > 0.) dt.rgb = mix(dt.rgb, textureGrad(tHd, vec3(vDuv, float(hx)), gx, gy).rgb, hw);' : ''} bool card = vLay > ${CARD}.0 - .5 && vLay < ${CARD}.0 + 1.5;
     if (card && dt.a < .16 + .40 * bayer4(gl_FragCoord.xy)) discard; bool soft = vLay == ${L.fur}. || vLay == ${L.fleece}. || vLay == ${L.furc}.;
     diffuseColor.rgb *= dt.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, vTn.rgb * (.25 + dot(diffuseColor.rgb, vec3(.6))), vTn.a);
     bool metal = vLay == ${L.mail}. || vLay == ${L.lamellar}. || vLay == ${L.metal}.; bool skin = vLay == ${L.skin}.;
     float gl = vMt.x, cav = 1.;
     ${ghost ? 'diffuseColor.rgb = mix(diffuseColor.rgb, uGhost.rgb, .55); diffuseColor.a = .62;' : ''}`)
     .replace('#include <normal_fragment_maps>', hq ? `
-    float rg = .6; { vec4 nt = texture(tNorm, vec3(vDuv, vLay)); rg = nt.b; cav = mix(.72, 1.06, nt.a);
+    float rg = .6; { vec4 nt = texture(tNorm, vec3(vDuv, bl)); ${HD ? 'if (hw > 0.) nt = mix(nt, vec4(textureGrad(tHdN, vec3(vDuv, float(hx)), gx, gy).rgb, .72 + .28 * smoothstep(.1, .6, dt.g)), hw);' : ''} rg = nt.b; cav = mix(.72, 1.06, nt.a);
       vec2 nx = nt.xy * 2. - 1.; float fade = 1. - smoothstep(9., 34., vViewPosition.z);
       vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vDuv), s1 = dFdy(vDuv);
       vec3 a = cross(q1, normal), b = cross(normal, q0), T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float dd = max(dot(T, T), dot(B, B));
@@ -134,6 +158,7 @@ function patch(sh, ghost) {
           vec3 ev = mix(gr * .22, sk * .62, smoothstep(-w, w, u)) + sk * .55 * exp(-u * u * (14. - 10. * rg)); if (metal) ev = mix(ev, vec3(dot(ev, vec3(.33))) * vec3(1.03, 1., .96), .75); outgoingLight += ev * ao * (metal ? diffuseColor.rgb * (.45 + .75 * gl) : vec3(.05 + .5 * r3) * gl * gl) * (1.1 - .5 * rg); }
       #endif
       #if NUM_DIR_LIGHTS > 0
+        ${HD ? `if (skin) { vec3 Ld = directionalLights[0].direction; float w = saturate((dot(normal, Ld) + .5) / 1.5), n0 = saturate(dot(normal, Ld)); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (vec3(.115, .034, .016) * max(0., w - n0) * 1.4 + vec3(.34, .07, .03) * pow(saturate(dot(vd, -Ld)), 3.) * r3) * vAo; }` : ''}
         if (skin) { float nl = dot(normal, directionalLights[0].direction); outgoingLight += diffuseColor.rgb * directionalLights[0].color * vec3(.105, .026, .012) * smoothstep(-.45, .12, nl) * (1. - smoothstep(.12, .7, nl)) * vAo; }
         if (card || vLay == ${L.hair}.) { vec3 hv = normalize(vd + directionalLights[0].direction); float s = dot(hv, normal); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (.10 * pow(max(s, 0.), 18.)) * vAo * dt.g * (soft ? .15 : 1.); }
       #endif
@@ -141,5 +166,5 @@ function patch(sh, ghost) {
       #include <opaque_fragment>`);
 }
 const base = () => new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x9a9a9a, shininess: 34 });
-export const bodyMaterial = base(); bodyMaterial.onBeforeCompile = (s) => patch(s, false); bodyMaterial.customProgramCacheKey = () => 'zz-body' + (MQ > 0);
-export const ghostMaterial = base(); ghostMaterial.transparent = true; ghostMaterial.depthWrite = false; ghostMaterial.onBeforeCompile = (s) => patch(s, true); ghostMaterial.customProgramCacheKey = () => 'zz-ghost' + (MQ > 0);
+export const bodyMaterial = base(); bodyMaterial.onBeforeRender = hdPump; bodyMaterial.onBeforeCompile = (s) => patch(s, false); bodyMaterial.customProgramCacheKey = () => 'zz-body' + Math.min(2, MQ);
+export const ghostMaterial = base(); ghostMaterial.transparent = true; ghostMaterial.depthWrite = false; ghostMaterial.onBeforeCompile = (s) => patch(s, true); ghostMaterial.customProgramCacheKey = () => 'zz-ghost' + Math.min(2, MQ);

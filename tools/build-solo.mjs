@@ -5,7 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 
-const MAX_BYTES = 60 * 1024 * 1024, MAX_FILES = 250;
+const MAX_BYTES = 480 * 1024 * 1024, MAX_FILES = 250;
 const arg = (k, d) => process.argv.find((a) => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? d;
 const ROOT = path.resolve(arg('root', path.join(path.dirname(fileURLToPath(import.meta.url)), '..')));
 const OUT = path.resolve(arg('out', path.join(ROOT, 'dist', 'solo')));
@@ -111,6 +111,20 @@ return new Response(b.slice(e[1],e[1]+e[2]),{headers:{'Content-Type':'audio/mpeg
   if (bins.length) voiceShim += `(()=>{const B=new URL('../assets/models/',document.currentScript.src).href,F=window.fetch.bind(window);
 window.fetch=async(q,o)=>{const u=new URL(q&&q.url||q,document.baseURI).href;if(!u.startsWith(B)||!u.endsWith('.bin'))return F(q,o);
 const r=await F(u.replace(/\\.bin$/,'.json'),o);if(!r.ok)return r;const s=atob((await r.json()).base64),a=new Uint8Array(s.length);for(let i=0;i<s.length;i++)a[i]=s.charCodeAt(i);return new Response(a)}})();\n`;
+}
+// HD пакетът: големите листа на света си остават отделни файлове (сваля ги работник, до 20 MB), а десетките малки на героите се слепват, за да стигне броят файлове.
+{
+  const dir = path.join(OUT, 'assets', 'hd'), index = {}, GROUP = 6 << 20;
+  const list = fs.existsSync(dir) ? fs.readdirSync(dir).filter((f) => /^chars-.*\.webp$/.test(f)) : [];
+  if (list.length > 40) for (const lvl of new Set(list.map((f) => f.match(/(\d*)\.webp$/)[1]))) { // всяко ниво тегли само своите пакети
+    let chunks = [], size = 0, pack = 0; const flush = () => { if (chunks.length) fs.writeFileSync(path.join(dir, `pack-chars${lvl}-${pack++}.webp`), Buffer.concat(chunks)); chunks = []; size = 0; };
+    for (const f of list.filter((n) => n.match(/(\d*)\.webp$/)[1] === lvl).sort()) { const b = fs.readFileSync(path.join(dir, f)); if (size && size + b.length > GROUP) flush(); index[f] = [`pack-chars${lvl}-${pack}.webp`, size, b.length]; chunks.push(b); size += b.length; fs.rmSync(path.join(dir, f)); }
+    flush();
+  }
+  if (Object.keys(index).length) voiceShim += `(()=>{const I=${JSON.stringify(index)},B=new URL('../assets/hd/',document.currentScript.src).href,P={},F=window.fetch.bind(window);
+window.fetch=async(q,o)=>{const u=new URL(q&&q.url||q,document.baseURI).href,e=u.startsWith(B)&&I[u.slice(B.length)];if(!e)return F(q,o);
+const n=e[0],b=await(P[n]||(P[n]=F(B+n).then(r=>{if(!r.ok)throw Error(r.status);return r.blob()}).catch(x=>{delete P[n];throw x})));
+return new Response(b.slice(e[1],e[1]+e[2]),{headers:{'Content-Type':'image/webp'}})}})();\n`;
 }
 fs.copyFileSync(path.join(CLIENT, 'manifest.webmanifest'), path.join(OUT, 'manifest.webmanifest'));
 

@@ -21,7 +21,7 @@ function atlasTex() {
   cell(13, () => { g.fillStyle = '#ddd'; g.beginPath(); [[-30, -34], [14, -44], [42, -8], [30, 34], [-10, 42], [-42, 14]].forEach(([x, y], i) => i ? g.lineTo(x, y) : g.moveTo(x, y)); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(-30, -34); g.lineTo(14, -44); g.lineTo(4, -4); g.lineTo(-42, 14); g.fill(); g.fillStyle = 'rgba(0,0,0,.35)'; g.beginPath(); g.moveTo(4, -4); g.lineTo(30, 34); g.lineTo(-10, 42); g.lineTo(-42, 14); g.fill(); }); cell(14, () => { rad(46, [[0, 0.1], [0.75, 0.18], [0.92, 0.9], [1, 0]]); g.fillStyle = '#fff'; g.beginPath(); g.arc(-16, -16, 7, 0, TAU); g.fill(); }); cell(15, () => { g.fillStyle = '#fff'; g.beginPath(); g.moveTo(0, 48); g.bezierCurveTo(-46, 10, -26, -46, 0, -32); g.bezierCurveTo(26, -46, 46, 10, 0, 48); g.fill(); });
   atlas = new THREE.CanvasTexture(cv); atlas.colorSpace = THREE.NoColorSpace; atlas.generateMipmaps = true; atlas.minFilter = THREE.LinearMipmapLinearFilter; return atlas;
 }
-const POOL = { low: 420, medium: 1300, high: 2600 };
+const POOL = { low: 420, medium: 1300, high: 2600, ultra: 3600 };
 /** Облик на школите: спрайтове, дали светят, поведение. */
 const SCH = {
   physical: { sp: [SP.star, SP.rock], add: 0.6, c2: '#fff4d8', g: 7, drag: 2, sz: 0.13 }, fire: { sp: [SP.flame, SP.flame, SP.flame, SP.streak], add: 1, c2: '#ffb648', g: -2.6, drag: 1.6, sz: 0.34 }, frost: { sp: [SP.snow, SP.glow, SP.snow], add: 0.9, c2: '#ffffff', g: 1.4, drag: 2.2, sz: 0.22 },
@@ -100,7 +100,7 @@ export function createVfx({ scene, heightAt, quality = 'medium' }) {
   function targetRing(on, x, y, z, r, col) { tr.visible = on; if (!on) return; const p = tr.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setX(i, base[i * 3] * r); p.setZ(i, base[i * 3 + 2] * r); } M.ring.uniforms.uC.value.set(col); drape(tr, x, y, z, 0, 0.07); }
 
   return { emit, burst, slash, nova, cone, beam, lightning, strike, meteor, rain, buff, shield, smoke, proj, telegraph, targetRing, lay, SP, get count() { return n; },
-    setQuality(q) { max = POOL[q] || POOL.medium; scale = q === 'low' ? 0.45 : q === 'high' ? 1.25 : 1; n = Math.min(n, max); }, setCamera(c) { cam = c; },
+    setQuality(q) { max = POOL[q] || POOL.medium; scale = q === 'low' ? 0.45 : q === 'ultra' ? 1.5 : q === 'high' ? 1.25 : 1; n = Math.min(n, max); }, setCamera(c) { cam = c; },
     update(dt) {
       FX.uTime.value += dt; for (let i = live.length - 1; i >= 0; i--) { const o = live[i]; o.t += dt; const u = Math.min(1, o.t / o.dur); if (o.u && !o.fn) { o.u.uP.value = u; } if (o.fn) o.fn(o, u); if (o.tick) o.tick(dt, u); if (u >= 1) { live.splice(i, 1); if (o.done) o.done(); if (o.m) { scene.remove(o.m); if (o.own) o.m.geometry.dispose(); if (!o.keepMat) o.m.material.dispose(); } } }
       for (let i = n - 1; i >= 0; i--) { const l = i * 8, k = i * 3, q = i * 4; const t = LI[l] += dt, T = LI[l + 1]; if (t >= T) { kill(i); continue; } const u = t / T, d = Math.max(0, 1 - LI[l + 5] * dt); V[k] *= d; V[k + 1] = V[k + 1] * d - LI[l + 4] * dt; V[k + 2] *= d; P[k] += V[k] * dt; P[k + 1] += V[k + 1] * dt; P[k + 2] += V[k + 2] * dt; DA[q] = lerp(LI[l + 2], LI[l + 3], u); DA[q + 1] += LI[l + 6] * dt; CO[q + 3] = LI[l + 7] * Math.min(1, u * 9, (1 - u) * 2.6); }

@@ -1,6 +1,7 @@
 // Ядро на играта: свят, сесии, движение, снимки. Без node и DOM: върви и в браузъра (соло).
 import { TICK_HZ, SNAP_HZ, VIEW_RADIUS, MAX_LEVEL, SPEED, STAMINA, DODGE, INTERACT_RANGE, POIS_, CITIES_ } from './refs.js';
-import { heightAt, waterAt, inBounds, inSafeZone, isWalkable, regionAt } from '../../shared/world.js';
+import { heightAt, waterAt, inBounds, inSafeZone, isWalkable, regionAt, slopeAt, MAX_WALK_SLOPE } from '../../shared/world.js';
+import { settleStructs } from './settle.js';
 import { deriveStats, xpForLevel, mobXp } from '../../shared/formulas.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { NPCS } from '../../shared/data/npcs.js';
@@ -181,7 +182,11 @@ export function createGame({ storage, now }) {
       if (!isNum(p.x) || !isNum(p.z)) { p.x = CITIES_[0].x; p.z = CITIES_[0].z; }
       Object.assign(p, pickXYZ(respawnPoint(p))); if (wasDead) p.hp = Math.ceil(p.maxHp / 2);
     }
-    p.y = Math.max(isNum(p.y) ? p.y : -1e4, heightAt(p.x, p.z));
+    { // релефът може да се е променил от последния запис: никой не влиза под земята, във въздуха или на отвесна скала
+      const near = world.structuresNear(p.x, p.z, 6); if (!near.length && slopeAt(p.x, p.z) > MAX_WALK_SLOPE) Object.assign(p, pickXYZ(G.findSpot(p.x, p.z)));
+      const ground = heightAt(p.x, p.z), floor = Math.max(ground, waterAt(p.x, p.z) - 1.25); if (!isNum(p.y) || p.y < ground || (!near.length && p.y > floor + 3)) p.y = floor;
+      const bed = p.bind && world.structuresNear(p.bind.x, p.bind.z, 0.5).find((o) => PIECES[o.piece].fn === 'bed'); if (bed && Math.abs(bed.y - p.bind.y) >= 1) p.bind = { ...p.bind, y: bed.y };
+    }
     p.region = regionAt(p.x, p.z);
     p.rested = isRested(p); if (p.rested) recalc(p);
     s.player = p; world.add(p); G.byChar.set(p.charId, p); G.partyEnter(p); G.refreshQuests(p, true);
@@ -308,12 +313,13 @@ export function createGame({ storage, now }) {
     const e = world.add({ id: world.newId(), kind: 'npc', npc: d.id, def: d, name: d.name, x, y: heightAt(x, z), z, yaw: d.yaw || 0, anim: 'idle', hp: 100, maxHp: 100, level: d.level || 20, auras: [], cast: null, target: null, dead: false, combatUntil: 0 });
     G.npcByDef.set(d.id, e);
   }
+  settleStructs(data.structs);
   for (const st of data.structs || []) G.loadStruct(st);
   const graveName = (g) => { // стар запис: само готовият текст
     if (typeof g.k === 'string') return { text: g.name, k: g.k, v: g.v || {} };
     const m = /^Гробът на (.+)$/.exec(g.name); return m ? tx('Гробът на {name}', { name: m[1] }) : tx(String(g.name));
   };
-  for (const g of data.graves || []) { const items = sanitizeInv(g.items, 400).filter(Boolean); if (items.length && isNum(g.x) && isNum(g.z)) G.spawnGrave({ ...g, name: graveName(g), items }); }
+  for (const g of data.graves || []) { const items = sanitizeInv(g.items, 400).filter(Boolean); if (items.length && isNum(g.x) && isNum(g.z)) G.spawnGrave({ ...g, y: world.structuresNear(g.x, g.z, 5).length ? Math.max(g.y, heightAt(g.x, g.z)) : Math.max(heightAt(g.x, g.z), waterAt(g.x, g.z)), name: graveName(g), items }); }
   for (const [id, at] of data.down || []) if (Number.isInteger(id) && at > world.now) G.down.set(id, at);
 
   world.combat = createCombat(world);

@@ -37,7 +37,7 @@ export function npcLook(id, d = {}) {
 }
 /** Човеци и самодиви сред чудовищата: пълни параметри за resolveLook. */
 export function mobLook(id, m) {
-  const h = hash(id), c = m.color || '#6a4a30', d = m.color2 || '#c8a040'; const wk = m.weapon && m.weapon !== 'unarmed' ? w(m.weapon, { v: /strat|kent|romei/.test(id) ? 1 : 0, q: /boss|kent|voiv|kapit|avarski/.test(id) ? 2 : 0 }) : null; const L0 = (race, sex, hair, hc, beard, skin) => ({ race, look: { sex, hair, hairColor: hc, beard, skin } });
+  const h = hash(id), c = m.color || '#6a4a30', d = m.color2 || '#c8a040'; const wk = m.weapon && m.weapon !== 'unarmed' ? w(m.weapon, { v: /strat|kent|romei/.test(id) ? 1 : 0, q: /boss|kent|voiv|kapit|avarski/.test(id) ? 2 : 0 }) : null; const L0 = (race, sex, hair, hc, beard, skin) => ({ race, look: { sex, hair: [0, 1, 3, 5, 2, 4][hair], hairColor: hc, beard, skin } });
   if (m.shape === 'samodiva') { const y = id === 'yuda'; return { ...L0('samodiva', 'f', 5, y ? '#20242a' : '#f0e4b8', 0, y ? '#b8c8a0' : '#fff2ea'), classId: 'mage', over: { torso: { style: 'robe', col: y ? '#8a9a6a' : '#ffffff', trim: y ? L.shev3 : L.shev2, stole: null }, legs: POT('#e8e8e0'), head: null, headband: y ? null : L.shev2, hood: null, amulet: 'moon', weapon: null, eye: y ? '#d0ff40' : '#40e8ff' } }; }
   const rom = { torso: { style: 'lamellar', col: '#c8b888', accent: c }, legs: { kind: 'slim', col: '#4a3030', boots: '#4a3020', greave: ['#c0b080', L.metal, 0.9] }, head: { kind: 'roman', col: '#d0c49a', q: 1 } };
   switch (id) {

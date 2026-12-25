@@ -1,6 +1,7 @@
 // Главен цикъл: свързва мрежа, вход, физика, камера, рендер, интерфейс и звук.
 import * as THREE from 'three';
 import { T, LANG, LANGS, addRefs } from './i18n/index.js';
+import { isHigh, baseQuality } from './core/quality.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
 import { interp } from './core/interp.js';
@@ -38,7 +39,7 @@ renderer.toneMapping = THREE.CustomToneMapping; // кривата е в render/w
 renderer.toneMappingExposure = 1.5;
 const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(60, 1, 0.1, 4000);
 let pixelScale = 1, composer = null;
-const maxPR = () => Math.min(devicePixelRatio || 1, { low: 1, medium: 1.5, high: 2 }[S.quality]);
+const maxPR = () => Math.min(devicePixelRatio || 1, { low: 1, medium: 1.5, high: 2 }[baseQuality(S.quality)]);
 function resize() {
   const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.fov = w < h ? 72 : 60; camera.updateProjectionMatrix();
   renderer.setPixelRatio(maxPR() * pixelScale); renderer.setSize(w, h, false);
@@ -46,15 +47,16 @@ function resize() {
 }
 async function setupComposer() {
   composer?.dispose?.(); composer = null;
-  if (S.quality !== 'high') return;
-  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { WorldPost }] = await Promise.all([
+  if (!isHigh(S.quality)) return;
+  const [{ EffectComposer }, { RenderPass }, { UnrealBloomPass }, { OutputPass }, { WorldPost }, { SMAAPass }] = await Promise.all([
     import('three/addons/postprocessing/EffectComposer.js'), import('three/addons/postprocessing/RenderPass.js'),
-    import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js'), import('./render/world-post.js')]);
-  if (S.quality !== 'high') return;
+    import('three/addons/postprocessing/UnrealBloomPass.js'), import('three/addons/postprocessing/OutputPass.js'), import('./render/world-post.js'), import('three/addons/postprocessing/SMAAPass.js')]);
+  if (!isHigh(S.quality)) return;
   const rt = new THREE.WebGLRenderTarget(innerWidth, innerHeight, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(innerWidth, innerHeight) });
   composer = new EffectComposer(renderer, rt);
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(new WorldPost(camera, world.uniforms));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.28, 0.6, 0.92));
+  composer.addPass(new SMAAPass()); // след сиянието, преди тоналната крива: доизглажда ръбовете, които MSAA не лови (алфа, отблясъци)
   composer.addPass(new OutputPass()); resize();
 }
 addEventListener('resize', resize);
@@ -274,7 +276,7 @@ const actions = {
   setSetting(k, v) {
     if (k === 'lang') return actions.setLang(v);
     S[k] = v; saveSettings();
-    if (k === 'quality') { world.setQuality(v); ents.setQuality?.(v); structs.setQuality?.(v); audio.setQuality?.(v); pixelScale = 1; setupComposer().then(resize); }
+    if (k === 'quality') { world.setQuality(v); ents.setQuality?.(v); structs.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; setupComposer().then(resize); }
     if (k === 'volume' || k === 'music' || k === 'voice') audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });
     bus.emit('settings', k);
   },

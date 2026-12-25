@@ -51,6 +51,6 @@ export function createFx({ scene, noiseTex, quality }) {
     }` })); birds.frustumCulled = false; birds.name = 'birds'; scene.add(birds);
   let amount = 1; const tgt = new THREE.Vector3(); const setQuality = (q) => { amount = { low: 0.35, medium: 0.7, high: 1 }[q]; }; setQuality(quality);
   return { setQuality, update(dt, focus, renderer) {
-    const y = focus.y, r = regionAt(focus.x, focus.z), n = U.uNight.value, snow = THREE.MathUtils.smoothstep(y, 98, 116); tgt.set(snow * 0.9, (1 - snow) * n * (r === 'sea' ? 0 : 0.3), (1 - snow) * (1 - n) * 0.28).multiplyScalar(amount); uni.uMix.value.lerp(tgt, Math.min(1, dt)); uni.uPx.value = renderer.domElement.height * 0.87; birds.visible = n < 0.6;
+    const y = focus.y, r = regionAt(focus.x, focus.z), n = U.uNight.value, snow = THREE.MathUtils.smoothstep(y, 190, 212); tgt.set(snow * 0.9, (1 - snow) * n * (r === 'sea' ? 0 : 0.3), (1 - snow) * (1 - n) * 0.28).multiplyScalar(amount); uni.uMix.value.lerp(tgt, Math.min(1, dt)); uni.uPx.value = renderer.domElement.height * 0.87; birds.visible = n < 0.6;
   } };
 }
