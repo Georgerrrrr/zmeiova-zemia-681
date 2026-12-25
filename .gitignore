@@ -1,5 +1,6 @@
-node_modules/
-save/
-dist/
 *.log
 *.part
+__pycache__/
+dist/
+node_modules/
+save/

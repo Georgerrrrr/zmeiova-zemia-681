@@ -6,7 +6,7 @@ import { iconPath } from '../icons.js';
 import { mapArt, fogArt, borderPath, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO } from '../mapart.js';
 
 const ICON = { altar: 'skull', barrow: 'tomb', camp: 'camp', ruin: 'ruin', landmark: 'star' };
-const AREA = [['ludogorie', 26.75, 43.62], ['danube', 25.15, 43.56], ['balkan', 24.55, 42.83], ['thrace', 25.35, 42.2], ['strandzha', 27.3, 42.12], ['rhodope', 24.75, 41.72], ['rila', 23.45, 42.0], ['coast', 28.0, 42.95]].map(([id, a, b]) => ({ id, ...project(a, b) }));
+const AREA = [['ludogorie', 26.75, 43.62], ['danube', 25.15, 43.56], ['balkan', 24.55, 42.83], ['thrace', 25.95, 42.13], ['strandzha', 27.3, 42.12], ['rhodope', 24.75, 41.72], ['rila', 23.45, 42.0], ['coast', 28.12, 42.9]].map(([id, a, b]) => ({ id, ...project(a, b) }));
 const FONT = 'Madara, Georgia, serif';
 export default {
   id: 'map', title: 'Карта на българските земи', icon: 'map', cls: 'w-map',
@@ -87,7 +87,7 @@ export default {
     const ro = new ResizeObserver(size); ro.observe(wrap); let last = 0, px = 0, pz = 0;
     return {
       el: h('div', { class: 'mapbody' }, wrap, side),
-      open() { list(); size(); z = Math.max(minZ(), innerWidth < 620 ? 0.55 : 0); center(state.pos.x, state.pos.z); mapArt().then((a) => { art = a; dirty = true; }); document.fonts?.load?.('16px Madara').then(() => { dirty = true; }); },
+      open() { list(); size(); z = innerWidth < 620 ? vh / MH : minZ(); center(state.pos.x, state.pos.z); mapArt().then((a) => { art = a; dirty = true; }); document.fonts?.load?.('16px Madara').then(() => { dirty = true; }); },
       refresh(k) { if (k.has('visited') || k.has('discovered')) list(); dirty = true; },
       tick() { const t = performance.now(); if (t - last > 300 && (Math.hypot(px - state.pos.x, pz - state.pos.z) > 1.5 || state.party)) { last = t; px = state.pos.x; pz = state.pos.z; dirty = true; } if (dirty && vw) draw(); },
     };

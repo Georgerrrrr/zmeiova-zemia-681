@@ -98,6 +98,8 @@ def main():
         for p in OUT.glob("*.mp3"):
             if p.name not in keep:
                 p.unlink()
+        for p in OUT.glob("*.part"):
+            p.unlink()
     (OUT / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=0, sort_keys=True) + "\n", encoding="utf-8")
     print(f"Готово: {len(set(manifest.values()))} файла, {sum(p.stat().st_size for p in OUT.glob('*.mp3')) / 1e6:.1f} MB")
 

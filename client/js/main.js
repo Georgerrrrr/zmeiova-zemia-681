@@ -263,7 +263,7 @@ const actions = {
   startBuild(id) { ui.closeAll(); state.buildPiece = id; state.buildRot = 0; structs.ghost(id); bus.emit('buildMode', id); }, cancelBuild, placeBuild: place, rotateBuild() { state.buildRot = (state.buildRot + 1) % 8; },
   setSetting(k, v) {
     S[k] = v; saveSettings();
-    if (k === 'quality') { world.setQuality(v); ents.setQuality?.(v); structs.setQuality?.(v); pixelScale = 1; setupComposer().then(resize); }
+    if (k === 'quality') { world.setQuality(v); ents.setQuality?.(v); structs.setQuality?.(v); audio.setQuality?.(v); pixelScale = 1; setupComposer().then(resize); }
     if (k === 'volume' || k === 'music' || k === 'voice') audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });
     bus.emit('settings', k);
   },
@@ -305,8 +305,17 @@ bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x
 bus.on('msg:correct', (m) => { Object.assign(body, { x: m.x, y: m.y, z: m.z, vy: 0 }); if (Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 30) cam.y = m.y + 1.75; dodge = null; });
 bus.on('target', (id) => ents.setTarget(id));
 // говор
-const speak = (o) => { try { return audio.speak?.(o); } catch { return null; } };
-bus.on('msg:npc', (m) => { const d = NPCS[m.npc]; speak({ who: 'npc', def: m.npc, race: d?.race, sex: d?.voice?.sex, when: m.turnins?.length || m.offers?.length ? 'quest' : m.vendor ? 'vendor' : 'greet', pos: state.ents.get(m.id) }); });
+const subtitle = (r) => { if (r?.text) bus.emit('subtitle', r); };
+const speak = (o) => { try { const r = audio.speak?.(o); subtitle({ ...r, src: o.src, name: o.name }); return r; } catch { return null; } };
+audio.onLine = (r) => subtitle({ ...r, name: state.ents.get(r.src)?.name });
+audio.setQuality?.(S.quality);
+bus.on('phase', (p) => { if (p !== 'game') { audio.stopSpeech?.(); audio.ambience({ region: null }); } });
+let saidNo = 0;
+bus.on('msg:error', (m) => { // героят сам казва, че не може
+  if (state.phase !== 'game' || now() - saidNo < 6000) return; saidNo = now();
+  speak({ who: 'self', race: me().race, sex: me().look?.sex, when: /мана|гняв|сила|енергия/i.test(m.msg) ? 'no_mana' : 'cant', src: me().id });
+});
+bus.on('msg:npc', (m) => { const d = NPCS[m.npc]; speak({ who: 'npc', def: m.npc, race: d?.race, sex: d?.voice?.sex, when: m.turnins?.length || m.offers?.length ? 'quest' : m.vendor ? 'vendor' : 'greet', pos: state.ents.get(m.id), src: m.id, name: d?.name }); });
 bus.on('ev:level', (e) => { if (e.id === me()?.id) speak({ who: 'self', race: me().race, sex: me().look?.sex, when: 'levelup' }); });
 bus.on('ev:boss', (e) => speak({ who: 'mob', def: e.mob, when: e.phase > 1 ? 'boss_phase' : 'aggro', pos: state.ents.get(e.id) }));
 
@@ -330,12 +339,12 @@ function frame(t) {
     updatePlayer(dt); gatherTick();
     interp.update(dt, state.serverTime(), (id, x, y, z, yaw, sp) => { const e = state.ents.get(id); if (e) ents.setTransform(id, x, y, z, yaw, e.dead ? 'dead' : e.anim || 'idle', sp); });
     updateCamera(dt); focus = state.pos;
+    audio.setListener({ x: body.x, y: body.y, z: body.z, yaw: cam.yaw, anim, mounted: me().mounted });
     if (t > slow) {
       slow = t + 200;
       const n = findNear(); if (n?.id !== state.near?.id || n?.label !== state.near?.label) { state.near = n; bus.emit('nearInteract', n); }
       const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
       audio.ambience({ region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
-      audio.setListener({ x: body.x, y: body.y, z: body.z, yaw: cam.yaw });
     }
     if (state.buildPiece) { ray.setFromCamera(state.isTouch ? v2.set(0, 0) : v2.set(input.mouse.x, input.mouse.y), camera); dir.copy(ray.ray.direction); ghost = placement(camera, dir); if (ghost) structs.placeGhost(ghost.x, ghost.y, ghost.z, ghost.rot, ghost.valid); }
   } else menuCamera(dt);
