@@ -14,14 +14,14 @@ function shoreMap() {
 }
 const VERT = /* glsl */`
 varying vec3 vP; varying vec4 vR; varying float vSea;
-uniform float uTime; uniform vec2 uCell;
+uniform float uTime; uniform vec2 uCell; uniform vec4 uSea;
 #ifdef RIVER
 attribute vec4 aFlow; attribute float aEdge;
 #endif
 void main(){
   vec4 w = modelMatrix * vec4(position, 1.0);
   #ifdef RIVER
-    vR = aFlow; vSea = aEdge;
+    vR = aFlow; vSea = aEdge; if (uSea.x > 0.5 && (abs(aFlow.z - 0.35) < 0.001 || abs(aFlow.z - 2.6) < 0.0001) && abs(w.y - uSea.y) < 6.0) w.y = max(w.y, uSea.y); // отдолу езерото е равно до брега, без преливника
   #else
     w.xz = floor(cameraPosition.xz / 8.0) * 8.0 + position.xz; vR = vec4(0.0); vSea = 1.0;
     float near = 1.0 - smoothstep(60.0, 260.0, distance(w.xz, cameraPosition.xz));
@@ -31,10 +31,26 @@ void main(){
 }`;
 const FRAG = /* glsl */`
 precision highp float; varying vec3 vP; varying vec4 vR; varying float vSea;
-uniform sampler2D uNoise, uShore; uniform vec4 uSB; uniform vec3 uLightDir, uLightCol, uAmb; uniform float uClear; uniform sampler2D uRefl; uniform mat4 uReflM; uniform vec4 uReflP;
+uniform sampler2D uNoise, uShore; uniform vec4 uSB; uniform vec3 uLightDir, uLightCol, uAmb; uniform vec3 uAbove; uniform float uClear; uniform sampler2D uRefl; uniform mat4 uReflM; uniform vec4 uReflP;
 ${ATMO_GLSL}
 void main(){
   vec3 V = cameraPosition - vP; float dist = length(V); V /= dist; float t = uTime;
+  if (uSea.x > 0.5) { // повърхността отдолу: светъл прозорец към небето, а извън него водата се оглежда сама в себе си
+    #ifdef RIVER
+      if (vSea > 0.995 || abs(vP.y - uSea.y) > 2.5 || abs(normalize(cross(dFdx(vP), dFdy(vP))).y) < 0.94) discard; // чужди води зад склона не се виждат
+    #else
+      { vec4 s = texture2D(uShore, clamp((vP.xz - uSB.xy) / uSB.zw, 0.0, 1.0)); if (s.r * 4.0 - 3.0 > 0.3) discard; }
+    #endif
+    vec2 w = (texture2D(uNoise, vP.xz * 0.05 + vec2(t * 0.012, t * 0.009)).rg - 0.5) * 0.9 + (texture2D(uNoise, vP.xz * 0.17 - vec2(t * 0.02, -t * 0.016)).gr - 0.5) * 0.75;
+    vec3 n = normalize(vec3(w.x * 0.62, -1.0, w.y * 0.62)); float c = max(dot(V, n), 0.0), win = smoothstep(0.60, 0.74, c); vec3 up = refract(-V, n, 1.33); if (dot(up, up) < 0.01) up = vec3(0.0, 1.0, 0.0);
+    vec3 sky = uAbove * (0.9 + 0.35 * up.y) + uLightCol * (pow(max(dot(normalize(up), uLightDir), 0.0), 90.0) * 2.6 + pow(max(dot(normalize(up), uLightDir), 0.0), 9.0) * 0.5);
+    vec3 inn = seaBack(reflect(-V, n)) * 1.15 + uAbove * 0.10 * smoothstep(0.25, 0.75, length(w));
+    vec3 col = mix(inn, sky, win) + uAbove * pow(max(1.0 - abs(w.x - w.y) * 3.2, 0.0), 9.0) * 0.30;
+    gl_FragColor = vec4(seaFog(col, vP + vec3(0.0, 1.0, 0.0), -V, dist), mix(1.0, 0.86, win));
+    #include <tonemapping_fragment>
+    #include <colorspace_fragment>
+    return;
+  }
   #ifdef RIVER
     vec2 fl = vR.xy; float edge = vSea; float spd = vR.z; vec2 fp = vec2(vR.w, edge * 4.0);
     // две фази на течението, за да не се разтяга шарката
@@ -48,7 +64,7 @@ void main(){
     foam = foam * smoothstep(0.15, 0.9, spd) + smoothstep(0.955, 0.985, edge + (nn.b - 0.5) * 0.05) * 0.3 * (1.0 - smoothstep(0.15, 0.9, spd)); // езерата са тихи: само тънка мокра ивица
     foam = foam * (1.0 - steep * 0.55) + steep * smoothstep(0.56, 0.78, nn.g * 0.6 + nn.r * 0.45) * 0.75;
     vec3 deep = mix(vec3(0.022, 0.07, 0.062), vec3(0.012, 0.06, 0.085), uClear), shal = vec3(0.10, 0.19, 0.13);
-    float alpha = clamp(0.35 + depth * 0.45, 0.0, 0.94) * smoothstep(1.0, 0.93, edge);
+    float alpha = min(0.20 + 0.76 * (1.0 - exp(-depth * 0.62)), 0.94) * smoothstep(1.0, 0.93, edge); // плиткото е прозрачно
   #else
     vec2 su = (vP.xz - uSB.xy) / uSB.zw; vec4 s = texture2D(uShore, clamp(su, 0.0, 1.0));
     float hs = s.r * 4.0 - 3.0, hd = s.g * 28.0 - 24.0; float depth = max(0.0, vP.y - (hs > -2.95 ? hs : hd));
@@ -62,7 +78,7 @@ void main(){
     float foam = surf * 0.95 + smoothstep(0.34 + (b.g - 0.5) * 0.34 + sin(t * 0.8 + a.g * 9.0) * 0.09, 0.04, depth);
     foam += smoothstep(0.70, 0.80, b.r * 0.55 + a.g * 0.5) * 0.35 * fd * smoothstep(1.5, 5.0, depth);
     vec3 deep = vec3(0.010, 0.066, 0.115), shal = vec3(0.09, 0.30, 0.29);
-    float alpha = clamp(0.18 + depth * 0.75, 0.0, 0.97);
+    float alpha = min(0.12 + 0.86 * (1.0 - exp(-depth * 0.58)), 0.97);
   #endif
   vec3 N = normalize(vec3(rip.x * 0.5, 1.0, rip.y * 0.5)); float nd = smoothstep(420.0, 40.0, dist); N = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.35 + 0.65 * nd));
   #ifdef RIVER
@@ -83,7 +99,7 @@ void main(){
   { // светли мрежи по плиткото дъно
     vec2 cq = vP.xz * 0.23; float k = 1.0 - abs(texture2D(uNoise, cq + uTime * 0.012).b - texture2D(uNoise, cq * 1.13 - uTime * 0.010).b) * 2.2; body += uLightCol * vec3(0.5, 0.75, 0.6) * pow(clamp(k, 0.0, 1.0), 10.0) * 0.13 * smoothstep(0.05, 0.3, depth) * smoothstep(1.8, 0.4, depth) * nd; }
   vec3 col = mix(body, sky, fres);
-  vec3 Hh = normalize(uLightDir + V); vec3 Ng = normalize(N + vec3(rip.y, 0.0, rip.x) * 0.12); float sp = pow(max(dot(Ng, Hh), 0.0), 420.0) * 3.2 + pow(max(dot(N, Hh), 0.0), 50.0) * 0.14; col += uLightCol * sp * smoothstep(-0.02, 0.1, uLightDir.y);
+  vec3 Hh = normalize(uLightDir + V); vec3 Ng = normalize(N + vec3(rip.y, 0.0, rip.x) * 0.12); float sp = pow(max(dot(Ng, Hh), 0.0), 420.0) * 3.2 + pow(max(dot(N, Hh), 0.0), 50.0) * 0.14; col += uLightCol * sp * smoothstep(-0.02, 0.1, uLightDir.y) * mix(1.0, 0.22, smoothstep(0.40, 0.85, V.y)); // гледано отвисоко отблясъкът не крие дъното
   float ft = texture2D(uNoise, vP.xz * 0.31 + uTime * 0.02).b * 0.6 + texture2D(uNoise, vP.xz * 0.77 - uTime * 0.015).g * 0.5; foam = clamp(foam, 0.0, 1.0); foam *= smoothstep(0.15, 0.75, ft + foam * 0.65); // пяната е на мехури, не плътна боя
   col = mix(col, vec3(0.88, 0.93, 0.95) * light * 0.62, foam); alpha = max(alpha, foam * 0.92);
   alpha = max(alpha, fres * 0.92 * step(0.02, depth));
@@ -95,9 +111,11 @@ void main(){
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
 }`;
+/** Цветът на небето над водата: под нея общите цветове на небето стават водни. */
+export const ABOVE = { value: new THREE.Color(0.5, 0.7, 0.9) };
 function mat(noise, shore, river, refl) {
   return new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, transparent: true, depthWrite: false, defines: river ? { RIVER: 1 } : {}, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
-    uniforms: { ...U, uNoise: { value: noise }, uShore: { value: shore }, uSB: { value: new THREE.Vector4(SX0, SZ0, SW, SD) }, ...refl, uClear: { value: 0.5 }, uCell: { value: new THREE.Vector2() } } });
+    uniforms: { ...U, uNoise: { value: noise }, uShore: { value: shore }, uSB: { value: new THREE.Vector4(SX0, SZ0, SW, SD) }, ...refl, uAbove: ABOVE, uClear: { value: 0.5 }, uCell: { value: new THREE.Vector2() } } });
 }
 /** Концентрична мрежа за морето: гъста до камерата, до 5 км навън. */
 function seaGeo() {
@@ -128,7 +146,7 @@ function riverGeo() {
 export function createWater({ scene, noiseTex, renderer }) {
   const refl = { uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflP: { value: new THREE.Vector4() } }, shore = shoreMap(), ms = mat(noiseTex, shore, false, refl), mr = mat(noiseTex, shore, true, refl);
   const sea = new THREE.Mesh(seaGeo(), ms), riv = new THREE.Mesh(riverGeo(), mr); sea.frustumCulled = riv.frustumCulled = false; sea.renderOrder = 2; riv.renderOrder = 3; sea.name = 'sea'; riv.name = 'rivers'; scene.add(sea, riv);
-  mr.side = THREE.DoubleSide;
+  mr.side = ms.side = THREE.DoubleSide; // вижда се и отдолу
   let rt = null, on = false; const mc = new THREE.PerspectiveCamera(), tgt = new THREE.Vector3(), dir = new THREE.Vector3(), plane = new THREE.Plane(), q4 = new THREE.Vector4(), clip = new THREE.Vector4(), hidden = [];
   /** Височината на най-близката гладка вода пред камерата, или null. */
   function level(cam) { cam.getWorldDirection(dir); const l = Math.hypot(dir.x, dir.z) || 1; for (const d of [4, 10, 18, 30, 46, 70, 100]) { const w = waterAt(cam.position.x + dir.x / l * d, cam.position.z + dir.z / l * d); if (w > -1e3) return w; } return null; }

@@ -21,10 +21,24 @@ export const U = {
   uSkyTop: { value: new THREE.Color() }, uSkyHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() }, uAmb: { value: new THREE.Color() },
   uFog: { value: new THREE.Vector4(0.0009, 1.35, 0.012, 0.94) }, // плътност, степен, спад с височината, таван
   uNight: { value: 0 }, uWind: { value: 1 }, uCloud: { value: 0.45 }, uFocus: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() }, uSnow: { value: 0 },
+  uSea: { value: new THREE.Vector4(0, 0, 0, 1) }, uSeaCol: { value: new THREE.Color(0.02, 0.2, 0.24) }, // под вода: 0/1, ниво на повърхността, сила на каустиката, гъстота; цвят на водата
   uMist: { value: new THREE.Vector4(0, 0, 0.12, 0) }, // мъгла в ниското: гъстота, ниво на долината, спад, движение
 };
 export const ATMO_GLSL = /* glsl */`
-uniform float uTime; uniform vec3 uSunDir, uSunCol, uSkyTop, uSkyHor, uGlow; uniform vec4 uFog, uMist; uniform float uNight;
+uniform float uTime; uniform vec3 uSunDir, uSunCol, uSkyTop, uSkyHor, uGlow; uniform vec4 uFog, uMist, uSea; uniform vec3 uSeaCol; uniform float uNight;
+/** Светла мрежа от пречупени лъчи, без текстура. */
+float caustic(vec2 p){
+  p = mod(p * 1.15, 6.28318) - 250.0; vec2 i = p; float c = 1.0;
+  for (int n = 0; n < 4; n++) { float t = uTime * 0.55 * (1.0 - 3.5 / float(n + 1)); i = p + vec2(cos(t - i.x) + sin(t + i.y), sin(t - i.y) + cos(t + i.x)); c += 1.0 / length(vec2(p.x / (sin(i.x + t) / 0.005 + 1e-4), p.y / (cos(i.y + t) / 0.005 + 1e-4))); }
+  c = 1.17 - pow(c / 4.0, 1.4); return min(pow(abs(c), 5.0) * 1.5, 2.2);
+}
+vec3 seaBack(vec3 d){ return uSeaCol * mix(0.42, 1.75, smoothstep(-0.7, 0.9, d.y)); }
+/** Под водата: червеното гасне първо, далечното потъва в синьозелено. */
+vec3 seaFog(vec3 col, vec3 wp, vec3 d, float dist){
+  float dep = uSea.y - wp.y;
+  if (uSea.z > 0.0 && dep > 0.0 && dist < 34.0) col *= 1.0 + caustic(wp.xz * 0.95 + wp.y * 0.4) * uSea.z * smoothstep(0.0, 0.5, dep) * exp(-dep * 0.09) * smoothstep(34.0, 14.0, dist);
+  return col * exp(-dist * uSea.w * vec3(0.075, 0.030, 0.033)) + seaBack(d) * (1.0 - exp(-dist * uSea.w * 0.046));
+}
 vec3 skyBase(vec3 d){
   float h = max(d.y, 0.0);
   vec3 c = mix(uSkyHor, uSkyTop, 1.0 - pow(1.0 - min(h * 1.15, 1.0), 3.2));
@@ -34,7 +48,7 @@ vec3 skyBase(vec3 d){
   return c;
 }
 vec3 atmoFog(vec3 col, vec3 wp, vec3 cam){
-  vec3 v = wp - cam; float dist = length(v); vec3 d = v / max(dist, 1e-3);
+  vec3 v = wp - cam; float dist = length(v); vec3 d = v / max(dist, 1e-3); if (uSea.x > 0.5) return seaFog(col, wp, d, dist);
   float hf = exp(-max(max(wp.y, 0.0) * 0.6 + cam.y * 0.4 - 12.0, 0.0) * uFog.z);
   float o = pow(dist * uFog.x * mix(0.5, 1.0, hf), uFog.y);
   vec3 f = min(1.0 - exp(-o * vec3(0.78, 1.0, 1.3)), uFog.w); // синьото се разсейва първо: далечните планини синеят

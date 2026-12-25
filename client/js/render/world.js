@@ -1,6 +1,6 @@
 // Рендер на света: терен, вода, небе, светлина, мъгла, растителност, селища. Собственик: world-smith.
 import * as THREE from 'three';
-import { heightAt, regionAt } from '../../shared/world.js';
+import { heightAt, regionAt, waterAt } from '../../shared/world.js';
 import { dayFraction } from '../../shared/constants.js';
 import { U, dayAt } from './world-atmo.js';
 import { baseQuality } from '../core/quality.js';
@@ -8,7 +8,9 @@ import { createCascades } from './hd-shadow.js';
 import { noiseTexture } from './world-tex.js';
 import { createTextures } from './world-load.js';
 import { createTerrain } from './world-terrain.js';
-import { createWater } from './world-water.js';
+import { createWater, ABOVE } from './world-water.js';
+import { createSeabed } from './world-sea.js';
+import { createBeacons } from './world-beacon.js';
 import { createSky } from './world-sky.js';
 import { createRange } from './world-range.js';
 import { buildMaterial, leafMaterial } from './world-mats.js';
@@ -28,6 +30,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   const sky = createSky({ scene, noiseTex }), terrain = createTerrain({ scene, tex: T, noiseTex, quality }), water = createWater({ scene, noiseTex, renderer });
   const flora = createFlora({ scene, renderer, atlas, quality: baseQuality(quality) }), towns = createTowns({ scene, atlas, noiseTex, quality: baseQuality(quality) }), fx = createFx({ scene, noiseTex, quality: baseQuality(quality) });
   createRange({ scene, noiseTex });
+  const seabed = createSeabed({ scene, noiseTex }), beacons = createBeacons({ scene, noiseTex });
   T.onLeaves(() => flora.bake());
   const sun = new THREE.DirectionalLight(0xffffff, 3), hemi = new THREE.HemisphereLight(0xffffff, 0x888866, 1.5); scene.add(sun, sun.target, hemi);
   scene.fog = new THREE.FogExp2(0xbcdcf2, 0.0012);
@@ -35,7 +38,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2;
   const mood = { fog: 1, cloud: 0.45, tint: new THREE.Color('#cfe6c8'), k: 0.05, mist: 0.6, base: 0 }, tc = new THREE.Color(), right = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const cascades = createCascades(scene, sun);
-  let q = quality, region = null, first = true, mx = 0, mz = 0, low = 0;
+  let q = quality, region = null, first = true, mx = 0, mz = 0, low = 0, sunk = 0, caustics = 0;
   camera.far = Math.max(camera.far, 4200); camera.updateProjectionMatrix();
 
   function setQuality(nq) {
@@ -44,7 +47,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; cascades.setQuality(q);
     const M = mats(q); terrain.setQuality(q); sky.setQuality(b); water.setQuality(b);
     flora.setQuality(b, M); towns.setQuality(b, M); T.load(q);
-    fx.setQuality(b);
+    fx.setQuality(b); seabed.setQuality(b, M); beacons.setQuality(b); caustics = { low: 0, medium: 0.8, high: 1.15 }[b];
     scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   }
   setQuality(quality);
@@ -61,11 +64,21 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
       mood.base += (low - mood.base) * (first ? 1 : Math.min(1, dt * 0.3)); const dawn = THREE.MathUtils.smoothstep(f, 0.19, 0.26) * (1 - THREE.MathUtils.smoothstep(f, 0.3, 0.42)), eve = THREE.MathUtils.smoothstep(f, 0.72, 0.79) * (1 - THREE.MathUtils.smoothstep(f, 0.84, 0.95)), w = Math.max(dawn, eve * 0.55, 0.1); U.uMist.value.set(0.0075 * w * mood.mist, mood.base + 1.5, 0.16, 0); }
     U.uLightCol.value.copy(D.light).multiplyScalar(D.li / Math.PI); U.uSunCol.value.copy(D.light); U.uAmb.value.copy(D.hemi).multiplyScalar(D.hi / Math.PI);
     sun.color.copy(D.light); sun.intensity = D.li; hemi.color.copy(D.hemi); hemi.groundColor.copy(D.gnd); hemi.intensity = D.hi;
-    scene.fog.color.copy(U.uSkyHor.value); scene.fog.density = U.uFog.value.x * 0.9;
+    scene.fog.color.copy(U.uSkyHor.value); scene.fog.density = U.uFog.value.x * 0.9; dive();
     // сенките следват героя, прикрепени към текселите, за да не трептят
     const L = U.uLightDir.value, [size, ext] = SHADOW[baseQuality(q)]; if (cascades.update(focus, L)) return; sun.target.position.copy(focus);
     if (size) { fwd.copy(L); right.crossVectors(Y, fwd).normalize(); up.crossVectors(fwd, right); const s = ext * 2 / size, a = focus.x * right.x + focus.y * right.y + focus.z * right.z, b = focus.x * up.x + focus.y * up.y + focus.z * up.z; sun.target.position.addScaledVector(right, Math.round(a / s) * s - a).addScaledVector(up, Math.round(b / s) * s - b); }
     sun.position.copy(sun.target.position).addScaledVector(L, 200); sun.target.updateMatrixWorld(); sun.updateMatrixWorld();
+  }
+  const RIVERC = [0.034, 0.165, 0.135], SEAC = [0.016, 0.180, 0.225];
+  /** Под водата: небето, мъглата и светлината стават водни; отгоре нищо не се променя. */
+  function dive() {
+    const c = camera.position, w = sunk > 0 ? waterAt(c.x, c.z) : -1e9, S = U.uSea.value, on = w > -1e3 && c.y < w; S.x = on ? 1 : 0; if (!on) return;
+    const d = w - c.y, k = Math.exp(-d * 0.045), L = U.uLightCol.value, A = U.uAmb.value, lum = (L.r * 0.3 + L.g * 0.55 + L.b * 0.15) * Math.max(0.12, U.uLightDir.value.y) + A.r * 0.3 + A.g * 0.55 + A.b * 0.15, m = Math.max(lum, 0.32), C = w < 0.05 ? SEAC : RIVERC;
+    S.set(1, w, caustics * Math.min(1, lum), 1); ABOVE.value.copy(U.uSkyTop.value).lerp(U.uSkyHor.value, 0.55).multiplyScalar(1.25);
+    U.uSeaCol.value.setRGB(C[0] * m * k, C[1] * m * k, C[2] * m * k); U.uSkyHor.value.copy(U.uSeaCol.value); U.uSkyTop.value.copy(U.uSeaCol.value).multiplyScalar(1.6); U.uGlow.value.copy(U.uSeaCol.value).multiplyScalar(0.8);
+    L.r *= 0.72 * k; L.g *= k; L.b *= 1.02 * k; A.r *= 0.8 * k; A.g *= 1.15 * k; A.b *= 1.25 * k; sun.color.r *= 0.72; sun.intensity *= k; hemi.color.r *= 0.8; hemi.color.b *= 1.15; hemi.intensity *= k * 1.25; hemi.groundColor.lerp(U.uSeaCol.value, 0.5);
+    scene.fog.color.copy(U.uSeaCol.value); scene.fog.density = 0.036; // героите ползват общата мъгла на сцената
   }
   const foc = new THREE.Vector3();
   return {
@@ -75,10 +88,14 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
       light(foc, timeMs, dt); terrain.update(camera.position, q === 'low' ? 3 : 5); water.update(camera, foc, scene);
       flora.update(camera.position, foc, first);
       towns.update(camera.position, foc, first);
-      fx.update(dt, foc, renderer); T.hd.update(dt, region);
+      seabed.update(camera, foc, first); beacons.update(foc, first); fx.update(dt, foc, renderer, U.uSea.value.x > 0.5); T.hd.update(dt, region);
       first = false;
     },
-    setNodeAlive(id, alive) { flora.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, pickNode(ray, max = 30) { return flora.pick(ray, max); },
+    /** Камерата е на толкова метра под водата (0 = навън). */
+    setUnderwater(depth) { sunk = depth > 0 ? depth : 0; },
+    /** Видовете възли или предмети за активните поръки: местата им светят над тревата. */
+    setQuestNodes(set) { beacons.setWanted(set); },
+    setNodeAlive(id, alive) { flora.setAlive(id, alive); beacons.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, pickNode(ray, max = 30) { return flora.pick(ray, max); },
     setQuality, sun, hemi, terrain, flora, towns, water, uniforms: U, textures: T,
   };
 }

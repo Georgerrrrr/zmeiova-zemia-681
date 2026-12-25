@@ -63,7 +63,7 @@ function rockGeo(kind, seed) {
   const g = new GB(), R = rng(seed);
   if (kind === 'pebble') { g.mat('rockface', '#b8b2a6', 0, 0.7); g.rock(0.42, 0.26, 0.36, R, { y: 0.08, det: 0 }); g.rock(0.2, 0.13, 0.17, R, { x: 0.52, z: 0.2, y: 0.04, det: 0 }); return g.build(); }
   if (kind === 'crag') { g.mat('rockface', '#c2bdb4', 0, 0.12); g.rock(1.25, 1.05, 1.0, R, { y: 0.25, det: 1, wob: 0.42, ao: 0.7 }); g.rock(0.7, 0.85, 0.75, R, { x: 0.8, y: 0.05, z: 0.3, det: 1, wob: 0.4, ao: 0.7 }); g.rock(0.6, 0.6, 0.7, R, { x: -0.85, y: 0, z: 0.4, det: 0, wob: 0.4, ao: 0.7 }); return g.build(); }
-  if (kind === 'flint') { g.mat('rockface', '#8d8a88', 0, 0.5); for (const [x, z, s] of [[0, 0, 0.24], [0.3, 0.12, 0.17], [-0.2, 0.24, 0.14]]) g.rock(s * 1.3, s * 0.7, s, R, { x, z, y: s * 0.4, det: 0, wob: 0.5 }); return g.build(); }
+  if (kind === 'flint') { g.mat('rockface', '#dcd4c8', 0.06, 0.5); for (const [x, z, s] of [[0, 0, 0.31], [0.4, 0.14, 0.21], [-0.26, 0.32, 0.18], [0.08, -0.36, 0.15]]) g.rock(s * 1.3, s * 0.85, s, R, { x, z, y: s * 0.55, det: 0, wob: 0.5 }); return g.build(); }
   if (kind === 'salt') { g.mat('marble', '#ffffff', 0.04, 0.5); for (let i = 0; i < 7; i++) { const a = R() * TAU, q = R() * 0.55, s = 0.14 + R() * 0.2; g.rock(s, s * 0.9, s, R, { x: Math.sin(a) * q, z: Math.cos(a) * q, y: s * 0.4, det: 0, wob: 0.2 }); } return g.build(); }
   g.mat('rockface', kind === 'obsidian_vein' ? '#6d6670' : '#cfc8bd', 0, 0.22); g.rock(1.15, 0.95, 1.0, R, { y: 0.4 }); g.rock(0.62, 0.5, 0.7, R, { x: 0.95, y: 0.2, z: 0.3 }); g.rock(0.5, 0.42, 0.45, R, { x: -0.85, y: 0.15, z: 0.5 });
   const ore = { copper_vein: ['#ff8a4a', '#3fae8e'], iron_vein: ['#c0604a', '#8d6e66'], silver_vein: ['#f2f6ff', '#c8d8f0'], obsidian_vein: ['#4a1a6a', '#ff5a2a'] }[kind];
@@ -103,6 +103,8 @@ void main(){ vec4 t = texture2D(map, vU); float dist = distance(vW, cameraPositi
 
 // ---------- трева и цветя
 const GT = 12; // м на плочка
+/** Радиус на ниската трева около нещата, които се взимат от земята. */
+const LOW = { flint: 1.1, branch: 1.2, mushroom: 0.9, herb_sage: 0.8, herb_edelweiss: 0.9, herb_rose: 0.9, bush_berry: 0.9, salt: 1, rock: 1.3, copper_vein: 1.3, iron_vein: 1.3, silver_vein: 1.3, obsidian_vein: 1.3 };
 const FLOW = [ // по област: [вид, тежест, мин. размер, макс.]; 'grass'/'tall' се оцветяват като земята
   [['grass', 8, 0.5, 0.85], ['tall', 2, 0.7, 1.1], ['daisy', 0.7, 0.4, 0.55], ['poppy', 0.5, 0.5, 0.65], ['yellow', 0.6, 0.4, 0.55], ['blue', 0.4, 0.45, 0.6]],
   [['grass', 6, 0.45, 0.75], ['tall', 4, 0.7, 1.1], ['yellow', 0.6, 0.4, 0.5], ['heather', 0.3, 0.4, 0.5]],
@@ -196,7 +198,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
     grass = new THREE.Mesh(g, grassMat); grass.frustumCulled = false; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass); grassMat.userData.rad ??= { value: new THREE.Vector2() }; grassMat.userData.rad.value.set(rad.grass * 0.72, rad.grass);
   }
   function fillTile(ti, tj, sl) {
-    const A = grass.geometry.attributes, P = A.iPos.array, C = A.iCol.array, D = A.iCell.array, b = sl * per, x0 = ti * GT, z0 = tj * GT, R = rng((hash2(ti, tj, 4) * 4294967296) >>> 0), s0 = R(), s1 = R(); let n = 0; // равномерно разпръскване: без струпвания и голи дупки
+    const A = grass.geometry.attributes, P = A.iPos.array, C = A.iCol.array, D = A.iCell.array, b = sl * per, x0 = ti * GT, z0 = tj * GT, R = rng((hash2(ti, tj, 4) * 4294967296) >>> 0), s0 = R(), s1 = R(), low = nodesNear(x0 + GT / 2, z0 + GT / 2, GT * 0.72 + 2.2).filter((q) => LOW[q.type]); let n = 0; // равномерно разпръскване: без струпвания и голи дупки
     for (let i = 0; i < per; i++) {
       const x = x0 + (s0 + i * 0.7548777 + R() * 0.02) % 1 * GT, z = z0 + (s1 + i * 0.5698403 + R() * 0.02) % 1 * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = heightAt(x, z); if (y < 0.5 || y > 196 + u * 22 || waterAt(x, z) > y - 0.1) continue;
       const g = groundAt(x, z, y); if (g.dirt > 0.3 + u * 0.3 || g.sand > 0.35 + u * 0.4) continue;
@@ -207,6 +209,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
       const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (g.city ? 0.62 : 1) * (lo + (hi - lo) * w) * (y > 112 ? 0.8 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5));
       const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; const sl = Math.sqrt(dx * dx + dz * dz) / e; if (y > 120 && sl > 0.42 && u > 0.3) continue; const al = tint ? clamp((y - 60) / 45, 0, 1) * clamp(1.25 - 1.7 * sl, 0.1, 1) : 0; /* по стръмното туфите са тесни: широките биха висели */ C[k + 3] = tint ? 0.12 + 0.36 * al : 1; if (al) { P[k + 3] *= 1 - 0.34 * al; for (let q = 0; q < 3; q++) C[k + q] *= 1 + al * 0.18; } /* високо: нисък широк чим с цвета на земята */ D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
     }
+    if (low.length) for (let k = b * 4; k < (b + n) * 4; k += 4) for (const q of low) { const r = LOW[q.type] * q.scale, d2 = (P[k] - q.x) ** 2 + (P[k + 2] - q.z) ** 2; if (d2 < (r + 1.1) ** 2) { const t = Math.max(0, Math.sqrt(d2) - r) / 1.1; P[k + 3] *= 0.26 + 0.74 * t * t * (3 - 2 * t); } } // край предмета за събиране тревата е отъпкана
     for (let k = (b + n) * 4; k < (b + per) * 4; k += 4) P[k + 3] = 0;
     for (const a of ['iPos', 'iCol', 'iCell']) { A[a].addUpdateRange(b * 4, per * 4); A[a].needsUpdate = true; }
   }

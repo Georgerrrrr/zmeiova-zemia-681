@@ -192,12 +192,14 @@ function rasterize(paths, reach) {
 }
 const RV = rasterize(RIVER_PATHS, 64);
 const fords = []; // {x,z} пресичания на пътища
+let DEEP = 0; // вировете за гмуркане се включват чак след разпръскването на ресурсите: така старите id не се местят
 function applyRiver(y, x, z) {
   if (!RV.at(x, z)) return y;
   const { d, hw, w, e } = RV; let dep = RV.dep;
   if (d < hw) {
+    let pool = 0; if (DEEP && hw > 3.4) { pool = 1; for (const f of fords) pool = Math.min(pool, smooth(16, 34, Math.sqrt((x - f.x) ** 2 + (z - f.z) ** 2))); pool *= dep > 3 ? 2.2 : 2.7 * smooth(0.02, 0.34, noise2(x / 44 + 9, z / 44)); const e2 = 1 - (d / hw) ** 2; pool *= e2 * e2; }
     for (const f of fords) { const q = (x - f.x) ** 2 + (z - f.z) ** 2; if (q < 144) dep = lerp(Math.min(dep, 0.3), dep, smooth(4, 12, Math.sqrt(q))); }
-    const q = d / hw; return w + 0.3 - (dep + 0.3) * (1 - q * q) * (1 + 0.25 * (1 - q * q));
+    const q = d / hw; return w + 0.3 - (dep + 0.3) * (1 - q * q) * (1 + 0.25 * (1 - q * q)) - pool;
   }
   const bank = w + 0.3 + Math.min(e, 6) * 0.07, b = clamp(Math.abs(y - bank) * 1.35, 9, 58);
   return e >= b ? y : lerp(bank, y, smooth(0, b, e));
@@ -314,6 +316,8 @@ export const LAKES = [
   { id: 'burgas', name: 'Вая', ...at('deultum', -84, -30), rx: 27, rz: 20, dep: 1.9 },
 ];
 for (const l of LAKES) l.level = applyPads(applyRiver(natural(l.x, l.z), l.x, l.z), l.x, l.z) - 0.35;
+/** Допълнителна дълбочина в средата, за гмуркане; брегът остава същият. */
+const POOL = { srebarna: 3.6, rila1: 2.2, rila2: 5.4, rila3: 3.4, rila4: 2.8, rila5: 2.8, rila6: 2.4, rila7: 3, varna: 4.2, burgas: 3.6 };
 const LAKE_BOX = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9 };
 /** Нормирано разстояние до езеро: под 1 е вода. */
 export const lakeAt = (l, x, z) => { const dx = (x - l.x) / l.rx, dz = (z - l.z) / l.rz; let q = Math.sqrt(dx * dx + dz * dz); if (l.lobes && q < 4) { let m = 9; for (const c of l.lobes) { const v = Math.sqrt((dx - c[0]) ** 2 + (dz - c[1]) ** 2) / c[2]; m = Math.min(m, 1 + (v - 1) * c[2] * 1.4); } q = Math.max(0, m); } return q > 4 ? q : q * (1 + 0.13 * noise2(x / 9 + l.rx, z / 9)); };
@@ -326,7 +330,7 @@ function applyLakes(y, x, z) {
   for (const l of L) {
     if (inside && l !== inside) continue; // съседното езеро не бива да дърпа дъното на това
     const q = lakeAt(l, x, z), r = Math.min(l.rx, l.rz);
-    if (q < 1) y = l.level + 0.3 - (l.dep + 0.3) * (1 - q * q) * 1.15;
+    if (q < 1) y = l.level + 0.3 - (l.dep + 0.3) * (1 - q * q) * 1.15 - DEEP * POOL[l.id] * (1 - q * q) ** 2;
     else { const e = (q - 1) * r, b = clamp(Math.abs(y - l.level) * 1.4, 4, l.b ?? 40); if (e < b) y = lerp(l.level + 0.3, y, smooth(0, b, e)); if (l.b) y = Math.max(y, l.level + 0.32 - Math.max(0, e - 2.6) * 0.9); }
   }
   return y;
@@ -443,6 +447,8 @@ export const MAX_WALK_SLOPE = 0.44;    // ~56°
 // ------------------------------------------------------------------ Селища и места: парчета, рисувани от render/world-towns.js
 // Парче: {t:тип, x, z, rot, w, d, h, s?, v(вариант 0..1), poi}. rot е като rotation.y в three: локалното +z гледа към (sin rot, cos rot).
 export const TOWN_LAYOUT = [], MOLES = [];
+/** Станциите за занаяти по селищата: {id, fn, city, x, y, z, rot}. Лицето (+z) гледа към площада. */
+export const STATIONS = [];
 const COLLIDERS = [];
 {
   const PI = Math.PI, add = (poi, t, x, z, rot, w, d, h, o = {}) => {
@@ -520,6 +526,25 @@ const COLLIDERS = [];
       add(c, 'crates', ...pt(12, -2), sea, 1.8, 1.6, 1.6, { v: 0.4 }); add(c, 'barrels', ...pt(30, 2.1), sea, 1.6, 1.6, 1.4, { round: 1, v: 0.6 });
     }
   }
+  // ------ станции: в свободната южна дъга на площада (NPC стоят по останалите 270°), без случайни числа, за да не местят нищо друго
+  const ST = { forge: [2.9, 1.7, 1.5], workbench: [2.3, 1.1, 1.6], cooking: [1.7, 1.7, 1.5, 1], cauldron: [1.6, 1.6, 1.7, 1], loom: [1.9, 1, 1.9] };
+  for (const c of POI_LIST) if (c.kind === 'city') {
+    const rn = Math.min(16, c.radius * 0.26), near2 = COLLIDERS.filter((q) => (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 2500), done = [], fns = c.start ? ['workbench', 'loom', 'forge', 'cauldron', 'cooking'] : ['workbench', 'forge', 'cooking'];
+    const hits = (x, z, r) => near2.some((q) => { if (q.r !== undefined) return Math.hypot(x - q.x, z - q.z) < q.r + r; const co = Math.cos(q.rot), si = Math.sin(q.rot), dx = x - q.x, dz = z - q.z; return Math.abs(dx * co - dz * si) < q.w / 2 + r && Math.abs(dx * si + dz * co) < q.d / 2 + r; });
+    fns.forEach((fn, i) => {
+      const [w, d, h, round] = ST[fn], rs = Math.hypot(w, d) / 2 * (round ? 0.71 : 0.92), want = (i / (fns.length - 1) - 0.5) * 0.98; let best = null, bv = 1e9;
+      for (let k = 0; k < 120; k++) for (let r = rn - 3.5; r <= rn + 6; r += 0.5) {
+        const a = (k - 60) / 60 * PI, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r, ab = Math.abs(a);
+        if (ab > 0.54 && Math.abs(r - rn) < rs + 2.2) continue; // пръстенът на NPC
+        const v = Math.abs(a - want) * 9 + Math.abs(r - rn) * 0.9 + (ab > 0.54 ? 8 : 0); if (v >= bv) continue;
+        if (roadDist(x, z) < rs + 0.5 || done.some((q) => Math.hypot(q.x - x, q.z - z) < q.rs + rs + 1.7) || hits(x, z, rs + 0.7)) continue;
+        let ok = true; for (let q = rs + 0.7; q < r - 4 && ok; q += 0.6) ok = !hits(x - Math.sin(a) * q, z - Math.cos(a) * q, 0.55); if (!ok) continue; // права пътека до средата на площада
+        bv = v; best = { x, z, a };
+      }
+      if (!best) return; const { x, z, a } = best, rot = a + PI; done.push({ x, z, rs });
+      add(c, 'st_' + fn, x, z, rot, w, d, h, { st: fn, v: 0.5, ...(round ? { round, r: w / 2 } : {}) }); STATIONS.push({ id: `${c.id}_${fn}`, fn, city: c.id, x, y: 0, z, rot });
+    });
+  }
   // ------ олтари, лагери, могили, забележителности
   const ring = (p, t, n, r, w, d, h, o = {}, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * 2 * PI, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (roadDist(x, z) < w / 2 + 0.3 && !o.force) continue; add(p, t, x, z, a + PI, w, d, h * (0.8 + 0.4 * hash2(i, n, Math.round(r))), { v: hash2(i, Math.round(p.x), 3), ...o }); } };
   const off = (p, t, dx, dz, rot, w, d, h, o = {}) => add(p, t, p.x + dx, p.z + dz, rot, w, d, h, { v: hash2(Math.round(dx * 7), Math.round(dz * 7), 9), ...o });
@@ -561,6 +586,7 @@ function applyMoles(y, x, z) {
   return y;
 }
 for (const p of POI_LIST) p.y = heightAt(p.x, p.z);
+for (const s of STATIONS) s.y = heightAt(s.x, s.z);
 
 // ------------------------------------------------------------------ Ресурси
 const T = (name, tool, tier, hp, radius, respawn, drops, xp, prof, profLevel = 0) => ({ name, tool, tier, hp, radius, respawn, drops: drops.map(([item, min, max, chance = 1]) => ({ item, min, max, chance })), xp, prof, profLevel });
@@ -675,6 +701,16 @@ export function forestAt(x, z) {
   const P0 = POIS.pliska;
   for (const [type, cnt, r0, r1] of [['branch', 34, 80, 190], ['flint', 20, 80, 200], ['rock', 16, 90, 240], ['copper_vein', 9, 130, 280], ['bush_berry', 16, 80, 220], ['mushroom', 10, 90, 230], ['herb_sage', 12, 80, 220], ['tree_oak', 30, 84, 170], ['tree_birch', 24, 84, 180]])
     for (let n = 0, t = 0; n < cnt && t < 900; t++) { const a = R() * 2 - 1, b = R() * 2 - 1, q = Math.sqrt(a * a + b * b); if (q > 1 || q * r1 < r0) continue; const x = P0.x + a * r1, z = P0.z + b * r1; if (!free(x, z) || demSlope(x, z) > 0.3 || crowded(x, z, 3.5)) continue; add(type, x, z, 0.85 + R() * 0.4); n++; }
+  // Вировете се отварят чак сега; находките по дъното са последни, за да не местят старите id.
+  DEEP = 1; TILES.fill(null);
+  for (const [type, cnt] of [['flint', 34], ['salt', 40], ['reed', 46]]) for (let n = 0, t = 0; n < cnt && t < 9000; t++) {
+    let x, z; const u = R(), a = R(), b = R();
+    if (u < 0.5 || type === 'salt') { x = 1200 + a * 1150; z = Z0 + 60 + b * (GEO.depth - 120); const k = gi(x, z); if (!SEA[k] || D_COAST[k] < 24 || D_COAST[k] > 120) continue; }
+    else if (u < 0.8) { const s = RV.segs[(a * RV.segs.length) | 0]; if (s.h0 < 3.4) continue; x = s.ax + (b - 0.5) * s.h0; z = s.az + (b - 0.5) * s.h0; if (RV.at(x, z) && s.dep > 3) { const l = Math.sqrt(s.l2), p = 6 * b; x -= s.dz / l * p; z += s.dx / l * p; } }
+    else { const l = LAKES[(a * LAKES.length) | 0]; x = l.x + (b - 0.5) * l.rx; z = l.z + (R() - 0.5) * l.rz; }
+    if (boundaryDist(x, z) < 4 || crowded(x, z, 6)) continue; const w = waterAt(x, z), d = w - heightOnce(x, z); if (!(w > -1e3 && d > 2.4 && d < 9)) continue;
+    add(type, x, z, 0.9 + R() * 0.5); n++;
+  }
 }
 export function nodesNear(x, z, r) {
   const o = [], r2 = r * r, i0 = Math.max(0, Math.floor((x - r - X0) / NC)), i1 = Math.min(NW - 1, Math.floor((x + r - X0) / NC)), j0 = Math.max(0, Math.floor((z - r - Z0) / NC)), j1 = Math.min(Math.ceil(GEO.depth / NC) - 1, Math.floor((z + r - Z0) / NC));
