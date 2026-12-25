@@ -1,7 +1,10 @@
 // Рисува релефната карта на България (DEM, реки, граница) в платно, което ползват голямата карта и миникартата.
+import { RIVER_PATHS } from '../../../shared/world.js';
 import * as GD from '../../shared/geodata.js';
 import { store } from './dom.js';
-export const { GEO, BORDER, RIVERS } = GD;
+export const { GEO, BORDER } = GD;
+/** Реките, както наистина текат в света (светът ги отклонява около планините), разредени за рисуване. */
+export const RIVERS = RIVER_PATHS.map((r) => { const points = []; let l = null; r.p.forEach((q, i) => { if (!l || i === r.p.length - 1 || Math.hypot(q[0] - l[0], q[1] - l[1]) > 14) points.push(l = q); }); return { id: r.id, name: r.name, width: r.width, points }; });
 const { nx, nz, width: W, depth: D } = GEO;
 export const SCALE = 0.25; // px на метър в основната картина
 export const MW = Math.round(W * SCALE), MH = Math.round(D * SCALE);

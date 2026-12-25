@@ -1,7 +1,7 @@
 // Общи константи за клиент и сървър. Собственик: lead.
 export const WORLD_SEED = 1337;
 export const WORLD_W = 4800, WORLD_D = 3104; // м; x: -2400..2400 (запад→изток), z: -1552..1552 (СЕВЕР = -z)
-export const HEIGHT_SCALE = 0.045;       // реални метри → игрови метри (Мусала ≈ 124)
+export const HEIGHT_SCALE = 0.045;       // реални метри → игрови метри (основата; скулптираният релеф вдига Мусала до ≈ 252)
 export const WATER_LEVEL = 0;            // Черно море
 export const DAY_MS = 20 * 60 * 1000;    // едно денонощие
 export const TICK_HZ = 20;               // симулация
