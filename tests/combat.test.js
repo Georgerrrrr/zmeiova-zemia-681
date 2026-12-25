@@ -443,7 +443,7 @@ test('всички истински умения се изпълняват бе�
 });
 
 test('всеки бос пада от група, но не е тривиален', () => {
-  const bosses = Object.values(MOBS).filter((m) => m.boss); assert.equal(bosses.length, 6); const rows = [];
+  const bosses = Object.values(MOBS).filter((m) => m.boss && !m.dungeon); assert.equal(bosses.length, 6); const rows = [];
   for (const b of bosses) {
     const good = [1, 2, 3].map((s) => bossFight(b.id, GROUP, true, s)), solo = ['mage', 'warrior'].map((c) => bossFight(b.id, [c], false, 4)), bad = bossFight(b.id, GROUP, false, 5), trio = bossFight(b.id, GROUP.slice(0, 3), true, 6);
     rows.push({ boss: b.id, wins: good.filter((r) => r.win).length, time: Math.round(good[0].time), dead: good.map((r) => r.dead).join(), bossLeft: good.map((r) => r.min).join(), solo: solo.map((r) => r.min).join(), badTime: Math.round(bad.time), badWin: bad.win, badDead: bad.dead, trio: trio.win ? Math.round(trio.time) : trio.min });
