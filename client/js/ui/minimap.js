@@ -1,4 +1,5 @@
 import { POIS } from '../../shared/geo.js';
+import { dungeonAt } from '../../shared/dungeons.js';
 import { MOBS } from '../../shared/data/index.js';
 import { h, ico, store } from './dom.js';
 import { iconPath } from './icons.js';
@@ -19,8 +20,14 @@ export function createMinimap(ctx) {
   function draw(now) {
     const p = state.pos, me = state.me; if (!me) return; const R = Z[zi], C = S, k = C / R; // платното е 2x
     g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = '#6f7a4a'; g.fillRect(0, 0, S * 2, S * 2); const P = (x, z) => [(x - p.x) * k + C, (z - p.z) * k + C];
-    if (art) { const [mx, my] = toMap(p.x - R, p.z - R), w = R * 2 * SCALE; g.imageSmoothingQuality = 'medium'; g.drawImage(art, mx, my, w, w, 0, 0, S * 2, S * 2); }
-    g.strokeStyle = '#4b8fb0'; riverPaths(g, P, k, 3); g.strokeStyle = '#a3232a'; g.lineWidth = 4; g.setLineDash([12, 8]); borderPath(g, P); g.stroke(); g.setLineDash([]);
+    const dg = dungeonAt(p.x, p.z);
+    if (dg) { // план на подземието
+      const ox = p.x - dg.x, oz = p.z - dg.z; g.fillStyle = '#17100c'; g.fillRect(0, 0, S * 2, S * 2);
+      for (const [grow, c] of [[2.4, '#6b5138'], [0, '#a98d62']]) for (const q of dg.d.rooms) { const [x, y] = P(ox + q.x - q.w / 2 - grow / 2, oz + q.z - q.d / 2 - grow / 2); g.fillStyle = c === '#a98d62' && q.kind === 'boss' ? '#b0704c' : c; g.fillRect(x, y, (q.w + grow) * k, (q.d + grow) * k); }
+      g.fillStyle = '#4a3726'; for (const q of dg.d.pillars) dot(...P(ox + q.x, oz + q.z), q.r * k, '#4a3726');
+      dot(...P(ox + dg.d.exit.x, oz + dg.d.exit.z), 9, '#8fd0ff', '#0b2036');
+    } else if (art) { const [mx, my] = toMap(p.x - R, p.z - R), w = R * 2 * SCALE; g.imageSmoothingQuality = 'medium'; g.drawImage(art, mx, my, w, w, 0, 0, S * 2, S * 2); }
+    if (!dg) { g.strokeStyle = '#4b8fb0'; riverPaths(g, P, k, 3); g.strokeStyle = '#a3232a'; g.lineWidth = 4; g.setLineDash([12, 8]); borderPath(g, P); g.stroke(); g.setLineDash([]); }
     for (const id in POIS) { const q = POIS[id]; if (Math.abs(q.x - p.x) > R + q.radius || Math.abs(q.z - p.z) > R + q.radius) continue; const [x, y] = P(q.x, q.z); g.beginPath(); g.arc(x, y, q.radius * k, 0, TAU); g.fillStyle = q.kind === 'city' ? 'rgba(255,226,150,.25)' : 'rgba(160,30,30,.22)'; g.fill(); g.lineWidth = 3; g.strokeStyle = q.kind === 'city' ? 'rgba(255,226,150,.8)' : 'rgba(200,60,50,.7)'; g.stroke(); if (q.kind !== 'city') glyph(q.kind === 'altar' ? 'skull' : 'star', x, y, 26, '#ffd9a0'); }
     if (world?.nodesNear && R < 200) {
       if (now - nodeT > 1500) { nodeT = now; nodes = world.nodesNear(p.x, p.z, Math.min(R, 90)).filter((n) => { const t = world.NODE_TYPES[n.type]; return t && t.prof !== 'woodcutting' && t.prof && n.type !== 'rock'; }); }

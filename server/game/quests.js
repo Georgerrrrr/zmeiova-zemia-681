@@ -85,7 +85,7 @@ export function installQuests(G) {
       const x = g.reduce((n, s) => n + s.x, 0) / g.length, z = g.reduce((n, s) => n + s.z, 0) / g.length, o = a.find((k) => Math.hypot(k[0] - x, k[1] - z) < 55);
       if (o) { const n = o[3] + 1, nx = o[0] + (x - o[0]) / n, nz = o[1] + (z - o[1]) / n; o[2] = Math.min(70, Math.max(o[2] + Math.hypot(nx - o[0], nz - o[1]), Math.hypot(nx - x, nz - z) + 18)); o[0] = nx; o[1] = nz; o[3] = n; } else a.push([x, z, 24, 1]);
     }
-    a = a.map((k) => k.slice(0, 3).map(Math.round)); mobAreas.set(id, a); return a;
+    a = a.length ? a.map((k) => k.slice(0, 3).map(Math.round)) : G.dungeonAreas(id); mobAreas.set(id, a); return a;
   }
   G.on('mobAreas', { state: 'game', dead: true }, (s, m) => {
     if (!Array.isArray(m.mobs)) return; const areas = {};

@@ -2,6 +2,7 @@
 import { state, bus } from './state.js';
 import { net } from './net.js';
 import { POIS } from '../../../shared/geo.js';
+import { DUNGEON_LIST, dungeonAt } from '../../../shared/dungeons.js';
 import { ITEMS, MOBS, NPCS, QUESTS, RECIPES } from '../../../shared/data/index.js';
 
 const areas = {};            // моб → [[x, z, радиус]]: сървърът знае къде живеят
@@ -47,6 +48,7 @@ function spotsOf(o, qid) {
   if (o.kind === 'visit') { const p = POIS[o.poi]; return p ? [{ x: p.x, z: p.z, r: p.radius || 0 }] : []; }
   if (o.kind === 'escort') { const on = [...state.ents.values()].some((e) => e.escort === qid && e.owner === state.me.id), p = on ? POIS[o.to] : npcSpot(QUESTS[qid].giver); return p ? [{ x: p.x, z: p.z, r: 0 }] : []; }
   if (o.kind === 'talk') { const p = npcSpot(o.npc); return p ? [p] : []; }
+  { const id = MOBS[o.mob]?.dungeon || (o.kind === 'kill' && DUNGEON_LIST.find((d) => d.bosses.some((b) => b.mob === o.mob) || d.packs.some((p) => p.mobs.includes(o.mob)))?.id), g = id && world?.DUNGEON_GATES.find((q) => q.id === id); if (g) { const q = dungeonAt(state.pos.x, state.pos.z), b = q?.d.id === id && q.d.bosses.find((e) => e.mob === o.mob); return b ? [{ x: state.pos.x - q.x + b.x, z: state.pos.z - q.z + b.z, r: 0 }] : q?.d.id === id ? [] : [{ x: g.x, z: g.z, r: 0 }]; } }
   if (o.kind === 'kill' && MOBS[o.mob]?.boss) return Object.values(POIS).filter((p) => p.boss === o.mob).map((p) => ({ x: p.x, z: p.z, r: p.radius || 0 }));
   let l = [];
   if (o.kind === 'kill') l = mobSpots([o.mob]);

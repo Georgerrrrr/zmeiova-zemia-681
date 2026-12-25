@@ -6,6 +6,7 @@ import { POIS } from './geo.js';
 import { rng, hash2, noise2, fbm, ridged, clamp, lerp, smooth } from './noise.js';
 export { POIS, CITIES, START_CITY } from './geo.js';
 export { BORDER, RIVERS } from './geodata.js';
+import { DUNGEON_X, DUNGEON_LIST, dungeonAt, dungeonCollider, roomAt } from './dungeons.js';
 
 const { nx: NX, nz: NZ, cell: CELL } = GEO, N = NX * NZ;
 const X0 = -GEO.width / 2, Z0 = -GEO.depth / 2;
@@ -238,11 +239,11 @@ let D_COAST;                           // разстояние от морето
   }
 }
 /** Метри до границата на играемия свят (отрицателно = извън). Рендерът рисува мъглата по нея. */
-export const boundaryDist = (x, z) => (x < X0 || z < Z0 || x > -X0 || z > -Z0 ? -999 : bil(BND, x, z));
+export const boundaryDist = (x, z) => (x > DUNGEON_X ? 200 : x < X0 || z < Z0 || x > -X0 || z > -Z0 ? -999 : bil(BND, x, z));
 export const inBounds = (x, z) => boundaryDist(x, z) > 0;
 /** Метри от брега (по сушата); над морето ~0. */
-export const seaDist = (x, z) => bil(D_SEA, x, z);
-export const isSea = (x, z) => x > -X0 || SEA[gi(x, z)] === 1;
+export const seaDist = (x, z) => x > DUNGEON_X ? 999 : bil(D_SEA, x, z);
+export const isSea = (x, z) => x > DUNGEON_X ? false : x > -X0 || SEA[gi(x, z)] === 1;
 
 // ------------------------------------------------------------------ Области
 const KEYS = ['ludogorie', 'coast', 'danube', 'balkan', 'thrace', 'strandzha', 'rhodope', 'rila', 'sea'];
@@ -268,7 +269,7 @@ const poly1 = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < 
     REG[k] = r;
   }
 }
-export const regionAt = (x, z) => KEYS[REG[gi(x, z)]];
+export const regionAt = (x, z) => { const q = x > DUNGEON_X && dungeonAt(x, z); if (q) { const p = POIS[q.d.at]; return KEYS[REG[gi(p.x, p.z)]]; } return KEYS[REG[gi(x, z)]]; };
 export const regionIndexAt = (x, z) => REG[gi(x, z)];
 export const REGION_KEYS = KEYS;
 
@@ -390,7 +391,7 @@ export const ROADS = [];
 export const FORDS = fords;
 const RD = rasterize(ROADS, 26);
 /** Метри до ръба на най-близкия път (отрицателно = върху пътя); 99 ако е далеч. */
-export const roadDist = (x, z) => (RD.at(x, z) ? RD.e : 99);
+export const roadDist = (x, z) => (x < DUNGEON_X && RD.at(x, z) ? RD.e : 99);
 function applyRoad(y, x, z) {
   if (y < 0.4 || !RD.at(x, z)) return y;
   const e = RD.e, b = clamp(Math.abs(y - RD.w) * 1.5, 4, 24);
@@ -414,6 +415,7 @@ export function heightTile(i, j) {
 }
 const tri = (a, b, c, d, u, v) => (u + v <= 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v)); // a=00 b=10 c=01 d=11
 export function heightAt(x, z) {
+  if (x > DUNGEON_X) return 0; // подземията са равни, на кота 0
   const gx = (x - X0) / TS, gz = (z - Z0) / TS;
   if (!(gx >= 0 && gz >= 0 && gx < TW && gz < TH)) return isSea(x, z) ? -26 : 8;
   const i = gx | 0, j = gz | 0, t = TILES[j * TW + i] || heightTile(i, j), fx = (gx - i) * HTILE, fz = (gz - j) * HTILE;
@@ -428,15 +430,16 @@ export function heightOnce(x, z) {
 /** Груба височина за далечен терен. */
 export const heightRaw = raw;
 export function waterAt(x, z) {
+  if (x > DUNGEON_X) return -Infinity;
   if (RV.at(x, z) && RV.e < 0) return RV.w;
   const L = lakesNear(x, z); if (L) for (const l of L) if (lakeAt(l, x, z) < 1) return l.level;
   if (x > 900 && (x > -X0 || SEA[gi(x, z)] || D_SEA[gi(x, z)] < 24) && heightAt(x, z) < 0.02) return 0;
   return -Infinity;
 }
 /** Посока на течението при (x,z) или null. */
-export function flowAt(x, z) { if (!RV.at(x, z) || RV.e > 0) return null; const s = RV.segs[RV.seg], l = Math.sqrt(s.l2); return { x: s.dx / l, z: s.dz / l }; }
+export function flowAt(x, z) { if (x > DUNGEON_X || !RV.at(x, z) || RV.e > 0) return null; const s = RV.segs[RV.seg], l = Math.sqrt(s.l2); return { x: s.dx / l, z: s.dz / l }; }
 /** Метри до ръба на най-близката река (отрицателно = във водата), 99 ако няма. */
-export const riverDist = (x, z) => (RV.at(x, z) ? RV.e : 99);
+export const riverDist = (x, z) => (x < DUNGEON_X && RV.at(x, z) ? RV.e : 99);
 /** 0 = равно, 1 = отвесно (1 - y на нормалата): 45° ≈ 0.29, 60° = 0.5. */
 export function slopeAt(x, z) {
   const dx = (heightAt(x + 1.2, z) - heightAt(x - 1.2, z)) / 2.4, dz = (heightAt(x, z + 1.2) - heightAt(x, z - 1.2)) / 2.4;
@@ -449,6 +452,8 @@ export const MAX_WALK_SLOPE = 0.44;    // ~56°
 export const TOWN_LAYOUT = [], MOLES = [];
 /** Станциите за занаяти по селищата: {id, fn, city, x, y, z, rot}. Лицето (+z) гледа към площада. */
 export const STATIONS = [];
+/** Хановете, по един на град: {city, x, z, y, rot, w, d, h, wallH, keeper:{x,z,yaw}, spot:{x,z,yaw} (където се появяваш), door:{x,z}}. Вратата е на местно +z. */
+export const INNS = [];
 const COLLIDERS = [];
 {
   const PI = Math.PI, add = (poi, t, x, z, rot, w, d, h, o = {}) => {
@@ -545,6 +550,31 @@ const COLLIDERS = [];
       add(c, 'st_' + fn, x, z, rot, w, d, h, { st: fn, v: 0.5, ...(round ? { round, r: w / 2 } : {}) }); STATIONS.push({ id: `${c.id}_${fn}`, fn, city: c.id, x, y: 0, z, rot });
     });
   }
+  // ------ ханове: една съществуваща къща на град става куха, с отворена врата (местно +z) и мебели; нищо друго не се мести
+  const wantInn = { bulgar: ['longhouse'], slav: ['longhouse', 'loghouse'], roman: ['domus', 'insula'], port: ['domus', 'insula', 'warehouse'] };
+  for (const c of POI_LIST) if (c.kind === 'city') {
+    const homes = TOWN_LAYOUT.filter((p) => p.poi === c.id && wantInn[c.style].includes(p.t)), solid = COLLIDERS.filter((q) => (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < (c.radius + 12) ** 2);
+    const hit = (x, z, r, not) => solid.some((q) => { if (q === not) return false; if (q.r !== undefined) return (x - q.x) ** 2 + (z - q.z) ** 2 < (q.r + r) ** 2; const co = Math.cos(q.rot), si = Math.sin(q.rot), dx = x - q.x, dz = z - q.z; return Math.abs(dx * co - dz * si) < q.w / 2 + r && Math.abs(dx * si + dz * co) < q.d / 2 + r; });
+    // вълна от площада по свободните места: до коя врата се стига най-бързо
+    const S = 1, n = Math.ceil(c.radius / S), D = new Map(), key = (i, j) => (i + 200) * 1000 + j + 200, line = [[0, 0]]; D.set(key(0, 0), 0);
+    for (let h = 0; h < line.length; h++) { const [i, j] = line[h], v = D.get(key(i, j)); for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const I = i + a, J = j + b, k = key(I, J); if (D.has(k) || I * I + J * J > n * n) continue; const ok = !hit(c.x + I * S, c.z + J * S, 0.6); D.set(k, ok ? v + 1 : 1e9); if (ok) line.push([I, J]); } }
+    let best = null, bv = 1e9;
+    for (const p of homes) for (let q = 0; q < 4; q++) {
+      const side = q & 1, w = side ? p.d : p.w, d = side ? p.w : p.d, rot = p.rot + q * PI / 2; if (w < 7.4 || d < 8 || (side && p.t === 'longhouse')) continue;
+      const own = solid.find((o) => o.x === p.x && o.z === p.z), at = (x, z) => [p.x + x * Math.cos(rot) + z * Math.sin(rot), p.z - x * Math.sin(rot) + z * Math.cos(rot)];
+      let free = true; for (let e = 0.6; e < 3.4 && free; e += 0.7) for (const x of [-1, 0, 1]) if (hit(...at(x, d / 2 + e), 0.5, own)) { free = false; break; } if (!free) continue;
+      const [fx, fz] = at(0, d / 2 + 2), walk = D.get(key(Math.round(fx - c.x), Math.round(fz - c.z))) ?? 1e9, v = walk + wantInn[c.style].indexOf(p.t) * 14; if (v < bv) { bv = v; best = { p, w, d, rot, own }; }
+    }
+    if (!best) continue; const { p, w, d, rot, own } = best, co = Math.cos(rot), si = Math.sin(rot), at = (x, z) => ({ x: p.x + x * co + z * si, z: p.z - x * si + z * co });
+    COLLIDERS.splice(COLLIDERS.indexOf(own), 1); Object.assign(p, { t: 'inn', style: c.style, w, d, rot, h: Math.min(p.h, 6.5), wallH: 3.2 });
+    const T = 0.35, gap = 1.9, sw = (w - gap) / 2, box = (x, z, bw, bd, h, o) => COLLIDERS.push({ ...at(x, z), w: bw, d: bd, rot, h, ...o });
+    for (const s of [1, -1]) { box(s * (w - T) / 2, 0, T, d, p.h); box(s * (gap + sw) / 2, (d - T) / 2, sw, T, p.h); } box(0, -(d - T) / 2, w, T, p.h);
+    // мебели: k е видът, координатите са местни, рисува ги render/world-inn.js
+    p.furn = [{ k: 'counter', x: 0, z: -d / 2 + 2.5, w: 2.8, d: 0.7, h: 1.1 }, { k: 'hearth', x: -w / 2 + 0.8, z: 0.3, w: 0.9, d: 1.9, h: 2.6 }, { k: 'bed', x: w / 2 - 0.95, z: -d / 2 + 1.45, w: 1.1, d: 2.1, h: 0.7 }, { k: 'barrels', x: -w / 2 + 0.95, z: -d / 2 + 0.95, w: 1.1, d: 1.1, h: 1.3 }, { k: 'table', x: w / 2 - 1.25, z: d / 2 - 2.2, w: 1.1, d: 1.7, h: 0.85 }];
+    if (d > 9.5) p.furn.push({ k: 'table', x: -w / 2 + 1.25, z: d / 2 - 1.9, w: 1.1, d: 1.7, h: 0.85 }); if (d > 12) p.furn.push({ k: 'bed', x: w / 2 - 0.95, z: -d / 2 + 4.3, w: 1.1, d: 2.1, h: 0.7 });
+    for (const f of p.furn) box(f.x, f.z, f.w, f.d, f.h, { low: 1 });
+    INNS.push({ city: c.id, x: p.x, z: p.z, y: 0, rot, w, d, h: p.h, wallH: p.wallH, keeper: { ...at(0, -d / 2 + 1.35), yaw: rot }, spot: { ...at(0, Math.min(0.9, d / 2 - 3.4)), yaw: rot + PI }, door: at(0, d / 2 + 1.6) });
+  }
   // ------ олтари, лагери, могили, забележителности
   const ring = (p, t, n, r, w, d, h, o = {}, a0 = 0) => { for (let i = 0; i < n; i++) { const a = a0 + i / n * 2 * PI, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r; if (roadDist(x, z) < w / 2 + 0.3 && !o.force) continue; add(p, t, x, z, a + PI, w, d, h * (0.8 + 0.4 * hash2(i, n, Math.round(r))), { v: hash2(i, Math.round(p.x), 3), ...o }); } };
   const off = (p, t, dx, dz, rot, w, d, h, o = {}) => add(p, t, p.x + dx, p.z + dz, rot, w, d, h, { v: hash2(Math.round(dx * 7), Math.round(dz * 7), 9), ...o });
@@ -587,6 +617,11 @@ function applyMoles(y, x, z) {
 }
 for (const p of POI_LIST) p.y = heightAt(p.x, p.z);
 for (const s of STATIONS) s.y = heightAt(s.x, s.z);
+for (const s of INNS) s.y = heightAt(s.x, s.z);
+/** Ханът, в който е точката (между стените), или null. */
+/** Таванът над (x,z): странноприемница или подземие; Infinity под открито небе. */
+export function ceilingAt(x, z) { if (x > DUNGEON_X) { const q = dungeonAt(x, z), o = q && roomAt(q.d, q.x, q.z); return o ? o.h : 4; } const n = innAt(x, z); return n ? n.y + n.wallH : Infinity; }
+export function innAt(x, z, r = 0) { for (const n of INNS) { const dx = x - n.x, dz = z - n.z; if (dx * dx + dz * dz > 150) continue; const c = Math.cos(n.rot), s = Math.sin(n.rot); if (Math.abs(dx * c - dz * s) < n.w / 2 - r && Math.abs(dx * s + dz * c) < n.d / 2 - r) return n; } return null; }
 
 // ------------------------------------------------------------------ Ресурси
 const T = (name, tool, tier, hp, radius, respawn, drops, xp, prof, profLevel = 0) => ({ name, tool, tier, hp, radius, respawn, drops: drops.map(([item, min, max, chance = 1]) => ({ item, min, max, chance })), xp, prof, profLevel });
@@ -719,9 +754,9 @@ export function nodesNear(x, z, r) {
 }
 
 // ------------------------------------------------------------------ Проходимост
-export function inSafeZone(x, z) { const L = padsAt(x, z); if (L) for (const p of L) if (p.kind === 'city' && (x - p.x) ** 2 + (z - p.z) ** 2 <= p.radius * p.radius) return true; return false; }
+export function inSafeZone(x, z) { if (x > DUNGEON_X) return false; const L = padsAt(x, z); if (L) for (const p of L) if (p.kind === 'city' && (x - p.x) ** 2 + (z - p.z) ** 2 <= p.radius * p.radius) return true; return false; }
 /** Най-близкото място до (x,z) в радиуса му, или null. */
-export function poiAt(x, z) { const L = padsAt(x, z); if (L) for (const p of L) if ((x - p.x) ** 2 + (z - p.z) ** 2 <= p.radius * p.radius) return p; return null; }
+export function poiAt(x, z) { if (x > DUNGEON_X) return null; const L = padsAt(x, z); if (L) for (const p of L) if ((x - p.x) ** 2 + (z - p.z) ** 2 <= p.radius * p.radius) return p; return null; }
 const CG = new Map(), CC = 16;
 for (const c of COLLIDERS) {
   const r = c.r ?? Math.sqrt(c.w * c.w + c.d * c.d) / 2;
@@ -729,6 +764,7 @@ for (const c of COLLIDERS) {
 }
 /** Колайдер, в който попада кръг с радиус r, или null. */
 export function colliderAt(x, z, r = 0.4) {
+  if (x > DUNGEON_X) return dungeonCollider(x, z, r);
   for (let j = Math.floor((z - r) / CC); j <= Math.floor((z + r) / CC); j++) for (let i = Math.floor((x - r) / CC); i <= Math.floor((x + r) / CC); i++) {
     const a = CG.get(i * 4096 + j); if (!a) continue;
     for (let q = 0; q < a.length; q++) {
@@ -742,7 +778,21 @@ export function colliderAt(x, z, r = 0.4) {
 }
 export const townColliders = () => COLLIDERS;
 export function isWalkable(x, z) {
+  if (x > DUNGEON_X) return !dungeonCollider(x, z, 0.45);
   if (!inBounds(x, z)) return false;
   const y = heightAt(x, z); if (waterAt(x, z) - y > 1.1) return false;
   return slopeAt(x, z) <= MAX_WALK_SLOPE && !colliderAt(x, z, 0.45);
 }
+
+// ------------------------------------------------------------------ Входове на подземия: {id, x, z, y, yaw} – порталът гледа към центъра на мястото, пред него е равно и свободно
+export const DUNGEON_GATES = DUNGEON_LIST.map((d) => {
+  const p = POIS[d.at]; let best = null, bs = -Infinity;
+  for (let k = 0; k < 48; k++) for (const q of [0.45, 0.6, 0.75, 0.9]) {
+    const a = k * Math.PI / 24, x = p.x + Math.sin(a) * p.radius * q, z = p.z + Math.cos(a) * p.radius * q, y = heightAt(x, z); let ok = waterAt(x, z) < y - 1.5, dev = 0;
+    for (let i = -4; i <= 4 && ok; i += 2) for (let j = -4; j <= 4; j += 2) { if (!isWalkable(x + i, z + j)) { ok = false; break; } dev = Math.max(dev, Math.abs(heightAt(x + i, z + j) - y)); }
+    if (ok && -dev - q > bs) { bs = -dev - q; best = { id: d.id, x, z, y, yaw: Math.atan2(p.x - x, p.z - z) }; }
+  }
+  return best || { id: d.id, x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: 0 };
+});
+/** Къде по картата е това място: в подземие → входът му горе. */
+export function surfaceAt(x, z) { const q = dungeonAt(x, z); if (!q) return { x, z }; const g = DUNGEON_GATES.find((o) => o.id === q.d.id); return { x: g.x, z: g.z }; }

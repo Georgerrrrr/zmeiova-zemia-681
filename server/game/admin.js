@@ -1,6 +1,8 @@
 // Админски панел за проба: само за домакина (местна връзка) и за играта сам. Сървърът решава кой е админ (meta.admin), никога клиентът.
 import { EQUIP_SLOTS, MAX_LEVEL, PROF_MAX, POIS_, CITIES_ } from './refs.js';
 import { CLASSES, ITEMS, MOBS, PROFESSIONS, QUESTS } from '../../shared/data/index.js';
+import { DUNGEONS } from '../../shared/dungeons.js';
+import { DUNGEON_GATES } from '../../shared/world.js';
 import { xpForLevel } from '../../shared/formulas.js';
 import { own, isInt } from './util.js';
 import { addItem, countItem } from './inventory.js';
@@ -60,6 +62,13 @@ export function installAdmin(G) {
     god(s, p, m) { p.god = m.on === true; if (p.god) refill(p); world.dirty(p, 'god'); },
     reveal(s, p) { p.visited = CITIES_.map((c) => c.id); p.discovered = new Set(Object.keys(POIS_)); world.dirty(p, 'visited', 'discovered'); },
     tp(s, p, m) { const o = own(POIS_, m.poi); if (o) go(p, o.x, o.z); },
+    /** Подземие: до портала горе, вътре при входа (in:true) или пред бос (boss: 0..). */
+    tpDungeon(s, p, m) {
+      const d = own(DUNGEONS, m.id); if (!d) return;
+      if (m.in !== true && !isInt(m.boss, 0, d.bosses.length - 1)) { const g = DUNGEON_GATES.find((q) => q.id === d.id); world.place(p, g.x + Math.sin(g.yaw) * 3, g.y, g.z + Math.cos(g.yaw) * 3); return; }
+      const b = d.bosses[m.boss], r = b && d.rooms.filter((q) => q.kind === 'boss' && Math.abs(q.x - b.x) <= q.w / 2 && Math.abs(q.z - b.z) <= q.d / 2)[0];
+      p.combatUntil = 0; if (!G.dungeonJoin(p, d.id, r && { x: b.x, z: r.z + r.d / 2 - 3 })) s.error(tx('Подземието е пълно с други дружини. Опитай пак след малко.'));
+    },
     tpMob(s, p, m) { const l = world.ai?.slots?.filter((k) => k.def.id === m.mob); if (l?.length) go(p, l[0].x, l[0].z); },
     summon(s, p, m) {
       const o = own(POIS_, m.poi), def = o?.boss && own(MOBS, o.boss); if (!def) return;

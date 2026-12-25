@@ -4,9 +4,12 @@ import { dist2d, clamp, yawTo, bodyRadius, structureAt } from './combat-util.js'
 import { planSpawns } from './ai-spawn.js';
 import { startBoss, thinkBoss } from './ai-boss.js';
 import { buildEscort } from './ai-escort.js';
+import { steer } from './dungeon-nav.js';
+import { DUNGEON_X } from '../../shared/dungeons.js';
 
 export const WAKE_RADIUS = 150;
 const SLEEP_RADIUS = 165, SCAN_MS = 500, THINK_MS = 200, CORPSE_MS = 10000;
+const CAMP_AGGRO = 9;                    // в лагер групите са по-нагъсто: всяка пази само своето, за да се чисти една по една
 const TURNS = [0, 0.6, 1.2, 1.9, 2.6];
 const RETURN_REGEN = 0.25;               // част от кръвта за секунда при връщане
 
@@ -18,6 +21,8 @@ export function buildAI(world, combat, deps) {
   const roamers = new Set();             // призовани: босове, помощници, спътници
   const corpses = new Set();             // тела с плячка, чието място вече е свободно за нов обитател
   const packs = new Map();
+  const lairs = new Set();               // копия на подземия {mobs, members, holds, sees, allows, fit, died}; празните не се обхождат
+  const vacant = new Set();              // места без жив обитател: чакат тялото, срока си или нощта
   let awake = [], nextScan = 0, last = null, night = null;
   const ctx = { world, combat, deps, rnd, between, moveToward, summonAdds, addThreat, threatList, roamers };
   const escort = buildEscort(ctx, { make, engage, drop, roamers, awakeList: () => awake });
@@ -39,22 +44,41 @@ export function buildAI(world, combat, deps) {
   function fill(slot) {
     const e = make(slot.def, slot.level, slot.x, slot.z);
     e._slot = slot; e._pack = slot.pack; slot.e = e; slot.respawnAt = 0;
-    let p = packs.get(slot.pack); if (!p) packs.set(slot.pack, (p = new Set())); p.add(e);
+    let p = packs.get(slot.pack); if (!p) packs.set(slot.pack, (p = new Set())); p.add(e); vacant.delete(slot);
     world.add(e);
     return e;
   }
   function drop(e) {
-    if (e._slot) { if (e._slot.e === e) e._slot.e = null; packs.get(e._pack)?.delete(e); }
+    if (e._slot) { if (e._slot.e === e) { e._slot.e = null; vacant.add(e._slot); } packs.get(e._pack)?.delete(e); }
+    if (e.lair) { e.lair.mobs.delete(e); packs.get(e._pack)?.delete(e); }
     roamers.delete(e); corpses.delete(e);
     world.remove(e.id);
   }
   function spawnAll() {
     if (slots.length) return slots.length;
     night = nightAt(world.now);
-    for (const s of planSpawns(deps)) { s.e = null; s.respawnAt = 0; slots.push(s); if (!s.def.night || night) fill(s); }
+    for (const s of planSpawns(deps)) { s.e = null; s.respawnAt = 0; slots.push(s); if (!s.def.night || night) fill(s); else vacant.add(s); }
     return slots.length;
   }
   const respawnMs = (def) => (def.respawn ? def.respawn * 1000 : def.elite ? between(240000, 360000) : between(75000, 130000));
+
+  // ---------- подземия
+  /** Обитател на копие L: не се възражда, спи, докато копието е празно, вика на помощ само групата си. */
+  function settle(L, def, level, x, z, pack) {
+    const e = make(def, level, x, z), key = 'd' + L.uid + ':' + pack;
+    e.lair = L; e._pack = key; let p = packs.get(key); if (!p) packs.set(key, (p = new Set())); p.add(e);
+    if (def.boss) startBoss(ctx, e, null);
+    L.mobs.add(e); world.add(e); return e;
+  }
+  /** Никой не остана вътре: всички живи са си по местата, здрави. */
+  function calmLair(L) {
+    for (const e of [...roamers]) if (e.lair === L) drop(e);
+    for (const e of L.mobs) if (!e.dead) { goHome(e); e._homeAt = -1e9; thinkReturn(e, 0); e._goal = null; }
+    awake = awake.filter((e) => e.lair !== L);
+  }
+  function dropLair(L) { for (const e of [...roamers]) if (e.lair === L) drop(e); for (const e of [...L.mobs]) { packs.delete(e._pack); drop(e); } lairs.delete(L); awake = awake.filter((e) => e.lair !== L); }
+  const petsOf = (p) => [...roamers].filter((e) => e.owner === p.id && !e.escort && !e.dead && dist2d(e, p) < 60);
+  function bringPets(p, list) { for (const e of list) { if (world.entities.get(e.id) !== e) continue; e.x = p.x; e.z = p.z; e.y = p.y; e.target = null; e._nav = null; world.moved?.(e); } }
 
   /** Призовава бос (или друг моб) при олтар. null, ако вече е там. */
   function summon(mobId, x, z, byPlayer) {
@@ -74,9 +98,9 @@ export function buildAI(world, combat, deps) {
     for (let i = 0; i < count && have + made < 8; i++) {
       const a = rnd() * Math.PI * 2, r = 3 + bodyRadius(boss) + rnd() * 3;
       let x = boss.x + Math.sin(a) * r, z = boss.z + Math.cos(a) * r;
-      if (!isWalkable(x, z)) { x = boss.x; z = boss.z; }
+      if (!isWalkable(x, z) || boss.lair && !boss.lair.sees(boss, { x, z })) { x = boss.x; z = boss.z; }
       const e = make(def, clamp(boss.level - 1, def.level[0], def.level[1]), x, z);
-      e.summoner = boss.id; e.noReward = true; e.spawn = { ...boss.spawn };
+      e.summoner = boss.id; e.noReward = true; if (boss.lair) e.lair = boss.lair; e.spawn = { ...boss.spawn };
       roamers.add(e); world.add(e); made++;
       for (const [id] of boss.threat) e.threat.set(id, 1 + rnd() * 20);
       e.state = 'chase';
@@ -105,8 +129,8 @@ export function buildAI(world, combat, deps) {
     for (const [id, n] of mob.threat) { const e = actor(id); if (!e) mob.threat.delete(id); else if (valid(mob, e)) out.push([e, n]); }
     return out.sort((a, b) => b[1] - a[1]);
   }
-  const valid = (mob, e) => combat.canAttack(mob, e) && !inSafeZone(e.x, e.z) && !combat.modsOf(e).stealth && dist2d(e, mob.spawn) < leashOf(mob) + 25;
-  const leashOf = (mob) => mob.def.leash || (mob.def.boss ? 45 : 40);
+  const valid = (mob, e) => combat.canAttack(mob, e) && !inSafeZone(e.x, e.z) && !combat.modsOf(e).stealth && dist2d(e, mob.spawn) < leashOf(mob) + 25 && (!mob.lair || mob.lair.holds(mob, e));
+  const leashOf = (mob) => mob.leash || mob.def.leash || (mob.def.boss ? 45 : 40);
   const roleK = (src) => (deps.CLASSES?.[src.classId]?.role === 'tank' ? 3 : 1);
 
   function engage(mob, src, quiet) {
@@ -147,16 +171,18 @@ export function buildAI(world, combat, deps) {
     if (e.kind === 'player') { for (const m of awake) { m.threat.delete(e.id); if (m.target === e.id) m.target = null; } return; }
     e.state = 'dead'; e.target = null; e._diedAt = world.now; e.respawnAt = world.now + CORPSE_MS;   // ядрото отлага respawnAt или lootUntil, докато има плячка
     if (e.escort) { escort.finish(e, false); return; }
-    if (e._slot) { e._slot.respawnAt = world.now + respawnMs(e.def); }
-    if (e.def.boss) for (const a of roamers) if (a.summoner === e.id && !a.dead) combat.kill(a, e);
+    e.lair?.died(e);
+    if (e._slot) { e._slot.respawnAt = world.now + respawnMs(e.def); vacant.add(e._slot); }
+    if (e.def.boss) for (const a of [...roamers]) if (a.summoner === e.id && !a.dead) combat.kill(a, e);
   }
 
   // ---------- движение ----------
-  const free = (e, x, z) => isWalkable(x, z);
+  const free = (e, x, z) => isWalkable(x, z) && (!e.lair || e.lair.allows(e, x, z));
   /** Крачка към точка със заобикаляне на пречки. → false, ако е блокиран. */
   function moveToward(e, x, z, speed, dt, anim) {
     const m = combat.modsOf(e);
     if (m.stunned || m.rooted || e.cast) { setAnim(e, 'idle'); return false; }
+    if (e.x > DUNGEON_X) { const g = steer(e, x, z, world.now); if (g) { x = g.x; z = g.z; } }   // под земята: през вратите
     const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz);
     if (d < 0.05) { setAnim(e, 'idle'); return true; }
     const step = Math.min(d, speed * m.speed * dt), base = Math.atan2(dx, dz);
@@ -192,6 +218,7 @@ export function buildAI(world, combat, deps) {
     if (d < 1.5 || world.now - e._homeAt > 12000) {
       if (d >= 1.5) { e.x = e.spawn.x; e.z = e.spawn.z; e.y = heightAt(e.x, e.z); world.moved?.(e); }
       e.hp = e.maxHp; e.state = 'idle'; e.anim = 'idle'; e._wander = world.now + between(3000, 9000);
+      e.lair?.fit?.(e);
       if (e.boss) startBoss(ctx, e, null, true);
       return;
     }
@@ -207,16 +234,17 @@ export function buildAI(world, combat, deps) {
   }
   function scanAggro(e) {
     const def = e.def; if (def.behavior !== 'hostile' || !(def.aggro > 0)) return null;
+    const aggro = e._slot?.camp ? Math.min(def.aggro, CAMP_AGGRO) : def.aggro;
     let best = null, bd = Infinity;
     for (const p of world.players.values()) {
       if (p.dead) continue;
-      const d = dist2d(p, e); if (d > def.aggro * 1.4 + 2 || Math.abs(p.y - e.y) > 12) continue;
-      let r = clamp(def.aggro + (e.level - p.level) * 0.8, def.aggro * 0.35, def.aggro * 1.4);
+      const d = dist2d(p, e); if (d > aggro * 1.4 + 2 || Math.abs(p.y - e.y) > 12) continue;
+      let r = clamp(aggro + (e.level - p.level) * 0.8, aggro * 0.35, aggro * 1.4);
       if (p.anim === 'walk' || p.anim === 'sit') r *= 0.8;
       if (combat.modsOf(p).stealth) r = Math.max(1.5, r * 0.2);
-      if (d < r && d < bd && combat.canAttack(e, p) && !inSafeZone(p.x, p.z)) { best = p; bd = d; }
+      if (d < r && d < bd && combat.canAttack(e, p) && !inSafeZone(p.x, p.z) && (!e.lair || e.lair.holds(e, p) && e.lair.sees(e, p))) { best = p; bd = d; }
     }
-    for (const o of escort.escorts) if (!o.dead) { const d = dist2d(o, e); if (d < def.aggro * 0.8 && d < bd && Math.abs(o.y - e.y) < 12 && combat.canAttack(e, o) && !inSafeZone(o.x, o.z)) { best = o; bd = d; } }
+    for (const o of escort.escorts) if (!o.dead) { const d = dist2d(o, e); if (d < aggro * 0.8 && d < bd && Math.abs(o.y - e.y) < 12 && combat.canAttack(e, o) && !inSafeZone(o.x, o.z)) { best = o; bd = d; } }
     return best;
   }
 
@@ -316,7 +344,7 @@ export function buildAI(world, combat, deps) {
       if (p) return engage(e, p);
       if (!e._goal && world.now >= e._wander && !e.boss) {
         const lead = e._slot && !e._slot.leader ? [...(packs.get(e._pack) || [])].find((o) => o._slot.leader && !o.dead) : null;
-        const c = lead ? lead._goal || lead : e.spawn, r = lead ? 4 : 11, a = rnd() * Math.PI * 2, d = 1 + rnd() * r;
+        const c = lead ? lead._goal || lead : e.spawn, r = lead ? 3 : e._slot?.roam ?? (e.lair ? 2.5 : 9), a = rnd() * Math.PI * 2, d = 1 + rnd() * r;
         e._goal = { x: c.x + Math.sin(a) * d, z: c.z + Math.cos(a) * d, until: world.now + 9000 };
         if (!isWalkable(e._goal.x, e._goal.z) || inSafeZone(e._goal.x, e._goal.z)) { e._goal = null; e._wander = world.now + 1500; }
       }
@@ -349,28 +377,33 @@ export function buildAI(world, combat, deps) {
   // ---------- време ----------
   function nearPlayer(x, z, r) { for (const p of world.players.values()) { const dx = p.x - x, dz = p.z - z; if (dx * dx + dz * dz < r * r) return true; } return false; }
   const rotten = (e) => world.now >= Math.max(e.respawnAt, e.lootUntil || 0);   // тялото чака, докато в него има плячка
+  /** Спящите не се обхождат: гледат се само будните, празните места и каквото е около някой играч. */
   function scan() {
-    const n = nightAt(world.now), was = new Set(awake);
+    const n = nightAt(world.now), was = new Set(awake), look = new Set();
+    for (const e of awake) if (e._slot) look.add(e);
+    for (const p of world.players.values()) for (const e of world.nearby(p.x, p.z, WAKE_RADIUS, (o) => o._slot && o._slot.e === o)) look.add(e);
     awake = [];
-    for (const s of slots) {
+    if (night && !n) for (const s of slots) if (s.def.night && s.e && !s.e.dead && s.e.state === 'idle') { drop(s.e); s.respawnAt = 0; }   // нощните твари си отиват със зората
+    for (const s of vacant) {
       const e = s.e;
-      if (!e) {
-        if (s.def.night && !n) continue;
-        // не изниква пред очите на играч
-        if (world.now >= s.respawnAt && !nearPlayer(s.x, s.z, 22)) fill(s);
-        continue;
-      }
-      if (e.dead) {
+      if (e && !e.dead) { vacant.delete(s); continue; }
+      if (e) {
         if (rotten(e)) drop(e);
         else if (world.now >= e._diedAt + CORPSE_MS) { corpses.add(e); s.e = null; packs.get(e._pack)?.delete(e); }
-        continue;
-      }
-      if (s.def.night && !n && e.state !== 'chase') { drop(e); s.respawnAt = 0; continue; }   // нощните твари си отиват със зората
+      } else if ((n || !s.def.night) && world.now >= s.respawnAt && !nearPlayer(s.x, s.z, 22)) look.add(fill(s));   // не изниква пред очите на играч
+    }
+    for (const e of look) {
+      const s = e._slot; if (s.e !== e) continue;
+      if (e.dead) { vacant.add(s); continue; }
+      if (s.def.night && !n && e.state !== 'chase') { drop(e); s.respawnAt = 0; continue; }
       if (e.state !== 'idle' || nearPlayer(e.x, e.z, was.has(e) ? SLEEP_RADIUS : WAKE_RADIUS)) awake.push(e);
       else if (e.anim !== 'idle') { e.anim = 'idle'; e._goal = null; }
     }
     night = n;
     for (const e of [...corpses]) if (rotten(e)) drop(e);
+    for (const L of lairs) if (L.members.size) for (const e of [...L.mobs]) {
+      if (e.dead) { if (rotten(e)) drop(e); } else if (e.state !== 'idle' || nearPlayer(e.x, e.z, was.has(e) ? SLEEP_RADIUS : WAKE_RADIUS)) awake.push(e);
+    }
     for (const e of [...roamers]) {
       if (e.dead) { if (rotten(e)) drop(e); continue; }
       if (e.expires && world.now > e.expires && (e.owner != null || e.state !== 'chase')) { drop(e); continue; }
@@ -396,5 +429,5 @@ export function buildAI(world, combat, deps) {
     }
   }
 
-  return { tick, spawnAll, summon, summonFor, startEscort: escort.start, stopEscort: escort.stop, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
+  return { tick, spawnAll, lairs, settle, calmLair, dropLair, petsOf, bringPets, summon, summonFor, startEscort: escort.start, stopEscort: escort.stop, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
 }

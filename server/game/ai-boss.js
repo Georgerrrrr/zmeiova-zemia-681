@@ -34,9 +34,10 @@ function setPower(e, dmg, haste) {
 function helperFor(ctx, e) {
   if (e._helper !== undefined) return e._helper;
   const { MOBS, ABILITIES } = ctx.deps;
+  if (e.lair) return (e._helper = null);                     // бос в подземие вика само каквото му е дадено като умение
   for (const a of e.def.abilities || []) for (const f of ABILITIES[a.id]?.effects || []) if (f.kind === 'summon') return (e._helper = null);
   const shape = e.def.model?.shape;
-  const list = Object.values(MOBS).filter((m) => !m.boss && !m.elite && m.behavior === 'hostile' && (m.regions || []).some((r) => (e.def.regions || []).includes(r)) && Math.abs(m.level[1] - e.level) <= 5)
+  const list = Object.values(MOBS).filter((m) => !m.boss && !m.elite && !m.dungeon && m.behavior === 'hostile' && (m.regions || []).some((r) => (e.def.regions || []).includes(r)) && Math.abs(m.level[1] - e.level) <= 5)
     .sort((a, b) => (b.model?.shape === shape) - (a.model?.shape === shape) || Math.abs(a.level[1] - e.level) - Math.abs(b.level[1] - e.level) || a.hp - b.hp);
   return (e._helper = list[0]?.id ?? null);
 }
@@ -47,14 +48,14 @@ export function thinkBoss(ctx, e, target) {
   if (!e._fightStart) { e._fightStart = now; e._abil ||= freshTimers(ctx, e); }
   e.expires = now + IDLE_DESPAWN_MS;
   const fighters = ctx.threatList(e).filter(([t]) => t.kind === 'player').length;
-  if (fighters > e._group) {
+  if (!e.lair && fighters > e._group) {                     // под земята силата я нагласява копието
     const k = e.hp / e.maxHp;
     e._group = fighters; e.maxHp = Math.round(e._base.hp * (1 + EXTRA_HP * (fighters - BASE_GROUP))); e.hp = Math.max(1, Math.round(e.maxHp * k));
   }
   const hp = e.hp / e.maxHp, phase = hp <= 0.33 ? 3 : hp <= 0.66 ? 2 : 1;
   if (phase > e.phase) {
     e.phase = phase; e._tempo = TEMPO[phase - 1];
-    world.emitAll({ k: 'boss', id: e.id, mob: e.mob, poi: e._poi, phase });
+    const ev = { k: 'boss', id: e.id, mob: e.mob, poi: e._poi, phase }; if (e.lair) world.emit(ev, e.x, e.z); else world.emitAll(ev);
     const helper = helperFor(ctx, e);
     if (helper) ctx.summonAdds(e, helper, Math.min(4, 1 + Math.floor(fighters / 2)));
     if (phase === 3) { e._rage = true; tell(ctx, e, tx('{mob} побеснява!', { mob: ['MOBS', e.mob] })); } else tell(ctx, e, helper ? tx('{mob} зове помощници!', { mob: ['MOBS', e.mob] }) : tx('{mob} се разярява!', { mob: ['MOBS', e.mob] }));

@@ -59,15 +59,67 @@ export function bowPose(o, P, B) {
 const M3v = new THREE.Vector3(); void M3;
 
 // ---------- плуване ----------
-const A1 = new Float32Array(83), W1 = [0];
-/** Тялото ляга по посоката; под вода носът следва изкачването и спускането. */
-export function swimPose(o, P, dt, w, sp) {
-  const c = clips, dive = o.anim === 'dive' ? 1 : 0, all = Math.hypot(sp, dive ? o.vy : 0), go = smooth(0.35, 1.3, all); o.wDive = damp(o.wDive || 0, dive, 5, dt); o.wGo = damp(o.wGo || 0, go, 4.5, dt); o.wFast = damp(o.wFast || 0, sp > 1.9 ? 1 : 0, 3, dt);
+const A1 = new Float32Array(83), W1 = [0], AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), AM = new THREE.Matrix4(), QU = new THREE.Quaternion(), QF = new THREE.Quaternion(), QB = new THREE.Quaternion(), QI = new THREE.Quaternion();
+const mixQ = (P, i, q, w) => { const o = i * 4; if (w < 1) { QB.set(P.q[o], P.q[o + 1], P.q[o + 2], P.q[o + 3]).slerp(q, w); P.setQ(i, QB.x, QB.y, QB.z, QB.w); } else P.setQ(i, q.x, q.y, q.z, q.w); };
+const mixE = (P, i, w, x, y = 0, z = 0) => { const o = i * 4; QB.set(P.q[o], P.q[o + 1], P.q[o + 2], P.q[o + 3]); P.setE(i, x, y, z); if (w < 1) { QI.set(P.q[o], P.q[o + 1], P.q[o + 2], P.q[o + 3]); QB.slerp(QI, w); P.setQ(i, QB.x, QB.y, QB.z, QB.w); } };
+/** Ръка по посоки в осите на гърдите (x навън, y към главата, z напред): мишница, предмишница, гръб на дланта. */
+function armDir(P, i, u, f, n, w) {
+  const s = i === 4 ? 1 : -1; AX.set(u[0] * s, u[1], u[2]).normalize(); AZ.set(f[0] * s, f[1], f[2]).normalize(); AY.set(n[0] * s, n[1], n[2]);
+  const flex = Math.max(0, 1 - AX.dot(AZ)), k = smooth(0.01, 0.12, flex); VP.crossVectors(AZ, AX).multiplyScalar(k); /* лакътят се сгъва в равнината на двете кости; изправен, взима завъртането от дланта */ if (VP.dot(AY) < 0 && k < 0.6) VP.multiplyScalar(-1); VP.addScaledVector(AY, 0.35 * (1 - k) + 0.02);
+  const basis = (X, Y, q) => { VS.copy(X).multiplyScalar(s); QP.identity(); Y.addScaledVector(X, -Y.dot(X)).normalize(); M3v.crossVectors(VS, Y); return q.setFromRotationMatrix(AM.makeBasis(VS, Y, M3v)); };
+  basis(AX, VP, QU); basis(AZ, AY, QF); mixQ(P, i, QU, w); QU.invert().multiply(QF); mixQ(P, i + 1, QU, w);
+}
+// Подводен бруст: [време, мишница, предмишница, гръб на дланта]. Плъзгане → загребване до бедрата → второ плъзгане → ръцете минават под гърдите → изпъване.
+const STROKE = [
+  [0.00, [-0.24, 0.97, 0.10], [-0.30, 0.95, 0.02], [0.35, 0, -1]], [0.17, [-0.22, 0.97, 0.08], [-0.28, 0.96, 0.04], [0.45, 0, -1]],
+  [0.29, [0.66, 0.74, 0.12], [0.50, 0.74, 0.46], [-0.5, 0.5, -0.7]], [0.40, [0.93, 0.05, 0.28], [0.02, -0.05, 1.0], [0.1, 1, 0.1]],
+  [0.51, [0.55, -0.80, 0.18], [0.08, -0.90, 0.42], [0.3, 0.5, -0.8]], [0.60, [0.30, -0.95, 0.00], [0.10, -0.99, 0.10], [1, 0.1, -0.3]], [0.69, [0.28, -0.96, 0.00], [0.08, -0.99, 0.12], [1, 0.1, -0.2]],
+  [0.80, [0.50, -0.72, 0.48], [-0.52, 0.50, 0.70], [0.5, 0, -0.9]], [0.90, [0.18, 0.42, 0.90], [-0.34, 0.92, 0.22], [0.4, 0, -0.9]]];
+// Крака: [време, бедро напред, разкрач, коляно, ходило]
+const KICK = [[0.00, 0.10, 0.03, 0.06, 1.05], [0.30, 0.06, 0.02, 0.08, 1.05], [0.66, 0.02, 0.03, 0.14, 0.95], [0.77, -0.30, 0.22, 1.10, 0.40], [0.85, -0.62, 0.40, 1.85, -0.30], [0.905, -0.42, 0.62, 1.15, -0.35], [0.955, -0.02, 0.42, 0.22, 0.45]];
+const ARMS = [[4, 1, 0], [8, -1, 0.7]], U0 = [0, 0, 0], U1 = [0, 0, 0], U2 = [0, 0, 0], KU = [0, 0, 0, 0];
+const cyc = (T, u, read) => { const n = T.length; let i = n - 1; while (i > 0 && T[i][0] > u) i--; const at = (j) => T[(j + n) % n][0] + (j >= n ? 1 : j < 0 ? -1 : 0), t0 = at(i), t1 = at(i + 1), d = t1 - t0, x = (u - t0) / d, x2 = x * x, x3 = x2 * x, a = 2 * x3 - 3 * x2 + 1, b = x3 - 2 * x2 + x, c = 3 * x2 - 2 * x3, e = x3 - x2, g0 = d / (t1 - at(i - 1)), g1 = d / (at(i + 2) - t0); const K = (j) => T[(j + n) % n]; read((q) => { const p0 = q(K(i - 1)), p1 = q(K(i)), p2 = q(K(i + 1)), p3 = q(K(i + 2)); return a * p1 + b * (p2 - p0) * g0 + c * p2 + e * (p3 - p1) * g1; }); };
+/** Двете ръце под вода: посоките се смесват преди сгъването, затова ръката минава отпред, а не през гърба. m: 0 на място, 1 в ход. */
+function underArms(o, P, u, m, w) {
+  const t = o.t * 2.35 + o.seed, pull = smooth(0.26, 0.42, u) * (1 - smooth(0.58, 0.80, u));
+  cyc(STROKE, u, (g) => { for (let j = 0; j < 3; j++) { D0[j] = g((k) => k[1][j]); D1[j] = g((k) => k[2][j]); D2[j] = g((k) => k[3][j]); } });
+  for (const [i, s, q] of ARMS) {
+    const x = S(t + q), y = C(t + q); U0[0] = 0.72 + 0.08 * x; U0[1] = -0.60 + 0.08 * y; U0[2] = 0.36 + 0.10 * x; U1[0] = 0.34 + 0.50 * x; U1[1] = -0.06 + 0.16 * y; U1[2] = 0.84; U2[0] = -0.45 * y; U2[1] = 1; U2[2] = -0.15;
+    for (let j = 0; j < 3; j++) { U0[j] += (D0[j] - U0[j]) * m; U1[j] += (D1[j] - U1[j]) * m; U2[j] += (D2[j] - U2[j]) * m; }
+    armDir(P, i, U0, U1, U2, w); mixE(P, i + 2, w, 0, s * (0.22 * y * (1 - m) - 0.18 * pull * m), 0.05 * x * (1 - m));
+  }
+}
+const D0 = [0, 0, 0], D1 = [0, 0, 0], D2 = [0, 0, 0];
+/** Под водата в ход. u: фаза на загребването; steep: колко отвесно се движи (тогава краката ритат ножица). */
+function underSwim(o, P, u, w, steep) {
+  const pull = smooth(0.26, 0.42, u) * (1 - smooth(0.58, 0.80, u)), tuck = smooth(0.68, 0.84, u) * (1 - smooth(0.87, 0.97, u)), wv = u * 2 * Math.PI, sg = S(wv - 0.6);
+  const ty = 1.08 + 0.035 * sg - 0.03 * tuck, tz = -0.16 + 0.05 * S(wv - 2.2); P.t[0] += (0 - P.t[0]) * w; P.t[1] += (ty - P.t[1]) * w; P.t[2] += (tz - P.t[2]) * w;
+  mixE(P, 0, w, 1.50 + 0.10 * S(wv - 0.3) + 0.10 * tuck, 0, 0.05 * S(wv)); mixE(P, 1, w, -0.05 - 0.09 * S(wv - 1.0) - 0.10 * pull); mixE(P, 2, w, -0.07 - 0.10 * S(wv - 1.7) - 0.08 * pull); mixE(P, 3, w, -0.52 + 0.24 * (1 - smooth(0, 0.2, u) * (1 - smooth(0.8, 0.95, u))) - 0.10 * pull + 0.18 * steep - (o.swX < 0 ? 0.32 * steep : 0), 0, 0);
+    cyc(KICK, u, (g) => { for (let j = 0; j < 4; j++) KU[j] = g((k) => k[j + 1]); });
+  const fl = steep * 0.85, br = 1 - fl, ff = o.t * 8.2, a = 0.07 + 0.25 * fl, dol = 0.09 * S(wv - 2.0) * br; // ножица: малка в плъзгането, силна при отвесно плуване
+  for (const [i, s, q] of [[12, 1, 0], [16, -1, Math.PI]]) { const k = a * (1 - tuck * br); mixE(P, i, w, KU[0] * br + dol + S(ff + q) * k, s * 0.10 * tuck * br, s * KU[1] * br); mixE(P, i + 1, w, Math.max(0.03, KU[2] * br + 0.22 * fl + (S(ff + q - 1.2) * 0.9 + 0.4) * k)); mixE(P, i + 2, w, KU[3] * br + 0.9 * fl + S(ff + q - 1.9) * 0.18 * (1 - tuck), 0, s * -0.25 * tuck * br); mixE(P, i + 3, w, 0.12); }
+}
+/** Под водата на място: полуизправен, дланите гребат в осмица, краката стъпват на смени. */
+function underHover(o, P, w) {
+  const t = o.t * 2.35 + o.seed, b = S(t * 0.5); P.t[0] += (0.02 * S(t * 0.37) - P.t[0]) * w; P.t[1] += (0.93 + 0.035 * S(t) - P.t[1]) * w; P.t[2] += (-0.05 - P.t[2]) * w;
+  mixE(P, 0, w, 0.34 + 0.05 * b, 0.07 * S(t * 0.41), 0.05 * S(t * 0.5 + 1)); mixE(P, 1, w, -0.04 + 0.03 * S(t)); mixE(P, 2, w, -0.05 - 0.03 * S(t)); mixE(P, 3, w, -0.20, 0, -0.03 * S(t * 0.5 + 1));
+  for (const [i, s, q] of [[12, 1, 0], [16, -1, Math.PI]]) { const x = S(t * 0.92 + q), y = C(t * 0.92 + q); mixE(P, i, w, -0.34 - 0.36 * x, 0, s * (0.13 + 0.05 * y)); mixE(P, i + 1, w, 0.62 + 0.42 * S(t * 0.92 + q + 0.9)); mixE(P, i + 2, w, 0.55 - 0.25 * y); mixE(P, i + 3, w, 0.05); }
+}
+/** Тялото ляга по посоката; под вода носът следва изкачването и спускането. depth: вода над стъпалата. */
+export function swimPose(o, P, dt, w, sp, depth) {
+  const c = clips, dive = o.anim === 'dive' ? 1 : 0, all = Math.hypot(sp, dive ? o.vy : 0), go = smooth(0.35, 1.3, all); if (w < 0.03 && !o.swOn) { o.wDive = dive; o.wGo = go; } o.swOn = w > 0.03; o.wDive = damp(o.wDive || 0, dive, 5, dt); o.wGo = damp(o.wGo || 0, go, 4.5, dt); o.wFast = damp(o.wFast || 0, sp > 1.9 ? 1 : 0, 3, dt);
   o.swP = (o.swP || 0) + dt * (0.72 + 0.13 * Math.min(4.5, all)); A1.fill(0); W1[0] = 0; const d = o.wDive, m = o.wGo; o.swC = o.swP % c.swim.dur / c.swim.dur;
-  addClip(A1, W1, c.swim, o.swP, (1 - d) * m * o.wFast); addClip(A1, W1, c.breast, o.swP, (1 - d) * m * (1 - o.wFast)); addClip(A1, W1, c.tread, o.t, (1 - d) * (1 - m)); addClip(A1, W1, c.dive, o.swP, d * m); addClip(A1, W1, c.hover, o.t, d * (1 - m)); applyAcc(P, A1, W1, w);
-  const yw = o.sp > 0.5 ? angd(o.moveYaw - o.yawS) : 0, y = o.swY = (o.swY || 0) + angd(yw * smooth(0.3, 1, m) - (o.swY || 0)) * (1 - Math.exp(-6 * dt)); let pit = Math.atan2(-o.vy, Math.max(0.35, o.sp)); if (dive) pit = clamp(pit, -1.25, 1.25); else pit = 0;
+  addClip(A1, W1, c.swim, o.swP, m * o.wFast); addClip(A1, W1, c.breast, o.swP, m * (1 - o.wFast)); addClip(A1, W1, c.tread, o.t, 1 - m); applyAcc(P, A1, W1, w); if (m < 0.98 && d < 0.98) underArms(o, P, 0.8, 0, w * (1 - smooth(0, 0.8, m))); // на място ръцете гребат под повърхността, не стоят разперени
+  if (d > 0.005) {
+    const k = smooth(0, 1, d) * w, mm = smooth(0, 1, m); let u = o.swU ?? 0.8; o.swS = damp(o.swS || 0, smooth(0.7, 1.1, Math.abs(o.swX || 0)), 4, dt);
+    if (m < 0.06) u = 0.80; else u += dt * (0.44 + 0.045 * Math.min(4.5, all)) * (0.4 + 0.6 * m) * (1 + o.swS * (u > 0.48 && u < 0.86 ? 0.9 : -0.25)); // тръгва с оттласкване; при отвесно плуване ръцете остават изпънати по-дълго
+    o.swU = u %= 1; if (m < 0.995) underHover(o, P, k); if (m > 0.005) underSwim(o, P, u, d > 0.98 ? mm * w : m < 0.995 ? k * mm : k, o.swS); underArms(o, P, u, mm, k);
+  }
+  const yw = o.sp > 0.5 ? angd(o.moveYaw - o.yawS) : 0, y = o.swY = (o.swY || 0) + angd(yw * smooth(0.3, 1, m) - (o.swY || 0)) * (1 - Math.exp(-6 * dt)); let pit = Math.atan2(-o.vy, Math.max(0.35, o.sp)); if (dive) pit = clamp(pit, -1.05, 1.25); else pit = 0;
   o.swX = damp(o.swX || 0, pit * m, 4, dt); o.swR = damp(o.swR || 0, clamp(-o.yawRate * 0.16, -0.5, 0.5) * m, 4, dt); if (w < 0.02) return; const x = o.swX * w, piv = 1.08, sx = S(x), cx = C(x), py = P.t[1] - piv, pz = P.t[2]; P.t[1] = piv + py * cx - pz * sx; P.t[2] = pz * cx + py * sx; P.addE(0, x, 0, o.swR * w);
   const yy = y * w, tx = P.t[0], tz = P.t[2]; P.t[0] = tx * C(yy) + tz * S(yy); P.t[2] = tz * C(yy) - tx * S(yy); P.addE(0, 0, yy, 0);
+  // гмурнатият не подава глава над водата
+  let low = 0; if (dive && depth < 4) { P.solve(0, 4); const W = P.w, top = Math.max(W[3 * 16 + 13] + 0.30 * Math.max(0, W[3 * 16 + 5]) + 0.06, W[13] + 0.16); low = clamp(top + 0.22 - depth, 0, 1.2); } o.swLow = damp(o.swLow || 0, low, 7, dt); P.t[1] -= o.swLow * w;
 }
 const vh = new THREE.Vector3(), R = Math.random;
 /** Пръски, пяна и мехурчета. pt: точка от кост в света. */

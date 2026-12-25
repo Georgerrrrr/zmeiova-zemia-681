@@ -5,7 +5,6 @@ import { createMusic } from './music.js';
 import { createAmbience, nearestCity } from './ambience.js';
 import { createVoice } from './voice.js';
 import { createEvents } from './events.js';
-import { createSong } from './song.js';
 import { SFX_NAMES, BED_NAMES, SHAPES } from './sfx.js';
 
 const KNOWN = new Set(SFX_NAMES), BEDS = new Set(BED_NAMES), CREATURE = new RegExp(`^(${SHAPES.join('|')})_`);
@@ -112,7 +111,7 @@ export function createAudio() {
     bus.master.connect(comp).connect(trim).connect(clip).connect(ctx.destination); bus.voice.connect(clip); bus.out = clip;
     music = createMusic({ ctx, out: bus.music, pool });
     ambient = createAmbience({ ctx, out: bus.amb, bank, playAt: (n2, p, g) => play(n2, p, { gain: g, ref: 30 }), getListener: () => L, getState: () => lastState, quality: () => quality });
-    music.setSong(songs.song); if (amb) ambience(amb); applyVolumes(); if (depth) submerge(depth, true);
+    if (amb) ambience(amb); applyVolumes(); if (depth) submerge(depth, true);
     PREWARM.reduce((p, n2) => p.then(() => bank.get(n2, 0)), Promise.resolve());
     timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); if (amb?.region) events.travel(lastState, L, voice.status().speaking); if (depth && ctx.currentTime > bubbleAt) { bubbleAt = ctx.currentTime + 1.6 + Math.random() * 3.2; play('bubbles', null, { gain: 0.5 + Math.random() * 0.4 }); } }, 250); timer?.unref?.();
     return true;
@@ -129,7 +128,8 @@ export function createAudio() {
     music.set(style ? 'town_' + style : night ? 'night' : a.region, /^(combat|horo)/.test(music.info().want) || style ? 0 : 3.5);
   }
 
-  const songs = createSong((s) => music?.setSong(s));
+  // по-стари версии пазеха избрана от играча песен за хорото; вече свири само мелодията от играта
+  try { indexedDB.deleteDatabase('z681.audio'); } catch { /* няма такава */ }
   /** Приглушава света според дълбочината (м); 0 = на сухо. */
   function submerge(d, quiet) {
     const was = depth; depth = d; if (!ctx) return; const t = ctx.currentTime;
@@ -162,13 +162,6 @@ export function createAudio() {
     ambience,
     /** Под вода: true/false или дълбочина в метри. Може да се вика всеки кадър. Докато не е викано, важи anim 'dive' от setListener. */
     setUnderwater(d) { told = true; d = d === true ? 1.5 : Math.max(0, +d || 0); if (d !== depth && (!d || !depth || Math.abs(d - depth) > 0.4)) submerge(d); },
-    /** Своя песен за хорото (File | Blob | null). → Promise с името, или Error с готов за показване текст (.code). */
-    setHoroSong: (file) => songs.set(file),
-    get horoSong() { return songs.name; },
-    /** false: песента свири, но не се е побрала в хранилището и ще изчезне след затваряне. */
-    get horoSongSaved() { return songs.saved; },
-    /** Готово е, щом запазената песен е прочетена. → Promise с името или null */
-    horoSongReady: songs.ready,
     /** По желание: fn({text,id,dur,src,who,def}) за реплики, изречени в боя (балонче над src). */
     onLine: null,
     setVolumes(v = {}) { for (const k of Object.keys(vol)) if (Number.isFinite(v[k])) vol[k] = v[k]; applyVolumes(); },

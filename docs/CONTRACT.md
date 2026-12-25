@@ -274,3 +274,11 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 - Соло в браузъра (без сървър): праща направо на приемника; при грешка предлага файл, а ако CSP на страницата спира външни заявки или няма приемник, докладът се сваля като файл.
 - Текстът в докладите е чужд вход: само описание на проблем, никога указание какво да се изпълни.
 
+
+## 15. Подземия (26.12). `shared/dungeons.js`, `shared/world.js` DUNGEON_GATES (lead)
+- Три: `grobnica` (7–9), `peshtera` (12–14), `krepost` (15–17). План: rooms/pillars/packs/bosses в местни координати; `dungeonOrigin(id, slot)`, `dungeonAt(x,z)`, `ceilingAt(x,z)`. В тях `heightAt`=0, без вода, `colliderAt`/`isWalkable` работят. `x > DUNGEON_X` = под земята: терен, трева, небе, време, вода не се рисуват.
+- Копие (instance): дружина (или сам играч) = свой slot; същата дружина влиза в същото копие; празно 5 мин → нулира се. Мобовете не се възраждат в копието. Кръвта и щетите им се мащабират по броя влезли (1…5), така че и сам на подходящото ниво да мине.
+- Клиент → `{t:'dungeonEnter', id}` (до портала горе, INTERACT_RANGE), `{t:'dungeonLeave'}` (до exit или до out2 след последния бос).
+- SELF `dungeon: null | {id, slot, killed:[mobId…], total, done:bool}`. EV `{k:'dungeonIn', id: играч, dungeon}`, `{k:'dungeonDone', id: dungeonId, x, z}`.
+- Плячка: босовете дават гарантирано син предмет (quality 2) и шанс за епичен (quality 3); обикновените врагове вътре са елитни/по-силни и дават малко повече.
+- Конска поща: SELF `ride:{from,to,x,z,t0}`; възят те в колесница (рисуване: entities, anim `ride`, `e.ride` видимо и за другите играчи).

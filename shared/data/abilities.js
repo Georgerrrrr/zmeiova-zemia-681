@@ -79,6 +79,11 @@ const RACE_ABILITIES = [
   R('samodiva', 'race_samodiva', 'Самодивско хоро', 'moon', { school: 'nature', color: '#a8f0e0', desc: 'Стъпка от лунното хоро: лекува те и те прави по-бърз за 6 сек.', effects: [heal(15, 1), aura('swift', 'self')] }),
 ];
 
+/** Умения, които има всеки герой. */
+const COMMON = [
+  { ...A(null, 1, 'home', 'Път към дома', 'bed', { school: 'holy', cooldown: 600, castTime: 6, gcd: false, target: 'self', range: 0, anim: 'channel', vfx: 'buff', color: '#ffc46a', desc: 'Връща те в странноприемницата, която си избрал за свой дом. Смени дома си при стопанина на всяка странноприемница. Не става по време на бой, а тръгнеш ли, прекъсва.', effects: [{ kind: 'home' }] }), common: true },
+];
+
 // Щетите на мобовете са абсолютни: power умножава mob.damage (нивото е отчетено там), base е 0.
 const M = (id, name, icon, o) => A(null, 1, id, name, icon, { gcd: false, cooldown: 8, ...o });
 const MOB_ABILITIES = [
@@ -120,4 +125,4 @@ const MOB_ABILITIES = [
   M('boss_zmey_wings', 'Криле над Мусала', 'wings', { range: 14, area: around(12), telegraph: 1.8, castTime: 1.8, anim: 'spin', vfx: 'nova', school: 'nature', desc: 'Един мах с крилете отхвърля всички.', effects: [dmg(0, 1.8), { kind: 'knockback', distance: 10 }] }),
   M('boss_zmey_brood', 'Зов към гнездото', 'egg', { target: 'self', range: 0, anim: 'shout', vfx: 'buff', school: 'fire', desc: 'Змейчетата слизат да пазят баща си.', effects: [{ kind: 'summon', mob: 'zmeyche', count: 2 }] }),
 ];
-export const ABILITIES = byId([...CLASS_ABILITIES, ...RACE_ABILITIES, ...MOB_ABILITIES]);
+export const ABILITIES = byId([...CLASS_ABILITIES, ...RACE_ABILITIES, ...COMMON, ...MOB_ABILITIES]);

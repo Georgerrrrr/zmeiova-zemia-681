@@ -1,7 +1,22 @@
 // English names, titles and greetings of the people. Greetings are voiced.
 const N = (name, title, greeting) => ({ name, title, greeting });
 const guide = (name, greeting) => N(name, 'Caravans and Horses for Hire', greeting);
+const inn = (name, sex, greeting) => N(name, sex === 'f' ? 'Mistress of the Inn' : 'Master of the Inn', greeting);
 export default { NPCS: {
+  // ===== Inns =====
+  gostilnitsa_milena: inn("Milena", 'f', "Come in, come in! It is warm, the soup is on the fire, and your bed is already waiting."),
+  gostilnik_agaton: inn("Agathon", 'm', "Sailor or landsman? No matter, both kinds sleep like stones under my roof."),
+  gostilnitsa_tuga: inn("Tuga", 'f', "The Danube is cold and my fire is hot. An easy choice."),
+  gostilnik_dragan: inn("Dragan", 'm', "Whoever is a stranger, come in. Whoever is hungry, sit down."),
+  gostilnitsa_baba_vela: inn("Granny Vela", 'f', "Oh, my dear, just look at you! Lie down, I will tuck you in with the goat blanket."),
+  gostilnik_tsenzorin: inn("Censorinus", 'm', "One bed, one blanket, no questions. Except for one: will you stay?"),
+  gostilnitsa_zlata: inn("Zlata", 'f', "You have climbed high, so you will sleep well. Make yourself at home."),
+  gostilnik_leontiy: inn("Leontius", 'm', "Welcome to the oldest house on the peninsula. The wine is older still."),
+  gostilnitsa_rodopa: inn("Rhodopa", 'f', "Whoever fights in my inn washes the bowls afterward. Is that clear?"),
+  gostilnik_bitus: inn("Bithus", 'm', "Sit, drink, forget the road. I will remember it for you."),
+  gostilnitsa_teodora: inn("Theodora", 'f', "A room with a view of seven hills. All right, two of them."),
+  gostilnik_velizar: inn("Velizar", 'm', "The bed is hard, the soup is thick, the sleep is deep. What more do you need?"),
+  gostilnitsa_bozhana: inn("Bozhana", 'f', "The mountain takes your strength and I give it back. Come to the hearth."),
   // ===== Pliska =====
   asparuh: N('Khan Asparuh', 'Ruler of the Bulgars', 'Come closer. The ground beneath you is ours now, and I want to know who will guard it.'),
   boyana: N('Boyana', 'Keeper of the Hearth', 'Welcome to the fire. Are you hungry, or only lost?'),

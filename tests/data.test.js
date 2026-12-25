@@ -66,7 +66,7 @@ test('умения и аури', () => {
     oneOf(a.anim, ['slash', 'slam', 'stab', 'shoot', 'cast', 'channel', 'shout', 'spin', 'bite'], a.id); oneOf(a.vfx, ['melee', 'projectile', 'nova', 'beam', 'buff', 'strike', 'rain', 'cone', 'charge', 'none'], a.id);
     assert.ok(a.desc && a.effects.length, a.id);
     for (const f of a.effects) {
-      oneOf(f.kind, ['damage', 'heal', 'aura', 'charge', 'blink', 'knockback', 'taunt', 'resource', 'interrupt', 'summon'], a.id);
+      oneOf(f.kind, ['damage', 'heal', 'aura', 'charge', 'blink', 'knockback', 'taunt', 'resource', 'interrupt', 'summon', ...(a.common ? ['home'] : [])], a.id);
       if (f.kind === 'aura') { has(AURAS, f.aura, a.id); used.add(f.aura); }
       if (f.kind === 'summon') has(MOBS, f.mob, a.id);
     }
@@ -78,7 +78,7 @@ test('умения и аури', () => {
     for (const k in u.mods || {}) oneOf(k, ['damageDealt', 'damageTaken', 'speed', 'attackSpeed', 'healingDone'], u.id); for (const k in u.add || {}) oneOf(k, ['armor', 'crit', 'power', 'hpRegen', 'block', 'parry'], u.id);
   }
   const mobUsed = new Set(all(MOBS).flatMap((m) => (m.abilities || []).map((x) => x.id)));
-  for (const a of all(ABILITIES)) if (!a.classId && !a.race) assert.ok(mobUsed.has(a.id), `умение без моб: ${a.id}`);
+  for (const a of all(ABILITIES)) if (!a.classId && !a.race && !a.common) assert.ok(mobUsed.has(a.id), `умение без моб: ${a.id}`);
 });
 
 test('предмети, рецепти, части: верни схеми и препратки', () => {

@@ -57,6 +57,7 @@ export default {
     g_knives: E('Dance of Knives', 'You whirl both blades and slash everyone around you.'),
     g_death: E('Strike to the Heart', 'One blow that needs no second. Enormous damage, and weakness for 6 sec.'),
     // Peoples
+    home: E('The Way Home', 'Returns you to the inn you have chosen as your home. Any innkeeper can make their inn your new home. Cannot be used in combat, and moving interrupts it.'),
     race_bulgar: E('Breath of the Steppe', 'For 10 sec. you move and strike faster, as if you were in the saddle.'),
     race_slav: E("The Clan's Protection", 'Your ancestors bind your wounds: you heal for 10 sec.'),
     race_thracian: E('Dionysian Frenzy', 'For 10 sec. you deal 15% more damage.'),

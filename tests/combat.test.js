@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCombat } from '../server/game/combat-core.js';
 import { buildAI } from '../server/game/ai-core.js';
+import { planSpawns } from '../server/game/ai-spawn.js';
 import { DAY_MS, STAMINA, SPEED } from '../shared/constants.js';
 import * as DATA from '../shared/data/index.js';
 import * as WORLD from '../shared/world.js';
@@ -429,7 +430,7 @@ test('трупът чака, докато има плячка, а мястото
 });
 
 test('всички истински умения се изпълняват без грешка', () => {
-  for (const ab of Object.values(ABILITIES)) {
+  for (const ab of Object.values(ABILITIES)) if (!ab.common) {
     const w = makeWorld(realFlat, DAY_MS / 2, true), classId = ab.classId || 'warrior', p = hero(w, classId, 20, { race: ab.race || 'slav', hp: 0 }), q = hero(w, 'warrior', 20, { party: 2, x: 1, z: 3 });
     const mobId = Object.values(MOBS).find((m) => !m.boss && m.behavior === 'hostile').id, m = w.ai.summon(mobId, 0, 2.5); m.hp = m.maxHp = 1e6; p.res = p.maxRes; p.hp = 100;
     if (ab.classId || ab.race) assert.equal(w.combat.cast(p, ab.id, ab.target === 'enemy' ? m.id : null), true, ab.id + ' ' + JSON.stringify(w.errors));
@@ -467,4 +468,30 @@ test('истинската карта: популация, области и б�
   times.sort((a, b) => a - b); const avg = times.reduce((a, b) => a + b) / times.length;
   if (process.env.SHOW) console.log({ n, spawnMs, avg, p99: times[594], awake: w.ai.awake.length });
   assert.ok(avg < 5, 'среден tick ' + avg.toFixed(2)); assert.ok(times[570] < 10);
+});
+
+test('населеност: групи до 4 в нужното съотношение, разделени една от друга, вън от градове, вода и стени', () => {
+  const plan = planSpawns({ ...WORLD, MOBS }), packs = new Map(); for (const s of plan) packs.set(s.pack, [...(packs.get(s.pack) || []), s]);
+  const n = [0, 0, 0, 0, 0]; for (const l of packs.values()) { assert.ok(l.length <= 4, `${l[0].def.id}: група от ${l.length}`); n[l.length]++; }
+  for (const [k, want, slack] of [[1, 0.45, 0.06], [2, 0.3, 0.06], [3, 0.2, 0.05], [4, 0.05, 0.025]]) assert.ok(Math.abs(n[k] / packs.size - want) <= slack, `групи по ${k}: ${(n[k] / packs.size * 100).toFixed(1)}%`);
+  assert.ok(plan.length >= 2200, 'светът е пуст: ' + plan.length);
+  const cells = new Map(), key = (x, z) => Math.floor(x / 30) * 1000 + Math.floor(z / 30); for (const s of plan) cells.set(key(s.x, s.z), [...(cells.get(key(s.x, s.z)) || []), s]);
+  for (const s of plan) {
+    const at = `${s.def.id} ${Math.round(s.x)},${Math.round(s.z)}`;
+    assert.ok(WORLD.isWalkable(s.x, s.z), at + ': стена, вода или стръмно'); assert.ok(WORLD.waterAt(s.x, s.z) - WORLD.heightAt(s.x, s.z) < 0.3, at + ': във водата');
+    for (const c of WORLD.CITIES) assert.ok(Math.hypot(c.x - s.x, c.z - s.z) > c.radius + (s.def.behavior === 'hostile' ? 25 : 12), `${at}: в ${c.id}`);
+    if (s.def.behavior === 'hostile' && !s.camp) assert.ok(WORLD.roadDist(s.x, s.z) > 15, at + ': хостилен до пътя');
+    if (packs.get(s.pack).length === 4) assert.ok(s.camp || s.den, at + ': четворка извън лагер и бърлога');
+    if (s.def.elite) assert.equal(packs.get(s.pack).length, 1, at);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cells.get(key(s.x + i * 30, s.z + j * 30)) || []) if (o.pack !== s.pack) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > 12, `${at}: слепена с ${o.def.id}`);
+  }
+  const p = WORLD.POIS.pliska, near = plan.filter((s) => s.def.id === 'gligan' && Math.hypot(s.x - p.x, s.z - p.z) < 250).length; assert.ok(near >= 45, 'глиганите край Плиска: ' + near);
+  for (const s of plan) if (s.def.level[0] > 5) assert.ok(Math.hypot(s.x - p.x, s.z - p.z) > 250, s.def.id + ' е твърде близо до Плиска');
+  assert.deepEqual(planSpawns({ ...WORLD, MOBS }).map((s) => [s.def.id, s.x, s.z]), plan.map((s) => [s.def.id, s.x, s.z]), 'едно и също семе, един и същ свят');
+});
+
+test('далечните същества спят, а идването на играч ги буди', () => {
+  const w = makeWorld(); w.ai.spawnAll(); w.run(1000); assert.equal(w.ai.awake.length, 0, 'без играчи никой не мисли');
+  const s = w.ai.slots.find((x) => x.def.id === 'wolf'), p = w.player({ x: s.x + 60, z: s.z }); w.run(1000); assert.ok(w.ai.awake.includes(s.e)); assert.ok(w.ai.awake.every((e) => Math.hypot(e.x - p.x, e.z - p.z) < 170));
+  p.x += 2000; w.run(1000); assert.equal(w.ai.awake.length, 0);
 });

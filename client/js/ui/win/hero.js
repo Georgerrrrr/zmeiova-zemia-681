@@ -71,7 +71,7 @@ export const spells = {
   id: 'spells', title: T('Умения'), icon: 'book', cls: 'w-spell',
   build(ctx) {
     const { state, tips, dnd } = ctx, list = h('div', { class: 'scroll spells' }), strip = h('div', { class: 'strip' }), tabs = h('div', { class: 'seg', role: 'group', 'aria-label': T('Умения') }), pass = h('div', { class: 'scroll passives' }); let picking = null, tab = 'act';
-    const ids = () => { const m = state.me, r = pick(RACES, m.race); return [...(pick(CLASSES, m.classId)?.abilities || []), ...(r?.abilityId ? [r.abilityId] : [])]; };
+    const ids = () => { const m = state.me, r = pick(RACES, m.race); return [...(pick(CLASSES, m.classId)?.abilities || []), ...(r?.abilityId ? [r.abilityId] : []), ...Object.keys(ABILITIES).filter((k) => ABILITIES[k].common)]; };
     /** Пасивните: истинските проценти на героя и от какво се събират. */
     function passive() {
       const m = state.me, c = pick(CLASSES, m.classId) || {}, r = pick(RACES, m.race) || {}, P = passives(m), pc = (v) => num(v * 100) + '%', shield = isShield(item(m.equipment?.offhand?.item)), horo = (m.auras || []).some((a) => a.aura === HORO_BLESSING); if (!P) return fill(pass);

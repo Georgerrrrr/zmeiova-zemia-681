@@ -1,6 +1,6 @@
 // Селища и места: строи TOWN_LAYOUT от shared/world.js в по един слят модел на място. Колайдерите са там; тук само се рисува.
 import * as THREE from 'three';
-import { TOWN_LAYOUT, POIS, FORDS, heightAt, POIS as P } from '../../shared/world.js';
+import { TOWN_LAYOUT, POIS, FORDS, INNS, heightAt, innAt, POIS as P } from '../../shared/world.js';
 import { rng, hash2, noise2 } from '../../shared/noise.js';
 import { GB } from './world-geo.js';
 import { U } from './world-atmo.js';
@@ -8,6 +8,7 @@ import { buildVariant, tagVariants } from './hd-mats.js';
 import { isHigh } from '../core/quality.js';
 import { LEAF } from './world-tex.js';
 import { Leaf } from './world-flora.js';
+import { makeInn } from './world-inn.js';
 
 const PI = Math.PI, TAU = PI * 2;
 let PROPS = null;
@@ -235,8 +236,12 @@ function hall(g, p, o) { // обща правоъгълна къща с двус
   if (o.porch) { for (const s of [1, -1]) post(g.mat('logs', DWOOD), s * 1.5, d / 2 + 1.6, 2.4, 0.1, -0.3); g.mat(o.roof, o.rc, 0, 0.35).quad([-2, 2.1, d / 2 + 1.95], [2, 2.1, d / 2 + 1.95], [2, 2.9, d / 2], [-2, 2.9, d / 2]).quad([2, 2.05, d / 2 + 1.95], [-2, 2.05, d / 2 + 1.95], [-2, 2.85, d / 2], [2, 2.85, d / 2], [0.5, 0.5, 0.5, 0.5]); g.mat('planks', '#b08a62').box(3.4, 0.2, 1.7, 0, -o.base + 0.02, d / 2 + 0.95); } g.pop(); }
 
 let FX = null; const _v = new THREE.Vector3();
-function fire(p, g, x, y, z, s) { if (!FX) return; _v.set(x, y, z).applyMatrix4(g.m); FX.fires.push([_v.x, _v.y, _v.z, s]); }
+/** cap: силата на близката светлина нощем (денем четвърт); за огън до стена или в стая. */
+function fire(p, g, x, y, z, s, cap = 99) { if (!FX) return; _v.set(x, y, z).applyMatrix4(g.m); FX.fires.push([_v.x, _v.y, _v.z, s, cap]); }
+/** Пламъче на свещ: само картинка, без близка светлина. */
+function candle(p, g, x, y, z, s) { if (!FX) return; _v.set(x, y, z).applyMatrix4(g.m); FX.candles.push([_v.x, _v.y, _v.z, s]); }
 function smoke(p, g, x, y, z) { if (!FX) return; _v.set(x, y, z).applyMatrix4(g.m); FX.smokes.push([_v.x, _v.y, _v.z, 1]); }
+B.inn = makeInn({ prop, fire, candle, smoke, strip, win });
 const DETAIL = new Set(['stall', 'well', 'cart', 'crates', 'barrels', 'woodpile', 'drying', 'brazier', 'campfire', 'horsetail', 'bones', 'boat', 'stakes', 'st_workbench', 'st_forge', 'st_cooking', 'st_cauldron', 'st_loom']);
 
 const FV = /* glsl */`attribute vec4 iP; attribute vec2 iK; uniform float uTime; varying vec2 vU; varying float vA; varying float vK, vH; varying vec3 vW; uniform vec4 uC0, uC1;
@@ -271,16 +276,24 @@ export function createTowns({ scene, atlas, noiseTex, quality }) {
   const fg = new THREE.InstancedBufferGeometry(), MAX = 600; fg.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); fg.setIndex([0, 1, 2, 0, 2, 3]); const fP = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), fK = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2); fg.setAttribute('iP', fP); fg.setAttribute('iK', fK); fg.instanceCount = 0;
   const fm = new THREE.Mesh(fg, new THREE.ShaderMaterial({ vertexShader: FV, fragmentShader: FF, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, map: { value: atlas }, uNoise: { value: noiseTex }, uC0: { value: new THREE.Vector4(...LEAF.flame) }, uC1: { value: new THREE.Vector4(...LEAF.smoke) } } })); fm.frustumCulled = false; fm.renderOrder = 6; fm.name = 'fires'; scene.add(fm);
   function build(id) {
-    const main = new GB(), det = new GB(), vr = new Map([[main, []], [det, []]]), fx = FX = { fires: [], smokes: [] }; main.fl = det.fl = 0;
-    for (const p of by.get(id)) { const f = B[p.t]; if (!f) continue; const g = DETAIL.has(p.t) ? det : main, R = rng((hash2(Math.round(p.x * 10), Math.round(p.z * 10), 8) * 4294967296) >>> 0); vr.get(g).push([g.p.length / 3, buildVariant(p, p.x, p.z), heightAt(p.x, p.z)]); g.push(p.x, heightAt(p.x, p.z), p.z, p.rot); f(g, p, R); g.st.length = 1; }
+    const main = new GB(), det = new GB(), vr = new Map([[main, []], [det, []]]), fx = FX = { fires: [], smokes: [], candles: [] }; main.fl = det.fl = 0;
+    for (const p of by.get(id)) { const f = B[p.t]; if (!f) continue; const g = DETAIL.has(p.t) ? det : main, R = rng((hash2(Math.round(p.x * 10), Math.round(p.z * 10), 8) * 4294967296) >>> 0); vr.get(g).push([g.p.length / 3, buildVariant(p, p.x, p.z), heightAt(p.x, p.z)]); g.push(p.x, heightAt(p.x, p.z), p.z, p.rot); if (p.t === 'inn') { vr.get(det).push([det.p.length / 3, 0, heightAt(p.x, p.z)]); det.push(p.x, heightAt(p.x, p.z), p.z, p.rot); } f(g, p, R, det); g.st.length = det.st.length = 1; }
     FX = null; const c = POIS[id], out = { x: c.x, z: c.z, r: c.radius, fx, meshes: [] };
     for (const [g, d] of [[main, false], [det, true]]) if (g.i.length) { const o = g.build(); o.userData.vr = vr.get(g); tagVariants(o, hq); o.translate(-c.x, 0, -c.z); const m = new THREE.Mesh(o, mat); m.position.set(c.x, 0, c.z); m.castShadow = m.receiveShadow = true; m.userData.detail = d; m.name = `town:${id}${d ? ':d' : ''}`; m.matrixAutoUpdate = false; m.updateMatrix(); scene.add(m); out.meshes.push(m); out.tris = (out.tris || 0) + g.tris; }
     for (const p of by.get(id)) if (p.t === 'samodiva_tree') { const m = new THREE.Mesh(blossomTree(0, 0, 0), leafMat); m.position.set(p.x, heightAt(p.x, p.z), p.z); m.castShadow = m.receiveShadow = true; m.name = 'blossom'; m.userData.leaf = true; scene.add(m); out.meshes.push(m); }
     return out;
   }
   let fx_ = -1, fz_ = 1e9, near = [];
-  function fires(x, z) { near = []; let n = 0; for (const b of built.values()) { if (Math.hypot(b.x - x, b.z - z) > 320) continue; for (const f of b.fx.fires) { near.push(f); for (let k = 0; k < 3 && n < MAX; k++, n++) { fP.array.set(f, n * 4); fK.array[n * 2] = 0; fK.array[n * 2 + 1] = k; } } for (const f of b.fx.smokes) for (let k = 0; k < 5 && n < MAX; k++, n++) { fP.array.set(f, n * 4); fK.array[n * 2] = 1; fK.array[n * 2 + 1] = k; } } fg.instanceCount = n; fm.visible = n > 0; fP.needsUpdate = fK.needsUpdate = true; }
+  function fires(x, z) { near = []; let n = 0; for (const b of built.values()) { if (Math.hypot(b.x - x, b.z - z) > 320) continue; for (const f of b.fx.fires) { near.push(f); for (let k = 0; k < 3 && n < MAX; k++, n++) { fP.array.set(f.slice(0, 4), n * 4); fK.array[n * 2] = 0; fK.array[n * 2 + 1] = k; } } if (Math.hypot(b.x - x, b.z - z) < 90) for (const f of b.fx.candles) if (n < MAX) { fP.array.set(f, n * 4); fK.array[n * 2] = 0; fK.array[n * 2 + 1] = 0; n++; } for (const f of b.fx.smokes) for (let k = 0; k < 5 && n < MAX; k++, n++) { fP.array.set(f, n * 4); fK.array[n * 2] = 1; fK.array[n * 2 + 1] = k; } } fg.instanceCount = n; fm.visible = n > 0; fP.needsUpdate = fK.needsUpdate = true; }
   const setQuality = (q, mats) => { hq = isHigh(q); for (const b of built.values()) for (const m of b.meshes) tagVariants(m.geometry, hq); if (mats) { mat = mats.town; leafMat = mats.leaf; for (const b of built.values()) for (const m of b.meshes) m.material = m.userData.leaf ? leafMat : mat; } view = { low: 520, medium: 900, high: 1400 }[q]; dview = { low: 80, medium: 140, high: 220 }[q]; nl = q === 'low' ? 0 : 2; lights.forEach((l) => { l.visible = nl > 0; }); };
+  /** Най-близкият хан дава светлината си на шейдъра (INN_GLSL); връща го, ако героят е вътре. */
+  let innN = null; function room(f) {
+    let n = null, bd = 160 * 160; for (const q of INNS) { const e = (q.x - f.x) ** 2 + (q.z - f.z) ** 2; if (e < bd) { bd = e; n = q; } } if (!n) { innN = null; U.uInnB.value.set(0, 0, 0, 0); return null; }
+    const here = innAt(f.x, f.z) === n && Math.abs((f.y ?? n.y) - n.y) < 6;
+    if (n !== innN) { innN = n; const p = TOWN_LAYOUT.find((q) => q.t === 'inn' && q.x === n.x && q.z === n.z), c = Math.cos(n.rot), s = Math.sin(n.rot), F = (k) => p.furn.find((q) => q.k === k), put = (i, x, y, z) => U['uInnP' + i].value.set(n.x + x * c + z * s, n.y + y, n.z - x * s + z * c), H = F('hearth'), C = F('counter'), Q = F('table');
+      U.uInnA.value.set(n.x, n.z, c, s); U.uInnC.value.set(n.wallH, n.h - n.wallH - 0.1, 0, 0); put(0, H.x + 0.75, 0.95, H.z); put(1, C.x, 1.6, C.z + 0.1); put(2, Q.x, 1.3, Q.z); U.uInnB.value.set(n.w / 2 - 0.32, n.d / 2 - 0.32, n.y, 0); }
+    U.uInnB.value.w = here ? 1 : 0; return here ? n : null;
+  }
   setQuality(quality);
   return {
     setQuality,
@@ -288,7 +301,8 @@ export function createTowns({ scene, atlas, noiseTex, quality }) {
       if (PROPS && built.size < by.size) for (;;) { let id = null, bd = view + 60; for (const k of by.keys()) if (!built.has(k)) { const c = POIS[k], d = Math.hypot(c.x - focus.x, c.z - focus.z); if (d < bd) { bd = d; id = k; } } if (!id) break; built.set(id, build(id)); fz_ = 1e9; if (!first) break; } // най-близкото първо
       for (const b of built.values()) { const d = Math.max(0, Math.hypot(b.x - cam.x, b.z - cam.z) - b.r); for (const m of b.meshes) m.visible = d < (m.userData.detail ? dview : view); }
       if (Math.hypot(focus.x - fx_, focus.z - fz_) > 6) { fx_ = focus.x; fz_ = focus.z; fires(fx_, fz_); near.sort((a, b) => (a[0] - fx_) ** 2 + (a[2] - fz_) ** 2 - (b[0] - fx_) ** 2 - (b[2] - fz_) ** 2); }
-      if (nl) lights.forEach((l, i) => { const f = near[i]; const t = U.uTime.value; if (!f || Math.hypot(f[0] - focus.x, f[2] - focus.z) > 45) l.intensity = 0; else { l.position.set(f[0], f[1] + 0.8, f[2]); l.intensity = (4 + 26 * U.uNight.value) * (0.9 + 0.1 * Math.sin(t * 13 + i * 3) + 0.06 * Math.sin(t * 29)); } });
+      const here = room(focus); if (nl && here) lights.forEach((l, i) => { const P = U['uInnP' + i].value, t = U.uTime.value; l.position.set(P.x, P.y + (i ? 0.7 : 0.5), P.z); l.intensity = (i ? 3.2 : 6) * (0.93 + 0.07 * Math.sin(t * 11 + i * 3) + 0.05 * Math.sin(t * 27)); });
+      else if (nl) lights.forEach((l, i) => { const f = near[i]; const t = U.uTime.value; if (!f || Math.hypot(f[0] - focus.x, f[2] - focus.z) > 45) l.intensity = 0; else { l.position.set(f[0], f[1] + 0.8, f[2]); l.intensity = (f[4] < 99 ? f[4] * (0.25 + 0.75 * U.uNight.value) : 4 + 26 * U.uNight.value) * (0.9 + 0.1 * Math.sin(t * 13 + i * 3) + 0.06 * Math.sin(t * 29)); } });
     },
     stats: () => Object.fromEntries([...built].map(([k, v]) => [k, v.tris])),
   };

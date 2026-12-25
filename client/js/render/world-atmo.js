@@ -22,6 +22,7 @@ export const U = {
   uFog: { value: new THREE.Vector4(0.0009, 1.35, 0.012, 0.94) }, // плътност, степен, спад с височината, таван
   uNight: { value: 0 }, uWind: { value: 1 }, uCloud: { value: 0.45 }, uFocus: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() }, uSnow: { value: 0 },
   uSea: { value: new THREE.Vector4(0, 0, 0, 1) }, uSeaCol: { value: new THREE.Color(0.02, 0.2, 0.24) }, // под вода: 0/1, ниво на повърхността, сила на каустиката, гъстота; цвят на водата
+  uInnA: { value: new THREE.Vector4(0, 0, 1, 0) }, uInnB: { value: new THREE.Vector4() }, uInnC: { value: new THREE.Vector4(3.2, 2, 0, 0) }, uInnP0: { value: new THREE.Vector3() }, uInnP1: { value: new THREE.Vector3() }, uInnP2: { value: new THREE.Vector3() }, // близкият хан: x, z, cos, sin | полуширини, под, героят вътре | стена, било | огнище, тезгях, трапеза
   uMist: { value: new THREE.Vector4(0, 0, 0.12, 0) }, // мъгла в ниското: гъстота, ниво на долината, спад, движение
 };
 export const ATMO_GLSL = /* glsl */`
@@ -62,6 +63,17 @@ vec3 atmoFog(vec3 col, vec3 wp, vec3 cam){
   }
   return col;
 }`;
+/** Вътре в хана небето не свети: стаята се осветява от огнището, свещите и прозорците, еднакво на всички нива. */
+const INN_GLSL = /* glsl */`
+uniform vec4 uInnA, uInnB, uInnC; uniform vec3 uInnP0, uInnP1, uInnP2;
+bool innIn(vec3 p){ vec2 e = p.xz - uInnA.xy, l = abs(vec2(e.x * uInnA.z - e.y * uInnA.w, e.x * uInnA.w + e.y * uInnA.z)); float y = p.y - uInnB.z; return l.x < uInnB.x && l.y < uInnB.y && y > -0.3 && y < uInnC.x + uInnC.y * (1.0 - l.x / (uInnB.x + 0.32)); }`;
+const INN_LIGHT = /* glsl */`
+vec3 innLamp(vec3 p, vec3 n, vec3 q, float k){ vec3 d = q - p; float l = length(d); return vec3(max(dot(n, d) / max(l, 0.05) * 0.62 + 0.38, 0.0) / (1.0 + l * l * k)); }
+vec3 innLight(vec3 p, vec3 n){
+  float day = 1.0 - uNight, f = 0.92 + 0.06 * sin(uTime * 9.0) + 0.05 * sin(uTime * 21.0 + 1.0);
+  return mix(vec3(0.27, 0.185, 0.125), vec3(0.66, 0.585, 0.475), day) * (0.86 + 0.14 * n.y)
+    + vec3(1.0, 0.47, 0.17) * INN_H * f * innLamp(p, n, uInnP0, 0.22) + vec3(1.0, 0.63, 0.31) * 0.62 * innLamp(p, n, uInnP1, 0.42) + vec3(1.0, 0.63, 0.31) * 0.75 * innLamp(p, n, uInnP2, 0.5);
+}`;
 /** Вмъква атмосферата в стандартен материал. patch(shader) прави останалото. */
 export function atmo(mat, patch, key) {
   mat.fog = false;
@@ -76,6 +88,19 @@ export function atmo(mat, patch, key) {
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\n' + ATMO_GLSL)
       .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb = atmoFog(gl_FragColor.rgb, vWPos, cameraPosition);');
     patch?.(s);
+    if (mat.defines?.FLAG !== undefined) { // градежите: светлината в хана и черупката му, която не закрива стаята
+      s.vertexShader = s.vertexShader.replace('varying vec3 vWPos;', 'varying vec3 vWPos;\n' + INN_GLSL).replace('if (aLay.z > 0.5)', 'if (aLay.z > 0.5 && aLay.z < 1.5)')
+        .replace('vWPos = (modelMatrix * wpA).xyz; }', 'vWPos = (modelMatrix * wpA).xyz; if (aLay.z > 1.5 && uInnB.w > 0.5 && distance(vWPos.xz, uInnA.xy) < 14.0 && !innIn(cameraPosition)) gl_Position = vec4(2.0, 2.0, 2.0, 1.0); }');
+      s.fragmentShader = s.fragmentShader.replace('varying vec3 vWPos;', 'varying vec3 vWPos;\n' + INN_GLSL).replace('void main() {', (mat.defines.LOWQ ? '#define INN_H 1.7' : '#define INN_H 1.05') + INN_LIGHT + '\nvoid main() {')
+        .replace('#include <opaque_fragment>', `if (uInnB.x > 0.0 && innIn(vWPos)) {
+          outgoingLight = diffuseColor.rgb * innLight(vWPos, inverseTransformDirection(normal, viewMatrix)) + totalEmissiveRadiance;
+          #ifndef LOWQ
+            outgoingLight += reflectedLight.directDiffuse + reflectedLight.directSpecular * 0.6;
+          #endif
+          if (vL.y > 0.8 && floor(vL.x + 0.5) == 13.0) outgoingLight = mix(vec3(1.5, 1.22, 0.78), vec3(0.055, 0.075, 0.14), uNight) * (0.8 + 0.2 * vC.g);
+        }
+        #include <opaque_fragment>`);
+    }
   };
   mat.customProgramCacheKey = () => 'w681' + (key || '');
   return mat;

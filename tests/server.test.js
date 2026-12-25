@@ -213,7 +213,7 @@ test('търговия, пътуване, занаяти, таланти, кон
 
   const tr = Object.values(NPCS).find((n) => n.role === 'travel' && n.city === 'pliska') || Object.values(NPCS).find((n) => n.role === 'travel'), te = a.npc(tr.id), to = tr.city === 'odesos' ? 'serdika' : 'odesos';
   a.p.gold = 5000; a.send({ t: 'travel', npc: te.id, to }); assert.match(a.err(), /извърви/); a.at(POIS[to].x, POIS[to].z); run(1100); assert.equal(a.last('discover').poi, to); assert.ok(a.p.visited.includes(to));
-  a.npc(tr.id); a.send({ t: 'interact', id: te.id }); const cost = a.last('npc').travel.find((x) => x.to === to).cost; a.send({ t: 'travel', npc: te.id, to }); assert.equal(a.p.gold, 5000 - cost + 0, a.err()); assert.ok(Math.hypot(a.p.x - POIS[to].x, a.p.z - POIS[to].z) < POIS[to].radius);
+  a.npc(tr.id); a.send({ t: 'interact', id: te.id }); const cost = a.last('npc').travel.find((x) => x.to === to).cost; a.send({ t: 'travel', npc: te.id, to }); assert.equal(a.p.gold, 5000 - cost + 0, a.err()); assert.ok(a.p.ride); for (let i = 0; i < 200 && a.p.ride; i++) run(1000); assert.ok(Math.hypot(a.p.x - POIS[to].x, a.p.z - POIS[to].z) < POIS[to].radius);
 
   const crafts = Object.values(PROFESSIONS).filter((p) => p.kind === 'craft'), learn = (p) => { const n = Object.values(NPCS).find((x) => x.trains?.includes(p.id)); assert.ok(n, 'няма учител за ' + p.id); a.send({ t: 'learnProf', npc: a.npc(n.id).id, prof: p.id }); };
   crafts.slice(0, 3).forEach(learn); assert.equal(crafts.filter((p) => a.p.profs[p.id]).length, 2); a.send({ t: 'forgetProf', prof: crafts[0].id }); learn(crafts[2]); assert.ok(a.p.profs[crafts[2].id]);
@@ -442,7 +442,7 @@ test('стар запис: постройки и сандъци се връща�
   { const s = setup(store); s.game.save(); const k = JSON.parse(store.json); assert.equal(k.structs, undefined); assert.equal(k.refunds.length, 1, 'запис преди да е влязъл'); }
   for (let round = 0; round < 3; round++) { // влиза, записва, пуска наново
     const s = setup(store), b = s.client(); b.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: 'tayna1' }).send({ t: 'enter', charId: c.id }); b.p = [...s.world.players.values()][0];
-    const w = b.last('welcome').you; assert.equal(w.inventory.length, INV_SIZE); assert.equal(w.inventory[39].qty, 3); assert.equal(w.gold, 55); assert.equal(w.bind, null); assert.equal(s.world.structures.size, 0);
+    const w = b.last('welcome').you; assert.equal(w.inventory.length, INV_SIZE); assert.equal(w.inventory[39].qty, 3); assert.equal(w.gold, 55); assert.equal(w.bind.city, 'pliska'); assert.equal(s.world.structures.size, 0);
     assert.equal(census(s.world, material), 3 + 20 * max + sum(), 'кръг ' + round); assert.equal(census(s.world, hammer), 1 + (cost.item === hammer ? 2 * cost.qty : 0)); if (cost.item !== material) assert.equal(census(s.world, cost.item), cost.qty * 2);
     const g = [...s.world.entities.values()].filter((e) => e.kind === 'grave'); assert.equal(g.length, 1); assert.equal(g[0].owner, c.id);
     b.send({ t: 'leave' }).send({ t: 'enter', charId: c.id }); assert.equal(census(s.world, material), 3 + 20 * max + sum(), 'второ влизане');
@@ -583,4 +583,26 @@ test('двубой: в дружина, отброяване, 1 живот вме
   start(); D(b, 'stop'); assert.equal(a.last('duelEnd').won, null, 'преди началото няма победител');
   start(); run(3200); b.at(wild.x + 80, wild.z); run(7000); assert.equal(b.last('duelEnd').won, false, 'избяга'); b.at(wild.x + 2, wild.z);
   start(); run(3200); b.p.god = false; world.combat.dealDamage(null, b.p, 1e6, { noMods: true }); run(700); assert.equal(a.p.duel, null);
+});
+
+test('странноприемници: стопанинът прави дом, „Път към дома“ връща вътре, пази се в записа', async () => {
+  const { INNS, innAt, POIS, CITIES } = await import('../shared/world.js'); assert.equal(INNS.length, CITIES.length);
+  const { run, client, game, storage, world } = setup(), a = client().enter('gost1', 'Гостян'); assert.equal(a.p.bar[9], 'home'); assert.equal(a.p.home, 'pliska');
+  const inn = INNS.find((n) => n.city === 'odesos'), keeper = [...world.entities.values()].find((e) => e.kind === 'npc' && e.def.role === 'inn' && e.def.city === 'odesos'); assert.equal(innAt(keeper.x, keeper.z), inn);
+  a.send({ t: 'bind', npc: keeper.id }); assert.equal(a.p.home, 'pliska', 'отдалеч не става'); a.at(inn.spot.x, inn.spot.z); a.send({ t: 'bind', npc: keeper.id }); assert.equal(a.p.home, 'odesos');
+  a.at(wild.x, wild.z); a.send({ t: 'cast', ability: 'home' }); assert.ok(a.p.cast); run(3000); a.p.x += 2; run(500); assert.equal(a.p.cast, null, 'движението прекъсва'); assert.ok(!(a.p.cooldowns.home > world.now));
+  a.send({ t: 'cast', ability: 'home' }); run(6500); assert.equal(innAt(a.p.x, a.p.z), inn); assert.ok(a.p.cooldowns.home > world.now + 500e3);
+  game.save(); const c = setup(storage).client(); c.send({ t: 'auth', mode: 'login', user: 'gost1', pass: 'tayna1' }).send({ t: 'enter', charId: a.p.charId }); assert.equal(c.last('welcome').you.bind.city, 'odesos');
+  const city = (n) => POIS[n.city]; for (const n of INNS) assert.ok(Math.hypot(n.x - city(n).x, n.z - city(n).z) < city(n).radius);
+});
+
+test('конска поща: вози по пътя между всички градове, никой не я закача, слиза в града', async () => {
+  const { CITIES, heightAt, isSea } = await import('../shared/world.js'), { rideRoute, ridePose } = await import('../shared/ride.js');
+  for (const x of CITIES) for (const y of CITIES) if (x !== y) { const R = rideRoute({ from: x.id, to: y.id, x: x.x + 10, z: x.z, t0: 0 }); assert.ok(R && R.total > 300 && R.ms < 180e3, `${x.id} → ${y.id}`); }
+  { const R = rideRoute({ from: 'pliska', to: 'serdika', x: CITIES[0].x + 10, z: CITIES[0].z, t0: 0 }); let o = ridePose(R, 0); for (let t = 50; t <= R.ms; t += 50) { const q = ridePose(R, t), d = Math.hypot(q.x - o.x, q.z - o.z); assert.ok(d < 2.2, 'без скокове'); assert.ok(Math.abs(q.y - o.y) < 3, 'без пропадане'); o = q; } }
+  const { run, client, game, storage, world } = setup(), a = client().enter('pytnik1', 'Пътник'); a.p.visited.push('odesos'); a.p.gold = 500;
+  const g = [...world.entities.values()].find((e) => e.kind === 'npc' && e.def.role === 'travel' && e.def.city === 'pliska'); a.at(g.x + 1, g.z); a.send({ t: 'travel', npc: g.id, to: 'odesos' }); assert.ok(a.p.ride && a.p.mounted);
+  const x0 = a.p.x, z0 = a.p.z; run(6000); assert.ok(Math.hypot(a.p.x - x0, a.p.z - z0) > 80); a.send({ t: 'attack', on: true }); a.send({ t: 'mount', on: false }); a.send({ t: 'move', x: x0, y: 0, z: z0, yaw: 0, anim: 'run' }); assert.ok(a.p.ride && Math.hypot(a.p.x - x0, a.p.z - z0) > 80);
+  const mob = { kind: 'mob', id: 'x', def: {} }; assert.equal(world.combat.canAttack(mob, a.p), false);
+  game.save(); const saved = [...setup(storage).game.world.entities.values()].length; assert.ok(saved); run(60e3); assert.equal(a.p.ride, null); assert.equal(a.p.mounted, false); const o = CITIES.find((c) => c.id === 'odesos'); assert.ok(Math.hypot(a.p.x - o.x, a.p.z - o.z) < o.radius * 0.5);
 });

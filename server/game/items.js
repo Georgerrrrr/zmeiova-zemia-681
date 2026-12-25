@@ -196,7 +196,8 @@ export function installItems(G) {
     if (p.combatUntil > world.now) return s.error(tx('Не може по време на бой.'));
     if (p.gold < o.cost) return s.error(tx('Нямаш достатъчно злато.'));
     p.gold -= o.cost; world.dirty(p, 'gold');
-    const c = POIS_[m.to], at = G.findSpot(c.x, c.z);
+    if (G.rideStart(p, e.def.city, m.to)) return;
+    const c = POIS_[m.to], at = G.findSpot(c.x, c.z); // няма път: пренася го направо
     world.place(p, at.x, at.y, at.z); world.toast(p, tx('Пристигна в {poi}.', { poi: ['POIS', c.id] }), 'info');
   });
   G.on('learnProf', { state: 'game' }, (s, m) => {
@@ -245,6 +246,7 @@ export function installItems(G) {
     const p = s.player;
     if (!on) return G.dismount(p);
     if (p.mounted || p.mountAt) return;
+    if (p.dungeon) return s.error(tx('Конят не иска под земята.'));
     if (!countItem(p.inventory, SADDLE)) return s.error(tx('Трябва ти оседлан кон. Питай коняря.'));
     if (p.level < MOUNT_LEVEL) return s.error(tx('Нужно е ниво {level}.', { level: MOUNT_LEVEL }));
     if (p.combatUntil > world.now || p.cast) return s.error(tx('Не може по време на бой.'));
@@ -253,7 +255,9 @@ export function installItems(G) {
     world.combat.setAttack(p, false); world.dirty(p, 'cast'); world.emit({ k: 'castStart', src: p.id, ability: 'mount', dur: MOUNT_CAST_MS, tgt: null }, p.x, p.z);
   }
   G.on('mount', { state: 'game' }, (s, m) => mount(s, m.on === true));
+  G.npcFor = npcFor;
   G.mountTick = (p) => {
+    if (p.ride) return;
     if ((p.mounted || p.mountAt) && (p.dead || p.combatUntil > world.now || p.cast || !countItem(p.inventory, SADDLE))) return G.dismount(p);
     if (!p.mountAt) return;
     if (!within(p, p.mountPos, 1)) return G.mountStop(p);

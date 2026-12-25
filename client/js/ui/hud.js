@@ -9,12 +9,13 @@ import { portrait, npcPortrait } from './portrait.js';
 import { barIcon, barCard, wireBar, itemIcon } from './slots.js';
 import { itemSlot, nameEl } from './gear.js';
 import { auraCard, itemCard, textCard } from './tips.js';
-import { objective, item, pick, mobIcon, resOf, countItem, npcCity, escortOf } from './names.js';
+import { objective, item, pick, poiName, mobIcon, resOf, countItem, npcCity, escortOf } from './names.js';
 import { isTracked } from './win/hero.js';
 import { createMinimap } from './minimap.js';
 import { createChat } from './chat.js';
 import { loadSeen, reveal } from './mapart.js';
-import { T, trMsg } from '../i18n/index.js';
+import { T, LANG, trMsg } from '../i18n/index.js';
+import { dungeonAt } from '../../shared/dungeons.js';
 
 const MICRO = [['character', 'person', T('Герой'), 'C'], ['inventory', 'bag', T('Раница'), 'I'], ['spells', 'book', T('Умения'), 'P'], ['talents', 'star', T('Таланти'), 'N'], ['quests', 'quest', T('Поръки'), 'L'], ['map', 'map', T('Карта'), 'M'], ['crafting', 'anvil', T('Занаят'), 'K'], ['professions', 'sickle', T('Умения на ръцете'), 'J'], ['social', 'people', T('Дружина'), 'O'], ['menu', 'gear', T('Меню'), 'Esc']];
 
@@ -31,7 +32,7 @@ export function createHud(ctx) {
   }
   function castBar(cls) {
     const f = h('i'), t = h('span'), el = h('div', { class: 'cast ' + cls, hidden: true }, f, t); let key = null, anim = null;
-    return { el, set(c) { const k = c ? c.ability + c.start : null; if (k === key) return; key = k; anim?.cancel(); anim = null; if (!c) { setShown(el, false); return; } const a = pick(ABILITIES, c.ability), n = now(), d = Math.max(1, c.end - c.start), k0 = Math.max(0, Math.min(1, (n - c.start) / d)); setText(t, c.ability === 'mount' ? T('Викаш коня…') : a?.name || T('Изричане')); setVar(el, '--cc', a?.color || '#e8b94a'); setShown(el, true); anim = f.animate?.([{ transform: `scaleX(${k0})` }, { transform: 'scaleX(1)' }], { duration: Math.max(1, c.end - n), fill: 'forwards' }); } };
+    return { el, set(c) { const k = c ? c.ability + c.start : null; if (k === key) return; key = k; anim?.cancel(); anim = null; if (!c) { setShown(el, false); return; } const a = pick(ABILITIES, c.ability), n = now(), d = Math.max(1, c.end - c.start), k0 = Math.max(0, Math.min(1, (n - c.start) / d)); setText(t, c.ability === 'mount' ? T('Викаш коня…') : c.ability === 'ride' ? T('Конска поща към {poi}', { poi: poiName(c.to) }) : a?.name || T('Изричане')); setVar(el, '--cc', a?.color || '#e8b94a'); setShown(el, true); anim = f.animate?.([{ transform: `scaleX(${k0})` }, { transform: 'scaleX(1)' }], { duration: Math.max(1, c.end - n), fill: 'forwards' }); } };
   }
   // ---------- играч ----------
   const pName = h('b', { class: 'nm' }), pLvl = h('span', { class: 'lvl' }), pMed = h('div', { class: 'medal' }), hp = bar('hp', T('Живот')), res = bar('res', T('Запас')), sta = bar('sta', T('Издръжливост')), foods = h('div', { class: 'foods' }), pAur = auraRow('mine'), flag = h('span', { class: 'flags' });
@@ -153,8 +154,9 @@ export function createHud(ctx) {
     if (has('foods')) foodsR(m); if (has('quests')) trackR(m);
     if (has('combat', 'rested', 'pvp', 'mounted')) fill(flag, m.combat ? ico('swords', '#ff6a55') : m.rested ? ico('campfire', '#ffb35a') : null, m.pvp ? ico('skull', '#ff8a7a') : null, m.mounted ? ico('horse', '#e8c872') : null);
     if (has('inventory')) near(state.near); if (has('talentPoints')) { const b = micro.querySelector('[data-w=talents]'); setClass(b, 'glow', m.talentPoints > 0); }
-    if (m.region !== region) { region = m.region; const r = pick(REGIONS, region); setText(reg, r?.name || T('Незнайна земя')); if (r && !all) announce(r.name, T('{sub} · нива {level}–{level2}', { sub: r.sub, level: r.level[0], level2: r.level[1] }), 'reg'); }
-    D.clear(); deathR(m); cellsR(m); targetR(); partyR(); pAur.tick(m.auras); cast.set(m.cast && m.cast.end > now() ? m.cast : null); mini.tick();
+    const dg = dungeonAt(state.pos.x, state.pos.z)?.d; if (dg && region !== dg.id) { region = dg.id; const en = LANG === 'en'; setText(reg, en ? dg.en : dg.name); announce(en ? dg.en : dg.name, en ? dg.loreEn : dg.lore, 'reg'); }
+    if (!dg && m.region !== region) { region = m.region; const r = pick(REGIONS, region); setText(reg, r?.name || T('Незнайна земя')); if (r && !all) announce(r.name, T('{sub} · нива {level}–{level2}', { sub: r.sub, level: r.level[0], level2: r.level[1] }), 'reg'); }
+    D.clear(); deathR(m); cellsR(m); targetR(); partyR(); pAur.tick(m.auras); cast.set(m.ride && state.ride?.end > now() ? { ability: 'ride', to: state.ride.to, start: state.ride.start, end: state.ride.end } : m.cast && m.cast.end > now() ? m.cast : null); mini.tick();
     const t = performance.now(); arrowsR(t); if (t > t2) {
       t2 = t + 1000; const n = now(), night = isNight(n), f = dayFraction(n) * 24; if (night !== clkN) { clkN = night; fill(clkI, ico(night ? 'moon' : 'sun', night ? '#bcd3ff' : '#ffd23e')); } setText(clkT, `${String(Math.floor(f)).padStart(2, '0')}:${f % 1 < 0.5 ? '00' : '30'}`); const fps = store.get('fps', false); setShown(net_, fps); if (fps) setText(net_, T('{fps} кадъра · {ping} мс', { fps: state.fps ?? '–', ping: state.ping || 0 }));
       for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } reveal(state.pos.x, state.pos.z); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));

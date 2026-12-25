@@ -20,7 +20,7 @@ export function installSocial(G) {
 
   const info = (pt, id) => {
     const p = byChar(id);
-    if (p) pt.cache.set(id, { id: p.id, charId: id, name: p.name, classId: p.classId, level: p.level, hp: Math.ceil(p.hp), maxHp: p.maxHp, res: Math.round(p.res), maxRes: p.maxRes, x: Math.round(p.x), z: Math.round(p.z), dead: p.dead });
+    if (p) pt.cache.set(id, { id: p.id, charId: id, name: p.name, classId: p.classId, level: p.level, hp: Math.ceil(p.hp), maxHp: p.maxHp, res: Math.round(p.res), maxRes: p.maxRes, x: Math.round(p.x), z: Math.round(p.z), dead: p.dead, dungeon: p.dungeon?.id || null });
     return { ...pt.cache.get(id), online: !!p, leader: pt.leader === id };
   };
   const pushParty = (pt) => {

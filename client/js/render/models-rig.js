@@ -69,9 +69,14 @@ export function makeSkinned(geometry, def, material, radius = 1.4, cy = 1) {
 export const HB = ['hips', 'spine', 'chest', 'head', 'uarmL', 'farmL', 'handL', 'slotL', 'uarmR', 'farmR', 'handR', 'slotR', 'thighL', 'shinL', 'footL', 'toeL', 'thighR', 'shinR', 'footR', 'toeR'];
 export const UPPER = new Uint8Array(HB.length).fill(1); for (const i of [0, 12, 13, 14, 15, 16, 17, 18, 19]) UPPER[i] = 0;
 export const clips = {}; let ready = null;
-export const clipsLoaded = () => ready || (ready = fetch(new URL('../../assets/models/anim.bin', import.meta.url)).then((r) => { if (!r.ok) throw new Error('anim ' + r.status); return r.arrayBuffer(); }).then((b) => {
-  const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), all = new Int16Array(b, 4 + n);
+const CLIPS = 81; // толкова клипове знае този код; при нов клип в anim.bin се вдига
+const getClips = (q, o) => fetch(new URL('../../assets/models/anim.bin', import.meta.url) + q, o).then((r) => { if (!r.ok) throw new Error('anim ' + r.status); return r.arrayBuffer(); }).then((b) => { const n = new DataView(b).getUint32(0, true); return { b, n, H: JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) }; });
+export const clipsLoaded = () => ready || (ready = getClips('').then(async (a) => {
+  // Кодът идва винаги пресен, но anim.bin може да е стар от кеша на браузъра: липсващ клип оставя тялото разпънато на кръст. Тогава се тегли наново, покрай кеша.
+  if (a.H.clips.length < CLIPS) a = await getClips('?n=' + CLIPS, { cache: 'reload' }).catch(() => a);
+  const { b, n, H } = a, all = new Int16Array(b, 4 + n);
   for (const c of H.clips) clips[c.n] = { name: c.n, frames: c.f, dur: c.d, loop: !!c.l, speed: Math.abs(c.v || 0), ds: c.ds || 0.6, hit: c.h || 0, data: all.subarray(c.o, c.o + c.f * 83) };
+  clips.breast ||= clips.swim; clips.tread ||= clips.swim; // и без мрежа да има поза за водата
   return true;
 }).catch((e) => { console.warn('Анимациите не се заредиха, ползвам прости пози', e); return false; }));
 

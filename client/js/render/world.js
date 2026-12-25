@@ -1,6 +1,6 @@
 // Рендер на света: терен, вода, небе, светлина, мъгла, растителност, селища. Собственик: world-smith.
 import * as THREE from 'three';
-import { heightAt, regionAt, waterAt } from '../../shared/world.js';
+import { heightAt, regionAt, waterAt, innAt } from '../../shared/world.js';
 import { dayFraction } from '../../shared/constants.js';
 import { U, dayAt } from './world-atmo.js';
 import { baseQuality } from '../core/quality.js';
@@ -38,7 +38,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2;
   const mood = { fog: 1, cloud: 0.45, tint: new THREE.Color('#cfe6c8'), k: 0.05, mist: 0.6, base: 0 }, tc = new THREE.Color(), right = new THREE.Vector3(), up = new THREE.Vector3(), fwd = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0);
   const cascades = createCascades(scene, sun);
-  let q = quality, region = null, first = true, mx = 0, mz = 0, low = 0, sunk = 0, caustics = 0;
+  let q = quality, region = null, first = true, mx = 0, mz = 0, low = 0, sunk = 0, cosy = 0, caustics = 0;
   camera.far = Math.max(camera.far, 4200); camera.updateProjectionMatrix();
 
   function setQuality(nq) {
@@ -64,6 +64,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
       mood.base += (low - mood.base) * (first ? 1 : Math.min(1, dt * 0.3)); const dawn = THREE.MathUtils.smoothstep(f, 0.19, 0.26) * (1 - THREE.MathUtils.smoothstep(f, 0.3, 0.42)), eve = THREE.MathUtils.smoothstep(f, 0.72, 0.79) * (1 - THREE.MathUtils.smoothstep(f, 0.84, 0.95)), w = Math.max(dawn, eve * 0.55, 0.1); U.uMist.value.set(0.0075 * w * mood.mist, mood.base + 1.5, 0.16, 0); }
     U.uLightCol.value.copy(D.light).multiplyScalar(D.li / Math.PI); U.uSunCol.value.copy(D.light); U.uAmb.value.copy(D.hemi).multiplyScalar(D.hi / Math.PI);
     sun.color.copy(D.light); sun.intensity = D.li; hemi.color.copy(D.hemi); hemi.groundColor.copy(D.gnd); hemi.intensity = D.hi;
+    cosy += ((innAt(focus.x, focus.z) ? 1 : 0) - cosy) * (first ? 1 : Math.min(1, dt * 4)); if (cosy > 0.01) { const k = cosy * (0.55 + 0.25 * D.night); hemi.color.lerp(tc.set('#ffd9ae'), k); hemi.groundColor.lerp(tc.set('#b9855a'), k); hemi.intensity += (2.3 - hemi.intensity) * cosy; } // в хана героите се огряват меко от стените
     scene.fog.color.copy(U.uSkyHor.value); scene.fog.density = U.uFog.value.x * 0.9; dive();
     // сенките следват героя, прикрепени към текселите, за да не трептят
     const L = U.uLightDir.value, [size, ext] = SHADOW[baseQuality(q)]; if (cascades.update(focus, L)) return; sun.target.position.copy(focus);

@@ -8,6 +8,7 @@ export const textKey = (text, sex = 'm') => 't:' + hashStr(text).toString(36) + 
 
 // id: [глас, темпо]. M2 сред хората има само ханът; в един град гласовете не се повтарят.
 export const NPC_CAST = {
+  gostilnitsa_milena: ['F2', 1.02], gostilnik_agaton: ['M3', 1.03], gostilnitsa_tuga: ['F1', 0.97], gostilnik_dragan: ['M5', 1.02], gostilnitsa_baba_vela: ['F5', 0.88], gostilnik_tsenzorin: ['M1', 0.95], gostilnitsa_zlata: ['F4', 1], gostilnik_leontiy: ['M4', 0.98], gostilnitsa_rodopa: ['F3', 0.96], gostilnik_bitus: ['M3', 0.94], gostilnitsa_teodora: ['F5', 1.02], gostilnik_velizar: ['M2', 1.05], gostilnitsa_bozhana: ['F1', 1.04],
   asparuh: ['M2', 0.94], boyana: ['F1', 1], kolobar_irtish: ['M5', 0.92], kovach_chok: ['M4', 1.04], rada_tkach: ['F3', 1], targovets_mitra: ['F5', 1.06], konyar_altsek: ['M1', 0.98], vodach_pliska: ['F2', 1],
   kapitan_diza: ['F5', 0.95], solar_velko: ['M4', 1], targovka_zoya: ['F3', 1.05], kozhar_grod: ['M3', 0.96], vodach_odesos: ['M1', 1],
   boila_telets: ['M4', 1], ribar_nestor: ['M5', 0.93], targovets_maksim: ['M1', 1.04], kozhuhar_kubiar: ['M3', 0.96], vodach_dorostol: ['F1', 1],

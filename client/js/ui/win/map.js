@@ -1,10 +1,12 @@
 import { POIS, project } from '../../../shared/geo.js';
+import { DUNGEON_GATES, surfaceAt } from '../../../shared/world.js';
+import { DUNGEONS } from '../../../shared/dungeons.js';
 import { REGIONS } from '../../../shared/constants.js';
 import { MOBS, NPCS, QUESTS, ITEMS } from '../../../shared/data/index.js';
 import { h, ico, fill } from '../dom.js';
 import { iconPath } from '../icons.js';
 import { mapArt, fogArt, borderPath, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO } from '../mapart.js';
-import { T } from '../../i18n/index.js';
+import { T, LANG } from '../../i18n/index.js';
 import { questHelp } from '../../core/questhelp.js';
 
 const ICON = { altar: 'skull', barrow: 'tomb', camp: 'camp', ruin: 'ruin', landmark: 'star' };
@@ -13,7 +15,7 @@ const FONT = 'Madara, Georgia, serif';
 export default {
   id: 'map', title: T('Карта на българските земи'), icon: 'map', cls: 'w-map',
   build(ctx) {
-    const { state } = ctx, cv = h('canvas', { class: 'mapcv', 'aria-label': T('Карта') }), wrap = h('div', { class: 'mapwrap' }, cv), side = h('div', { class: 'mapside scroll' });
+    const { state } = ctx, here = () => surfaceAt(state.pos.x, state.pos.z), cv = h('canvas', { class: 'mapcv', 'aria-label': T('Карта') }), wrap = h('div', { class: 'mapwrap' }, cv), side = h('div', { class: 'mapside scroll' });
     const g = cv.getContext('2d'); let art = null, z = 1, cx = 0, cy = 0, vw = 0, vh = 0, dpr = 1, dirty = true, sel = null, hits = [], fq = null;
     const isKnown = (p) => !!state.me?.discovered?.includes?.(p.id) || isSeen(p.x, p.z);
     const minZ = () => Math.max(Math.min(vw / MW, vh / MH), 0.2), P = (x, zz) => [((x + GEO.width / 2) * SCALE - cx) * z + vw / 2, ((zz + GEO.depth / 2) * SCALE - cy) * z + vh / 2];
@@ -65,11 +67,12 @@ export default {
         g.font = `${px}px ${FONT}`; const w = g.measureText(full).width + 6, ly = y + s * 0.78 + px * 0.75;
         if ((city || z > 1.15 || p === sel) && (fits(x, ly, w, px - 3) || p === sel)) { label(full, x, ly, px, known ? (city ? '#fff0c2' : '#f0d9a6') : '#e0cfa6'); if (mod && (p === sel || (!small && city) || z > 1.3) && (fits(x, ly + px * 0.9, w, px * 0.7) || p === sel)) label(mod, x, ly + px * 0.95, px * 0.78, '#e6d3a2', { w: 3 }); }
       }
+      for (const q of DUNGEON_GATES) { const [x, y] = P(q.x, q.z), d = DUNGEONS[q.id]; if (x < -40 || y < -40 || x > vw + 40 || y > vh + 40) continue; icon('skull', x, y, 17, '#e6c8ff', '#7a3fb0'); if (z > 0.9) label(LANG === 'en' ? d.en : d.name, x, y - 17, 13, '#ecd8ff', { w: 3 }); if (z > 1.15) label(T('подземие · нива {level}–{level2}', { level: d.level[0], level2: d.level[1] }), x, y - 30, 10.5, '#d9bff2', { w: 3 }); }
       drawQuests();
       for (const [gx, gz] of state.me?.graves || []) { const [x, y] = P(gx, gz); g.save(); g.lineCap = 'round'; for (const [w, c] of [[8, '#1a0f07'], [4, '#e9e2d2']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(x, y + 9); g.lineTo(x, y - 11); g.moveTo(x - 7, y - 4); g.lineTo(x + 7, y - 4); g.stroke(); } g.restore(); label(T('Твоят гроб'), x, y + 20, 13, '#fff0c2'); }
-      const bind = state.me?.bind; if (bind) { const [x, y] = P(bind.x, bind.z); icon('bed', x, y - 20, 15, '#bfe8ff', '#5a86a8'); }
-      for (const m of state.party || []) { if (m.id === state.me?.id || m.x == null) continue; const [x, y] = P(m.x, m.z); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#5ab0ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0c1c2b'; g.stroke(); label(m.name, x, y - 14, 13, '#bfe0ff'); }
-      if (state.me) { const [x, y] = P(state.pos.x, state.pos.z); g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fillStyle = 'rgba(255,226,130,.28)'; g.fill(); g.rotate(Math.PI - state.pos.yaw); g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.fillStyle = '#ffe26b'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#3a1b05'; g.stroke(); g.restore(); }
+      const bind = state.me?.bind; if (bind) { const [x, y] = P(bind.x, bind.z); icon('bed', x, y - 20, 17, '#ffd79a', '#a8662a'); }
+      for (const m of state.party || []) { if (m.id === state.me?.id || m.x == null) continue; const mp = surfaceAt(m.x, m.z), [x, y] = P(mp.x, mp.z); g.beginPath(); g.arc(x, y, 6, 0, 7); g.fillStyle = '#5ab0ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0c1c2b'; g.stroke(); label(m.name, x, y - 14, 13, '#bfe0ff'); }
+      if (state.me) { const me = here(), [x, y] = P(me.x, me.z); g.save(); g.translate(x, y); g.beginPath(); g.arc(0, 0, 15, 0, 7); g.fillStyle = 'rgba(255,226,130,.28)'; g.fill(); g.rotate(Math.PI - state.pos.yaw); g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.fillStyle = '#ffe26b'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#3a1b05'; g.stroke(); g.restore(); }
       // роза на ветровете
       if (!small) { g.save(); g.translate(vw - 54, 64); for (let i = 0; i < 8; i++) { const l = i % 2 ? 17 : 32; g.rotate(Math.PI / 4); g.beginPath(); g.moveTo(0, -l); g.lineTo(5, -5); g.lineTo(0, 0); g.closePath(); g.fillStyle = '#e8c46a'; g.fill(); g.beginPath(); g.moveTo(0, -l); g.lineTo(-5, -5); g.lineTo(0, 0); g.closePath(); g.fillStyle = '#5b2a16'; g.fill(); } g.restore(); label(T('С'), vw - 54, 17, 15, '#fff0c2'); }
     }
@@ -78,7 +81,7 @@ export default {
     const KIND = { city: T('Селище'), altar: T('Свърталище на страшилище'), barrow: T('Могила'), camp: T('Вражи стан'), ruin: T('Руини'), landmark: T('Забележително място') };
     const tap = (k) => { if (!k?.q) return select(k?.p || null); fq = k.q.id === fq ? null : k.q.id; list(); select(null); };
     function info() {
-      infoEl.hidden = !sel; if (!sel) return; const boss = sel.boss && MOBS[sel.boss], d = Math.round(Math.hypot(sel.x - state.pos.x, sel.z - state.pos.z));
+      infoEl.hidden = !sel; if (!sel) return; const boss = sel.boss && MOBS[sel.boss], d = Math.round(Math.hypot(sel.x - here().x, sel.z - here().z));
       fill(infoEl, h('h4', null, sel.name), h('small', null, T('{kind} · днес: {modern}', { kind: KIND[sel.kind], modern: sel.modern })), h('p', null, T('Ниво {level}+ · на {n} м от теб', { level: sel.level || 1, n: d })), boss ? h('p', { class: 'warn' }, T('Тук се призовава {name}.', { name: boss.name })) : null, boss?.offering ? h('p', null, T('Дар: {qty} × {name}', { qty: boss.offering.qty, name: ITEMS[boss.offering.item]?.name || boss.offering.item })) : null, sel.kind === 'city' && !(state.me?.visited || []).includes(sel.id) ? h('p', { class: 'dim' }, T('Стигни пеш, за да можеш после да пътуваш дотук.')) : null);
     }
     const pts = new Map(); let moved = 0, pd = 0;
@@ -102,7 +105,7 @@ export default {
     const ro = new ResizeObserver(size); ro.observe(wrap); let last = 0, px = 0, pz = 0;
     return {
       el: h('div', { class: 'mapbody' }, wrap, side),
-      open(o) { fq = o?.quest || null; list(); size(); z = innerWidth < 620 ? vh / MH : minZ(); center(state.pos.x, state.pos.z); if (fq) focus(fq); mapArt().then((a) => { art = a; dirty = true; }); document.fonts?.load?.('16px Madara').then(() => { dirty = true; }); },
+      open(o) { fq = o?.quest || null; list(); size(); z = innerWidth < 620 ? vh / MH : minZ(); center(here().x, here().z); if (fq) focus(fq); mapArt().then((a) => { art = a; dirty = true; }); document.fonts?.load?.('16px Madara').then(() => { dirty = true; }); },
       refresh(k) { if (k.has('visited') || k.has('discovered') || k.has('quests')) list(); if (k.has('graves')) dirty = true; dirty = true; },
       tick() { const t = performance.now(); if (t - last > 300 && (Math.hypot(px - state.pos.x, pz - state.pos.z) > 1.5 || state.party)) { last = t; px = state.pos.x; pz = state.pos.z; dirty = true; } if (dirty && vw) draw(); },
     };

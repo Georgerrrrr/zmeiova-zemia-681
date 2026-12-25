@@ -1,6 +1,7 @@
 // NPC и търговци. Стоят в полукръг около площада на всяко селище, с лице към центъра.
 import { byId } from './util.js';
 import { POIS } from '../geo.js';
+import { INNS } from '../world.js';
 import { ITEMS } from './items.js';
 /** Цена при търговец: материали и храна 2×, екипировка 2×, поне 2 злато. */
 const sell = (...ids) => ids.map((item) => ({ item, price: Math.max(2, Math.round(ITEMS[item].value * 2)) }));
@@ -11,10 +12,12 @@ const N = (id, name, title, city, role, race, sex, classId, greeting, o = {}) =>
 };
 const GREY = { hairColor: '#c8c4bc', pitch: 0.8, rate: 0.9 };
 const BASIC = ['bread', 'potion_heal_1', 'potion_res_1', 'grain', 'milk', 'thread', 'vial', 'salt', 'bag_6', 'bag_8'];
+const FARE = ['bread', 'milk', 'honey', 'cooked_fish', 'raspberry', 'potion_stamina'];
 const weapons = (t) => ['sword', 'axe', 'mace', 'dagger', 'staff', 'bow'].map((f) => `${f}_${t}`);
 const offhands = (t) => ['shield', 'bells', 'amulet'].map((f) => `${f}_${t}`);
 const armor = (t) => ['heavy', 'leather', 'cloth'].flatMap((f) => ['head', 'chest', 'legs'].map((s) => `${f}_${s}_${t}`));
 const travel = (id, name, city, race, sex, greeting, o) => N(id, name, 'Кервани и коне под наем', city, 'travel', race, sex, 'ranger', greeting, o);
+const inn = (id, name, city, race, sex, classId, greeting, o) => N(id, name, sex === 'f' ? 'Стопанка на странноприемницата' : 'Стопанин на странноприемницата', city, 'inn', race, sex, classId, greeting, { vendor: sell(...FARE), ...o });
 
 const LIST = [
   // ===== Плиска =====
@@ -92,10 +95,27 @@ const LIST = [
   N('rezbar_stroil', 'Строил', 'Резбар и кожар', 'pautalia', 'trainer', 'slav', 'm', 'ranger', 'Дървото знае какво иска да стане.', { beard: 2, trains: ['woodcarving', 'leatherworking', 'smithing'] }),
   N('targovka_iskra', 'Искра', 'Търговка при извора', 'pautalia', 'vendor', 'slav', 'f', 'mage', 'Горещ извор, горещи питки, хладни цени.', { vendor: sell(...BASIC, 'honey', 'edelweiss', 'samodiva_tea', 'wedding_roast', 'potion_heal_4', 'potion_res_3', ...offhands(4), 'cape_4') }),
   travel('vodach_pautalia', 'Горан', 'pautalia', 'slav', 'm', 'Нагоре са само орлите. Аз карам надолу.'),
+  // ===== Странноприемници: стопанинът стои зад тезгяха =====
+  inn('gostilnitsa_milena', 'Милена', 'pliska', 'slav', 'f', 'priest', 'Влизай, влизай! Топло е, супата е на огъня, а леглото вече те чака.', { hair: 5 }),
+  inn('gostilnik_agaton', 'Агатон', 'odesos', 'romei', 'm', 'rogue', 'Моряк или сухоземен? Все едно, при мен и двата вида спят като камъни.', { beard: 2 }),
+  inn('gostilnitsa_tuga', 'Туга', 'dorostol', 'bulgar', 'f', 'ranger', 'Дунав е студен, огънят ми е горещ. Лесен избор.', { hair: 4 }),
+  inn('gostilnik_dragan', 'Драган', 'prista', 'slav', 'm', 'warrior', 'Който е чужд, да влезе. Който е гладен, да седне.', { beard: 3 }),
+  inn('gostilnitsa_baba_vela', 'Баба Вела', 'storgozia', 'slav', 'f', 'priest', 'Ох, чедо, на какво приличаш! Лягай, ще те завия с козяка.', { ...GREY, hair: 5, pitch: 1 }),
+  inn('gostilnik_tsenzorin', 'Цензорин', 'bononia', 'romei', 'm', 'mage', 'Едно легло, една завивка, никакви въпроси. Освен един: ще останеш ли?', { ...GREY, beard: 1 }),
+  inn('gostilnitsa_zlata', 'Злата', 'zikideva', 'slav', 'f', 'mage', 'Високо се качи, значи хубаво ще спиш. Настани се.', { hair: 4 }),
+  inn('gostilnik_leontiy', 'Леонтий', 'mesemvria', 'romei', 'm', 'priest', 'Добре дошъл в най-стария дом на полуострова. Виното е още по-старо.', { beard: 2 }),
+  inn('gostilnitsa_rodopa', 'Родопа', 'deultum', 'thracian', 'f', 'berserker', 'Който се бие в моята гостилница, после мие паниците. Ясно ли е?', { hair: 3 }),
+  inn('gostilnik_bitus', 'Битус', 'beroe', 'thracian', 'm', 'ranger', 'Седни, пийни, забрави пътя. Аз ще го помня вместо теб.', { beard: 2 }),
+  inn('gostilnitsa_teodora', 'Теодора', 'philipopol', 'romei', 'f', 'rogue', 'Стая с изглед към седем хълма. Добре де, към два.', { hair: 5 }),
+  inn('gostilnik_velizar', 'Велизар', 'serdika', 'slav', 'm', 'berserker', 'Леглото е твърдо, супата е гъста, сънят е дълбок. Какво повече ти трябва?', { beard: 3 }),
+  inn('gostilnitsa_bozhana', 'Божана', 'pautalia', 'slav', 'f', 'ranger', 'Планината взема силите, а аз ги връщам. Ела до огнището.', { hair: 4 }),
 ];
 // Подреждане: дъга от 270° около площада; най-важните срещу входа (юг), водачът накрая.
 const seat = {};
-for (const n of LIST) (seat[n.city] ||= []).push(n);
+for (const n of LIST) {
+  const at = n.role === 'inn' && INNS.find((q) => q.city === n.city); if (!at) { (seat[n.city] ||= []).push(n); continue; }
+  n.x = Math.round((at.keeper.x - POIS[n.city].x) * 100) / 100; n.z = Math.round((at.keeper.z - POIS[n.city].z) * 100) / 100; n.yaw = Math.round(at.keeper.yaw * 1000) / 1000;
+}
 for (const city in seat) {
   const list = seat[city], r = Math.min(16, POIS[city].radius * 0.26);
   list.forEach((n, i) => {

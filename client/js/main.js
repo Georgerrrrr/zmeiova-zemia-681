@@ -9,8 +9,10 @@ import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
 import { step, groundAt } from './core/physics.js';
 import { horoPose } from '../shared/horo.js';
+import { rideRoute, ridePose } from '../shared/ride.js';
+import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
-import { heightAt, waterAt, colliderAt, regionAt, inSafeZone, nodesNear, NODE_TYPES, POIS, STATIONS } from '../shared/world.js';
+import { heightAt, waterAt, colliderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, nodesNear, NODE_TYPES, POIS, STATIONS } from '../shared/world.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -84,7 +86,7 @@ function playerAsEnt() {
   const m = me(), equip = {};
   for (const k in m.equipment || {}) if (m.equipment[k]) equip[k] = m.equipment[k].item;
   return { id: m.id, kind: 'player', self: true, horo: m.horo || null, name: m.name, race: m.race, classId: m.classId, look: m.look, equip, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.pos.yaw,
-    anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, pvp: m.pvp };
+    anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, ride: !!m.ride, pvp: m.pvp };
 }
 function auraMods() {
   let speed = me().stats?.speed ?? 1, stop = false, root = false;
@@ -101,6 +103,16 @@ function runDash(dt) {
   speedNow += (Math.min(v, 20) - speedNow) * Math.min(1, dt * 16); anim = dash.leap ? 'jump' : 'sprint'; ents.setTransform(me().id, p.x, p.y, p.z, p.yaw, anim, speedNow);
   if (k >= 1) { dash = null; lastMove = 0; lastSent = ''; faceUntil = now() + 500; }
 }
+/** Конска поща: маршрутът се смята и тук, и на сървъра по същите пътища; играчът само гледа. */
+let route = null;
+function runRide(dt, r) {
+  if (route?.t0 !== r.t0) route = { t0: r.t0, R: rideRoute(r) }; if (!route.R) return; state.ride = { to: r.to, start: r.t0, end: r.t0 + route.R.ms };
+  const q = ridePose(route.R, srvNow() - r.t0), p = state.pos; dash = dodge = null; attacking = false; stopGather(); if (state.follow) follow(null);
+  Object.assign(body, { x: q.x, y: body.y + (q.y - body.y) * Math.min(1, dt * 14), z: q.z, vx: 0, vz: 0, vy: 0, grounded: true, swimming: false, under: false }); if (Math.abs(body.y - q.y) > 3) body.y = q.y;
+  p.x = body.x; p.y = body.y; p.z = body.z; turnTo(q.yaw, dt * 7); speedNow = Math.min(18, q.speed); anim = 'ride';
+  if (!input.dragging()) { let d = (p.yaw - cam.yaw) % (Math.PI * 2); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (now() - lookedAt > 2500) cam.yaw += d * Math.min(1, dt * 1.6); } // камерата сама се връща зад коня
+  ents.setTransform(me().id, p.x, p.y, p.z, p.yaw, anim, speedNow); lastMove = 0; lastSent = '';
+}
 /** Следване: тича след избрания играч, докато сам не тръгнеш, не удариш или не го изгубиш. */
 let following = false;
 function follow(id) {
@@ -115,6 +127,7 @@ function followTo() {
 }
 function updatePlayer(dt) {
   const m = me(), typing = ui.isTyping();
+  if (m.ride && !m.dead) return runRide(dt, m.ride); route = null;
   if (dash && !m.dead) return runDash(dt);
   if (dash) { Object.assign(body, { x: dash.tx, y: heightAt(dash.tx, dash.tz), z: dash.tz }); dash = null; }
   const a = typing ? { x: 0, y: 0 } : input.axis(), mods = auraMods(), t = now();
@@ -165,7 +178,8 @@ function updatePlayer(dt) {
 function nearHoro() { if (me().horo) return me().horo; for (const e of state.ents.values()) if (e.horo && dist(e) < 28) return e.horo; return null; }
 function turnTo(yaw, k) { let d = (yaw - state.pos.yaw) % (Math.PI * 2); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; state.pos.yaw += d * Math.min(1, k); }
 
-let wet = false;
+let wet = false, lookedAt = 0;
+const eye = new THREE.Vector3();
 function updateCamera(dt) {
   cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 10);
   const p = state.pos, h = (me().mounted ? 2.5 : 1.75); cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
@@ -177,12 +191,14 @@ function updateCamera(dt) {
   // къщи, стени и камъни: камерата спира пред тях, вместо да влезе вътре; тънките стълбове не я дърпат
   const inside = colliderAt(sx, sz, 0.3);
   for (let t = 0.5; t <= d; t += 0.25) { const x = sx + dx * t, z = sz + dz * t, c = colliderAt(x, z, 0.3); if (c && c !== inside && (c.r ?? Math.max(c.w, c.d) / 2) > 0.55 && cam.y + dy * t < heightAt(c.x, c.z) + c.h + 0.3) { d = Math.max(0.5, t - 0.25); break; } }
+  const top = dy > 0 ? ceilingAt(p.x, p.z) : Infinity; if (top < 1e6) d = Math.min(d, Math.max(0.5, (top - 0.25 - cam.y) / dy)); // таванът
   d = cam.shown = d < (cam.shown ?? d) ? d : (cam.shown ?? d) + (d - (cam.shown ?? d)) * Math.min(1, dt * 8);
   camera.position.set(sx + dx * d, cam.y + dy * d, sz + dz * d);
   const cw = waterAt(camera.position.x, camera.position.z), g = Math.max(heightAt(camera.position.x, camera.position.z), deep ? -1e9 : cw) + 0.3;
   if (deep && camera.position.y > cw - 0.25) camera.position.y = cw - 0.25; if (camera.position.y < g) camera.position.y = g;
   const sunk = deep ? Math.max(0.01, cw - camera.position.y) : 0; world.setUnderwater?.(sunk); if (!!sunk !== wet) { wet = !!sunk; audio.setUnderwater?.(wet); }
   camera.lookAt(sx, cam.y, sz);
+  ents.setSelfHidden?.(me().id, camera.position.distanceTo(eye.set(p.x, cam.y - 0.2, p.z)) < 0.75 || Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 0.5 && camera.position.y < p.y + 1.9 && camera.position.y > p.y); // опре ли в главата, гледаш през очите му
 }
 
 // ---------- действия ----------
@@ -246,6 +262,8 @@ function findNear() {
   }
   for (const s of STATIONS || []) { const d = Math.hypot(s.x - body.x, s.z - body.z); if (d < 4) put('station', s.id, d - 0.5, T('Използвай: {name}', { name: FN[s.fn] })); }
   for (const id in POIS) { const p = POIS[id]; if (p.kind === 'altar') { const d = Math.hypot(p.x - body.x, p.z - body.z); if (d < 7) put('altar', id, d - 2, T('Принеси дар: {name}', { name: p.name })); } }
+  for (const g of DUNGEON_GATES) { const d = Math.hypot(g.x - body.x, g.z - body.z), q = DUNGEONS[g.id]; if (d < K.INTERACT_RANGE) put('dgate', g.id, d - 1.2, T('Влез: {name} (нива {level}–{level2})', { name: LANG === 'en' ? q.en : q.name, level: q.level[0], level2: q.level[1] })); }
+  { const q = dungeonAt(body.x, body.z); if (q) for (const [k, p] of [['exit', q.d.exit], ['out2', q.d.out2]]) if (k === 'exit' || me().dungeon?.done) { const d = Math.hypot(p.x - q.x, p.z - q.z); if (d < K.INTERACT_RANGE) put('dleave', k, d - 1.2, T('Излез навън')); } }
   return best;
 }
 function interact() {
@@ -254,6 +272,8 @@ function interact() {
   if (n.kind === 'npc' || n.kind === 'grave') net.send({ t: 'interact', id: n.id });
   else if (n.kind === 'node') { if (gathering?.id === n.id) stopGather(); else startGather(n.ref); }
   else if (n.kind === 'altar') net.send({ t: 'altar', poi: n.id });
+  else if (n.kind === 'dgate') net.send({ t: 'dungeonEnter', id: n.id });
+  else if (n.kind === 'dleave') net.send({ t: 'dungeonLeave' });
   else if (n.kind === 'loot') net.send({ t: 'lootOpen', id: n.id });
   else ui.toggle('crafting');
 }
@@ -285,7 +305,7 @@ initFullscreen(() => { if (state.phase === 'game' && !ui.isOpen('menu')) { ui.cl
 const WIN = { KeyI: 'inventory', KeyC: 'character', KeyK: 'crafting', KeyL: 'quests', KeyN: 'talents', KeyP: 'spells', KeyM: 'map', KeyO: 'social', KeyJ: 'professions', F1: 'help', F2: 'report', F8: 'admin' };
 const input = createInput(canvas, {
   typing: () => ui.isTyping(),
-  look(dx, dy) { const k = 0.0045 * S.sensitivity; cam.yaw -= dx * k; cam.pitch = Math.max(-0.5, Math.min(1.35, cam.pitch + dy * k)); },
+  look(dx, dy) { if (!dx && !dy) return setCursor('default'); lookedAt = now(); if (!state.isTouch) setCursor('camera'); const k = 0.0045 * S.sensitivity; cam.yaw -= dx * k; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy * k)); },
   wheel(d) { cam.want = Math.max(2, Math.min(18, cam.want + d * 0.006)); },
   click,
   key(code) {
@@ -330,7 +350,6 @@ const actions = {
     const k = Math.min(1, 1600 / canvas.width), c = document.createElement('canvas'); c.width = Math.round(canvas.width * k); c.height = Math.round(canvas.height * k); c.getContext('2d').drawImage(canvas, 0, 0, c.width, c.height);
     return new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
   },
-  async setHoroSong(file) { const name = await audio.setHoroSong(file); S.horoSong = file ? name || file.name : null; saveSettings(); bus.emit('settings', 'horoSong'); return S.horoSong; },
   cast, castAbility, follow, useItem: (inv) => net.send({ t: 'use', inv }), setTarget: pickTarget, interact,
   /** Нов език: записва се и страницата се зарежда наново (речникът и данните се сливат само при старт). */
   setLang(l) { if (l === LANG || !LANGS.some(([k]) => k === l)) return; S.lang = l; saveSettings(); net.close(); location.reload(); },
@@ -373,7 +392,7 @@ bus.on('ev', (e) => {
   if (e.k === 'death' && e.id === state.targetId) setAttack(false);
   if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
 });
-const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo']);
+const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'ride']);
 bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } });
 bus.on('msg:correct', (m) => { dodge = null; dash = null; if (m.dash) { dash = { ...m.dash, x: body.x, y: body.y, z: body.z, t0: now() }; return; } Object.assign(body, { x: m.x, y: m.y, z: m.z, vy: 0 }); if (Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 30) cam.y = m.y + 1.75; dodge = null; });
 bus.on('target', (id) => { ents.setTarget(id); if (id == null) attacking = false; });

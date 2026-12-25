@@ -7,7 +7,7 @@ const FADE = { combat: 0.5, boss: 0.6, horo: 0.8 }, SLIP = 0.12; // толков
 
 export function createMusic({ ctx, out, pool }) {
   const seed = (Math.random() * 1e9) | 0, idx = {}, live = new Set();
-  let want = 'title', cur = null, pending = null, tag = 0, restUntil = 0, played = 0, since = ctx.currentTime, wantAt = 0, beatNow = null, bossN = hashStr(String(seed)) % 3, spareCombat = null, spareBusy = false, song = null, fixedAt = 0;
+  let want = 'title', cur = null, pending = null, tag = 0, restUntil = 0, played = 0, since = ctx.currentTime, wantAt = 0, beatNow = null, bossN = hashStr(String(seed)) % 3, spareCombat = null, spareBusy = false, fixedAt = 0;
 
   const kind = (t) => (t.startsWith('combat') ? 'combat' : t === 'boss' ? 'boss' : t === 'horo' ? 'horo' : t.startsWith('town') ? 'town' : t === 'title' ? 'title' : 'explore');
   const next = (t) => (idx[t] = (idx[t] ?? Math.floor(Math.random() * 3)) + 1);
@@ -45,16 +45,6 @@ export function createMusic({ ctx, out, pool }) {
     const bad = () => { drop(v); recDead.add(file); }; el.onerror = bad; el.onended = () => { drop(v); restUntil = ctx.currentTime + 4; titleDone = true; };
     el.play().catch(bad); return v;
   }
-  /** Песента на играча: започва от мястото, до което е стигнало хорото, и се върти. */
-  function startSong() {
-    const el = new Audio(), g = ctx.createGain(), node = ctx.createMediaElementSource(el), mine = song, sec = Math.max(0, beatNow?.() ?? 0), t = ctx.currentTime;
-    node.connect(g).connect(out); g.gain.setValueAtTime(0, t);
-    const v = { theme: 'horo', el, node, g, end: Infinity, song: true }; live.add(v);
-    const bad = () => { if (!live.has(v)) return; const was = cur === v; drop(v); if (song === mine) song = null; if (was && want === 'horo') begin(); }; // повреден файл: наша мелодия
-    el.onloadedmetadata = () => { if (sec > 3 && el.duration > 10) el.currentTime = sec % el.duration; };
-    el.onplaying = () => { el.onplaying = null; const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(0, n); g.gain.linearRampToValueAtTime(mine.gain, n + 1.4); };
-    el.onerror = bad; el.loop = true; el.src = mine.url; el.play().catch((e) => { if (e?.name !== 'AbortError') bad(); }); return v;
-  }
   const recDead = new Set(); let titleDone = false;
 
   async function request(theme, chain) {
@@ -91,7 +81,6 @@ export function createMusic({ ctx, out, pool }) {
     const k = kind(want); played = 0; tag++; pending = null; since = ctx.currentTime;
     let file = null;
     if (k === 'boss') { file = REC.boss[bossN++ % REC.boss.length]; } else if (k === 'title' && !titleDone) file = REC.title;
-    if (k === 'horo' && song) { quiet(FADE.horo); cur = startSong(); return; }
     if (file && !recDead.has(file)) { quiet(FADE[k] || 1.5); cur = startRec(want, file); } else request(want, false);
   }
   return {
@@ -105,8 +94,7 @@ export function createMusic({ ctx, out, pool }) {
       want = theme; wantAt = ctx.currentTime + delay; if (kind(theme) !== 'explore') restUntil = 0;
     },
     /** Своя песен за хорото {url, gain} или null = нашата. */
-    setSong(s) { song = s; if (want === 'horo' && cur?.theme === 'horo') begin(); },
     /** drift: с колко секунди музиката на хорото изостава от стъпките. */
-    info: () => ({ drift: cur?.theme === 'horo' && cur.src ? +(horoAt(ctx.currentTime) - (ctx.currentTime - cur.zero + cur.i * HORO_SEC)).toFixed(3) : 0, want, now: cur?.theme || null, rec: !!cur?.el, song: !!cur?.song, live: live.size, resting: restUntil > ctx.currentTime, pending: pending?.theme || null }),
+    info: () => ({ drift: cur?.theme === 'horo' && cur.src ? +(horoAt(ctx.currentTime) - (ctx.currentTime - cur.zero + cur.i * HORO_SEC)).toFixed(3) : 0, want, now: cur?.theme || null, rec: !!cur?.el, live: live.size, resting: restUntil > ctx.currentTime, pending: pending?.theme || null }),
   };
 }

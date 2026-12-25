@@ -9,10 +9,11 @@ export function createInput(canvas, h) {
     keys.add(e.code);
   });
   addEventListener('keyup', (e) => { keys.delete(e.code); h.keyup?.(e.code); });
-  addEventListener('blur', () => { keys.clear(); for (const k in held) held[k] = false; drag = null; });
+  addEventListener('blur', () => { keys.clear(); for (const k in held) held[k] = false; drag = null; unlock(); });
   canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
   const ndc = (e) => { const r = canvas.getBoundingClientRect(); return [((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1]; };
+  function unlock() { if (document.pointerLockElement === canvas) document.exitPointerLock(); }
   const mouse = { x: 0, y: 0 }; let over = false, drag = null, joy = null, cam = null, pinch = 0;
   const touches = new Map();
   canvas.addEventListener('pointerenter', () => { over = true; }); canvas.addEventListener('pointerleave', () => { over = false; });
@@ -44,8 +45,9 @@ export function createInput(canvas, h) {
       return;
     }
     if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
-    if (drag.moved > 5) h.look(dx, dy);
+    // заключеният показалец върти безкрайно, без да опира в ръба на екрана
+    const lk = document.pointerLockElement === canvas, dx = lk ? Math.max(-250, Math.min(250, e.movementX)) : e.clientX - drag.x, dy = lk ? Math.max(-250, Math.min(250, e.movementY)) : e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
+    if (drag.moved > 5) { if (!drag.lock) { drag.lock = true; try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* и без заключване се върти */ } } h.look(dx, dy); }
   });
   const up = (e) => {
     if (e.pointerType === 'touch') {
@@ -55,8 +57,9 @@ export function createInput(canvas, h) {
       return;
     }
     if (drag && !drag.held && drag.moved <= 5 && e.type === 'pointerup') h.click(...ndc(e), drag.b);
-    drag = null;
+    drag = null; unlock(); h.look(0, 0);
   };
+  document.addEventListener('pointerlockchange', () => { if (!drag) unlock(); });
   canvas.addEventListener('pointerup', up); canvas.addEventListener('pointercancel', up);
   canvas.addEventListener('wheel', (e) => { e.preventDefault(); h.wheel(e.deltaY); }, { passive: false });
 

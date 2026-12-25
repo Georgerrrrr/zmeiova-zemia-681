@@ -2,6 +2,8 @@
 import { GCD_MS, STAMINA, DODGE, MELEE_RANGE } from '../../shared/constants.js';
 import { dist2d, clamp, angDiff, yawTo, bodyRadius, structureAt } from './combat-util.js';
 import { capDefense, isRangedWeapon, isShield, HORO_BLESSING, RANGED_MIN } from '../../shared/formulas.js';
+import { walled } from './dungeon-nav.js';
+import { DUNGEON_X } from '../../shared/dungeons.js';
 import { tx } from './text.js';
 
 export const COMBAT_MS = 5000;        // толкова след последния удар героят е „в бой"
@@ -145,7 +147,7 @@ export function buildCombat(world, deps) {
   function canAttack(a, b) {
     if (!a || !b || a === b || a.dead || b.dead || a.kind === 'npc') return false;
     if (b.kind !== 'player' && b.kind !== 'mob') return false;
-    if (b.state === 'return') return false;
+    if (b.state === 'return' || a.ride || b.ride) return false; // конската поща никой не я спира
     if (b.escort) return a.kind === 'mob' && a.owner == null;   // пътникът: само враговете го нападат
     if (a.escort) return b.kind === 'mob' && b.owner == null;
     if (a.owner != null || b.owner != null) {                // призованите се броят като стопанина си
@@ -359,12 +361,13 @@ export function buildCombat(world, deps) {
 
   /** Вижда ли a целта b: хълм или стена между тях спират стрелата. Отблизо и без карта винаги да. */
   function canSee(a, b) {
+    if (walled(a, b)) return false;
     const d = dist2d(a, b); if (d < 5) return true;
     const y0 = a.y + 1.7, y1 = b.y + Math.max(1.3, bodyRadius(b) * 2), n = Math.ceil(d / 1.5);
     for (let i = 1; i < n; i++) {
       const k = i / n, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, y = y0 + (y1 - y0) * k;
       if (heightAt(x, z) > y + 0.2) return false;
-      const c = colliderAt?.(x, z, 0.05); if (c && d * k > 1.5 && d * (1 - k) > 1.5 && heightAt(c.x, c.z) + (c.h ?? 3) > y) return false;
+      const c = colliderAt?.(x, z, 0.05); if (c && d * k > 1.5 && d * (1 - k) > 1.5 && (x > DUNGEON_X || heightAt(c.x, c.z) + (c.h ?? 3) > y)) return false;
     }
     return true;
   }
@@ -380,6 +383,7 @@ export function buildCombat(world, deps) {
 
   function knows(p, ab) {
     if (!ab || (p.level || 1) < (ab.level || 1)) return false;
+    if (ab.common) return true;
     if (ab.classId) return ab.classId === p.classId;
     return ab.race != null && ab.race === p.race;
   }
@@ -399,9 +403,10 @@ export function buildCombat(world, deps) {
     if (needsTarget(ab) && !tgt) return fail(p, tx('Нямаш подходяща цел.'), 'no_target');
     if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !inRange(p, tgt, ab.range)) return fail(p, tx('Целта е твърде далеч.'), 'range');
     if (tgt && tgt !== p && modsOf(tgt).stealth && canAttack(p, tgt) && dist2d(p, tgt) > 5) return fail(p, tx('Не виждаш целта.'), 'no_target');
-    if (needsTarget(ab) && (ab.range || 0) > 6 && !canSee(p, tgt)) return fail(p, tx('Не виждаш целта.'), 'no_target');
+    if (needsTarget(ab) && ((ab.range || 0) > 6 ? !canSee(p, tgt) : walled(p, tgt))) return fail(p, tx('Не виждаш целта.'), 'no_target');
     if (m.rooted && ab.effects.some((f) => f.kind === 'charge' || f.kind === 'blink')) return fail(p, tx('Прикован си към земята.'), 'rooted');
     if (p.combatUntil > now && (ab.cooldown || 0) < 30 && ab.effects.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) return fail(p, tx('Не можеш да се скриеш по време на бой.'), 'cant');
+    if (p.combatUntil > now && ab.effects.some((f) => f.kind === 'home')) return fail(p, tx('Не може по време на бой.'), 'cant');
     dismount(p);
     if (p.blocking) setBlock(p, false);
     p._queued = null;
@@ -447,6 +452,7 @@ export function buildCombat(world, deps) {
   }
 
   function execute(src, ab, tgt) {
+    if (ab.effects.some((f) => f.kind === 'home')) return world.goHome?.(src);
     if (tgt && tgt !== src) src.yaw = yawTo(src, tgt);
     const at = ab.area?.center === 'caster' || !tgt ? src : tgt;
     const point = { x: at.x, y: at.y, z: at.z, yaw: src.yaw, ox: src.x, oz: src.z };
@@ -505,6 +511,7 @@ export function buildCombat(world, deps) {
         const d = Math.hypot(e.x - c.x, e.z - c.z);
         // от телеграф се бяга: брои се центърът на тялото; иначе и радиусът му
         if (d > r + (ab.telegraph > 0 && e.kind === 'player' ? 0 : bodyRadius(e))) continue;
+        if (d > 0.5 && walled(c, e)) continue;                 // под земята стената спира и взрива
         if (cone && d > 0.8 && e !== src && angDiff(yaw, Math.atan2(e.x - c.x, e.z - c.z)) > cone) continue;
         if (canAttack(src, e)) foes.push(e);
         else if (e === src || e === tgt || (canHelp(src, e) && (src.kind === 'mob' || e.kind === 'player' && world.sameParty(src, e) || e.owner === src.id || e.escort && world.sameParty(src, ownerOf(e))))) allies.push(e);
@@ -557,7 +564,7 @@ export function buildCombat(world, deps) {
     if (ab.target === 'self') tgt = mob;
     else if (ab.target === 'ally') tgt = tgt && canHelp(mob, tgt) ? tgt : mob;
     else if (!tgt || !canAttack(mob, tgt)) return false;
-    if (needsTarget(ab) && !inRange(mob, tgt, ab.range)) return false;
+    if (needsTarget(ab) && !inRange(mob, tgt, ab.range) || tgt !== mob && walled(mob, tgt)) return false;
     if (tgt !== mob) mob.yaw = yawTo(mob, tgt);
     if (ab.castTime > 0 && !(ab.telegraph > 0)) {              // телеграфът тече едновременно с вдигането на удара
       const dur = ab.castTime * 1000;
