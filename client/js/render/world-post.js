@@ -21,7 +21,7 @@ const HALF = /* glsl */`precision highp float; varying vec2 vU; uniform vec2 uPx
   }`;
 const COMP = /* glsl */`precision highp float; varying vec2 vU; uniform sampler2D tC, tH; uniform vec2 uPx; uniform vec4 uSun; uniform vec3 uRay; ${DEPTH}
   void main(){
-    vec4 c = texture2D(tC, vU); float z = min(lin(texture2D(tD, vU).r), 120.0), a = 0.0, r = 0.0, W = 0.0;
+    vec4 c = texture2D(tC, vU); if (!(dot(c.rgb, vec3(1.0)) < 6e4)) c.rgb = vec3(0.0); /* NaN или безкрайност: иначе сиянието я разлива по целия кадър */ float z = min(lin(texture2D(tD, vU).r), 120.0), a = 0.0, r = 0.0, W = 0.0;
     for (int i = -1; i <= 2; i++) for (int j = -1; j <= 2; j++) { vec4 h = texture2D(tH, vU + (vec2(float(i), float(j)) - 0.5) * uPx); float hz = (h.b + h.a / 255.0) * 120.0, w = 1.0 / (0.02 + abs(hz - z) / (0.25 + z * 0.03)); a += h.r * w; r += h.g; W += w; }
     a /= W; r /= 16.0; float l = dot(c.rgb, vec3(0.3, 0.5, 0.2)); a = mix(a, 1.0, smoothstep(0.8, 2.5, l));
     c.rgb *= mix(vec3(a), vec3(1.0), (1.0 - a) * vec3(0.16, 0.08, 0.0)); c.rgb += uRay * r * uSun.z; gl_FragColor = c;

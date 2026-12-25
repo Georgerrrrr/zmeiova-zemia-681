@@ -17,18 +17,19 @@ export function createHD(renderer) {
   for (const k of kinds) u[k] = { c: { value: no[0] }, m: { value: no[1] }, has: { value: new Float32Array(FALL[k].length) } };
   let q = null, man = null, worker = null, busy = 0, seq = 0, age = 0, asked = false, dead = false, bytes = 0; const jobs = new Map(), up = [], left = [], fade = [];
 
-  let full = false, lastF = ''; function drop() { full = false; seq++; busy = 0; jobs.clear(); up.length = left.length = fade.length = 0; bytes = 0; worker?.terminate(); worker = null; for (const k of kinds) { for (const p of ['c', 'm']) { const t = u[k][p].value; u[k][p].value = no[p === 'c' ? 0 : 1]; if (!no.includes(t)) t.dispose(); } u[k].has.value.fill(0); } }
+  const bad = new Set(); let full = false, lastF = ''; // липсващ файл не се иска втори път
+  function drop() { full = false; seq++; busy = 0; jobs.clear(); up.length = left.length = fade.length = 0; bytes = 0; worker?.terminate(); worker = null; for (const k of kinds) { for (const p of ['c', 'm']) { const t = u[k][p].value; u[k][p].value = no[p === 'c' ? 0 : 1]; if (!no.includes(t)) t.dispose(); } u[k].has.value.fill(0); } }
   /** Ниво: 'high' → 1K, 'ultra' → 2K, друго → нищо не се сваля и паметта се освобождава. */
   function setQuality(nq) { nq = nq === 'high' || nq === 'ultra' ? nq : null; if (nq === q) return; q = nq; drop(); asked = false; age = 0; }
   async function begin() {
     asked = true; const my = seq;
-    try { if (!man) { const r = await fetch(dir + 'hd.json'); if (!r.ok) throw new Error(String(r.status)); man = await r.json(); } if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') throw new Error('без Worker'); } catch (e) { dead = true; console.info('[hd] без HD пакет:', e.message); return; }
+    try { if (!man) { const r = await fetch(dir + 'hd.json'); if (!r.ok) throw new Error(String(r.status)); man = await r.json(); } if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') throw new Error('без Worker'); } catch (e) { dead = true; return; }
     if (my !== seq || !q) return;
-    try { worker = new Worker(new URL('./hd-worker.js', import.meta.url)); } catch (e) { dead = true; console.info('[hd]', e.message); return; }
-    worker.onmessage = ({ data }) => { const j = jobs.get(data.id); if (!j || j.seq !== seq) return; jobs.delete(data.id); busy--; if (data.err) { console.info('[hd] пропуснат слой', j.n, data.err); return; } up.push({ ...j, C: data.C, M: data.M, set: 0, lv: 0, row: 0 }); };
-    worker.onerror = (e) => { console.info('[hd] работник:', e.message); };
+    try { worker = new Worker(new URL('./hd-worker.js', import.meta.url)); } catch (e) { dead = true; return; }
+    worker.onmessage = ({ data }) => { const j = jobs.get(data.id); if (!j || j.seq !== seq) return; jobs.delete(data.id); busy--; if (data.err) { bad.add(j.f); return; } up.push({ ...j, C: data.C, M: data.M, set: 0, lv: 0, row: 0 }); };
+    worker.onerror = (e) => { e.preventDefault(); dead = true; }; // тихо: обикновените текстури остават
     const s = man.size[q], an = Math.min(q === 'ultra' ? 16 : 8, renderer.capabilities.getMaxAnisotropy());
-    for (const k of kinds) { const n = FALL[k].length; for (const p of ['c', 'm']) { const t = empty(s, n, p === 'c', an); renderer.initTexture(t); u[k][p].value = t; } man[k].slice(0, n).forEach((e, i) => left.push({ k, i, n: e.n, r: e.r, f: q === 'ultra' ? e.u : e.h, x: q === 'ultra' ? 0 : e.x, s })); }
+    for (const k of kinds) { const n = FALL[k].length; for (const p of ['c', 'm']) { const t = empty(s, n, p === 'c', an); renderer.initTexture(t); u[k][p].value = t; } man[k].slice(0, n).forEach((e, i) => bad.has(q === 'ultra' ? e.u : e.h) || left.push({ k, i, n: e.n, r: e.r, f: q === 'ultra' ? e.u : e.h, x: q === 'ultra' ? 0 : e.x, s })); }
   }
   /** Кой слой е най-нужен сега: общите, после тези за областта. Слой от вече свален файл върви веднага след съседа си. */
   function next(region) { let b = -1, bs = -1; for (let i = 0; i < left.length; i++) { const e = left[i], s = (e.f === lastF ? 9 : 0) + (e.r === '*' ? 4 : e.r.includes(region) ? 3 : 0) + (e.k === 'ground' ? 0.5 : 0) - i * 1e-3; if (s > bs) { bs = s; b = i; } } if (b < 0) return null; lastF = left[b].f; return left.splice(b, 1)[0]; }
