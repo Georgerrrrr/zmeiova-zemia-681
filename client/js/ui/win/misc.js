@@ -57,6 +57,7 @@ const CREDITS = [
   ['stone', T('Текстури'), [T('Част от текстурите са от Poly Haven, CC0. Останалите са процедурни и са създадени за играта.')], [['polyhaven.com', 'https://polyhaven.com']]],
   ['person', T('Модели и движения'), [T('Движенията и моделът на скелета: KayKit, Kay Lousberg, CC0. Пренасочени са към телата в играта.'), T('Рисуване: three.js, лиценз MIT.')], [['kaylousberg.com', 'https://kaylousberg.com']]],
   ['mountain', T('Карта'), [T('Релеф: Mapzen / AWS Terrain Tiles. Граница и реки: Natural Earth (обществено достояние).')], [['naturalearthdata.com', 'https://www.naturalearthdata.com']]],
+  ['people', T('Игра с приятели'), [T('Връзката през интернет в приложението за компютър: cloudflared на Cloudflare, лиценз Apache 2.0.')], [['cloudflared', 'https://github.com/cloudflare/cloudflared']]],
   ['book', T('Шрифт и украса'), [T('Шрифтът „Мадара“, рамките и шевиците са нарисувани за играта.')], []],
 ];
 export const credits = { id: 'credits', title: T('Авторство'), icon: 'scroll', cls: 'w-help', build() { return { el: h('div', { class: 'col scroll' }, CREDITS.map(([i, t, L, A]) => h('div', { class: 'hint' }, ico(i), h('div', null, h('b', null, t), L.map((x) => h('p', null, x.replace('%A', ICON_AUTHORS))), A.length ? h('p', { class: 'links' }, A.map(([n, u]) => h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, n))) : null)))), refresh() {} }; } };

@@ -11,6 +11,7 @@ extraResources:
   - { from: ../package.json, to: game/package.json }
   - { from: ../node_modules/three, to: game/node_modules/three, filter: [package.json, LICENSE, "build/**", "examples/jsm/**"] }
   - { from: ../node_modules/ws, to: game/node_modules/ws, filter: ["**/*"] }
+  - { from: licenses, to: licenses }
 toolsets: { appimage: 1.0.3 }
 publish: null
 electronLanguages: [bg, en-US]
