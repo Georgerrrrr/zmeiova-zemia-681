@@ -24,7 +24,7 @@ export function pieces(list) {
 }
 
 /** game: папката на сегашната игра; home: <данни>/igra. Връща {dir, shell}: shell значи, че се е сменил и самият лаунчер. */
-export async function quickUpdate({ manifest: m, feed, game, home, fetch, onProgress = () => {} }) {
+export async function quickUpdate({ manifest: m, feed, game, home, fetch, onProgress = () => {}, rename = fsp.rename, pause = 500 }) {
   const old = JSON.parse(await fsp.readFile(path.join(game, 'game.json'), 'utf8')).files, dir = path.join(home, m.version), part = dir + '.part', need = [];
   await fsp.mkdir(part, { recursive: true });
   const made = new Set(), folder = async (f) => { const d = path.dirname(f); if (!made.has(d)) { await fsp.mkdir(d, { recursive: true }); made.add(d); } };
@@ -56,12 +56,27 @@ export async function quickUpdate({ manifest: m, feed, game, home, fetch, onProg
   await Promise.all(Array.from({ length: PARALLEL }, async () => {
     try { while (!dead && at < jobs.length) { const p = jobs[at++], raws = await grab(p); for (const [i, x] of p.files.entries()) await fsp.writeFile(x.to, raws[i] || Buffer.alloc(0)); } } catch (e) { dead = e; throw e; }
   }));
-  await fsp.writeFile(path.join(part, 'game.json'), JSON.stringify({ version: m.version, engine: m.engine, files: Object.fromEntries(names.map((f) => [f, m.files[f].slice(0, 2)])) }));
+  const card = JSON.stringify({ version: m.version, engine: m.engine, files: Object.fromEntries(names.map((f) => [f, m.files[f].slice(0, 2)])) });
+  await fsp.writeFile(path.join(part, 'game.json'), card);
   await fsp.rm(dir, { recursive: true, force: true });
-  for (let n = 1; ; n++) try { await fsp.rename(part, dir); break; } catch (e) { if (n >= 10) throw e; await wait(500); } // антивирусната може още да чете новите файлове
+  for (let n = 1; ; n++) try { await rename(part, dir); break; } catch (e) { // антивирусната може още да чете новите файлове: чакаме, после копираме; game.json е последен, без него папката не важи
+    if (n < 30) { await wait(pause); continue; }
+    console.warn('[обновяване] преместването не става, копирам:', e.message);
+    await fsp.rm(dir, { recursive: true, force: true }); await fsp.cp(part, dir, { recursive: true, filter: (f) => f !== path.join(part, 'game.json') }); await fsp.writeFile(path.join(dir, 'game.json'), card);
+    await fsp.rm(part, { recursive: true, force: true }).catch(() => {}); break;
+  }
   const desk = (o) => JSON.stringify(Object.entries(o).filter(([f]) => f.startsWith('desktop/')).map(([f, r]) => [f, r[0]]).sort());
   return { dir, bytes: total, shell: desk(old) !== desk(m.files) };
 }
 
 /** Маха старите изтеглени версии; недовършената за новата версия остава. */
 export async function tidy(home, keep) { for (const n of await fsp.readdir(home).catch(() => [])) if (/^\d+\.\d+\.\d+(\.part)?$/.test(n) && !keep.includes(n)) await fsp.rm(path.join(home, n), { recursive: true, force: true }).catch(() => {}); }
+
+/** Защо е спряло, с думи за играча. */
+export function whyFailed(e) {
+  const c = e?.code || e?.cause?.code || '';
+  if (c === 'ENOSPC') return 'Няма достатъчно място на диска.';
+  if (['EPERM', 'EACCES', 'EBUSY', 'ENOTEMPTY'].includes(c)) return 'Друга програма държи файловете, най-често антивирусната.';
+  if (/повреден/.test(e?.message || '')) return 'Свалените файлове дойдоха повредени.';
+  return /^E[A-Z]+$/.test(c) && !/^E(CONN|TIMED|NOTFOUND|AI_|HOST|NET|PIPE)/.test(c) ? `Файловете не можаха да се запишат (${c}).` : 'Връзката с интернет прекъсна.';
+}

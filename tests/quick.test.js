@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { checkManifest, pieces, quickUpdate, tidy } from '../desktop/quick.js';
+import { checkManifest, pieces, quickUpdate, tidy, whyFailed } from '../desktop/quick.js';
 
 const sha = (b) => createHash('sha256').update(b).digest('hex'), root = fs.mkdtempSync(path.join(os.tmpdir(), 'z681q-')); test.after(() => fs.rmSync(root, { recursive: true, force: true }));
 const make = (name, version, files) => { const d = path.join(root, name), l = {}; for (const [f, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); l[f] = [sha(t), Buffer.byteLength(t)]; } fs.writeFileSync(path.join(d, 'game.json'), JSON.stringify({ version, engine: 'e1', files: l })); return d; };
@@ -34,4 +34,9 @@ test('чужди пътища и криви числа се отказват', (
   for (const f of ['../x', '/etc/x', 'a/../../x', 'C:/x', 'a\\b', 'game.json', 'a//b']) { const m = M(); m.files[f] = m.files['client/a.js']; assert.throws(() => checkManifest(m), /повреден/, f); }
   const m = M(); m.files['client/a.js'][2] = 1e9; assert.throws(() => checkManifest(m)); assert.throws(() => checkManifest({ ...M(), pack: 'http://x/' })); assert.throws(() => checkManifest(null));
   assert.equal(pieces([{ at: 0, len: 10 }, { at: 20, len: 5 }, { at: 9e6, len: 5 }]).length, 2);
+});
+test('заключени от антивирусна файлове: копира, вместо да се отказва; причината е с думи', async () => {
+  let n = 0; const lock = async () => { n++; throw Object.assign(new Error('EPERM: operation not permitted, rename'), { code: 'EPERM' }); }, r = await go('h5', { rename: lock, pause: 1 });
+  assert.equal(n, 30); assert.ok(fs.readFileSync(path.join(r.dir, 'client/a.js'), 'utf8').startsWith('нов')); assert.equal(JSON.parse(fs.readFileSync(path.join(r.dir, 'game.json'), 'utf8')).version, '0.3.2'); assert.ok(!fs.existsSync(r.dir + '.part'));
+  assert.match(whyFailed({ code: 'ENOSPC' }), /място/); assert.match(whyFailed({ code: 'EBUSY' }), /антивирусната/); assert.match(whyFailed(new TypeError('fetch failed')), /интернет/); assert.match(whyFailed({ code: 'ECONNRESET' }), /интернет/); assert.match(whyFailed(new Error('повреден файл: x')), /повредени/); assert.match(whyFailed({ code: 'EIO' }), /EIO/);
 });

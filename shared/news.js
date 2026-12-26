@@ -2,6 +2,8 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.36', date: '2026-12-26',
+    fixed: [['Обновяването вече се справя, когато антивирусната държи файловете, и казва защо е спряло', 'Updating now copes when an antivirus is holding the files, and tells you why it stopped']] },
   { v: '0.3.35', date: '2026-12-26',
     added: [['Първо влизаш в акаунта си, после избираш: сам, твой сървър или при приятел. Играта сама те вкарва във всеки свят', 'You sign in first, then choose: alone, your own server or a friend\'s. The game signs you in to every world by itself']],
     changed: [['Героите се виждат чак след входа и са само твоите, дори ако на компютъра играят няколко души', 'Heroes show only after you sign in, and only yours, even if several people play on the same computer']] },

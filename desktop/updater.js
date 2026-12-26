@@ -1,5 +1,7 @@
 // Обновяване от самата игра. Обичайно е бързо: в лаунчера, само сменените файлове (quick.js). Смени ли се обвивката (Electron, boot.js), тегли се цял инсталатор.
-import { checkManifest, quickUpdate, tidy } from './quick.js';
+import fs from 'node:fs';
+import path from 'node:path';
+import { checkManifest, quickUpdate, tidy, whyFailed } from './quick.js';
 
 /** Откъде идват новите версии: постоянното издание `windows` в публичното хранилище. Файловете ги качва .github/workflows/windows.yml след минала проверка. */
 const FEED = 'https://github.com/Georgerrrrr/zmeiova-zemia-681/releases/download/windows/';
@@ -8,7 +10,7 @@ const mb = (n) => Math.max(1, Math.round(n / 1048576));
 
 /** onState получава {state:'none'|'found'|'loading'|'waiting'|'ready'|'done'|'failed', quick, version, percent, mb}. free(): нито играем, нито домакинстваме. apply({dir, version, shell}) превключва на новата игра. */
 export function createUpdater({ app, shell, fetch, free, apply, onState }) {
-  const feed = process.env.Z681_FEED || FEED; let last = { state: 'none' }, busy = false, ready = null, u = null, version = '';
+  const feed = process.env.Z681_FEED || FEED; let last = { state: 'none' }, busy = false, fails = 0, ready = null, u = null, version = '';
   const set = (s) => { last = s; onState(s); };
   if (!app.isPackaged || !shell?.engine) return { get state() { return last; }, async check() {}, async install() {}, async settle() {} };
   const full = !process.env.PORTABLE_EXECUTABLE_DIR && (process.platform === 'win32' || (process.platform === 'linux' && !!process.env.APPIMAGE));
@@ -30,7 +32,11 @@ export function createUpdater({ app, shell, fetch, free, apply, onState }) {
       const r = await quickUpdate({ manifest: m, feed, game: shell.game, home: shell.home, fetch, onProgress: (a, b) => { const p = b ? Math.floor((a / b) * 100) : 100; if (p !== shown) { shown = p; set({ state: 'loading', quick: true, version, percent: p, mb: mb(b) }); } } });
       console.log(`[обновяване] ${shell.version} → ${version}: ${(r.bytes / 1e6).toFixed(1)} MB`);
       ready = { ...r, version }; await settle();
-    } catch (e) { console.error('[обновяване]', e); set({ state: 'failed', quick: true, version }); } finally { busy = false; }
+    } catch (e) { console.error('[обновяване]', e); fails++;
+      try { fs.appendFileSync(path.join(shell.data, 'update.log'), `${new Date().toISOString()} ${shell.version} → ${version} ${String(e?.stack || e).slice(0, 1500)}\n`); } catch { /* само за справка */ }
+      // Вторият път предлагаме целия инсталатор: той минава по друг път и пак тегли само разликата.
+      if (fails >= 2 && full) try { if ((await old().checkForUpdates())?.isUpdateAvailable) { set({ state: 'found', version }); return; } } catch (x) { console.error('[обновяване]', x.message); }
+      set({ state: 'failed', quick: true, version, why: whyFailed(e) }); } finally { busy = false; }
   }
   return {
     get state() { return last; }, check, settle,
