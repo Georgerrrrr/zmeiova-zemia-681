@@ -51,8 +51,8 @@ export function stowPose(o, P, dt, dead) {
 const REL = 0.26, NOCK = 1.10;
 /** Изтегля тетивата до пръстите и показва стрелата. Костите string и arrow са деца на лявата дръжка. */
 export function bowPose(o, P, B) {
-  const a = o.act, on = a && a.c === clips.bowShot, t = on ? a.t : 0, held = on ? t < REL || t > NOCK : (o.cast && o.castBow && o.wCast > 0.35), k = held && !o.stow ? 1 : 0; o.str = k ? Math.min(1, (o.str || 0) + 0.34) : 0;
-  const show = on ? t < REL && t > 0.05 || t > 1.07 : !!k; P.s[B.arrow] = show && !o.stow ? 1 : 0.001; const twang = on && t > REL && t < REL + 0.35 ? 0.035 * Math.exp(-(t - REL) * 14) * S((t - REL) * 190) : 0; P.t[B.string * 3] = P.def.rest[B.string * 3] + twang;
+  const a = o.act, cu = a && a.c.bow, on = a && a.c === clips.bowShot, t = on || cu ? a.t : 0, held = cu ? cu.some((q) => t > q[0] && t < q[1]) : on ? t < REL || t > NOCK : (o.cast && o.castBow && o.wCast > 0.35), k = held && !o.stow ? 1 : 0; o.str = k ? Math.min(1, (o.str || 0) + 0.34) : 0;
+  const show = cu ? cu.some((q) => t > q[0] - 0.12 && t < q[1]) : on ? t < REL && t > 0.05 || t > 1.07 : !!k; P.s[B.arrow] = show && !o.stow ? 1 : 0.001; let R0 = REL; if (cu) for (const q of cu) if (t > q[1]) R0 = q[1]; const twang = (on || cu) && t > R0 && t < R0 + 0.35 ? 0.035 * Math.exp(-(t - R0) * 14) * S((t - R0) * 190) : 0; P.t[B.string * 3] = P.def.rest[B.string * 3] + twang;
   if (!o.str && !show) return; P.solve(0, 12); const W = P.w, h = 10 * 16; VP.set(-0.10, -0.012, 0.0).applyMatrix4(M1.fromArray(W, h)); M2.fromArray(W, 7 * 16).invert(); VP.applyMatrix4(M2); if (o.str) { const q = clamp(o.str, 0, 1), i = B.string * 3; VP.x = clamp(VP.x, -0.66, -0.10); VP.y = clamp(VP.y, -0.12, 0.12); VP.z = clamp(VP.z, -0.14, 0.14); P.t[i] = lerp(P.t[i], VP.x, q); P.t[i + 1] = lerp(P.t[i + 1], VP.y, q); P.t[i + 2] = lerp(P.t[i + 2], VP.z, q); }
   const i = B.arrow * 3; P.t[i] = VP.x; P.t[i + 1] = VP.y; P.t[i + 2] = VP.z; { const dx = 0.03 - VP.x, dy = 0.012 - VP.y, dz = 0.02 - VP.z, l = Math.hypot(dx, dy, dz) || 1; QP.setFromUnitVectors(VS.set(1, 0, 0), M3v.set(dx / l, dy / l, dz / l)); if (dx > 0.05) P.setQ(B.arrow, QP.x, QP.y, QP.z, QP.w); }
 }

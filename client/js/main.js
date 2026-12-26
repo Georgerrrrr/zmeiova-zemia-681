@@ -110,7 +110,7 @@ function runRide(dt, r) {
   const q = ridePose(route.R, srvNow() - r.t0), p = state.pos; dash = dodge = null; attacking = false; stopGather(); if (state.follow) follow(null);
   Object.assign(body, { x: q.x, y: body.y + (q.y - body.y) * Math.min(1, dt * 14), z: q.z, vx: 0, vz: 0, vy: 0, grounded: true, swimming: false, under: false }); if (Math.abs(body.y - q.y) > 3) body.y = q.y;
   p.x = body.x; p.y = body.y; p.z = body.z; turnTo(q.yaw, dt * 7); speedNow = Math.min(18, q.speed); anim = 'ride';
-  if (!input.dragging()) { let d = (p.yaw - cam.yaw) % (Math.PI * 2); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (now() - lookedAt > 2500) cam.yaw += d * Math.min(1, dt * 1.6); } // камерата сама се връща зад коня
+  if (!input.dragging()) { let d = (p.yaw - cam.yaw) % (Math.PI * 2); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (now() - lookedAt > 2500) { cam.yaw += d * Math.min(1, dt * 1.6); cam.pitch += (0.3 - cam.pitch) * Math.min(1, dt * 1.2); } } // камерата сама се връща зад коня
   ents.setTransform(me().id, p.x, p.y, p.z, p.yaw, anim, speedNow); lastMove = 0; lastSent = '';
 }
 /** Следване: тича след избрания играч, докато сам не тръгнеш, не удариш или не го изгубиш. */
@@ -191,8 +191,8 @@ function turnTo(yaw, k) { let d = (yaw - state.pos.yaw) % (Math.PI * 2); if (d >
 let wet = false, lookedAt = 0;
 const eye = new THREE.Vector3();
 function updateCamera(dt) {
-  cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 10);
-  const p = state.pos, h = (me().mounted ? 2.5 : 1.75); cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
+  const cart = !!me().ride; cam.dist += ((cart ? Math.max(cam.want, 10) : cam.want) - cam.dist) * Math.min(1, dt * 10);
+  const p = state.pos, h = cart ? 1.5 : me().mounted ? 2.5 : 1.75; cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
   const cp = Math.cos(cam.pitch), dx = -Math.sin(cam.yaw) * cp, dz = -Math.cos(cam.yaw) * cp, dy = Math.sin(cam.pitch);
   const off = Math.min(0.55, cam.dist * 0.06), sx = p.x - Math.cos(cam.yaw) * off, sz = p.z + Math.sin(cam.yaw) * off;
   const surf = waterAt(p.x, p.z), deep = body.under && cam.y < surf - 0.3; // главата е под водата: камерата остава с нея
