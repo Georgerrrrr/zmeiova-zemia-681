@@ -402,7 +402,7 @@ export function buildCombat(world, deps) {
   }
 
   /** Може ли кастът да се прекъсне. Телеграф не може: от него се бяга. */
-  const canKick = (e, ab) => ab.castTime > 0 && !(ab.telegraph > 0) && !e.def?.noKick;
+  const canKick = (e, ab) => ab.castTime > 0 && !(ab.telegraph > 0) && !ab.noKick && !e.def?.noKick;
 
   const noRes = (p) => ({ rage: tx('Нямаш достатъчно гняв.'), mana: tx('Нямаш достатъчно мана.'), energy: tx('Нямаш достатъчно енергия.'), focus: tx('Нямаш достатъчно съсредоточие.') }[CLASSES[p.classId]?.resource] || tx('Нямаш достатъчно сили.'));
   function cast(p, abilityId, tgtId) {

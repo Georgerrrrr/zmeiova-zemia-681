@@ -114,7 +114,7 @@ const boss = (id, name, L, region, shape, colors, loot, offering, scale, abiliti
   mob(id, name, [L, L], [region], 0, shape, colors, loot, { boss: true, hp: 13, dps: 2.1, as: 2.4, range: 4, speed: 5.8, aggro: 25, leash: 60, armor: 7, offering, abilities, ...o, model: { scale, ...o.model } });
 const BOSSES = [
   boss('boss_karakondzhul', 'Караконджулът', 5, 'ludogorie', 'karakondzhul', ['#3a2a3a', '#c8502a'], 'trophy_karakondzhul:1 e_kk_mask:0.34 e_kk_staff:0.34 e_kk_mace:0.34 navi_dust:1:4-8 copper_ingot:1:3-6', { item: 'karakondzhul_claw', qty: 5 }, 1.9,
-    ab(['boss_kk_stomp', 9], ['boss_kk_ride', 15], ['boss_kk_call', 34, 0.6]), { hp: 9.5, dps: 1.1 }),
+    ab(['boss_kk_stomp', 9], ['boss_kk_ride', 15], ['boss_kk_breath', 19], ['boss_kk_call', 34, 0.6]), { hp: 9.5, dps: 1.1 }),
   boss('boss_lamya', 'Триглавата ламя', 9, 'coast', 'lamya', ['#3a6a4a', '#d8c050'], 'trophy_lamya:1 e_lamya_shield:0.34 e_lamya_bow:0.34 e_lamya_cape:0.34 venom:1:3-6 iron_ingot:1:4-8', { item: 'black_pearl', qty: 5 }, 2.2,
     ab(['boss_lamya_breath', 15], ['boss_lamya_tail', 19], ['boss_lamya_thirst', 26, 0.5]), { hp: 11, dps: 1.8 }),
   boss('boss_hala', 'Халата от Хемус', 12, 'balkan', 'wraith', ['#5a7a9a', '#f0f8ff'], 'trophy_hala:1 e_hala_staff:0.34 e_hala_crown:0.34 e_hala_axe:0.34 storm_feather:1:4-8 silver_ingot:1:3-6', { item: 'storm_feather', qty: 5 }, 2.6,
@@ -122,9 +122,9 @@ const BOSSES = [
   boss('boss_strateg', 'Стратегът на Анатолиците', 14, 'thrace', 'humanoid', ['#b01a2a', '#f0c850'], 'trophy_strateg:1 e_strateg_sword:0.34 e_strateg_mail:0.34 e_strateg_seal:0.34 romei_coin:1:5-10 silver_ingot:1:4-8', { item: 'imperial_seal', qty: 5 }, 1.5,
     ab(['boss_strateg_pilum', 9], ['boss_strateg_fire', 14], ['boss_strateg_guard', 32, 0.7]), { armor: 11, model: { weapon: 'sword' } }),
   boss('boss_vampir', 'Вампирът от Гърлото', 17, 'rhodope', 'humanoid', ['#2a1420', '#c02a3a'], 'trophy_vampir:1 e_vampir_dagger:0.34 e_vampir_coat:0.34 e_vampir_shroud:0.34 vampire_ash:1:4-8 dragonglass:1:3-6', { item: 'vampire_ash', qty: 5 }, 1.6,
-    ab(['boss_vampir_mist', 13], ['boss_vampir_bite', 13], ['boss_vampir_brood', 40, 0.7]), { hp: 12, dps: 2, model: { weapon: 'unarmed' } }),
+    ab(['boss_vampir_mist', 13], ['boss_vampir_bite', 13], ['boss_vampir_feast', 20], ['boss_vampir_brood', 40, 0.7]), { hp: 12, dps: 2, model: { weapon: 'unarmed' } }),
   boss('boss_zmey', 'Змеят на Мусала', 20, 'rila', 'zmey', ['#c83a1a', '#ffc040'], 'trophy_zmey:1 e_zmey_bells:0.34 e_zmey_helm:0.34 e_zmey_wings:0.34 zmey_scale:1:8-14 ember_heart:1:3-6', { item: 'ember_heart', qty: 5 }, 3,
-    ab(['boss_zmey_breath', 14], ['boss_zmey_meteor', 11], ['boss_zmey_wings', 23], ['boss_zmey_brood', 40, 0.5]), { hp: 16, dps: 2.3 }),
+    ab(['boss_zmey_breath', 14], ['boss_zmey_meteor', 11], ['boss_zmey_wings', 23], ['boss_zmey_oath', 21], ['boss_zmey_brood', 40, 0.5]), { hp: 16, dps: 2.3 }),
 ];
 // ---------- Подземия (shared/dungeons.js) ----------
 // Числата тук са за пълна дружина от петима. Сървърът ги умножава по броя на влезлите: DUNGEON_SCALE.mob или .boss, [n - 1].
@@ -162,14 +162,14 @@ const DUNGEON = [
   lord('grobnica', TOMB)('d_boss_carica', 'Царицата на могилата', 8, 'samodiva', ['#e8e0f0', '#d8b24a'], 'navi_dust:1:3-6 silver_ore:1:3-6 potion_heal_2:0.6:1-2', 'u_carica_veil u_carica_needle u_carica_fibula', 'e_carica_wreath e_carica_bow', 1.35,
     ab(['d_carica_gaze', 8], ['d_carica_tears', 12], ['d_carica_wail', 17], ['d_carica_call', 36, 0.66]), { armor: 5, hp: 0.92, dps: 0.85 }),
   lord('grobnica', TOMB, true)('d_boss_dromihet', 'Цар Дромихет', 9, 'skeleton', ['#e8d8a8', '#e8b840'], 'silver_ingot:1:2-5 iron_ingot:1:4-8 potion_heal_2:0.8:1-3', 'u_dromihet_shield u_dromihet_bells u_dromihet_vest u_dromihet_staff', 'e_dromihet_falx e_dromihet_mail e_dromihet_ring', 1.6,
-    ab(['d_dromihet_falx', 10], ['d_dromihet_maidens', 13], ['d_dromihet_leap', 18], ['d_dromihet_call', 36, 0.6]), { armor: 8, hp: 0.88, dps: 0.8, model: { weapon: 'axe' } }),
+    ab(['d_dromihet_falx', 10], ['d_dromihet_maidens', 13], ['d_dromihet_leap', 18], ['d_dromihet_tribute', 20], ['d_dromihet_call', 36, 0.6]), { armor: 8, hp: 0.88, dps: 0.8, model: { weapon: 'axe' } }),
   lord('peshtera', CAVE)('d_boss_smokinya', 'Змийската майка', 13, 'drake', ['#4a6a3a', '#e0c860'], 'venom:1:3-6 thick_hide:1:3-6 potion_heal_3:0.6:1-2', 'u_smokinya_legs u_smokinya_egg u_smokinya_cape', 'e_smokinya_staff e_smokinya_fang', 1.9,
-    ab(['d_smokinya_breath', 11], ['d_smokinya_coil', 13], ['d_smokinya_tail', 17], ['d_smokinya_call', 36, 0.66]), { hp: 0.95, dps: 0.88 }),
+    ab(['d_smokinya_breath', 11], ['d_smokinya_coil', 13], ['d_smokinya_tail', 17], ['d_smokinya_stare', 19], ['d_smokinya_call', 36, 0.66]), { hp: 0.95, dps: 0.88 }),
   lord('peshtera', CAVE, true)('d_boss_zmeitsa', 'Змеицата от Магурата', 14, 'zmey', ['#7a2a3a', '#ff9a4a'], 'zmey_scale:1:3-6 dragonglass:1:2-5 ember_heart:1:1-2 potion_heal_3:0.8:1-3', 'u_zmeitsa_sword u_zmeitsa_robe u_zmeitsa_bow u_zmeitsa_mace', 'e_zmeitsa_bells e_zmeitsa_shield e_zmeitsa_hood', 1.9,
-    ab(['d_zmeitsa_vault', 10], ['d_zmeitsa_breath', 14], ['d_zmeitsa_wings', 19], ['d_zmeitsa_call', 36, 0.6])),
+    ab(['d_zmeitsa_vault', 10], ['d_zmeitsa_breath', 14], ['d_zmeitsa_wings', 19], ['d_zmeitsa_warmth', 20], ['d_zmeitsa_call', 36, 0.6])),
   lord('krepost', SUNK)('d_boss_kastrofilak', 'Комендантът на потъналата порта', 16, 'skeleton', ['#8ab0a0', '#d8a040'], 'silver_ingot:1:3-6 romei_coin:1:2-5 potion_heal_3:0.8:1-3', 'u_kastro_axe u_kastro_helm u_kastro_key', 'e_kastro_mace e_kastro_sword', 1.55,
-    ab(['d_kastro_volley', 11], ['d_kastro_hook', 14], ['d_kastro_chain', 16], ['d_kastro_guard', 36, 0.66]), { armor: 10, model: { weapon: 'mace' } }),
+    ab(['d_kastro_volley', 11], ['d_kastro_hook', 14], ['d_kastro_chain', 16], ['d_kastro_sentence', 19], ['d_kastro_guard', 36, 0.66]), { armor: 10, model: { weapon: 'mace' } }),
   lord('krepost', SUNK, true)('d_boss_mornik', 'Морникът', 17, 'troll', ['#3a7a80', '#b8f0e0'], 'black_pearl:1:4-8 dragonglass:1:3-6 silver_ingot:1:4-8 potion_heal_4:0.6:1-2', 'u_mornik_legs u_mornik_bow u_mornik_staff u_mornik_vest', 'e_mornik_trident e_mornik_cape e_mornik_pearl', 1.9,
-    ab(['d_mornik_anchor', 10], ['d_mornik_wave', 14], ['d_mornik_whirl', 18], ['d_mornik_call', 36, 0.6])),
+    ab(['d_mornik_anchor', 10], ['d_mornik_wave', 14], ['d_mornik_whirl', 18], ['d_mornik_depths', 20], ['d_mornik_call', 36, 0.6])),
 ];
 export const MOBS = byId([...LUDOGORIE, ...COAST, ...DANUBE, ...BALKAN, ...THRACE, ...STRANDZHA, ...RHODOPE, ...RILA, ...ELITES, ...TRAVELERS, ...BOSSES, ...DUNGEON]);
