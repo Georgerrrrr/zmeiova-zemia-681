@@ -316,7 +316,7 @@ function setCursor(n) { if (n !== cursorName) { cursorName = n; bus.emit('cursor
 function hoverCursor() {
   if (input.dragging()) return setCursor('camera'); if (!input.overWorld()) return setCursor('default');
   v2.set(input.mouse.x, input.mouse.y); ray.setFromCamera(v2, camera); const id = ents.pick(ray), e = id != null && id !== me().id && state.ents.get(id);
-  if (e) return setCursor(e.loot ? 'loot' : e.kind === 'npc' ? 'talk' : hostile(e) || e.kind === 'mob' && !e.dead && !e.escort ? 'attack' : e.kind === 'player' ? 'player' : e.kind === 'grave' ? 'loot' : 'default');
+  if (e) return setCursor(e.loot ? 'loot' : e.kind === 'npc' ? 'talk' : hostile(e) || e.kind === 'mob' && !e.dead && e.anim !== 'dead' && !e.escort ? 'attack' : e.kind === 'player' ? 'player' : e.kind === 'grave' ? 'loot' : 'default');
   const n = world.pickNode(ray, 30), t = n && NODE_TYPES[n.type]; setCursor(t ? (t.tool === 'axe' ? 'chop' : t.tool === 'pickaxe' ? 'mine' : 'pick') : 'default');
 }
 

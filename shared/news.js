@@ -2,6 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.38', date: '2026-12-26',
+    changed: [['Знаците „!“ и „?“ над хората с куестове се виждат отдалеч и през къщите, още с влизането в града', 'The "!" and "?" marks above quest givers can be seen from afar and through houses, as soon as you enter a town']],
+    fixed: [['Курсорът вече не показва меч над убит враг', 'The cursor no longer shows a sword over an enemy that is already dead']] },
   { v: '0.3.37', date: '2026-12-26',
     added: [['С клавиша Z прибираш и вадиш оръжието: сабята влиза в ножница на колана, голямото оръжие, лъкът и щитът отиват на гърба. В бой се вади само', 'Press Z to sheathe or draw your weapon: a saber goes into a scabbard at the belt, while big weapons, bows and shields go on the back. In combat it is drawn automatically']] },
   { v: '0.3.36', date: '2026-12-26',
