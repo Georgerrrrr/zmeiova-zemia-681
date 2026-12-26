@@ -13,7 +13,7 @@ const KIND = { lan: 'домашна мрежа', vpn: 'частна мрежа �
 function showLink(s) {
   const ready = s?.state === 'ready';
   $('linkRow').hidden = !ready; $('retryLink').hidden = s?.state !== 'failed'; $('link').textContent = ready ? s.url : '';
-  $('linkText').textContent = ready ? 'Готов е:' : s?.state === 'failed' ? 'Линкът не стана. Провери интернета си. Ако антивирусната е спряла „cloudflared“, разреши го.' : 'Правя линк… обикновено отнема до една минута.';
+  $('linkText').textContent = ready ? 'Готов е:' : s?.state === 'failed' ? 'Линкът не стана. Провери интернета си. Ако антивирусната е спряла „cloudflared“, разреши го.' : 'Правя линк… обикновено отнема до една минута. Изчакай го и го прати на приятелите си.';
 }
 function showHosting(h) {
   show('hosting'); showLink(h.link);
