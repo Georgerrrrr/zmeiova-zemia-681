@@ -105,11 +105,73 @@ test('заклинание с време: снаряд, прекъсване о�
   assert.ok(w.combat.useMobAbility(m, 'm_bolt', p)); w.combat.cast(p, 'kick', m.id); assert.equal(m.cast, null);
 });
 
+test('прекъсване: kick в castStart и E.cast, castStop носи кой, ефектът спира, мобът млъква', () => {
+  const w = makeWorld(), p = w.player({ hp: 1e4, maxHp: 1e4 }), m = w.dummy(), C = w.combat;
+  assert.ok(C.useMobAbility(m, 'm_bolt', p)); assert.equal(m.cast.kick, true); assert.equal(w.of('castStart').at(-1).kick, true);
+  w.run(1000); C.cast(p, 'kick', m.id); assert.equal(m.cast, null);
+  assert.deepEqual({ ...w.of('castStop').at(-1), at: 0 }, { at: 0, k: 'castStop', src: m.id, kicked: true, by: p.id });
+  C.setAttack(p, false); assert.equal(C.useMobAbility(m, 'm_bolt', p), false, 'заглушен');
+  w.run(2900); assert.equal(w.of('dmg').filter((e) => e.tgt === p.id).length, 0, 'ефектът не идва'); assert.equal(C.useMobAbility(m, 'm_bolt', p), false);
+  w.run(200); assert.ok(C.useMobAbility(m, 'm_bolt', p)); w.run(2100); assert.equal(w.of('dmg').filter((e) => e.ability === 'm_bolt').length, 1);
+  // телеграфът не се прекъсва с умение
+  w.evs.length = 0; assert.ok(C.useMobAbility(m, 'm_slam', p)); assert.equal(m.cast.kick, false); assert.equal(w.of('castStart')[0].kick, false);
+  C.cast(p, 'kick', m.id); assert.ok(m.cast); assert.equal(w.of('castStop').length, 0); w.run(1600); assert.ok(w.of('dmg').some((e) => e.ability === 'm_slam'));
+  // зашеметяването също прекъсва и казва кой
+  C.useMobAbility(m, 'm_bolt', p); w.run(1100); C.cast(p, 'stun', m.id); assert.equal(m.cast, null); assert.equal(w.of('castStop').at(-1).by, p.id);
+  // герой: собственото спиране не е прекъсване; прекъснатото умение чака 3 сек
+  const a = w.player({ pvp: true, x: 10 }), b = w.player({ pvp: true, x: 10, z: 3 });
+  C.cast(a, 'bolt', b.id); assert.equal(a.cast.kick, true); w.run(300); C.cancelCast(a); assert.equal(w.of('castStop').at(-1).kicked, undefined);
+  w.run(1100); C.cast(a, 'bolt', b.id); w.run(300); C.cast(b, 'kick', a.id); assert.equal(a.cast, null); assert.equal(w.of('castStop').at(-1).by, b.id); assert.equal(a.cooldowns.bolt, w.now + 3000);
+});
+
+test('отказите носят причина и умение; друга причина минава веднага, същата не залива', () => {
+  const w = makeWorld(), p = w.player({ pvp: true }), m = w.dummy(), C = w.combat, last = () => w.errors.at(-1);
+  const no = (id, tgt, code) => { const n = w.errors.length; assert.equal(C.cast(p, id, tgt), false, code); assert.equal(w.errors.length, n + 1, code); assert.equal(last().code, code); assert.equal(last().ability, id); };
+  no('hit', null, 'no_target'); m.z = 60; no('hit', m.id, 'range'); m.z = 3;
+  p.res = 5; no('costly', m.id, 'no_mana'); p.res = 100; C.cast(p, 'costly', m.id); w.run(1500); no('costly', m.id, 'cooldown');
+  const n = w.errors.length; C.cast(p, 'costly', m.id); assert.equal(w.errors.length, n, 'същата грешка не се повтаря');
+  C.addAura(m, p, 'stun'); no('hit', m.id, 'stunned'); w.run(2100);
+  // целта изчезва, докато трае кастът
+  C.cast(p, 'bolt', m.id); C.kill(m, p); w.run(1100); assert.equal(last().code, 'no_target'); assert.equal(w.of('castStop').length, 1);
+  // маната свършва, докато трае кастът
+  T_ABIL.dear = { ...T_ABIL.bolt, id: 'dear', cost: 50 }; const k = w.dummy(); w.run(1000); p.res = 60; C.cast(p, 'dear', k.id); p.res = 0; w.run(1100); assert.equal(last().code, 'no_mana'); delete T_ABIL.dear;
+});
+
+test('опашка: умение, натиснато до 0,4 сек по-рано, тръгва само; по-рано от това е отказ', () => {
+  const w = makeWorld(), p = w.player(), m = w.dummy(), C = w.combat;
+  C.cast(p, 'hit', m.id); C.setAttack(p, false); w.run(500); assert.equal(C.cast(p, 'hit', m.id), false);
+  w.run(100); assert.equal(C.cast(p, 'hit', m.id), true); assert.equal(w.of('cast').length, 1); w.run(350); assert.equal(w.of('cast').length, 1); w.run(100); assert.equal(w.of('cast').length, 2);
+  C.setAttack(p, false); w.run(1100); C.cast(p, 'bolt', m.id); w.run(700); assert.equal(C.cast(p, 'hit', m.id), true, 'и по време на каст'); w.run(350); assert.equal(w.of('cast').length, 4);
+});
+
+test('автоатаката не връща старата цел, а при нова цел продължава по нея', () => {
+  const w = makeWorld(), p = w.player(), a = w.dummy({ z: 14 }), b = w.dummy({ z: 2, x: 1 }), C = w.combat; p.stats.weapon.range = 3.2;
+  C.cast(p, 'bolt', a.id); assert.equal(p.target, a.id, 'без цел взима целта на умението'); w.run(1050); p.target = b.id; w.run(700);
+  assert.ok(a.hp < a.maxHp); assert.equal(p.target, b.id); assert.equal(p.attacking, false);
+  C.setAttack(p, true); w.run(100); assert.ok(b.hp < b.maxHp); p.target = a.id; a.z = 2; const n = w.of('swing').length; w.run(1500); assert.equal(w.of('swing').length, n, 'смяната не дава безплатен удар'); w.run(600); assert.equal(w.of('swing').at(-1).tgt, a.id);
+});
+
+test('в бой: 5 сек след последния удар, без мигане; лечителят и цялата дружина са в боя', () => {
+  const w = makeWorld(), p = w.player({ party: 1, hp: 1e5, maxHp: 1e5 }), h = w.player({ party: 1, x: 15, hp: 1e5, maxHp: 1e5 }), on = (e) => e.combatUntil > w.now;
+  const d = w.dummy(); w.combat.dealDamage(p, d, 1); w.run(4900); assert.ok(on(p)); w.run(200); assert.ok(!on(p));
+  p.hp = 1000; w.combat.dealDamage(p, d, 1); assert.ok(!on(h)); w.combat.cast(h, 'mend', p.id); assert.ok(on(h), 'лечителят влиза'); w.run(5100); assert.ok(!on(h) && !on(p));
+  // враг гони единия; другият е в списъка му и остава в бой, макар да не удря
+  const m = w.ai.summon('wolf', 0, 4); m.hp = m.maxHp = 1e6; w.combat.dealDamage(p, m, 500); w.combat.dealDamage(h, m, 1);
+  let blink = 0; w.run(12000, () => { if (!on(p) || !on(h)) blink++; }); assert.equal(blink, 0);
+  p.x = h.x = 500; w.run(5200); assert.ok(m.state !== 'chase'); assert.ok(!on(p) && !on(h));
+});
+
+test('дълго прикован враг не се отказва и не се лекува', () => {
+  const w = makeWorld(), p = w.player({ hp: 1e5, maxHp: 1e5 }), m = w.ai.summon('wolf', 0, 9); w.combat.dealDamage(p, m, 50, { crit: false }); const hp = m.hp;
+  w.combat.addAura(p, m, 'root', { duration: 8 }); w.run(7900); assert.equal(m.state, 'chase'); assert.equal(m.hp, hp);
+  w.run(3000); assert.ok(w.of('dmg').some((e) => e.tgt === p.id), 'после пак напада');
+});
+
 test('аури: щети и лечение във времето, трупане, вцепеняване, приковаване, поглъщане', () => {
   const w = makeWorld(), p = w.player(), m = w.dummy();
   w.combat.cast(p, 'dot', m.id); w.run(4200); assert.equal(m.hp, m.maxHp - 20); assert.equal(m.auras.length, 0);
   w.combat.addAura(p, m, 'dot'); w.combat.addAura(p, m, 'dot'); assert.equal(m.auras[0].stacks, 2);
-  p.hp = 50; p.combatUntil = w.now + 1e6; w.combat.cast(p, 'hot', p.id); w.run(4200); assert.ok(p.hp >= 74 && p.hp <= 76, 'лечение ' + p.hp);
+  p.hp = 50; p.combatUntil = w.now + 1e6; w.combat.cast(p, 'hot', p.id); w.run(4200); assert.ok(p.hp >= 74 && p.hp <= 76, 'лечение ' + p.hp); assert.ok(w.of('dmg').some((e) => e.aura === 'dot')); assert.equal(w.of('heal').length, 4); assert.ok(w.of('heal').every((e) => e.aura === 'hot'));
   w.combat.cast(p, 'stun', m.id); assert.equal(w.combat.modsOf(m).stunned, true); w.run(2100); assert.equal(w.combat.modsOf(m).stunned, false);
   w.combat.cast(p, 'root', m.id); assert.equal(w.combat.modsOf(m).rooted, true); w.run(1100);
   w.combat.cast(p, 'shield'); const hp = p.hp; w.combat.dealDamage(m, p, 15, { crit: false }); assert.equal(p.hp, hp); assert.equal(w.of('dmg').at(-1).result, 'absorb');
@@ -440,6 +502,17 @@ test('всички истински умения се изпълняват бе�
     const src = ab.classId || ab.race ? p.id : m.id, did = w.evs.some((e) => (e.k === 'dmg' || e.k === 'heal') && e.src === src || e.k === 'aura' && e.on) || ab.effects.every((f) => f.kind === 'summon') && [...w.entities.values()].some((e) => e.summoner);
     assert.ok(did, ab.id + ' няма ефект');
   }
+});
+
+test('всеки истински каст на враг, който се показва като прекъсваем, наистина се прекъсва', () => {
+  const foe = Object.values(MOBS).find((m) => !m.boss && m.behavior === 'hostile').id; let n = 0;
+  for (const ab of Object.values(ABILITIES)) if (!ab.common && !ab.classId && !ab.race && ab.castTime > 0) {
+    const w = makeWorld(realFlat, DAY_MS / 2, true), p = hero(w, 'mage', 20), m = w.ai.summon(foe, 0, 2.5); m.state = 'dummy'; m.def = { ...m.def, behavior: 'passive' }; m._wander = Infinity; m.maxHp = 1e6; m.hp = 5e5;
+    assert.ok(w.combat.useMobAbility(m, ab.id, ab.target === 'enemy' ? p : m), ab.id); assert.equal(m.cast.kick, !ab.telegraph, ab.id);
+    w.run(ab.castTime * 500); assert.equal(w.combat.cast(p, 'm_thunder', m.id), true, JSON.stringify(w.errors)); w.combat.setAttack(p, false); w.run(2500);
+    assert.equal(w.of('cast').some((e) => e.ability === ab.id), !!ab.telegraph, ab.id); if (!ab.telegraph) { n++; assert.ok(!w.of('dmg').some((e) => e.src === m.id) && !w.of('heal').some((e) => e.src === m.id), ab.id); }
+  }
+  assert.ok(n >= 15, 'прекъсваеми: ' + n);
 });
 
 test('всеки бос пада от група, но не е тривиален', () => {

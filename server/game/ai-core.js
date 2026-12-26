@@ -287,14 +287,16 @@ export function buildAI(world, combat, deps) {
       const t = chooseTarget(e);
       if (!t || dist2d(e, e.spawn) > leashOf(e) || (now - e._contact > 14000 && !e.summoner)) return goHome(e);
       e.target = t.id;
-      if (t.kind === 'player') t.combatUntil = Math.max(t.combatUntil || 0, now + 2000);
+      // докато врагът е в боя, всички, срещу които е настроен, са в бой: иначе знакът мига между ударите
+      for (const [id] of e.threat) { const o = id === t.id ? t : actor(id); if (o?.kind === 'player' && (o === t || valid(e, o))) o.combatUntil = Math.max(o.combatUntil || 0, now + 2000); }
       e.combatUntil = now + 4000;
       if (e.boss) thinkBoss(ctx, e, t);
     }
     const t = actor(e.target); if (!t) return;
-    if (e.cast) return setAnim(e, 'idle');
+    if (e.cast) { e._progress = now; return setAnim(e, 'idle'); }
     if (e.boss && now < (e._introUntil || 0)) { e.yaw = yawTo(e, t); return setAnim(e, 'idle'); }
     const m = combat.modsOf(e);
+    if (m.stunned || m.rooted) e._progress = now;            // вързан или зашеметен не е заседнал: не се прибира и не се лекува
     if (m.stunned) return setAnim(e, 'idle');
     if (thinking && useAbilities(e, t)) return setAnim(e, 'idle');
     const range = def.range || 2.5, d = dist2d(e, t), ranged = range > 6;

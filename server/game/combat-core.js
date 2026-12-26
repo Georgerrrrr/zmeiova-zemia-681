@@ -13,7 +13,9 @@ export const AUTO_POWER = 0.16;       // power → щети от автоата�
 export const STAFF_SPARK = 0.25;      // жезълът отдалеч мята искра с тази част от удара си; отблизо удря с пълна сила
 const PROJECTILE_SPEED = 28;          // м/с
 const DASH_SPEED = 24;                // м/с, набег
-const QUEUE_MS = 350;                 // умение, натиснато малко по-рано, се изпълнява щом може
+const QUEUE_MS = 400;                 // умение, натиснато малко по-рано, се изпълнява щом може
+const LOCK_MS = 3000;                 // след прекъсване: мобът не прави умения, героят не повтаря същото
+const ERR_MS = 700;                   // същата грешка не се повтаря по-често
 const PARRY_MS = 250;                 // току-що вдигнат блок = пълно отбиване
 const AREA_CAP = 12;                  // най-много цели на едно площно умение
 const NO_MODS = Object.freeze({ damageDealt: 1, damageTaken: 1, speed: 1, attackSpeed: 1, healingDone: 1, armor: 0, crit: 0, power: 0, block: 0, parry: 0, stunned: false, rooted: false, stealth: false });
@@ -34,8 +36,11 @@ export function buildCombat(world, deps) {
   const ownerOf = (e) => (e.owner != null ? world.entities.get(e.owner) : null) || null;
   const inWorld = (e) => e && world.entities.get(e.id) === e;
 
-  function fail(p, { text: msg, k, v }, code) {
-    if (p.kind === 'player' && world.now - (p._errAt || 0) > 700) { p._errAt = world.now; world.send(p, { t: 'error', msg, k, v, code }); }
+  /** Отказ към героя. Еднаквите се пестят, различната причина минава веднага. gap: колко рядко да се повтаря (мс). */
+  function fail(p, { text: msg, k, v }, code, ability, gap = ERR_MS) {
+    if (p.kind !== 'player' || p._errKey === msg && world.now - p._errAt <= gap) return false;
+    p._errKey = msg; p._errAt = world.now;
+    world.send(p, { t: 'error', msg, k, v, code, ...(ability ? { ability } : {}) });
     return false;
   }
 
@@ -102,7 +107,7 @@ export function buildCombat(world, deps) {
     }
     if (tgt.kind === 'mob') active.add(tgt);
     if (changesStats(auraId) && tgt.kind === 'player') world.recalc(tgt);
-    if (d.stun) { cancelCast(tgt); if (tgt.blocking) setBlock(tgt, false); }
+    if (d.stun) { cancelCast(tgt, src !== tgt ? src : null); if (tgt.blocking) setBlock(tgt, false); }
     auraEvent(tgt, a, true);
     if (d.debuff && src !== tgt) { markCombat(src, tgt); if (tgt.kind === 'mob' && canAttack(src, tgt)) world.ai?.onDamaged(tgt, src, 1); }
     return true;
@@ -135,7 +140,7 @@ export function buildCombat(world, deps) {
         a.nextTick += d.tick.every * 1000;
         const src = world.entities.get(a.src) || e, n = (a.amount || 0) * a.stacks;
         if (d.tick.damage != null) dealDamage(src, e, n, { school: d.tick.school, ability: null, aura: a.aura, dot: true });
-        else heal(src, e, n, null, { raw: true });
+        else heal(src, e, n, null, { raw: true, aura: a.aura });
         if (e.dead) return;
         if (e.auras[i] !== a) continue;
       }
@@ -177,7 +182,7 @@ export function buildCombat(world, deps) {
       if (!e) continue;
       const was = e.combatUntil > world.now;
       e.combatUntil = world.now + COMBAT_MS;
-      if (!was) dirty(e, 'combat');
+      if (!was) { e._wasCombat = true; dirty(e, 'combat'); }
     }
     const oa = ownerOf(a) || a, ob = ownerOf(b) || b;
     if (oa.kind === 'player' && ob.kind === 'player' && oa !== ob) oa._pvpUntil = ob._pvpUntil = world.now + 15000;
@@ -185,6 +190,14 @@ export function buildCombat(world, deps) {
   function dismount(p) { if (p.mounted) { p.mounted = false; dirty(p, 'mounted'); } }
 
   // ---------- щети и лечение ----------
+  /** Който лекува биещ се, също е в бой. Не удължава боя на излекувания. */
+  function joinCombat(src, tgt) {
+    const h = ownerOf(src) || src;
+    if (h === tgt || h.kind !== 'player' || !(tgt.combatUntil > world.now) || h.combatUntil >= tgt.combatUntil) return;
+    const was = h.combatUntil > world.now;
+    h.combatUntil = tgt.combatUntil;
+    if (!was) { h._wasCombat = true; dirty(h, 'combat'); }
+  }
   /** → {result, amount}. opts: school, ability, crit (true/false; иначе се хвърля), dot, noMods */
   function dealDamage(src, tgt, amount, opts = {}) {
     const none = { result: 'none', amount: 0 };
@@ -267,8 +280,8 @@ export function buildCombat(world, deps) {
     }
     const eff = Math.min(Math.round(n), tgt.maxHp - tgt.hp);
     if (eff > 0) { tgt.hp += eff; dirty(tgt, 'hp'); }
-    if (eff > 0 || !opts.raw) emit({ k: 'heal', src: src.id, tgt: tgt.id, amount: Math.round(n), crit: crit || undefined, ability }, tgt);
-    if (eff > 0 && tgt.combatUntil > world.now) world.ai?.onHeal?.(src, tgt, eff);
+    if (eff > 0 || !opts.raw) emit({ k: 'heal', src: src.id, tgt: tgt.id, amount: Math.round(n), crit: crit || undefined, ability, ...(opts.aura ? { aura: opts.aura } : {}) }, tgt);
+    if (eff > 0 && tgt.combatUntil > world.now) { joinCombat(src, tgt); world.ai?.onHeal?.(src, tgt, eff); }
     return eff;
   }
 
@@ -344,14 +357,14 @@ export function buildCombat(world, deps) {
     return { x: src.x, y: src.y, z: src.z, tx: p.x, tz: p.z, ms: Math.round(Math.max(f.leap ? 420 : 240, len / (f.leap ? DASH_SPEED * 0.8 : tele ? DASH_SPEED * 1.4 : DASH_SPEED) * 1000)), ...(f.leap ? { leap: 1 } : {}) };
   }
   function runDash(src, dash) { src.dashUntil = world.now + dash.ms; moveTo(src, dash.tx, dash.tz, Math.atan2(dash.tx - dash.x, dash.tz - dash.z), dash); }
-  function knockback(from, tgt, len) {
+  function knockback(from, tgt, len, by) {
     if (tgt.def?.boss) return;
     if (tgt.def?.elite) len *= 0.5;
     let dx = tgt.x - from.x, dz = tgt.z - from.z; const d = Math.hypot(dx, dz);
     if (d < 0.05) { dx = Math.sin(from.yaw || 0); dz = Math.cos(from.yaw || 0); } else { dx /= d; dz /= d; }
     const p = slide(tgt, dx, dz, len);
     moveTo(tgt, p.x, p.z);
-    if (tgt.cast) cancelCast(tgt);
+    if (tgt.cast) cancelCast(tgt, by);
   }
 
   // ---------- умения ----------
@@ -388,36 +401,41 @@ export function buildCombat(world, deps) {
     return ab.race != null && ab.race === p.race;
   }
 
+  /** Може ли кастът да се прекъсне. Телеграф не може: от него се бяга. */
+  const canKick = (e, ab) => ab.castTime > 0 && !(ab.telegraph > 0) && !e.def?.noKick;
+
+  const noRes = (p) => ({ rage: tx('Нямаш достатъчно гняв.'), mana: tx('Нямаш достатъчно мана.'), energy: tx('Нямаш достатъчно енергия.'), focus: tx('Нямаш достатъчно съсредоточие.') }[CLASSES[p.classId]?.resource] || tx('Нямаш достатъчно сили.'));
   function cast(p, abilityId, tgtId) {
     const ab = ABILITIES[abilityId];
     if (!ab || p.dead || !knows(p, ab)) return false;
-    const m = modsOf(p);
-    if (m.stunned) return fail(p, tx('Вцепенен си!'), 'stunned');
+    const m = modsOf(p), no = (text, code) => fail(p, text, code, abilityId);
+    if (m.stunned) return no(tx('Вцепенен си!'), 'stunned');
     const now = world.now, wait = Math.max(ab.gcd === false ? 0 : (p.gcdUntil || 0) - now, (p.cooldowns[abilityId] || 0) - now, p.cast ? p.cast.end - now : 0);
     if (wait > 0) {
-      if (wait <= QUEUE_MS) { p._queued = { ability: abilityId, tgt: tgtId, until: now + QUEUE_MS + 100 }; return true; }
-      return fail(p, p.cast ? tx('Вече правиш заклинание.') : tx('Умението още не е готово.'), 'cooldown');
+      if (wait <= QUEUE_MS) { p._queued = { ability: abilityId, tgt: tgtId, until: now + wait + 150 }; return true; }
+      return no(p.cast ? tx('Вече правиш заклинание.') : tx('Умението още не е готово.'), 'cooldown');
     }
-    if ((ab.cost || 0) > p.res) return fail(p, { rage: tx('Нямаш достатъчно гняв.'), mana: tx('Нямаш достатъчно мана.'), energy: tx('Нямаш достатъчно енергия.'), focus: tx('Нямаш достатъчно съсредоточие.') }[CLASSES[p.classId]?.resource] || tx('Нямаш достатъчно сили.'), 'no_mana');
+    if ((ab.cost || 0) > p.res) return no(noRes(p), 'no_mana');
     const tgt = pickTarget(p, ab, tgtId ?? p.target);
-    if (needsTarget(ab) && !tgt) return fail(p, tx('Нямаш подходяща цел.'), 'no_target');
-    if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !inRange(p, tgt, ab.range)) return fail(p, tx('Целта е твърде далеч.'), 'range');
-    if (tgt && tgt !== p && modsOf(tgt).stealth && canAttack(p, tgt) && dist2d(p, tgt) > 5) return fail(p, tx('Не виждаш целта.'), 'no_target');
-    if (needsTarget(ab) && ((ab.range || 0) > 6 ? !canSee(p, tgt) : walled(p, tgt))) return fail(p, tx('Не виждаш целта.'), 'no_target');
-    if (m.rooted && ab.effects.some((f) => f.kind === 'charge' || f.kind === 'blink')) return fail(p, tx('Прикован си към земята.'), 'rooted');
-    if (p.combatUntil > now && (ab.cooldown || 0) < 30 && ab.effects.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) return fail(p, tx('Не можеш да се скриеш по време на бой.'), 'cant');
-    if (p.combatUntil > now && ab.effects.some((f) => f.kind === 'home')) return fail(p, tx('Не може по време на бой.'), 'cant');
+    if (needsTarget(ab) && !tgt) return no(tx('Нямаш подходяща цел.'), 'no_target');
+    if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !inRange(p, tgt, ab.range)) return no(tx('Целта е твърде далеч.'), 'range');
+    if (tgt && tgt !== p && modsOf(tgt).stealth && canAttack(p, tgt) && dist2d(p, tgt) > 5) return no(tx('Не виждаш целта.'), 'no_target');
+    if (needsTarget(ab) && ((ab.range || 0) > 6 ? !canSee(p, tgt) : walled(p, tgt))) return no(tx('Не виждаш целта.'), 'no_target');
+    if (m.rooted && ab.effects.some((f) => f.kind === 'charge' || f.kind === 'blink')) return no(tx('Прикован си към земята.'), 'rooted');
+    if (p.combatUntil > now && (ab.cooldown || 0) < 30 && ab.effects.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) return no(tx('Не можеш да се скриеш по време на бой.'), 'cant');
+    if (p.combatUntil > now && ab.effects.some((f) => f.kind === 'home')) return no(tx('Не може по време на бой.'), 'cant');
     dismount(p);
     if (p.blocking) setBlock(p, false);
     p._queued = null;
+    if (tgt && ab.target === 'enemy' && p.target == null) { p.target = tgt.id; dirty(p, 'target'); }
     if (tgt && tgt !== p) p.yaw = yawTo(p, tgt);
     if (ab.gcd !== false) { p.gcdUntil = now + GCD_MS; dirty(p, 'gcdUntil'); }
     if (ab.castTime > 0) {
       const dur = ab.castTime * 1000;
-      p.cast = { ability: abilityId, start: now, end: now + dur, tgt: tgt ? tgt.id : null };
+      p.cast = { ability: abilityId, start: now, end: now + dur, tgt: tgt ? tgt.id : null, kick: canKick(p, ab) };
       p._castAt = { x: p.x, z: p.z };
       dirty(p, 'cast');
-      emit({ k: 'castStart', src: p.id, ability: abilityId, dur, tgt: p.cast.tgt }, p);
+      emit({ k: 'castStart', src: p.id, ability: abilityId, dur, tgt: p.cast.tgt, kick: p.cast.kick }, p);
       return true;
     }
     pay(p, ab);
@@ -428,12 +446,13 @@ export function buildCombat(world, deps) {
     if (ab.cost) gainRes(p, -ab.cost);
     if (ab.cooldown) { p.cooldowns[ab.id] = world.now + ab.cooldown * 1000 * (p.stats.cooldown ?? 1); dirty(p, 'cooldowns'); }
   }
-  function cancelCast(e) {
+  /** by: кой го е прекъснал (умение, зашеметяване, тласък); без него кастът е спрян от самия него. */
+  function cancelCast(e, by) {
     if (e._queued) e._queued = null;
     if (!e.cast) return false;
     e.cast = null; e._castToken = null;
     if (e.kind === 'player') { e.gcdUntil = Math.min(e.gcdUntil || 0, world.now + 200); dirty(e, 'cast', 'gcdUntil'); }
-    emit({ k: 'castStop', src: e.id }, e);
+    emit(by ? { k: 'castStop', src: e.id, kicked: true, by: by.id } : { k: 'castStop', src: e.id }, e);
     return true;
   }
   function finishCast(e) {
@@ -444,10 +463,10 @@ export function buildCombat(world, deps) {
     const lost = needsTarget(ab) && (!tgt || !canAttack(e, tgt));
     if (lost || (tgt && tgt !== e && needsTarget(ab) && !inRange(e, tgt, (ab.range || 0) * 1.25 + 2))) {
       emit({ k: 'castStop', src: e.id }, e);
-      if (e.kind === 'player') fail(e, lost ? tx('Целта вече я няма.') : tx('Целта е твърде далеч.'), 'range');
+      if (e.kind === 'player') fail(e, lost ? tx('Целта вече я няма.') : tx('Целта е твърде далеч.'), lost ? 'no_target' : 'range', ab.id);
       return;
     }
-    if (e.kind === 'player') { if ((ab.cost || 0) > e.res) { emit({ k: 'castStop', src: e.id }, e); return; } pay(e, ab); }
+    if (e.kind === 'player') { if ((ab.cost || 0) > e.res) { emit({ k: 'castStop', src: e.id }, e); return void fail(e, noRes(e), 'no_mana', ab.id); } pay(e, ab); }
     execute(e, ab, ab.target === 'ally' && (!tgt || !canHelp(e, tgt)) ? e : tgt);
   }
 
@@ -464,9 +483,9 @@ export function buildCombat(world, deps) {
       emit(te, point);
       if (src.kind === 'mob') {
         const token = (src._castToken = {});
-        src.cast = { ability: ab.id, start: world.now, end: world.now + dur, tgt: ev.tgt, tele: true };
+        src.cast = { ability: ab.id, start: world.now, end: world.now + dur, tgt: ev.tgt, tele: true, kick: false };
         active.add(src);
-        emit({ k: 'castStart', src: src.id, ability: ab.id, dur, tgt: ev.tgt }, src);
+        emit({ k: 'castStart', src: src.id, ability: ab.id, dur, tgt: ev.tgt, kick: false }, src);
         later(dur, () => {
           if (src.dead || !inWorld(src) || src._castToken !== token || src.state === 'return') return;
           src._castToken = null; src.cast = null;
@@ -531,7 +550,7 @@ export function buildCombat(world, deps) {
           if (f.weapon) n += f.weapon * between(...st.weapon.damage);
           if (dealDamage(src, e, n, { school: ab.school, ability: ab.id }).result === 'parry') break;   // отбит удар не носи и отрова, и тласък
         } else if (f.kind === 'aura' && f.to !== 'self' && AURAS[f.aura]?.debuff !== false) addAura(src, e, f.aura);
-        else if (f.kind === 'knockback') knockback(ab.area?.center === 'target' ? point : src, e, f.distance);
+        else if (f.kind === 'knockback') knockback(ab.area?.center === 'target' ? point : src, e, f.distance, src);
         else if (f.kind === 'taunt') { markCombat(src, e); if (e.kind === 'mob') world.ai?.onTaunt?.(e, src); }
         else if (f.kind === 'interrupt') interrupt(src, e);
       }
@@ -545,16 +564,16 @@ export function buildCombat(world, deps) {
     if (ab.target === 'enemy' && !allies.length) for (const f of kind) if (f.kind === 'heal') heal(src, src, (f.base || 0) + (f.power || 0) * pw, ab.id);
     if (hostile && foes.length) {
       if (!kind.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) breakStealth(src);
-      if (src.kind === 'player' && !src.dead && ab.target === 'enemy' && tgt && canAttack(src, tgt) && !src.attacking) setAttack(src, true, tgt);
+      if (src.kind === 'player' && !src.dead && ab.target === 'enemy' && tgt && canAttack(src, tgt) && !src.attacking && src.target === tgt.id) setAttack(src, true);   // избере ли друга цел, докато стрелата лети, тя си остава негова
     }
   }
 
   function interrupt(src, e) {
-    if (!e.cast || e.cast.tele) return;                      // телеграфираните удари не се прекъсват
+    if (!e.cast?.kick) return;                               // телеграфираните удари не се прекъсват
     const id = e.cast.ability;
-    cancelCast(e);
-    if (e.kind === 'player') { e.cooldowns[id] = Math.max(e.cooldowns[id] || 0, world.now + 3000); dirty(e, 'cooldowns'); }
-    else e._silencedUntil = world.now + 3000;
+    cancelCast(e, src);
+    if (e.kind === 'player') { e.cooldowns[id] = Math.max(e.cooldowns[id] || 0, world.now + LOCK_MS); dirty(e, 'cooldowns'); }
+    else e._silencedUntil = world.now + LOCK_MS;
   }
 
   function useMobAbility(mob, abilityId, tgt) {
@@ -568,9 +587,9 @@ export function buildCombat(world, deps) {
     if (tgt !== mob) mob.yaw = yawTo(mob, tgt);
     if (ab.castTime > 0 && !(ab.telegraph > 0)) {              // телеграфът тече едновременно с вдигането на удара
       const dur = ab.castTime * 1000;
-      mob.cast = { ability: abilityId, start: world.now, end: world.now + dur, tgt: tgt.id };
+      mob.cast = { ability: abilityId, start: world.now, end: world.now + dur, tgt: tgt.id, kick: canKick(mob, ab) };
       active.add(mob);
-      emit({ k: 'castStart', src: mob.id, ability: abilityId, dur, tgt: tgt.id }, mob);
+      emit({ k: 'castStart', src: mob.id, ability: abilityId, dur, tgt: tgt.id, kick: mob.cast.kick }, mob);
     } else execute(mob, ab, tgt);
     return true;
   }
@@ -586,7 +605,7 @@ export function buildCombat(world, deps) {
     if (world.now < (p.nextSwing || 0) || p.cast || p.blocking || p.dashUntil > world.now || m.stunned || p.dodgeUntil > world.now || p.anim === 'swim' || p.anim === 'dive') return;
     const w = p.stats.weapon, range = reachOf(w), close = w.kind === 'staff' && inRange(p, t, MELEE_RANGE), ranged = isRanged(w) && !close;
     if (!inRange(p, t, range) || (m.stealth && dist2d(p, t) > range)) return;
-    if (ranged && !canSee(p, t)) { p.nextSwing = world.now + 250; return void fail(p, tx('Не виждаш целта.'), 'no_target'); }
+    if (ranged && !canSee(p, t)) { p.nextSwing = world.now + 250; return void fail(p, tx('Не виждаш целта.'), 'no_target', null, 3000); }
     dismount(p);
     p.nextSwing = world.now + Math.max(400, (w.speed * 1000) / ((p.stats.attackSpeed || 1) * m.attackSpeed));
     const travel = ranged ? Math.round((dist2d(p, t) / PROJECTILE_SPEED) * 1000) : 0;

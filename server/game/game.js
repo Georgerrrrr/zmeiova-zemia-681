@@ -161,7 +161,7 @@ export function createGame({ storage, now }) {
 
   // ---------- SELF ----------
   const netAuras = (e) => e.auras.map((a) => ({ aura: a.aura, until: a.until, stacks: a.stacks || 1 }));
-  const netCast = (c) => (c ? { ability: c.ability, start: c.start, end: c.end } : null);
+  const netCast = (c) => (c ? { ability: c.ability, start: c.start, end: c.end, kick: !!c.kick } : null);
   const SELF = {
     id: (p) => p.id, charId: (p) => p.charId, name: (p) => p.name, race: (p) => p.race, classId: (p) => p.classId, look: (p) => p.look,
     mounted: (p) => p.mounted, visited: (p) => p.visited, discovered: (p) => [...p.discovered], profs: (p) => p.profs, region: (p) => p.region,
@@ -274,7 +274,7 @@ export function createGame({ storage, now }) {
     const p = s.player, e = typeof m.id === 'string' ? world.entities.get(m.id) : null;
     p.target = e && within(p, e, VIEW_RADIUS + 20) ? e.id : null;
     if (!p.target) world.combat.setAttack(p, false);
-    world.dirty(p, 'target');
+    if (p.target !== (m.id ?? null)) world.dirty(p, 'target'); // без ехо: при закъснение то връщаше старата цел след бърз Tab
   });
   G.on('attack', { state: 'game' }, (s, m) => { if (m.on === true) G.dismount(s.player); world.combat.setAttack(s.player, m.on === true); });
   G.on('cast', { state: 'game' }, (s, m) => {

@@ -79,6 +79,10 @@ test('умения и аури', () => {
     assert.ok(used.has(u.id), `аура без източник: ${u.id}`); assert.ok(u.duration > 0 && u.maxStacks >= 1, u.id);
     for (const k in u.mods || {}) oneOf(k, ['damageDealt', 'damageTaken', 'speed', 'attackSpeed', 'healingDone'], u.id); for (const k in u.add || {}) oneOf(k, ['armor', 'crit', 'power', 'hpRegen', 'block', 'parry'], u.id);
   }
+  // лентата за кастване е честна: каквото може да се прекъсне, трае поне 1,2 сек; всеки клас има с какво; тези босове имат решителен каст
+  for (const x of all(ABILITIES)) if (!x.classId && !x.race && !x.common && x.castTime > 0 && !x.telegraph && !x.noKick) assert.ok(x.castTime >= 1.2, `${x.id}: ${x.castTime} сек са малко за прекъсване`);
+  for (const c of all(CLASSES)) assert.ok(c.abilities.some((id) => ABILITIES[id].effects.some((f) => f.kind === 'interrupt')), `${c.id}: няма прекъсване`);
+  for (const id of ['boss_zmey', 'boss_karakondzhul', 'boss_vampir', 'd_boss_dromihet', 'd_boss_zmeitsa', 'd_boss_mornik', 'd_boss_kastrofilak', 'd_boss_smokinya']) assert.equal(MOBS[id].abilities.map((x) => ABILITIES[x.id]).filter((x) => x.castTime >= 1.8 && x.castTime <= 2.2 && !x.telegraph && !x.noKick).length, 1, id);
   const mobUsed = new Set(all(MOBS).flatMap((m) => (m.abilities || []).map((x) => x.id)));
   for (const a of all(ABILITIES)) if (!a.classId && !a.race && !a.common) assert.ok(mobUsed.has(a.id), `умение без моб: ${a.id}`);
 });

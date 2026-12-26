@@ -412,7 +412,7 @@ bus.on('ev', (e) => {
 const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'ride']);
 bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } });
 // сигнали за боя: интерфейсът и звукът само слушат (договор §16)
-const FAIL = { no_mana: 'res', range: 'range', cooldown: 'cd', no_target: 'target', facing: 'face', stunned: 'other' };
+const FAIL = { no_mana: 'res', range: 'range', cooldown: 'cd', no_target: 'target', facing: 'face', stunned: 'other', rooted: 'other', cant: 'other', stamina: 'other' };
 bus.on('combat', (c) => audio.ui(c.on ? 'combat_on' : 'combat_off'));
 bus.on('castFail', (f) => { const n = { res: 'no_res', range: 'out_of_range', cd: 'not_ready' }[f.why]; if (n) audio.ui(n); });
 bus.on('danger', (d) => audio.danger(d.on, d.left));
@@ -420,7 +420,7 @@ bus.on('swingOn', (a) => audio.ui(a.on ? 'swing_on' : 'swing_off'));
 const circles = []; let wasCombat = false, inDanger = false;
 bus.on('msg:error', (m) => { if (FAIL[m.code]) bus.emit('castFail', { why: FAIL[m.code], ability: m.ability || null }); });
 bus.on('ev:telegraph', (e) => { const o = state.ents.get(e.src); if (e.src !== me()?.id && (!o || o.kind === 'mob' && !o.escort || hostile(o))) circles.push({ ...e, end: now() + e.dur }); });
-bus.on('ev:castStop', (e) => { if (e.kicked) for (let i = circles.length; i--;) if (circles[i].src === e.src) circles.splice(i, 1); });
+bus.on('ev:castStop', (e) => { for (let i = circles.length; i--;) if (circles[i].src === e.src) circles.splice(i, 1); });
 function signals() {
   const t = now(); let left = 0;
   for (let i = circles.length; i--;) {
