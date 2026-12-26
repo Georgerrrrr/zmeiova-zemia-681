@@ -15,6 +15,7 @@ contextBridge.exposeInMainWorld('app681', {
   reportsConnect: (repo, key) => ipcRenderer.invoke('reportsConnect', { repo, key }),
   reportsDisconnect: () => ipcRenderer.invoke('reportsDisconnect'),
   reportsRun: () => ipcRenderer.invoke('reportsRun'),
+  onHeroes: (fn) => ipcRenderer.on('heroes', (_e, l) => fn(l)),
   onReports: (fn) => ipcRenderer.on('reports', (_e, s) => fn(s)),
   retryLink: () => ipcRenderer.invoke('retryLink'),
   update: () => ipcRenderer.invoke('update'),

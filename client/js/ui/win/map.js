@@ -101,7 +101,7 @@ export default {
     const infoEl = h('div', { class: 'mapinfo', hidden: true }); wrap.append(infoEl);
     const KIND = { city: T('Селище'), altar: T('Свърталище на страшилище'), barrow: T('Могила'), camp: T('Вражи стан'), ruin: T('Руини'), landmark: T('Забележително място') };
     const ROLE = [['quest', T('поръки')], ['vendor', T('търговци')], ['trainer', T('учители')], ['inn', T('странноприемница')], ['travel', T('превоз')], ['stable', T('коне')]];
-    const questNote = (q) => { const d = QUESTS[q.id], s = q.spots[0]; return q.ready ? T('Върни се при {name}{name2}', { name: NPCS[d.turnIn]?.name || '', name2: '' }) : s ? (s.raw ? T('Изработва се от: {item} (K)', { item: ITEMS[s.raw].name }) : s.night ? T('Само нощем') : T('Осветено на картата')) : T('Попитай хората в селищата'); };
+    const questNote = (q) => { const d = QUESTS[q.id], s = q.spots[0]; return q.ready ? T('Върни се при {name}{name2}', { name: NPCS[d.turnIn]?.name || '', name2: '' }) : s ? (s.raw ? T('Изработва се от: {item}', { item: ITEMS[s.raw].name }) : s.night ? T('Само нощем') : T('Осветено на картата')) : T('Попитай хората в селищата'); };
     function what(s) {
       if (s.type === 'city') { const r = new Set(Object.values(NPCS).filter((n) => n.city === s.id).map((n) => n.role)); return [T('Тук има: {names}', { names: ROLE.filter(([k]) => r.has(k)).map(([, t]) => t).join(', ') }), state.me?.bind?.city === s.id ? T('Тук ти е домът.') : null, visited(s) ? null : T('Стигни пеш, за да можеш после да пътуваш дотук.')]; }
       if (!known(s)) return [T('Тези земи още са под мъгла.')];

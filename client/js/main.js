@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { T, LANG, LANGS, addRefs } from './i18n/index.js';
 import { isHigh, baseQuality, lowerQuality, weakGpu } from './core/quality.js';
+import { actionOf, WINDOWS } from './core/keys.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
 import { interp, dashAt } from './core/interp.js';
@@ -71,7 +72,7 @@ async function setupComposer() {
 addEventListener('resize', resize);
 
 const world = createWorldRenderer({ scene, renderer, camera, quality: S.quality });
-const ents = createEntityRenderer({ scene, camera, heightAt, quality: S.quality });
+const ents = createEntityRenderer({ scene, camera, heightAt, quality: S.quality }); renderer.domElement.addEventListener('webglcontextrestored', () => ents.restore());
 const audio = createAudio();
 setSnapSink((m) => interp.onSnap(m, state.ents));
 
@@ -145,7 +146,7 @@ function updatePlayer(dt) {
   const stuck = mods.stop || mods.root || m.dead;
   if (wish && !stuck) {
     const s = Math.sin(heading), c = Math.cos(heading), dx = lead ? lead.dx : s * a.y - c * a.x, dz = lead ? lead.dz : c * a.y + s * a.x, mag = lead ? 1 : Math.min(1, Math.hypot(a.x, a.y));
-    const back = !lead && !a.free && a.y < -0.1; sprint = !back && !m.mounted && myStamina() > (lead ? 25 : 2) && (lead?.far || input.down('ShiftLeft') || input.down('ShiftRight') || input.held.sprint);
+    const back = !lead && !a.free && a.y < -0.1; sprint = !back && !m.mounted && myStamina() > (lead ? 25 : 2) && (lead?.far || input.on('sprint') || input.held.sprint);
     spd = body.swimming ? K.SPEED.swim : m.mounted ? K.SPEED.mount : sprint ? K.SPEED.sprint : K.SPEED.run;
     if (!m.mounted && mag < 0.55) spd = K.SPEED.walk;
     spd *= mods.speed * (back ? 0.65 : 1);
@@ -158,7 +159,7 @@ function updatePlayer(dt) {
   if (!wish && !input.steering() && !a.turn) heading = state.pos.yaw;
   body.lift = 0;
   if (body.swimming && !stuck && !typing) { // X/Ctrl надолу, интервал нагоре; под водата напред е натам, накъдето гледаш
-    if (input.down('KeyX') || input.down('ControlLeft') || input.down('ControlRight')) body.lift = -1; else if (input.down('Space')) body.lift = 1;
+    if (input.on('down') || input.down('ControlLeft') || input.down('ControlRight')) body.lift = -1; else if (input.on('jump')) body.lift = 1;
     else if (body.under && wish && a.y > 0.3) body.lift = Math.max(-1, Math.min(1, -Math.sin(cam.pitch - 0.15) * 1.4));
   }
   if (dodge) {
@@ -302,7 +303,7 @@ function click(x, y, button) {
   const id = ents.pick(ray);
   if (id != null && id !== me().id) {
     const e = state.ents.get(id), same = state.targetId === id; pickTarget(id);
-    if (e?.kind === 'player' && button === 2) return bus.emit('playerMenu', { id, x: (x + 1) / 2 * innerWidth, y: (1 - y) / 2 * innerHeight });
+    if (e?.kind === 'player' && button === 2 && !hostile(e)) return bus.emit('playerMenu', { id, x: (x + 1) / 2 * innerWidth, y: (1 - y) / 2 * innerHeight });
     if (e?.loot) { if (dist(e) <= K.INTERACT_RANGE + 1) net.send({ t: 'lootOpen', id }); } else if (e?.kind === 'npc' || e?.kind === 'grave') { if (dist(e) <= K.INTERACT_RANGE + 1) net.send({ t: 'interact', id }); } else if ((same || button === 2) && hostile(e)) setAttack(true);
     return;
   }
@@ -320,7 +321,6 @@ function hoverCursor() {
 }
 
 initFullscreen(() => { if (state.phase === 'game' && !ui.isOpen('menu')) { ui.closeAll(); ui.toggle('menu'); } });
-const WIN = { KeyI: 'inventory', KeyC: 'character', KeyK: 'crafting', KeyL: 'quests', KeyN: 'talents', KeyP: 'spells', KeyM: 'map', KeyO: 'social', KeyJ: 'professions', F1: 'help', F2: 'report', F8: 'admin' };
 const input = createInput(canvas, {
   typing: () => ui.isTyping(),
   look(dx, dy) { if (!dx && !dy) return setCursor('default'); lookedAt = now(); if (!state.isTouch) setCursor('camera'); const k = 0.0045 * S.sensitivity; cam.yaw -= dx * k; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy * k)); },
@@ -329,17 +329,18 @@ const input = createInput(canvas, {
   key(code, e) {
     if (state.phase !== 'game') return;
     if (code === 'Escape') { if (!ui.closeAll()) ui.toggle('menu'); return; }
-    if (WIN[code]) return ui.toggle(WIN[code]);
-    if (/^Digit\d$/.test(code)) return cast((+code[5] + 9) % 10);
-    switch (code) {
+    if (code === 'F8') return ui.toggle('admin'); if (code === 'ShiftRight') code = 'ShiftLeft'; const does = actionOf(code) || code;
+    if (WINDOWS.has(does)) return ui.toggle(does);
+    if (/^bar\d$/.test(does)) { const i = +does[3]; bus.emit('barKey', i); return cast(i); }
+    switch (does) {
       case 'Enter': ui.focusChat?.(); break;
-      case 'Tab': tabTarget(e?.shiftKey); break;
-      case 'KeyF': interact(); break;
-      case 'KeyT': setAttack(!attacking); break;
-      case 'Space': jump(); break;
+      case 'next': tabTarget(e?.shiftKey); break;
+      case 'interact': interact(); break;
+      case 'attack': setAttack(!attacking); break;
+      case 'jump': jump(); break;
       case 'ControlLeft': case 'ControlRight': ui.ctrl(doDodge); break; // в интерфейса Ctrl + клик е преглед на предмет
-      case 'KeyV': doDodge(); break;
-      case 'KeyH': net.send({ t: 'mount', on: !me().mounted }); break;
+      case 'dodge': doDodge(); break;
+      case 'mount': net.send({ t: 'mount', on: !me().mounted }); break;
     }
   },
 });

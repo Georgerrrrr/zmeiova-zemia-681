@@ -1,4 +1,5 @@
 // Плячка от труп: сървърът праща списъка (lootList), клик взима, „Вземи всичко“ и F взимат наведнъж.
+import { keyName } from '../../core/keys.js';
 import { INTERACT_RANGE } from '../../../shared/constants.js';
 import { h, ico, fill, btn } from '../dom.js';
 import { slotEl } from '../slots.js';
@@ -10,7 +11,7 @@ export const loot = {
   id: 'loot', title: T('Плячка'), icon: 'bag', cls: 'w-loot', hidden: true, float: true, snd: 'loot_open',
   build(ctx) {
     const { state, net, tips } = ctx; let L = null, wait = 0; const who = h('h5', { class: 'lootname' }), list = h('div', { class: 'scroll rows lootl' }), all = btn(T('Вземи всичко'), () => take('all'), 'gold', 'hand');
-    if (!state.isTouch) all.append(h('kbd', null, 'F'));
+    if (!state.isTouch) all.append(h('kbd', null, keyName('interact')));
     const take = (i) => { if (!L) return; tips.hide(); net.send({ t: 'lootTake', id: L.id, i }); wait = performance.now() + 900; list.classList.add('wait'); ctx.sfx(i === 'gold' ? 'loot_gold' : 'loot_take'); };
     const row = (icon, name, cls, qty, i, card) => { const n = h('button', { class: 'lootr ' + cls, onclick: () => take(i), oncontextmenu: (e) => { e.preventDefault(); take(i); } }, icon, h('span', { class: 'nm' }, name), qty > 1 ? h('b', null, '×' + qty) : null); if (card) { n._ownTap = true; tips.attach(n, card); } return n; };
     function render() {

@@ -1,10 +1,11 @@
 // Клавиатура, мишка и тъч → намерения. Не знае нищо за играта.
+import { actionOf, codeOf } from './keys.js';
 export function createInput(canvas, h) {
   // h: {key(code, e), click(ndcX, ndcY, button), wheel(d), typing(), look(dx, dy)}
   const keys = new Set(), move = { x: 0, y: 0 }, held = {};
   addEventListener('keydown', (e) => {
     if (h.typing()) { keys.clear(); if (e.code === 'Escape') h.key('Escape', e); return; }
-    if (['Tab', 'Space', 'F1', 'F2', 'F3', 'Slash'].includes(e.code) || (e.ctrlKey && !e.metaKey && /^Key[SDWAQEFT]$/.test(e.code))) e.preventDefault();
+    if (['Tab', 'Space', 'F1', 'F2', 'F3', 'Slash', 'Quote', 'Backspace'].includes(e.code) || actionOf(e.code) || (e.ctrlKey && !e.metaKey && /^(Key|Digit)/.test(e.code) && !/^Key[CVX]$/.test(e.code))) e.preventDefault();
     if (!e.repeat) h.key(e.code, e);
     keys.add(e.code);
   });
@@ -76,15 +77,15 @@ export function createInput(canvas, h) {
   return {
     mouse, held,
     axis() {
-      const k = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0);
-      const right = !!drag && (drag.on & 2) > 0, both = !!drag && (drag.on & 3) === 3, ad = k('KeyD', 'ArrowRight') - k('KeyA', 'ArrowLeft');
+      const k = (a, b) => (keys.has(codeOf(a)) || keys.has(b) ? 1 : 0);
+      const right = !!drag && (drag.on & 2) > 0, both = !!drag && (drag.on & 3) === 3, ad = k('turnR', 'ArrowRight') - k('turnL', 'ArrowLeft');
       // десният бутон прави A/D настрани; без него обръщат героя
-      let x = k('KeyE') - k('KeyQ') + (right ? ad : 0) + move.x, y = Math.max(k('KeyW', 'ArrowUp'), both ? 1 : 0) - k('KeyS', 'ArrowDown') + move.y;
+      let x = k('right') - k('left') + (right ? ad : 0) + move.x, y = Math.max(k('forward', 'ArrowUp'), both ? 1 : 0) - k('back', 'ArrowDown') + move.y;
       x = Math.max(-1, Math.min(1, x)); const d = Math.hypot(x, y); if (d > 1) { x /= d; y /= d; } return { x, y, turn: right ? 0 : ad, free: !!(move.x || move.y) };
     },
     /** Десният бутон води героя: влачи се или се държи заедно с левия. */
     steering: () => !!drag && (drag.on & 2) > 0 && (drag.moved > 5 || drag.held),
-    down: (c) => keys.has(c), dragging: () => !!drag && drag.moved > 5, overWorld: () => over,
+    down: (c) => keys.has(c), on: (id) => keys.has(codeOf(id)) || (codeOf(id) === 'ShiftLeft' && keys.has('ShiftRight')), dragging: () => !!drag && drag.moved > 5, overWorld: () => over,
     clear() { keys.clear(); },
   };
 }

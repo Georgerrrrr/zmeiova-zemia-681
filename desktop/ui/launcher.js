@@ -65,7 +65,7 @@ function showUpdate(s) {
 }
 function showHeroes(list) {
   $('heroes').hidden = !list?.length;
-  $('heroList').replaceChildren(...(list || []).map((h) => { const li = document.createElement('li'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = h.name; t.textContent = `${h.cls}, ниво ${h.level}`; li.append(b, t); return li; }));
+  $('heroList').replaceChildren(...(list || []).map((h) => { const li = document.createElement('li'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = h.name; t.textContent = `${h.cls}, ниво ${h.level}${h.guest ? ', при приятел' : ''}`; li.append(b, t); return li; }));
 }
 // Докладите са само за собственика: при играчите разделът не се вижда. Ctrl+Shift+F2 го отваря; с въведен ключ стои открит.
 let owner = false;
@@ -86,7 +86,7 @@ $('repOff').onclick = async () => { const r = await run('', api.reportsDisconnec
 $('repForm').onsubmit = async (e) => { e.preventDefault(); const key = $('repKey').value; $('repKey').value = ''; const r = await run('Проверявам хранилището…', () => api.reportsConnect($('repRepo').value, key)); if (r) { showForm(false); showReports(r); } };
 api.onReports(showReports);
 $('updateGo').onclick = () => run('', api.update);
-api.onUpdate(showUpdate);
+api.onUpdate(showUpdate); api.onHeroes(showHeroes);
 addEventListener('focus', async () => { const i = await api.info(); if (i.ok) showHeroes(i.heroes); });
 api.onLink(showLink);
 api.onServerDied((msg) => { show('home'); fail(msg); });

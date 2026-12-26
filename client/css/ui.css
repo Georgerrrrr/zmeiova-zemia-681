@@ -334,3 +334,7 @@ a{color:var(--gold2)}
 .lng{padding:0 12px!important;border-radius:4px}.lng.on{color:var(--gold2)!important}.dot{width:18px;height:18px;border-radius:50%;border:1px solid #8a6528}.lng.on .dot{border:5px solid var(--gold)}.snote{padding:12px!important;font-size:13px;color:var(--dim)}
 @media(max-width:759px),(max-height:479px){.w-menu .wb{padding:12px 4px 4px}.mi{flex:none}.w-menu .tiles{margin:6px 0}.spage{height:auto}.stabs button{padding:0 6px;font-size:15px}}
 @media(max-width:600px){.srow{flex-wrap:wrap;gap:6px 14px;padding:10px 0}.srow:has(.seg) .sl,.srow:has([type=range]) .sl{flex:1 0 100%}.srow:has(.seg) .sc,.srow:has([type=range]) .sc{width:100%}.sc .seg,.sc input[type=range]{flex:1;width:auto}.w-menu .seg button{padding:0 4px}}
+
+/* смяна на клавишите */
+
+.sc .keyb{min-width:92px;min-height:32px;padding:4px 12px;font:600 13px/1 "Segoe UI",Roboto,sans-serif;color:var(--gold2);background:#140c06!important;border:1px solid #6b4c1f!important;border-bottom-width:2px!important;border-radius:4px}.sc .keyb:hover{border-color:#c08a2c!important}.sc .keyb.on{color:#fff3d6;background:#5a1410!important;border-color:#e0a83a!important}.srow:has(.keyb){min-height:44px;padding-top:5px;padding-bottom:5px}kbd[data-key]:empty{display:none}

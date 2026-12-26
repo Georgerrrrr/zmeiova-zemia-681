@@ -32,7 +32,7 @@ export function createLogin(ctx) {
   // ---------- избор ----------
   function chars() {
     if (view === 'login') sel = null; view = 'chars'; stopPv(); setBusy(false); msg.textContent = ''; const L = state.chars || []; if (!L.length) return create(); const last = ls('z681.last'); sel = L.find((c) => c.id === sel)?.id ?? L.find((c) => c.id === last)?.id ?? L[0].id;
-    const stage = h('div', { class: 'stage' }), list = h('div', { class: 'charlist scroll' }), info = h('div', { class: 'cinfo' }); pv = preview(stage);
+    const stage = h('div', { class: 'stage' }), list = h('div', { class: 'charlist scroll' }), info = h('div', { class: 'cinfo' }); pv = preview(stage, { hd: true });
     const enter = () => { if (busy) return; ls('z681.last', sel); setBusy(true); setTimeout(() => setBusy(false), 8000); actions.enter(sel); };
     function paint() {
       const c = L.find((x) => x.id === sel), k = pick(CLASSES, c.classId), r = pick(RACES, c.race);
@@ -47,7 +47,7 @@ export function createLogin(ctx) {
   function create() {
     view = 'create'; stopPv(); setBusy(false); msg.textContent = ''; step = 0; const rk = Object.keys(RACES), ck = Object.keys(CLASSES);
     if (!C) { const r = rk[0]; C = { race: r, classId: ck[0], look: { hair: 1, hairColor: RACES[r].look.hairColors[0], skin: RACES[r].look.skins[0], beard: 1, sex: 'm' }, name: '' }; }
-    const stage = h('div', { class: 'stage' }), races = h('div', { class: 'pickers' }), classes = h('div', { class: 'pickers' }), rd = h('div', { class: 'desc' }), cd = h('div', { class: 'desc' }), more = () => { for (const d of [rd, cd]) d.classList.toggle('more', d.scrollHeight - d.scrollTop - d.clientHeight > 6); }, lk = h('div', { class: 'lookp' }), steps = h('div', { class: 'seg steps' }), wrap = h('div', { class: 'create' }); pv = preview(stage);
+    const stage = h('div', { class: 'stage' }), races = h('div', { class: 'pickers' }), classes = h('div', { class: 'pickers' }), rd = h('div', { class: 'desc' }), cd = h('div', { class: 'desc' }), more = () => { for (const d of [rd, cd]) d.classList.toggle('more', d.scrollHeight - d.scrollTop - d.clientHeight > 6); }, lk = h('div', { class: 'lookp' }), steps = h('div', { class: 'seg steps' }), wrap = h('div', { class: 'create' }); pv = preview(stage, { hd: true });
     const name = h('input', { class: 'inp', maxLength: 16, value: C.name, placeholder: T('Име на героя'), 'aria-label': T('Име на героя'), autocomplete: 'off', spellcheck: false, oninput: () => { C.name = name.value; msg.textContent = ''; }, onkeydown: (e) => { if (e.key === 'Enter') done(); } });
     function done() { const n = name.value.trim(); if (!/^([\p{Script=Cyrillic}]{2,16}|[A-Za-z]{2,16})$/u.test(n)) { msg.textContent = T('Името е от 2 до 16 букви, само кирилица или само латиница.'); if (step !== 2) { step = 2; paint(); } name.focus(); return; } if (busy) return; setBusy(true); setTimeout(() => setBusy(false), 8000); actions.createChar({ name: n, race: C.race, classId: C.classId, look: { ...C.look } }); }
     for (const d of [rd, cd]) { d.tabIndex = -1; d.addEventListener('scroll', more, { passive: true }); }

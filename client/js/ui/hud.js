@@ -1,4 +1,5 @@
 // Постоянният екран: портрет, цел, лента, миникарта, поръки, известия, смърт, тъч бутони.
+import { keyName, onKeys } from '../core/keys.js';
 import { questHelp } from '../core/questhelp.js';
 import { ABILITIES, AURAS, CLASSES, MOBS, NPCS, QUESTS } from '../../shared/data/index.js';
 import { REGIONS, GCD_MS, FOOD_SLOTS, dayFraction, isNight } from '../../shared/constants.js';
@@ -17,7 +18,9 @@ import { loadSeen, reveal, revealAll, onSeenChange } from './mapart.js';
 import { T, LANG, trMsg } from '../i18n/index.js';
 import { DUNGEONS, dungeonAt } from '../../shared/dungeons.js';
 
-const MICRO = [['character', 'person', T('Герой'), 'C'], ['inventory', 'bag', T('Раница'), 'I'], ['spells', 'book', T('Умения'), 'P'], ['talents', 'star', T('Таланти'), 'N'], ['quests', 'quest', T('Поръки'), 'L'], ['map', 'map', T('Карта'), 'M'], ['crafting', 'anvil', T('Занаят'), 'K'], ['professions', 'sickle', T('Умения на ръцете'), 'J'], ['social', 'people', T('Дружина'), 'O'], ['menu', 'gear', T('Меню'), 'Esc']];
+/** Надписът на клавиша следва настройките. */
+export const keyTag = (id) => h('kbd', { 'data-key': id }, keyName(id));
+const MICRO = [['character', 'person', T('Герой')], ['inventory', 'bag', T('Раница')], ['spells', 'book', T('Умения')], ['talents', 'star', T('Таланти')], ['quests', 'quest', T('Поръки')], ['map', 'map', T('Карта')], ['crafting', 'anvil', T('Занаят')], ['professions', 'sickle', T('Умения на ръцете')], ['social', 'people', T('Дружина')], ['menu', 'gear', T('Меню'), 'Esc']];
 
 export function createHud(ctx) {
   const { state, bus, net, actions, tips } = ctx, now = () => state.serverTime(), cleanName = (e) => String(e?.name ?? '');
@@ -65,7 +68,7 @@ export function createHud(ctx) {
   // ---------- лента ----------
   const sweepEl = () => { const a = h('i'), b = h('i'); return { a, b, el: h('span', { class: 'cd' }, h('span', null, a), h('span', null, b)) }; };
   const cells = Array.from({ length: 10 }, (_, i) => {
-    const ic = h('span', { class: 'ici' }), sw = sweepEl(), tm = h('b', { class: 'cdt' }), q = h('b', { class: 'qty' }), fl = h('i', { class: 'fl' }), n = h('button', { class: 'slot act', 'aria-label': T('Клавиш {n}', { n: (i + 1) % 10 }) }, ic, sw.el, tm, q, h('kbd', null, (i + 1) % 10), fl), c = { n, ic, sw, tm, q, fl, id: undefined, max: 0, until: 0, anims: null };
+    const ic = h('span', { class: 'ici' }), sw = sweepEl(), tm = h('b', { class: 'cdt' }), q = h('b', { class: 'qty' }), fl = h('i', { class: 'fl' }), n = h('button', { class: 'slot act', 'aria-label': T('Клетка {n}', { n: i + 1 }) }, ic, sw.el, tm, q, keyTag('bar' + i), fl), c = { n, ic, sw, tm, q, fl, id: undefined, max: 0, until: 0, anims: null };
     n._ownTap = true; n.addEventListener('pointerdown', (e) => { if (e.button === 0) push(i, true); }); n.addEventListener('click', () => { n.blur(); if (c.id) actions.cast(i); }); tips.attach(n, () => barCard(state.me?.bar?.[i], state.me)); wireBar(ctx, n, i); return c;
   });
   /** Завъртането върви само с transform, по часовник: дясната половина се открива първа, после лявата. */
@@ -84,10 +87,10 @@ export function createHud(ctx) {
   }
   function release(i) { held.delete(i); setTimeout(() => { if (!held.has(i)) setClass(cells[i].n, 'dn', false); }, 70); }
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || !!document.querySelector('.modal');
-  addEventListener('keydown', (e) => { const k = /^Digit(\d)$/.exec(e.code); if (k && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && state.phase === 'game' && !typing()) push((+k[1] + 9) % 10); });
+  bus.on('barKey', (i) => push(i)); onKeys(() => { for (const n of document.querySelectorAll('kbd[data-key]')) n.textContent = keyName(n.dataset.key); });
   addEventListener('keyup', (e) => { const k = /^Digit(\d)$/.exec(e.code); if (k) release((+k[1] + 9) % 10); }); addEventListener('blur', () => { for (const i of [...held]) release(i); });
   // ---------- автоатака ----------
-  const atkI = h('span', { class: 'ici' }), atk = h('button', { class: 'slot act atk full', 'aria-label': T('Автоматичен удар'), 'aria-pressed': 'false', onclick: () => { atk.blur(); actions.touch?.('attack', true); } }, atkI, h('kbd', null, 'T'), h('i', { class: 'glow' })); tips.attach(atk, () => textCard(T('Автоматичен удар'), T('Удря целта сам, докато е в обхват. Клавиш T.'))); atk._ownTap = true;
+  const atkI = h('span', { class: 'ici' }), atk = h('button', { class: 'slot act atk full', 'aria-label': T('Автоматичен удар'), 'aria-pressed': 'false', onclick: () => { atk.blur(); actions.touch?.('attack', true); } }, atkI, keyTag('attack'), h('i', { class: 'glow' })); tips.attach(atk, () => textCard(T('Автоматичен удар'), T('Удря целта сам, докато е в обхват. Започва с десен бутон върху врага.'))); atk._ownTap = true;
   const swingR = () => { const on = !!state.attacking; setClass(atk, 'on', on); setAttr(atk, 'aria-pressed', String(on)); if (state.isTouch && touch.firstElementChild) setClass(touch.firstElementChild, 'on', on); }; bus.on('swingOn', (e) => { state.attacking = !!e?.on; swingR(); });
   const cast = castBar('mine'), xpF = h('i'), xpT = h('span'), xp = h('div', { class: 'xpbar' }, xpF, xpT);
   const dock = h('div', { class: 'dock hud-solid' }, cast.el, h('div', { class: 'cellsw' }, h('div', { class: 'cells' }, atk, cells.map((c) => c.n))), xp);
@@ -95,7 +98,7 @@ export function createHud(ctx) {
   const mini = createMinimap(ctx), reg = h('b'), clock = h('span', { class: 'clock' }), clkI = h('span'), clkT = h('span'), net_ = h('small', { class: 'net' }); clock.append(clkI, clkT);
   const tr = h('div', { class: 'tracker' }), mm = h('div', { class: 'mmw hud-solid' }, h('div', { class: 'regn' }, reg, clock), mini.el, net_), right = h('div', { class: 'right' }, mm, tr);
   // ---------- меню ----------
-  const micro = h('div', { class: 'micro hud-solid' }, MICRO.map(([id, ic, t, k]) => { const n = h('button', { class: 'mb', 'data-w': id, 'aria-label': t, onclick: () => ctx.toggle(id) }, ico(ic)); tips.attach(n, () => h('div', { class: 'card' }, h('h4', null, t), h('p', { class: 'dim' }, T('Клавиш {n}', { n: k })))); return n; }));
+  const micro = h('div', { class: 'micro hud-solid' }, MICRO.map(([id, ic, t, k]) => { const n = h('button', { class: 'mb', 'data-w': id, 'aria-label': t, onclick: () => ctx.toggle(id) }, ico(ic)); tips.attach(n, () => { const c = k || keyName(id); return h('div', { class: 'card' }, h('h4', null, t), c ? h('p', { class: 'dim' }, T('Клавиш {n}', { n: c })) : null); }); return n; }));
   const chat = createChat(ctx);
   // ---------- съобщения ----------
   const prompt = h('button', { class: 'prompt', hidden: true, onclick: () => actions.interact() }), toasts = h('div', { class: 'toasts', 'aria-live': 'polite' }), err = h('div', { class: 'err', 'aria-live': 'assertive' }), banner = h('div', { class: 'banner', hidden: true }), feed = h('div', { class: 'feed' }), low = h('div', { class: 'lowhp' }), invite = h('div', { class: 'invites' });
@@ -141,7 +144,7 @@ export function createHud(ctx) {
   bus.on('ev:dungeonDone', (e) => { const d = DUNGEONS[e.id]; if (d) announce(T('Подземието е превзето!'), LANG === 'en' ? d.en : d.name, 'boss'); });
   bus.on('ev:boss', (e) => { if (e.phase > 1) return; const d = pick(MOBS, e.mob); announce(d?.name || T('Страшилище'), T('се пробуди!'), 'boss'); });
   bus.on('msg:partyInvite', (m) => { const close = () => n.remove(), n = h('div', { class: 'invite win-mini hud-solid' }, h('p', null, h('b', null, m.from), T(' те кани в дружината си.')), h('div', { class: 'acts' }, btn(T('Приемам'), () => { net.send({ t: 'party', op: 'accept' }); close(); }, 'gold small'), btn(T('Отказвам'), () => { net.send({ t: 'party', op: 'decline' }); close(); }, 'small'))); invite.textContent = ''; invite.append(n); setTimeout(close, 45000); });
-  bus.on('nearInteract', near); function near(n) { if (!n || state.me?.dead) { setShown(prompt, false); return; } let extra = null; if (n.kind === 'altar') { const o = pick(MOBS, pick(POIS, n.id)?.boss)?.offering; if (o) { const have = countItem(state.me, o.item); extra = h('small', { class: have >= o.qty ? 'good' : 'bad' }, `${item(o.item).name} ${have}/${o.qty}`); } } fill(prompt, state.isTouch ? ico('hand') : h('kbd', null, 'F'), h('span', null, n.label), extra); setShown(prompt, true); }
+  bus.on('nearInteract', near); function near(n) { if (!n || state.me?.dead) { setShown(prompt, false); return; } let extra = null; if (n.kind === 'altar') { const o = pick(MOBS, pick(POIS, n.id)?.boss)?.offering; if (o) { const have = countItem(state.me, o.item); extra = h('small', { class: have >= o.qty ? 'good' : 'bad' }, `${item(o.item).name} ${have}/${o.qty}`); } } fill(prompt, state.isTouch ? ico('hand') : keyTag('interact'), h('span', null, n.label), extra); setShown(prompt, true); }
   bus.on('msg:duelAsk', (m) => { const close = () => n.remove(), ans = (op) => { net.send({ t: 'duel', op }); close(); }, n = h('div', { class: 'invite win-mini hud-solid' }, h('p', null, h('b', null, m.from), T(' те предизвиква на двубой.')), h('div', { class: 'acts' }, btn(T('Приемам'), () => ans('yes'), 'gold small', 'swords'), btn(T('Отказвам'), () => ans('no'), 'small'))); invite.textContent = ''; invite.append(n); ctx.sfx('trade_ask'); setTimeout(close, 30000); });
   // двубой: 3, 2, 1, бой
   const beat = (text, sub = '') => { queue.length = 0; clearTimeout(showing); showing = 0; announce(text, sub, 'boss'); }; let beats = [];
@@ -162,7 +165,7 @@ export function createHud(ctx) {
   const arrows = new Map(), esc = new Map(); let known = null, arT = 0;
   function trackR(m) {
     const all = m.quests?.active || [];
-    if (known) for (const a of all) if (!known.has(a.id) && questHelp().find((q) => q.id === a.id)) setTimeout(() => { toast(T('Поръката е отбелязана на картата (M)'), 'quest'); arrows.get(a.id)?.n.classList.add('new'); }, 900);
+    if (known) for (const a of all) if (!known.has(a.id) && questHelp().find((q) => q.id === a.id)) setTimeout(() => { toast(T('Поръката е отбелязана на картата'), 'quest'); arrows.get(a.id)?.n.classList.add('new'); }, 900);
     known = new Set(all.map((a) => a.id));
     const act = all.filter((q) => isTracked(q.id)).slice(0, Math.max(2, Math.min(5, Math.floor((innerHeight - 310) / 78)))), dg = m.dungeon && DUNGEONS[m.dungeon.id], s = JSON.stringify([m.dungeon, act, all.length, act.map((a) => esc.get(a.id))]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
     fill(tr, dg ? h('div', { class: 'tq dgl' }, h('b', null, h('span', null, LANG === 'en' ? dg.en : dg.name)), dg.bosses.map((b) => { const ok = m.dungeon.killed.includes(b.mob); return h('small', { class: ok ? 'good' : '' }, `${ok ? '✓' : '•'} ${pick(MOBS, b.mob)?.name || b.mob}`); }), h('small', { class: m.dungeon.done ? 'good' : 'dim' }, m.dungeon.done ? T('Подземието е превзето. Изходът е отворен.') : T('Останали врагове: {n}', { n: m.dungeon.left }))) : null, act.map((a) => {

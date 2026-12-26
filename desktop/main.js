@@ -1,7 +1,7 @@
 // 681: Земя на змейове. Приложение за компютър: сам, сървър за приятели или влизане в чужд сървър.
 import { randomUUID } from 'node:crypto';
 import { createUpdater } from './updater.js';
-import { readHeroes } from './heroes.js';
+import { heroSession, PEEK, showHeroes } from './heroes.js';
 import { useLocalAssets } from './local-assets.js';
 import { createReports, createVault, apiFor, receiverUrl } from './reports.js';
 import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, safeStorage, session, shell, utilityProcess } from 'electron';
@@ -126,11 +126,12 @@ async function openGame(origin, guest = false) {
     else if (i.key === 'F12') win.webContents.toggleDevTools();
   });
   win.webContents.on('render-process-gone', (_e, d) => { if (!quitting && d.reason !== 'clean-exit') { dialog.showErrorBox('Играта спря', 'Прозорецът на играта се затвори неочаквано. Пробвай с по-ниско качество на графиката.'); win.destroy(); } });
+  const note = heroSession(guest), look = async () => { try { const l = note(readPrefs().myHeroes, await win.webContents.executeJavaScript(PEEK)); if (l) writePrefs({ myHeroes: l }); } catch { /* прозорецът се зарежда или се затваря */ } }, peeking = setInterval(look, 3000);
   win.on('closed', async () => {
-    gameWin = null; assets?.off(); assets = null;
+    clearInterval(peeking); gameWin = null; assets?.off(); assets = null;
     if (quitting) return;
     if (server?.mode === 'solo') await stopLocal();
-    showLauncher(); updater.settle();
+    showLauncher(); updater.settle(); launcher?.webContents.send('heroes', await showHeroes(readPrefs().myHeroes, GAME));
   });
   // само нашият прозорец знае ключа на домакина; гостите не могат да отворят админ панела
   try { await win.loadURL(origin + '/' + (!guest && server ? '#host=' + server.key : '')); } catch (e) { win.destroy(); throw new Error('Играта не можа да се зареди от този адрес.', { cause: e }); }
@@ -150,7 +151,7 @@ function handle(name, fn, exclusive = false) {
   });
 }
 const hostInfo = () => (server?.mode === 'host' && server.ready ? { port: server.port, addresses: lanAddresses(), link } : null);
-handle('info', async () => ({ version: shellApp.version, heroes: await readHeroes(SAVES, GAME), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
+handle('info', async () => ({ version: shellApp.version, heroes: await showHeroes(readPrefs().myHeroes, GAME), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
 handle('solo', async () => { const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
 handle('host', async (arg) => {
   const port = Number(arg) || DEFAULT_PORT;

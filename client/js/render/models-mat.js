@@ -95,8 +95,18 @@ export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2, ultra
 
 // ---------- HD материали (високо и ултра): снимки и релеф с 2-3 пъти по-висока резолюция, свалят се след тръгването ----------
 const HDL = [1, 20, 24, 7, 25, 26, 13, 12, 31, 32, 33, 2, 3, 23, 15, 8, 4, 5, 10, 17, 6, 27, 11]; // слой → място в HD масива; файлове chars-<слой>-{c,n}{1,2}.webp
-const hdIx = Array.from({ length: 34 }, (_, k) => HDL.indexOf(k)), hd = { lvl: 0, gen: 0, q: [], left: 0, frame: -1, c: null, n: null, tries: 0 };
-const hdDrop = () => { hd.gen++; hd.lvl = 0; hd.q.forEach((e) => e.bm.close?.()); hd.q.length = 0; hd.left = 0; uni.uHd.value = 0; hd.c?.dispose(); hd.n?.dispose(); hd.c = hd.n = null; uni.tHd.value = uni.tHdN.value = NONE; };
+const hdIx = Array.from({ length: 34 }, (_, k) => HDL.indexOf(k)), hd = { lvl: 0, gen: 0, q: [], left: 0, frame: -1, c: null, n: null, mix: 0, on: false, owner: 'main' };
+// Прегледът на героя има свой WebGL рендър, а материалът е общ. HD масивите живеят само в един рендър (owner); другият рисува с обикновените, иначе част от слоевете
+// отиват при единия, част при другия и героите излизат черни.
+let drawing = 'main';
+const hdShow = () => { const mine = hd.on && hd.owner === drawing; uni.tHd.value = mine ? hd.c : NONE; uni.tHdN.value = mine ? hd.n : NONE; uni.uHd.value = mine ? hd.mix : 0; };
+export const drawPreview = (who, draw) => { drawing = who; hdShow(); try { draw(); } finally { drawing = 'main'; hdShow(); } };
+const hdAgain = () => { const l = hd.lvl; if (l) { hdDrop(); hdWant(l); } };
+/** На екрана с героите HD материалите са за прегледа (who), после пак за играта ('main'). */
+export const hdOwner = (who, from) => { if (hd.owner === who || (from && hd.owner !== from)) return; const l = hd.lvl; hdDrop(); hd.owner = who; hdWant(l); };
+/** Видеокартата е загубила паметта си: масивите се пълнят на части и трябва да се качат наново. */
+export const hdRestore = () => { if (hd.owner === 'main') hdAgain(); };
+const hdDrop = () => { hd.gen++; hd.lvl = 0; hd.q.forEach((e) => e.bm.close?.()); hd.q.length = 0; hd.left = 0; hd.mix = 0; hd.on = false; hd.frame = -1; hd.c?.dispose(); hd.n?.dispose(); hd.c = hd.n = null; hdShow(); };
 /** Пуска лениво сваляне за нивото; липсва ли файл, оставаме на обикновените текстури. */
 function hdWant(lvl) {
   if (hd.lvl === lvl) return; hdDrop(); if (!lvl) return; hd.lvl = lvl; const gen = hd.gen; const jobs = []; HDL.forEach((k, i) => { for (const t of 'cn') jobs.push([k, i, t]); }); hd.left = jobs.length;
@@ -106,14 +116,14 @@ function hdWant(lvl) {
 /** По една текстура на кадър към видеопаметта, после плавно преливане. */
 const at3 = new THREE.Vector3();
 function hdPump(rd) {
-  if (!hd.lvl || (!hd.left && uni.uHd.value >= 1)) return; const f = rd.info.render.frame; if (f === hd.frame) return; hd.frame = f;
-  if (!hd.left) { if (hd.c) uni.uHd.value = Math.min(1, uni.uHd.value + 0.04); return; } const e = hd.q.shift(); if (!e) return;
+  if (!hd.lvl || hd.owner !== drawing || (!hd.left && hd.mix >= 1)) return; const f = rd.info.render.frame; if (f === hd.frame) return; hd.frame = f;
+  if (!hd.left) { if (hd.c) { hd.mix = Math.min(1, hd.mix + 0.04); hdShow(); } return; } const e = hd.q.shift(); if (!e) return;
   const mk = (srgb) => { const t = new THREE.DataArrayTexture(null, e.bm.width, e.bm.height, HDL.length); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.mipmapsAutoUpdate = false; t.anisotropy = srgb ? 8 : 4; t.source.dataReady = false; t.userData.n = 0; t.needsUpdate = true; return t; };
   if (!hd.c) { hd.c = mk(true); hd.n = mk(false); rd.initTexture(hd.c); rd.initTexture(hd.n); }
   const src = new THREE.Texture(e.bm); src.flipY = false; hd.left--; const T = e.t === 'c' ? hd.c : hd.n; T.mipmapsAutoUpdate = ++T.userData.n === HDL.length; rd.copyTextureToTexture(src, T, null, at3.set(0, 0, e.i)); T.mipmapsAutoUpdate = false; src.dispose(); e.bm.close?.();
-  if (!hd.left) { uni.tHd.value = hd.c; uni.tHdN.value = hd.n; }
+  if (!hd.left) { hd.on = true; hdShow(); }
 }
-export const hdState = () => ({ lvl: hd.lvl, left: hd.left, mix: uni.uHd.value });
+export const hdState = () => ({ lvl: hd.lvl, left: hd.left, mix: hd.mix, owner: hd.owner === 'main' ? 'main' : 'preview' });
 
 const FACE = [0, 1.688, 0.022].map((v) => v.toFixed(4)), EYE = [0.0312, 0.008]; // център на черепа и окото в позата на моделиране
 function patch(sh, ghost) {
