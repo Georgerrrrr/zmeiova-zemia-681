@@ -1,7 +1,7 @@
 // Бойни сигнали, които траят или зависят от състоянието: опасност (телеграф) и колесница. Собственик: audio-bard.
 
 /** Най-малка пауза между еднакви сигнали (сек); важи и за ui(). */
-export const SIG_GAP = { combat_on: 8, combat_off: 8, no_res: 0.7, no_res_rage: 0.7, no_res_mana: 0.7, no_res_energy: 0.7, no_res_focus: 0.7, out_of_range: 0.7, not_ready: 0.3, interrupt: 0.18, swing_on: 0.4, swing_off: 0.4, dot_tick: 0.32, hot_tick: 0.8, telegraph: 0.15, quest_accept: 0.5, quest_complete: 1.2, level: 3 };
+export const SIG_GAP = { combat_on: 8, combat_off: 8, no_res: 0.7, no_res_rage: 0.7, no_res_mana: 0.7, no_res_energy: 0.7, no_res_focus: 0.7, out_of_range: 0.7, not_ready: 0.3, interrupt: 0.18, swing_on: 0.4, swing_off: 0.4, dot_tick: 0.32, hot_tick: 0.8, telegraph: 0.15, quest_accept: 0.5, quest_complete: 1.2, level: 3, cast_home: 1 };
 /** Отказите: вместо общия „error“, не заедно с него. */
 export const REFUSE = /^(no_res|out_of_range|not_ready)/;
 

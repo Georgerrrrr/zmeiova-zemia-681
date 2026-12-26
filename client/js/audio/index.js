@@ -57,15 +57,16 @@ export function createAudio() {
     return { g: edge / (1 + (d / ref) ** 1.7), pan: right * Math.min(1, d / 4) * 0.85, d };
   }
 
+  /** o.late = колко сек е закъснял първият рендер: своите звуци на умения прескачат напред и остават в такт с ефекта. */
   function start(buf, name, sp, o, out) {
     const t = ctx.currentTime + Math.max(0, o.delay || 0), src = ctx.createBufferSource(), g = ctx.createGain(), nodes = [src, g]; let tail = src;
-    src.buffer = buf; src.playbackRate.value = (o.rate || 1) * (FIXED.test(name) || o.ui ? 1 : 0.95 + Math.random() * 0.1);
+    src.buffer = buf; src.playbackRate.value = (o.rate || 1) * (FIXED.test(name) || /^(ab|charge)_/.test(name) || o.ui ? 1 : 0.95 + Math.random() * 0.1);
     if (sp.d > 24 && quality !== 'low') { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.max(900, 9000 - sp.d * 110); tail.connect(f); tail = f; nodes.push(f); }
     g.gain.value = sp.g * (o.gain ?? 1); tail.connect(g); tail = g;
     if (Math.abs(sp.pan) > 0.03) { const p = ctx.createStereoPanner(); p.pan.value = sp.pan; tail.connect(p); tail = p; nodes.push(p); }
     tail.connect(out); active++;
     src.onended = () => { active--; for (const n of nodes) n.disconnect(); src.onended = null; };
-    src.start(t);
+    src.start(t, Math.min(buf.duration * 0.9, o.late || 0));
     return { stop(f = 0.1) { const n = ctx.currentTime; g.gain.cancelScheduledValues(n); g.gain.setTargetAtTime(0, n, f / 3); try { src.stop(n + f * 1.7); } catch { /* свършил е */ } } };
   }
 
@@ -83,8 +84,8 @@ export function createAudio() {
     if (!buf) { for (let k = 0; k < count && !buf; k++) buf = bank.peek(name, k); bank.get(name, v); } // друг вариант сега, този за следващия път
     if (buf) return start(buf, name, sp, o, out);
     // първо срещане: рендира се (няколко ms) и тръгва, ако не е закъсняло осезаемо
-    let h = null, stopped = false; const long = gapOf(name) >= 3 || CREATURE.test(name) || /^cast_/.test(name) ? 0.8 : 0.22;
-    bank.get(name, v).then((b) => { if (b && !stopped && ctx.currentTime - now < long + (o.delay || 0)) h = start(b, name, sp, { ...o, delay: Math.max(0, (o.delay || 0) - (ctx.currentTime - now)) }, out); });
+    let h = null, stopped = false; const long = gapOf(name) >= 3 || CREATURE.test(name) || /^(cast|ab|charge)_/.test(name) ? 0.8 : 0.22, sync = /^(ab|charge)_/.test(name);
+    bank.get(name, v).then((b) => { if (b && !stopped && ctx.currentTime - now < long + (o.delay || 0)) { const late = ctx.currentTime - now, wait = (o.delay || 0) - late; h = start(b, name, sp, { ...o, delay: Math.max(0, wait), late: sync && wait < 0 ? -wait : 0 }, out); } });
     return { stop(f) { stopped = true; h?.stop(f); } };
   }
 
@@ -116,8 +117,15 @@ export function createAudio() {
     ambient = createAmbience({ ctx, out: bus.amb, bank, playAt: (n2, p, g) => play(n2, p, { gain: g, ref: 30 }), getListener: () => L, getState: () => lastState, quality: () => quality });
     if (amb) ambience(amb); applyVolumes(); if (depth) submerge(depth, true);
     PREWARM.reduce((p, n2) => p.then(() => bank.get(n2, 0)), Promise.resolve());
-    timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); signals.tick(!amb?.region); if (amb?.region) events.quests(lastState); if (amb?.region) events.travel(lastState, L, voice.status().speaking); if (depth && ctx.currentTime > bubbleAt) { bubbleAt = ctx.currentTime + 1.6 + Math.random() * 3.2; play('bubbles', null, { gain: 0.5 + Math.random() * 0.4 }); } }, 250); timer?.unref?.();
+    timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); signals.tick(!amb?.region); if (amb?.region) { events.quests(lastState); warm(); } if (amb?.region) events.travel(lastState, L, voice.status().speaking); if (depth && ctx.currentTime > bubbleAt) { bubbleAt = ctx.currentTime + 1.6 + Math.random() * 3.2; play('bubbles', null, { gain: 0.5 + Math.random() * 0.4 }); } }, 250); timer?.unref?.();
     return true;
+  }
+
+  /** Уменията на героя се рендират при влизане в света, за да няма забавяне при първия удар. */
+  let warmFor = null;
+  function warm() {
+    const me = lastState?.me, c = me && data?.CLASSES?.[me.classId]; if (!c) return; const k = me.classId + me.race; if (k === warmFor) return; warmFor = k;
+    [...(c.abilities || []).map((x) => 'ab_' + (x.id || x)), 'ab_race_' + me.race, 'cast_home', 'ab_home'].filter((x) => KNOWN.has(x)).reduce((p, x) => p.then(() => bank.get(x, 0)), Promise.resolve());
   }
 
   function ambience(a) {

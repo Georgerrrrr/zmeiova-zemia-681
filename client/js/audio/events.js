@@ -1,3 +1,4 @@
+import { hasSfx } from './sfx.js';
 // Игрови събития (EVENT от договора) → звуци.
 /** Според вида: звънка руда, стъкло, иглолистно, сухо дърво. */
 const HITS = { tree_pine: 'chop_soft', tree_spruce: 'chop_soft', tree_dead: 'chop_dry', copper_vein: 'mine_ore', iron_vein: 'mine_ore', silver_vein: 'mine_ore', obsidian_vein: 'mine_glass', branch: 'snap' };
@@ -10,6 +11,12 @@ const MAT = { skeleton: 'hit_bone', golem: 'hit_stone', treant: 'hit_wood', crab
 const DOT = { fire: 1.15, frost: 1.35, nature: 1.05, holy: 1.4, arcane: 1.25, shadow: 0.75, physical: 0.85 };
 
 export function createEvents({ play, getData, line = () => {} }) {
+  // мигът на удара за всяко умение идва от книгата на анимациите: звукът на попадението чака ефекта
+  let book = {}; import('../render/ability-book.js').then((m) => { book = m.BOOK || {}; }).catch(() => {});
+  const blows = new Map(); let ownAt = -1e9;
+  const relOf = (id) => { const b = book[id]; return b ? Math.max(0, Math.min(0.7, b.rel - (b.cast || 0))) : 0; };
+  /** Колко да почака попадение от src, ако е от току-що пуснато умение без полет и набег. */
+  const blow = (src) => { const b = blows.get(src); return b && performance.now() - b.t < 60 ? b.rel : 0; };
   const trips = new Map(); let tripWho = null;
   const casts = new Map(), shots = new Map(), structs = new Map(), heard = new Map(); let nodes = null, types = null;
   import('../../../shared/world.js').then((w) => { nodes = w.RESOURCE_NODES; types = w.NODE_TYPES; }).catch(() => {});
@@ -51,19 +58,21 @@ export function createEvents({ play, getData, line = () => {} }) {
     const pos = (id) => { if (mine(id)) return null; const e = state?.ents?.get?.(id); return e ? { x: e.x, y: e.y, z: e.z } : undefined; }; // undefined = непознат, мълчим
     const at = (name, id, o) => { const p = pos(id); if (p !== undefined) return play(name, p, o); };
     const shape = (e) => D.MOBS?.[e?.mob]?.model?.shape || (e?.kind === 'mob' ? 'humanoid' : null);
-    const cry = (id, what, g) => { const e = ent(id); if (!e) return; const s = !mine(id) && shape(e); if (s) at(`${s}_${what}`, id, { gain: g, far: e.boss }); else at(`${what === 'aggro' ? 'effort' : what}_${e.look?.sex === 'f' ? 'f' : 'm'}`, id, { gain: g }); };
+    const cry = (id, what, g, delay = 0) => { const e = ent(id); if (!e) return; const s = !mine(id) && shape(e); if (s) at(`${s}_${what}`, id, { gain: g, far: e.boss, delay }); else at(`${what === 'aggro' ? 'effort' : what}_${e.look?.sex === 'f' ? 'f' : 'm'}`, id, { gain: g, delay }); };
     const low = (q) => { if (mine(q.tgt) && me.maxHp && me.hp - (q.amount || 0) < me.maxHp * 0.25 && me.hp > 0 && once('low', 25)) line({ who: 'self', race: me.race, sex: me.look?.sex, when: 'low_hp' }, q.tgt); };
     const ab = D.ABILITIES?.[ev.ability], sc = school(ab?.school || ev.school);
     switch (ev.k) {
-      case 'castStart': if (ev.ability === 'mount') { at('whistle_horse', ev.src); for (let i = 0; i < 7; i++) at('hoof', ev.src, { delay: 0.3 + i * 0.1, gain: 0.35 + i * 0.1 }); at('horse', ev.src, { delay: 0.75, gain: 0.8 }); break; } { casts.get(ev.src)?.stop(0.1); const h = at('cast_' + sc, ev.src, { rate: Math.max(0.6, Math.min(1.3, 1400 / (ev.dur || 1400))) }); if (casts.size > 60) casts.clear(); if (h) casts.set(ev.src, h); break; }
-      case 'castStop': casts.get(ev.src)?.stop(ev.kicked ? 0.03 : 0.12); casts.delete(ev.src); if (ev.kicked) at('interrupt', ev.src, { gain: mine(ev.by) || mine(ev.src) ? 1 : 0.5 }); break;
+      case 'castStart': if (ev.ability === 'mount') { at('whistle_horse', ev.src); for (let i = 0; i < 7; i++) at('hoof', ev.src, { delay: 0.3 + i * 0.1, gain: 0.35 + i * 0.1 }); at('horse', ev.src, { delay: 0.75, gain: 0.8 }); break; } { casts.get(ev.src)?.stop(0.1); const own = ev.ability === 'home' ? 'cast_home' : hasSfx('charge_' + ev.ability) ? 'charge_' + ev.ability : null; const h = own ? at(own, ev.src, { rate: Math.max(0.6, Math.min(1.6, ((ab?.castTime || 2) * 1000) / (ev.dur || 2000))), ref: own === 'cast_home' ? 7 : 18 }) : at('cast_' + sc, ev.src, { rate: Math.max(0.6, Math.min(1.3, 1400 / (ev.dur || 1400))) }); if (casts.size > 60) casts.clear(); if (h) casts.set(ev.src, h); break; }
+      case 'castStop': casts.get(ev.src)?.stop(ev.kicked ? 0.03 : 0.12); casts.delete(ev.src); if (ev.kicked) at('interrupt', ev.src, { delay: blow(ev.by), gain: mine(ev.by) || mine(ev.src) ? 1 : 0.5 }); break;
       case 'cast': {
-        casts.get(ev.src)?.stop(0.15); casts.delete(ev.src);
+        casts.get(ev.src)?.stop(ev.ability === 'home' ? 0.5 : 0.15); casts.delete(ev.src);
+        if (blows.size > 60) blows.clear(); blows.set(ev.src, { t: performance.now(), rel: ev.travel || ev.dash ? 0 : relOf(ev.ability) });
+        if (hasSfx('ab_' + ev.ability)) { ownAt = performance.now(); at('ab_' + ev.ability, ev.src, { gain: mine(ev.src) ? 1 : 0.7 }); break; }
         const has = (k) => ab?.effects?.some((e) => e.kind === k), a = ab?.anim, tgt = Number.isFinite(ev.x) ? { x: ev.x, y: ev.y ?? 0, z: ev.z } : null;
         const own = has('charge') ? 'charge' : has('blink') ? 'blink' : has('summon') ? 'summon' : a === 'shoot' && sc === 'physical' ? 'bow' : a === 'shout' ? 'shout' : a === 'spin' ? 'spin' : a === 'slam' ? 'swing_mace' : a === 'bite' ? 'swing_claw' : a === 'stab' && sc === 'physical' ? 'swing_dagger' : a === 'slash' && sc === 'physical' ? 'swing_sword' : has('heal') && !has('damage') ? 'rel_holy' : ab && !has('damage') && has('aura') && ab.target !== 'enemy' ? 'buff' : 'rel_' + sc;
         at(own, ev.src);
-        if (a === 'slam') play('slam', tgt || pos(ev.src) || null, { delay: 0.18 });
-        if (ab?.vfx === 'strike') play(sc === 'nature' || sc === 'arcane' ? 'thunder_strike' : 'hit_' + sc, tgt, { delay: (ev.travel || 0) / 1000 });
+        if (a === 'slam') play('slam', tgt || pos(ev.src) || null, { delay: blow(ev.src) || 0.18 });
+        if (ab?.vfx === 'strike') play(sc === 'nature' || sc === 'arcane' ? 'thunder_strike' : 'hit_' + sc, tgt, { delay: ev.travel ? ev.travel / 1000 : blow(ev.src) });
         else if (ev.travel > 250) at('arrow_fly', ev.src, { delay: 0.05 });
         if (sc === 'physical' && a !== 'shout' && ent(ev.src)?.kind !== 'mob' && Math.random() < 0.4) cry(ev.src, 'aggro', 0.8);
         break;
@@ -80,16 +89,16 @@ export function createEvents({ play, getData, line = () => {} }) {
         if (ev.aura) { // периодична щета: само тих тик и само когато засяга играча (негова или по него)
           if (!mine(ev.src) && !mine(ev.tgt)) break; at('dot_tick', ev.tgt, { rate: DOT[ev.school] || 1, gain: mine(ev.tgt) ? 1 : 0.8 }); low(ev); break;
         }
-        if (ev.result === 'dodge') { at('dodge', ev.tgt); break; } if (ev.result === 'parry') { at('parry', ev.tgt); break; } if (ev.result === 'block') { at('block', ev.tgt); break; } if (ev.result === 'absorb') { at('absorb', ev.tgt); break; }
+        const delay = ev.ability != null ? blow(ev.src) : 0; if (['dodge', 'parry', 'block', 'absorb'].includes(ev.result)) { at(ev.result, ev.tgt, { delay }); break; }
         const e = ent(ev.tgt), mat = MAT[!mine(ev.tgt) && shape(e)], s2 = school(ev.school), shot = ev.ability == null && shots.get(ev.src);
-        at(shot === 'bow' ? 'arrow_hit' : shot ? 'staff_hit' : s2 !== 'physical' ? 'hit_' + s2 : mat || (e?.equip?.offhand && Math.random() < 0.3 ? 'hit_metal' : 'hit_flesh'), ev.tgt, { gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.7 });
+        at(shot === 'bow' ? 'arrow_hit' : shot ? 'staff_hit' : s2 !== 'physical' ? 'hit_' + s2 : mat || (e?.equip?.offhand && Math.random() < 0.3 ? 'hit_metal' : 'hit_flesh'), ev.tgt, { delay, gain: (mine(ev.src) || mine(ev.tgt) ? 1 : 0.7) * (ev.ability && hasSfx('ab_' + ev.ability) ? 0.6 : 1) });
         low(ev);
-        if (ev.crit) at('crit', ev.tgt, { gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.5 });
-        if ((ev.crit || Math.random() < 0.3) && once('h' + ev.tgt, 1.1)) cry(ev.tgt, 'hurt', 0.85);
+        if (ev.crit) at('crit', ev.tgt, { delay, gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.5 });
+        if ((ev.crit || Math.random() < 0.3) && once('h' + ev.tgt, 1.1)) cry(ev.tgt, 'hurt', 0.85, delay);
         break;
       }
-      case 'heal': if (ev.aura) { if (mine(ev.tgt) || mine(ev.src)) at('hot_tick', ev.tgt); break; } if (once('e' + ev.tgt, ev.crit ? 0.3 : 0.9)) at('heal', ev.tgt, { gain: mine(ev.tgt) || mine(ev.src) ? 0.9 : 0.5 }); break;
-      case 'aura': { const a = D.AURAS?.[ev.aura]; if (!ev.on || !a || (ev.stacks || 1) > 1 || !once('u' + ev.tgt + ev.aura, 3)) break; if (ev.aura === 'horo_blessing') { at('horo_blessing', ev.tgt, { gain: mine(ev.tgt) ? 1 : 0.35 }); break; } at(a.stun ? 'stun' : a.debuff ? 'debuff' : 'buff', ev.tgt, { gain: mine(ev.tgt) ? 0.8 : 0.45 }); break; }
+      case 'heal': if (ev.aura) { if (mine(ev.tgt) || mine(ev.src)) at('hot_tick', ev.tgt); break; } if (performance.now() - ownAt < 60) break; if (once('e' + ev.tgt, ev.crit ? 0.3 : 0.9)) at('heal', ev.tgt, { gain: mine(ev.tgt) || mine(ev.src) ? 0.9 : 0.5 }); break;
+      case 'aura': { const a = D.AURAS?.[ev.aura]; if (!ev.on || !a || (ev.stacks || 1) > 1 || !once('u' + ev.tgt + ev.aura, 3)) break; if (ev.aura === 'horo_blessing') { at('horo_blessing', ev.tgt, { gain: mine(ev.tgt) ? 1 : 0.35 }); break; } if (performance.now() - ownAt < 60) break; at(a.stun ? 'stun' : a.debuff ? 'debuff' : 'buff', ev.tgt, { gain: mine(ev.tgt) ? 0.8 : 0.45 }); break; }
       case 'death': { const e = ent(ev.id); cry(ev.id, 'death', 1); if (mine(ev.id)) play('death_self', null, { delay: 0.4 }); else if (e?.boss) { play('boss_win', null, { delay: 1.2 }); line({ who: 'mob', def: e.mob, when: 'death', pos: pos(ev.id) }, ev.id); } casts.get(ev.id)?.stop(0.1); casts.delete(ev.id); break; }
       case 'respawn': if (mine(ev.id) || ent(ev.id)?.kind === 'player') at('respawn', ev.id); break;
       case 'dodge': at('roll', ev.id); break;
