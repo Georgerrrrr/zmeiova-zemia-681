@@ -508,9 +508,9 @@ test('всеки истински каст на враг, който се пок
   const foe = Object.values(MOBS).find((m) => !m.boss && m.behavior === 'hostile').id; let n = 0;
   for (const ab of Object.values(ABILITIES)) if (!ab.common && !ab.classId && !ab.race && ab.castTime > 0) {
     const w = makeWorld(realFlat, DAY_MS / 2, true), p = hero(w, 'mage', 20), m = w.ai.summon(foe, 0, 2.5); m.state = 'dummy'; m.def = { ...m.def, behavior: 'passive' }; m._wander = Infinity; m.maxHp = 1e6; m.hp = 5e5;
-    assert.ok(w.combat.useMobAbility(m, ab.id, ab.target === 'enemy' ? p : m), ab.id); assert.equal(m.cast.kick, !ab.telegraph, ab.id);
+    assert.ok(w.combat.useMobAbility(m, ab.id, ab.target === 'enemy' ? p : m), ab.id); const kick = !ab.telegraph && !ab.noKick; assert.equal(m.cast.kick, kick, ab.id);
     w.run(ab.castTime * 500); assert.equal(w.combat.cast(p, 'm_thunder', m.id), true, JSON.stringify(w.errors)); w.combat.setAttack(p, false); w.run(2500);
-    assert.equal(w.of('cast').some((e) => e.ability === ab.id), !!ab.telegraph, ab.id); if (!ab.telegraph) { n++; assert.ok(!w.of('dmg').some((e) => e.src === m.id) && !w.of('heal').some((e) => e.src === m.id), ab.id); }
+    assert.equal(w.of('cast').some((e) => e.ability === ab.id), !kick, ab.id); if (kick) { n++; assert.ok(!w.of('dmg').some((e) => e.src === m.id) && !w.of('heal').some((e) => e.src === m.id), ab.id); }
   }
   assert.ok(n >= 15, 'прекъсваеми: ' + n);
 });
