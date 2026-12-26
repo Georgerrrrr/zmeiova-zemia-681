@@ -358,3 +358,5 @@ a{color:var(--gold2)}
 @media(min-width:760px){.front>.topbar:has(+.create){right:386px}}
 @media(max-width:1180px),(max-height:560px){.topbar{grid-template-columns:116px 116px}.topbar .inp{font-size:12.5px;padding:0 4px}}
 .ui .topbar select.inp{padding-right:20px;background:linear-gradient(45deg,#0000 50%,#e3b758 50%) right 11px center/5px 5px no-repeat,linear-gradient(-45deg,#0000 50%,#e3b758 50%) right 6px center/5px 5px no-repeat,#120a05e6}
+
+.homehere{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid #6f8f3a;border-radius:6px;background:#1f2a12cc;color:#f0e6c8}.homehere .i,.homehere svg{flex:none;width:24px;height:24px}.homehere b{display:block;color:#c9f08a}.homehere small{display:block;margin-top:2px;opacity:.9}

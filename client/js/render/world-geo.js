@@ -22,8 +22,8 @@ export class GB {
     const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2]; let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1, W = Math.hypot(ux, uy, uz), t = (ux * vx + uy * vy + uz * vz) / (W || 1), h = l / (W || 1); nx /= l; ny /= l; nz /= l;
     const i = this.vert(...a, nx, ny, nz, 0, 0, ks[0]); this.vert(...b, nx, ny, nz, W * us, 0, ks[1]); this.vert(...c, nx, ny, nz, t * us, h * us, ks[2]); this.i.push(i, i + 1, i + 2); return this;
   }
-  /** Кутия с център долу; ao = потъмняване в основата; t = стеснение горе. */
-  box(w, h, d, x = 0, y = 0, z = 0, { ao = 0.72, t = 1, bottom = false, top = true } = {}) {
+  /** Кутия с център долу; ao = потъмняване в основата; t = стеснение горе. Вдигнатите големи кутии имат и дъно. */
+  box(w, h, d, x = 0, y = 0, z = 0, { ao = 0.72, t = 1, bottom = y > 0.5 && Math.max(w, d) > 0.6, top = true } = {}) {
     const a = w / 2, b = d / 2, A = a * t, B = b * t, y1 = y + h, k = [ao, ao, 1, 1];
     this.quad([x - a, y, z + b], [x + a, y, z + b], [x + A, y1, z + B], [x - A, y1, z + B], k); this.quad([x + a, y, z - b], [x - a, y, z - b], [x - A, y1, z - B], [x + A, y1, z - B], k);
     this.quad([x + a, y, z + b], [x + a, y, z - b], [x + A, y1, z - B], [x + A, y1, z + B], k); this.quad([x - a, y, z - b], [x - a, y, z + b], [x - A, y1, z + B], [x - A, y1, z - B], k);
@@ -54,7 +54,10 @@ export class GB {
   /** Калканите (триъгълни стени) под gable. */
   gableEnds(w, h, d, y) { const a = w / 2, b = d / 2; this.tri([-a, y, b], [a, y, b], [0, y + h, b]); this.tri([a, y, -b], [-a, y, -b], [0, y + h, -b]); return this; }
   /** Четирискатен покрив. */
-  hip(w, h, d, y, o = 0.5) { const a = w / 2 + o, b = d / 2 + o, r = Math.max(0, b - a), y0 = y - 0.12, y1 = y + h, k = [0.86, 0.86, 1.06, 1.06]; if (b >= a) { this.quad([a, y0, b], [a, y0, -b], [0, y1, -r], [0, y1, r], k); this.quad([-a, y0, -b], [-a, y0, b], [0, y1, r], [0, y1, -r], k); this.tri([-a, y0, b], [a, y0, b], [0, y1, r], [0.86, 0.86, 1.06]); this.tri([a, y0, -b], [-a, y0, -b], [0, y1, -r], [0.86, 0.86, 1.06]); } else { this.push(0, 0, 0, Math.PI / 2); this.hip(d, h, w, y, o); this.pop(); } return this; }
+  hip(w, h, d, y, o = 0.5) { const a = w / 2 + o, b = d / 2 + o, r = Math.max(0, b - a), y0 = y - 0.12, y1 = y + h, k = [0.86, 0.86, 1.06, 1.06]; if (b >= a) { this.quad([a, y0, b], [a, y0, -b], [0, y1, -r], [0, y1, r], k); this.quad([-a, y0, -b], [-a, y0, b], [0, y1, r], [0, y1, -r], k); this.tri([-a, y0, b], [a, y0, b], [0, y1, r], [0.86, 0.86, 1.06]); this.tri([a, y0, -b], [-a, y0, -b], [0, y1, -r], [0.86, 0.86, 1.06]); } else { this.push(0, 0, 0, Math.PI / 2); this.hip(d, h, w, y, o); this.pop(); return this; } 
+    const e = y0 - 0.16, q = [0.5, 0.5, 0.8, 0.8]; for (const s of [1, -1]) { this.quad([-s * a, e, s * b], [s * a, e, s * b], [s * a, y0, s * b], [-s * a, y0, s * b], q); this.quad([s * a, e, s * b], [s * a, e, -s * b], [s * a, y0, -s * b], [s * a, y0, s * b], q); } this.quad([-a, e, -b], [a, e, -b], [a, e, b], [-a, e, b], [0.42, 0.42, 0.42, 0.42]); return this; } // стряха и обшивка отдолу: погледнат от земята, покривът не бива да е прозрачен
+  /** Навес: плоскост с дебелина, видима и отдолу. */
+  sheet(a, b, c, d, ks, t = 0.12) { const l = (v) => [v[0], v[1] - t, v[2]], k = [0.5, 0.5, 0.5, 0.5]; this.quad(a, b, c, d, ks); this.quad(l(b), l(a), l(d), l(c), k); for (const [u, v] of [[a, b], [b, c], [c, d], [d, a]]) this.quad(l(u), l(v), v, u, [0.7, 0.7, 0.8, 0.8]); return this; }
   beam(a, b, r = 0.1, r1 = r, n = 5) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); this.st.push(this.m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...a), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)))); this.cyl(r, r1, l, n, 0, 0, 0, { ao: 0.95, uv: 1 }); this.pop(); return this; }
   /** Слепва върхове, смята гладки нормали, смесени с тези на стените: каменни ръбове без пластмасов блясък. pts: [x,y,z][], idx: тройки, k: яркост по връх. */
   shell(pts, idx, k, crisp = 0.45) {
