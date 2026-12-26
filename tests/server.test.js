@@ -554,7 +554,7 @@ test('поръка за съпровождане: напредък за близ
 test('изиграно докрай хоро дава сила на участниците, и без дружина; трае през смърт и рестарт', () => {
   assert.ok(AURAS.horo_blessing, 'content: липсва аурата horo_blessing');
   const { run, client, game, storage, world } = setup(), a = client().enter('igrach1', 'Кубрат').at(wild.x, wild.z), b = client().enter('igrach2', 'Тервел').at(wild.x + 3, wild.z), has = (p) => p.auras.find((x) => x.aura === 'horo_blessing'), dance = (...l) => l.forEach((q) => q.send({ t: 'emote', id: 'dance' })); const hp = a.p.maxHp, pw = a.p.stats.power;
-  dance(a); run(61500); assert.ok(!a.p.horo && !has(a.p), 'сам няма'); dance(a); run(5000); dance(b); run(20000); b.send({ t: 'emote', id: 'wave' }); run(37000); assert.ok(!a.p.horo && !has(a.p) && !has(b.p), 'прекъснато няма');
+  dance(a); run(61500); assert.ok(!a.p.horo && has(a.p), 'и сам получава сила'); world.combat.removeAura(a.p, 'horo_blessing'); dance(a); run(5000); dance(b); run(20000); b.send({ t: 'emote', id: 'wave' }); run(37000); assert.ok(!a.p.horo && has(a.p) && !has(b.p), 'който го прекъсне, няма; останалият сам има'); world.combat.removeAura(a.p, 'horo_blessing');
   dance(a); run(4000); dance(b); run(53000); assert.ok(!has(a.p) && !has(b.p), 'преди края няма'); run(4500); assert.ok(has(a.p) && !has(b.p)); run(4000); assert.ok(has(b.p) && !b.p.horo);
   assert.equal(a.p.maxHp, Math.round(hp * 1.1)); assert.ok(Math.abs(a.p.stats.power - pw * 1.1) < 0.01); assert.ok(has(a.p).until - world.now > 29 * 60e3); a.send({ t: 'emote', id: 'wave' });
   run(300e3); world.combat.kill(a.p, a.p); run(2500); a.send({ t: 'respawn' }); assert.ok(has(a.p)); assert.equal(a.p.maxHp, Math.round(hp * 1.1)); game.save();
