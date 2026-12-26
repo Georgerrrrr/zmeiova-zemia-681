@@ -41,23 +41,23 @@ export const talents = {
     }
     const learn = (t) => { if (why(t)) return ctx.sfx('error'); net.send({ t: 'talent', id: t.id }); ctx.sfx('talent'); };
     function panel() {
-      const t = TALENTS[hov || sel]; info.classList.toggle('up', !!t && t.id === sel && performance.now() < flash);
+      const t = TALENTS[hov || sel]; const won = !!t && t.id === sel && performance.now() < flash; info.classList.toggle('raised', won);
       if (!t) return fill(info, h('p', { class: 'dim' }, T('Посочи талант, за да видиш какво прави. Кликни го, за да го избереш, и натисни „Вдигни“.')));
       const r = rk(t), w = why(t);
-      fill(info, h('span', { class: 'slot big full' }, ico(t.icon)), h('div', { class: 'ti' }, h('h4', null, t.name, h('small', null, T('Степен {rank} от {maxRank}', { rank: r, maxRank: t.maxRank }))), h('p', null, t.desc)),
-        h('div', { class: 'tn' }, h('p', null, h('small', null, T('Сега')), h('b', { class: r ? 'good' : 'dim' }, r ? perOf(t, r) : T('нищо'))), r < t.maxRank ? h('p', null, h('small', null, T('След вдигане')), h('b', { class: 'warn' }, perOf(t, r + 1))) : null),
+      fill(info, h('span', { class: 'slot big full' }, ico(t.icon)), h('div', { class: 'ti' }, h('h4', null, t.name, h('small', { class: won ? 'won' : '' }, won ? T('Вдигнат! {rank} от {maxRank}', { rank: r, maxRank: t.maxRank }) : T('Степен {rank} от {maxRank}', { rank: r, maxRank: t.maxRank }))), h('p', null, t.desc)),
+        h('div', { class: 'tn' }, h('p', null, h('small', null, won ? T('Получи') : T('Сега')), h('b', { class: r ? 'good' : 'dim' }, r ? perOf(t, r) : T('нищо'))), r < t.maxRank ? h('p', null, h('small', null, T('След вдигане')), h('b', { class: 'warn' }, perOf(t, r + 1))) : null),
         h('div', { class: 'ta' }, w ? h('small', { class: r >= t.maxRank ? 'good' : 'bad' }, w) : btn(T('Вдигни'), () => { sel = t.id; learn(t); }, 'gold', 'star')));
     }
     function render() {
       const m = state.me; if (!m) return; const cls = pick(CLASSES, m.classId) || {}, all = of(), spent = [0, 1, 2].map((b) => all.filter((t) => t.branch === b).reduce((n, t) => n + rk(t), 0)), pts = m.talentPoints || 0;
-      if (was) { const up = all.find((t) => rk(t) > (was[t.id] || 0)); if (up) { sel = up.id; flash = performance.now() + 900; setTimeout(panel, 950); ctx.toast(T('{name} {rank}/{max}: {effect}', { name: up.name, rank: rk(up), max: up.maxRank, effect: perOf(up, rk(up)) }), 'info'); } } was = { ...m.talents };
+      if (was) { const up = all.find((t) => rk(t) > (was[t.id] || 0)); if (up) { sel = up.id; flash = performance.now() + 2200; setTimeout(panel, 2250); ctx.toast(T('{name} {rank}/{max}: {effect}', { name: up.name, rank: rk(up), max: up.maxRank, effect: perOf(up, rk(up)) }), 'info'); } } was = { ...m.talents };
       if (sel && !all.some((t) => t.id === sel)) sel = null;
       const total = {}; for (const t of all) for (const [k, v] of Object.entries(t.perRank || {})) if (rk(t)) total[k] = (total[k] || 0) + v * rk(t);
       fill(head, h('p', null, pts ? h('b', { class: 'good' }, T('Свободни точки: {pts}', { pts })) : m.level < 2 ? T('Първата точка идва на ниво 2.') : T('Нямаш свободни точки. Следващата идва с ново ниво.')), spent.some(Boolean) ? btn(T('Забрави всички'), () => ctx.confirm(T('Да забравиш всички таланти? Точките ти се връщат.'), () => net.send({ t: 'resetTalents' }), T('Забрави')), 'small red') : null);
       fill(sum, Object.keys(total).length ? [T('Всичко от таланти: '), h('b', { class: 'good' }, Object.entries(total).map(([k, v]) => statText(k, v)).join(', '))] : null); sum.hidden = !Object.keys(total).length;
       fill(body, [0, 1, 2].map((b) => { const B = cls.branches?.[b] || {}; return h('section', { class: 'branch', style: { '--cc': cls.color } }, h('header', null, ico(B.icon || 'star'), h('h4', null, B.name || ''), h('small', null, B.desc || ''), h('b', null, spent[b])),
         h('div', { class: 'tree' }, [0, 1, 2, 3].map((tier) => { const open = spent[b] >= 3 * tier; return h('div', { class: 'tier' + (open ? ' open' : '') }, all.filter((t) => t.branch === b && t.tier === tier).map((t) => {
-          const r = rk(t), can = !why(t), n = h('button', { class: 'tal' + (r ? ' has' : '') + (r >= t.maxRank ? ' max' : '') + (can ? ' can' : '') + (open ? '' : ' lock') + (sel === t.id ? ' sel' : ''), 'aria-label': `${T('{name}, {n} от {maxRank}', { name: t.name, n: r, maxRank: t.maxRank })}. ${perOf(t, r || 1)}` },
+          const r = rk(t), can = !why(t), n = h('button', { class: 'tal' + (r ? ' has' : '') + (r >= t.maxRank ? ' max' : '') + (can ? ' can' : '') + (open ? '' : ' lock') + (sel === t.id ? ' sel' : '') + (sel === t.id && performance.now() < flash ? ' raised' : ''), 'aria-label': `${T('{name}, {n} от {maxRank}', { name: t.name, n: r, maxRank: t.maxRank })}. ${perOf(t, r || 1)}` },
             h('span', { class: 'slot full' }, ico(t.icon), h('b', { class: 'rk' }, `${r}/${t.maxRank}`)), h('span', { class: 'nm' }, t.name), h('small', { class: 'ef' }, perOf(t, r || 1)));
           n.addEventListener('pointerenter', () => { hov = t.id; panel(); }); n.addEventListener('pointerleave', () => { hov = null; panel(); }); n.addEventListener('focus', () => { hov = null; });
           n.addEventListener('click', () => { if (sel === t.id && can) return learn(t); sel = t.id; for (const q of body.querySelectorAll('.tal.sel')) q.classList.remove('sel'); n.classList.add('sel'); panel(); }); return n; })); }))); }));

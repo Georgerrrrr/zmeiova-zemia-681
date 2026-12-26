@@ -181,7 +181,7 @@ const ui = {
   'За спринт, скок, претъркулване и сеч.': 'For sprinting, jumping, rolling and chopping.', 'Живот в секунда извън бой. Удвоява се, когато си отпочинал край огън.': 'Health per second out of combat. Doubled when you have rested by a fire.', 'Париране': 'Parry',
   'Шанс да отбиеш с оръжието удар отпред, без никаква щета.': 'Chance to turn aside a hit from the front with your weapon and take no damage.', 'Плячка': 'Loot', 'Попитай хората в селищата': 'Ask the people in the settlements', 'Още за {name}': 'More for {name}',
   'Размяна, шепот, изгонване': 'Trade, whisper, remove',
-  'X или Ctrl': 'X or Ctrl', 'Ctrl или V': 'Ctrl or V', 'Под вода: надолу': 'Underwater: down',
+  'X или Ctrl': 'X or Ctrl', 'Ctrl или V': 'Ctrl or V', 'Вдигнат! {rank} от {maxRank}': 'Raised! {rank} of {maxRank}', 'Получи': 'You gained', 'Под вода: надолу': 'Underwater: down',
   'Space под вода': 'Space underwater', 'Нагоре': 'Up', 'Десен върху юнак': 'Right click a hero',
   'Говори, бери, вземи плячката': 'Talk, gather, take loot', 'Събери клони и кремък, изработи брадва и кирка от „Занаят“ (K), после сечи дървета и копай руда.': 'Gather branches and flint, make an axe and a pickaxe in Crafting (K), then chop trees and mine ore.', 'Плячка и чанти': 'Loot and bags',
   'Повален враг пази плячката си: клик или F до трупа. Чантите дават още места, носиш до пет.': 'A fallen enemy keeps its loot: click it, or press F next to the body. Bags give more slots, and you can carry five.', 'Размяна': 'Trade', 'Десен бутон върху човек от дружината и „Търгувай“. Става, щом и двамата сте съгласни.': 'Right-click a party member and choose Trade. It goes through once you both agree.', 'Занаяти': 'Crafts',
