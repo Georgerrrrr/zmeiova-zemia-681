@@ -4,6 +4,7 @@ import { dist2d, clamp, yawTo, bodyRadius, structureAt } from './combat-util.js'
 import { planSpawns } from './ai-spawn.js';
 import { startBoss, thinkBoss } from './ai-boss.js';
 import { buildEscort } from './ai-escort.js';
+import { buildChase } from './ai-chase.js';
 import { steer } from './dungeon-nav.js';
 import { DUNGEON_X } from '../../shared/dungeons.js';
 
@@ -14,7 +15,7 @@ const TURNS = [0, 0.6, 1.2, 1.9, 2.6];
 const RETURN_REGEN = 0.25;               // част от кръвта за секунда при връщане
 
 export function buildAI(world, combat, deps) {
-  const { ABILITIES, MOBS, PIECES, POIS, heightAt, isWalkable, inSafeZone, mobDamageAt, mobHpAt } = deps;
+  const { ABILITIES, MOBS, PIECES, POIS, heightAt, isWalkable, inSafeZone, boulderAt, mobDamageAt, mobHpAt } = deps;
   const rnd = () => (world.rng ? world.rng() : Math.random());
   const between = (a, b) => a + rnd() * (b - a);
   const slots = [];                      // места на популацията; slot.e = живото същество или null
@@ -178,12 +179,14 @@ export function buildAI(world, combat, deps) {
   }
 
   // ---------- движение ----------
-  const free = (e, x, z) => isWalkable(x, z) && (!e.lair || e.lair.allows(e, x, z));
+  const chase = buildChase((x, z) => isWalkable(x, z) && !boulderAt?.(x, z, 0.4, world.nodesDown));
+  const free = (e, x, z) => isWalkable(x, z) && (!boulderAt || !boulderAt(x, z, 0.35, world.nodesDown) || !!boulderAt(e.x, e.z, 0.35, world.nodesDown)) && (!e.lair || e.lair.allows(e, x, z));
   /** Крачка към точка със заобикаляне на пречки. → false, ако е блокиран. */
   function moveToward(e, x, z, speed, dt, anim) {
     const m = combat.modsOf(e);
     if (m.stunned || m.rooted || e.cast) { setAnim(e, 'idle'); return false; }
     if (e.x > DUNGEON_X) { const g = steer(e, x, z, world.now); if (g) { x = g.x; z = g.z; } }   // под земята: през вратите
+    else if (e.state === 'chase' || e.state === 'return') { const g = chase.next(e, x, z, world.now); if (g) { x = g.x; z = g.z; e._progress = world.now; } }   // навън: около скали и сгради
     const dx = x - e.x, dz = z - e.z, d = Math.hypot(dx, dz);
     if (d < 0.05) { setAnim(e, 'idle'); return true; }
     const step = Math.min(d, speed * m.speed * dt), base = Math.atan2(dx, dz);
@@ -243,7 +246,7 @@ export function buildAI(world, combat, deps) {
       let r = clamp(aggro + (e.level - p.level) * 0.8, aggro * 0.35, aggro * 1.4);
       if (p.anim === 'walk' || p.anim === 'sit') r *= 0.8;
       if (combat.modsOf(p).stealth) r = Math.max(1.5, r * 0.2);
-      if (d < r && d < bd && combat.canAttack(e, p) && !inSafeZone(p.x, p.z) && (!e.lair || e.lair.holds(e, p) && e.lair.sees(e, p))) { best = p; bd = d; }
+      if (d < r && d < bd && combat.canAttack(e, p) && !inSafeZone(p.x, p.z) && (e.lair ? e.lair.holds(e, p) && e.lair.sees(e, p) : combat.canSee(e, p))) { best = p; bd = d; }
     }
     for (const o of escort.escorts) if (!o.dead) { const d = dist2d(o, e); if (d < aggro * 0.8 && d < bd && Math.abs(o.y - e.y) < 12 && combat.canAttack(e, o) && !inSafeZone(o.x, o.z)) { best = o; bd = d; } }
     return best;
@@ -300,8 +303,8 @@ export function buildAI(world, combat, deps) {
     if (m.stunned) return setAnim(e, 'idle');
     if (thinking && useAbilities(e, t)) return setAnim(e, 'idle');
     const range = def.range || 2.5, d = dist2d(e, t), ranged = range > 6;
-    if (ranged && thinking) e._sees = combat.canSee(e, t);
-    const inReach = combat.inRange(e, t, range) && (!ranged || e._sees !== false);   // зад хълм стрелецът се приближава
+    if (thinking) e._sees = combat.canSee(e, t);
+    const inReach = combat.inRange(e, t, range) && e._sees !== false;   // зад хълм или стена се приближава, не удря през нея
     if (inReach && now >= e.nextSwing && !e.cast) { combat.mobSwing(e, t); e._contact = e._progress = now; }
     if (ranged && d < 5 && e._kiteUntil == null && rnd() < 0.02) e._kiteUntil = now + 1400;   // стрелецът отстъпва от време на време
     if (e._kiteUntil != null) {
@@ -309,7 +312,7 @@ export function buildAI(world, combat, deps) {
       else if (now < e._kiteUntil) { moveToward(e, e.x * 2 - t.x, e.z * 2 - t.z, def.speed * 0.8, dt); return; }
     }
     const stop = ranged ? (e._sees === false ? 3 : range * 0.8) : Math.max(1.1, range * 0.55 + (bodyRadius(e) + bodyRadius(t)) * 0.6);
-    if (d > stop && !(ranged && inReach && d <= range * 0.9)) {
+    if ((d > stop || e._sees === false && d > 0.8) && !(ranged && inReach && d <= range * 0.9)) {
       const speed = def.speed * (e._rage ? 1.12 : 1);
       const moved = moveToward(e, t.x, t.z, speed, dt);
       if (!moved && e._blockedBy) return hitStructure(e, e._blockedBy);
@@ -418,6 +421,7 @@ export function buildAI(world, combat, deps) {
     const now = world.now, dt = last == null ? 0.05 : clamp((now - last) / 1000, 0, 0.25);
     last = now;
     if (now >= nextScan) { nextScan = now + SCAN_MS; scan(); }
+    chase.tick();
     for (let i = 0; i < awake.length; i++) {
       const e = awake[i]; if (e.dead || e.dashUntil > now || world.entities.get(e.id) !== e) continue;
       const thinking = now >= e._think; if (thinking) e._think = now + THINK_MS;

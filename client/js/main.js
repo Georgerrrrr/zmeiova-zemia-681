@@ -13,7 +13,8 @@ import { horoPose } from '../shared/horo.js';
 import { rideRoute, ridePose } from '../shared/ride.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
-import { heightAt, waterAt, colliderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, nodesNear, NODE_TYPES, POIS, STATIONS } from '../shared/world.js';
+import { clearLine } from '../shared/los.js';
+import { heightAt, waterAt, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, nodesNear, NODE_TYPES, POIS, STATIONS } from '../shared/world.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -223,7 +224,7 @@ function tabTarget(back = false) {
   const mine = (id) => id != null && (id === me().id || state.party?.some((q) => q.id === id));
   if (back) { tabSeen.pop(); while (tabSeen.length) { const e = state.ents.get(tabSeen[tabSeen.length - 1]); if (hostile(e) && dist(e) < 45) { pickTarget(e.id); return e; } tabSeen.pop(); } }
   const c = []; for (const e of state.ents.values()) {
-    if (!hostile(e)) continue; const d = dist(e); if (d > 40) continue;
+    if (!hostile(e)) continue; const d = dist(e); if (d > 40 || !clearLine({ heightAt, colliderAt, boulderAt, down: state.nodesDown }, body.x, body.y + 1.7, body.z, e.x, e.y + 1.3, e.z)) continue;
     const cos = Math.cos(Math.atan2(e.x - camera.position.x, e.z - camera.position.z) - cam.yaw), fight = mine(e.target);
     if (cos < 0.72 && !(d < 6 && cos > 0) && !(fight && d < 10)) continue;
     c.push({ e, s: (fight ? 0 : 100) + d * (2.2 - cos) });
@@ -297,10 +298,12 @@ function interact() {
   else ui.toggle('crafting');
 }
 const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
+/** Каквото е под мишката, но не и през стена или хълм. */
+function pickSeen() { const id = ents.pick(ray), e = id != null && state.ents.get(id); if (!e) return id; const c = camera.position; return clearLine({ heightAt, colliderAt, boulderAt, down: state.nodesDown }, c.x, c.y, c.z, e.x, e.y + 1.4, e.z) ? id : null; }
 function click(x, y, button) {
   if (state.phase !== 'game') return;
   v2.set(x, y); ray.setFromCamera(v2, camera);
-  const id = ents.pick(ray);
+  const id = pickSeen();
   if (id != null && id !== me().id) {
     const e = state.ents.get(id), same = state.targetId === id; pickTarget(id);
     if (e?.kind === 'player' && button === 2 && !hostile(e)) return bus.emit('playerMenu', { id, x: (x + 1) / 2 * innerWidth, y: (1 - y) / 2 * innerHeight });
@@ -315,7 +318,7 @@ let cursorName = '';
 function setCursor(n) { if (n !== cursorName) { cursorName = n; bus.emit('cursor', n); } }
 function hoverCursor() {
   if (input.dragging()) return setCursor('camera'); if (!input.overWorld()) return setCursor('default');
-  v2.set(input.mouse.x, input.mouse.y); ray.setFromCamera(v2, camera); const id = ents.pick(ray), e = id != null && id !== me().id && state.ents.get(id);
+  v2.set(input.mouse.x, input.mouse.y); ray.setFromCamera(v2, camera); const id = pickSeen(), e = id != null && id !== me().id && state.ents.get(id);
   if (e) return setCursor(e.loot ? 'loot' : e.kind === 'npc' ? 'talk' : hostile(e) || e.kind === 'mob' && !e.dead && e.anim !== 'dead' && !e.escort ? 'attack' : e.kind === 'player' ? 'player' : e.kind === 'grave' ? 'loot' : 'default');
   const n = world.pickNode(ray, 30), t = n && NODE_TYPES[n.type]; setCursor(t ? (t.tool === 'axe' ? 'chop' : t.tool === 'pickaxe' ? 'mine' : 'pick') : 'default');
 }

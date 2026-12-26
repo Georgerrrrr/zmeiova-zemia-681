@@ -3,6 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildCombat } from '../server/game/combat-core.js';
 import { buildAI } from '../server/game/ai-core.js';
+import { buildChase } from '../server/game/ai-chase.js';
+import { clearLine } from '../shared/los.js';
 import { planSpawns } from '../server/game/ai-spawn.js';
 import { DAY_MS, STAMINA, SPEED } from '../shared/constants.js';
 import * as DATA from '../shared/data/index.js';
@@ -530,7 +532,7 @@ test('всеки бос пада от група, но не е тривиале�
 });
 
 test('истинската карта: популация, области и бързодействие', { skip: !WORLD.isWalkable && 'shared/world.js не е готов' }, () => {
-  const w = makeWorld({ ...realFlat, heightAt: WORLD.heightAt, isWalkable: WORLD.isWalkable, inSafeZone: WORLD.inSafeZone, regionAt: WORLD.regionAt, colliderAt: WORLD.colliderAt, slopeAt: WORLD.slopeAt, roadDist: WORLD.roadDist, POIS: WORLD.POIS }, DAY_MS * 0.9, true);
+  const w = makeWorld({ ...realFlat, heightAt: WORLD.heightAt, isWalkable: WORLD.isWalkable, inSafeZone: WORLD.inSafeZone, regionAt: WORLD.regionAt, colliderAt: WORLD.colliderAt, boulderAt: WORLD.boulderAt, slopeAt: WORLD.slopeAt, roadDist: WORLD.roadDist, POIS: WORLD.POIS }, DAY_MS * 0.9, true);
   const t = performance.now(), n = w.ai.spawnAll(), spawnMs = performance.now() - t, want = Object.values(MOBS).reduce((s, m) => s + (m.boss ? 0 : m.count || 0), 0);
   assert.equal(n, want, 'всички мобове намериха място');
   for (const s of w.ai.slots) { assert.ok(WORLD.isWalkable(s.x, s.z)); assert.ok(!WORLD.inSafeZone(s.x, s.z)); if (!s.def.poi?.length) assert.ok(s.def.regions.includes(WORLD.regionAt(s.x, s.z)), s.def.id + ' е извън областта си'); }
@@ -567,4 +569,35 @@ test('далечните същества спят, а идването на и�
   const w = makeWorld(); w.ai.spawnAll(); w.run(1000); assert.equal(w.ai.awake.length, 0, 'без играчи никой не мисли');
   const s = w.ai.slots.find((x) => x.def.id === 'wolf'), p = w.player({ x: s.x + 60, z: s.z }); w.run(1000); assert.ok(w.ai.awake.includes(s.e)); assert.ok(w.ai.awake.every((e) => Math.hypot(e.x - p.x, e.z - p.z) < 170));
   p.x += 2000; w.run(1000); assert.equal(w.ai.awake.length, 0);
+});
+
+test('през стена: нито удар, нито магия, нито враг, който те усеща; навън всичко работи', () => {
+  const box = { x: 0, z: 5, h: 6 }, wall = { colliderAt: (x, z) => (Math.abs(z - 5) < 0.2 ? box : null), isWalkable: (x, z) => Math.abs(z - 5) >= 0.2 };
+  for (const [opts, open] of [[wall, false], [{}, true]]) {
+    const w = makeWorld(opts), p = w.player({ x: 0, z: 3.8 }), m = w.ai.summon('wolf', 0, 6.2); p.nextSwing = 0;
+    assert.equal(w.combat.canSee(p, m), open); w.combat.setAttack(p, true, m); w.run(5000); assert.equal(w.of('swing').length > 0, open, 'удар през стена');
+  }
+  // истинският град: от площада къщите пречат, а човек до човек се вижда
+  const L = { heightAt: WORLD.heightAt, colliderAt: WORLD.colliderAt }, b = WORLD.townColliders().find((c) => c.r > 4 && c.h > 4), y = WORLD.heightAt(b.x, b.z) + 1.7, D = b.r + 2;
+  assert.equal(clearLine(L, b.x - D, y, b.z, b.x + D, y, b.z), false); assert.equal(clearLine(L, b.x - D, y + 40, b.z, b.x + D, y + 40, b.z), true, 'над покрива се вижда');
+});
+
+
+test('враг заобикаля стена и скала, не стреля и не удря през тях', () => {
+  // подкова: стена с две крила, в която се опира, ако върви направо
+  const solid = (x, z) => (Math.abs(z - 8) < 0.6 && Math.abs(x) < 9) || (Math.abs(Math.abs(x) - 9) < 0.6 && z > 7.4 && z < 15);
+  const over = { isWalkable: (x, z) => !solid(x, z), colliderAt: (x, z) => (solid(x, z) ? { x: 0, z: 8, h: 6 } : null) };
+  for (const kind of ['wolf', 'archer']) {
+    const w = makeWorld(over), p = w.player({ x: 0, z: 0, hp: 9e3, maxHp: 9e3 }), m = w.ai.summon(kind, 0, 13, p);
+    let through = 0; w.run(9000, () => { const n = w.of('swing').filter((e) => e.src === m.id).length; if (n > (w.k || 0)) { w.k = n; if (!w.combat.canSee(m, p)) through++; } assert.ok(!solid(m.x, m.z)); });
+    assert.equal(through, 0, kind + ' удря през стената'); assert.ok(w.k > 0, `${kind} не стигна: ${m.x.toFixed(1)},${m.z.toFixed(1)} ${m.state}`);
+  }
+  // истинският свят: през центъра на къщи и скали се минава отстрани
+  const free = (x, z) => WORLD.isWalkable(x, z) && !WORLD.boulderAt(x, z, 0.4), C = buildChase(free); let tried = 0, ok = 0, worst = 0;
+  for (const c of [...WORLD.townColliders().filter((q) => q.r > 3 && q.h > 3).slice(0, 60), ...WORLD.RESOURCE_NODES.filter((n) => n.type === 'rock').slice(0, 60)]) {
+    const D = (c.r || 2) + 5; if (!free(c.x - D, c.z) || !free(c.x + D, c.z) || C.clear(c.x - D, c.z, c.x + D, c.z)) continue;
+    tried++; const t = performance.now(), l = C.find(c.x - D, c.z, c.x + D, c.z); worst = Math.max(worst, performance.now() - t); if (!l) continue; ok++;
+    let a = { x: c.x - D, z: c.z }; for (const b of l) { assert.ok(C.clear(a.x, a.z, b.x, b.z)); a = b; }
+  }
+  if (process.env.SHOW) console.log({ tried, ok, worst }); assert.ok(tried > 30 && ok >= tried * 0.85, `${ok} от ${tried}`);
 });

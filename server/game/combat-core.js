@@ -3,6 +3,7 @@ import { GCD_MS, STAMINA, DODGE, MELEE_RANGE } from '../../shared/constants.js';
 import { dist2d, clamp, angDiff, yawTo, bodyRadius, structureAt } from './combat-util.js';
 import { capDefense, isRangedWeapon, isShield, HORO_BLESSING, RANGED_MIN } from '../../shared/formulas.js';
 import { walled } from './dungeon-nav.js';
+import { clearLine } from '../../shared/los.js';
 import { DUNGEON_X } from '../../shared/dungeons.js';
 import { tx } from './text.js';
 
@@ -23,7 +24,7 @@ const FRONT = 1.25;                   // рад от посоката на по�
 export const PASSIVE_BLOCK = 0.5, SHIELD_BLOCK = 0.7;   // част от удара, която пасивният блок спира
 
 export function buildCombat(world, deps) {
-  const { ABILITIES, AURAS, CLASSES, ITEMS, MOBS, PIECES, heightAt, isWalkable, inSafeZone, colliderAt, armorReduction, mobDamageAt } = deps;
+  const { ABILITIES, AURAS, CLASSES, ITEMS, MOBS, PIECES, heightAt, isWalkable, inSafeZone, colliderAt, boulderAt, armorReduction, mobDamageAt } = deps;
   const rnd = () => (world.rng ? world.rng() : Math.random());
   const between = (a, b) => a + rnd() * (b - a);
   const pending = [];                 // {at, fn}: снаряди, телеграфи, замахвания
@@ -372,18 +373,8 @@ export function buildCombat(world, deps) {
   const needsTarget = (ab) => ab.target === 'enemy' && !(ab.area && ab.area.center === 'caster');
   const inRange = (src, tgt, range) => dist2d(src, tgt) <= Math.max(range || MELEE_RANGE, 1) + bodyRadius(tgt) + (src.kind === 'mob' ? bodyRadius(src) : 0) && Math.abs(src.y - tgt.y) < Math.max(9, range || 0);
 
-  /** Вижда ли a целта b: хълм или стена между тях спират стрелата. Отблизо и без карта винаги да. */
-  function canSee(a, b) {
-    if (walled(a, b)) return false;
-    const d = dist2d(a, b); if (d < 5) return true;
-    const y0 = a.y + 1.7, y1 = b.y + Math.max(1.3, bodyRadius(b) * 2), n = Math.ceil(d / 1.5);
-    for (let i = 1; i < n; i++) {
-      const k = i / n, x = a.x + (b.x - a.x) * k, z = a.z + (b.z - a.z) * k, y = y0 + (y1 - y0) * k;
-      if (heightAt(x, z) > y + 0.2) return false;
-      const c = colliderAt?.(x, z, 0.05); if (c && d * k > 1.5 && d * (1 - k) > 1.5 && (x > DUNGEON_X || heightAt(c.x, c.z) + (c.h ?? 3) > y)) return false;
-    }
-    return true;
-  }
+  /** Вижда ли a целта b: хълм, стена или сграда между тях спират и удара, и стрелата, и магията. */
+  function canSee(a, b) { return !walled(a, b) && clearLine({ heightAt, colliderAt, boulderAt, down: world.nodesDown }, a.x, a.y + 1.7, a.z, b.x, b.y + Math.max(1.3, bodyRadius(b) * 2), b.z); }
   const isRanged = (w) => isRangedWeapon(w) || (w.range || 0) > 6;
   const reachOf = (w) => (isRangedWeapon(w) ? Math.max(RANGED_MIN, w.range || 0) : w.range || MELEE_RANGE);
 
@@ -420,7 +411,7 @@ export function buildCombat(world, deps) {
     if (needsTarget(ab) && !tgt) return no(tx('Нямаш подходяща цел.'), 'no_target');
     if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !inRange(p, tgt, ab.range)) return no(tx('Целта е твърде далеч.'), 'range');
     if (tgt && tgt !== p && modsOf(tgt).stealth && canAttack(p, tgt) && dist2d(p, tgt) > 5) return no(tx('Не виждаш целта.'), 'no_target');
-    if (needsTarget(ab) && ((ab.range || 0) > 6 ? !canSee(p, tgt) : walled(p, tgt))) return no(tx('Не виждаш целта.'), 'no_target');
+    if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !canSee(p, tgt)) return no(tx('Не виждаш целта.'), 'no_target');
     if (m.rooted && ab.effects.some((f) => f.kind === 'charge' || f.kind === 'blink')) return no(tx('Прикован си към земята.'), 'rooted');
     if (p.combatUntil > now && (ab.cooldown || 0) < 30 && ab.effects.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) return no(tx('Не можеш да се скриеш по време на бой.'), 'cant');
     if (p.combatUntil > now && ab.effects.some((f) => f.kind === 'home')) return no(tx('Не може по време на бой.'), 'cant');
@@ -461,6 +452,9 @@ export function buildCombat(world, deps) {
     if (c.tele) return;                                      // телеграфът се изпълнява от опашката
     const tgt = ab.target === 'self' ? e : c.tgt != null ? world.entities.get(c.tgt) : null;
     const lost = needsTarget(ab) && (!tgt || !canAttack(e, tgt));
+    if (!lost && tgt && tgt !== e && !tgt.dead && (needsTarget(ab) || ab.target === 'ally') && !canSee(e, tgt)) { // скрил се е зад стена, докато трае заклинанието
+      emit({ k: 'castStop', src: e.id }, e); if (e.kind === 'player') fail(e, tx('Не виждаш целта.'), 'no_target', ab.id); return;
+    }
     if (lost || (tgt && tgt !== e && needsTarget(ab) && !inRange(e, tgt, (ab.range || 0) * 1.25 + 2))) {
       emit({ k: 'castStop', src: e.id }, e);
       if (e.kind === 'player') fail(e, lost ? tx('Целта вече я няма.') : tx('Целта е твърде далеч.'), lost ? 'no_target' : 'range', ab.id);
@@ -583,7 +577,7 @@ export function buildCombat(world, deps) {
     if (ab.target === 'self') tgt = mob;
     else if (ab.target === 'ally') tgt = tgt && canHelp(mob, tgt) ? tgt : mob;
     else if (!tgt || !canAttack(mob, tgt)) return false;
-    if (needsTarget(ab) && !inRange(mob, tgt, ab.range) || tgt !== mob && walled(mob, tgt)) return false;
+    if (needsTarget(ab) && !inRange(mob, tgt, ab.range) || tgt !== mob && !canSee(mob, tgt)) return false;
     if (tgt !== mob) mob.yaw = yawTo(mob, tgt);
     if (ab.castTime > 0 && !(ab.telegraph > 0)) {              // телеграфът тече едновременно с вдигането на удара
       const dur = ab.castTime * 1000;
@@ -607,7 +601,7 @@ export function buildCombat(world, deps) {
     if (world.now < (p.nextSwing || 0) || p.cast || p.blocking || p.dashUntil > world.now || m.stunned || p.dodgeUntil > world.now || p.anim === 'swim' || p.anim === 'dive') return;
     const w = p.stats.weapon, range = reachOf(w), close = w.kind === 'staff' && inRange(p, t, MELEE_RANGE), ranged = isRanged(w) && !close;
     if (!inRange(p, t, range) || (m.stealth && dist2d(p, t) > range)) return;
-    if (ranged && !canSee(p, t)) { p.nextSwing = world.now + 250; return void fail(p, tx('Не виждаш целта.'), 'no_target', null, 3000); }
+    if (!canSee(p, t)) { p.nextSwing = world.now + 250; return void fail(p, tx('Не виждаш целта.'), 'no_target', null, 3000); }
     dismount(p);
     p.nextSwing = world.now + Math.max(400, (w.speed * 1000) / ((p.stats.attackSpeed || 1) * m.attackSpeed));
     const travel = ranged ? Math.round((dist2d(p, t) / PROJECTILE_SPEED) * 1000) : 0;

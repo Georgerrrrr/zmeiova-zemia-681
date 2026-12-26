@@ -12,7 +12,7 @@ const BAG_MS = 15 * 60e3, GRAVE_MS = 7 * 24 * 3600e3;
 
 export function installGather(G) {
   const { world } = G;
-  const down = G.down = new Map();     // node → кога се връща
+  const down = G.down = world.nodesDown = new Map();     // node → кога се връща
   const damage = new Map();            // node → {hp, at}
 
   // --- събиране

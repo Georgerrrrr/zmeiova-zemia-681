@@ -1,4 +1,4 @@
-import { POIS } from '../../shared/geo.js';
+import { POIS, townAt } from '../../shared/geo.js';
 import { dungeonAt } from '../../shared/dungeons.js';
 import { MOBS } from '../../shared/data/index.js';
 import { h, ico, store } from './dom.js';
@@ -40,7 +40,7 @@ export function createMinimap(ctx) {
     const late = [];
     for (const e of state.ents.values()) {
       const [x, y] = P(e.x, e.z); if (x < 0 || y < 0 || x > S * 2 || y > S * 2) continue;
-      if (e.kind === 'npc') { if (e.quest) late.push([e.quest, x, y]); else dot(x, y, 6, '#7ee06a', '#12300c'); } else if (e.kind === 'player') dot(x, y, 6, e.pvp && me.pvp ? '#ff5a4a' : '#6cb8ff', '#0b2036'); else if (e.kind === 'grave') glyph('tomb', x, y, 24, '#e8dcc0');
+      if (e.kind === 'npc') { const c = townAt(e.x, e.z); if (e.quest && (!c || c === townAt(p.x, p.z))) late.push([e.quest, x, y]); else dot(x, y, 6, '#7ee06a', '#12300c'); } else if (e.kind === 'player') dot(x, y, 6, e.pvp && me.pvp ? '#ff5a4a' : '#6cb8ff', '#0b2036'); else if (e.kind === 'grave') glyph('tomb', x, y, 24, '#e8dcc0');
       else if (!e.dead && e.anim !== 'dead') { const b = MOBS[e.mob]?.behavior; if (e.boss) glyph('skull', x, y, 34, '#ff5a4a'); else { if (want.has(e.mob)) dot(x, y, 10, '#ffd23e', '#2a0d08'); dot(x, y, e.elite ? 7 : 5, b === 'hostile' ? '#ff5442' : b === 'neutral' ? '#ffd23e' : '#cfc7b4', '#2a0d08'); } }
     }
     g.font = 'bold 34px Madara, Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [t, x, y] of late) { g.lineWidth = 7; g.strokeStyle = '#1a0f07'; g.strokeText(t, x, y); g.fillStyle = '#ffd23e'; g.fillText(t, x, y); }

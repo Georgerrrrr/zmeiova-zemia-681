@@ -13,7 +13,7 @@ const NOVICE_BAGS = { gligan: 'bag_6:0.1 bag_8:0.04', valk: 'bag_6:0.1 bag_8:0.0
 const bagsOf = (id, human, o) => NOVICE_BAGS[id] || (o.behavior === 'escort' ? '' : o.boss ? 'bag_12:0.5 bag_16:0.4' : o.elite ? 'bag_10:0.35 bag_12:0.25 bag_16:0.05' : human ? 'bag_8:0.04 bag_10:0.03 bag_12:0.012' : 'bag_6:0.02 bag_8:0.015 bag_10:0.008');
 
 /** Населеност на дивото по области: числата в списъците са съотношения между видовете, това ги прави бройки в света. */
-const WILD = { ludogorie: 2.8, coast: 2.1, danube: 5.6, balkan: 3.1, thrace: 5.4, strandzha: 2.5, rhodope: 4.4, rila: 3.2 };
+const WILD = { ludogorie: 5.5, coast: 4.1, danube: 10.9, balkan: 6.0, thrace: 10.5, strandzha: 4.9, rhodope: 8.6, rila: 6.2 };
 /** Самотници и стадни: най-голямата група. Четворки има само в лагери и бърлоги (ai-spawn.js). */
 const SOLO = [1, 2], HERD = [1, 3], PACK = [1, 4];
 function mob(id, name, level, regions, count, shape, colors, loot, o = {}) {

@@ -760,6 +760,11 @@ export function nodesNear(x, z, r) {
   return o;
 }
 
+/** Скала или рудна жила, до която се опира кръг с радиус r, или null. down: изкопаните (Map/Set по id). */
+const BG = new Map();
+for (const n of RESOURCE_NODES) if (NODE_TYPES[n.type].tool === 'pickaxe') { const r = NODE_TYPES[n.type].radius * n.scale, o = { id: n.id, x: n.x, y: n.y, z: n.z, scale: n.scale, r }; for (let i = Math.floor((n.x - 3) / 8); i <= Math.floor((n.x + 3) / 8); i++) for (let j = Math.floor((n.z - 3) / 8); j <= Math.floor((n.z + 3) / 8); j++) { const k = i * 4096 + j; if (!BG.has(k)) BG.set(k, []); BG.get(k).push(o); } }
+export function boulderAt(x, z, r = 0, down = null) { const a = BG.get(Math.floor(x / 8) * 4096 + Math.floor(z / 8)); if (a) for (const o of a) if ((x - o.x) ** 2 + (z - o.z) ** 2 < (o.r + r) ** 2 && !down?.has(o.id)) return o; return null; }
+
 // ------------------------------------------------------------------ Проходимост
 export function inSafeZone(x, z) { if (x > DUNGEON_X) return false; const L = padsAt(x, z); if (L) for (const p of L) if (p.kind === 'city' && (x - p.x) ** 2 + (z - p.z) ** 2 <= p.radius * p.radius) return true; return false; }
 /** Най-близкото място до (x,z) в радиуса му, или null. */

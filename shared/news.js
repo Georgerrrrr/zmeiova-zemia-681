@@ -2,6 +2,11 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.40', date: '2026-12-26',
+    added: [['Почти два пъти повече създания по целия свят: рядко ще минеш някъде, без да срещнеш никого', 'Almost twice as many creatures all over the world: you will rarely cross a place without meeting anyone']],
+    changed: [['Стените вече спират всичко: не се удря, не се прави магия и не се избира цел през сграда, а и враговете не те усещат през нея', 'Walls now stop everything: no hitting, casting or targeting through a building, and enemies cannot sense you through it either'],
+      ['Скриеш ли се зад скала или къща, врагът я заобикаля, за да стигне до теб, вместо да се бута в нея', 'Hide behind a rock or a house and the enemy walks around it to reach you instead of pushing into it'],
+      ['Знаците „!“ и „?“ се виждат из целия град на открито, щом влезеш в него, но не през къщите и не отвън', 'The "!" and "?" marks show across the whole town in the open once you are inside, but not through houses and not from outside']] },
   { v: '0.3.39', date: '2026-12-26',
     changed: [['Началният екран е по-чист: героите си виждаш и създаваш чак когато влезеш в свят', 'The start screen is cleaner: you see and create your heroes only once you enter a world']] },
   { v: '0.3.38', date: '2026-12-26',

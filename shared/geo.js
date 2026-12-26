@@ -46,3 +46,5 @@ export const POIS = Object.fromEntries([
 ]);
 export const CITIES = Object.values(POIS).filter((p) => p.kind === 'city');
 export const START_CITY = 'pliska';
+/** Градът, в чиито стени е точката, или null. Стената е 5 м навътре от радиуса (world.js, Rw). */
+export function townAt(x, z) { for (const c of CITIES) if ((x - c.x) ** 2 + (z - c.z) ** 2 <= (c.radius - 5) ** 2) return c; return null; }
