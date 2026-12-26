@@ -338,6 +338,7 @@ const input = createInput(canvas, {
       case 'KeyT': setAttack(!attacking); break;
       case 'Space': jump(); break;
       case 'ControlLeft': case 'ControlRight': ui.ctrl(doDodge); break; // в интерфейса Ctrl + клик е преглед на предмет
+      case 'KeyV': doDodge(); break;
       case 'KeyH': net.send({ t: 'mount', on: !me().mounted }); break;
     }
   },
@@ -410,7 +411,7 @@ bus.on('ev', (e) => {
   if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
 });
 const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'ride']);
-bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } });
+bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } else if (keys.includes('attacking')) attacking = !!me().attacking; });
 // сигнали за боя: интерфейсът и звукът само слушат (договор §16)
 const FAIL = { no_mana: 'res', range: 'range', cooldown: 'cd', no_target: 'target', facing: 'face', stunned: 'other', rooted: 'other', cant: 'other', stamina: 'other' };
 bus.on('combat', (c) => audio.ui(c.on ? 'combat_on' : 'combat_off'));
@@ -440,6 +441,8 @@ const subtitle = (r) => { if (r?.text) bus.emit('subtitle', r); };
 const speak = (o) => { try { const r = audio.speak?.(o); subtitle({ ...r, src: o.src, name: o.name }); return r; } catch { return null; } };
 audio.onLine = (r) => subtitle({ ...r, name: state.ents.get(r.src)?.name });
 audio.setQuality?.(S.quality);
+// Ctrl+W затваря раздела: в браузъра първо питаме (приложението си има свой изход)
+if (!navigator.userAgent.includes('Electron')) addEventListener('beforeunload', (e) => { if (state.phase === 'game' && (input.down('ControlLeft') || input.down('ControlRight'))) e.preventDefault(); });
 bus.on('phase', (p) => { if (p !== 'game') { audio.stopSpeech?.(); audio.ambience({ region: null }); } });
 let saidNo = 0;
 bus.on('msg:error', (m) => { // героят сам казва, че не може

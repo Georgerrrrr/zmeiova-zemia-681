@@ -7,7 +7,7 @@ const ASK_RANGE = 20, ASK_MS = 30e3, COUNT_MS = 3000, ARENA = 45, MAX_MS = 10 * 
 export function installDuel(G) {
   const { world } = G;
   const here = (p) => p && !p.dead && !p.linger && world.players.get(p.id) === p;
-  const fit = (a, b) => a !== b && here(a) && here(b) && within(a, b, ASK_RANGE) && a.combatUntil <= world.now && b.combatUntil <= world.now && !a.duel && !b.duel;
+  const fit = (a, b) => a !== b && here(a) && here(b) && within(a, b, ASK_RANGE) && a.combatUntil <= world.now && b.combatUntil <= world.now && !a.duel && !b.duel && !a.ride && !b.ride;
 
   /** Двамата играчи в един двубой, който вече е почнал? */
   world.dueling = (a, b) => !!a && !!b && a !== b && !!a.duel && a.duel === b.duel && world.now >= a.duel.start;

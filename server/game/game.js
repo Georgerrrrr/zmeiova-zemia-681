@@ -168,7 +168,7 @@ export function createGame({ storage, now }) {
     level: (p) => p.level, xp: (p) => p.xp, xpNext: (p) => xpForLevel(p.level), gold: (p) => p.gold,
     hp: (p) => Math.ceil(p.hp), maxHp: (p) => p.maxHp, res: (p) => Math.round(p.res), maxRes: (p) => p.maxRes, stamina: (p) => Math.round(p.stamina), maxStamina: (p) => p.maxStamina,
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
-    inventory: (p) => p.inventory, bags: (p) => p.bags, baseSlots: (p) => p.baseSlots, breath: (p) => G.breathOf(p), equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, gcdUntil: (p) => p.gcdUntil,
+    inventory: (p) => p.inventory, bags: (p) => p.bags, baseSlots: (p) => p.baseSlots, breath: (p) => G.breathOf(p), equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, attacking: (p) => !!p.attacking, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
     auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - MOUNT_CAST_MS, end: p.mountAt } : netCast(p.cast)), bind: (p) => G.homeOf(p), seen: (p) => p.seen || '', ride: (p) => p.ride || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
   };

@@ -143,7 +143,7 @@ function riverGeo() {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('aFlow', new THREE.Float32BufferAttribute(fl, 4)); g.setAttribute('aEdge', new THREE.Float32BufferAttribute(ed, 1)); g.setIndex(ix); return g;
 }
 /** Истинско отражение (само на високо): огледална камера към водата до героя, без трева и дребни неща, на четвърт резолюция. */
-export function createWater({ scene, noiseTex, renderer }) {
+export function createWater({ scene, view = scene, noiseTex, renderer }) {
   const refl = { uRefl: { value: null }, uReflM: { value: new THREE.Matrix4() }, uReflP: { value: new THREE.Vector4() } }, shore = shoreMap(), ms = mat(noiseTex, shore, false, refl), mr = mat(noiseTex, shore, true, refl);
   const sea = new THREE.Mesh(seaGeo(), ms), riv = new THREE.Mesh(riverGeo(), mr); sea.frustumCulled = riv.frustumCulled = false; sea.renderOrder = 2; riv.renderOrder = 3; sea.name = 'sea'; riv.name = 'rivers'; scene.add(sea, riv);
   mr.side = ms.side = THREE.DoubleSide; // вижда се и отдолу
@@ -158,8 +158,8 @@ export function createWater({ scene, noiseTex, renderer }) {
       refl.uReflM.value.set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(mc.projectionMatrix).multiply(mc.matrixWorldInverse);
       // наклонена близка равнина: под водата не се рисува
       plane.normal.set(0, 1, 0); plane.constant = -y - 0.02; plane.applyMatrix4(mc.matrixWorldInverse); clip.set(plane.normal.x, plane.normal.y, plane.normal.z, plane.constant); const P = mc.projectionMatrix, e = P.elements; q4.set((Math.sign(clip.x) + e[8]) / e[0], (Math.sign(clip.y) + e[9]) / e[5], -1, (1 + e[10]) / e[14]); clip.multiplyScalar(2 / clip.dot(q4)); e[2] = clip.x; e[6] = clip.y; e[10] = clip.z + 1; e[14] = clip.w;
-      hidden.length = 0; for (const o of scene.children) if (o.visible && (SKIP.has(o.name) || /:d$/.test(o.name) || o.name.startsWith('x_') || o.name.startsWith('herb'))) { hidden.push(o); o.visible = false; }
-      const old = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, ca = renderer.getClearAlpha(); renderer.shadowMap.autoUpdate = false; renderer.setClearAlpha(0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(scene, mc); renderer.setRenderTarget(old); renderer.setClearAlpha(ca); renderer.shadowMap.autoUpdate = au; for (const o of hidden) o.visible = true;
+      hidden.length = 0; for (const o of view.children) if (o.visible && (SKIP.has(o.name) || /:d$/.test(o.name) || o.name.startsWith('x_') || o.name.startsWith('herb'))) { hidden.push(o); o.visible = false; }
+      const old = renderer.getRenderTarget(), au = renderer.shadowMap.autoUpdate, ca = renderer.getClearAlpha(); renderer.shadowMap.autoUpdate = false; renderer.setClearAlpha(0); renderer.setRenderTarget(rt); renderer.clear(); renderer.render(view, mc); renderer.setRenderTarget(old); renderer.setClearAlpha(ca); renderer.shadowMap.autoUpdate = au; for (const o of hidden) o.visible = true;
     },
   };
 }

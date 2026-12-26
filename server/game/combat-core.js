@@ -599,6 +599,8 @@ export function buildCombat(world, deps) {
     if (tgt) { if (p.target !== tgt.id) { p.target = tgt.id; dirty(p, 'target'); } }
     p.attacking = !!on && !p.dead;
   }
+  /** Клиентът следва истинската автоатака: тя тръгва и сама след удар с умение. */
+  function tellAttack(p) { if (p._atk !== !!p.attacking) { p._atk = !!p.attacking; dirty(p, 'attacking'); } }
   function swingPlayer(p, m) {
     const t = world.entities.get(p.target);
     if (!t || !canAttack(p, t)) { if (!t || t.dead) p.attacking = false; return; }
@@ -675,7 +677,7 @@ export function buildCombat(world, deps) {
       if (now > q.until) p._queued = null;
       else if (!p.cast && now >= Math.max(ABILITIES[q.ability].gcd === false ? 0 : p.gcdUntil || 0, p.cooldowns[q.ability] || 0)) { p._queued = null; cast(p, q.ability, q.tgt); }
     }
-    if (p.dead) return;
+    tellAttack(p); if (p.dead) return;
     if (p.attacking) swingPlayer(p, m);
     // кръв
     if (p.hp > p.maxHp) { p.hp = p.maxHp; dirty(p, 'hp'); }

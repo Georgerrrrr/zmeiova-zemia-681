@@ -6,7 +6,7 @@ import { START_CITY } from '../../shared/world.js';
 import { tx } from './text.js';
 
 /** Докато те возят, тези команди чакат да слезеш. */
-export const RIDE_BUSY = new Set(['attack', 'cast', 'use', 'mount', 'gather', 'interact', 'travel', 'bind', 'trade', 'duel', 'emote', 'dodge', 'craft', 'vendor', 'quest', 'lootOpen', 'lootTake', 'inspect', 'admin', 'dungeonEnter', 'dungeonLeave']);
+export const RIDE_BUSY = new Set(['attack', 'cast', 'use', 'mount', 'gather', 'interact', 'travel', 'bind', 'trade', 'duel', 'emote', 'dodge', 'craft', 'vendor', 'quest', 'lootOpen', 'lootTake', 'inspect', 'admin', 'dungeonEnter', 'dungeonLeave', 'altar']);
 
 export function installRide(G) {
   const { world } = G, innOf = (city) => INNS.find((n) => n.city === city) || INNS.find((n) => n.city === START_CITY);

@@ -4,14 +4,14 @@
 const doc = document, top = (() => { try { return window.top === window; } catch { return false; } })();
 let wanted = false, locked = false, onKicked = () => {};
 
-const lock = async () => { try { if (!navigator.keyboard?.lock) return false; await navigator.keyboard.lock(['Escape']); return true; } catch { return false; } };
+const lock = async () => { try { if (!navigator.keyboard?.lock) return false; await navigator.keyboard.lock(['Escape', 'KeyW', 'KeyT', 'KeyN']); return true; } catch { return false; } };
 
 export const canFullscreen = () => !!doc.documentElement.requestFullscreen && doc.fullscreenEnabled !== false;
 export const isFullscreen = () => !!doc.fullscreenElement;
 /** Изхвърлен ли е играчът от Esc, без да го е искал. */
 export const wasKicked = () => wanted && !doc.fullscreenElement;
 
-/** Влиза или излиза. Връща true, ако Esc вече е на играта. */
+/** Влиза или излиза. Ctrl+W/T/N също остават за играта. Връща true, ако Esc вече е на играта. */
 export async function toggleFullscreen() {
   if (doc.fullscreenElement) { wanted = false; navigator.keyboard?.unlock?.(); await doc.exitFullscreen().catch(() => {}); return true; }
   try { await doc.documentElement.requestFullscreen({ navigationUI: 'hide' }); } catch { return false; }

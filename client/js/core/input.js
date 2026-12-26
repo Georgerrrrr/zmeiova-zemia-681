@@ -45,11 +45,13 @@ export function createInput(canvas, h) {
       return;
     }
     if (!drag) return;
-    if (e.buttons !== drag.on) { if (e.buttons & ~drag.on) drag.held = true; drag.on = e.buttons; } // втори бутон: това вече не е клик
     // заключеният показалец върти безкрайно, без да опира в ръба на екрана
     const lk = document.pointerLockElement === canvas, dx = lk ? Math.max(-250, Math.min(250, e.movementX)) : e.clientX - drag.x, dy = lk ? Math.max(-250, Math.min(250, e.movementY)) : e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; drag.moved += Math.abs(dx) + Math.abs(dy);
     if (drag.moved > 5) { if (!drag.lock) { drag.lock = true; try { canvas.requestPointerLock?.()?.catch?.(() => {}); } catch { /* и без заключване се върти */ } } h.look(dx, dy); }
   });
+  // вторият бутон идва само като mousedown/mouseup; при заключен показалец e.buttons на движението не е сигурен
+  const chord = (e) => { if (!drag) return; if (e.buttons & ~drag.on) drag.held = true; drag.on = e.buttons; };
+  addEventListener('mousedown', chord, true); addEventListener('mouseup', chord, true);
   const up = (e) => {
     if (e.pointerType === 'touch') {
       touches.delete(e.pointerId); pinch = 0;

@@ -12,7 +12,7 @@ export const tradable = (id) => { const it = own(ITEMS, id); return !!it && !it.
 
 export function installTrade(G) {
   const { world } = G;
-  const fit = (a, b) => !a.dead && !b.dead && !a.linger && !b.linger && world.players.has(a.id) && world.players.has(b.id) && a !== b
+  const fit = (a, b) => !a.dead && !b.dead && !a.linger && !b.linger && !a.ride && !b.ride && world.players.has(a.id) && world.players.has(b.id) && a !== b
     && world.sameParty(a, b) && within(a, b, RANGE) && a.combatUntil <= world.now && b.combatUntil <= world.now;
   const side = () => ({ items: new Array(SLOTS).fill(null), gold: 0, ok: false, changed: 0 });
   const other = (T, p) => (T.a === p ? T.b : T.a);
