@@ -4,21 +4,22 @@ import { L } from './models-mat.js';
 import { horn } from './models-sculpt.js';
 import { body, bust, band, strap, torsoW, skirtW, HC, B } from './models-human.js';
 import { pteruges } from './models-race.js';
+import { WEAPON2, caveShield, caveBells, headEpic2, chestEpic2, mobChest, amuletEpic2, tideCape } from './models-epic2.js';
 
 const S = Math.sin, C = Math.cos, GOLD = '#e6b63e', BONE = '#e8dcc0', IVORY = ['#e8dcc0', '#cdb78c', '#6e5638'];
-const hiQ = (G) => G.q > 0.6;
-const grip = (G, z0, z1, r, col = '#3a2016') => { G.set(col, L.leather, 0.15).tube([[0, 0, z0], [0, 0, (z0 + z1) / 2], [0, 0, z1]], r, { n: 7, uv: [1, 4] }); };
+export const hiQ = (G) => G.q > 0.6;
+export const grip = (G, z0, z1, r, col = '#3a2016') => { G.set(col, L.leather, 0.15).tube([[0, 0, z0], [0, 0, (z0 + z1) / 2], [0, 0, z1]], r, { n: 7, uv: [1, 4] }); };
 const bolt = (G, pts, r, col = '#4ab4ff', e = 0.62) => G.set(col, L.plain, 0.2, e).tube(pts, (t) => r * (1 - 0.75 * t), { n: 4 });
-const eye = (G, p, r, col, rot = [0, 0, 0], slit = [0.24, 0.85]) => { G.at(...p, ...rot).set(col, L.plain, 1, 0.75).ball([0, 0, 0], [r, r, r * 0.55], { n: 10, h: 6 }); G.set('#0a0604', L.plain, 0.6).ball([0, 0, r * 0.40], [r * slit[0], r * slit[1], r * 0.24], { n: 6, h: 4 }).pop(); };
+export const eye = (G, p, r, col, rot = [0, 0, 0], slit = [0.24, 0.85]) => { G.at(...p, ...rot).set(col, L.plain, 1, 0.75).ball([0, 0, 0], [r, r, r * 0.55], { n: 10, h: 6 }); G.set('#0a0604', L.plain, 0.6).ball([0, 0, r * 0.40], [r * slit[0], r * slit[1], r * 0.24], { n: 6, h: 4 }).pop(); };
 /** Тамгата на Дуло от три знака в равнината (a, b) около p. */
 const tamga = (G, p, a, b, h, r) => { const at = (x, y) => [0, 1, 2].map((i) => p[i] + a[i] * x * h + b[i] * y * h); const T = (P) => G.tube(P.map((q) => at(...q)), r, { n: 5 }); for (const s of [1, -1]) T([[s * 0.42, -0.5], [s * 0.42, 0.5]]); T([[0, -0.5], [0, 0.0]]); for (const s of [1, -1]) T([[0, 0], [s * 0.24, 0.5]]); };
 /** Конска опашка от ствола надолу (-z). */
-const tail = (G, p, l, r, col, n) => { G.set(col, L.hair, 0.35); for (let i = 0; i < n; i++) { const a = i / n * 6.283, k = 0.8 + 0.2 * S(i * 2.7); G.tube([[0, 0.12], [0.35, 0.9], [0.75, 0.8], [1, 0.25]].map(([t, e]) => [p[0] + C(a) * r * e, p[1] + S(a) * r * e, p[2] - l * k * t]), [r * 0.3, r * 0.42, r * 0.34, 0.001], { n: 4 }); } };
+export const tail = (G, p, l, r, col, n) => { G.set(col, L.hair, 0.35); for (let i = 0; i < n; i++) { const a = i / n * 6.283, k = 0.8 + 0.2 * S(i * 2.7); G.tube([[0, 0.12], [0.35, 0.9], [0.75, 0.8], [1, 0.25]].map(([t, e]) => [p[0] + C(a) * r * e, p[1] + S(a) * r * e, p[2] - l * k * t]), [r * 0.3, r * 0.42, r * 0.34, 0.001], { n: 4 }); } };
 const crescent = (G, s, z, r0, r1, a, col, em, teeth = 0) => { // плоско острие в равнината yz: s посока, a полуъгъл
   const n = Math.max(7, G.seg(12)); for (const f of [1, -1]) { const F = (u, v) => { const t = lerp(-a, a, f * s > 0 ? u : 1 - u), e = r1 * (1 + teeth * (((t / a * 0.5 + 0.5) * 3) % 1 - 0.4)); return [f * 0.017 * (1 - v) ** 0.8, s * lerp(r0 * 0.4 + 0.012, C(t) * e, v), z + lerp(S(t) * r0, S(t) * e, v)]; }; G.set(col, L.metal, 1).sheet(n / G.q, 2 / G.q, F, { one: true, cf: (u, v) => shade(col, 0.55 + 0.7 * v) }); }
   G.set(em, L.plain, 0.4, 0.60).tube(Array.from({ length: n + 1 }, (_, i) => { const t = lerp(-a, a, i / n), e = r1 * (1 + teeth * (((t / a * 0.5 + 0.5) * 3) % 1 - 0.4)); return [0, s * C(t) * e, z + S(t) * e]; }), 0.0042, { n: 4 });
 };
-const pole = (G, col, P, r, o = {}) => G.set(col, L.wood, 0.08).tube(P, r, { n: 9, uv: [1, 5], ...o });
+export const pole = (G, col, P, r, o = {}) => G.set(col, L.wood, 0.08).tube(P, r, { n: 9, uv: [1, 5], ...o });
 const leaf = (G, p, r, col, rot, em = 0) => { G.at(...p, ...rot).set(col, L.plain, 0.2, em).sheet(2, 3, (u, v) => [(u - 0.5) * r * 0.9 * S(0.25 + v * 2.7) * (1 + 0.22 * S(v * 16)), v * r * 1.7, 0.10 * r * S(v * 3)], {}).pop(); };
 
 /** Оръжия: дръжка в (0,0,0), острие към +z, широчина по y. str чертае тетивата и стрелата. */
@@ -83,17 +84,19 @@ const WEAPON = {
     for (const s of [1, -1]) { const P = [[0.004, 0.05], [0.045, 0.17], [0.036, 0.33], [-0.020, 0.48], [-0.098, 0.60], [-0.118, 0.685], [-0.070, 0.775]]; G.set('#3a78d0', L.metal, 0.9, 0.12).loft(P.map(([x, z], i) => ({ c: [x, 0, s * z], rx: [0.017, 0.021, 0.018, 0.015, 0.012, 0.009, 0.003][i], rz: [0.012, 0.012, 0.010, 0.009, 0.008, 0.007, 0.003][i], col: mix('#2f62c0', '#d8f0ff', i / 6) })), { n: 7, front: [1, 0, 0], cap1: true }); for (let i = 0; i < 4; i++) { const a = [0.052 - i * 0.004, 0.10 + i * 0.075]; G.set(i & 1 ? '#ffffff' : '#bfe0ff', L.feather, 0.4, 0.20).tube([[a[0] - 0.012, 0, s * a[1]], [a[0] + 0.050, 0, s * (a[1] + 0.055)], [a[0] + 0.070 - i * 0.012, 0, s * (a[1] + 0.150 - i * 0.012)]], [0.012, 0.016, 0.001], { n: 5 }); } G.set(GOLD, L.metal, 1, 0.1); G.torus([0.006, 0, s * 0.44], 0.018, 0.006, { ax: 'z', n: 8, m: 4 }); G.ball([-0.070, 0, s * 0.780], 0.014, { n: 7, h: 5 }); } str('#ffd050', 0.7);
   },
 };
-export const weaponEpic = (G, w, str) => { const f = WEAPON[w.ep]; if (!f) return false; f(G, w, str); return true; };
+export const weaponEpic = (G, w, str) => { const f = WEAPON[w.ep] || WEAPON2[w.ep]; if (!f) return false; f(G, w, str); return true; };
 
 // ---------- лява ръка ----------
 /** Щитът е диск в xz с лице към +y; чановете и свитъкът са в хватката. */
-export function shieldEpic(G) {
+export function shieldEpic(G, ep) {
+  if (ep === 'e_zmeitsa_shield') return caveShield(G);
   const R = 0.325, c = '#2f6a42', prof = [[0, 0.085], [0.3, 0.078], [0.62, 0.050], [0.92, 0.012], [1, 0]]; G.set(c, L.scales, 0.5).loft([...prof].reverse().map(([r, y]) => ({ c: [0, y, 0], r: Math.max(0.001, r * R), t: [0, 1, 0], cf: (a) => shade(mix(c, '#c8a840', r > 0.8 ? 0.5 : 0), 1 + 0.25 * S(a * 9)) })), { n: 24, front: [0, 0, 1], uv: [7, 4] }); G.set('#4a3020', L.planks).loft([{ c: [0, 0.0, 0], r: R, t: [0, -1, 0] }, { c: [0, -0.012, 0], r: R * 0.98, t: [0, -1, 0] }, { c: [0, -0.012, 0], r: 0.001, t: [0, -1, 0] }], { n: 20, front: [0, 0, 1] });
   const n = hiQ(G) ? 15 : 9; for (let i = 0; i < n; i++) { const a = i / n * 6.283, s = S(a), k = C(a); G.set('#fff', L.bone, 0.55); horn(G, [s * R * 0.95, 0.004, k * R * 0.95], [s, 0.25, k], [k * 0.35, 0.15, -s * 0.35], 0.090 + 0.028 * (i % 3 === 0), 0.021, { n: 5, k: 3, cols: ['#8a7048', '#e0cda0', '#fff6e0'] }); }
   for (const a of [0, 2.094, 4.189]) { const s = S(a) * 0.150, k = C(a) * 0.150; G.at(s, 0.066, k, 0, a, 0).at(0, 0, 0, -Math.PI / 2 + 0.20, 0, 0); G.set('#1c4028', L.scales, 0.4).torus([0, 0, 0], 0.056, 0.016, { ax: 'z', n: 12, m: 5, sx: 1.2 }); eye(G, [0, 0, 0.002], 0.050, '#ffc41c'); G.pop(); G.pop(); }
   G.set('#fff', L.bone, 0.5); for (let i = 0; i < 3; i++) { const a = 1.047 + i * 2.094; horn(G, [S(a) * 0.05, 0.078, C(a) * 0.05], [S(a) * 0.3, 1, C(a) * 0.3], [S(a) * 0.6, 0, C(a) * 0.6], 0.075, 0.018, { n: 5, k: 3, cols: ['#2a4a30', '#a89060', '#f0e0b0'] }); }
 }
 export function handEpic(G, o) {
+  if (o.ep === 'e_zmeitsa_bells') { caveBells(G); return true; }
   if (o.ep === 'e_zmey_bells') { // три чана от змейово злато с жар вътре
     G.set('#5a1a14', L.leather, 0.2).tube([[0, 0, -0.05], [0, 0, 0.05]], 0.017, { n: 6 }); G.at(0, 0, 0.06, -Math.PI / 2, 0, 0); G.set(GOLD, L.metal, 1).tube([[-0.085, 0.004, 0.02], [0, 0.018, 0], [0.085, 0.004, 0.02]], 0.012, { n: 6 }); for (const [x, z, k, dy] of [[0, -0.01, 1.35, 0], [-0.085, 0.03, 0.95, -0.02], [0.085, 0.03, 0.95, -0.02]]) { G.at(x, dy, z, 0, 0, x * -2.2, k); G.set('#e8ac28', L.metal, 1, 0.05).loft([[0, 0.018], [0.018, 0.046], [0.065, 0.055], [0.115, 0.074], [0.130, 0.088]].map(([y, r]) => ({ c: [0, -y, 0], r, t: [0, -1, 0], cf: (a) => S(a * 6) > 0.6 && y > 0.02 && y < 0.12 ? '#b86a1c' : '#f2bc34' })), { n: 14, two: true, cap0: true }); G.set('#c02a18', L.metal, 0.9).torus([0, -0.090, 0], 0.066, 0.006, { n: 12, m: 4 }); G.set('#ff5a08', L.plain, 0.4, 0.55).ball([0, -0.118, 0], [0.050, 0.020, 0.050], { n: 9, h: 4 }); G.pop(); }
     G.set('#fff', L.bone, 0.5); for (const s of [1, -1]) horn(G, [s * 0.075, 0.012, 0.018], [s * 0.7, 0.7, 0], [s * -0.4, 0.6, 0], 0.10, 0.013, { n: 5, k: 4, cols: ['#c8902a', '#f0c050', '#fff0b0'] }); G.pop(); return true; }
@@ -104,6 +107,7 @@ export function handEpic(G, o) {
 
 // ---------- глава ----------
 export function headEpic(G, h, a, { HR }) {
+  if (h.ep === 'e_carica_wreath' || h.ep === 'e_zmeitsa_hood') return headEpic2(G, h, { HR });
   const [cx, cy, cz] = HC, hi = hiQ(G); G.bone(B.head);
   if (h.ep === 'e_kk_mask') { // един рог, едно око
     G.at(cx, cy + 0.030, cz + 0.022); G.set('#1e1a18', L.fur).loft([{ c: [0, -0.18, -0.03], rx: 0.105, rz: 0.105 }, { c: [0, -0.05, -0.025], rx: 0.140, rz: 0.140 }, { c: [0, 0.10, -0.03], rx: 0.138, rz: 0.140 }, { c: [0, 0.22, -0.04], rx: 0.095, rz: 0.100 }, { c: [0, 0.27, -0.045], r: 0.004 }], { n: 15, front: [0, 0, 1], uv: [3, 3] });
@@ -121,6 +125,7 @@ export function headEpic(G, h, a, { HR }) {
 
 // ---------- тяло ----------
 export function chestEpic(G, a, ep) {
+  if (ep === 'e_dromihet_mail') return chestEpic2(G, a); if (ep === 'drowned' || ep === 'carica') return mobChest(G, a, ep);
   const { f } = a, at = (an, y, e) => { const [rx, rz, cz] = body(f, y), m = bust(f, y)(an < 0 ? an + 6.2832 : an); return [S(an) * (rx * m + e), y, cz + C(an) * (rz * m + e)]; };
   if (ep === 'e_strateg_mail') { // позлатен орел, лъвски рамене, златни птериги и пурпур
     G.bone(torsoW); for (const s of [1, -1]) for (let i = 0; i < (hiQ(G) ? 5 : 3); i++) G.set(i & 1 ? '#fff0b8' : '#f0b840', L.metal, 1, 0.14).loft((hiQ(G) ? [0, 0.35, 0.75, 1] : [0, 0.67, 1]).map((t) => { const p = at(s * lerp(0.10, 0.92 - i * 0.05, t), lerp(1.300 - i * 0.020, 1.405 - i * 0.052, t ** 0.8), 0.046); return { c: p, rx: [0.012, 0.018, 0.014, 0.002][Math.round(t * 3)], rz: 0.006 }; }), { n: 6, front: [0, 0, 1] }); const p = at(0, 1.285, 0.050); G.set('#ffd860', L.metal, 1, 0.16).ball(p, [0.032, 0.056, 0.020], { n: 10, h: 7 }).ball([p[0], p[1] + 0.066, p[2] + 0.004], [0.017, 0.020, 0.018], { n: 8, h: 5 }); G.set('#8a1c5a', L.plain, 1, 0.7).ball([p[0], p[1], p[2] + 0.018], [0.013, 0.020, 0.008], { n: 8, h: 5 });
@@ -137,11 +142,12 @@ export function legsEpic(G, a) {
   const { f } = a, n = 10, wd = 0.57; for (let i = 0; i < n; i++) { const a0 = i / n * 6.283 + 0.2, y1 = [0.26, 0.46, 0.18, 0.38, 0.30][i % 5], pt = (u, y, x = 0) => { const an = a0 + (u - 0.5) * wd, [rx, rz, cz] = body(f, Math.max(0.86, y)), e = 0.062 + (i & 1) * 0.008 + (0.99 - y) * 0.205 + x; return [S(an) * (rx + e), y, cz + C(an) * (rz + e)]; }; G.set('#e8e2d6', L.linen, 0, 0, 0.8).bone(skirtW).sheet(4 / Math.max(0.6, G.q), 7 / Math.max(0.6, G.q), (u, v) => pt(u, lerp(0.99, y1 + 0.05 * S(u * 9 + i) + 0.045 * S(u * 23), v)), { uv: [1.5, 4], back: '#a89c90', cf: (u, v) => mix('#f0eae0', '#4a3a34', smooth(0.45, 1, v) * 0.8) }); G.set('#e00c08', L.plain, 0.3, 0.22); const m = hiQ(G) ? 9 : 5; if (hiQ(G) || !(i & 1)) G.tube(Array.from({ length: m }, (_, j) => pt(0.5 + (j & 1 ? 0.16 : -0.16), lerp(0.93, y1 + 0.10, j / (m - 1)), 0.005)), 0.0042, { n: 3 }); }
   G.set('#c01818', L.wool).bone(torsoW); band(G, f, 0.990, 0.030, 0.072, 5, 0.006);
 }
-export function amuletEpic(G) { // оловният печат на автократора с пурпурни ленти
+export function amuletEpic(G, kind) { if (kind !== 'ep') return amuletEpic2(G, kind); // оловният печат на автократора с пурпурни ленти
   const z = 0.158; G.set(GOLD, L.metal, 1).bone(torsoW).tube([[-0.110, 1.450, 0.050], [-0.082, 1.375, 0.146], [0, 1.315, z + 0.016], [0.082, 1.375, 0.146], [0.110, 1.450, 0.050]], 0.0085, { n: 6 }); G.set('#6a1a5e', L.wool); for (const s of [1, -1]) G.sheet(2, 5, (u, v) => [s * (0.018 + 0.030 * v) + (u - 0.5) * 0.040, 1.250 - v * 0.24, z + 0.018 + 0.012 * S(v * 5 + s)], { uv: [1, 3] }); G.at(0, 1.245, z + 0.026); G.set('#8c929c', L.metal, 0.75).ball([0, 0, 0], [0.064, 0.064, 0.015], { n: 18, h: 6, def: (d) => 1 + 0.03 * S(Math.atan2(d.x, d.y) * 5) }); G.set(GOLD, L.metal, 1, 0.12).torus([0, 0, 0.004], 0.060, 0.007, { ax: 'z', n: 16, m: 4 }); G.set('#ffd860', L.plain, 0.6, 0.8); G.tube([[0, -0.040, 0.0165], [0, 0.040, 0.0165]], 0.0048, { n: 4 }); for (const s of [1, -1]) G.tube([[s * -0.028, -0.028, 0.0155], [s * 0.028, 0.028, 0.0155]], 0.0042, { n: 4 }); G.torus([0.012, 0.027, 0.0155], 0.0125, 0.0036, { ax: 'z', n: 8, m: 3 }); G.pop();
 }
 /** Плащове: F(u,v) точка по платното, wf тегла. */
 export function capeEpic(G, o, F, wf) {
+  if (o.ep === 'e_mornik_cape') return tideCape(G, F, wf);
   const dot = (u, v, e) => { const p = F(u, v); p[2] -= e; return p; };
   if (o.ep === 'e_lamya_cape') { // бодли по гръбнака, очи на гърба и нокти на раменете
     const n = hiQ(G) ? 9 : 5; for (let i = 0; i < n; i++) { const v = 0.05 + i / n * 0.86; G.set('#fff', L.bone, 0.5).bone(wf(0.5, v)); horn(G, dot(0.5, v, 0.0), [0, 0.35, -1], [0, 0.5, 0.1], 0.115 - i / n * 0.055, 0.021, { n: 5, k: 3, cols: ['#1c4028', '#a89050', '#fff0b0'] }); } for (const s of [1, -1]) for (let i = 0; i < 4; i++) { const v = 0.45 + i * 0.13, u = 0.5 + s * 0.27; G.set('#fff', L.bone, 0.5).bone(wf(u, v)); horn(G, dot(u, v, 0), [s * 0.4, 0.2, -1], [0, 0.5, 0], 0.050, 0.014, { n: 4, k: 2, cols: ['#1c4028', '#e0c880'] }); }
