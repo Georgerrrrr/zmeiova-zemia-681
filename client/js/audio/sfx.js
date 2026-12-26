@@ -129,7 +129,23 @@ const R = {
   buff: [0.34, 0.8, (s) => s.tone({ d: 0.6, f: [330, 660], a: 0.15, dec: 0.15, fm: [2, [1, 0]] }).add(bell(1320, 0.6), 0.15, 0.35)],
   debuff: [0.34, 0.8, (s) => s.tone({ d: 0.65, f: [420, 190], w: 'tri', a: 0.03, dec: 0.18, vib: [11, 0.03] }).nz({ d: 0.4, f: [1200, 300], q: 1.5, dec: 0.1, g: 0.6 })],
   stun: [0.46, 0.9, (s) => s.tone({ d: 0.25, f: [220, 70], dec: 0.06, g: 1.2 }).add(bell(1900, 0.7), 0.05, 0.3).add(bell(2130, 0.7), 0.18, 0.25).add(bell(1900, 0.6), 0.31, 0.2)],
-  interrupt: [0.45, 0.4, (s) => s.tone({ d: 0.25, f: [700, 120], w: 'saw', dec: 0.05, g: 0.6 }).nz({ d: 0.12, f: 2500, dec: 0.03 })],
+  // прекъсната магия: удар с тъпан и метал, после глас, отсечен насред сричката
+  interrupt: [0.68, 0.42, (s, r) => s.add(drum('t'), 0, 0.9).tone({ d: 0.16, f: [240, 70], dec: 0.05, g: 1 }).add(bell(620, 0.35, 0.3), 0, 0.7).nz({ d: 0.04, f: 3000, dec: 0.01, g: 0.9 }).vox({ t: 0.05, d: 0.15, f: [210, 330, 390], form: FE, rough: 0.25, breath: 0.3, a: 0.01, g: 1.5 }).tone({ t: 0.2, d: 0.14, f: [420, 130], w: 'tri', dec: 0.035, g: 0.6 }).nz({ t: 0.2, d: 0.1, f: [1800, 500], dec: 0.025, g: 0.6 })],
+  // ---- бойни сигнали ----
+  combat_on: [0.5, 1.1, (s) => s.add(drum('D'), 0, 0.55).add(drum('t'), 0, 0.2).add(drum('B'), 0.2, 1).add(drum('t'), 0.2, 0.3).tone({ t: 0.2, d: 0.4, f: [165, 88], w: 'tri', dec: 0.1, g: 0.5 })],
+  combat_off: [0.2, 1.7, (s, r) => s.add(drum('D'), 0, 0.35).add(play('kaval', SR * 1.5, [{ t: 0.04, d: 0.28, m: 69, v: 0.6 }, { t: 0.32, d: 0.75, m: 62, v: 0.55 }], r), 0, 0.8).verb(1.3, 0.25)],
+  no_res_rage: [0.36, 0.42, (s) => s.tone({ d: 0.13, f: [150, 118], w: 'saw', a: 0.008, dec: 0.06, g: 0.55 }).tone({ t: 0.14, d: 0.22, f: [118, 82], w: 'saw', a: 0.008, dec: 0.08, g: 0.6 }).add(drum('t'), 0, 0.35).add(drum('d'), 0.14, 0.5).eq('lp', 1100, 0.7)],
+  no_res_mana: [0.17, 0.5, (s, r) => s.add(play('kaval', SR * 0.48, [{ t: 0, d: 0.12, m: 67, v: 0.8 }, { t: 0.13, d: 0.2, m: 61, v: 0.75 }], r)).nz({ t: 0.1, d: 0.3, f: [1600, 600], q: 1, a: 0.05, dec: 0.08, g: 0.16 })],
+  no_res_energy: [0.32, 0.3, (s) => s.add(drum('t'), 0, 0.8).add(drum('t', 1), 0.1, 0.55).tone({ d: 0.08, f: [430, 330], w: 'tri', dec: 0.025, g: 0.6 }).tone({ t: 0.1, d: 0.1, f: [310, 215], w: 'tri', dec: 0.035, g: 0.7 })],
+  no_res_focus: [0.36, 0.42, (s) => { const p = (m, d) => { const b = pluck(m).slice(0, Math.floor(d * SR)); for (let i = 0; i < b.length; i++) b[i] *= Math.exp((-i / SR) * 16); return b; }; s.add(p(64, 0.12), 0, 1).add(p(58, 0.28), 0.12, 1).tone({ t: 0.12, d: 0.12, f: [235, 225], w: 'tri', dec: 0.04, g: 0.25 }); }],
+  out_of_range: [0.24, 0.36, (s) => s.nz({ d: 0.26, f: [2600, 900], q: 2, a: 0.02, dec: 0.08, g: 0.9 }).tone({ t: 0.17, d: 0.12, f: [300, 205], dec: 0.03, g: 0.55 }).nz({ t: 0.17, d: 0.04, f: 1300, dec: 0.01, g: 0.6 })],
+  not_ready: [0.11, 0.09, (s) => s.tone({ d: 0.07, f: [330, 250], w: 'tri', dec: 0.016 }).nz({ d: 0.02, f: 1500, dec: 0.005, g: 0.5 })],
+  swing_on: [0.17, 0.6, (s) => s.nz({ d: 0.2, f: [2200, 4800], q: 2.5, a: 0.1, dec: 0.04, g: 0.5 }).add(bell(1245, 0.45), 0.09, 0.6).add(bell(1868, 0.4), 0.13, 0.4)],
+  swing_off: [0.14, 0.45, (s) => s.add(bell(1245, 0.28, 0.4), 0, 0.55).nz({ t: 0.03, d: 0.2, f: [3600, 1300], q: 2, a: 0.03, dec: 0.05, g: 0.45 }).tone({ t: 0.17, d: 0.08, f: [260, 170], dec: 0.02, g: 0.5 })],
+  // една мярка 7/8 (2+2+3), върти се в примка, докато стоиш в кръга
+  danger: [0.42, 0.98, (s, r) => { const e = 0.14; s.add(play('gaida', Math.floor(SR * 0.96), [{ t: 0, d: 0.1, m: 62, v: 1 }, { t: 2 * e, d: 0.1, m: 62, v: 1 }, { t: 4 * e, d: 0.17, m: 63, v: 1 }], r).map((x) => x * 0.6)).eq('lp', 2400, 0.7); s.add(drum('t'), 0, 0.5).add(drum('t'), 2 * e, 0.5).add(drum('D'), 4 * e, 0.45).add(drum('t'), 4 * e, 0.4); }],
+  dot_tick: [0.15, 0.14, (s, r) => s.nz({ d: 0.1, f: [r.range(1500, 1900), 800], q: 1.2, a: 0.004, dec: 0.022 }).tone({ d: 0.07, f: [r.range(250, 300), 170], dec: 0.018, g: 0.5 })],
+  hot_tick: [0.09, 0.4, (s, r) => s.add(bell(r.pick([1046, 1174, 1318]), 0.35), 0, 0.5)],
   telegraph: [0.4, 0.9, (s) => s.tone({ d: 0.8, f: [70, 130], w: 'tri', a: 0.5, dec: 0.2, am: [12, 0.5] }).nz({ d: 0.8, f: [200, 800], a: 0.55, dec: 0.12, g: 0.6 })],
   blink: [0.42, 0.6, (s) => s.nz({ d: 0.25, f: [900, 6500], q: 1.5, a: 0.14, dec: 0.05 }).tone({ t: 0.18, d: 0.35, f: [1400, 300], dec: 0.08, g: 0.6 })],
   charge: [0.5, 0.8, (s) => { s.nz({ d: 0.6, f: [400, 1700], a: 0.35, dec: 0.1, g: 0.8 }); for (let i = 0; i < 4; i++) s.tone({ t: i * 0.11, d: 0.12, f: [120, 55], dec: 0.035, g: 0.8 }); }],
@@ -274,6 +290,15 @@ const BEDS = {
   cicadas: [0.09, 8, (r, n) => { const o = biquad(noise(n, r), 'bp', 5200, 5), a = slow(r, n, 0.35, 1, 1.5); for (let i = 0; i < n; i++) { const t = i / SR; o[i] *= a[i] * (0.4 + 0.6 * Math.max(0, Math.sin(TAU * 11 * t)) ** 2) * (0.6 + 0.4 * Math.sin(TAU * 87 * t)); } return o; }],
   crowd: [0.14, 12, (r, n) => { const s = new Snd(n / SR, r); for (let i = 0; i < 46; i++) { const f = r.chance(0.6) ? r.range(95, 150) : r.range(180, 260), d = r.range(0.14, 0.4), t = r() * (n / SR - 0.5); s.vox({ t, d, f: [f, f * r.range(0.85, 1.25)], form: r.pick([FA, FE, FO]), rough: 0.12, breath: 0.15, g: r.range(0.2, 0.8) }); } biquad(s.b, 'lp', 1500, 0.7); return s.verb(0.8, 0.3).b; }],
   underwater: [0.36, 11, (r, n) => { const b = sweptPink(r, n, slow(r, n, 110, 300, 1.6), 0.8, 'lp'), a = slow(r, n, 0.45, 1, 1.9), s = new Snd(n / SR, r); for (let i = 0; i < n; i++) b[i] *= a[i]; s.b = b; for (let i = 0; i < 34; i++) { const f = r.range(240, 560); s.tone({ t: r() * (n / SR - 0.2), d: 0.09, f: [f, f * r.range(1.3, 1.8)], a: 0.008, dec: 0.025, g: r.range(0.02, 0.07) }); } return s.b; }],
+  // колесница в галоп: два коня, обковани колела, скърцане, хлопки. Всичко се повтаря на 4 сек, затова шевът не се чува
+  chariot: [0.34, 4, (r, n) => {
+    const s = new Snd(n / SR, r), P = 4, rep = (t, f) => { for (let q = t; q < n / SR - 0.02; q += P) f(q); }; s.b = biquad(sweptPink(r, n, slow(r, n, 130, 210, 0.5), 0.8, 'lp'), 'hp', 55);
+    for (let i = 0; i < n; i++) s.b[i] *= 1.5 * (0.75 + 0.25 * Math.sin((TAU * 3 * i) / SR));
+    for (let c = 0; c < 8; c++) for (let h = 0; h < 2; h++) [0, 0.11, 0.2, 0.31].forEach((d, i) => { const t = c * 0.5 + d + h * 0.045 + r() * 0.012, f = r.range(170, 240), g = [0.5, 0.7, 0.85, 0.6][i] * (h ? 0.7 : 1); rep(t, (q) => s.tone({ t: q, d: 0.09, f: [f, 80], dec: 0.024, g }).nz({ t: q, d: 0.05, f: 1100, q: 1.1, dec: 0.012, g: g * 0.55 })); });
+    for (let i = 0; i < 12; i++) { const t = i / 3 + r() * 0.06, f = r.range(900, 1900), g = r.range(0.15, 0.4); rep(t, (q) => s.nz({ t: q, d: 0.06, f, q: 1.4, dec: 0.014, g })); }
+    for (let i = 0; i < 4; i++) { const t = i + r.range(0.1, 0.6), f = r.range(150, 210); rep(t, (q) => s.vox({ t: q, d: 0.22, f: [f, f * 1.3], form: [[950, 8, 1], [1900, 9, 0.6]], rough: 0.6, breath: 0, a: 0.05, g: 0.22 })); }
+    for (let i = 0; i < 8; i++) { const f = i % 2 ? 2100 : 1800, t = i * 0.5 + 0.2; rep(t, (q) => s.add(bell(f, 0.3), q, 0.16)); }
+    return s.b; }],
   fire: [0.3, 6, (r, n) => { const b = sweptPink(r, n, slow(r, n, 200, 500, 0.4), 0.8), s = new Snd(n / SR, r); s.b = b; for (let i = 0; i < 70; i++) s.nz({ t: r() * (n / SR - 0.05), d: 0.03, f: r.range(1200, 5000), q: 1.5, dec: 0.004 + r() * 0.006, g: r.range(0.2, 1.4) }); return s.b; }],
   rain: [0.3, 7, (r, n) => { const b = biquad(pink(n, r), 'hp', 900, 0.6), s = new Snd(n / SR, r); s.b = b; for (let i = 0; i < 160; i++) s.nz({ t: r() * (n / SR - 0.05), d: 0.02, f: r.range(1500, 5000), q: 2, dec: 0.004, g: r.range(0.1, 0.5) }); return s.b; }],
 };

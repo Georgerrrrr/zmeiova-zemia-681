@@ -1,9 +1,13 @@
 // Игрови събития (EVENT от договора) → звуци.
 /** Според вида: звънка руда, стъкло, иглолистно, сухо дърво. */
 const HITS = { tree_pine: 'chop_soft', tree_spruce: 'chop_soft', tree_dead: 'chop_dry', copper_vein: 'mine_ore', iron_vein: 'mine_ore', silver_vein: 'mine_ore', obsidian_vein: 'mine_glass', branch: 'snap' };
+const sum = (q) => (q.progress || []).reduce((a, b) => a + (+b || 0), 0);
 const TREE = /^tree_/, STONE = /rock|flint|vein|salt/;
 const SCHOOLS = ['physical', 'fire', 'frost', 'holy', 'nature', 'shadow', 'arcane'];
 const MAT = { skeleton: 'hit_bone', golem: 'hit_stone', treant: 'hit_wood', crab: 'hit_bone' };
+
+/** Височина на тика по школа: огънят пращи високо, сянката е ниска. */
+const DOT = { fire: 1.15, frost: 1.35, nature: 1.05, holy: 1.4, arcane: 1.25, shadow: 0.75, physical: 0.85 };
 
 export function createEvents({ play, getData, line = () => {} }) {
   const trips = new Map(); let tripWho = null;
@@ -29,6 +33,17 @@ export function createEvents({ play, getData, line = () => {} }) {
     }
   }
 
+  /** Поръките се познават по промяната в дневника: приета, предадена, напредък. Първата снимка на героя мълчи. */
+  let qWho = null, qOld = new Map();
+  function quests(state) {
+    const me = state?.me, act = me?.quests?.active; if (!act) return; const fresh = qWho !== me.id, seen = qOld; qWho = me.id;
+    if (!fresh && act.length === seen.size && act.every((q) => { const o = seen.get(q.id); return o && o.n === sum(q) && o.ready === !!q.ready; })) return;
+    qOld = new Map(act.map((q) => [q.id, { n: sum(q), ready: !!q.ready }])); if (fresh) return;
+    let what = null; for (const q of act) { const o = seen.get(q.id); if (!o) what = 'quest_accept'; else if (!what && (sum(q) > o.n || (q.ready && !o.ready))) what = 'quest_progress'; }
+    for (const [id, o] of seen) if (!qOld.has(id) && (o.ready || me.quests.done?.includes?.(id))) what = 'quest_complete';
+    if (what) play(what, null, { ui: true });
+  }
+
   function event(ev, state) {
     if (!ev) return;
     const D = getData() || {}, me = state?.me, mine = (id) => id != null && me?.id === id;
@@ -37,10 +52,11 @@ export function createEvents({ play, getData, line = () => {} }) {
     const at = (name, id, o) => { const p = pos(id); if (p !== undefined) return play(name, p, o); };
     const shape = (e) => D.MOBS?.[e?.mob]?.model?.shape || (e?.kind === 'mob' ? 'humanoid' : null);
     const cry = (id, what, g) => { const e = ent(id); if (!e) return; const s = !mine(id) && shape(e); if (s) at(`${s}_${what}`, id, { gain: g, far: e.boss }); else at(`${what === 'aggro' ? 'effort' : what}_${e.look?.sex === 'f' ? 'f' : 'm'}`, id, { gain: g }); };
+    const low = (q) => { if (mine(q.tgt) && me.maxHp && me.hp - (q.amount || 0) < me.maxHp * 0.25 && me.hp > 0 && once('low', 25)) line({ who: 'self', race: me.race, sex: me.look?.sex, when: 'low_hp' }, q.tgt); };
     const ab = D.ABILITIES?.[ev.ability], sc = school(ab?.school || ev.school);
     switch (ev.k) {
       case 'castStart': if (ev.ability === 'mount') { at('whistle_horse', ev.src); for (let i = 0; i < 7; i++) at('hoof', ev.src, { delay: 0.3 + i * 0.1, gain: 0.35 + i * 0.1 }); at('horse', ev.src, { delay: 0.75, gain: 0.8 }); break; } { casts.get(ev.src)?.stop(0.1); const h = at('cast_' + sc, ev.src, { rate: Math.max(0.6, Math.min(1.3, 1400 / (ev.dur || 1400))) }); if (casts.size > 60) casts.clear(); if (h) casts.set(ev.src, h); break; }
-      case 'castStop': casts.get(ev.src)?.stop(0.12); casts.delete(ev.src); break;
+      case 'castStop': casts.get(ev.src)?.stop(ev.kicked ? 0.03 : 0.12); casts.delete(ev.src); if (ev.kicked) at('interrupt', ev.src, { gain: mine(ev.by) || mine(ev.src) ? 1 : 0.5 }); break;
       case 'cast': {
         casts.get(ev.src)?.stop(0.15); casts.delete(ev.src);
         const has = (k) => ab?.effects?.some((e) => e.kind === k), a = ab?.anim, tgt = Number.isFinite(ev.x) ? { x: ev.x, y: ev.y ?? 0, z: ev.z } : null;
@@ -61,15 +77,18 @@ export function createEvents({ play, getData, line = () => {} }) {
         break;
       }
       case 'dmg': {
+        if (ev.aura) { // периодична щета: само тих тик и само когато засяга играча (негова или по него)
+          if (!mine(ev.src) && !mine(ev.tgt)) break; at('dot_tick', ev.tgt, { rate: DOT[ev.school] || 1, gain: mine(ev.tgt) ? 1 : 0.8 }); low(ev); break;
+        }
         if (ev.result === 'dodge') { at('dodge', ev.tgt); break; } if (ev.result === 'parry') { at('parry', ev.tgt); break; } if (ev.result === 'block') { at('block', ev.tgt); break; } if (ev.result === 'absorb') { at('absorb', ev.tgt); break; }
         const e = ent(ev.tgt), mat = MAT[!mine(ev.tgt) && shape(e)], s2 = school(ev.school), shot = ev.ability == null && shots.get(ev.src);
         at(shot === 'bow' ? 'arrow_hit' : shot ? 'staff_hit' : s2 !== 'physical' ? 'hit_' + s2 : mat || (e?.equip?.offhand && Math.random() < 0.3 ? 'hit_metal' : 'hit_flesh'), ev.tgt, { gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.7 });
-        if (mine(ev.tgt) && me.maxHp && me.hp - (ev.amount || 0) < me.maxHp * 0.25 && me.hp > 0 && once('low', 25)) line({ who: 'self', race: me.race, sex: me.look?.sex, when: 'low_hp' }, ev.tgt);
+        low(ev);
         if (ev.crit) at('crit', ev.tgt, { gain: mine(ev.src) || mine(ev.tgt) ? 1 : 0.5 });
         if ((ev.crit || Math.random() < 0.3) && once('h' + ev.tgt, 1.1)) cry(ev.tgt, 'hurt', 0.85);
         break;
       }
-      case 'heal': if (once('e' + ev.tgt, ev.crit ? 0.3 : 0.9)) at('heal', ev.tgt, { gain: mine(ev.tgt) || mine(ev.src) ? 0.9 : 0.5 }); break;
+      case 'heal': if (ev.aura) { if (mine(ev.tgt) || mine(ev.src)) at('hot_tick', ev.tgt); break; } if (once('e' + ev.tgt, ev.crit ? 0.3 : 0.9)) at('heal', ev.tgt, { gain: mine(ev.tgt) || mine(ev.src) ? 0.9 : 0.5 }); break;
       case 'aura': { const a = D.AURAS?.[ev.aura]; if (!ev.on || !a || (ev.stacks || 1) > 1 || !once('u' + ev.tgt + ev.aura, 3)) break; if (ev.aura === 'horo_blessing') { at('horo_blessing', ev.tgt, { gain: mine(ev.tgt) ? 1 : 0.35 }); break; } at(a.stun ? 'stun' : a.debuff ? 'debuff' : 'buff', ev.tgt, { gain: mine(ev.tgt) ? 0.8 : 0.45 }); break; }
       case 'death': { const e = ent(ev.id); cry(ev.id, 'death', 1); if (mine(ev.id)) play('death_self', null, { delay: 0.4 }); else if (e?.boss) { play('boss_win', null, { delay: 1.2 }); line({ who: 'mob', def: e.mob, when: 'death', pos: pos(ev.id) }, ev.id); } casts.get(ev.id)?.stop(0.1); casts.delete(ev.id); break; }
       case 'respawn': if (mine(ev.id) || ent(ev.id)?.kind === 'player') at('respawn', ev.id); break;
@@ -88,5 +107,5 @@ export function createEvents({ play, getData, line = () => {} }) {
       case 'boss': { play('boss_spawn', null); const s = D.MOBS?.[ev.mob]?.model?.shape; if (s) play(s + '_aggro', null, { delay: 1.6 }); break; }
     }
   }
-  return { event, travel };
+  return { event, travel, quests };
 }

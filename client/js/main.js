@@ -415,7 +415,7 @@ bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x
 const FAIL = { no_mana: 'res', range: 'range', cooldown: 'cd', no_target: 'target', facing: 'face', stunned: 'other' };
 bus.on('combat', (c) => audio.ui(c.on ? 'combat_on' : 'combat_off'));
 bus.on('castFail', (f) => { const n = { res: 'no_res', range: 'out_of_range', cd: 'not_ready' }[f.why]; if (n) audio.ui(n); });
-bus.on('danger', (d) => audio.ui(d.on ? 'danger' : 'danger_off'));
+bus.on('danger', (d) => audio.danger(d.on, d.left));
 bus.on('swingOn', (a) => audio.ui(a.on ? 'swing_on' : 'swing_off'));
 const circles = []; let wasCombat = false, inDanger = false;
 bus.on('msg:error', (m) => { if (FAIL[m.code]) bus.emit('castFail', { why: FAIL[m.code], ability: m.ability || null }); });
