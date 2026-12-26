@@ -4,6 +4,10 @@
   "steps": 16,
   "tempo": 0.9
  },
+ "F1|Rise, my retinue! Our guest still breathes!": {
+  "seed": 2,
+  "steps": 24
+ },
  "F2|Tangra grant you good fortune!": {
   "seed": 2,
   "steps": 24
@@ -18,6 +22,10 @@
   "steps": 24
  },
  "F4|Tangra grant you good fortune!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "F5|Do not forget me!": {
   "seed": 2,
   "steps": 24
  },
@@ -46,6 +54,10 @@
   "steps": 24
  },
  "M1|Well met!": {
+  "seed": 2,
+  "steps": 24
+ },
+ "M2|Rise, Getae! Your king is still on his feet!": {
   "seed": 2,
   "steps": 24
  },
