@@ -1,0 +1,12 @@
+name: Линк за приятели (измерване)
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  link:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: node desktop/fetch-tunnel.mjs linux && node tools/ci/link-time.mjs
