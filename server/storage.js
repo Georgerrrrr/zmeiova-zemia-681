@@ -2,14 +2,27 @@
 // Всичко е в един файл нарочно: предмет, преместен от раница в сандък, не може да се окаже и на двете места след срив.
 import fs from 'node:fs';
 import path from 'node:path';
-import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { scryptSync, randomBytes, timingSafeEqual, createHmac } from 'node:crypto';
 
 const KEYLEN = 32;
 
 export function createStorage(dir) {
   fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'world.json'), bak = file + '.bak', tmp = file + '.tmp', tmpA = file + '.tmpa';
-  let gen = 0, writing = false, bakAt = 0;
+  let gen = 0, writing = false, bakAt = 0, secret = null;
+
+  /** Постоянната тайна на света, отделно от записа: така и старо копие на записа дава на героите същите номера. */
+  const worldSecret = () => {
+    if (secret) return secret;
+    const f = path.join(dir, 'heroes.key'), get = () => { const s = fs.readFileSync(f, 'utf8').trim(); return /^[0-9a-f]{64}$/.test(s) ? s : null; };
+    try { secret = get(); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (!secret) {
+      const s = randomBytes(32).toString('hex'), t = f + '.tmp', fd = fs.openSync(t, 'w', 0o600);
+      try { fs.writeSync(fd, s); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
+      fs.renameSync(t, f); secret = s;
+    }
+    return secret;
+  };
 
   const backup = () => { // копие веднъж на 10 минути: старо, но сигурно цяло
     if (Date.now() - bakAt < 600e3 || !fs.existsSync(file)) return;
@@ -24,6 +37,8 @@ export function createStorage(dir) {
 
   return {
     file,
+    /** Номер на герой от стар запис: винаги един и същ за същия герой в същия свят. */
+    heroUid: (c) => createHmac('sha256', worldSecret()).update(`${c.id}|${c.created}`).digest('hex').slice(0, 32),
     load() {
       if (!fs.existsSync(file) && !fs.existsSync(bak)) return null;
       try {

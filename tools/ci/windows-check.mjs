@@ -72,6 +72,17 @@ try {
   await game.waitForFunction(() => [...__game.state.ents.values()].filter((e) => e.kind === 'player').length >= 5, null, { timeout: 240000 }); step('домакинът вижда петимата');
   for (const c of F.slice(0, 4)) { await game.evaluate((n) => __game.net.send({ t: 'party', op: 'invite', name: n }), c.name); await until(() => c.log.some((m) => m.t === 'partyInvite'), c.name + ' получи покана', 20000); c.send({ t: 'party', op: 'accept' }); await sleep(300); }
   await until(() => F[0].party?.length === 5, 'дружина от петима', 20000);
+  // мишката: само на „Цял екран" е затворена в прозореца. Тук екранът е един, затова затварянето се мери с прозорец, по-малък от него.
+  if (process.platform === 'win32') {
+    const mouse = () => app.evaluate(({ screen }) => { const m = globalThis.z681mouse, w = m.win; if (!w.isFocused()) { w.moveTop(); w.focus(); } return { focus: w.isFocused(), full: w.isFullScreen(), can: m.canHold, clip: m.clipNow(), all: screen.getPrimaryDisplay().size }; });
+    const setMode = (k) => game.evaluate(async (q) => (await import('/js/core/fullscreen.js')).setAppScreen(q), k), tight = (m) => m.clip && m.clip.right - m.clip.left < m.all.width - 50, see = async (t) => console.log(t, JSON.stringify(await mouse()));
+    must((await mouse()).can, 'командата на Windows за мишката е налична'); await until(async () => (await mouse()).full, 'играта тръгва на цял екран', 15000);
+    await setMode('window'); await until(async () => !(await mouse()).full, 'от настройките минава в прозорец', 15000);
+    await app.evaluate(() => { const m = globalThis.z681mouse; m.win.unmaximize(); m.win.setBounds({ x: 60, y: 60, width: 820, height: 560 }); }); await sleep(1500); await see('свободна'); must(!tight(await mouse()), 'в прозорец мишката е свободна');
+    await app.evaluate(() => { globalThis.z681mouse.force = true; }); await until(async () => tight(await mouse()), 'мишката не излиза от играта', 15000).catch(async (e) => { await see('затворена'); throw e; });
+    await app.evaluate(() => { globalThis.z681mouse.force = false; }); await until(async () => !tight(await mouse()), 'и пак се освобождава', 15000);
+    await setMode('free'); await until(async () => (await mouse()).full, 'цял екран в прозорец', 15000); await setMode('full');
+  }
   await sleep(4000); console.log('картина:', JSON.stringify(await game.evaluate(() => { const g = __game.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return { gpu: g.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : g.RENDERER), quality: __game.state.settings.quality, fps: +__game.fps.toFixed(1) }; })));
   await shot(game, '3-igra');
   must(F.every((c) => c.ws.readyState === 1), 'връзката на петимата издържа, докато домакинът играе');

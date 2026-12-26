@@ -2,7 +2,7 @@
 import { mix, shade, smooth, lerp } from './models-geo.js';
 import { L } from './models-mat.js';
 import { horn } from './models-sculpt.js';
-import { armPt, armW, body, band, sleeve, strap, torsoW, skirtW, onHead, HC, B } from './models-human.js';
+import { armPt, armW, body, band, sleeve, strap, torsoW, skirtW, onHead, HC, B, TAILJ } from './models-human.js';
 
 /** k ръст, sh раменни стави навън, w/d ширина и дълбочина на торса, arm/leg дебелина, head глава, neck врат. */
 const BODY = {
@@ -99,11 +99,14 @@ function foxPelt(G, a) { // лисича кожа през лявото рамо
   const c = '#c4662a', at = strap(G.set(c, L.fur), a.f, [[2.75, 1.10], [2.25, 1.30], [1.72, 1.462], [1.30, 1.478], [0.86, 1.425], [0.52, 1.31], [0.34, 1.19]], 0.040, 0.052, { uv: [2, 5] }); const e = at(0.34, 1.19); G.bone(torsoW).tufts(G.q > 0.6 ? 34 : 14, (t, i) => { const q = i % 2 ? 1 : -1, an = lerp(2.5, 0.4, t), y = t < 0.4 ? lerp(1.2, 1.462, t / 0.4) : lerp(1.462, 1.22, (t - 0.4) / 0.6), p = at(an + q * 0.18, y - q * 0.02); return { p, d: [Math.sin(an) * 0.3, -0.9, Math.cos(an) * 0.3 + 0.1], l: 0.07, r: 0.022, col: i % 5 ? c : '#f2e2c8' }; });
   G.set(c, L.fur).loft([{ c: [e[0], e[1] + 0.02, e[2]], r: 0.026 }, { c: [e[0] - 0.005, e[1] - 0.10, e[2] + 0.020], r: 0.046 }, { c: [e[0] - 0.002, e[1] - 0.22, e[2] + 0.028], r: 0.050 }, { c: [e[0] + 0.006, e[1] - 0.31, e[2] + 0.034], r: 0.036, col: '#f4e6d0' }, { c: [e[0] + 0.012, e[1] - 0.38, e[2] + 0.036], r: 0.003, col: '#fbf2e2' }], { n: 8, uv: [2, 3] });
 }
-/** Къса змейова опашка: излиза под пояса, под плаща се спуска по-ниско. */
+/** Змейова опашка: излиза от кръста през обшит отвор и минава над полата; под плаща. Костите tail1..5 я люлеят (entities-tail.js). */
 function tail(G, a) {
-  const low = a.cape || a.torso.style === 'robe' || a.torso.style === 'sukman', Q = low ? [[0, 0.80, -0.15], [0, 0.56, -0.215], [0.01, 0.36, -0.30], [0.03, 0.22, -0.44], [0.07, 0.20, -0.60], [0.12, 0.27, -0.72], [0.15, 0.36, -0.76]] : [[0, 0.93, -0.10], [0, 0.83, -0.23], [0.005, 0.66, -0.34], [0.02, 0.48, -0.45], [0.05, 0.37, -0.59], [0.10, 0.38, -0.73], [0.14, 0.49, -0.79]], r = [0.074, 0.066, 0.054, 0.042, 0.030, 0.019, 0.002], c = a.scaleC;
-  const W = (i) => [[B.hips, Math.max(0.25, 1 - i * 0.16)], [B.skB, Math.min(0.75, i * 0.16)]], hi = G.q > 0.6; G.set(c, L.scales, 0.4); G.loft(Q.map((q, i) => ({ c: q, rx: r[i], rz: r[i] * 0.9, w: W(i), cf: (t) => Math.cos(t) < -0.35 ? mix(c, '#e8c890', 0.65) : i > 4 ? shade(c, 0.7) : c })), { n: 9, front: [0, 1, 0.2], uv: [3, 9] });
-  G.set('#e0b870', L.bone, 0.4); for (let i = low ? 2 : 1; i < 6; i++) for (const h of hi ? [0, 0.5] : [0]) { const q = Q[i].map((v, j) => lerp(v, Q[i + 1][j], h)), rr = lerp(r[i], r[i + 1], h); G.bone(W(i)); horn(G, [q[0], q[1] + rr * 0.7, q[2] - rr * (i < 3 ? 0.55 : 0.05)], [0, 0.8, -0.6], [0, 0.1, -0.5], 0.030 + rr * 0.55, 0.012, { n: 4, k: 2, cols: ['#3a2a1c', '#c89858', '#ffe0a0'] }); }
+  const c = a.scaleC, hi = G.q > 0.6, J = TAILJ, r = [0.062, 0.060, 0.050, 0.039, 0.028, 0.003], n = J.length - 1, at = (u) => { const i = Math.min(n - 1, Math.floor(u)), e = u - i, p0 = J[Math.max(0, i - 1)], p1 = J[i], p2 = J[i + 1], p3 = J[Math.min(n, i + 2)]; return { c: [0, 1, 2].map((k) => 0.5 * (2 * p1[k] + (p2[k] - p0[k]) * e + (2 * p0[k] - 5 * p1[k] + 4 * p2[k] - p3[k]) * e * e + (3 * p1[k] - p0[k] - 3 * p2[k] + p3[k]) * e * e * e)), r: lerp(r[i], r[i + 1], e) }; };
+  const W = (u) => { const i = Math.min(n - 1, Math.floor(u)), e = u - i, t = B.tail1, prev = i ? t + i - 1 : B.hips, next = Math.min(t + n - 1, t + i + 1); return e < 0.5 ? [[prev, 0.5 - e], [t + i, 0.5 + e]] : [[t + i, 1.5 - e], [next, e - 0.5]]; };
+  const m = hi ? 15 : 8, R = [{ c: [0, 0.985, -0.085], rx: 0.056, rz: 0.050, w: [[B.hips, 1]] }]; for (let i = 0; i <= m; i++) { const u = i / m * n, q = at(u); R.push({ c: q.c, rx: q.r, rz: q.r * 0.88, w: W(u), cf: (t) => Math.cos(t) < -0.35 ? mix(c, '#e8c890', 0.65) : u > 3.6 ? shade(c, 0.7) : c }); }
+  G.set(c, L.scales, 0.4).loft(R, { n: hi ? 11 : 7, front: [0, 1, -0.6], uv: [3, 10], cap1: true });
+  G.set('#e0b870', L.bone, 0.4); for (let u = 0.75; u < 4.7; u += hi ? 0.36 : 0.75) { const q = at(u), e = at(u + 0.05), dy = e.c[1] - q.c[1], dz = e.c[2] - q.c[2], l = Math.hypot(dy, dz) || 1, nn = [0, -dz / l, dy / l]; G.bone(W(u)); horn(G, q.c.map((v, k) => v + nn[k] * q.r * 0.72), [0, nn[1] + dy / l * 0.6, nn[2] + dz / l * 0.6], [0, dy / l, dz / l], 0.030 + q.r * 0.55, 0.008 + q.r * 0.11, { n: 4, k: 2, cols: ['#3a2a1c', '#c89858', '#ffe0a0'] }); }
+  { const q = at(0.10), p = at(0.18), v = p.c.map((x, k) => x - q.c[k]), an = Math.atan2(-v[1], -v[2]); G.set(a.torso.accent || '#a81c1c', L.wool).bone(W(0.10)).at(q.c[0], q.c[1], q.c[2], -an, 0).torus([0, 0, 0], 0.064, 0.013, { ax: 'z', n: hi ? 16 : 9, m: hi ? 6 : 4 }).pop(); } // обшитият отвор
 }
 /** Самодивско було: две ефирни крила от плат по гърба, мърдат с костите на плаща. */
 function veil(G, a) {

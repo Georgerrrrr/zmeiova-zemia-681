@@ -65,7 +65,7 @@ function showUpdate(s) {
 }
 function showHeroes(list) {
   $('heroes').hidden = !list?.length;
-  $('heroList').replaceChildren(...(list || []).map((h) => { const li = document.createElement('li'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = h.name; t.textContent = `${h.cls}, ниво ${h.level}${h.guest ? ', при приятел' : ''}`; li.append(b, t); return li; }));
+  $('heroList').replaceChildren(...(list || []).map((h) => { const li = document.createElement('li'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = h.name; t.textContent = `${h.cls}, ниво ${h.level}`; li.append(b, t); if (h.uid) { const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Изтрий героя'; x.setAttribute('aria-label', `Изтрий ${h.name}`); x.onclick = async () => { const r = await run('', () => api.heroForget(h.uid)); if (r?.heroes) showHeroes(r.heroes); }; li.append(x); } return li; }));
 }
 // Докладите са само за собственика: при играчите разделът не се вижда. Ctrl+Shift+F2 го отваря; с въведен ключ стои открит.
 let owner = false;

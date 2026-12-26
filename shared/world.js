@@ -455,11 +455,18 @@ export const STATIONS = [];
 /** Хановете, по един на град: {city, x, z, y, rot, w, d, h, wallH, keeper:{x,z,yaw}, spot:{x,z,yaw} (където се появяваш), door:{x,z}}. Вратата е на местно +z. */
 export const INNS = [];
 const COLLIDERS = [];
+/** Скали от няколко къса: [местно x, z, радиус, дял от височината] за всеки; съвпада с модела във world-towns.js. */
+const LUMPS = {
+  spike: (w) => [[0, 0, w * 0.6, 1], [w * 0.42, w * 0.16, w * 0.4, 0.6], [-w * 0.36, w * 0.3, w * 0.36, 0.4]],
+  crag: (w) => [[0, 0, w * 0.46, 1], [w * 0.4, 0.8, w * 0.32, 0.6]],
+  redrock: (w, v) => { const r = w * 0.52, L = [[0, 0, r * 1.06, 1]]; if (v > 0.35) L.push([r * 0.95, r * 0.4, r * 0.66, 0.55]); if (v > 0.6) L.push([-r * 0.6, r * 0.85, r * 0.6, 0.36]); return L; },
+};
 {
   const PI = Math.PI, add = (poi, t, x, z, rot, w, d, h, o = {}) => {
     const p = { t, x, z, rot, w, d, h, poi: poi.id, ...o }; TOWN_LAYOUT.push(p);
     if (o.solid === 0) return p;
     if (o.boxes) for (const [lx, lz, bw, bd] of o.boxes) { const c = Math.cos(rot), s = Math.sin(rot); COLLIDERS.push({ x: x + lx * c + lz * s, z: z - lx * s + lz * c, w: bw, d: bd, rot, h }); }
+    else if (LUMPS[t]) { const c = Math.cos(rot), s = Math.sin(rot); for (const [lx, lz, lr, lh] of LUMPS[t](w, o.v ?? 0.5)) COLLIDERS.push({ x: x + lx * c + lz * s, z: z - lx * s + lz * c, r: lr, h: h * lh }); }
     else if (o.round) COLLIDERS.push({ x, z, r: o.r ?? w / 2, h }); else COLLIDERS.push({ x, z, w, d, rot, h });
     return p;
   };
@@ -582,7 +589,7 @@ const COLLIDERS = [];
   for (const p of POI_LIST) {
     if (p.kind === 'altar') off(p, 'altar', 0, -5, 0, 3, 2, 1.5, { boss: p.boss });
     switch (p.id) {
-      case 'altar_madara': off(p, 'madara_cliff', -21, 0, PI / 2, 56, 12, 26); ring(p, 'menhir', 9, 12, 1.4, 1, 3, RND, 0.35); off(p, 'horsetail', -11, -6, 0, 0.5, 0.5, 7, RND); off(p, 'horsetail', -11, 6, 0, 0.5, 0.5, 7, RND); off(p, 'campfire', 0, 3, 0, 2, 2, 1.2, RND); break;
+      case 'altar_madara': off(p, 'madara_cliff', -21, 0, PI / 2, 56, 12, 26, { boxes: [[0, -3, 61, 10], [1, 5.2, 54, 6.8]] }); ring(p, 'menhir', 9, 12, 1.4, 1, 3, RND, 0.35); off(p, 'horsetail', -11, -6, 0, 0.5, 0.5, 7, RND); off(p, 'horsetail', -11, 6, 0, 0.5, 0.5, 7, RND); off(p, 'campfire', 0, 3, 0, 2, 2, 1.2, RND); break;
       case 'altar_kaliakra': ring(p, 'ruin_wall', 7, 15, 6, 1.2, 4, {}, 0.3); ring(p, 'column', 6, 9.5, 1, 1, 4.5, RND, 0.2); off(p, 'bones', 7, 4, 0.6, 5, 3, 1.6, { solid: 0 }); break;
       case 'altar_botev': ring(p, 'menhir', 8, 11.5, 1.5, 1.1, 5, RND, 0.2); off(p, 'cairn', 9, 8, 0, 3, 3, 3, RND); off(p, 'horsetail', -7, 5, 0, 0.5, 0.5, 7, RND); break;
       case 'altar_trajan': off(p, 'arch', 0, -14, 0, 14, 4, 13, { boxes: [[-5, 0, 4, 4], [5, 0, 4, 4]] }); ring(p, 'column', 8, 12.5, 1, 1, 5.4, RND, 0.4); ring(p, 'ruin_wall', 5, 17, 7, 1.2, 3.4, {}, 0.9); off(p, 'tent_red', 10, 6, -2, 5, 5, 3.4); break;

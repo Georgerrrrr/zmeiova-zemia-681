@@ -1,5 +1,5 @@
 // Постоянният екран: портрет, цел, лента, миникарта, поръки, известия, смърт, тъч бутони.
-import { keyName, onKeys } from '../core/keys.js';
+import { actionOf, keyName, onKeys } from '../core/keys.js';
 import { questHelp } from '../core/questhelp.js';
 import { ABILITIES, AURAS, CLASSES, MOBS, NPCS, QUESTS } from '../../shared/data/index.js';
 import { REGIONS, GCD_MS, FOOD_SLOTS, dayFraction, isNight } from '../../shared/constants.js';
@@ -14,6 +14,7 @@ import { objective, item, pick, poiName, mobIcon, resOf, countItem, npcCity, esc
 import { isTracked } from './win/hero.js';
 import { createMinimap } from './minimap.js';
 import { createChat } from './chat.js';
+import { createLayout, ghosts } from './layout.js';
 import { loadSeen, reveal, revealAll, onSeenChange } from './mapart.js';
 import { T, LANG, trMsg } from '../i18n/index.js';
 import { DUNGEONS, dungeonAt } from '../../shared/dungeons.js';
@@ -87,13 +88,12 @@ export function createHud(ctx) {
   }
   function release(i) { held.delete(i); setTimeout(() => { if (!held.has(i)) setClass(cells[i].n, 'dn', false); }, 70); }
   const typing = () => /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '') || !!document.querySelector('.modal');
-  bus.on('barKey', (i) => push(i)); onKeys(() => { for (const n of document.querySelectorAll('kbd[data-key]')) n.textContent = keyName(n.dataset.key); });
-  addEventListener('keyup', (e) => { const k = /^Digit(\d)$/.exec(e.code); if (k) release((+k[1] + 9) % 10); }); addEventListener('blur', () => { for (const i of [...held]) release(i); });
+  bus.on('barKey', (i) => push(i)); onKeys(() => { for (const n of document.querySelectorAll('kbd[data-key]')) n.textContent = keyName(n.dataset.key); for (const i of [...held]) release(i); });
+  addEventListener('keyup', (e) => { const k = /^bar(\d)$/.exec(actionOf(e.code) || ''); if (k) release(+k[1]); }); addEventListener('blur', () => { for (const i of [...held]) release(i); });
   // ---------- автоатака ----------
-  const atkI = h('span', { class: 'ici' }), atk = h('button', { class: 'slot act atk full', 'aria-label': T('Автоматичен удар'), 'aria-pressed': 'false', onclick: () => { atk.blur(); actions.touch?.('attack', true); } }, atkI, keyTag('attack'), h('i', { class: 'glow' })); tips.attach(atk, () => textCard(T('Автоматичен удар'), T('Удря целта сам, докато е в обхват. Започва с десен бутон върху врага.'))); atk._ownTap = true;
-  const swingR = () => { const on = !!state.attacking; setClass(atk, 'on', on); setAttr(atk, 'aria-pressed', String(on)); if (state.isTouch && touch.firstElementChild) setClass(touch.firstElementChild, 'on', on); }; bus.on('swingOn', (e) => { state.attacking = !!e?.on; swingR(); });
+  const swingR = () => { const on = !!state.attacking; if (state.isTouch && touch.firstElementChild) setClass(touch.firstElementChild, 'on', on); }; bus.on('swingOn', (e) => { state.attacking = !!e?.on; swingR(); });
   const cast = castBar('mine'), xpF = h('i'), xpT = h('span'), xp = h('div', { class: 'xpbar' }, xpF, xpT);
-  const dock = h('div', { class: 'dock hud-solid' }, cast.el, h('div', { class: 'cellsw' }, h('div', { class: 'cells' }, atk, cells.map((c) => c.n))), xp);
+  const dock = h('div', { class: 'dock hud-solid' }, h('div', { class: 'cellsw' }, h('div', { class: 'cells' }, cells.map((c) => c.n))), xp);
   // ---------- миникарта, поръки ----------
   const mini = createMinimap(ctx), reg = h('b'), clock = h('span', { class: 'clock' }), clkI = h('span'), clkT = h('span'), net_ = h('small', { class: 'net' }); clock.append(clkI, clkT);
   const tr = h('div', { class: 'tracker' }), mm = h('div', { class: 'mmw hud-solid' }, h('div', { class: 'regn' }, reg, clock), mini.el, net_), right = h('div', { class: 'right' }, mm, tr);
@@ -107,6 +107,14 @@ export function createHud(ctx) {
   const subs = h('div', { class: 'subs', hidden: true }); let subT = 0;
   bus.on('subtitle', (m) => { if (!m?.text || !store.get('subs', true) || state.phase !== 'game' || ctx.isOpen('npc')) return; fill(subs, m.name ? h('b', null, `${m.name}: `) : null, m.text); setShown(subs, true); clearTimeout(subT); subT = setTimeout(() => setShown(subs, false), Math.max(1800, Math.min(12000, (m.dur || 0) + 700))); });
   const el = h('div', { class: 'hud', hidden: true }, low, danger, subs, pf, tf, pt, right, chat.el, dock, micro, prompt, touch, air, toasts, err, cmsg, feed, banner, invite, death);
+  // ---------- подредба: на голям екран картата, поръките и изричането са отделни части ----------
+  dock.prepend(cast.el); const layout = createLayout(ctx, ctx.root, [
+    { id: 'player', name: T('Рамка на героя'), icon: 'person', el: pf, nom: [306, 140], py: 0, auto: true }, { id: 'target', name: T('Рамка на целта'), icon: 'target', el: tf, nom: [250, 94], py: 0, auto: true, pad: 24, ghost: ghosts.target }, { id: 'party', name: T('Дружина'), icon: 'people', el: pt, nom: [190, 162], py: 0, auto: true, ghost: ghosts.party },
+    { id: 'minimap', name: T('Миникарта'), icon: 'map', el: mm, nom: [184, 205], px: 0.5, py: 0, auto: true }, { id: 'quests', name: T('Списък с поръки'), icon: 'quest', el: tr, nom: [220, 150], py: 0 }, { id: 'chat', name: T('Чат'), icon: 'talk', el: chat.el, nom: [290, 158], py: 1 },
+    { id: 'bar', name: T('Лента с умения'), icon: 'swords', el: dock, nom: [640, 93], px: 0.5, py: 1, auto: true }, { id: 'cast', name: T('Лента при изричане'), icon: 'hourglass', el: cast.el, nom: [300, 22], px: 0.5, py: 1, ghost: ghosts.cast }, { id: 'buttons', name: T('Бутони'), icon: 'gear', el: micro, nom: [206, 80], py: 1, auto: true },
+    { id: 'notes', name: T('Известия'), icon: 'bell', el: toasts, nom: [520, 38], px: 0.5, py: 0 }, { id: 'loot', name: T('Получена плячка'), icon: 'coin', el: feed, nom: [200, 110], py: 1, auto: true }, { id: 'prompt', name: T('Подсказка за действие'), icon: 'hand', el: prompt, nom: [220, 42], px: 0.5, py: 1, auto: true },
+  ], (split) => { right.classList.toggle('split', split); if (split) el.insertBefore(cast.el, micro); else dock.prepend(cast.el); });
+  new ResizeObserver(() => { if (mm.offsetHeight) right.style.setProperty('--mmb', mm.offsetHeight + 18 + 'px'); }).observe(mm);
 
   // ---------- тъч ----------
   function hold(name, ic, t, cls = '') { const n = h('button', { class: 'tb ' + cls, 'aria-label': t }, ico(ic)); const up = () => { if (n.classList.contains('dn')) { n.classList.remove('dn'); actions.touch?.(name, false); } }; n.addEventListener('pointerdown', (e) => { e.preventDefault(); n.setPointerCapture(e.pointerId); n.classList.add('dn'); actions.touch?.(name, true); }); n.addEventListener('pointerup', up); n.addEventListener('pointercancel', up); n.addEventListener('contextmenu', (e) => e.preventDefault()); return n; }
@@ -167,7 +175,7 @@ export function createHud(ctx) {
     const all = m.quests?.active || [];
     if (known) for (const a of all) if (!known.has(a.id) && questHelp().find((q) => q.id === a.id)) setTimeout(() => { toast(T('Поръката е отбелязана на картата'), 'quest'); arrows.get(a.id)?.n.classList.add('new'); }, 900);
     known = new Set(all.map((a) => a.id));
-    const act = all.filter((q) => isTracked(q.id)).slice(0, Math.max(2, Math.min(5, Math.floor((innerHeight - 310) / 78)))), dg = m.dungeon && DUNGEONS[m.dungeon.id], s = JSON.stringify([m.dungeon, act, all.length, act.map((a) => esc.get(a.id))]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
+    const act = all.filter((q) => isTracked(q.id)).slice(0, Math.max(2, Math.min(5, Math.floor((innerHeight - 310) / 78 / layout.scale('quests'))))), dg = m.dungeon && DUNGEONS[m.dungeon.id], s = JSON.stringify([m.dungeon, act, all.length, act.map((a) => esc.get(a.id))]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
     fill(tr, dg ? h('div', { class: 'tq dgl' }, h('b', null, h('span', null, LANG === 'en' ? dg.en : dg.name)), dg.bosses.map((b) => { const ok = m.dungeon.killed.includes(b.mob); return h('small', { class: ok ? 'good' : '' }, `${ok ? '✓' : '•'} ${pick(MOBS, b.mob)?.name || b.mob}`); }), h('small', { class: m.dungeon.done ? 'good' : 'dim' }, m.dungeon.done ? T('Подземието е превзето. Изходът е отворен.') : T('Останали врагове: {n}', { n: m.dungeon.left }))) : null, act.map((a) => {
       const q = pick(QUESTS, a.id); if (!q) return null; const c = npcCity(q.turnIn), num = h('i', { class: 'qn' + (a.ready ? ' rd' : '') }, a.ready ? '?' : all.indexOf(a) + 1), ar = h('i', { class: 'qar', hidden: true }), ds = h('em', null, '');
       const n = h('button', { class: 'tq' + (a.ready ? ' rd' : ''), title: T('Покажи на картата'), onclick: () => ctx.open('map', { quest: a.id }) }, h('b', null, num, h('span', null, q.name), h('span', { class: 'qd' }, ar, ds)), a.ready ? h('small', { class: 'good' }, T('Върни се при {name}{name2}', { name: pick(NPCS, q.turnIn)?.name || '', name2: c ? ` (${c.name})` : '' })) : q.objectives.map((o, i) => { const t = objective(o), k = Math.min(t.n, a.progress?.[i] || 0); const row = h('small', { class: k >= t.n ? 'done' : '' }, `${t.text}${t.n > 1 ? ` ${k}/${t.n}` : ''}`); if (o.kind !== 'escort' || k >= t.n) return row; const [tx, c2] = escText(a.id); return [row, h('small', { class: 'escl ' + c2 }, tx)]; }));
@@ -219,7 +227,7 @@ export function createHud(ctx) {
     const m = state.me; if (!m) return; airR(m); escortR(m); const all = D.has('all'), has = (...k) => all || k.some((x) => D.has(x));
     hp.set(m.hp, m.maxHp); res.set(m.res || 0, m.maxRes || 1); sta.set(m.stamina ?? 100, m.maxStamina || 100, ''); setClass(low, 'on', !m.dead && m.hp / m.maxHp < 0.3); combat(m.combat);
     if (has('level', 'look', 'classId', 'xp', 'xpNext', 'name')) { const s = m.name + m.classId + m.race; if (s !== look) { look = s; setText(pName, m.name); fill(pMed, portrait(m)); const pc = pick(CLASSES, m.classId); fill(pCls, ico(pc?.icon || 'person')); setVar(pCls, '--cc', pc?.color || ''); setVar(res.el, '--rc', resOf(m.classId).color); } setText(pLvl, m.level); const nx = m.xpNext || xpForLevel(m.level); setVar(xpF, '--v', Math.min(1, (m.xp || 0) / nx).toFixed(4)); setText(xpT, T('Опит {xp} / {nx}', { xp: Math.floor(m.xp || 0), nx })); }
-    if (has('foods')) foodsR(m); if (has('equipment')) { const w = m.equipment?.weapon?.item; fill(atkI, w ? itemIcon(w) : ico('swords')); } if (has('quests', 'dungeon')) trackR(m);
+    if (has('foods')) foodsR(m); if (has('quests', 'dungeon')) trackR(m);
     if (has('combat', 'rested', 'pvp', 'mounted')) fill(flag, m.combat ? ico('swords', '#ff6a55') : m.rested ? ico('campfire', '#ffb35a') : null, m.pvp ? ico('skull', '#ff8a7a') : null, m.mounted ? ico('horse', '#e8c872') : null);
     if (has('inventory')) near(state.near); if (has('talentPoints')) { const b = micro.querySelector('[data-w=talents]'); setClass(b, 'glow', m.talentPoints > 0); }
     const dg = dungeonAt(state.pos.x, state.pos.z)?.d; if (dg && region !== dg.id) { region = dg.id; const en = LANG === 'en'; setText(reg, en ? dg.en : dg.name); announce(en ? dg.en : dg.name, en ? dg.loreEn : dg.lore, 'reg'); }
@@ -230,5 +238,5 @@ export function createHud(ctx) {
       for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } explore(); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
     }
   }
-  return { el, tick, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); t2 = 0; } };
+  return { el, layout, tick, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); t2 = 0; } };
 }

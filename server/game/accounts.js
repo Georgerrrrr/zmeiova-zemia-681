@@ -8,15 +8,15 @@ import { AURAS } from '../../shared/data/auras.js';
 import { PROFESSIONS } from '../../shared/data/professions.js';
 import { QUESTS } from '../../shared/data/quests.js';
 import { TALENTS } from '../../shared/data/talents.js';
-import { own, isInt, isNum, bucket, r2 } from './util.js';
+import { own, isInt, isNum, bucket, r2, newUid } from './util.js';
 import { addItem, bagSlots, sanitizeInv } from './inventory.js';
 import { questKeys, restoreQuests } from './quests.js';
 import { tx } from './text.js';
 
 export const MAX_CHARS = 5;
 const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u;
-const NAME_RE = /^[\p{Script=Cyrillic}]{2,16}$|^[A-Za-z]{2,16}$/u;
-const HEX = /^#[0-9a-f]{6}$/i;
+export const NAME_RE = /^[\p{Script=Cyrillic}]{2,16}$|^[A-Za-z]{2,16}$/u;
+const hex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 
 const token = () => { const a = new Uint8Array(24); globalThis.crypto.getRandomValues(a); return [...a].map((b) => b.toString(16).padStart(2, '0')).join(''); };
 const startProfs = () => { const o = {}; for (const id in PROFESSIONS) if (PROFESSIONS[id].kind !== 'craft') o[id] = { level: 1, xp: 0 }; return o; };
@@ -38,8 +38,8 @@ export function sanitizeLook(raw, race) {
   const l = raw && typeof raw === 'object' ? raw : {}, opt = RACES[race]?.look || {};
   return {
     hair: isInt(l.hair, 0, 5) ? l.hair : 0,
-    hairColor: HEX.test(l.hairColor) ? l.hairColor : opt.hairColors?.[0] || '#3a2a1c',
-    skin: HEX.test(l.skin) ? l.skin : opt.skins?.[0] || '#e0b592',
+    hairColor: hex(l.hairColor) ? l.hairColor : opt.hairColors?.[0] || '#3a2a1c',
+    skin: hex(l.skin) ? l.skin : opt.skins?.[0] || '#e0b592',
     beard: isInt(l.beard, 0, 3) ? l.beard : 0,
     sex: l.sex === 'f' ? 'f' : 'm',
   };
@@ -50,11 +50,12 @@ export function installAccounts(G) {
   const tokens = new Map();            // token → потребител (само в паметта)
   const online = new Map();            // потребител → сесия
   const failed = new Map();            // адрес → кофа за опити
-  const { accounts, chars, names } = G;
+  const { accounts, chars, names } = G; G.online = online;
 
-  const summary = (acc) => acc.chars.map((id) => { const c = liveChar(id); return { id, name: c.name, race: c.race, classId: c.classId, level: c.level, look: c.look }; });
+  const summary = (acc) => acc.chars.map((id) => { const c = liveChar(id); return { id, name: c.name, race: c.race, classId: c.classId, level: c.level, look: c.look, ...(c.made ? { made: true } : {}) }; }); // made: роден в този свят
   const liveChar = (id) => { for (const p of world.players.values()) if (p.charId === id) return p; return chars.get(id); };
-  G.sendChars = (s) => s.send({ t: 'chars', chars: summary(s.account) });
+  /** changed: само ако има разлика, за да не прекъсва създаването на герой. */
+  G.sendChars = (s, changed) => { const l = summary(s.account), sig = JSON.stringify(l); if (changed && sig === s.charsSig) return; s.charsSig = sig; s.send({ t: 'chars', chars: l }); };
 
   function newChar(acc, { name, race, classId, look }) {
     const cls = CLASSES[classId], city = POIS_[START_CITY], inv = new Array(BASE_SLOTS).fill(null), equipment = {};
@@ -62,7 +63,7 @@ export function installAccounts(G) {
     for (const { item, qty } of cls.startItems || []) addItem(inv, item, qty);
     const spot = G.findSpot(city.x, city.z);
     const c = {
-      id: 'c' + G.meta.nextChar++, user: acc.key, name, race, classId, look: sanitizeLook(look, race), level: 1, xp: 0, gold: 10,
+      id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), level: 1, xp: 0, gold: 10,
       hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
       quests: { active: [], done: [] }, talents: {}, bar: new Array(10).fill(null), visited: [START_CITY], discovered: [START_CITY],
       profs: startProfs(), pvp: false, created: world.now,
@@ -90,11 +91,11 @@ export function installAccounts(G) {
     const inventory = sanitizeInv(c.inventory, bags.reduce((n, b) => n + (b ? bagSlots(b.item) : 0), baseSlots), spill);
     if (spill.length) G.refund(c.id, spill); // чанта или куп са се смалили в данните: излишното идва във вързоп
     return {
-      charId: c.id, user: c.user, name: c.name, race: c.race, classId: c.classId, look: c.look, level: Math.max(1, Math.min(MAX_LEVEL, c.level | 0)), xp: Math.max(0, c.xp | 0), gold: Math.max(0, Math.floor(c.gold) || 0),
+      charId: c.id, uid: c.uid, rev: c.rev, made: c.made, trueName: c.trueName, user: c.user, name: c.name, race: c.race, classId: c.classId, look: c.look, level: Math.max(1, Math.min(MAX_LEVEL, c.level | 0)), xp: Math.max(0, c.xp | 0), gold: Math.max(0, Math.floor(c.gold) || 0),
       x: c.x, y: c.y, z: c.z, yaw: c.yaw || 0, baseSlots, bags, inventory, equipment, talents, profs, cooldowns,
       foods: (c.foods || []).filter((f) => own(ITEMS, f.item)?.food && f.left > 0).map((f) => ({ item: f.item, until: now + f.left })),
       quests: { active: restoreQuests(c.quests?.active), done: done.filter((id) => own(QUESTS, id)) }, oldDone: done.filter((id) => !own(QUESTS, id)),
-      bar: withHome(Array.from({ length: 10 }, (_, i) => c.bar?.[i] ?? null), c), home: own(POIS_, c.home)?.kind === 'city' ? c.home : START_CITY, seen: SEEN.test(c.seen) ? c.seen : '',
+      bar: withHome(Array.from({ length: 10 }, (_, i) => c.bar?.[i] ?? null), c), home: own(POIS_, c.home)?.kind === 'city' ? c.home : START_CITY, seen: typeof c.seen === 'string' && SEEN.test(c.seen) ? c.seen : '',
       visited: (c.visited || []).filter((id) => own(POIS_, id)), discovered: new Set((c.discovered || []).filter((id) => own(POIS_, id))), pvp: !!c.pvp,
       auras: (Array.isArray(c.auras) ? c.auras : []).filter((a) => keepsAura(a) && a.left > 0).map((a) => ({ aura: a.aura, until: now + Math.min(a.left, AURAS[a.aura].duration * 1000), stacks: isInt(a.stacks, 1, AURAS[a.aura].maxStacks || 1) ? a.stacks : 1, src: null, nextTick: 0 })),
       savedHp: c.hp, savedRes: c.res, wasDead: !!c.dead, created: c.created,
@@ -104,7 +105,7 @@ export function installAccounts(G) {
     const now = world.now, cooldowns = {}, at = p.ride ? G.rideEnd(p) : p.dungeon ? G.dungeonDoor(p) : p;
     for (const id in p.cooldowns) if (p.cooldowns[id] > now) cooldowns[id] = p.cooldowns[id] - now;
     return {
-      id: p.charId, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, level: p.level, xp: p.xp, gold: p.gold,
+      id: p.charId, uid: p.uid, rev: p.rev, made: p.made, trueName: p.trueName, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, level: p.level, xp: p.xp, gold: p.gold,
       hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(at.x), y: r2(at.y), z: r2(at.z), yaw: r2(p.yaw), baseSlots: p.baseSlots, bags: p.bags, inventory: p.inventory, equipment: p.equipment,
       foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: { active: p.quests.active.map((q) => ({ id: q.id, progress: q.progress, keys: questKeys(q.id) })), done: [...p.quests.done, ...p.oldDone] },
       auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar, home: p.home, seen: p.seen,
@@ -151,7 +152,7 @@ export function installAccounts(G) {
 
   G.on('createChar', { state: 'account' }, (s, m) => {
     const acc = s.account;
-    if (acc.chars.length >= MAX_CHARS) return s.error(tx('Можеш да имаш най-много {n} герои.', { n: MAX_CHARS }));
+    if (acc.chars.filter((id) => liveChar(id).made).length >= MAX_CHARS) return s.error(tx('Можеш да имаш най-много {n} герои.', { n: MAX_CHARS }));
     const name = typeof m.name === 'string' ? m.name.trim().normalize('NFC') : '';
     if (!NAME_RE.test(name)) return s.error(tx('Името е от 2 до 16 букви, само на кирилица или само на латиница.'), 'name');
     if (!own(RACES, m.race)) return s.error(tx('Избери раса.'));
@@ -159,22 +160,23 @@ export function installAccounts(G) {
     const low = name.toLowerCase();
     if (names.has(low)) return s.error(tx('Това име вече е заето.'), 'name');
     const c = newChar(acc, { name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: m.race, classId: m.classId, look: m.look });
-    chars.set(c.id, c); names.set(low, c.id); acc.chars.push(c.id);
-    G.sendChars(s);
+    chars.set(c.id, c); G.byUid.set(c.uid, c.id); names.set(low, c.id); acc.chars.push(c.id);
+    G.heroSend(c); G.sendChars(s);
   });
   G.on('deleteChar', { state: 'account' }, (s, m) => {
-    const i = s.account.chars.indexOf(m.charId);
-    if (i < 0) return s.error(tx('Няма такъв герой.'));
+    if (!s.account.chars.includes(m.charId)) return s.error(tx('Няма такъв герой.'));
     if (G.byChar.has(m.charId)) return s.error(tx('Героят ти още е в света. Изчакай малко.'));
-    const c = chars.get(m.charId);
-    s.account.chars.splice(i, 1); chars.delete(c.id); G.refunds.delete(c.id); names.delete(c.name.toLowerCase());
-    for (const e of [...world.entities.values()]) if (e.kind === 'grave' && e.owner === c.id) world.remove(e.id);
+    G.dropHero(chars.get(m.charId));
     G.sendChars(s);
   });
   G.on('enter', { state: 'account' }, (s, m) => {
     if (!s.account.chars.includes(m.charId)) return s.error(tx('Няма такъв герой.'));
+    if (G.heroStale(s, m.charId)) return s.error(tx('По-новото от този герой още не е дошло в този свят. Изчакай малко или влез наново.'), 'stale');
     const live = G.byChar.get(m.charId);
-    if (live) G.resumePlayer(s, live); else G.enterWorld(s, fromSave(chars.get(m.charId)));
+    if (live) G.resumePlayer(s, live); else {
+      G.enterWorld(s, fromSave(chars.get(m.charId))); const p = s.player; G.heroEnter(p);
+      if (p.trueName) world.system(p, tx('Името {name} тук е заето. В този свят те наричат {name2}.', { name: p.trueName, name2: p.name }));
+    }
   });
   G.on('leave', { state: 'game', dead: true }, (s) => { G.leaveWorld(s); G.sendChars(s); });
 }

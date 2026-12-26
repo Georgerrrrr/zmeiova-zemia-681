@@ -12,12 +12,14 @@ import { weaponInHand, offhandInHand, headgear, stowed } from './models-gear.js'
 
 const ARM = 0.95; // ръцете са моделирани под ъгъл, за да не се „усукват" раменете
 const Z = (a) => [0, 0, Math.sin(a / 2), Math.cos(a / 2)];
-const EXTRA = ['lids', 'eyeL', 'eyeR', 'hair1', 'hair2', 'cape1', 'cape2', 'cape3', 'skF', 'skB', 'string', 'arrow'];
+const EXTRA = ['lids', 'eyeL', 'eyeR', 'hair1', 'hair2', 'cape1', 'cape2', 'cape3', 'skF', 'skB', 'string', 'arrow', 'tail1', 'tail2', 'tail3', 'tail4', 'tail5'];
+/** Ставите на змейовата опашка в поза „моделиране“: от кръста, над полата, до върха. */
+export const TAILJ = [[0, 0.93, -0.155], [0, 0.795, -0.275], [0, 0.625, -0.350], [0, 0.460, -0.425], [0, 0.335, -0.530], [0, 0.285, -0.800]];
 export const humanDef = new RigDef([...HB, ...EXTRA],
-  [-1, 0, 1, 2, 2, 4, 5, 6, 2, 8, 9, 10, 0, 12, 13, 14, 0, 16, 17, 18, 3, 3, 3, 3, 23, 2, 25, 26, 0, 0, 7, 7],
+  [-1, 0, 1, 2, 2, 4, 5, 6, 2, 8, 9, 10, 0, 12, 13, 14, 0, 16, 17, 18, 3, 3, 3, 3, 23, 2, 25, 26, 0, 0, 7, 7, 0, 32, 33, 34, 35],
   [[0, 0.95, 0], [0, 0.13, 0], [0, 0.19, 0], [0, 0.29, 0.010], [0.198, 0.165, -0.01], [0.285, 0, 0], [0.255, 0, 0], [0.095, -0.035, 0], [-0.198, 0.165, -0.01], [-0.285, 0, 0], [-0.255, 0, 0], [-0.095, -0.035, 0],
     [0.1, -0.03, 0], [0, -0.43, 0.01], [0, -0.40, -0.03], [0, -0.07, 0.135], [-0.1, -0.03, 0], [0, -0.43, 0.01], [0, -0.40, -0.03], [0, -0.07, 0.135],
-    [0, 0.137, 0.105], [0.0312, 0.137, 0.105], [-0.0312, 0.137, 0.105], [0, 0.10, -0.115], [0, -0.22, -0.02], [0, 0.17, -0.11], [0, -0.36, -0.03], [0, -0.38, -0.03], [0, 0.0, 0.06], [0, 0.0, -0.06], [-0.106, 0, 0], [-0.106, 0, 0]],
+    [0, 0.137, 0.105], [0.0312, 0.137, 0.105], [-0.0312, 0.137, 0.105], [0, 0.10, -0.115], [0, -0.22, -0.02], [0, 0.17, -0.11], [0, -0.36, -0.03], [0, -0.38, -0.03], [0, 0.0, 0.06], [0, 0.0, -0.06], [-0.106, 0, 0], [-0.106, 0, 0], ...TAILJ.slice(0, 5).map((q, i) => i ? q.map((v, j) => v - TAILJ[i - 1][j]) : [0, q[1] - 0.95, q[2]])],
   { uarmL: Z(-ARM), uarmR: Z(ARM) });
 export const B = humanDef.ix;
 export const P = Object.fromEntries(humanDef.names.map((n) => [n, humanDef.pos(n)]));
@@ -243,7 +245,7 @@ function wings(G, o) {
 /** Плащ/ямурлук: тегла по костите cape1..3 */
 function cape(G, o) {
   const top = 1.465, len = o.len || 1.02, hw = o.hw || 0.215; const wf = (u, v) => { const t = v * 3.2; const s = Math.abs(u - 0.5) * 2; const a = Math.max(0, 1 - Math.abs(t - 0.75)), b = Math.max(0, 1 - Math.abs(t - 1.85)), c = Math.max(0, Math.min(1, t - 1.95)); return [[B.chest, Math.max(0, 0.8 - t) + s * 0.10], [B.cape1, a], [B.cape2, b], [B.cape3, c]]; };
-  const F = (u, v) => { const x = (u - 0.5) * 2, k = Math.sqrt(v); const wr = lerp(1, 0, smooth(0, 0.16, v)); const w = hw * (1 + 0.42 * v); const fold = 0.014 * Math.sin(u * 22) * v + 0.006 * Math.sin(u * 9 + v * 5) * v; const arch = Math.cos(x * 1.35); return [Math.sin(x * 1.45) * w / Math.sin(1.45), top - len * v - (o.jag || 0) * v * v * v * Math.abs(Math.sin(u * 15.7)) + 0.012 * arch * (1 - v) - 0.04 * x * x * (1 - v), -0.085 - (o.oz || 0) * smooth(0.0, 0.07, v) - 0.058 * smooth(0, 0.2, v) - 0.055 * k * v - fold + (1 - arch) * (0.105 - 0.03 * v) * (1 + wr * 0.2)]; };
+  const tb = (x, y) => o.tail ? 0.250 * Math.exp(-x * x * 7) * smooth(1.06, 0.62, y) : 0; /* място за змейовата опашка отдолу */ const F = (u, v) => { const x = (u - 0.5) * 2, k = Math.sqrt(v); const wr = lerp(1, 0, smooth(0, 0.16, v)); const w = hw * (1 + 0.42 * v); const fold = 0.014 * Math.sin(u * 22) * v + 0.006 * Math.sin(u * 9 + v * 5) * v; const arch = Math.cos(x * 1.35); return [Math.sin(x * 1.45) * w / Math.sin(1.45), top - len * v - (o.jag || 0) * v * v * v * Math.abs(Math.sin(u * 15.7)) + 0.012 * arch * (1 - v) - 0.04 * x * x * (1 - v), -0.085 - (o.oz || 0) * smooth(0.0, 0.07, v) - 0.058 * smooth(0, 0.2, v) - 0.055 * k * v - fold - tb(x, top - len * v) + (1 - arch) * (0.105 - 0.03 * v) * (1 + wr * 0.2)]; };
   G.set(o.col, o.layer ?? L.boucle, 0.04, 0, o.uvs || 1).sheet(14, 12, F, { uv: o.uv || [4, 6], wf, back: o.back || shade(o.col, 0.45) });
   const edge = (v0, v1, layer, col, uv) => G.set(col, layer).sheet(14, 1, (u, v) => { const p = F(u, lerp(v0, v1, v)); p[2] -= 0.006; return p; }, { uv, wf: (u, v) => wf(u, lerp(v0, v1, v)), one: true });
   if (o.trim) edge(0.90, 0.985, o.trim, '#ffffff', [5, 1]); if (o.trim2) edge(0.80, 0.86, o.trim2, '#ffffff', [6, 1]);
@@ -349,7 +351,7 @@ export function buildHuman(a, q = 1) {
     const n0 = G.q > 0.7 ? 13 : 8; for (let r = 0; r < 2; r++) { const n = n0 - r * 2; for (let i = 0; i < n; i++) { const an = lerp(-0.95 + r * 0.2, 0.95 - r * 0.2, i / (n - 1)), k = Math.cos(an * 1.25), y = 1.468 - r * 0.052 - k * (0.040 + r * 0.030), [rx, rz, cz] = body(f, Math.min(1.44, y)), m = bust(f, Math.min(1.44, y))(an), e = y > 1.44 ? 0.012 - (y - 1.44) * 1.1 : 0.030; G.set(i % 2 ? '#e8b844' : '#d8a030', L.metal, 0.98).bone(torsoW).at(Math.sin(an) * (rx + e) * m * 0.88, y, cz + Math.cos(an) * (rz + e) * m, -0.15, an).coin([0, 0, 0], 0.0125 + r * 0.002); if (r && i === (n >> 1)) G.coin([0, -0.024, 0.001], 0.020); G.pop(); } } }
   if (a.marten) for (const s of ['L']) { G.set('#ffffff', L.wool); sleeve(G, s, [[1.95, .036], [1.965, .046], [1.98, .046], [1.995, .036]], { uv: [1, 1] }); G.set('#c01818', L.wool); sleeve(G, s, [[1.99, .036], [2.0, .043], [2.015, .036]], { uv: [1, 1] }); }
   hair(G, a, { B, HC, onHead, lock }); beard(G, a);
-  if (a.cape && a.cape.ep === 'e_zmey_wings') wingsEpic(G); else if (a.cape && a.cape.wings) wings(G, a.cape); else if (a.cape) cape(G, { ...a.cape, oz: { lamellar: 0.034, mail: 0.030, fur: 0.036, kuker: 0.062 }[T.style] || 0.012 }); if (a.hood) hood(G, a.hood);
+  if (a.cape && a.cape.ep === 'e_zmey_wings') wingsEpic(G); else if (a.cape && a.cape.wings) wings(G, a.cape); else if (a.cape) cape(G, { ...a.cape, tail: a.race === 'zmey', oz: { lamellar: 0.034, mail: 0.030, fur: 0.036, kuker: 0.062 }[T.style] || 0.012 }); if (a.hood) hood(G, a.hood);
   if (a.head) headgear(G, a.head, a, { HC, HR: HR.map((v) => v + 0.006), cap, B, bell });
   if (a.coins && !a.covers) { const n = G.q > 0.7 ? 15 : 9; for (let i = 0; i < n; i++) { const an = lerp(-1.15, 1.15, i / (n - 1)), th = 1.02 + 0.10 * Math.cos(an * 1.2) - 0.02, q = onHead(a, an, th, 0.0125); G.set(i % 2 ? '#e8b844' : '#dca838', L.metal, 0.98).bone(B.head).at(q[0], q[1], q[2], 0.25, an).coin([0, 0, 0], 0.0095).pop(); } G.set('#8e1f1a', L.wool); G.tube(Array.from({ length: 17 }, (_, i) => { const an = lerp(-Math.PI, Math.PI, i / 16); return onHead(a, an, lerp(0.98, 1.35, smooth(1.2, 2.6, Math.abs(an))), 0.0165); }), 0.0045, { n: 5 }); }
   if (a.temple && G.q > 0.45 && a.covers !== 'full') for (const s of [1, -1]) { G.set('#e0b040', L.metal, 0.95).bone(B.head); const q = [HC[0] + s * 0.087, HC[1] - 0.050, HC[2] + 0.012]; for (let i = 0; i < (G.q > 0.7 ? 3 : 1); i++) { G.torus([q[0], q[1] - i * 0.024, q[2]], 0.012 - i * 0.001, 0.0016, { n: 10, m: 4, ax: 'x' }); G.ball([q[0], q[1] - 0.012 - i * 0.024, q[2]], 0.0035, { n: 5, h: 4 }); } }

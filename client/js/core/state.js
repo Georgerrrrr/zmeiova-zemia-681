@@ -24,6 +24,7 @@ export const state = {
   targetId: null, hover: null, near: null,
   isTouch: matchMedia('(pointer: coarse)').matches, settings: loadSettings(),
   pos: { x: 0, y: 0, z: 0, yaw: 0 }, solo: false,
+  heroPacks: Object.create(null), heroGone: [], heroMine: [], heroWorld: '', heroVer: 0, // снимки на моите герои по uid; приложението ги чете и ги носи в другите светове
 };
 export function setPhase(p) { if (state.phase !== p) { state.phase = p; bus.emit('phase', p); } }
 export function setTarget(id) {

@@ -13,7 +13,7 @@ import { createGame } from './game/game.js';
 import { createReports } from './reports.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SAVE_MS = 30e3, MAX_MSG = 16 * 1024, MAX_CONN = 300, MAX_BUFFER = 8 * 1024 * 1024;
+const SAVE_MS = 30e3, MAX_MSG = 32 * 1024, MAX_CONN = 300, MAX_BUFFER = 8 * 1024 * 1024;
 /** През тунела всички идват от този компютър; истинският адрес е в заглавката и се вярва само на местна връзка. */
 export const clientIp = (req) => { const a = req.socket.remoteAddress || ''; return /^(::ffff:)?127\.|^::1$/.test(a) && typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'].slice(0, 45) : a; };
 /** Админ е само домакинът: от същия компютър, по местен адрес, не през тунел или прокси и не от чужда страница. ADMIN=off го изключва.

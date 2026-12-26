@@ -4,6 +4,9 @@
 export const own = (table, id) => (typeof id === 'string' && Object.hasOwn(table, id) ? table[id] : null);
 export const isInt = (v, a, b) => Number.isInteger(v) && v >= a && v <= b;
 export const isNum = (v) => typeof v === 'number' && Number.isFinite(v) && Math.abs(v) < 1e5;
+/** Траен таен номер на герой: 128 случайни бита. */
+export const newUid = () => { const a = new Uint8Array(16); globalThis.crypto.getRandomValues(a); return [...a].map((b) => b.toString(16).padStart(2, '0')).join(''); };
+export const HEX_UID = (v) => typeof v === 'string' && /^[0-9a-f]{32}$/.test(v);
 export const r2 = (v) => Math.round(v * 100) / 100;
 export const rand = (a, b) => a + Math.random() * (b - a);
 export const randInt = (a, b) => Math.floor(rand(a, b + 1));

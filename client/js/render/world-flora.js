@@ -59,16 +59,24 @@ function stumpGeo() { const L = new Leaf(); L.tube([[0, -0.4, 0, 0.75], [0, 0.12
 function fishGeo() { const L = new Leaf(); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, r = 0.7 + (i % 3) * 0.35, x = Math.sin(a) * r, z = Math.cos(a) * r, dx = Math.cos(a), dz = -Math.sin(a), y = -0.12 - (i % 2) * 0.1; const p = (t, q, u = 0) => L.v(x + dx * t - dz * q, y + u, z + dz * t + dx * q, 0, 1, 0, LEAF.oak[0] + LEAF.oak[2] * 0.5, LEAF.oak[1] + LEAF.oak[3] * 0.5, [2.6, 2.9, 3.6], -1); const h = p(0.36, 0), l = p(0.05, 0.1, 0.03), m = p(0.05, -0.1, 0.03), t = p(-0.3, 0), e = p(-0.46, 0.11), f = p(-0.46, -0.11); L.i.push(h, m, l, l, m, t, t, f, e); }
   // мехурчета и кръгче на повърхността: тънък пръстен вместо плътен диск
   const U = LEAF.oak[0] + LEAF.oak[2] * 0.5, V = LEAF.oak[1] + LEAF.oak[3] * 0.5; for (const [r, w, k] of [[1.5, 0.05, 1], [0.95, 0.04, 0.8]]) { let q = null; for (let i = 0; i <= 18; i++) { const a = i / 18 * TAU, s = Math.sin(a), c = Math.cos(a), o = [L.v(s * r, 0.05, c * r, 0, 1, 0, U, V, [3.4 * k, 3.8 * k, 5.6 * k], -1), L.v(s * (r + w), 0.05, c * (r + w), 0, 1, 0, U, V, [3.4 * k, 3.8 * k, 5.6 * k], -1)]; if (q) L.i.push(q[0], q[1], o[1], q[0], o[1], o[0]); q = o; } } return L.build(); }
+/** Дъното на всеки камък в строителя: по осем посоки, на половин радиус, най-ниската стена над точката. По тях камъкът се вкопава. */
+function under(g) {
+  const P = g.p, out = []; for (const [a, b] of g.sh) {
+    let cx = 0, cz = 0; for (let i = a; i < b; i++) { cx += P[i * 3] / (b - a); cz += P[i * 3 + 2] / (b - a); } const rm = new Array(8).fill(0), sec = (x, z) => Math.floor((Math.atan2(x, z) / TAU + 0.5) * 7.999); for (let i = a; i < b; i++) { const x = P[i * 3] - cx, z = P[i * 3 + 2] - cz, k = sec(x, z); rm[k] = Math.max(rm[k], Math.hypot(x, z)); }
+    for (let k = 0; k < 8; k++) { const t = ((k + 0.5) / 8 - 0.5) * TAU, x = cx + Math.sin(t) * rm[k] * 0.55, z = cz + Math.cos(t) * rm[k] * 0.55; let lo = 1e9; for (let i = a * 3; i < b * 3; i += 9) { const ux = P[i + 3] - P[i], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vz = P[i + 8] - P[i + 2], D = ux * vz - uz * vx; if (Math.abs(D) < 1e-9) continue; const qx = x - P[i], qz = z - P[i + 2], u = (qx * vz - qz * vx) / D, v = (ux * qz - uz * qx) / D; if (u >= 0 && v >= 0 && u + v <= 1) lo = Math.min(lo, P[i + 1] + u * (P[i + 4] - P[i + 1]) + v * (P[i + 7] - P[i + 1])); } if (lo < 1e8) out.push([x, lo, z]); }
+  } return out;
+}
 function rockGeo(kind, seed) {
   const g = new GB(), R = rng(seed);
   if (kind === 'pebble') { g.mat('rockface', '#b8b2a6', 0, 0.7); g.rock(0.42, 0.26, 0.36, R, { y: 0.08, det: 0 }); g.rock(0.2, 0.13, 0.17, R, { x: 0.52, z: 0.2, y: 0.04, det: 0 }); return g.build(); }
-  if (kind === 'crag') { g.mat('rockface', '#c2bdb4', 0, 0.12); g.rock(1.25, 1.05, 1.0, R, { y: 0.25, det: 1, wob: 0.42, ao: 0.7 }); g.rock(0.7, 0.85, 0.75, R, { x: 0.8, y: 0.05, z: 0.3, det: 1, wob: 0.4, ao: 0.7 }); g.rock(0.6, 0.6, 0.7, R, { x: -0.85, y: 0, z: 0.4, det: 0, wob: 0.4, ao: 0.7 }); return g.build(); }
-  if (kind === 'flint') { g.mat('rockface', '#dcd4c8', 0.06, 0.5); for (const [x, z, s] of [[0, 0, 0.31], [0.4, 0.14, 0.21], [-0.26, 0.32, 0.18], [0.08, -0.36, 0.15]]) g.rock(s * 1.3, s * 0.85, s, R, { x, z, y: s * 0.55, det: 0, wob: 0.5 }); return g.build(); }
+  if (kind === 'crag') { g.mat('rockface', '#c2bdb4', 0, 0.12); g.rock(1.25, 1.05, 1.0, R, { y: 0.25, det: 1, wob: 0.42, ao: 0.7, root: 0.8 }); g.rock(0.7, 0.85, 0.75, R, { x: 0.8, y: 0.05, z: 0.3, det: 1, wob: 0.4, ao: 0.7, root: 0.8 }); g.rock(0.6, 0.6, 0.7, R, { x: -0.85, y: 0, z: 0.4, det: 0, wob: 0.4, ao: 0.7, root: 0.8 }); const rim = under(g), o = g.build(); o.userData.rim = rim; return o; }
+  if (kind === 'flint') { g.mat('rockface', '#dcd4c8', 0.06, 0.5); for (const [x, z, s] of [[0, 0, 0.31], [0.4, 0.14, 0.21], [-0.26, 0.32, 0.18], [0.08, -0.36, 0.15]]) g.rock(s * 1.3, s * 0.85, s, R, { x, z, y: s * 0.55, det: 0, wob: 0.5, root: 1 }); const rim = under(g), o = g.build(); o.userData.rim = rim; return o; }
   if (kind === 'salt') { g.mat('marble', '#ffffff', 0.04, 0.5); for (let i = 0; i < 7; i++) { const a = R() * TAU, q = R() * 0.55, s = 0.14 + R() * 0.2; g.rock(s, s * 0.9, s, R, { x: Math.sin(a) * q, z: Math.cos(a) * q, y: s * 0.4, det: 0, wob: 0.2 }); } return g.build(); }
-  g.mat('rockface', kind === 'obsidian_vein' ? '#6d6670' : '#cfc8bd', 0, 0.22); g.rock(1.15, 0.95, 1.0, R, { y: 0.4 }); g.rock(0.62, 0.5, 0.7, R, { x: 0.95, y: 0.2, z: 0.3 }); g.rock(0.5, 0.42, 0.45, R, { x: -0.85, y: 0.15, z: 0.5 });
-  const ore = { copper_vein: ['#ff8a4a', '#3fae8e'], iron_vein: ['#c0604a', '#8d6e66'], silver_vein: ['#f2f6ff', '#c8d8f0'], obsidian_vein: ['#4a1a6a', '#ff5a2a'] }[kind];
-  if (ore) for (let i = 0; i < 15; i++) { const a = R() * TAU, e = R() * 1.15 + 0.12, d = [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)], s = 0.13 + R() * 0.14; g.mat('marble', ore[i % 3 === 0 ? 1 : 0], kind === 'obsidian_vein' ? (i % 3 === 0 ? 0.8 : 0.12) : kind === 'silver_vein' ? 0.12 : 0.05, 0.5); g.push(d[0] * 1.02, 0.4 + d[1] * 0.82, d[2] * 0.9, a, 1.57 - e); if (kind === 'obsidian_vein') g.cyl(s * 0.8, 0.01, s * 5, 5, 0, -0.1, 0, { flat: true, cap: false }); else g.rock(s * 1.2, s, s * 1.2, R, { det: 0, wob: 0.35, ao: 0.9 }); g.pop(); }
-  return g.build();
+  g.mat('rockface', kind === 'obsidian_vein' ? '#6d6670' : '#cfc8bd', 0, 0.22); g.rock(1.15, 0.95, 1.0, R, { y: 0.4, root: 1 }); g.rock(0.62, 0.5, 0.7, R, { x: 0.95, y: 0.2, z: 0.3, root: 1 }); g.rock(0.5, 0.42, 0.45, R, { x: -0.85, y: 0.15, z: 0.5, root: 1 });
+  const ore = { copper_vein: ['#c07a52', '#6f9a80'], iron_vein: ['#a85a46', '#8d6e66'], silver_vein: ['#f2f6ff', '#c8d8f0'], obsidian_vein: ['#4a1a6a', '#ff5a2a'] }[kind];
+  const rim = under(g);
+  if (ore) for (let i = 0; i < 15; i++) { const a = R() * TAU, e = R() * 1.15 + 0.12, d = [Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)], s = 0.13 + R() * 0.14; g.mat(kind === 'copper_vein' || kind === 'iron_vein' ? 'rockface' : 'marble', ore[i % 3 === 0 ? 1 : 0], kind === 'obsidian_vein' ? (i % 3 === 0 ? 0.8 : 0.12) : kind === 'silver_vein' ? 0.12 : 0.05, 0.5); g.push(d[0] * 1.02, 0.4 + d[1] * 0.82, d[2] * 0.9, a, 1.57 - e); if (kind === 'obsidian_vein') g.cyl(s * 0.8, 0.01, s * 5, 5, 0, -0.1, 0, { flat: true, cap: false }); else g.rock(s * 1.2, s, s * 1.2, R, { det: 0, wob: 0.35, ao: 0.9 }); g.pop(); }
+  const o = g.build(); o.userData.rim = rim; return o; // камъкът без кристалите: по него се вкопава
 }
 
 // ---------- импостори: всяко дърво се снима веднъж (цвят и нормали) и до хоризонта е само плоскост със собствено осветление
@@ -170,18 +178,20 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   const tw = (t) => t.startsWith('tree_');
   // ---- близки модели
   const dead_ = new Set(), shakes = new Map(), falls = new Map(), mat = new THREE.Matrix4(), q = new THREE.Quaternion(), q2 = new THREE.Quaternion(), p = new THREE.Vector3(), s = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(); let cx = 1e9, cz = 1e9, dirty = true; const bins = {};
-  const nY = new THREE.Vector3();
+  const nY = new THREE.Vector3(), rp = new THREE.Vector3(), rq = new THREE.Quaternion();
   /** Камък по склон: накланя се по терена и потъва толкова, че да не виси откъм ниското. */
   function seat(n) {
     const e = 1.1 * n.scale + 0.4, dx = (heightAt(n.x + e, n.z) - heightAt(n.x - e, n.z)) / (2 * e), dz = (heightAt(n.x, n.z + e) - heightAt(n.x, n.z - e)) / (2 * e), g = Math.hypot(dx, dz), t = Math.min(1, g / 0.35);
-    nY.set(-dx * t, 1, -dz * t).normalize(); const o = new THREE.Quaternion().setFromUnitVectors(Y, nY); return { x: o.x, y: o.y, z: o.z, w: o.w, d: Math.min(0.62, Math.max(0, g - 0.25) * 0.55), nx: nY.x, ny: nY.y, nz: nY.z };
+    nY.set(-dx * t, 1, -dz * t).normalize(); const o = new THREE.Quaternion().setFromUnitVectors(Y, nY); const d = Math.min(0.62, Math.max(0, g - 0.25) * 0.55); let e_ = 0;
+    const rim = G[n.type].userData.rim; if (rim) { rq.setFromAxisAngle(Y, n.rot).premultiply(o); let h = -9; for (const c of rim) { rp.set(...c).multiplyScalar(n.scale).applyQuaternion(rq); h = Math.max(h, n.y - (0.12 + nY.y * d) * n.scale + rp.y - heightAt(n.x + rp.x - nY.x * d * n.scale, n.z + rp.z - nY.z * d * n.scale)); } e_ = Math.min(0.45 * n.scale, Math.max(0, h + 0.1)); } // още надолу, ако някой край пак виси
+    return { x: o.x, y: o.y, z: o.z, w: o.w, d, e: e_, nx: nY.x, ny: nY.y, nz: nY.z };
   }
   function refill(x, z) {
     for (const t in M) (bins[t] ??= []).length = 0; const R = rad.tree, r2 = rad.small ** 2, L = clutterNear(x, z, rad.clutter, decorNear(x, z, R, nodesNear(x, z, R)));
     for (const n of L) { const tree = n.type.startsWith('tree_'); if (n.id >= 0 && dead_.has(n.id)) { if (tree) { bins.stump.push(n); if (falls.has(n.id)) bins[n.type].push(n); } continue; } if (!tree && n.type !== 'x_crag' && (n.x - x) ** 2 + (n.z - z) ** 2 > r2) continue; bins[n.type]?.push(n); }
     for (const t in bins) { let m = M[t]; const b = bins[t]; if (b.length > m.instanceMatrix.count) m = mk(t, Math.ceil(b.length * 1.4)); const inst = m.geometry.attributes.aInst;
       for (let i = 0; i < b.length; i++) { const n = b[i], f = t !== 'stump' && falls.get(n.id); q.setFromAxisAngle(Y, n.rot); if (f) { const k = Math.min(1, (U.uTime.value - f.t) / 1.5); ax.set(Math.cos(f.a), 0, -Math.sin(f.a)); q.premultiply(q2.setFromAxisAngle(ax, k * k * 1.5)); } const st = isRock.has(t) ? n.seat ??= seat(n) : null; if (st) q.premultiply(q2.set(st.x, st.y, st.z, st.w));
-        const sc = n.scale; p.set(n.x, n.y - (f ? Math.max(0, U.uTime.value - f.t - 2) * 1.5 : 0) - (st ? 0.12 * sc : 0), n.z); if (st) { const d = st.d * sc; p.x -= st.nx * d; p.y -= st.ny * d; p.z -= st.nz * d; } { const h1 = hash2(n.x * 10 | 0, n.z * 10 | 0, 2), h3 = tw(t) ? hash2(n.x * 10 | 0, n.z * 10 | 0, 6) : 0.4; s.set(sc * (0.86 + 0.34 * h3), sc * (tw(t) ? 0.86 + 0.3 * h1 : 0.92 + 0.16 * h1), sc * (0.86 + 0.34 * h3)); } m.setMatrixAt(i, mat.compose(p, q, s)); inst.array[i * 2] = shakes.get(n.id) ?? -99; inst.array[i * 2 + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); }
+        const sc = n.scale; p.set(n.x, n.y - (f ? Math.max(0, U.uTime.value - f.t - 2) * 1.5 : 0) - (st ? 0.12 * sc : 0), n.z); if (st) { const d = st.d * sc; p.x -= st.nx * d; p.y -= st.ny * d + st.e; p.z -= st.nz * d; } { const h1 = hash2(n.x * 10 | 0, n.z * 10 | 0, 2), h3 = tw(t) ? hash2(n.x * 10 | 0, n.z * 10 | 0, 6) : 0.4; s.set(sc * (0.86 + 0.34 * h3), sc * (tw(t) ? 0.86 + 0.3 * h1 : 0.92 + 0.16 * h1), sc * (0.86 + 0.34 * h3)); } m.setMatrixAt(i, mat.compose(p, q, s)); inst.array[i * 2] = shakes.get(n.id) ?? -99; inst.array[i * 2 + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); }
       m.count = b.length; m.visible = b.length > 0; m.instanceMatrix.needsUpdate = true; inst.needsUpdate = true; }
     im.uniforms.uNear.value.set(x, 0, z, R); cx = x; cz = z; dirty = false;
   }

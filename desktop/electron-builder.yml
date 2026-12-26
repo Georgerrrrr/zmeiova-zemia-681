@@ -9,7 +9,7 @@ extraResources:
   - { from: ../client, to: game/client }
   - { from: ../shared, to: game/shared }
   - { from: ../server, to: game/server }
-  - { from: ., to: game/desktop, filter: [main.js, server-host.js, net-util.js, tunnel.js, local-assets.js, reports.js, updater.js, quick.js, heroes.js, preload.cjs, 'ui/**'] }
+  - { from: ., to: game/desktop, filter: [main.js, server-host.js, net-util.js, tunnel.js, local-assets.js, reports.js, updater.js, quick.js, heroes.js, mouse.js, preload.cjs, 'ui/**'] }
   - { from: ../package.json, to: game/package.json }
   - { from: ../node_modules/three, to: game/node_modules/three, filter: [package.json, LICENSE, "build/**", "examples/jsm/**"] }
   - { from: ../node_modules/ws, to: game/node_modules/ws, filter: ["**/*"] }
@@ -25,7 +25,11 @@ linux:
   executableName: zemia-na-zmeiove
   syncDesktopName: true
 win:
-  extraResources: [{ from: bin/win/cloudflared.exe, to: cloudflared.exe }]
+  extraResources:
+    - { from: bin/win/cloudflared.exe, to: cloudflared.exe }
+    # koffi (MIT): вика ClipCursor от Windows, виж mouse.js
+    - { from: ../node_modules/koffi, to: game/node_modules/koffi, filter: [package.json, LICENSE.txt, '*.js', '*.cjs', 'src/**/*.js', 'src/**/*.cjs', 'src/**/*.json', 'lib/**/*.js', 'lib/**/*.cjs'] }
+    - { from: ../node_modules/@koromix/koffi-win32-x64, to: game/node_modules/@koromix/koffi-win32-x64 }
   target: [nsis, portable]
   icon: build/icon.ico
   executableName: ZemiaNaZmeiove

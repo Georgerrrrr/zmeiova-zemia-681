@@ -76,7 +76,7 @@ export const clipsLoaded = () => ready || (ready = getClips('').then(async (a) =
   if (a.H.clips.length < CLIPS) a = await getClips('?n=' + CLIPS, { cache: 'reload' }).catch(() => a);
   const { b, n, H } = a, all = new Int16Array(b, 4 + n);
   for (const c of H.clips) clips[c.n] = { name: c.n, frames: c.f, dur: c.d, loop: !!c.l, speed: Math.abs(c.v || 0), ds: c.ds || 0.6, hit: c.h || 0, data: all.subarray(c.o, c.o + c.f * 83) };
-  clips.breast ||= clips.swim; clips.tread ||= clips.swim; // и без мрежа да има поза за водата
+  clips.swim ||= clips.idle; clips.breast ||= clips.swim; clips.tread ||= clips.swim; // и без мрежа да има поза за водата
   return true;
 }).catch((e) => { console.warn('Анимациите не се заредиха, ползвам прости пози', e); return false; }));
 

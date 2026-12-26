@@ -5,7 +5,7 @@ import { h, ico, fill, btn, bar, store } from '../dom.js';
 import { portrait } from '../portrait.js';
 import { pick } from '../names.js';
 import { ICON_AUTHORS } from '../icons.js';
-import { canFullscreen, isFullscreen, toggleFullscreen, wasKicked } from '../../core/fullscreen.js';
+import { appScreen, onAppScreen, setAppScreen, canFullscreen, isFullscreen, toggleFullscreen, wasKicked } from '../../core/fullscreen.js';
 import { T, LANG, LANGS } from '../../i18n/index.js';
 
 const EMOTES = [['wave', T('Помахай'), 'wave'], ['dance', T('Хоро'), 'dance'], ['cheer', T('Викни'), 'cheer'], ['bow', T('Поклон'), 'bow_emote'], ['sit', T('Седни'), 'sit']];
@@ -53,6 +53,7 @@ export const menu = {
     const PAGES = {
       picture: () => [
         row(T('Качество'), T('„Бърза“, ако насича. „Ултра“ тегли още 200 MB.'), choice(T('Качество'), [['low', T('Бърза')], ['medium', T('Средна')], ['high', T('Красива')], ['ultra', T('Ултра')]], S.quality, (k) => { actions.setSetting('quality', k); show('settings', k); })),
+        ...(appScreen() ? [row(T('Екран'), appScreen().hold ? T('На „Цял екран“ мишката остава в играта.') : null, choice(T('Екран'), [['full', T('Цял екран')], ...(appScreen().hold ? [['free', T('Цял екран в прозорец')]] : []), ['window', T('Прозорец')]], appScreen().mode === 'free' && !appScreen().hold ? 'full' : appScreen().mode, (k) => setAppScreen(k)))] : []),
         slider('brightness', T('Яркост'), 0.5, 2.5),
         check(T('По-плавна игра'), T('Сваля остротата, когато компютърът се затруднява.'), S.dynamicRes !== false, (v) => actions.setSetting('dynamicRes', v)),
         check(T('Кадри в секунда и забавяне'), null, store.get('fps', false), (v) => { store.set('fps', v); ctx.hudDirty(); })],
@@ -74,7 +75,7 @@ export const menu = {
       return [kicked ? item('back', T('Обратно на цял екран'), async () => { await full(); ctx.close('menu'); }, null, 'top') : null,
         item('resume', T('Продължи'), () => ctx.close('menu'), null, kicked ? '' : 'top'),
         state.isTouch ? h('div', { class: 'tiles' }, ON_PHONE.map(([id, ic, t]) => h('button', { type: 'button', class: 'tile', onclick: () => ctx.open(id, null, true) }, ico(ic), h('span', null, t)))) : null,
-        h('hr'), item('settings', T('Настройки'), () => show('settings', tab)), go('help', T('Помощ'), keyName('help')), go('report', T('Докладвай проблем'), keyName('report')),
+        h('hr'), item('settings', T('Настройки'), () => show('settings', tab)), ctx.layout?.can() ? item('layout', T('Подреди екрана'), () => ctx.layout.start()) : null, go('help', T('Помощ'), keyName('help')), go('report', T('Докладвай проблем'), keyName('report')),
         h('hr'), canFullscreen() && !kicked ? item('full', isFullscreen() ? T('Излез от цял екран') : T('Цял екран'), full, 'F11') : null,
         item('leave', T('Смени героя'), () => { ctx.closeAll(); actions.leave(); }),
         item('exit', T('Изход'), () => ctx.confirm(T('Да излезеш от света? Героят ти е записан.'), () => { ctx.closeAll(); (actions.exit || actions.logout)(); }, T('Изход'))),
@@ -99,6 +100,7 @@ export const menu = {
       const list = [...w.querySelectorAll('button,input')].filter((n) => n.tabIndex >= 0 && n.offsetParent && !n.closest('.wh')), all = e.code === 'Tab' ? [...w.querySelectorAll('.wh button')].filter((n) => n.offsetParent).concat(list) : list, i = all.indexOf(a);
       all[i < 0 ? (dir > 0 ? all.indexOf(list[0]) : all.length - 1) : (i + dir + all.length) % all.length]?.focus();
     }, true);
+    onAppScreen(() => { if (opened && !wait) show(view, document.activeElement?.dataset?.k); });
     document.addEventListener('fullscreenchange', () => { if (opened && view === 'main') show('main', el.contains(document.activeElement) ? document.activeElement.dataset.k : 'resume'); });
     return { el, open() { opened = true; show('main', wasKicked() ? 'back' : 'resume'); }, close() { opened = false; wait = null; }, back() { if (view === 'main') return false; show('main', 'settings'); return true; }, refresh() {} };
   },

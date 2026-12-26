@@ -355,7 +355,7 @@ const actions = {
   logout() { net.close(); setPhase('login'); },
   /** Изход от играта: приложението затваря прозореца и се връща в началния екран; браузърът отива на входа (соло: при героите). */
   exit() {
-    if (navigator.userAgent.includes('Electron')) { net.send({ t: 'leave' }); setTimeout(() => { net.close(); location.hash = 'exit'; window.close(); }, 250); return; } // приложението следи за #exit и затваря прозореца
+    if (navigator.userAgent.includes('Electron')) { let gone = false; const out = () => { if (gone) return; gone = true; net.close(); location.hash = 'exit'; setTimeout(() => window.close(), 9000); }; if (state.phase !== 'game') return out(); bus.on('msg:chars', () => setTimeout(out, 50)); setTimeout(out, 2000); net.send({ t: 'leave' }); return; } // последната снимка на героя идва преди 'chars'; приложението следи за #exit и затваря прозореца
     if (state.solo) net.send({ t: 'leave' }); else actions.logout();
   },
   /** За доклада (F2): какво се е случвало, без лични данни. */

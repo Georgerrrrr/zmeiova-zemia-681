@@ -58,6 +58,19 @@ export function bowPose(o, P, B) {
 }
 const M3v = new THREE.Vector3(); void M3;
 
+// ---------- оръжието във въздуха ----------
+// [мишница, предмишница, гръб на дланта] в осите на гърдите; x навън
+const HOLD = { blade: [[0.42, -0.88, -0.10], [0.36, -0.72, 0.60], [0.80, 0.25, -0.20]], shield: [[0.58, -0.80, 0.02], [0.18, -0.34, 0.92], [0.95, 0.10, 0.10]], pole: [[0.52, -0.80, 0.20], [0.30, -0.10, 0.95], [0.95, 0.0, -0.30]], bow: [[0.50, -0.84, 0.10], [0.36, -0.55, 0.75], [0.85, 0.2, -0.3]], free: [[0.66, -0.74, -0.08], [0.42, -0.62, 0.66], [0.85, 0.3, -0.3]] };
+const toward = (u, v, s, w) => { const l = Math.hypot(u[0], u[1], u[2]) || 1; u[0] = lerp(v.x * s, u[0] / l, w); u[1] = lerp(v.y, u[1] / l, w); u[2] = lerp(v.z, u[2] / l, w); };
+/** Скок, падане, кацане: ръцете държат оръжието и щита ниско и встрани от тялото, вместо да ги размахват с клипа. Връща теглото. */
+export function holdPose(o, P, dt, on) {
+  const w = o.wHold = (o.wHold || 0) + ((on ? 1 : 0) - (o.wHold || 0)) * (1 - Math.exp(-(on ? 15 : 9) * dt)); if (w < 0.01 && !on) { o.wHold = 0; return 0; } const a = o.M.a, k = a.weapon?.kind;
+  o.hvL = damp(o.hvL || 0, clamp(-o.vy * 0.035, -0.12, 0.30), 9, dt); const r = !k || k === 'bow' ? 'free' : k === 'staff' || k === 'spear' ? 'pole' : 'blade', l = a.offhand?.kind === 'shield' ? 'shield' : k === 'bow' ? 'bow' : a.weapon?.dual || a.offhand ? 'blade' : 'free';
+  for (const [i, n] of [[8, r], [4, l]]) { const H = HOLD[n], v = o.hvL * (n === 'free' ? 1.8 : 1); for (let j = 0; j < 3; j++) { U0[j] = H[0][j]; U1[j] = H[1][j]; U2[j] = H[2][j]; } U0[0] += v * 0.7; U0[1] += v; U1[1] += v; const g = n === 'free' ? 0.8 * w : w, sg = i === 4 ? 1 : -1, q = i * 4; QU.set(P.q[q], P.q[q + 1], P.q[q + 2], P.q[q + 3]); QF.set(P.q[q + 4], P.q[q + 5], P.q[q + 6], P.q[q + 7]).premultiply(QU); // смесват се посоките, а не завъртанията: иначе ръката минава през страни
+    VP.set(sg, 0, 0).applyQuaternion(QU); toward(U0, VP, sg, g); VP.set(sg, 0, 0).applyQuaternion(QF); toward(U1, VP, sg, g); VP.set(0, 1, 0).applyQuaternion(QF); toward(U2, VP, sg, g); armDir(P, i, U0, U1, U2, smooth(0, 0.4, w)); mixE(P, i + 2, w, 0); }
+  return w;
+}
+
 // ---------- плуване ----------
 const A1 = new Float32Array(83), W1 = [0], AX = new THREE.Vector3(), AY = new THREE.Vector3(), AZ = new THREE.Vector3(), AM = new THREE.Matrix4(), QU = new THREE.Quaternion(), QF = new THREE.Quaternion(), QB = new THREE.Quaternion(), QI = new THREE.Quaternion();
 const mixQ = (P, i, q, w) => { const o = i * 4; if (w < 1) { QB.set(P.q[o], P.q[o + 1], P.q[o + 2], P.q[o + 3]).slerp(q, w); P.setQ(i, QB.x, QB.y, QB.z, QB.w); } else P.setQ(i, q.x, q.y, q.z, q.w); };

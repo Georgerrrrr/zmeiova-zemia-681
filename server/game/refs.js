@@ -1,5 +1,6 @@
 // Общите константи на едно място. POIS идва от world.js, защото там има и y.
 import { POIS } from '../../shared/world.js';
+export { inBounds } from '../../shared/world.js';
 import * as K from '../../shared/constants.js';
 export * from '../../shared/constants.js';
 export { START_CITY } from '../../shared/geo.js';

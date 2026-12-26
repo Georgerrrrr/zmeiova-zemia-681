@@ -5,7 +5,7 @@ import { BUILD_LAYERS } from './world-tex.js';
 const L = Object.fromEntries(BUILD_LAYERS.map((n, i) => [n, i]));
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _t = new THREE.Vector3();
 export class GB {
-  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.l = []; this.i = []; this.st = [new THREE.Matrix4()]; this.tex = 0; this.col = [1, 1, 1]; this.em = 0; this.us = 0.25; this.fl = 0; }
+  constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.l = []; this.i = []; this.st = [new THREE.Matrix4()]; this.tex = 0; this.col = [1, 1, 1]; this.em = 0; this.us = 0.25; this.fl = 0; this.sh = []; }
   get m() { return this.st[this.st.length - 1]; }
   push(x = 0, y = 0, z = 0, ry = 0, rx = 0, rz = 0, s = 1, sy = s, sz = s) { this.st.push(this.m.clone().multiply(_m.compose(_t.set(x, y, z), _q.setFromEuler(_e.set(rx, ry, rz, 'YXZ')), _s.set(s, sy, sz)))); return this; }
   pop() { this.st.pop(); return this; }
@@ -58,17 +58,32 @@ export class GB {
   beam(a, b, r = 0.1, r1 = r, n = 5) { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), l = d.length(); this.st.push(this.m.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(...a), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(1, 1, 1)))); this.cyl(r, r1, l, n, 0, 0, 0, { ao: 0.95, uv: 1 }); this.pop(); return this; }
   /** Слепва върхове, смята гладки нормали, смесени с тези на стените: каменни ръбове без пластмасов блясък. pts: [x,y,z][], idx: тройки, k: яркост по връх. */
   shell(pts, idx, k, crisp = 0.45) {
-    const S = pts.map(() => [0, 0, 0]), F = [];
+    const v0 = this.p.length / 3, S = pts.map(() => [0, 0, 0]), F = [];
     for (let i = 0; i < idx.length; i += 3) { const a = pts[idx[i]], b = pts[idx[i + 1]], c = pts[idx[i + 2]], ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2], vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2], n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], l = Math.hypot(...n) || 1; for (let q = 0; q < 3; q++) { const s = S[idx[i + q]]; s[0] += n[0]; s[1] += n[1]; s[2] += n[2]; } F.push(n.map((v) => v / l)); }
     for (const n of S) { const l = Math.hypot(...n) || 1; n[0] /= l; n[1] /= l; n[2] /= l; }
     for (let i = 0; i < idx.length; i += 3) { const f = F[i / 3], b = this.p.length / 3; for (let q = 0; q < 3; q++) { const j = idx[i + q], v = pts[j], n = S[j]; this.vert(v[0], v[1], v[2], n[0] + (f[0] - n[0]) * crisp, n[1] + (f[1] - n[1]) * crisp, n[2] + (f[2] - n[2]) * crisp, (v[0] + v[2]) * this.us, v[1] * this.us, k(v)); } this.i.push(b, b + 1, b + 2); }
+    this.sh.push([v0, this.p.length / 3, false]); return this;
+  }
+  /**
+   * Вкопава скалите, добавени след shells[from] / връх v0: това, което е трябвало да стои на земята, слиза до терена под себе си.
+   * H(x,z) = терен в координатите на строителя, y0 = земята при началото на модела, loose = до какъв радиус камъкът е отделен и пада целият.
+   * Долната част се изтегля надолу плавно, горната не мърда. boxes = и основите на каменните кутии.
+   */
+  seat(from, v0, H, y0, { loose = 0, boxes = false } = {}) {
+    const P = this.p; for (let k = from; k < this.sh.length; k++) {
+      const [a, b, ball] = this.sh[k]; let lo = 1e9, hi = -1e9, x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (let i = a; i < b; i++) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; lo = Math.min(lo, y); hi = Math.max(hi, y); x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
+      if (lo - y0 > 0.25) continue; // вдигнато нарочно: капак, горен камък
+      if (ball && Math.max(x1 - x0, z1 - z0) < loose * 2) { const d = H((x0 + x1) / 2, (z0 + z1) / 2) - y0; for (let i = a; i < b; i++) P[i * 3 + 1] += d; lo += d; hi += d; }
+      const T = hi - lo, f0 = ball ? 0.3 : 0, f1 = ball ? 0.66 : 1, dig = Math.min(0.7, T * 0.4); for (let i = a; i < b; i++) { const y = P[i * 3 + 1], t = (y - lo) / T; if (t >= f1) continue; const need = lo + f0 * T - H(P[i * 3], P[i * 3 + 2]) + dig; if (need <= 0) continue; const w = 1 - Math.max(0, (t - f0) / (f1 - f0)); P[i * 3 + 1] = y - need * (ball ? w * w * (3 - 2 * w) : w); }
+    }
+    if (boxes) { let k = from; for (let i = v0; i < P.length / 3; i++) { while (k < this.sh.length && this.sh[k][1] <= i) k++; if (k < this.sh.length && i >= this.sh[k][0]) { i = this.sh[k][1] - 1; continue; } if (P[i * 3 + 1] <= y0 + 0.02) P[i * 3 + 1] = Math.min(P[i * 3 + 1], H(P[i * 3], P[i * 3 + 2]) - 0.3); } }
     return this;
   }
-  /** Неправилна скала: кълбо, отсечено от случайни равнини, с леки издутини. wob = грапавост. */
-  rock(rx, ry, rz, R, { wob = 0.28, det = 1, y = 0, x = 0, z = 0, ao = 0.6 } = {}) {
+  /** Неправилна скала: кълбо, отсечено от случайни равнини, с леки издутини. wob = грапавост; root = удължение под средата, за вкопаване в склон. */
+  rock(rx, ry, rz, R, { wob = 0.28, det = 1, y = 0, x = 0, z = 0, ao = 0.6, root = 0 } = {}) {
     const g = ICO[Math.min(3, det + (GB.fine ? 1 : 0))], s0 = R() * 99, cuts = Array.from({ length: 7 + det * 3 }, () => { const a = R() * 6.283, c = R() * 1.7 - 0.7, q = Math.sqrt(Math.max(0, 1 - c * c)); return [Math.sin(a) * q, c, Math.cos(a) * q, 1 - wob * (0.35 + R() * 1.0)]; });
-    const pts = g.p.map(([X, Y, Z]) => { let q = 1 + wob * 0.16 * (Math.sin(X * 5.1 + s0) + Math.sin(Y * 6.3 + s0 * 1.7 + X * 2) + Math.sin(Z * 5.7 + s0 * 2.3)); for (const c of cuts) { const d = X * c[0] + Y * c[1] + Z * c[2]; if (d > 0.05) q = Math.min(q, c[3] / d); } return [x + X * rx * q, y + Y * ry * q, z + Z * rz * q]; });
-    return this.shell(pts, g.i, (v) => ao + (1.05 - ao) * Math.min(1, Math.max(0, (v[1] - y) / ry * 0.5 + 0.55)), 0.5);
+    const pts = g.p.map(([X, Y, Z]) => { let q = 1 + wob * 0.16 * (Math.sin(X * 5.1 + s0) + Math.sin(Y * 6.3 + s0 * 1.7 + X * 2) + Math.sin(Z * 5.7 + s0 * 2.3)); for (const c of cuts) { const d = X * c[0] + Y * c[1] + Z * c[2]; if (d > 0.05) q = Math.min(q, c[3] / d); } return [x + X * rx * q, y + Y * ry * q * (Y < 0 ? 1 + root : 1), z + Z * rz * q]; });
+    this.shell(pts, g.i, (v) => ao + (1.05 - ao) * Math.min(1, Math.max(0, (v[1] - y) / ry * 0.5 + 0.55)), 0.5); this.sh[this.sh.length - 1][2] = true; return this;
   }
   /** Скален стълб: пукнат на блокове, с первази. prof(t) = радиус спрямо височината 0..1; sq = сплескване по z. */
   pillar(r, h, R, { n = 8, m = 6, prof = () => 1, wob = 0.22, sq = 1, y = 0, x = 0, z = 0, ao = 0.55, lean = 0, tops = true } = {}) {

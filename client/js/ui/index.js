@@ -28,7 +28,7 @@ export function createUI({ root, state, bus, net, actions }) {
   root.classList.add('ui'); if (state.isTouch) root.classList.add('is-touch');
   const wins = {}, open = new Set(), layer = h('div', { class: 'wins' }); let z = 10, pending = new Set(), modal = null;
   const small = () => innerWidth < 760 || innerHeight < 480;
-  const ctx = { state, bus, net, actions, open: openW, toggle, close, closeAll, isOpen: (id) => open.has(id), confirm, askQty,
+  const ctx = { root, state, bus, net, actions, open: openW, toggle, close, closeAll, isOpen: (id) => open.has(id), confirm, askQty,
     toast: (t, k) => hud.toast(t, k), hudDirty: () => hud.dirtyTrack(), sfx(n) { try { actions.audio?.ui?.(n); } catch { /* без звук */ } },
     bar: () => Array.from({ length: 10 }, (_, i) => state.me?.bar?.[i] ?? null),
     setBar(b) { state.me.bar = b; net.send({ t: 'setBar', bar: b }); mark(['bar']); },
@@ -69,13 +69,13 @@ export function createUI({ root, state, bus, net, actions }) {
     if (p) return at(w, Math.min(p[0], innerWidth - W), Math.min(p[1], Math.max(0, innerHeight - H))); const mid = (innerWidth - W) / 2; at(w, w.d.side === 'left' ? Math.min(Math.max(20, Math.min(mid, innerWidth * 0.06)), Math.max(0, mid * 2 - 4)) : w.d.side === 'right' ? innerWidth - W - Math.max(20, innerWidth * 0.06) : mid, w.d.side ? Math.max(8, (innerHeight - H) / 2 - 20) : y);
   }
   function openW(id, o, swap) {
-    if (!DEFS[id] || state.phase !== 'game' || id === 'admin' && !state.admin) return; const w = wins[id] || make(id), d = w.d; if (swap) close('menu', true);
+    if (!DEFS[id] || state.phase !== 'game' || id === 'menu' && hud.layout.busy || id === 'admin' && !state.admin) return; const w = wins[id] || make(id), d = w.d; if (swap) close('menu', true);
     if (!open.has(id)) { w.at = null; for (const k of [...open]) if ((small() && !w.d.float) || !PAIR.has(id + '>' + k)) { if (d.over || DEFS[k].over && id !== 'menu') continue; close(k, true); } open.add(id); w.el.hidden = false; w.el.style.zIndex = ++z; root.classList.add('has-win'); w.api.open?.(o); place(w); w.el.classList.remove('in'); void w.el.offsetWidth; w.el.classList.add('in'); ctx.sfx(w.d.snd || 'open'); } else w.api.open?.(o);
   }
   function close(id, quiet) { if (!open.delete(id)) return; const w = wins[id]; ctx.tips.hide(); if (id === 'loot') shut = { id: w.api.id, t: performance.now() }; w.el.hidden = true; w.api.close?.(); root.classList.toggle('has-win', open.size > 0); if (w.el.contains(document.activeElement)) document.activeElement.blur(); if (!quiet && !w.d.snd) ctx.sfx('close'); }
   function toggle(id) { if (id === 'chat') return hud.chat.focus(); if (open.has(id)) close(id); else openW(id); }
   /** step: само най-горното (Esc затваря първо прегледа, връща от вътрешен изглед, после останалото). */
-  function closeAll(step) { if (modal) { modal(); return true; } if (ctx.pmenu.hide()) return true; const o = step === true && [...open].find((k) => DEFS[k].over); if (o) { close(o); return true; } if (step === true && [...open].some((k) => wins[k].api.back?.())) return true; const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
+  function closeAll(step) { if (hud.layout.on) { hud.layout.end(step !== true); return true; } if (modal) { modal(); return true; } if (ctx.pmenu.hide()) return true; const o = step === true && [...open].find((k) => DEFS[k].over); if (o) { close(o); return true; } if (step === true && [...open].some((k) => wins[k].api.back?.())) return true; const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
 
   // ---------- питания ----------
   function dialog(content, onOk, okText, danger) {
@@ -88,7 +88,7 @@ export function createUI({ root, state, bus, net, actions }) {
 
   // ---------- обновяване ----------
   function mark(keys) { for (const k of keys) pending.add(k); hud.dirty(keys); }
-  const front = createLogin(ctx), hud = createHud(ctx); root.append(hud.el, layer, front.el, ctx.pmenu.el, ctx.tips.el);
+  const front = createLogin(ctx), hud = createHud(ctx); ctx.layout = hud.layout; root.append(hud.el, layer, front.el, ctx.pmenu.el, ctx.tips.el);
   bus.on('self', (k) => mark(Array.isArray(k) ? k : Object.keys(k || {}))); bus.on('phase', () => { modal?.(); for (const k of [...open]) close(k, true); });
   bus.on('msg:npc', (m) => openW('npc', m)); 
   // Плячка: списъкът идва след lootOpen и след всяко взимане; закъснял отговор за вече затворен труп не отваря прозореца пак.
@@ -111,7 +111,7 @@ export function createUI({ root, state, bus, net, actions }) {
       if (state.phase !== 'game') return; acc += dt; if (acc < 0.1) { if (open.has('map')) wins.map.api.tick(); return; } acc = 0;
       hud.tick(); if (!ctx.dnd.active && pending.size) { const p = pending; pending = new Set(); for (const id of open) wins[id].api.refresh?.(p); } for (const id of [...open]) wins[id].api.tick?.(); ctx.tips.check();
     },
-    isTyping() { const a = document.activeElement; return !!modal || !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|range)$/.test(a.type)); },
-    anyWindowOpen: () => open.size > 0 || !!modal, toggle, open: openW, close, closeAll: () => closeAll(true), ctrl, focusChat: () => hud.chat.focus(), toast: (t, k) => hud.toast(t, k), announce: (a, b, k) => hud.announce(a, b, k),
+    isTyping() { const a = document.activeElement; return !!modal || hud.layout.on || !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|range)$/.test(a.type)); },
+    anyWindowOpen: () => open.size > 0 || !!modal || hud.layout.on, toggle, open: openW, close, closeAll: () => closeAll(true), ctrl, focusChat: () => hud.chat.focus(), toast: (t, k) => hud.toast(t, k), announce: (a, b, k) => hud.announce(a, b, k),
   };
 }

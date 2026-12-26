@@ -1,5 +1,5 @@
-// Записи от времето на строежа (версия 1): постройките се превръщат в това, от което са направени.
-import { own } from './util.js';
+// Стари записи: постройките (версия 1) се превръщат в това, от което са направени, а героите получават траен номер.
+import { own, isInt, newUid, HEX_UID } from './util.js';
 import { cleanItems, merge } from './inventory.js';
 
 /** От какво беше направена всяка част. Замразено: данните вече нямат строеж, а старите записи още чакат. */
@@ -14,4 +14,15 @@ export function refundStructs(list) {
   }
   for (const [k, v] of out) if (!v.length) out.delete(k);
   return out;
+}
+
+/** Дава uid и rev на героите от стар запис; uidOf ги смята от тайната на света, за да излязат същите и от старо копие. → има ли промяна (тогава се записва веднага). */
+export function stampHeroes(chars, uidOf) {
+  const seen = new Set(); let changed = false;
+  for (const c of chars) {
+    if (!HEX_UID(c.uid) || seen.has(c.uid)) { const u = HEX_UID(c.uid) ? null : uidOf?.(c); c.uid = HEX_UID(u) && !seen.has(u) ? u : newUid(); c.rev = 1; c.made = true; changed = true; }
+    if (!isInt(c.rev, 1, 1e9)) { c.rev = 1; changed = true; }
+    seen.add(c.uid);
+  }
+  return changed;
 }
