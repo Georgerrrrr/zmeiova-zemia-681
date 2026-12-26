@@ -30,6 +30,7 @@ const TUNNEL = path.join(app.isPackaged ? process.resourcesPath : path.join(DIR,
 const TUNNEL_LOG = path.join(DATA, 'link.log');
 let tunnel = null, link = null; // link: {state, url}
 let server = null; // {proc, port, mode:'solo'|'host', stopping}
+const played = [PREFS, SAVES, path.join(DATA, 'heroes.json')].some((f) => fs.existsSync(f)); // преди това пускане; новият играч няма какво ново да чете
 const heroStore = createHeroStore(DATA), heroList = () => showHeroes(heroStore.list(), GAME, readPrefs().myHeroes);
 let keepHeroes = async () => {}; // последната снимка от отворената игра; вика се преди всяко нейно затваряне
 
@@ -175,7 +176,7 @@ function handle(name, fn, exclusive = false) {
 }
 const hostInfo = () => (server?.mode === 'host' && server.ready ? { port: server.port, addresses: lanAddresses(), link } : null);
 /** Бележките са на играта, не на приложението: след бързо обновяване се четат от новата папка. */
-const news = async () => { try { const { NEWS, KINDS } = await import(pathToFileURL(path.join(GAME, 'shared', 'news.js')).href); return { list: NEWS, kinds: KINDS, fresh: readPrefs().news !== NEWS[0].v }; } catch (e) { console.error('[ново]', e.message); return null; } };
+const news = async () => { try { const { NEWS, KINDS } = await import(pathToFileURL(path.join(GAME, 'shared', 'news.js')).href); const seen = readPrefs().news; if (!seen && !played) writePrefs({ news: NEWS[0].v }); return { list: NEWS, kinds: KINDS, fresh: (seen || played) && seen !== NEWS[0].v }; } catch (e) { console.error('[ново]', e.message); return null; } };
 handle('newsSeen', (v) => { if (typeof v === 'string' && v.length < 20) writePrefs({ news: v }); });
 handle('info', async () => ({ version: shellApp.version, news: await news(), heroes: await heroList(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
 handle('solo', async () => { const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);

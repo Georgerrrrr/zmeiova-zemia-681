@@ -25,7 +25,7 @@ if (!exe) {
 
 const launch = async () => {
   const app = await _electron.launch({ executablePath: exe, args: process.platform === 'linux' ? ['--no-sandbox', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] : ['--enable-unsafe-swiftshader'], env: { ...process.env, Z681_DATA: DATA }, timeout: 90000 });
-  const home = await app.firstWindow(); await home.waitForSelector('#solo'); return { app, home };
+  const home = await app.firstWindow(); await home.waitForSelector('#newsOpen:not([hidden])', { timeout: 30000 }); if (await home.evaluate(() => document.getElementById('news').open)) throw new Error('НЕ МИНА: „Какво е ново“ закрива началния екран на нов играч'); return { app, home };
 };
 const openGame = async (app, click) => { const p = app.waitForEvent('window', { timeout: 60000 }); await click(); const g = await p; g.errors = []; g.on('pageerror', (e) => g.errors.push(e.message)); await g.waitForFunction(() => window.__game, null, { timeout: 180000 }); return g; };
 
