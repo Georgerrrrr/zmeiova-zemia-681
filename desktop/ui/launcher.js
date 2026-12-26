@@ -30,7 +30,7 @@ const join = async (a) => { if (await run('Търся сървъра…', () => 
 async function refresh() {
   const i = await api.info();
   if (!i.ok) return fail(i.error);
-  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update); showHeroes(i.heroes);
+  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update); showHeroes(i.heroes); showNews(i.news);
   $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
   $('recentList').replaceChildren(...i.recent.map((a) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => join(a); return b; }));
   if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
@@ -61,8 +61,18 @@ function showUpdate(s) {
     found: `Има голямо обновяване до версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия… ${load}`,
     ready: 'Инсталирам: около минута. Иконата няма да работи, докато не свърши. Играта ще се пусне сама.', failed: 'Обновяването не стана. Провери интернета си и опитай пак.',
   })[st] || '';
+  if (st === 'done') api.info().then((i) => { if (i.ok) showNews(i.news); });
   if (st === 'done') $('version').textContent = `Версия ${s.version}`;
 }
+// Какво е ново: само се показва веднъж след обновяване, после е от бутона долу.
+function showNews(n) {
+  $('newsOpen').hidden = !n?.list?.length; if ($('newsOpen').hidden) return;
+  const el = (t, text, cls) => { const e = document.createElement(t); if (text) e.textContent = text; if (cls) e.className = cls; return e; };
+  $('newsList').replaceChildren(...n.list.flatMap((x) => [el('h3', `Версия ${x.v}`), ...n.kinds.filter(([k]) => x[k]).flatMap(([k, t]) => { const ul = el('ul'); ul.append(...x[k].map((s) => el('li', s[0]))); return [el('h4', t, k), ul]; })]));
+  $('news').onclose = () => api.newsSeen(n.list[0].v);
+  if (n.fresh && !$('news').open) $('news').showModal();
+}
+$('newsOpen').onclick = () => $('news').showModal(); $('newsClose').onclick = () => $('news').close();
 function showHeroes(list) {
   $('heroes').hidden = !list?.length;
   $('heroList').replaceChildren(...(list || []).map((h) => { const li = document.createElement('li'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = h.name; t.textContent = `${h.cls}, ниво ${h.level}`; li.append(b, t); if (h.uid) { const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Изтрий героя'; x.setAttribute('aria-label', `Изтрий ${h.name}`); x.onclick = async () => { const r = await run('', () => api.heroForget(h.uid)); if (r?.heroes) showHeroes(r.heroes); }; li.append(x); } return li; }));

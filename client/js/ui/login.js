@@ -5,6 +5,7 @@ import { preview } from './preview.js';
 import { portrait } from './portrait.js';
 import { abilityCard } from './tips.js';
 import { pick, ROLE, RES } from './names.js';
+import { newsOnce } from './news.js';
 import { T, trMsg, LANG, LANGS } from '../i18n/index.js';
 import { canFullscreen, isFullscreen, onAppScreen, toggleFullscreen } from '../core/fullscreen.js';
 
@@ -34,7 +35,7 @@ export function createLogin(ctx) {
     const eye = h('button', { type: 'button', class: 'ib', 'aria-label': T('Покажи паролата'), onclick: () => { pass.type = pass.type === 'password' ? 'text' : 'password'; eye.classList.toggle('on', pass.type === 'text'); } }, ico('eye'));
     const paint = () => { fill(tabs, [['login', T('Вход')], ['register', T('Нов акаунт')]].map(([k, t]) => h('button', { type: 'button', class: k === mode ? 'on' : '', 'aria-pressed': String(k === mode), onclick: () => { mode = k; paint(); } }, t))); fill(go, h('span', null, mode === 'login' ? T('Влез в света') : T('Създай акаунт'))); pass.autocomplete = mode === 'login' ? 'current-password' : 'new-password'; msg.textContent = ''; }; paint();
     const form = h('form', { class: 'panel login', onsubmit: (e) => { e.preventDefault(); if (busy) return; const u = user.value.trim(), p = pass.value; if (!/^[\p{L}\p{N}_-]{3,20}$/u.test(u)) { msg.textContent = T('Името е от 3 до 20 букви, цифри, _ или -.'); user.focus(); return; } if (p.length < 4) { msg.textContent = T('Паролата трябва да е поне 4 знака.'); pass.focus(); return; } msg.textContent = ''; ls('z681.user', u); setBusy(true); clearTimeout(form._t); form._t = setTimeout(() => { if (busy && view === 'login') { setBusy(false); msg.textContent = T('Сървърът мълчи. Опитай пак.'); } }, 60000); actions.login(mode, u, p); } }, tabs, h('label', null, T('Име'), user), h('label', null, T('Парола'), h('span', { class: 'with' }, pass, eye)), solo ? h('small', null, T('Сам в света: героят се пази само в този браузър.')) : h('small', null, own ? T('Това е твоят свят. Приятелите влизат с линка от приложението: „Копирай линка“.') : roam ? T('Влизаш в света на приятеля си. Името и паролата важат само за този свят, а героите ти идват с теб.') : T('Влизаш в света на приятеля си. Името и паролата важат само за този свят.')), msg, go);
-    paintBar(); fill(el, langs, h('div', { class: 'loginw' }, logo(), form, h('p', { class: 'foot-note' }, T('Хан Аспарух премина Дунава. Земята помни стари имена и стари страхове.')), h('p', { class: 'credit' }, T('Музика: Kevin MacLeod (incompetech.com), CC BY 4.0 · Икони: game-icons.net, CC BY 3.0'))));
+    paintBar(); fill(el, langs, h('div', { class: 'loginw' }, logo(), form, h('p', { class: 'foot-note' }, T('Хан Аспарух премина Дунава. Земята помни стари имена и стари страхове.')), h('p', { class: 'credit' }, T('Музика: Kevin MacLeod (incompetech.com), CC BY 4.0 · Икони: game-icons.net, CC BY 3.0')))); newsOnce(el);
   }
   // ---------- избор ----------
   function chars() {
@@ -48,7 +49,7 @@ export function createLogin(ctx) {
       fill(info, h('h2', { style: { color: k?.color } }, c.name), h('p', null, T('{name} · {name2} · ниво {level}', { name: r?.name || '', name2: k?.name || '', level: c.level })), msg, h('div', { class: 'acts end' }, btn(T('Влез в света'), enter, 'gold big', 'sun')), h('div', { class: 'acts end' }, btn(T('Изтрий'), () => ctx.confirm(T('Да изтриеш {name} завинаги?', { name: c.name }), () => actions.deleteChar(c.id), T('Изтрий')), 'small red', 'trash'), btn(T('Назад'), back, 'small', 'exit')));
       const eq = {}; for (const s in k?.startEquip || {}) eq[s] = k.startEquip[s]; pv.set({ classId: c.classId, race: c.race, look: c.look, equip: eq });
     }
-    paintBar(); fill(el, langs, h('div', { class: 'select' }, h('div', { class: 'panel plist' }, h('h3', null, T('Твоите герои')), list), stage, info)); paint();
+    paintBar(); fill(el, langs, h('div', { class: 'select' }, h('div', { class: 'panel plist' }, h('h3', null, T('Твоите герои')), list), stage, info)); paint(); newsOnce(el);
   }
   const back = () => { stopPv(); if (actions.logout) actions.logout(); if (view !== 'login') login(); };
   // ---------- създаване ----------

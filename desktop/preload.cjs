@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('app681', {
   onHeroes: (fn) => ipcRenderer.on('heroes', (_e, l) => fn(l)),
   onReports: (fn) => ipcRenderer.on('reports', (_e, s) => fn(s)),
   retryLink: () => ipcRenderer.invoke('retryLink'),
+  newsSeen: (v) => ipcRenderer.invoke('newsSeen', v),
   update: () => ipcRenderer.invoke('update'),
   onUpdate: (fn) => ipcRenderer.on('update', (_e, s) => fn(s)),
   onLink: (fn) => ipcRenderer.on('link', (_e, s) => fn(s)),

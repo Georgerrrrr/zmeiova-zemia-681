@@ -70,7 +70,8 @@
     <div class="row"><button class="gold">Свържи</button><button type="button" id="repOff" hidden>Премахни ключа</button></div>
   </form>
 </section>
-<footer><span id="version"></span><button id="saves">Папка със записите</button></footer>
+<footer><span id="version"></span><span class="grow"></span><button id="newsOpen" hidden>Какво е ново</button><button id="saves">Папка със записите</button></footer>
+<dialog id="news" aria-labelledby="newsTitle"><div class="row"><h2 id="newsTitle">Какво е ново</h2><button id="newsClose" aria-label="Затвори">✕</button></div><div id="newsList" tabindex="0"></div></dialog>
 <div id="busy" hidden><p id="busyText"></p></div>
 <script src="launcher.js"></script>
 </body>

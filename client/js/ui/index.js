@@ -10,7 +10,7 @@ import { inventory, character } from './win/bag.js';
 import { crafting, professions } from './win/craft.js';
 import { quests, talents, spells } from './win/hero.js';
 import { npc } from './win/town.js';
-import { social, menu, help, credits } from './win/misc.js';
+import { social, menu, help, news, credits } from './win/misc.js';
 import { admin } from './win/admin.js';
 import { loot } from './win/loot.js';
 import { report } from './win/report.js';
@@ -20,7 +20,7 @@ import { createPlayerMenu } from './playermenu.js';
 import map from './win/map.js';
 import { T } from '../i18n/index.js';
 
-const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, credits, map, admin, report, look, inspect].map((d) => [d.id, d]));
+const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, news, credits, map, admin, report, look, inspect].map((d) => [d.id, d]));
 const PAIR = new Set(['inventory>character', 'character>inventory', 'inventory>loot', 'loot>inventory', 'character>loot', 'loot>character', 'inspect>inventory', 'inventory>inspect']); // тези могат да стоят отворени заедно
 
 export function createUI({ root, state, bus, net, actions }) {

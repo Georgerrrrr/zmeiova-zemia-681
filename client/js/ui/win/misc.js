@@ -5,6 +5,7 @@ import { h, ico, fill, btn, bar, store } from '../dom.js';
 import { portrait } from '../portrait.js';
 import { pick } from '../names.js';
 import { ICON_AUTHORS } from '../icons.js';
+import { newsBody } from '../news.js';
 import { appScreen, onAppScreen, setAppScreen, canFullscreen, isFullscreen, toggleFullscreen, wasKicked } from '../../core/fullscreen.js';
 import { T, LANG, LANGS } from '../../i18n/index.js';
 
@@ -75,7 +76,7 @@ export const menu = {
       return [kicked ? item('back', T('Обратно на цял екран'), async () => { await full(); ctx.close('menu'); }, null, 'top') : null,
         item('resume', T('Продължи'), () => ctx.close('menu'), null, kicked ? '' : 'top'),
         state.isTouch ? h('div', { class: 'tiles' }, ON_PHONE.map(([id, ic, t]) => h('button', { type: 'button', class: 'tile', onclick: () => ctx.open(id, null, true) }, ico(ic), h('span', null, t)))) : null,
-        h('hr'), item('settings', T('Настройки'), () => show('settings', tab)), ctx.layout?.can() ? item('layout', T('Подреди екрана'), () => ctx.layout.start()) : null, go('help', T('Помощ'), keyName('help')), go('report', T('Докладвай проблем'), keyName('report')),
+        h('hr'), item('settings', T('Настройки'), () => show('settings', tab)), ctx.layout?.can() ? item('layout', T('Подреди екрана'), () => ctx.layout.start()) : null, go('help', T('Помощ'), keyName('help')), go('news', T('Какво е ново')), go('report', T('Докладвай проблем'), keyName('report')),
         h('hr'), canFullscreen() && !kicked ? item('full', isFullscreen() ? T('Излез от цял екран') : T('Цял екран'), full, 'F11') : null,
         item('leave', T('Смени героя'), () => { ctx.closeAll(); actions.leave(); }),
         item('exit', T('Изход'), () => ctx.confirm(T('Да излезеш от света? Героят ти е записан.'), () => { ctx.closeAll(); (actions.exit || actions.logout)(); }, T('Изход'))),
@@ -125,4 +126,5 @@ const CREDITS = [
   ['people', T('Игра с приятели'), [T('Връзката през интернет в приложението за компютър: cloudflared на Cloudflare, лиценз Apache 2.0.')], [['cloudflared', 'https://github.com/cloudflare/cloudflared']]],
   ['book', T('Шрифт и украса'), [T('Шрифтът „Мадара“, рамките и шевиците са нарисувани за играта.')], []],
 ];
+export const news = { id: 'news', title: T('Какво е ново'), icon: 'scroll', cls: 'w-news', center: true, build() { return { el: newsBody() }; } };
 export const credits = { id: 'credits', title: T('Авторство'), icon: 'scroll', cls: 'w-help', build() { return { el: h('div', { class: 'col scroll' }, CREDITS.map(([i, t, L, A]) => h('div', { class: 'hint' }, ico(i), h('div', null, h('b', null, t), L.map((x) => h('p', null, x.replace('%A', ICON_AUTHORS))), A.length ? h('p', { class: 'links' }, A.map(([n, u]) => h('a', { href: u, target: '_blank', rel: 'noopener noreferrer' }, n))) : null)))), refresh() {} }; } };
