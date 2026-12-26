@@ -2,6 +2,8 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.34', date: '2026-12-26',
+    fixed: [['Линкът за приятели става по-сигурно: играта вече изчаква адреса, вместо да започва отначало', 'The link for friends is more reliable: the game now waits for the address instead of starting over']] },
   { v: '0.3.33', date: '2026-12-26',
     added: [['Какво е ново: след всяко обновяване виждаш какво е сменено. После е в менюто (Esc) и долу в началния екран', 'Update notes: after every update you see what has changed. Later you can find them in the menu (Esc) and at the bottom of the launcher']] },
   { v: '0.3.31', date: '2026-12-26',

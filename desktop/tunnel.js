@@ -28,8 +28,9 @@ export async function published(host) {
 }
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// waitMs: измерено с tools/ci/link-time.mjs, адресът се появява за 8 до 38 секунди. По-кратко чакане започва отначало точно преди да стане.
 /** onState({state:'starting'|'ready'|'failed', url?}); stop() спира и не пуска наново. */
-export function openTunnel({ bin, port, onState, waitMs = 12000, steady = 700, log = null, exists = published, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.ok) }) {
+export function openTunnel({ bin, port, onState, waitMs = 50000, steady = 700, log = null, exists = published, check = (u) => fetch(u, { method: 'HEAD', signal: AbortSignal.timeout(4000) }).then((r) => r.ok) }) {
   let proc = null, stopped = false, tries = 0, dead = 0, timer = null;
   const say = (s) => { if (!stopped) onState(s); };
   function run() {
@@ -61,7 +62,7 @@ export function openTunnel({ bin, port, onState, waitMs = 12000, steady = 700, l
       }
       if (proc !== p || stopped) return;
       // Понякога Cloudflare дава адрес, който така и не се появява: искаме друг, вместо да покажем мъртъв линк
-      if (!there && !blind && ++dead < 5) { note('искам нов адрес'); proc = null; p.kill(); return run(); }
+      if (!there && !blind && ++dead < 3) { note('искам нов адрес'); proc = null; p.kill(); return run(); }
       say({ state: 'ready', url: st.url, unchecked: true }); // домашният DNS може да бави отговора, а за приятелите линкът да работи
     };
     p.stdout.on('data', read); p.stderr.on('data', read);
