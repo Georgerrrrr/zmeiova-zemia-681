@@ -471,7 +471,7 @@ export function buildCombat(world, deps) {
   }
 
   function execute(src, ab, tgt) {
-    if (ab.effects.some((f) => f.kind === 'home')) return world.goHome?.(src);
+    if (ab.effects.some((f) => f.kind === 'home')) { world.goHome?.(src); emit({ k: 'cast', src: src.id, ability: ab.id, tgt: null, x: src.x, y: src.y, z: src.z, travel: 0 }, src); return; } // светлината е там, където се появи
     if (tgt && tgt !== src) src.yaw = yawTo(src, tgt);
     const at = ab.area?.center === 'caster' || !tgt ? src : tgt;
     const point = { x: at.x, y: at.y, z: at.z, yaw: src.yaw, ox: src.x, oz: src.z };
