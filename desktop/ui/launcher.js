@@ -30,7 +30,7 @@ const join = async (a) => { if (await run('Търся сървъра…', () => 
 async function refresh() {
   const i = await api.info();
   if (!i.ok) return fail(i.error);
-  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update); showHeroes(i.heroes); showNews(i.news);
+  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update); showNews(i.news);
   $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
   $('recentList').replaceChildren(...i.recent.map((a) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => join(a); return b; }));
   if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
@@ -45,7 +45,7 @@ function signMode(on) {
 function showSign(i) { show('signin'); $('keepRow').hidden = !i.canKeep; if (!$('accUser').value) $('accUser').value = i.lastUser; signMode(!i.known); ($('accUser').value ? $('accPass') : $('accUser')).focus(); }
 $('tabIn').onclick = () => signMode(false); $('tabNew').onclick = () => signMode(true);
 $('signForm').onsubmit = async (e) => { e.preventDefault(); const r = await run('Влизаш…', () => api.login({ mode: joining ? 'register' : 'login', user: $('accUser').value, pass: $('accPass').value, keep: $('accKeep').checked })); if (!r) return $('accPass').select(); $('accPass').value = ''; show('home'); refresh(); };
-$('logout').onclick = async () => { if (await run('', api.logout)) { showHeroes([]); refresh(); } };
+$('logout').onclick = async () => { if (await run('', api.logout)) refresh(); };
 $('solo').onclick = () => run('Светът се събужда…', api.solo);
 $('hostOpen').onclick = () => { show('hostSetup'); $('port').focus(); };
 $('joinOpen').onclick = () => { show('join'); $('address').focus(); };
@@ -82,10 +82,6 @@ function showNews(n) {
   if (n.fresh && !$('news').open) $('news').showModal();
 }
 $('newsOpen').onclick = () => $('news').showModal(); $('newsClose').onclick = () => $('news').close();
-function showHeroes(list) {
-  $('heroes').hidden = !list?.length;
-  $('heroList').replaceChildren(...(list || []).map((h) => { const li = document.createElement('li'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = h.name; t.textContent = `${h.cls}, ниво ${h.level}`; li.append(b, t); if (h.uid) { const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Изтрий героя'; x.setAttribute('aria-label', `Изтрий ${h.name}`); x.onclick = async () => { const r = await run('', () => api.heroForget(h.uid)); if (r?.heroes) showHeroes(r.heroes); }; li.append(x); } return li; }));
-}
 // Докладите са само за собственика: при играчите разделът не се вижда. Стои скрит; Ctrl+Shift+F2 го отваря.
 let owner = false;
 addEventListener('keydown', async (e) => { if (e.code !== 'F2' || !e.ctrlKey || !e.shiftKey || e.repeat) return; e.preventDefault(); owner = !owner; const r = await api.reports(); if (r.ok) showReports(r); if (owner) $('reports').scrollIntoView({ block: 'end' }); });
@@ -105,8 +101,7 @@ $('repOff').onclick = async () => { const r = await run('', api.reportsDisconnec
 $('repForm').onsubmit = async (e) => { e.preventDefault(); const key = $('repKey').value; $('repKey').value = ''; const r = await run('Проверявам хранилището…', () => api.reportsConnect($('repRepo').value, key)); if (r) { showForm(false); showReports(r); } };
 api.onReports(showReports);
 $('updateGo').onclick = () => run('', api.update);
-api.onUpdate(showUpdate); api.onHeroes(showHeroes);
-addEventListener('focus', async () => { const i = await api.info(); if (i.ok) showHeroes(i.heroes); });
+api.onUpdate(showUpdate);
 api.onLink(showLink);
 api.onServerDied((msg) => { show('home'); fail(msg); });
 refresh();

@@ -2,7 +2,6 @@
 // Чуждият свят е недоверен: тук се проверяват формата, размерът и правдоподобността, а съдържанието го проверява сървърът, който приема героя.
 import fs from 'node:fs';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
 
 const MAX = 60, MAX_GUEST = 20, NEW_PER_VISIT = 5, COPIES = 5, MAX_PACK = 24000, MAX_GONE = 2000, MAX_JUMP = 1e5, UID = /^[0-9a-f]{32}$/, BAD = new Set(['__proto__', 'constructor', 'prototype']);
 
@@ -105,9 +104,4 @@ export function createHeroStore(dir) {
       };
     },
   };
-}
-
-/** За началния екран: най-силните първи; uid само за своите снимки, по него се трие. old: списъкът от предишните версии, докато още няма снимки. */
-export async function showHeroes(list, game, old) {
-  try { const { CLASSES } = await import(pathToFileURL(path.join(game, 'shared', 'data', 'index.js')).href); return (list.length ? list : Array.isArray(old) ? old : []).map((h) => ({ name: String(h.name), level: h.level, cls: Object.hasOwn(CLASSES, h.classId) ? CLASSES[h.classId].name : '', ...(list.length ? { uid: h.uid } : {}) })).sort((a, b) => b.level - a.level); } catch { return []; }
 }

@@ -49,7 +49,7 @@ const signIn = async (w, fresh) => { await w.waitForSelector('#signin:not([hidde
 let { app, home } = await launch();
 step('приложението тръгва'); await sleep(800); await shot(home, '1-nachalo');
 try {
-  must(!await home.isVisible('#heroes'), 'преди входа няма герои'); await signIn(home, true);
+  await signIn(home, true);
   await home.click('#hostOpen'); await home.click('#hostForm .gold'); await home.waitForSelector('#hosting:not([hidden])', { timeout: 90000 });
   const addr = (await home.$$eval('#addresses code', (e) => e.map((x) => x.textContent)))[0];
   must(addr, 'сървърът за приятели работи и показва адрес'); 
@@ -94,7 +94,7 @@ try {
   await home.evaluate(() => document.getElementById('stop').click());
   const world = await until(() => { try { const w = JSON.parse(fs.readFileSync(path.join(DATA, 'save', 'world.json'), 'utf8')); return w.chars.length === 6 && w; } catch { return null; } }, 'шестимата герои са записани на диска', 30000);
   done = true; await app.close();
-  ({ app, home } = await launch()); await signIn(home); must((await home.textContent('#heroList')).includes('Домакин'), 'героят се вижда след входа'); const again = await openGame(app, () => home.click('#solo'));
+  ({ app, home } = await launch()); await signIn(home); must(!(await home.textContent('body')).includes('Домакин'), 'началният екран не показва герои'); const again = await openGame(app, () => home.click('#solo'));
   await again.waitForFunction(() => __game.state.chars[0]?.name === 'Домакин', null, { timeout: 150000 }); step('след ново пускане героят е там (' + world.chars.length + ' записани)');
   await app.close();
 } catch (e) { for (const [i, w] of app.windows().entries()) await shot(w, 'greshka-' + i).catch(() => {}); try { console.log(fs.readFileSync(path.join(DATA, 'link.log'), 'utf8').split('\n').filter((l) => !/precheck|ICMP|\| {2}/.test(l)).join('\n').slice(-6000)); } catch { /* няма */ } await app.close().catch(() => {}); throw e; }
