@@ -255,6 +255,11 @@ export function installItems(G) {
     world.combat.setAttack(p, false); world.dirty(p, 'cast'); world.emit({ k: 'castStart', src: p.id, ability: 'mount', dur: MOUNT_CAST_MS, tgt: null }, p.x, p.z);
   }
   G.on('mount', { state: 'game' }, (s, m) => mount(s, m.on === true));
+  // --- прибрано оръжие: само вид; боят, ударът и заклинанието го вадят сами
+  const armed = (p) => p.attacking || p.cast || p.combatUntil > world.now;
+  G.sheathe = (p, on) => { on = !!on; if (!!p.sheathed !== on) { p.sheathed = on; world.dirty(p, 'sheathed'); } };
+  G.sheatheTick = (p) => { if (p.sheathed && armed(p)) G.sheathe(p, false); };
+  G.on('sheathe', { state: 'game' }, (s, m) => { const p = s.player; if (m.on === true && (armed(p) || !p.equipment.weapon)) return; G.sheathe(p, m.on === true); });
   G.npcFor = npcFor;
   G.mountTick = (p) => {
     if (p.ride) return;

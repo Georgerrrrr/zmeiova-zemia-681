@@ -5,7 +5,7 @@ const STORE = 'z681.keys';
 export const GROUPS = [
   [T('Прозорци'), [['inventory', T('Раница'), 'KeyB'], ['character', T('Герой'), 'KeyC'], ['spells', T('Умения'), 'KeyP'], ['talents', T('Таланти'), 'KeyN'], ['quests', T('Поръки'), 'KeyL'], ['map', T('Карта'), 'KeyM'], ['crafting', T('Занаят'), 'KeyK'], ['professions', T('Умения на ръцете'), 'KeyJ'], ['social', T('Дружина'), 'KeyO'], ['help', T('Помощ'), 'F1'], ['report', T('Докладвай проблем'), 'F2']]],
   [T('Движение'), [['forward', T('Напред'), 'KeyW'], ['back', T('Назад'), 'KeyS'], ['turnL', T('Обръщане наляво'), 'KeyA'], ['turnR', T('Обръщане надясно'), 'KeyD'], ['left', T('Настрани наляво'), 'KeyQ'], ['right', T('Настрани надясно'), 'KeyR'], ['jump', T('Скок'), 'Space'], ['sprint', T('Спринт'), 'ShiftLeft'], ['dodge', T('Претъркулване'), 'KeyV'], ['down', T('Под вода: надолу'), 'KeyX'], ['mount', T('Яхни коня'), 'KeyH']]],
-  [T('Бой'), [['interact', T('Копай, сечи, събирай, говори, вземи'), 'KeyE'], ['next', T('Следващ враг'), 'Tab'], ['attack', T('Автоматичен удар'), ''], ...Array.from({ length: 10 }, (_, i) => ['bar' + i, T('Умение {n} от лентата', { n: i + 1 }), 'Digit' + (i + 1) % 10])]],
+  [T('Бой'), [['interact', T('Копай, сечи, събирай, говори, вземи'), 'KeyE'], ['next', T('Следващ враг'), 'Tab'], ['sheathe', T('Прибери или извади оръжието'), 'KeyZ'], ['attack', T('Автоматичен удар'), ''], ...Array.from({ length: 10 }, (_, i) => ['bar' + i, T('Умение {n} от лентата', { n: i + 1 }), 'Digit' + (i + 1) % 10])]],
 ];
 const ALL = GROUPS.flatMap((g) => g[1]), DEF = Object.fromEntries(ALL.map(([id, , k]) => [id, k])), NAMES = Object.fromEntries(ALL.map(([id, t]) => [id, t]));
 export const WINDOWS = new Set(GROUPS[0][1].map(([id]) => id));

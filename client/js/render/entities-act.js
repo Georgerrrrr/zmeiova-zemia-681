@@ -4,6 +4,7 @@ import { clips, addClip, applyAcc } from './models-rig.js';
 import { Geo, smooth, lerp } from './models-geo.js';
 import { L, bodyMaterial } from './models-mat.js';
 import { armTo } from './entities-gait.js';
+import { HOME, homeOf } from './models-stow.js';
 
 const S = Math.sin, C = Math.cos, clamp = (x, a, b) => x < a ? a : x > b ? b : x, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angd = (a) => { a = (a + Math.PI) % (2 * Math.PI); if (a < 0) a += 2 * Math.PI; return a - Math.PI; };
 /** Удари по вид оръжие: сменят се, за да няма два еднакви подред. */
@@ -20,11 +21,7 @@ export function castClip(a, kind) {
 
 // ---------- прибиране ----------
 const M1 = new THREE.Matrix4(), M2 = new THREE.Matrix4(), M3 = new THREE.Matrix4(), VP = new THREE.Vector3(), VS = new THREE.Vector3(), QP = new THREE.Quaternion();
-const place = (p, ax, up) => { const Z = new THREE.Vector3(...ax).normalize(), Y = new THREE.Vector3(...up); Y.addScaledVector(Z, -Y.dot(Z)).normalize(); const X = new THREE.Vector3().crossVectors(Y, Z); return new THREE.Matrix4().makeBasis(X, Y, Z).setPosition(...p); };
-// къде стои оръжието, докато ръцете са заети: [кост, матрица] в осите на гърба/таза
-const BACK = { blade: [2, place([-0.17, 0.17, -0.175], [0.60, -0.80, 0.02], [0.8, 0.6, 0])], big: [2, place([0.10, -0.12, -0.185], [-0.42, 0.90, 0.03], [0.9, 0.4, 0])], staff: [2, place([-0.02, -0.02, -0.185], [-0.42, 0.90, 0.02], [0.9, 0.4, 0])], bow: [2, place([0.02, 0.0, -0.165], [0.55, 0.83, 0.02], [0.83, -0.55, 0])], belt: [0, place([-0.165, 0.02, 0.045], [-0.05, -0.90, -0.42], [0, -0.4, 0.9])], beltL: [0, place([0.165, 0.02, 0.045], [0.05, -0.90, -0.42], [0, -0.4, 0.9])], shield: [2, place([0, 0.0, -0.13], [0, 1, 0.05], [0, 0.05, -1])] };
-const homeOf = (w) => !w ? null : w.kind === 'shield' ? 'shield' : w.kind === 'dagger' || w.kind === 'sickle' || w.kind === 'hammer' || w.kind === 'bell' || w.kind === 'scroll' ? 'belt' : w.kind === 'bow' ? 'bow' : w.kind === 'staff' || w.kind === 'spear' ? 'staff' : w.big ? 'big' : 'blade';
-function toBack(P, slot, home) { const hand = slot - 1, [b, m] = BACK[home]; M1.fromArray(P.w, hand * 16).invert(); M2.fromArray(P.w, b * 16).multiply(m); M1.multiply(M2).decompose(VP, QP, VS); P.t[slot * 3] = VP.x; P.t[slot * 3 + 1] = VP.y; P.t[slot * 3 + 2] = VP.z; P.setQ(slot, QP.x, QP.y, QP.z, QP.w); }
+function toBack(P, slot, home) { const hand = slot - 1, [b, m] = HOME[home]; M1.fromArray(P.w, hand * 16).invert(); M2.fromArray(P.w, b * 16).multiply(m); M1.multiply(M2).decompose(VP, QP, VS); P.t[slot * 3] = VP.x; P.t[slot * 3 + 1] = VP.y; P.t[slot * 3 + 2] = VP.z; P.setQ(slot, QP.x, QP.y, QP.z, QP.w); }
 let tools = null; const toolGeo = (k) => {
   if (!tools) { const G = new Geo(1), H = new Geo(1);
     G.set('#7a5230', L.wood, 0.05).tube([[0, 0, -0.34], [0, 0.006, -0.05], [0, 0, 0.46]], [0.019, 0.016, 0.017], { n: 8, uv: [1, 4] }); G.set('#a9b2bb', L.metal, 0.95); // сечивна брадва: едно острие към +y
@@ -39,12 +36,16 @@ export const TOOL = { chop: ['axe', 'toolChop'], mine: ['pick', 'toolMine'], pic
  * Вика се последна, след всички промени по позата.
  */
 export function stowPose(o, P, dt, dead) {
-  const a = o.M.a, tl = o.toolK, want = !dead && (tl || o.wSwim > 0.3) ? 1 : 0, s0 = o.stow || 0; if (!want && s0 <= 0) { if (o.tool) o.tool.visible = false; return; }
-  const s = o.stow = clamp(s0 + (want ? dt : -dt) / (o.wSwim > 0.3 || dead ? 0.2 : 0.34), 0, 1); P.solve(0, 12);
-  if (o.wSwim < 0.3 && s < 1 && !dead && (a.weapon || tl)) { const w = S(Math.PI * s) ** 0.8, h = homeOf(a.weapon) || 'belt', c = (h === 'belt' ? 0 : 2) * 16, W = P.w, p = h === 'belt' ? [-0.20, 0.06, 0.05] : [-0.17, 0.30, -0.13]; armTo(P, 1, W[c] * p[0] + W[c + 4] * p[1] + W[c + 8] * p[2] + W[c + 12], W[c + 1] * p[0] + W[c + 5] * p[1] + W[c + 9] * p[2] + W[c + 13], W[c + 2] * p[0] + W[c + 6] * p[1] + W[c + 10] * p[2] + W[c + 14], -1, h === 'belt' ? 0 : 0.7, -0.4, w); P.solve(0, 12); }
+  const a = o.M.a, tl = o.toolK, put = o.e.sheathed && !(o.combatT > 0) && !o.cast && !o.act?.atk, want = !dead && (tl || put || o.wSwim > 0.3) ? 1 : 0, s0 = o.stow || 0; if (!want && s0 <= 0) { if (o.tool) o.tool.visible = false; return; }
+  const s = o.stow = clamp(s0 + (want ? dt : -dt) / (o.wSwim > 0.3 || dead ? 0.2 : tl || o.toolG ? 0.34 : o.combatT > 0 ? 0.26 : 0.5), 0, 1); if (!tl && put) o.toolG = null; P.solve(0, 12);
+  if (o.wSwim < 0.3 && s < 1 && !dead && (a.weapon || tl)) { // ръцете посягат към мястото на оръжието
+    const w = S(Math.PI * s) ** 0.8, W = P.w, hr = homeOf(a.weapon) || 'belt', hl = a.weapon?.dual ? homeOf(a.weapon, true) : a.offhand && a.offhand.kind !== 'shield' ? homeOf(a.offhand, true) : null;
+    for (const [arm, h] of [[1, hr], [0, hl]]) { if (!h) continue; const hip = h.startsWith('hip'), low = hip || h.startsWith('belt'), c = (low ? 0 : 2) * 16, m = arm ? 1 : -1, p = hip ? [m * 0.15, 0.07, 0.19] : low ? [-m * 0.20, 0.06, 0.05] : [-m * 0.17, 0.30, -0.13]; armTo(P, arm, W[c] * p[0] + W[c + 4] * p[1] + W[c + 8] * p[2] + W[c + 12], W[c + 1] * p[0] + W[c + 5] * p[1] + W[c + 9] * p[2] + W[c + 13], W[c + 2] * p[0] + W[c + 6] * p[1] + W[c + 10] * p[2] + W[c + 14], -m, hip ? -0.3 : low ? 0 : 0.7, hip ? 0.3 : -0.4, w); }
+    P.solve(0, 12);
+  }
   const on = s > 0.5, k = o.toolG = tl ? TOOL[tl][0] : o.toolG;
   if (on && k && o.wSwim < 0.3) { let m = o.tool; if (!m) { m = o.tool = new THREE.Mesh(toolGeo(k), bodyMaterial); m.matrixAutoUpdate = false; m.castShadow = true; m.frustumCulled = false; o.h.mesh.add(m); } if (m.parent !== o.h.mesh) o.h.mesh.add(m); m.geometry = toolGeo(k); m.matrix.fromArray(P.w, 11 * 16); m.matrixWorldNeedsUpdate = true; m.visible = true; const g = smooth(0.5, 0.75, s); m.matrix.scale(VS.set(g, g, g)); } else if (o.tool) o.tool.visible = false;
-  if (on) { const R = homeOf(a.weapon), l = homeOf(a.offhand); if (R) { if (a.weapon.kind === 'bow') toBack(P, 7, 'bow'); else toBack(P, 11, R); } if (l) toBack(P, 7, l === 'belt' ? 'beltL' : l === 'blade' ? 'beltL' : l); else if (a.weapon?.dual) toBack(P, 7, 'beltL'); }
+  if (on) { const R = homeOf(a.weapon), l = homeOf(a.offhand, true); if (R) toBack(P, a.weapon.kind === 'bow' ? 7 : 11, R); if (l) toBack(P, 7, l); else if (a.weapon?.dual) toBack(P, 7, homeOf(a.weapon, true)); }
 }
 
 // ---------- тетива и стрела ----------
@@ -64,7 +65,7 @@ const HOLD = { blade: [[0.42, -0.88, -0.10], [0.36, -0.72, 0.60], [0.80, 0.25, -
 const toward = (u, v, s, w) => { const l = Math.hypot(u[0], u[1], u[2]) || 1; u[0] = lerp(v.x * s, u[0] / l, w); u[1] = lerp(v.y, u[1] / l, w); u[2] = lerp(v.z, u[2] / l, w); };
 /** Скок, падане, кацане: ръцете държат оръжието и щита ниско и встрани от тялото, вместо да ги размахват с клипа. Връща теглото. */
 export function holdPose(o, P, dt, on) {
-  const w = o.wHold = (o.wHold || 0) + ((on ? 1 : 0) - (o.wHold || 0)) * (1 - Math.exp(-(on ? 15 : 9) * dt)); if (w < 0.01 && !on) { o.wHold = 0; return 0; } const a = o.M.a, k = a.weapon?.kind;
+  const w = o.wHold = (o.wHold || 0) + ((on ? 1 : 0) - (o.wHold || 0)) * (1 - Math.exp(-(on ? 15 : 9) * dt)); if (w < 0.01 && !on) { o.wHold = 0; return 0; } const a = o.stow > 0.5 ? {} : o.M.a, k = a.weapon?.kind;
   o.hvL = damp(o.hvL || 0, clamp(-o.vy * 0.035, -0.12, 0.30), 9, dt); const r = !k || k === 'bow' ? 'free' : k === 'staff' || k === 'spear' ? 'pole' : 'blade', l = a.offhand?.kind === 'shield' ? 'shield' : k === 'bow' ? 'bow' : a.weapon?.dual || a.offhand ? 'blade' : 'free';
   for (const [i, n] of [[8, r], [4, l]]) { const H = HOLD[n], v = o.hvL * (n === 'free' ? 1.8 : 1); for (let j = 0; j < 3; j++) { U0[j] = H[0][j]; U1[j] = H[1][j]; U2[j] = H[2][j]; } U0[0] += v * 0.7; U0[1] += v; U1[1] += v; const g = n === 'free' ? 0.8 * w : w, sg = i === 4 ? 1 : -1, q = i * 4; QU.set(P.q[q], P.q[q + 1], P.q[q + 2], P.q[q + 3]); QF.set(P.q[q + 4], P.q[q + 5], P.q[q + 6], P.q[q + 7]).premultiply(QU); // смесват се посоките, а не завъртанията: иначе ръката минава през страни
     VP.set(sg, 0, 0).applyQuaternion(QU); toward(U0, VP, sg, g); VP.set(sg, 0, 0).applyQuaternion(QF); toward(U1, VP, sg, g); VP.set(0, 1, 0).applyQuaternion(QF); toward(U2, VP, sg, g); armDir(P, i, U0, U1, U2, smooth(0, 0.4, w)); mixE(P, i + 2, w, 0); }

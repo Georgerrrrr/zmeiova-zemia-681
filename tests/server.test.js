@@ -616,3 +616,12 @@ test('дружината не дели опита, а дава отгоре', as
   a.send({ t: 'party', op: 'invite', name: b.p.name }); run(100); b.send({ t: 'party', op: 'accept' }); run(100); assert.ok(world.sameParty(a.p, b.p));
   g = [a, b, c].map(got); world.onMobKilled({ ...mob, id: 'm2' }, [a.p, b.p, c.p]); const up = Math.round(full * 1.1); assert.deepEqual(g.map((f) => f()), [up, up, full]);
 });
+
+test('Z прибира оръжието: вижда се от другите, боят го вади', () => {
+  const { run, client, world } = setup(), a = client().enter('nozh1', 'Ножан'), b = client().enter('nozh2', 'Видьо'); b.at(a.p.x + 2, a.p.z); run(500);
+  if (!a.p.equipment.weapon) a.p.equipment.weapon = { item: Object.values(ITEMS).find((i) => i.slot === 'weapon').id, qty: 1 };
+  a.p.combatUntil = 0; b.clear(); a.send({ t: 'sheathe', on: true }); run(300); assert.equal(a.p.sheathed, true);
+  assert.ok(b.of('snap').some((s) => s.upd.some((e) => e.id === a.p.id && e.sheathed === true)), 'другият го вижда');
+  a.p.combatUntil = world.now + 3000; run(200); assert.equal(a.p.sheathed, false); a.send({ t: 'sheathe', on: true }); assert.equal(a.p.sheathed, false, 'в бой не се прибира');
+  a.p.combatUntil = 0; a.p.equipment.weapon = null; a.send({ t: 'sheathe', on: true }); assert.ok(!a.p.sheathed, 'без оръжие няма какво');
+});

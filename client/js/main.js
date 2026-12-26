@@ -87,7 +87,7 @@ function playerAsEnt() {
   const m = me(), equip = {};
   for (const k in m.equipment || {}) if (m.equipment[k]) equip[k] = m.equipment[k].item;
   return { id: m.id, kind: 'player', self: true, horo: m.horo || null, name: m.name, race: m.race, classId: m.classId, look: m.look, equip, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.pos.yaw,
-    anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, ride: !!m.ride, pvp: m.pvp };
+    anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, sheathed: !!m.sheathed, ride: !!m.ride, pvp: m.pvp };
 }
 function auraMods() {
   let speed = me().stats?.speed ?? 1, stop = false, root = false;
@@ -340,6 +340,7 @@ const input = createInput(canvas, {
       case 'jump': jump(); break;
       case 'ControlLeft': case 'ControlRight': ui.ctrl(doDodge); break; // в интерфейса Ctrl + клик е преглед на предмет
       case 'dodge': doDodge(); break;
+      case 'sheathe': net.send({ t: 'sheathe', on: !me().sheathed }); break;
       case 'mount': net.send({ t: 'mount', on: !me().mounted }); break;
     }
   },
@@ -412,8 +413,8 @@ bus.on('ev', (e) => {
   if (e.k === 'death' && e.id === state.targetId) setAttack(false);
   if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
 });
-const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'ride']);
-bus.on('self', (keys) => { if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } else if (keys.includes('attacking')) attacking = !!me().attacking; });
+const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'sheathed', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'ride']);
+bus.on('self', (keys) => { if (keys.includes('sheathed')) audio.play(me().sheathed ? 'sheathe' : 'unsheathe', null, { gain: 0.8 }); if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } else if (keys.includes('attacking')) attacking = !!me().attacking; });
 // сигнали за боя: интерфейсът и звукът само слушат (договор §16)
 const FAIL = { no_mana: 'res', range: 'range', cooldown: 'cd', no_target: 'target', facing: 'face', stunned: 'other', rooted: 'other', cant: 'other', stamina: 'other' };
 bus.on('combat', (c) => audio.ui(c.on ? 'combat_on' : 'combat_off'));
