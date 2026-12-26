@@ -72,7 +72,12 @@ const ui = {
   'Събуди се': 'Wake up', 'Падна в битка': 'You fell in battle', 'Тангра още не те вика. Вещите ти чакат в гроба, където падна.': 'Tangra is not calling you yet. Your belongings wait in the grave where you fell.',
   'Ще се събудиш в своето легло.': 'You will wake up in your own bed.', 'Ще се събудиш в най-близкото селище.': 'You will wake up in the nearest settlement.',
   'Миникарта': 'Minimap', 'С': 'N', 'Приближи миникартата': 'Zoom the minimap in', 'Отдалечи миникартата': 'Zoom the minimap out',
-  // ---------- подсказки за E ----------
+  // ---------- бой, лента, клавиши ----------
+  'Прекъснато': 'Interrupted', 'Повален': 'Slain', 'Излез от кръга!': 'Get out of the circle!', 'Влизаш в бой': 'Entering combat', 'Боят свърши': 'Combat over',
+  'Не стига гняв': 'Not enough rage', 'Не стига мана': 'Not enough mana', 'Не стига енергия': 'Not enough energy', 'Не стига съсредоточие': 'Not enough focus', 'Не стига запас': 'Not enough power',
+  'Целта е далеч': 'Out of range', 'Още не е готово': 'Not ready yet', 'Няма подходяща цел': 'No valid target', 'Обърни се към целта': 'Face your target', 'Удря целта сам, докато е в обхват. Клавиш T.': 'Strikes your target on its own while it is in reach. Key T.',
+  'Движение': 'Movement', 'Съвети': 'Tips', 'Бой': 'Combat', 'Напред и назад': 'Forward and back', 'Настрани': 'Sidestep', 'Обръщане': 'Turn', 'Ляв бутон': 'Left button', 'Влачи: оглеждаш се': 'Drag: look around', 'Влачи: героят се обръща': 'Drag: turn your hero', 'Ляв + десен': 'Left + right', 'Върви напред': 'Walk forward', 'Колелце': 'Wheel', 'По-близо, по-далеч': 'Zoom in and out', 'Десен клик': 'Right click', 'Нападни, говори, вземи': 'Attack, talk, loot', 'Предишен враг': 'Previous enemy', 'Прозорци': 'Windows',
+  // ---------- подсказки за F ----------
   'Говори с {name}': 'Talk to {name}', 'Претърси: {name}': 'Search: {name}', 'Сечи': 'Chop', 'Копай': 'Mine', 'Лови риба': 'Fish', 'Събери': 'Gather',
   'Затвори вратата': 'Close the door', 'Отвори вратата': 'Open the door', 'Спи тук (точка на прераждане)': 'Sleep here (respawn point)', 'Използвай: {name}': 'Use: {name}', 'Принеси дар: {name}': 'Make an offering: {name}',
   // ---------- чат ----------
@@ -117,7 +122,7 @@ const ui = {
   'Помощ': 'Help', 'Авторство': 'Credits', 'Картина': 'Graphics', 'Качество': 'Quality', 'Бърза': 'Fast', 'Средна': 'Balanced', 'Красива': 'Beautiful', 'Ултра': 'Ultra',
   'Звук': 'Sound', 'Обща сила': 'Master volume', 'Музика': 'Music', 'Гласове': 'Voices', 'Управление': 'Controls', 'Чувствителност': 'Sensitivity', 'Цял екран': 'Full screen', 'Смени героя': 'Change hero', 'Изход': 'Log out', 'Да излезеш от света? Героят ти е записан.': 'Leave the world? Your hero is saved.',
   'Смени езика': 'Change language', 'Играта ще се зареди наново. Героят ти е записан.': 'The game will reload. Your hero is saved.', 'Играта ще се зареди наново и ще трябва пак да влезеш. Героят ти е записан.': 'The game will reload and you will have to log in again. Your hero is saved.',
-  'Ходене': 'Walk', 'Q или Ctrl': 'Q or Ctrl', 'Десен бутон': 'Right click', 'Нападни посочения враг': 'Attack the enemy under the cursor', 'Мишка': 'Mouse', 'Влачи, за да гледаш, колелцето приближава': 'Drag to look around, wheel to zoom', 'Автоматичен удар': 'Auto attack', 'Умения от лентата': 'Bar abilities', 'Говори, бери, отвори': 'Talk, gather, open', 'Яхни коня': 'Mount your horse', 'Затвори / меню': 'Close / menu',
+  'Ходене': 'Walk', 'Десен бутон': 'Right button', 'Нападни посочения враг': 'Attack the enemy under the cursor', 'Мишка': 'Mouse', 'Влачи, за да гледаш, колелцето приближава': 'Drag to look around, wheel to zoom', 'Автоматичен удар': 'Auto attack', 'Умения от лентата': 'Bar abilities', 'Говори, бери, отвори': 'Talk, gather, open', 'Яхни коня': 'Mount your horse', 'Затвори / меню': 'Close / menu',
   'Поръките': 'Quests', 'Хората със знак „!“ дават поръки. Като свършиш, върни се при знака „?“.': 'People with a “!” have quests for you. When you are done, go back to the “?”.',
   'Сечива': 'Tools', 'Събери клони и кремък, изработи брадва и кирка от „Занаят“, после сечи дървета и копай руда.': 'Gather branches and flint, make an axe and a pickaxe in Crafting, then chop trees and mine ore.',
   'Носиш до три ястия наведнъж. Те вдигат живота и издръжливостта, затова яж преди бой.': 'You can have three meals active at once. They raise health and stamina, so eat before a fight.',
@@ -179,8 +184,8 @@ const ui = {
   'X или Ctrl': 'X or Ctrl', 'Под вода: надолу': 'Underwater: down',
   'Space под вода': 'Space underwater', 'Нагоре': 'Up', 'Десен върху юнак': 'Right click a hero',
   'Говори, бери, вземи плячката': 'Talk, gather, take loot', 'Събери клони и кремък, изработи брадва и кирка от „Занаят“ (K), после сечи дървета и копай руда.': 'Gather branches and flint, make an axe and a pickaxe in Crafting (K), then chop trees and mine ore.', 'Плячка и чанти': 'Loot and bags',
-  'Повален враг пази плячката си: клик или E до трупа. Чантите дават още места, носиш до пет.': 'A fallen enemy keeps its loot: click it, or press E next to the body. Bags give more slots, and you can carry five.', 'Размяна': 'Trade', 'Десен бутон върху човек от дружината и „Търгувай“. Става, щом и двамата сте съгласни.': 'Right-click a party member and choose Trade. It goes through once you both agree.', 'Занаяти': 'Crafts',
-  'Работилница, ковачница и огнище има във всяко селище. Застани до тях и натисни E.': 'Every settlement has a workshop, a forge and a hearth. Stand next to one and press E.', 'Блок и париране': 'Block and parry', 'Да тръгваме': 'Let us set out',
+  'Повален враг пази плячката си: клик или F до трупа. Чантите дават още места, носиш до пет.': 'A fallen enemy keeps its loot: click it, or press F next to the body. Bags give more slots, and you can carry five.', 'Размяна': 'Trade', 'Десен бутон върху човек от дружината и „Търгувай“. Става, щом и двамата сте съгласни.': 'Right-click a party member and choose Trade. It goes through once you both agree.', 'Занаяти': 'Crafts',
+  'Работилница, ковачница и огнище има във всяко селище. Застани до тях и натисни F.': 'Every settlement has a workshop, a forge and a hearth. Stand next to one and press F.', 'Блок и париране': 'Block and parry', 'Да тръгваме': 'Let us set out',
   'Ти даваш': 'You give', 'Злато, което даваш': 'Gold you give', 'Местата за размяна са пълни.': 'The trade slots are full.', 'Дай': 'Give',
   'Дай част': 'Give some', 'Колко да дадеш: {name}': 'How many to give: {name}', 'Съгласен': 'Agree', 'Откажи': 'Cancel',
   '{name} дава': '{name} gives', 'Решава': 'Deciding', 'от {n}': 'of {n}', 'Чакаме другия': 'Waiting for the other',

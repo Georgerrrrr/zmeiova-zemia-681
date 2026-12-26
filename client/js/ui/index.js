@@ -104,7 +104,7 @@ export function createUI({ root, state, bus, net, actions }) {
   let cur = null; const cursor = (n) => { n = /^[a-z]+$/.test(n || '') ? n : 'default'; if (n === cur) return; if (cur) document.body.classList.remove('cur-' + cur); document.body.classList.add('cur-' + n); cur = n; };
   cursor('default'); bus.on('cursor', cursor);
   return {
-    /** E при отворена плячка: взима всичко. */
+    /** F при отворена плячка: взима всичко. */
     lootAll() { if (!open.has('loot')) return false; wins.loot.api.takeAll(); return true; },
     isOpen: (id) => open.has(id),
     update(dt) {

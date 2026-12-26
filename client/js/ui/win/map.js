@@ -6,30 +6,31 @@ import { REGIONS } from '../../../shared/constants.js';
 import { MOBS, NPCS, QUESTS, ITEMS } from '../../../shared/data/index.js';
 import { h, ico, fill, btn, store } from '../dom.js';
 import { drawSign, signEl, eyeEl, listEl, getMark, setMark } from '../mapsigns.js';
-import { mapArt, fogArt, takeFresh, borderPath, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO } from '../mapart.js';
+import { mapArt, fogArt, takeFresh, borderPath, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO, BORDER } from '../mapart.js';
 import { T, LANG } from '../../i18n/index.js';
 import { questHelp } from '../../core/questhelp.js';
 
 const AREA = [['ludogorie', 26.75, 43.62], ['danube', 25.15, 43.56], ['balkan', 24.55, 42.83], ['thrace', 25.95, 42.13], ['strandzha', 27.3, 42.12], ['rhodope', 24.75, 41.72], ['rila', 23.45, 42.0], ['coast', 27.72, 42.95]].map(([id, a, b]) => ({ id, ...project(a, b) }));
 const HEAD = 'Madara, Georgia, serif', BODY = '"Segoe UI", "Noto Sans", Roboto, Arial, sans-serif';
 const spot = (type) => (p) => ({ type, key: p.id, id: p.id, name: p.name, modern: p.modern, level: p.level || 1, x: p.x, z: p.z, p }), byLevel = (a, b) => a.level - b.level, all = Object.values(POIS);
-// обикновена таблица: вид → места (поръките идват от questHelp)
-const SPOTS = {
+// вид → места (поръките идват от questHelp); прави се при отварянето, когато имената вече са преведени
+const spots = () => ({
   city: all.filter((p) => p.kind === 'city').map(spot('city')).sort(byLevel),
   boss: all.filter((p) => p.kind === 'altar').map(spot('boss')).sort(byLevel),
   dungeon: DUNGEON_GATES.map((q) => { const d = DUNGEONS[q.id], at = POIS[d.at]; return { type: 'dungeon', key: 'd:' + q.id, id: q.id, name: LANG === 'en' ? d.en : d.name, modern: at.modern, level: d.level[0], x: q.x, z: q.z, d, p: at }; }).sort(byLevel),
   place: all.filter((p) => !['city', 'altar'].includes(p.kind)).map(spot('place')).sort(byLevel),
-};
+});
+const range = (i, half) => { const v = BORDER.map((p) => (p[i] + half) * SCALE); return [Math.min(...v) - 22, Math.max(...v) + 22]; }, BX = range(0, GEO.width / 2), BY = range(1, GEO.depth / 2); // докъдето се движи картата
 const SIZE = { city: 17, boss: 15, dungeon: 16, place: 12 };
 export default {
   id: 'map', title: T('Карта на българските земи'), icon: 'map', cls: 'w-map',
   build(ctx) {
-    const { state } = ctx, here = () => surfaceAt(state.pos.x, state.pos.z), cv = h('canvas', { class: 'mapcv', 'aria-label': T('Карта') }), wrap = h('div', { class: 'mapwrap' }, cv), side = h('div', { class: 'mapside' }), body = h('div', { class: 'mapbody' }, wrap, side);
+    const SPOTS = spots(), { state } = ctx, here = () => surfaceAt(state.pos.x, state.pos.z), cv = h('canvas', { class: 'mapcv', 'aria-label': T('Карта') }), wrap = h('div', { class: 'mapwrap' }, cv), side = h('div', { class: 'mapside' }), body = h('div', { class: 'mapbody' }, wrap, side);
     const g = cv.getContext('2d'); let art = null, z = 1, cx = 0, cy = 0, vw = 0, vh = 0, dpr = 1, dirty = true, sel = null, hits = [], hot = null, fq = null, clear = 1, t0 = 0;
     const hide = new Set(store.get('map.hide', [])); let tab = store.get('map.tab', 'quest');
     const visited = (s) => (state.me?.visited || []).includes(s.id), known = (s) => (s.type === 'city' ? visited(s) : isSeen(s.x, s.z) || !!state.me?.discovered?.includes?.(s.p.id));
-    const minZ = () => Math.max(0.12, Math.min(vw / (GEO.width * 0.925 * SCALE), vh / (GEO.depth * 0.955 * SCALE))), P = (x, zz) => [((x + GEO.width / 2) * SCALE - cx) * z + vw / 2, ((zz + GEO.depth / 2) * SCALE - cy) * z + vh / 2];
-    function clamp() { z = Math.max(minZ(), Math.min(5, z)); const hw = vw / 2 / z, hh = vh / 2 / z; cx = hw * 2 >= MW ? MW / 2 : Math.max(hw, Math.min(MW - hw, cx)); cy = hh * 2 >= MH ? MH / 2 : Math.max(hh, Math.min(MH - hh, cy)); }
+    const minZ = () => Math.max(0.12, Math.min(vw / (BX[1] - BX[0]), vh / (BY[1] - BY[0]))), P = (x, zz) => [((x + GEO.width / 2) * SCALE - cx) * z + vw / 2, ((zz + GEO.depth / 2) * SCALE - cy) * z + vh / 2];
+    function clamp() { z = Math.max(minZ(), Math.min(5, z)); const hw = vw / 2 / z, hh = vh / 2 / z; const fit = (c, v, [a, b]) => (v * 2 >= b - a ? (a + b) / 2 : Math.max(a + v, Math.min(b - v, c))); cx = fit(cx, hw, BX); cy = fit(cy, hh, BY); }
     function center(x, zz, k) { cx = (x + GEO.width / 2) * SCALE; cy = (zz + GEO.depth / 2) * SCALE; if (k) z = k; clamp(); dirty = true; }
     function size() { const r = wrap.getBoundingClientRect(); if (!r.width) return; const far = vw && z <= minZ() * 1.02; vw = r.width; vh = r.height; dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); if (far) z = 0; clamp(); dirty = true; }
 

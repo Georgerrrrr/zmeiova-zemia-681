@@ -1,5 +1,6 @@
 // Рисува релефната карта на България (DEM, реки, граница) в платно, което ползват голямата карта и миникартата.
 import { RIVER_PATHS, regionAt } from '../../../shared/world.js';
+import { POIS } from '../../../shared/geo.js';
 import * as GD from '../../shared/geodata.js';
 import { store } from './dom.js';
 export const { GEO, BORDER } = GD;
@@ -46,6 +47,7 @@ export function mapArt() {
       if (performance.now() - t > 9) { await new Promise((r) => setTimeout(r)); t = performance.now(); }
     }
     g.putImageData(img, 0, 0);
+    { const [x, y] = toMap(POIS.rila_lakes.x, POIS.rila_lakes.z), r = 46, c2 = document.createElement('canvas'); c2.width = c2.height = r * 2; const q = c2.getContext('2d'); q.filter = 'blur(12px)'; q.drawImage(c, x - r, y - r, r * 2, r * 2, 0, 0, r * 2, r * 2); q.filter = 'none'; q.globalCompositeOperation = 'destination-in'; const m = q.createRadialGradient(r, r, r * 0.6, r, r, r); m.addColorStop(0, '#000'); m.addColorStop(1, '#0000'); q.fillStyle = m; q.fillRect(0, 0, r * 2, r * 2); g.drawImage(c2, x - r, y - r); } // изравненото около езерата да не личи като кутия
     g.strokeStyle = '#46565a'; riverPaths(g, toMap, SCALE * 0.8, 1); g.save(); borderPath(g); g.clip(); g.strokeStyle = '#5a8a9a'; riverPaths(g, toMap, SCALE, 1.1); g.restore(); // чуждите реки са приглушени
     return art = c;
   })();
@@ -53,7 +55,7 @@ export function mapArt() {
 
 // ---------- мъгла на войната: земите се разкриват на парчета ----------
 // Всяка област е разделена на 3–8 парчета с неправилни граници. Пази се битова карта на клетките (80 м), а не номера на парчета: така промяна в деленето не губи видяното.
-const CELL = 80, CX = Math.ceil(W / CELL), CZ = Math.ceil(D / CELL), N = CX * CZ, NEAR = 110;
+const CELL = 80, CX = Math.ceil(W / CELL), CZ = Math.ceil(D / CELL), N = CX * CZ, NEAR = 85;
 const cellX = (i) => (i % CX + 0.5) * CELL - W / 2, cellZ = (i) => ((i / CX | 0) + 0.5) * CELL - D / 2;
 const inside = (x, z) => { let c = false; for (let i = 0, j = BORDER.length - 1; i < BORDER.length; j = i++) { const [ax, az] = BORDER[i], [bx, bz] = BORDER[j]; if (az > z !== bz > z && x < (bx - ax) * (z - az) / (bz - az) + ax) c = !c; } return c; };
 let parts = null, seen = null, shown = null, seenKey = '', onChange = null, from = null, to = null, fog = null, fogK = -1;
@@ -68,6 +70,9 @@ function build() {
     let G = []; for (let k = 0; k < 6; k++) { G = S.map(() => []); for (const c of C) { let b = 0; for (let i = 1; i < S.length; i++) if (d2(c, S[i]) < d2(c, S[b])) b = i; G[b].push(c); } S = G.map((g, i) => (g.length ? [g.reduce((a, c) => a + cellX(c), 0) / g.length, g.reduce((a, c) => a + cellZ(c), 0) / g.length] : S[i])); }
     for (const g of G) if (g.length) { for (const c of g) of[c] = list.length; list.push({ region, cells: g }); }
   }
+  // откъснатите клетки се вливат в съседите: без самотни петънца
+  const move = (i, b) => { const a = list[of[i]].cells; a.splice(a.indexOf(i), 1); list[b].cells.push(i); of[i] = b; };
+  for (let k = 0; k < 4; k++) for (let i = 0; i < N; i++) if (of[i] >= 0) { const c = {}; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) { const x = i % CX + dx, z = (i / CX | 0) + dz, o = x < 0 || z < 0 || x >= CX || z >= CZ ? -1 : of[z * CX + x]; if (o >= 0) c[o] = (c[o] || 0) + 1; } const b = Object.keys(c).sort((p, q) => c[q] - c[p])[0]; if (b != null && +b !== of[i] && (c[of[i]] || 0) < 3 && list[of[i]].cells.length > 1) move(i, +b); }
   // брегът и ивицата край границата следват най-близкото парче
   const own = of.slice(); for (let i = 0; i < N; i++) if (own[i] < 0) { let b = -1, bd = 9; for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const x = i % CX + dx, z = (i / CX | 0) + dz; if (x < 0 || z < 0 || x >= CX || z >= CZ) continue; const o = own[z * CX + x], d = dx * dx + dz * dz; if (o >= 0 && d < bd) { bd = d; b = o; } } of[i] = b; if (b >= 0) list[b].cells.push(i); }
   return parts = { of, list };
@@ -109,7 +114,7 @@ function field(a) { const o = new Float32Array(FW * FH), at = (x, z) => a[Math.m
 export function takeFresh() { if (!seen) return false; const ch = seen.some((v, i) => v && !shown[i]), old = shown; shown = seen.slice(); if (seenKey) store.set('shown.' + seenKey, pack(shown)); prep(); from = ch ? field(old) : null; to = field(seen); fogK = -1; return ch; }
 function prep() {
   if (warp) return; warp = new Float32Array(FW * FH * 2); tone = new Float32Array(FW * FH); puff = new Float32Array(FW * FH); const kx = W / CELL / FW, kz = D / CELL / FH;
-  for (let y = 0, i = 0; y < FH; y++) for (let x = 0; x < FW; x++, i++) { warp[i * 2] = x * kx - 0.5 + (fbm(x * 0.05, y * 0.05) - 0.5) * 6; warp[i * 2 + 1] = y * kz - 0.5 + (fbm(x * 0.05 + 40, y * 0.05 + 17) - 0.5) * 6; const q = fbm(x * 0.018 + 5, y * 0.03 + 60), b = (s, o) => 1 - Math.abs(noise(x * s + q * 3 + o, y * s * 1.5 + q * 3) * 2 - 1); tone[i] = b(0.035, 2) * 0.5 + b(0.08, 30) * 0.3 + b(0.17, 70) * 0.2; puff[i] = noise(x * 0.09 + 3, y * 0.09 + 80); }
+  for (let y = 0, i = 0; y < FH; y++) for (let x = 0; x < FW; x++, i++) { warp[i * 2] = x * kx - 0.5 + (fbm(x * 0.05, y * 0.05) - 0.5) * 4.6; warp[i * 2 + 1] = y * kz - 0.5 + (fbm(x * 0.05 + 40, y * 0.05 + 17) - 0.5) * 4.6; const q = fbm(x * 0.018 + 5, y * 0.03 + 60), b = (s, o) => 1 - Math.abs(noise(x * s + q * 3 + o, y * s * 1.5 + q * 3) * 2 - 1); tone[i] = b(0.035, 2) * 0.5 + b(0.08, 30) * 0.3 + b(0.17, 70) * 0.2; puff[i] = noise(x * 0.09 + 3, y * 0.09 + 80); }
 }
 /** Облаците над неоткритото. k: 0..1 = колко се е разсеяла мъглата над новото. */
 export function fogArt(k = 1) {

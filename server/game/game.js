@@ -160,7 +160,7 @@ export function createGame({ storage, now }) {
   };
 
   // ---------- SELF ----------
-  const netAuras = (e) => e.auras.map((a) => ({ aura: a.aura, until: a.until, stacks: a.stacks || 1 }));
+  const netAuras = (e) => e.auras.map((a) => ({ aura: a.aura, until: a.until, stacks: a.stacks || 1, src: a.src }));
   const netCast = (c) => (c ? { ability: c.ability, start: c.start, end: c.end, kick: !!c.kick } : null);
   const SELF = {
     id: (p) => p.id, charId: (p) => p.charId, name: (p) => p.name, race: (p) => p.race, classId: (p) => p.classId, look: (p) => p.look,
