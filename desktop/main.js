@@ -25,7 +25,7 @@ app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('disable-component-update');
 
-let launcher = null, gameWin = null, quitting = false;
+let launcher = null, gameWin = null, gameGuest = false, quitting = false;
 const TUNNEL = path.join(app.isPackaged ? process.resourcesPath : path.join(DIR, 'bin', process.platform === 'win32' ? 'win' : 'linux'), process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
 const TUNNEL_LOG = path.join(DATA, 'link.log');
 let tunnel = null, link = null; // link: {state, url}
@@ -67,8 +67,10 @@ const tellCollects = () => { const p = server?.proc; if (p && reports) try { p.p
 function startTunnel(port) {
   tunnel?.stop();
   fs.rmSync(TUNNEL_LOG, { force: true });
-  tunnel = openTunnel({ bin: TUNNEL, port, log: TUNNEL_LOG, onState: (s) => { link = s; launcher?.webContents.send('link', s); } });
+  tunnel = openTunnel({ bin: TUNNEL, port, log: TUNNEL_LOG, onState: (s) => { link = s; launcher?.webContents.send('link', s); tellLink(); } });
 }
+/** Линкът и в играта, но само в прозореца на домакина. */
+function tellLink() { const w = gameWin; if (w && !w.isDestroyed() && !gameGuest && server?.mode === 'host' && link) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('applink',{detail:${JSON.stringify({ state: link.state, url: link.url })}}))`).catch(() => {}); }
 function stopLocal() {
   tunnel?.stop(); tunnel = link = null;
   const srv = server;
@@ -118,7 +120,7 @@ let assets = null; // подмяната на тежките файлове, д�
 async function openGame(origin, guest = false) {
   if (gameWin) { gameWin.focus(); return; }
   if (guest) assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets'));
-  const win = gameWin = new BrowserWindow({
+  gameGuest = guest; const win = gameWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: '#000000', show: false,
     webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   });
@@ -129,7 +131,7 @@ async function openGame(origin, guest = false) {
   const tell = () => { if (!win.isDestroyed()) win.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appscreen',{detail:${JSON.stringify({ mode, hold: canHold })}}))`).catch(() => {}); };
   const setScreen = (m) => { if (m !== 'window') whole = m; mode = m; writePrefs({ screen: m, screenWhole: whole }); if (win.isFullScreen() !== (m !== 'window')) win.setFullScreen(m !== 'window'); mouse.check(); tell(); };
   let whole = readPrefs().screenWhole === 'free' ? 'free' : 'full';
-  win.webContents.on('did-finish-load', tell); win.on('enter-full-screen', mouse.check); win.on('leave-full-screen', mouse.check);
+  win.webContents.on('did-finish-load', () => { tell(); tellLink(); }); win.on('enter-full-screen', mouse.check); win.on('leave-full-screen', mouse.check);
   win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) return win.close(); const m = /#screen=(\w+)$/.exec(url)?.[1]; if (m === 'ask') tell(); else if (SCREENS.includes(m)) setScreen(m); }); // от менюто на играта
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault()); // „Сигурен ли си" на страницата не бива да блокира затварянето
   win.webContents.on('before-input-event', (e, i) => {

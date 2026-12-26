@@ -79,3 +79,7 @@ export function deriveStats(c) {
 }
 /** Опит за следващо ниво на професия. */
 export const profXpFor = (level) => Math.round(20 + level * 4 + level * level * 0.12);
+
+/** Опит в дружина: всеки получава пълния и по 10% отгоре за всеки друг от нея, който е участвал в боя. n: колко са с него самия. */
+export const PARTY_XP = 0.1;
+export const partyXp = (n) => 1 + PARTY_XP * Math.max(0, n - 1);

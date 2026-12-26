@@ -1,0 +1,12 @@
+// Линкът за приятели вътре в играта. Домакинът го получава от приложението ('applink': {state: starting|ready|failed, url}),
+// а гостът през същия линк вече стои на него. В свят само за теб или в домашна мрежа няма какво да се праща.
+let host = null; const subs = new Set(), LINK = /^https:\/\/[a-z0-9.-]+\.trycloudflare\.com$/;
+addEventListener('applink', (e) => { host = e.detail && typeof e.detail === 'object' ? e.detail : null; for (const f of subs) f(); });
+export const onInvite = (f) => subs.add(f);
+/** → null | {state, url} */
+export function invite() { if (host) return host.state === 'ready' && !LINK.test(host.url) ? { state: 'failed' } : host; return LINK.test(location.origin) ? { state: 'ready', url: location.origin } : null; }
+export async function copyInvite() {
+  const u = invite()?.url; if (!u) return false;
+  try { await navigator.clipboard.writeText(u); return true; } catch { /* без право: старият начин */ }
+  const t = document.createElement('textarea'); t.value = u; document.body.append(t); t.select(); try { return document.execCommand('copy'); } catch { return false; } finally { t.remove(); }
+}

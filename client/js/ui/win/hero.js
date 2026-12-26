@@ -7,6 +7,7 @@ import { itemSlot, nameEl, passives } from '../gear.js';
 import { HORO_BLESSING, DEFENSE_CAP, isShield } from '../../../shared/formulas.js';
 import { T } from '../../i18n/index.js';
 import { keyName } from '../../core/keys.js';
+import { spellIcon } from '../spellart.js';
 
 const rewardEl = (me, r) => { const n = h('span', { class: 'ok rew' }, itemSlot(r.item, { cls: 'sm', me }), nameEl(r.item, 'small'), r.qty > 1 ? h('b', null, '×' + r.qty) : null); n._item = r.item; return n; };
 export const rewards = (ctx, q) => h('div', { class: 'rewards' }, h('h5', null, T('Награда')), h('p', { class: 'row' }, q.rewards?.xp ? h('span', { class: 'xpv' }, T('{xp} опит', { xp: q.rewards.xp })) : null, q.rewards?.gold ? coins(q.rewards.gold) : null), h('div', { class: 'cost' }, (q.rewards?.items || []).map((r) => ctx.tips.attach(rewardEl(ctx.state.me, r), () => itemCard(r.item, { me: ctx.state.me, qty: r.qty })))));
@@ -88,7 +89,7 @@ export const spells = {
       const m = state.me; if (!m) return; const bar = m.bar || [], P = tab === 'pass';
       fill(tabs, [['act', T('Умения')], ['pass', T('Пасивни')]].map(([k, t]) => h('button', { type: 'button', class: k === tab ? 'on' : '', 'aria-pressed': String(k === tab), onclick: () => { tab = k; picking = null; render(); } }, t))); list.hidden = strip.hidden = P; pass.hidden = !P; if (P) return passive();
       fill(list, ids().map((id) => {
-        const a = pick(ABILITIES, id); if (!a) return null; const known = (a.level || 1) <= m.level, on = bar.indexOf(id), ic = h('span', { class: 'slot big' + (known ? ' full' : '') }, ico(a.icon, known ? a.color : null)); tips.attach(ic, () => abilityCard(id, { me: m }));
+        const a = pick(ABILITIES, id); if (!a) return null; const known = (a.level || 1) <= m.level, on = bar.indexOf(id), ic = h('span', { class: 'slot big' + (known ? ' full' : '') }, spellIcon(a)); tips.attach(ic, () => abilityCard(id, { me: m }));
         if (known) dnd.source(ic, () => { tips.hide(); return { kind: 'ability', id, ghost: h('span', { class: 'slot full' }, barIcon(id)) }; });
         return h('div', { class: 'spell' + (known ? '' : ' off') + (picking === id ? ' pick' : '') }, ic, h('div', { class: 'pb' }, h('div', { class: 'row' }, h('b', null, a.name), h('em', null, known ? (on >= 0 ? (keyName('bar' + on) ? T('клавиш {on}', { on: keyName('bar' + on) }) : T('в лентата')) : T('извън лентата')) : T('ниво {level}', { level: a.level }))), h('small', null, a.desc), h('small', { class: 'dim' }, [a.cost ? `${a.cost} ${resOf(m.classId).name.toLowerCase()}` : T('без разход'), a.castTime ? num(a.castTime) + T(' сек изричане') : T('мигновено'), a.cooldown ? num(a.cooldown) + T(' сек презареждане') : ''].filter(Boolean).join(' · '))), known ? h('button', { class: 'ib', 'aria-label': T('Сложи в лентата'), onclick: () => { picking = picking === id ? null : id; render(); } }, ico(picking === id ? 'check' : 'plus')) : ico('lock', null, 'faint'));
       }));

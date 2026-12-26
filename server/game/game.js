@@ -1,7 +1,7 @@
 // Ядро на играта: свят, сесии, движение, снимки. Без node и DOM: върви и в браузъра (соло).
 import { BREATH_MS, MOUNT_CAST_MS, TICK_HZ, SNAP_HZ, VIEW_RADIUS, MAX_LEVEL, SPEED, STAMINA, DODGE, INTERACT_RANGE, POIS_, CITIES_ } from './refs.js';
 import { heightAt, waterAt, inBounds, inSafeZone, isWalkable, regionAt, slopeAt, MAX_WALK_SLOPE } from '../../shared/world.js';
-import { deriveStats, xpForLevel, mobXp } from '../../shared/formulas.js';
+import { deriveStats, xpForLevel, mobXp, partyXp } from '../../shared/formulas.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { NPCS } from '../../shared/data/npcs.js';
 import { CLASSES } from '../../shared/data/classes.js';
@@ -120,9 +120,9 @@ export function createGame({ storage, now }) {
   function onMobKilled(mob, credited) {
     const def = mob.def, list = (credited || []).filter((p) => p && world.players.has(p.id));
     if (!def || !list.length || mob.escort) return;
-    const n = list.length, share = def.boss || n === 1 ? 1 : (1 + 0.25 * (n - 1)) / n;
+    const n = list.length;
     for (const p of list) {
-      const xp = p.level >= MAX_LEVEL ? 0 : Math.round(mobXp(def.xp || 0, mob.level, p.level) * share);
+      const xp = p.level >= MAX_LEVEL ? 0 : Math.round(mobXp(def.xp || 0, mob.level, p.level) * partyXp(list.filter((q) => world.sameParty(p, q)).length)); // опитът не се дели
       const gold = Math.round(randInt(def.gold?.[0] || 0, def.gold?.[1] || 0) * (def.boss ? 1 : 1 / n));
       const items = G.rollLoot(def.loot); // всеки хвърля за себе си: никой не краде плячка
       G.leaveLoot(mob, p, items, gold); // чака в трупа

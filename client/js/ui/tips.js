@@ -3,6 +3,7 @@ import { ABILITIES, AURAS, CLASSES, PROFESSIONS } from '../../shared/data/index.
 import { QUALITY } from '../../shared/constants.js';
 import { h, ico } from './dom.js';
 import { item, SLOT, WEAPON, TYPE, TOOL, SCHOOL, SCHOOL_COLOR, statText, num, resOf, pick } from './names.js';
+import { spellIcon } from './spellart.js';
 import { better, quality } from './gear.js';
 import { T } from '../i18n/index.js';
 
@@ -45,7 +46,7 @@ export function abilityCard(id, { me } = {}) {
   }
   const cd = a.cooldown * (st?.cooldown ?? 1), low = me && a.level > me.level;
   return h('div', { class: 'card', style: { '--q': a.color || '#d8a93a' } },
-    h('header', null, h('span', { class: 'slot big' }, ico(a.icon, a.color)), h('div', null, h('h4', null, a.name), h('small', null, a.classId ? pick(CLASSES, a.classId)?.name : a.common ? T('За всеки герой') : T('Дар на рода')))),
+    h('header', null, h('span', { class: 'slot big' }, spellIcon(a)), h('div', null, h('h4', null, a.name), h('small', null, a.classId ? pick(CLASSES, a.classId)?.name : a.common ? T('За всеки герой') : T('Дар на рода')))),
     h('p', { class: 'row' }, h('span', null, a.cost ? `${a.cost} ${resOf(me?.classId || a.classId).name.toLowerCase()}` : T('Без разход')), h('span', null, a.range > 0 && a.target !== 'self' ? T('{range} м', { range: a.range }) : T('Върху теб'))),
     h('p', { class: 'row' }, h('span', null, a.castTime ? T('{castTime} сек', { castTime: num(a.castTime) }) : T('Мигновено')), h('span', null, cd ? T('Презареждане {cd} сек', { cd: num(cd) }) : '')),
     line(a.desc), parts, low ? line(T('Научаваш го на ниво {level}', { level: a.level }), 'bad') : null);

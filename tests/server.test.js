@@ -607,3 +607,12 @@ test('конска поща: вози по пътя между всички гр
   const mob = { kind: 'mob', id: 'x', def: {} }; assert.equal(world.combat.canAttack(mob, a.p), false);
   game.save(); const saved = [...setup(storage).game.world.entities.values()].length; assert.ok(saved); run(60e3); assert.equal(a.p.ride, null); assert.equal(a.p.mounted, false); const o = CITIES.find((c) => c.id === 'odesos'); assert.ok(Math.hypot(a.p.x - o.x, a.p.z - o.z) < o.radius * 0.5);
 });
+
+test('дружината не дели опита, а дава отгоре', async () => {
+  const { partyXp, mobXp } = await import('../shared/formulas.js'); assert.deepEqual([1, 2, 5].map((n) => +partyXp(n).toFixed(2)), [1, 1.1, 1.4]);
+  const { client, run, world } = setup(), a = client(), b = client(), c = client(); a.enter('igrach1', 'Аспар'); b.enter('igrach2', 'Бояр'); c.enter('igrach3', 'Цвета');
+  const def = MOBS.gligan, mob = { mob: 'gligan', def, level: 1, x: a.p.x, y: a.p.y, z: a.p.z }, full = mobXp(def.xp, 1, 1), got = (q) => { const x = q.p.xp; return () => q.p.xp - x; };
+  let g = [a, b, c].map(got); world.onMobKilled({ ...mob, id: 'm1' }, [a.p, b.p]); assert.deepEqual(g.map((f) => f()), [full, full, 0], 'непознати: всеки своето');
+  a.send({ t: 'party', op: 'invite', name: b.p.name }); run(100); b.send({ t: 'party', op: 'accept' }); run(100); assert.ok(world.sameParty(a.p, b.p));
+  g = [a, b, c].map(got); world.onMobKilled({ ...mob, id: 'm2' }, [a.p, b.p, c.p]); const up = Math.round(full * 1.1); assert.deepEqual(g.map((f) => f()), [up, up, full]);
+});

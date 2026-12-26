@@ -3,9 +3,11 @@
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
   { v: '0.3.34', date: '2026-12-26',
+    changed: [['В дружина опитът вече не се дели: всеки получава пълния и още 10% за всеки друг от дружината в боя', 'Experience is no longer split in a party: everyone gets the full amount, plus 10% for each other party member in the fight'],
+      ['Всяко умение вече има своя цветна картинка и лесно се различава в лентата', 'Every ability now has its own colorful picture and is easy to tell apart on the action bar']],
+    added: [['Линкът за приятели се копира и вътре в играта: Esc или прозорецът „Дружина“', 'Copy the link for friends inside the game too: Esc or the party window'],
+      ['Какво е ново: след всяко обновяване виждаш какво е сменено. После е в менюто (Esc) и долу в началния екран', 'Update notes: after every update you see what has changed. Later you can find them in the menu (Esc) and at the bottom of the launcher']],
     fixed: [['Линкът за приятели става по-сигурно: играта вече изчаква адреса, вместо да започва отначало', 'The link for friends is more reliable: the game now waits for the address instead of starting over']] },
-  { v: '0.3.33', date: '2026-12-26',
-    added: [['Какво е ново: след всяко обновяване виждаш какво е сменено. После е в менюто (Esc) и долу в началния екран', 'Update notes: after every update you see what has changed. Later you can find them in the menu (Esc) and at the bottom of the launcher']] },
   { v: '0.3.31', date: '2026-12-26',
     changed: [['Странноприемницата ясно показва кога вече е твоят дом и как да го смениш', 'The inn now clearly shows when it is already your home and how to change it']],
     fixed: [['Покривите в градовете вече не изчезват, когато ги гледаш отдолу', 'Roofs in towns no longer disappear when you look at them from below'],

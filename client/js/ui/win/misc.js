@@ -5,25 +5,31 @@ import { h, ico, fill, btn, bar, store } from '../dom.js';
 import { portrait } from '../portrait.js';
 import { pick } from '../names.js';
 import { ICON_AUTHORS } from '../icons.js';
+import { copyInvite, invite as friendLink, onInvite } from '../../core/invite.js';
 import { newsBody } from '../news.js';
 import { appScreen, onAppScreen, setAppScreen, canFullscreen, isFullscreen, toggleFullscreen, wasKicked } from '../../core/fullscreen.js';
 import { T, LANG, LANGS } from '../../i18n/index.js';
 
+/** Бутонът за линка: null, когато няма какво да се праща. make(текст, действие) прави самия бутон. */
+const inviteBtn = (ctx, make) => {
+  const v = friendLink(); if (!v) return null; const t = v.state === 'ready' ? T('Копирай линка за приятели') : v.state === 'failed' ? T('Линкът за приятели не стана') : T('Линкът за приятели се прави…');
+  return make(t, async (e) => { const s = friendLink()?.state, b = e?.currentTarget?.querySelector('span'); if (s === 'ready' && b) { b.textContent = T('Копирано'); setTimeout(() => { b.textContent = t; }, 1800); } if (s === 'ready') ctx.toast(...(await copyInvite() ? [T('Линкът е копиран. Прати го на приятел: Ctrl+V.'), 'info'] : [T('Линкът не можа да се копира. Вземи го от началния екран.'), 'error'])); else ctx.toast(s === 'failed' ? T('Натисни „Опитай пак“ в началния екран на играта.') : T('Линкът още се прави. Опитай след малко.'), 'info'); });
+};
 const EMOTES = [['wave', T('Помахай'), 'wave'], ['dance', T('Хоро'), 'dance'], ['cheer', T('Викни'), 'cheer'], ['bow', T('Поклон'), 'bow_emote'], ['sit', T('Седни'), 'sit']];
 export const social = {
   id: 'social', title: T('Дружина'), icon: 'people', cls: 'w-social', side: 'left',
   build(ctx) {
-    const { state, net, actions } = ctx, mem = h('div', { class: 'members' }), near = h('div', { class: 'rows' }), pvp = h('div'), online = h('small', { class: 'dim' }); let sig = '';
+    const { state, net, actions } = ctx, mem = h('div', { class: 'members' }), near = h('div', { class: 'rows' }), pvp = h('div'), online = h('small', { class: 'dim' }), link = h('div'); let sig = '';
     const name = h('input', { class: 'inp', maxLength: 16, placeholder: T('Име на приятел'), 'aria-label': T('Име на играч'), onkeydown: (e) => { if (e.key === 'Enter') invite(name.value); } }), invite = (n) => { n = n.trim(); if (n) { net.send({ t: 'party', op: 'invite', name: n }); name.value = ''; } };
     function render() {
-      const p = state.party || [], me = state.me;
-      fill(mem, p.length ? p.map((m) => { const hb = bar('hp', T('Живот')); hb.set(m.hp || 0, m.maxHp || 1); const c = pick(CLASSES, m.classId), n = h('div', { class: 'member' + (m.online === false ? ' off' : '') }, h('span', { class: 'medal sm', style: { '--cc': c?.color } }, ico(c?.icon || 'person')), h('div', { class: 'pb' }, h('div', { class: 'row' }, h('b', null, m.name, m.leader ? ico('crown') : null), h('em', null, `${c?.name || ''} ${m.level}`)), hb.el), m.id !== me.id ? h('button', { class: 'ib', 'aria-label': T('Още за {name}', { name: m.name }), title: T('Размяна, шепот, изгонване'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); ctx.pmenu.show({ id: m.id, x: r.left, y: r.bottom + 4 }); } }, h('b', { class: 'dots' }, '⋮')) : null); if (m.id !== me.id) ctx.pmenu.attach(n, m.id); return n; }) : h('p', { class: 'empty' }, T('Сам си. Покани до {PARTY_MAX} приятели: опитът се дели, а боят е по-весел.', { PARTY_MAX: PARTY_MAX - 1 })), p.length ? btn(T('Напусни дружината'), () => net.send({ t: 'party', op: 'leave' }), 'small red') : null);
+      const p = state.party || [], me = state.me; fill(link, inviteBtn(ctx, (t, fn) => btn(t, fn, 'gold')));
+      fill(mem, p.length ? p.map((m) => { const hb = bar('hp', T('Живот')); hb.set(m.hp || 0, m.maxHp || 1); const c = pick(CLASSES, m.classId), n = h('div', { class: 'member' + (m.online === false ? ' off' : '') }, h('span', { class: 'medal sm', style: { '--cc': c?.color } }, ico(c?.icon || 'person')), h('div', { class: 'pb' }, h('div', { class: 'row' }, h('b', null, m.name, m.leader ? ico('crown') : null), h('em', null, `${c?.name || ''} ${m.level}`)), hb.el), m.id !== me.id ? h('button', { class: 'ib', 'aria-label': T('Още за {name}', { name: m.name }), title: T('Размяна, шепот, изгонване'), onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); ctx.pmenu.show({ id: m.id, x: r.left, y: r.bottom + 4 }); } }, h('b', { class: 'dots' }, '⋮')) : null); if (m.id !== me.id) ctx.pmenu.attach(n, m.id); return n; }) : h('p', { class: 'empty' }, T('Сам си. Покани до {PARTY_MAX} приятели: всеки получава пълния опит и още 10% за всеки друг в боя.', { PARTY_MAX: PARTY_MAX - 1 })), p.length ? btn(T('Напусни дружината'), () => net.send({ t: 'party', op: 'leave' }), 'small red') : null);
       const ids = new Set(p.map((m) => m.id)), ps = [...state.ents.values()].filter((e) => e.kind === 'player' && !ids.has(e.id));
       fill(near, ps.length ? ps.slice(0, 12).map((e) => ctx.pmenu.attach(h('div', { class: 'rowb' }, h('span', { class: 'medal sm' }, portrait(e)), h('span', { class: 'nm' }, e.name), h('em', null, e.level), btn(T('Покани'), () => invite(e.name), 'small')), e.id)) : h('p', { class: 'empty' }, T('Наоколо няма други юнаци.')));
       fill(pvp, h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!me.pvp, onchange: (e) => net.send({ t: 'pvp', on: e.target.checked }) }), T('Двубои: други юнаци с вдигнат меч могат да те нападат'))); fill(online, T('Хора в света: {online}', { online: state.online || 1 }));
     }
-    const mk = () => (state.party || []).map((m) => [m.id, m.hp, m.maxHp, m.level, m.online, m.leader].join()).join('|') + [...state.ents.values()].filter((e) => e.kind === 'player').map((e) => e.id) + state.online + !!state.me?.pvp;
-    return { el: h('div', { class: 'col scroll' }, h('div', { class: 'tools' }, name, btn(T('Покани'), () => invite(name.value), 'gold', 'plus')), mem, h('h5', null, T('Около теб')), near, h('h5', null, T('Жестове')), h('div', { class: 'emotes' }, EMOTES.map(([id, t, ic]) => h('button', { class: 'emote', onclick: () => { if (actions.emote) actions.emote(id); else net.send({ t: 'emote', id }); } }, ico(ic), h('span', null, t)))), pvp, online), open() { sig = mk(); render(); }, refresh() {}, tick() { const s = mk(); if (s !== sig) { sig = s; render(); } } };
+    const mk = () => (state.party || []).map((m) => [m.id, m.hp, m.maxHp, m.level, m.online, m.leader].join()).join('|') + [...state.ents.values()].filter((e) => e.kind === 'player').map((e) => e.id) + state.online + !!state.me?.pvp + friendLink()?.state;
+    return { el: h('div', { class: 'col scroll' }, h('div', { class: 'tools' }, name, btn(T('Покани'), () => invite(name.value), 'gold', 'plus')), link, mem, h('h5', null, T('Около теб')), near, h('h5', null, T('Жестове')), h('div', { class: 'emotes' }, EMOTES.map(([id, t, ic]) => h('button', { class: 'emote', onclick: () => { if (actions.emote) actions.emote(id); else net.send({ t: 'emote', id }); } }, ico(ic), h('span', null, t)))), pvp, online), open() { sig = mk(); render(); }, refresh() {}, tick() { const s = mk(); if (s !== sig) { sig = s; render(); } } };
   },
 };
 
@@ -74,7 +80,7 @@ export const menu = {
     function main() {
       const kicked = wasKicked();
       return [kicked ? item('back', T('Обратно на цял екран'), async () => { await full(); ctx.close('menu'); }, null, 'top') : null,
-        item('resume', T('Продължи'), () => ctx.close('menu'), null, kicked ? '' : 'top'),
+        item('resume', T('Продължи'), () => ctx.close('menu'), null, kicked ? '' : 'top'), inviteBtn(ctx, (t, fn) => item('invite', t, fn)),
         state.isTouch ? h('div', { class: 'tiles' }, ON_PHONE.map(([id, ic, t]) => h('button', { type: 'button', class: 'tile', onclick: () => ctx.open(id, null, true) }, ico(ic), h('span', null, t)))) : null,
         h('hr'), item('settings', T('Настройки'), () => show('settings', tab)), ctx.layout?.can() ? item('layout', T('Подреди екрана'), () => ctx.layout.start()) : null, go('help', T('Помощ'), keyName('help')), go('news', T('Какво е ново')), go('report', T('Докладвай проблем'), keyName('report')),
         h('hr'), canFullscreen() && !kicked ? item('full', isFullscreen() ? T('Излез от цял екран') : T('Цял екран'), full, 'F11') : null,
@@ -101,6 +107,7 @@ export const menu = {
       const list = [...w.querySelectorAll('button,input')].filter((n) => n.tabIndex >= 0 && n.offsetParent && !n.closest('.wh')), all = e.code === 'Tab' ? [...w.querySelectorAll('.wh button')].filter((n) => n.offsetParent).concat(list) : list, i = all.indexOf(a);
       all[i < 0 ? (dir > 0 ? all.indexOf(list[0]) : all.length - 1) : (i + dir + all.length) % all.length]?.focus();
     }, true);
+    onInvite(() => { if (opened && view === 'main') show('main', document.activeElement?.dataset?.k); });
     onAppScreen(() => { if (opened && !wait) show(view, document.activeElement?.dataset?.k); });
     document.addEventListener('fullscreenchange', () => { if (opened && view === 'main') show('main', el.contains(document.activeElement) ? document.activeElement.dataset.k : 'resume'); });
     return { el, open() { opened = true; show('main', wasKicked() ? 'back' : 'resume'); }, close() { opened = false; wait = null; }, back() { if (view === 'main') return false; show('main', 'settings'); return true; }, refresh() {} };

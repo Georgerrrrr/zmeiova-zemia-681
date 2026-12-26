@@ -1,4 +1,5 @@
 // Клетки за предмети и умения: общи за раница, герой, сандък, търговец и лента.
+import { spellIcon } from './spellart.js';
 import { ABILITIES } from '../../shared/data/index.js';
 import { QUALITY } from '../../shared/constants.js';
 import { h, ico, fill } from './dom.js';
@@ -75,7 +76,7 @@ export function equipSlot(ctx, slot) {
   return n;
 }
 /** Съдържание на клетка от лентата: умение или предмет. */
-export function barIcon(id) { if (!id) return null; if (id.startsWith('item:')) return itemIcon(id.slice(5)); const a = pick(ABILITIES, id); return a ? ico(a.icon, a.color) : ico('help'); }
+export function barIcon(id) { if (!id) return null; if (id.startsWith('item:')) return itemIcon(id.slice(5)); return spellIcon(pick(ABILITIES, id)); }
 export const barCard = (id, me) => !id ? null : id.startsWith('item:') ? itemCard(id.slice(5), { me }) : abilityCard(id, { me });
 /** Прави елемента клетка i от лентата: приема умения/предмети и може да се влачи. */
 export function wireBar(ctx, el, i) {
