@@ -30,7 +30,7 @@ const join = async (a) => { if (await run('Търся сървъра…', () => 
 async function refresh() {
   const i = await api.info();
   if (!i.ok) return fail(i.error);
-  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update);
+  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update); showHeroes(i.heroes);
   $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
   $('recentList').replaceChildren(...i.recent.map((a) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => join(a); return b; }));
   if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
@@ -50,8 +50,22 @@ $('saves').onclick = () => run('', api.openSaves);
 $('copyLink').onclick = async () => { if (await run('', () => api.copy($('link').textContent))) { $('copyLink').textContent = 'Копирано'; setTimeout(() => { $('copyLink').textContent = 'Копирай линка'; }, 1500); } };
 $('retryLink').onclick = () => run('', api.retryLink);
 function showUpdate(s) {
-  $('update').hidden = !s || s.state === 'none'; $('updateGo').hidden = !['found', 'failed'].includes(s?.state); if ($('update').hidden) return;
-  $('updateText').textContent = { found: `Има нова версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия${s.mb ? ` (${s.mb} MB)` : ''}… ${s.percent || 0}%`, ready: 'Инсталирам: около минута. Иконата няма да работи, докато не свърши. Играта ще се пусне сама.', failed: 'Обновяването не стана. Провери интернета си и опитай пак.' }[s.state];
+  const st = s?.state, bar = $('updateBar');
+  $('update').hidden = !s || st === 'none'; $('updateGo').hidden = !['found', 'failed'].includes(st); if ($('update').hidden) return;
+  $('updateGo').textContent = st === 'failed' ? 'Опитай пак' : 'Обнови'; bar.hidden = st !== 'loading'; bar.value = s.percent || 0;
+  const load = `${s.percent || 0}%${s.mb ? ` от ${s.mb} MB` : ''}`;
+  $('updateText').textContent = (s.quick ? {
+    loading: `Свалям версия ${s.version}: ${load}. Можеш да играеш през това време.`, waiting: `Версия ${s.version} е свалена. Ще се включи, щом излезеш от играта и спреш сървъра.`,
+    done: `Играта е обновена до версия ${s.version}.`, failed: 'Обновяването прекъсна. Играта работи със сегашната версия.',
+  } : {
+    found: `Има голямо обновяване до версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия… ${load}`,
+    ready: 'Инсталирам: около минута. Иконата няма да работи, докато не свърши. Играта ще се пусне сама.', failed: 'Обновяването не стана. Провери интернета си и опитай пак.',
+  })[st] || '';
+  if (st === 'done') $('version').textContent = `Версия ${s.version}`;
+}
+function showHeroes(list) {
+  $('heroes').hidden = !list?.length;
+  $('heroList').replaceChildren(...(list || []).map((h) => { const li = document.createElement('li'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = h.name; t.textContent = `${h.cls}, ниво ${h.level}`; li.append(b, t); return li; }));
 }
 // Докладите са само за собственика: при играчите разделът не се вижда. Ctrl+Shift+F2 го отваря; с въведен ключ стои открит.
 let owner = false;
@@ -73,6 +87,7 @@ $('repForm').onsubmit = async (e) => { e.preventDefault(); const key = $('repKey
 api.onReports(showReports);
 $('updateGo').onclick = () => run('', api.update);
 api.onUpdate(showUpdate);
+addEventListener('focus', async () => { const i = await api.info(); if (i.ok) showHeroes(i.heroes); });
 api.onLink(showLink);
 api.onServerDied((msg) => { show('home'); fail(msg); });
 refresh();

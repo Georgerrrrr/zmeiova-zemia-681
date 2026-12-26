@@ -293,3 +293,6 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 **Местни събития (bus, от lead):** `combat` {on:bool}; `castFail` {why:'res'|'range'|'cd'|'target'|'face'|'other', ability}; `danger` {on:bool, left:ms} (играчът стои в чужд телеграф); `swingOn` {on} (автоатаката: `state.attacking`). Интерфейсът и звукът само слушат.
 **Сървърни грешки при умения:** `error.code`: `no_mana`|`range`|`cooldown`|`no_target`|`stunned`|`rooted`|`cant`|`stamina`, и `error.ability`; сървърът сам обръща героя към целта; клиентът ги превежда в `castFail.why`.
 **Файлове:** character-artist държи и `render/ability-*.js`, `models-chariot.js`, `models-dungeon.js`, `models-epic2.js`; world-smith: `world-inn.js`, `world-dungeon.js`; audio-bard: `signals.js`, `spells.js`.
+
+## 17. Обновяване на приложението
+`desktop/boot.js` е единственото в app.asar; лаунчерът, сървърът и клиентът са в `resources/game` и се обновяват файл по файл (`desktop/quick.js`) в `<данни>/igra/<версия>` от `igra.json` + `igra-<версия>.pack` в изданието `windows`. Инсталираното и прекият път не се пипат. Пълен инсталатор се тегли само при смяна на `engine` (`desktop/manifest.cjs`: boot.js, Electron, electron-updater, cloudflared), затова не ги сменяй без нужда. Нов файл в `desktop/` се добавя във filter-а на `electron-builder.yml`.

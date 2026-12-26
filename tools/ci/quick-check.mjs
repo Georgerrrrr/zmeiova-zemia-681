@@ -1,0 +1,26 @@
+// Бързо обновяване на истински Windows: лаунчерът остава отворен, тегли се само разликата, инсталираното и прекият път не се пипат, играта тръгва с новите файлове.
+import { _electron } from 'playwright-core';
+import { execFileSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+const V = '0.3.99990', DATA = path.join(os.tmpdir(), 'zemia681-quick'), SRC = path.resolve('dist/quick-src'), FEED = path.resolve('dist/quick-feed'), sleep = (t) => new Promise((r) => setTimeout(r, t)), step = (t) => console.log('✔ ' + t), must = (v, t) => { if (!v) throw new Error('НЕ МИНА: ' + t); step(t); };
+const until = async (f, t, ms) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(250)) { const v = await f(); if (v) { step(t); return v; } } throw new Error('НЕ МИНА навреме: ' + t); };
+fs.rmSync(DATA, { recursive: true, force: true }); fs.cpSync('dist/desktop/win-unpacked/resources/game', SRC, { recursive: true });
+fs.appendFileSync(path.join(SRC, 'client/js/main.js'), '\n// бърза проба\n'); const g = JSON.parse(fs.readFileSync(path.join(SRC, 'game.json'), 'utf8')), b = fs.readFileSync(path.join(SRC, 'client/js/main.js'));
+g.version = V; g.files['client/js/main.js'] = [crypto.createHash('sha256').update(b).digest('hex'), b.length]; fs.writeFileSync(path.join(SRC, 'game.json'), JSON.stringify(g));
+execFileSync(process.execPath, ['tools/pack-update.mjs', SRC, FEED], { stdio: 'inherit' });
+let sent = 0; const srv = http.createServer((q, r) => { const f = path.join(FEED, path.basename(q.url.split('?')[0])); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } const m = /^bytes=(\d+)-(\d+)$/.exec(q.headers.range || ''), a = m ? +m[1] : 0, z = m ? +m[2] : fs.statSync(f).size - 1; sent += z - a + 1; r.writeHead(m ? 206 : 200, { 'Content-Length': z - a + 1 }); fs.createReadStream(f, { start: a, end: z }).pipe(r); });
+await new Promise((d) => srv.listen(0, '127.0.0.1', d));
+const root = path.join(process.env.LOCALAPPDATA, 'Programs'), find = () => fs.existsSync(root) && fs.readdirSync(root).map((d) => path.join(root, d, 'ZemiaNaZmeiove.exe')).find((f) => fs.existsSync(f));
+execFileSync(path.resolve('dist/desktop', fs.readdirSync('dist/desktop').find((f) => f.endsWith('-instalator.exe'))), ['/S'], { timeout: 300000 }); const exe = await until(find, 'играта е инсталирана', 60000);
+const desk = path.join(os.homedir(), 'Desktop'), stamp = () => JSON.stringify([fs.statSync(exe).mtimeMs, fs.statSync(path.join(path.dirname(exe), 'resources/game/client/js/main.js')).size, ...fs.readdirSync(desk).filter((f) => f.startsWith('681')).map((f) => [f, fs.statSync(path.join(desk, f)).mtimeMs])]), before = stamp();
+const run = async () => { const app = await _electron.launch({ executablePath: exe, args: ['--enable-unsafe-swiftshader'], env: { ...process.env, Z681_DATA: DATA, Z681_FEED: `http://127.0.0.1:${srv.address().port}/` }, timeout: 90000 }); app.process().stderr.on('data', (d) => process.stderr.write(d)); const w = await app.firstWindow(); await w.waitForSelector('#solo'); return [app, w]; };
+let [app, w] = await run(); let closed = false; app.on('close', () => { closed = true; }); const t = Date.now();
+await until(async () => (await w.textContent('#version')).includes(V), 'лаунчерът показва новата версия, без да се затваря', 90000); must(!closed && await w.isVisible('#solo'), `остана отворен; ${((Date.now() - t) / 1000).toFixed(1)} сек, ${(sent / 1e6).toFixed(1)} MB`); must(sent < 5e6, 'тегли само разликата');
+const p = app.waitForEvent('window', { timeout: 60000 }); await w.click('#solo'); const game = await p; await game.waitForFunction(() => window.__game, null, { timeout: 150000 });
+must((await game.evaluate(async () => (await fetch('/js/main.js')).text())).includes('// бърза проба'), 'играта тръгва с новите файлове'); await app.close(); await sleep(1500);
+[app, w] = await run(); await until(async () => (await w.textContent('#version')).includes(V), 'след ново пускане е пак новата', 20000); await app.close();
+must(stamp() === before, 'инсталираното и прекият път не са пипани'); console.log('Бързото обновяване мина.'); process.exit(0);

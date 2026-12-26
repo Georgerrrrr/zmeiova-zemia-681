@@ -6,3 +6,10 @@
     WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
   ${endIf}
 !macroend
+
+; При истинско премахване изтеглените версии на играта си отиват; записите остават.
+!macro customUnInstall
+  ${ifNot} ${isUpdated}
+    RMDir /r "$APPDATA\Zemia681\igra"
+  ${endIf}
+!macroend

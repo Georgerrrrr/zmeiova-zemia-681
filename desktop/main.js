@@ -1,6 +1,7 @@
 // 681: Земя на змейове. Приложение за компютър: сам, сървър за приятели или влизане в чужд сървър.
 import { randomUUID } from 'node:crypto';
 import { createUpdater } from './updater.js';
+import { readHeroes } from './heroes.js';
 import { useLocalAssets } from './local-assets.js';
 import { createReports, createVault, apiFor, receiverUrl } from './reports.js';
 import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, safeStorage, session, shell, utilityProcess } from 'electron';
@@ -11,12 +12,11 @@ import { openTunnel } from './tunnel.js';
 import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin, noAnswer } from './net-util.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
-const GAME = app.isPackaged ? path.join(process.resourcesPath, 'game') : path.join(DIR, '..');
+const shellApp = globalThis.z681; // от boot.js
+let GAME = shellApp.game; // бързото обновяване го сменя, без да затваря лаунчера
 const LAUNCHER = pathToFileURL(path.join(DIR, 'ui', 'launcher.html')).href;
 const ICON = path.join(DIR, 'ui', 'icon.png');
-app.setName('681 Земя на змейове');
-const DATA = process.env.Z681_DATA || path.join(app.getPath('appData'), 'Zemia681');
-app.setPath('userData', DATA);
+const DATA = shellApp.data;
 const SAVES = path.join(DATA, 'save'), PREFS = path.join(DATA, 'prefs.json'), REPORTS = path.join(SAVES, 'reports');
 
 // По-старите видеокарти често са в черния списък на Chromium, макар да се справят.
@@ -53,7 +53,7 @@ async function startLocal(mode, port) {
       if (srv.ready && !srv.stopping) serverDied();
       fail(new Error('Сървърът спря, преди да е готов.'));
     });
-    proc.postMessage({ type: 'start', entry: path.join(GAME, 'server', 'index.js'), port, saveDir: SAVES, version: app.getVersion(), host: mode === 'host' ? '0.0.0.0' : '127.0.0.1' });
+    proc.postMessage({ type: 'start', entry: path.join(GAME, 'server', 'index.js'), port, saveDir: SAVES, version: shellApp.version, host: mode === 'host' ? '0.0.0.0' : '127.0.0.1' });
   });
   tellCollects();
   return srv;
@@ -101,7 +101,7 @@ function showLauncher() {
     webPreferences: { ...webPreferences, preload: path.join(DIR, 'preload.cjs') },
   });
   lock(launcher, (u) => u === LAUNCHER);
-  launcher.loadURL(LAUNCHER);
+  launcher.loadURL(LAUNCHER); launcher.webContents.once('did-finish-load', () => shellApp.started());
   launcher.on('close', (e) => {
     if (quitting || server?.mode !== 'host' || !server.ready) return;
     const r = dialog.showMessageBoxSync(launcher, { type: 'question', buttons: ['Остави го пуснат', 'Спри и излез'], defaultId: 0, cancelId: 0, title: 'Сървърът работи', message: 'Да спра ли сървъра?', detail: 'Приятелите ти ще бъдат изхвърлени от играта. Героите и светът се записват.' });
@@ -130,7 +130,7 @@ async function openGame(origin, guest = false) {
     gameWin = null; assets?.off(); assets = null;
     if (quitting) return;
     if (server?.mode === 'solo') await stopLocal();
-    showLauncher();
+    showLauncher(); updater.settle();
   });
   // само нашият прозорец знае ключа на домакина; гостите не могат да отворят админ панела
   try { await win.loadURL(origin + '/' + (!guest && server ? '#host=' + server.key : '')); } catch (e) { win.destroy(); throw new Error('Играта не можа да се зареди от този адрес.', { cause: e }); }
@@ -150,7 +150,7 @@ function handle(name, fn, exclusive = false) {
   });
 }
 const hostInfo = () => (server?.mode === 'host' && server.ready ? { port: server.port, addresses: lanAddresses(), link } : null);
-handle('info', () => ({ version: app.getVersion(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
+handle('info', async () => ({ version: shellApp.version, heroes: await readHeroes(SAVES, GAME), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
 handle('solo', async () => { const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
 handle('host', async (arg) => {
   const port = Number(arg) || DEFAULT_PORT;
@@ -161,7 +161,7 @@ handle('host', async (arg) => {
   return { hosting: hostInfo() };
 }, true);
 handle('retryLink', () => { if (hostInfo()) tunnel?.retry(); });
-handle('stopHost', async () => { gameWin?.destroy(); await stopLocal(); }, true);
+handle('stopHost', async () => { gameWin?.destroy(); await stopLocal(); setTimeout(() => updater.settle(), 50); }, true);
 handle('enterHosted', async () => { if (!hostInfo()) throw new Error('Сървърът не работи.'); await openGame(`http://127.0.0.1:${server.port}`); }, true);
 handle('join', async (address) => {
   const origin = serverOrigin(address);
@@ -176,8 +176,10 @@ handle('join', async (address) => {
   const shown = origin.replace(/^http:\/\//, '');
   if (!/trycloudflare\.com$|^(127\.|localhost)/.test(shown)) writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
 }, true);
-const updater = createUpdater({ app, onState: (s) => launcher?.webContents.send('update', s) });
-handle('update', async () => { if (gameWin || server) throw new Error('Първо излез от играта и спри сървъра, после обнови.'); await updater.install(stopLocal); });
+const updater = createUpdater({ app, shell: shellApp, fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), free: () => !gameWin && !server && !busy, onState: (s) => launcher?.webContents.send('update', s),
+  /** Новите файлове са готови: следващото „Играй" тръгва с тях. Сменил ли се е и лаунчерът, пуска се наново за миг. */
+  async apply({ dir, version, shell: fresh }) { GAME = shellApp.game = dir; shellApp.version = version; if (fresh) { app.relaunch(); app.quit(); } } });
+handle('update', async () => { if (updater.state.quick) { updater.check(); return; } if (gameWin || server) throw new Error('Първо излез от играта и спри сървъра, после обнови.'); await updater.install(stopLocal); });
 handle('paste', async () => ({ text: String(await clipboard.readText()).slice(0, 2000) }));
 handle('copy', async (text) => { await clipboard.writeText(String(text).slice(0, 200)); });
 let reports = null; // докладите от F2; тръгва след 'ready', защото шифроването го иска
@@ -189,8 +191,7 @@ handle('reportsRun', async () => { await reports.run(); return reports.refresh()
 handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.openPath(SAVES); });
 
 // Две копия на приложението биха писали в един и същ запис.
-if (!app.requestSingleInstanceLock()) app.quit();
-else {
+{ // ключалката е взета в boot.js
   app.on('second-instance', () => { const w = gameWin || launcher; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
@@ -204,7 +205,7 @@ else {
     const { REPORT_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
     reports = createReports({ dir: REPORTS, vault, receiver: receiverUrl(REPORT_URL), api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
-    showLauncher(); updater.check(); setInterval(() => { if (!gameWin) updater.check(); }, 3600e3).unref?.();
+    showLauncher(); updater.check(); updater.tidy?.(); setInterval(() => { if (!gameWin) updater.check(); updater.settle(); }, 900e3).unref?.();
   });
   app.on('activate', () => { if (!gameWin) showLauncher(); });
   app.on('window-all-closed', () => { if (!launcher && !gameWin) app.quit(); });

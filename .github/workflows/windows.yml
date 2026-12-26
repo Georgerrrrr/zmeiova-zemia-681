@@ -34,8 +34,12 @@ jobs:
         shell: bash
         run: |
           echo '// нова версия' >> client/js/main.js
+          node tools/pack-update.mjs dist/desktop/win-unpacked/resources/game dist/quick
+          node tools/ci/quick-check.mjs
+          export Z681_ENGINE=proba
           (cd desktop && npx electron-builder --win nsis --publish never -c.directories.output=../dist/update -c.extraMetadata.version=0.3.99999)
           git checkout client/js/main.js
+          node tools/pack-update.mjs dist/update/win-unpacked/resources/game dist/update
           node tools/ci/update-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -53,5 +57,9 @@ jobs:
           # за обновяването от самата игра; latest.yml е последен, за да не сочи към още некачен файл
           gh release upload windows "$f" "$f.blockmap" --clobber
           gh release upload windows dist/desktop/latest.yml --clobber
+          # бързото обновяване: първо пакетът, накрая списъкът, който сочи към него
+          gh release upload windows dist/quick/*.pack --clobber
+          gh release upload windows dist/quick/igra.json --clobber
+          gh release view windows --json assets --jq '[.assets[]|select(.name|test("^igra-.*[.]pack$"))]|sort_by(.createdAt)|.[:-2][].name' | tr -d '\r' | while read -r n; do gh release delete-asset windows "$n" --yes; done
           # пазят се последните две версии; малките .blockmap остават, за да се тегли само разликата
           gh release view windows --json assets --jq '[.assets[]|select(.name|test("^Zemia-na-zmeiove-[0-9].*-instalator[.]exe$"))]|sort_by(.createdAt)|.[:-2][].name' | tr -d '\r' | while read -r n; do gh release delete-asset windows "$n" --yes; done

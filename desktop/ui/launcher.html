@@ -11,9 +11,10 @@
   <img src="icon.svg" alt="" width="148" height="148">
   <div><h1>681: Земя на змейове</h1><p>Лето 681. Хан Аспарух пази новата земя, а змейовете будуват.</p></div>
 </header>
-<div id="update" role="status" hidden><span id="updateText"></span><button class="gold" id="updateGo">Обнови</button></div>
+<div id="update" role="status" hidden><div><span id="updateText"></span><progress id="updateBar" max="100" value="0" hidden></progress></div><button class="gold" id="updateGo">Обнови</button></div>
 <p id="error" role="alert" hidden></p>
 <main id="home">
+  <div id="heroes" hidden><h2>Героите в твоя свят</h2><ul id="heroList"></ul></div>
   <button class="card" id="solo"><b>Играй сам</b><span>Светът е само твой и се пази на този компютър. Не иска интернет.</span></button>
   <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Получаваш линк, пращаш го и те влизат от своя дом, с всеки интернет. Светът е същият като в „Играй сам“.</span></button>
   <button class="card" id="joinOpen"><b>Влез в сървър</b><span>Приятел е пуснал сървър и ти е пратил линк.</span></button>

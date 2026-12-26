@@ -25,3 +25,5 @@ footer{display:flex;justify-content:space-between;align-items:center;margin-top:
 #update[hidden]{display:none}
 
 #reports{margin-top:18px;padding:12px 20px}#reports .note{margin:6px 0}#reports .row{align-items:center;margin:4px 0}#repCount{flex:1}#reports form input{width:100%;margin:2px 0 8px}#reports a{color:var(--gold)}#reports button{padding:6px 14px}
+#update>div{flex:1}progress{display:block;width:100%;height:10px;margin-top:8px;accent-color:var(--gold)}progress[hidden]{display:none}
+#heroes{margin:0 0 16px}#heroes h2{font-size:18px;margin:0 0 6px}#heroes ul{display:flex;flex-wrap:wrap;gap:8px;margin:0}#heroes li{display:block;margin:0;padding:8px 14px;border:1px solid var(--line);border-radius:6px;background:#1d0e0acc}#heroes li b{display:block;color:var(--gold)}#heroes li span{font-size:14px}

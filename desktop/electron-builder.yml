@@ -2,12 +2,14 @@ appId: bg.zmeiova.zemia681
 productName: 681 Земя на змейове
 artifactName: Zemia-na-zmeiove-${version}-${os}-${arch}.${ext}
 directories: { output: ../dist/desktop, buildResources: build }
-files: [main.js, server-host.js, net-util.js, tunnel.js, local-assets.js, reports.js, updater.js, preload.cjs, ui/**]
+files: [boot.js] # всичко друго е в game/ и се обновява бързо, файл по файл (quick.js)
+afterPack: ./manifest.cjs
 # Играта стои извън asar, за да я чете сървърът като обикновени файлове.
 extraResources:
   - { from: ../client, to: game/client }
   - { from: ../shared, to: game/shared }
   - { from: ../server, to: game/server }
+  - { from: ., to: game/desktop, filter: [main.js, server-host.js, net-util.js, tunnel.js, local-assets.js, reports.js, updater.js, quick.js, heroes.js, preload.cjs, 'ui/**'] }
   - { from: ../package.json, to: game/package.json }
   - { from: ../node_modules/three, to: game/node_modules/three, filter: [package.json, LICENSE, "build/**", "examples/jsm/**"] }
   - { from: ../node_modules/ws, to: game/node_modules/ws, filter: ["**/*"] }

@@ -6,7 +6,7 @@
   "description": "681: Земя на змейове. Приложение за компютър",
   "author": "681: Земя на змейове",
   "type": "module",
-  "main": "main.js",
+  "main": "boot.js",
   "scripts": {
     "start": "node fetch-tunnel.mjs && electron .",
     "build": "node fetch-tunnel.mjs && electron-builder --linux --win --publish never",
