@@ -200,7 +200,7 @@ function updateCamera(dt) {
   for (let t = 0.6; t <= cam.dist; t += 0.5) { const g = Math.max(heightAt(sx + dx * t, sz + dz * t), deep ? -1e9 : waterAt(sx + dx * t, sz + dz * t)) + 0.35; if (cam.y + dy * t < g) { d = Math.max(0.6, t - 0.5); break; } }
   // къщи, стени и камъни: камерата спира пред тях, вместо да влезе вътре; тънките стълбове не я дърпат
   const inside = colliderAt(sx, sz, 0.3);
-  for (let t = 0.5; t <= d; t += 0.25) { const x = sx + dx * t, z = sz + dz * t, c = colliderAt(x, z, 0.3); if (c && c !== inside && (c.r ?? Math.max(c.w, c.d) / 2) > 0.55 && cam.y + dy * t < heightAt(c.x, c.z) + c.h + 0.3) { d = Math.max(0.5, t - 0.25); break; } }
+  for (let t = 0.5; t <= d; t += 0.25) { const x = sx + dx * t, z = sz + dz * t, c = colliderAt(x, z, 0.3); if (c?.wall || x > 8000 && cam.y + dy * t > ceilingAt(x, z) - 0.3) { d = Math.max(0.5, t - 0.25); break; } if (c && c !== inside && (c.r ?? Math.max(c.w, c.d) / 2) > 0.55 && cam.y + dy * t < heightAt(c.x, c.z) + c.h + 0.3) { d = Math.max(0.5, t - 0.25); break; } }
   const top = dy > 0 ? ceilingAt(p.x, p.z) : Infinity; if (top < 1e6) d = Math.min(d, Math.max(0.5, (top - 0.25 - cam.y) / dy)); // таванът
   d = cam.shown = d < (cam.shown ?? d) ? d : (cam.shown ?? d) + (d - (cam.shown ?? d)) * Math.min(1, dt * 8);
   camera.position.set(sx + dx * d, cam.y + dy * d, sz + dz * d);
@@ -483,7 +483,7 @@ function frame(t) {
     }
   } else menuCamera(dt);
   camera.updateMatrixWorld();
-  world.update(dt, focus, timeMs); ents.update(dt, timeMs); ui.update(dt);
+  world.setDungeon?.(state.phase === 'game' && me()?.dungeon || null); world.update(dt, focus, timeMs); ents.update(dt, timeMs); ui.update(dt);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 }
 function applyQuality(v) { S.quality = v; world.setQuality(v); ents.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; setupComposer().then(resize); }
