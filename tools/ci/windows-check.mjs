@@ -45,9 +45,11 @@ async function friend(addr, i) {
   c.send({ t: 'enter', charId: (await wait((m) => m.t === 'chars' && m.chars.length)).chars[0].id }); return c;
 }
 
+const signIn = async (w, fresh) => { await w.waitForSelector('#signin:not([hidden]), #home:not([hidden])', { timeout: 30000 }); if (await w.isVisible('#home')) return step('акаунтът е запомнен'); await w.click(fresh ? '#tabNew' : '#tabIn'); await w.fill('#accUser', 'domakin'); await w.fill('#accPass', 'parola123'); await w.click('#signGo'); await w.waitForSelector('#home:not([hidden])', { timeout: 30000 }); step(fresh ? 'нов акаунт' : 'вход в акаунта'); };
 let { app, home } = await launch();
 step('приложението тръгва'); await sleep(800); await shot(home, '1-nachalo');
 try {
+  must(!await home.isVisible('#heroes'), 'преди входа няма герои'); await signIn(home, true);
   await home.click('#hostOpen'); await home.click('#hostForm .gold'); await home.waitForSelector('#hosting:not([hidden])', { timeout: 90000 });
   const addr = (await home.$$eval('#addresses code', (e) => e.map((x) => x.textContent)))[0];
   must(addr, 'сървърът за приятели работи и показва адрес'); 
@@ -63,7 +65,6 @@ try {
   const F = await Promise.all([0, 1, 2, 3, 4].map((i) => retry(() => friend(link || `http://${addr}`, i))));
   await until(() => F.every((c) => c.players.size >= 4), 'петима приятели влязоха' + (link ? ' през интернет линка' : '') + ' и всеки вижда останалите', 30000);
   const game = await openGame(app, () => home.click('#enter')); step('прозорецът на играта се зареди');
-  await game.evaluate(() => __game.actions.login('register', 'domakin', 'parola123'));
   await game.waitForFunction(() => __game.state.phase === 'chars', null, { timeout: 240000 });
   await game.evaluate(() => __game.net.send({ t: 'createChar', name: 'Домакин', classId: 'warrior', race: 'bulgar' }));
   await game.waitForFunction(() => __game.state.chars.length, null, { timeout: 240000 });
@@ -93,8 +94,7 @@ try {
   await home.evaluate(() => document.getElementById('stop').click());
   const world = await until(() => { try { const w = JSON.parse(fs.readFileSync(path.join(DATA, 'save', 'world.json'), 'utf8')); return w.chars.length === 6 && w; } catch { return null; } }, 'шестимата герои са записани на диска', 30000);
   done = true; await app.close();
-  ({ app, home } = await launch()); const again = await openGame(app, () => home.click('#solo'));
-  await again.evaluate(() => __game.actions.login('login', 'domakin', 'parola123'));
+  ({ app, home } = await launch()); await signIn(home); must((await home.textContent('#heroList')).includes('Домакин'), 'героят се вижда след входа'); const again = await openGame(app, () => home.click('#solo'));
   await again.waitForFunction(() => __game.state.chars[0]?.name === 'Домакин', null, { timeout: 150000 }); step('след ново пускане героят е там (' + world.chars.length + ' записани)');
   await app.close();
 } catch (e) { for (const [i, w] of app.windows().entries()) await shot(w, 'greshka-' + i).catch(() => {}); try { console.log(fs.readFileSync(path.join(DATA, 'link.log'), 'utf8').split('\n').filter((l) => !/precheck|ICMP|\| {2}/.test(l)).join('\n').slice(-6000)); } catch { /* няма */ } await app.close().catch(() => {}); throw e; }

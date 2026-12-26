@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { createUpdater } from './updater.js';
 import { createHeroStore, give, LEAVE, peek, showHeroes } from './heroes.js';
+import { createAccounts, giveAccount } from './accounts.js';
 import { canHold, clipNow, holdMouse } from './mouse.js';
 import { useLocalAssets } from './local-assets.js';
 import { createReports, createVault, apiFor, receiverUrl } from './reports.js';
@@ -31,7 +32,14 @@ const TUNNEL_LOG = path.join(DATA, 'link.log');
 let tunnel = null, link = null; // link: {state, url}
 let server = null; // {proc, port, mode:'solo'|'host', stopping}
 const played = [PREFS, SAVES, path.join(DATA, 'heroes.json')].some((f) => fs.existsSync(f)); // преди това пускане; новият играч няма какво ново да чете
-const heroStore = createHeroStore(DATA), heroList = () => showHeroes(heroStore.list(), GAME, readPrefs().myHeroes);
+const heroStore = createHeroStore(DATA);
+let accounts = null; // тръгва след 'ready': запомненият вход е шифрован
+/** Героите на влезлия акаунт: снимките му и тези от своя свят, които още нямат снимка. */
+async function heroList() {
+  const who = accounts?.current()?.key; if (!who) return [];
+  const mine = heroStore.list(who), known = new Set([...mine.map((h) => h.uid), ...heroStore.all().gone]), rest = accounts.home().chars.filter((c) => c.user === who && !known.has(c.uid));
+  return [...await showHeroes(mine, GAME), ...await showHeroes([], GAME, rest)].sort((a, b) => b.level - a.level);
+}
 let keepHeroes = async () => {}; // последната снимка от отворената игра; вика се преди всяко нейно затваряне
 
 const readPrefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } };
@@ -119,6 +127,9 @@ const SCREENS = ['full', 'free', 'window'];
 let assets = null; // подмяната на тежките файлове, докато сме на гости
 async function openGame(origin, guest = false) {
   if (gameWin) { gameWin.focus(); return; }
+  const who = accounts.current()?.key; if (!who) throw new Error('Първо влез в акаунта си.');
+  // Номерът на света: по него се прави ключът за вход. По-стар свят го няма и там се влиза на ръка, както досега.
+  let me = null; try { const r = await session.defaultSession.fetch(origin + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (r.ok) me = accounts.forWorld(String((await r.json()).id), !guest); } catch { /* стар свят */ }
   if (guest) assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets'));
   gameGuest = guest; const win = gameWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: '#000000', show: false,
@@ -142,7 +153,7 @@ async function openGame(origin, guest = false) {
   win.webContents.on('render-process-gone', (_e, d) => { if (!quitting && d.reason !== 'clean-exit') { dialog.showErrorBox('Играта спря', 'Прозорецът на играта се затвори неочаквано. Пробвай с по-ниско качество на графиката.'); win.destroy(); } });
   // Героите: дават се на страницата още преди входа и се четат обратно, докато се играе (heroes.js)
   if (guest) try { heroStore.keepCopy(); } catch (e) { console.error('[герои]', e.message); }
-  const heroes = heroStore.session(guest, origin), inPage = async (code) => win.webContents.mainFrame.executeJavaScript(code), hand = () => { heroes.reset(); inPage(give(heroStore.all())).catch(() => {}); };
+  const heroes = heroStore.session(guest, origin, who), inPage = async (code) => win.webContents.mainFrame.executeJavaScript(code), hand = () => { heroes.reset(); inPage(give(heroStore.all(who))).catch(() => {}); if (me) inPage(giveAccount(me)).catch(() => {}); };
   const look = async () => { try { const j = await inPage(peek(heroes.ver())); if (j) heroes.note(j); } catch (e) { if (e.code) console.error('[герои]', e.message); /* иначе прозорецът се зарежда или се затваря */ } }, peeking = setInterval(look, 3000);
   win.webContents.on('did-navigate', hand); win.webContents.on('dom-ready', hand);
   let kept = null; const keep = keepHeroes = () => (kept ||= Promise.race([inPage(LEAVE).catch(() => {}).then(look), new Promise((r) => setTimeout(r, 6000))])); // на бавна машина страницата отговаря след секунди
@@ -180,9 +191,21 @@ const hostInfo = () => (server?.mode === 'host' && server.ready ? { port: server
 /** Бележките са на играта, не на приложението: след бързо обновяване се четат от новата папка. */
 const news = async () => { try { const { NEWS, KINDS } = await import(pathToFileURL(path.join(GAME, 'shared', 'news.js')).href); const seen = readPrefs().news; if (!seen && !played) writePrefs({ news: NEWS[0].v }); return { list: NEWS, kinds: KINDS, fresh: (seen || played) && seen !== NEWS[0].v }; } catch (e) { console.error('[ново]', e.message); return null; } };
 handle('newsSeen', (v) => { if (typeof v === 'string' && v.length < 20) writePrefs({ news: v }); });
-handle('info', async () => ({ version: shellApp.version, news: await news(), heroes: await heroList(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
-handle('solo', async () => { const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
+const signed = () => { if (!accounts.current()) throw new Error('Първо влез в акаунта си.'); };
+/** Героите отпреди акаунтите: тези от своя свят се познават по записа, за другите се пита веднъж. */
+async function adopt() {
+  const who = accounts.current().key, chars = new Map(accounts.home().chars.map((c) => [c.uid, c.user]));
+  for (const h of heroStore.orphans()) if (chars.has(h.uid)) heroStore.claim(chars.get(h.uid), [h.uid]);
+  const a = accounts.find(who), left = heroStore.orphans().filter((h) => !a.notMine?.includes(h.uid)); if (!left.length) return;
+  const r = await dialog.showMessageBox(launcher, { type: 'question', buttons: ['Мои са', 'Не са мои'], defaultId: 0, cancelId: 1, title: 'Герои от предишни игри', message: left.length === 1 ? `Твой ли е ${left[0].name} (ниво ${left[0].level})?` : 'Твои ли са тези герои?', detail: (left.length === 1 ? '' : left.map((h) => `${h.name} (ниво ${h.level})`).join(', ') + '. ') + `Играни са на този компютър, преди да има акаунти. Ако са твои, ще са в акаунта ${a.user}.` });
+  if (r.response === 0) heroStore.claim(who, left.map((h) => h.uid)); else { a.notMine = [...(a.notMine || []), ...left.map((h) => h.uid)].slice(-200); accounts.save(); }
+}
+handle('login', async (a) => { if (gameWin) throw new Error('Първо излез от играта.'); accounts.login(a && typeof a === 'object' ? a : {}); try { await adopt(); } catch (e) { console.error('[герои]', e.message); } }, true);
+handle('logout', () => { if (gameWin) throw new Error('Първо излез от играта.'); if (server) throw new Error('Първо спри сървъра.'); accounts.logout(); }, true);
+handle('info', async () => ({ account: accounts.current()?.user || null, lastUser: readPrefs().lastUser || accounts.home().accounts[0]?.user || '', known: played, canKeep: accounts.canRemember(), version: shellApp.version, news: await news(), heroes: await heroList(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
+handle('solo', async () => { signed(); const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
 handle('host', async (arg) => {
+  signed();
   const port = Number(arg) || DEFAULT_PORT;
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Портът трябва да е число между 1024 и 65535.');
   await startLocal('host', await freePort(port));
@@ -194,6 +217,7 @@ handle('retryLink', () => { if (hostInfo()) tunnel?.retry(); });
 handle('stopHost', async () => { await keepHeroes(); gameWin?.destroy(); await stopLocal(); setTimeout(() => updater.settle(), 50); }, true);
 handle('enterHosted', async () => { if (!hostInfo()) throw new Error('Сървърът не работи.'); await openGame(`http://127.0.0.1:${server.port}`); }, true);
 handle('join', async (address) => {
+  signed();
   const origin = serverOrigin(address);
   for (let n = origin.startsWith('https:') ? 3 : 1; ; ) try { // нов линк понякога тръгва след няколко секунди
     const r = await session.defaultSession.fetch(origin + '/', { signal: AbortSignal.timeout(8000), cache: 'no-store' });
@@ -211,7 +235,7 @@ const updater = createUpdater({ app, shell: shellApp, fetch: (u, o) => net.fetch
   async apply({ dir, version, shell: fresh }) { GAME = shellApp.game = dir; shellApp.version = version; if (fresh) { app.relaunch(); app.quit(); } } });
 handle('update', async () => { if (updater.state.quick) { updater.check(); return; } if (gameWin || server) throw new Error('Първо излез от играта и спри сървъра, после обнови.'); await updater.install(stopLocal); });
 handle('heroForget', async (uid) => {
-  const h = heroStore.list().find((x) => x.uid === uid); if (!h) return {};
+  const h = heroStore.list(accounts.current()?.key || '').find((x) => x.uid === uid); if (!h) return {};
   if (gameWin) throw new Error('Първо излез от играта, после изтрий героя.');
   const r = await dialog.showMessageBox(launcher, { type: 'warning', buttons: ['Остави го', 'Изтрий го'], defaultId: 0, cancelId: 0, title: 'Изтриване на герой', message: `Да изтрия ли ${h.name} (ниво ${h.level})?`, detail: 'Героят изчезва завинаги от този компютър и от всеки свят, в който влезеш със своя акаунт.' });
   if (r.response === 1 && !gameWin) heroStore.drop([uid]);
@@ -238,6 +262,7 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
     session.defaultSession.setPermissionCheckHandler((_w, perm) => ok.has(perm));
     // Файловете са на диска: кешът на PWA само би показал стара версия след обновяване.
     await session.defaultSession.clearStorageData({ storages: ['serviceworkers', 'cachestorage'] });
+    accounts = createAccounts({ dir: DATA, saves: SAVES, safeStorage, prefs: readPrefs, write: writePrefs }); accounts.resume();
     const vault = createVault({ safeStorage, read: () => readPrefs().reports, write: (r) => writePrefs({ reports: r }) });
     const { REPORT_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
     reports = createReports({ dir: REPORTS, vault, receiver: receiverUrl(REPORT_URL), api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });

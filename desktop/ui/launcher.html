@@ -13,7 +13,20 @@
 </header>
 <div id="update" role="status" hidden><div><span id="updateText"></span><progress id="updateBar" max="100" value="0" hidden></progress></div><button class="gold" id="updateGo">Обнови</button></div>
 <p id="error" role="alert" hidden></p>
-<main id="home">
+<section id="signin" hidden>
+  <div class="tabs" role="group" aria-label="Акаунт"><button type="button" id="tabIn">Вход</button><button type="button" id="tabNew">Нов акаунт</button></div>
+  <form id="signForm">
+    <label for="accUser">Име</label>
+    <input id="accUser" autocomplete="username" maxlength="20" spellcheck="false">
+    <label for="accPass">Парола</label>
+    <input id="accPass" type="password" autocomplete="current-password" maxlength="100">
+    <label class="keep" id="keepRow"><input type="checkbox" id="accKeep" checked> Запомни ме на този компютър</label>
+    <button class="gold" id="signGo">Влез</button>
+  </form>
+  <p class="note" id="signNote"></p>
+</section>
+<main id="home" hidden>
+  <div class="who"><span>Влязъл си като <b id="accName"></b></span><button id="logout">Смени акаунта</button></div>
   <div id="heroes" hidden><h2>Твоите герои</h2><ul id="heroList"></ul></div>
   <button class="card" id="solo"><b>Играй сам</b><span>Светът е само твой и се пази на този компютър. Не иска интернет.</span></button>
   <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Получаваш линк, пращаш го и те влизат от своя дом, с всеки интернет. Светът е същият като в „Играй сам“.</span></button>
@@ -28,7 +41,7 @@
   </form>
   <div id="recentList" class="row"></div>
   <p class="note">Приятелят ти избира „Пусни сървър за приятели“, изчаква линка, натиска „Копирай линка“ и ти го праща. Можете да сте в различни домове и с различен интернет.</p>
-  <p class="note">Влизай само при хора, на които вярваш, и не ползвай парола, която имаш другаде.</p>
+  <p class="note">Влизай само при хора, на които вярваш. Ако играта ти поиска парола в свят, където вече си играл, това е веднъж за този свят.</p>
   <button class="back">Назад</button>
 </section>
 <section id="hostSetup" hidden>

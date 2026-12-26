@@ -2,6 +2,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('app681', {
   info: () => ipcRenderer.invoke('info'),
+  login: (a) => ipcRenderer.invoke('login', a),
+  logout: () => ipcRenderer.invoke('logout'),
   solo: () => ipcRenderer.invoke('solo'),
   host: (port) => ipcRenderer.invoke('host', port),
   stopHost: () => ipcRenderer.invoke('stopHost'),

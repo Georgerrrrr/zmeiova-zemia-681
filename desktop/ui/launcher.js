@@ -1,5 +1,5 @@
 const $ = (id) => document.getElementById(id), api = window.app681;
-const VIEWS = ['home', 'join', 'hostSetup', 'hosting'];
+const VIEWS = ['signin', 'home', 'join', 'hostSetup', 'hosting'];
 const show = (v) => { for (const k of VIEWS) $(k).hidden = k !== v; fail(''); };
 function fail(msg) { $('error').textContent = msg; $('error').hidden = !msg; }
 async function run(text, call) {
@@ -34,9 +34,18 @@ async function refresh() {
   $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
   $('recentList').replaceChildren(...i.recent.map((a) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => join(a); return b; }));
   if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
-  if (i.hosting) showHosting(i.hosting);
+  if (!i.account) showSign(i); else { $('accName').textContent = i.account; if (i.hosting) showHosting(i.hosting); else if (VIEWS.every((k) => $(k).hidden) || !$('signin').hidden) show('home'); }
   const r = await api.reports(); if (r.ok) showReports(r);
 }
+let joining = false; // „Нов акаунт“
+function signMode(on) {
+  joining = on; $('tabIn').setAttribute('aria-pressed', String(!on)); $('tabNew').setAttribute('aria-pressed', String(on)); $('signGo').textContent = on ? 'Създай акаунт' : 'Влез'; $('accPass').autocomplete = on ? 'new-password' : 'current-password'; fail('');
+  $('signNote').textContent = on ? 'С този акаунт влизаш навсякъде: сам, в свой свят и при приятели. Запомни паролата си: няма как да се възстанови.' : 'Името и паролата са същите, с които влизаше досега в своя свят.';
+}
+function showSign(i) { show('signin'); $('keepRow').hidden = !i.canKeep; if (!$('accUser').value) $('accUser').value = i.lastUser; signMode(!i.known); ($('accUser').value ? $('accPass') : $('accUser')).focus(); }
+$('tabIn').onclick = () => signMode(false); $('tabNew').onclick = () => signMode(true);
+$('signForm').onsubmit = async (e) => { e.preventDefault(); const r = await run('Влизаш…', () => api.login({ mode: joining ? 'register' : 'login', user: $('accUser').value, pass: $('accPass').value, keep: $('accKeep').checked })); if (!r) return $('accPass').select(); $('accPass').value = ''; show('home'); refresh(); };
+$('logout').onclick = async () => { if (await run('', api.logout)) { showHeroes([]); refresh(); } };
 $('solo').onclick = () => run('Светът се събужда…', api.solo);
 $('hostOpen').onclick = () => { show('hostSetup'); $('port').focus(); };
 $('joinOpen').onclick = () => { show('join'); $('address').focus(); };
@@ -77,11 +86,11 @@ function showHeroes(list) {
   $('heroes').hidden = !list?.length;
   $('heroList').replaceChildren(...(list || []).map((h) => { const li = document.createElement('li'), b = document.createElement('b'), t = document.createElement('span'); b.textContent = h.name; t.textContent = `${h.cls}, ниво ${h.level}`; li.append(b, t); if (h.uid) { const x = document.createElement('button'); x.className = 'x'; x.textContent = '✕'; x.title = 'Изтрий героя'; x.setAttribute('aria-label', `Изтрий ${h.name}`); x.onclick = async () => { const r = await run('', () => api.heroForget(h.uid)); if (r?.heroes) showHeroes(r.heroes); }; li.append(x); } return li; }));
 }
-// Докладите са само за собственика: при играчите разделът не се вижда. Ctrl+Shift+F2 го отваря; с въведен ключ стои открит.
+// Докладите са само за собственика: при играчите разделът не се вижда. Стои скрит; Ctrl+Shift+F2 го отваря.
 let owner = false;
 addEventListener('keydown', async (e) => { if (e.code !== 'F2' || !e.ctrlKey || !e.shiftKey || e.repeat) return; e.preventDefault(); owner = !owner; const r = await api.reports(); if (r.ok) showReports(r); if (owner) $('reports').scrollIntoView({ block: 'end' }); });
 function showReports(s) {
-  if (!s) return; const n = s.pending; $('reports').hidden = !owner && !s.connected;
+  if (!s) return; const n = s.pending; $('reports').hidden = !owner;
   $('repCount').textContent = n === 1 ? 'Доклади: 1 чака' : `Доклади: ${n} чакат`; $('repRun').hidden = !(s.connected || s.receiver) || !n; $('repRun').disabled = s.working; $('repOff').hidden = !s.connected;
   $('repSetup').textContent = s.connected ? 'Смени ключа' : 'Свържи с GitHub'; if (s.repo && !$('repRepo').value) $('repRepo').value = s.repo;
   const link = s.connected ? `Свързано с ${s.repo}.${s.saved ? '' : ' Този компютър не може да пази ключа шифрован, затова той не е записан: след затваряне на приложението го въведи пак.'}` : s.receiver ? 'Докладите от F2 отиват сами при създателя на играта, ключ не е нужен.' : 'Когато играч натисне F2, докладът идва в папката на този компютър.';

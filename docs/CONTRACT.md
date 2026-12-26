@@ -109,7 +109,8 @@ NPC += voice:{sex:'m'|'f',pitch:0.7-1.3,rate:0.8-1.15}
 ## 3. Мрежов протокол (JSON, `{t:...}`)
 ### Клиент → сървър
 ```
-auth {mode:'login'|'register',user,pass}      createChar {name,race,classId,look}   deleteChar {charId}   enter {charId}   leave {}
+auth {mode:'login'|'register',user,pass,app?,appUser?} | {mode:'app',app,appUser,own?} // §21
+     createChar {name,race,classId,look}   deleteChar {charId}   enter {charId}   leave {}
 move {x,y,z,yaw,anim}                         // ~15/сек; anim: idle|walk|run|sprint|jump|swim|block|sit|ride
 target {id|null}   attack {on:bool}           // автоатака по целта
 cast {ability,tgt?}   cancelCast {}   dodge {dx,dz}   block {on}
@@ -319,3 +320,9 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 - Опит в дружина: `partyXp(n)` в `shared/formulas.js`; пълният опит за всеки + 10% за всеки друг от същата дружина, който е участвал. Златото от обикновен враг се дели.
 - Линкът за приятели в играта: `client/js/core/invite.js`, събитие `applink` само към прозореца на домакина.
 - Цветни плочки на уменията: `client/js/ui/spellart.js`; ново умение на играч иска ред там (`tests/spellart.test.js`).
+
+## 21. Акаунт в приложението. При разлика с по-горе важи този раздел
+- Началният екран иска вход, после избор: сам, сървър, при приятел. `desktop/accounts.js`, `<данни>/accounts.json`; самата парола не се пази. Досегашен акаунт от своя свят се приема със своята парола.
+- Ключ за свят = HMAC(scrypt(парола), id на света); id идва от `GET /world` → `{id}`. Страницата получава само `window.__account = {user,key,own?}` за този свят и праща `auth {mode:'app'}`. В акаунта на сървъра: `app` (отпечатък на ключа) и `appUser`. Стар акаунт с парола: в своя свят се свързва сам (`own`, само за домакина), в чужд връща код `link` и играчът въвежда паролата веднъж.
+- Герой в `heroes.json` има собственик (`owners`); на страницата се дават само неговите. Герои отпреди акаунтите: по записа на своя свят, за останалите се пита веднъж.
+- Разделът „Доклади“ в началния екран е скрит за всички; отваря се само с Ctrl+Shift+F2.

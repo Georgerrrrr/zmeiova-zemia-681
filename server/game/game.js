@@ -502,5 +502,5 @@ export function createGame({ storage, now }) {
   const save = (background) => (background && storage.saveAsync ? storage.saveAsync(snapshotData()) : storage.save(snapshotData()));
 
   if (stamped) save(); // номерата на героите са на диска, преди някой да ги е видял
-  return { connect, tick, save, world, userOf: G.userOf, closeAll() { for (const p of world.players.values()) safe('снимките на героите', () => G.heroPack(p, true)); for (const s of [...sessions]) s.drop(); } };
+  return { connect, tick, save, world, worldId: G.meta.worldId, userOf: G.userOf, closeAll() { for (const p of world.players.values()) safe('снимките на героите', () => G.heroPack(p, true)); for (const s of [...sessions]) s.drop(); } };
 }

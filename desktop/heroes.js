@@ -32,6 +32,7 @@ export function createHeroStore(dir) {
   const file = path.join(dir, 'heroes.json'), bak = file + '.bak', heroes = new Map(), gone = new Map();
   const guests = new Set(); // дошли от чужд свят и още неиграни в свой: малко места и последни по ред
   const kept = new Map();   // свят → uid, за които играчът е отговорил „Запази го“
+  const owners = new Map(); // uid → акаунт в приложението; без запис: герой отпреди акаунтите
   let dirty = false;
   const read = (f) => { const d = JSON.parse(fs.readFileSync(f, 'utf8')); if (!d || !Array.isArray(d.heroes)) throw new Error('непознат вид'); return d; };
   const copies = () => { try { return fs.readdirSync(dir).filter((f) => /^heroes\.predi-gosti-[\dTZ-]+\.json$/.test(f)).sort(); } catch { return []; } };
@@ -42,10 +43,11 @@ export function createHeroStore(dir) {
   for (const u of uids(data?.gone)) { gone.set(u, 1); heroes.delete(u); }
   for (const u of uids(data?.guests)) if (heroes.has(u)) guests.add(u);
   for (const e of Array.isArray(data?.kept) ? data.kept : []) if (Array.isArray(e) && typeof e[0] === 'string') kept.set(e[0], new Set(uids(e[1])));
+  for (const e of Array.isArray(data?.owners) ? data.owners : []) if (Array.isArray(e) && heroes.has(e[0]) && typeof e[1] === 'string') owners.set(e[0], e[1]);
   /** Своите първи, а сред тях най-отдавна познатите: така боклук от чужд свят не измества истинските герои. */
-  const list = () => { const all = [...heroes.values()]; return [...all.filter((h) => !guests.has(h.uid)), ...all.filter((h) => guests.has(h.uid))]; };
-  const all = () => ({ v: 1, heroes: list(), gone: [...gone.keys()] });
-  const full = () => JSON.stringify({ ...all(), guests: [...guests], kept: [...kept].map(([w, s]) => [w, [...s]]) });
+  const list = (who) => { const all = [...heroes.values()].filter((h) => who === undefined || owners.get(h.uid) === who); return [...all.filter((h) => !guests.has(h.uid)), ...all.filter((h) => guests.has(h.uid))]; };
+  const all = (who) => ({ v: 1, heroes: list(who), gone: [...gone.keys()] });
+  const full = () => JSON.stringify({ ...all(), guests: [...guests], owners: [...owners], kept: [...kept].map(([w, s]) => [w, [...s]]) });
   function write(to, text) {
     fs.mkdirSync(dir, { recursive: true }); const tmp = to + '.tmp', fd = fs.openSync(tmp, 'w', 0o600);
     try { fs.writeFileSync(fd, text); fs.fsyncSync(fd); } finally { fs.closeSync(fd); }
@@ -55,9 +57,12 @@ export function createHeroStore(dir) {
     try { read(file); fs.copyFileSync(file, bak + '.tmp'); fs.renameSync(bak + '.tmp', bak); } catch { /* още няма цял файл за копие */ }
     write(file, full());
   }
-  function drop(list) { for (const u of list) { heroes.delete(u); guests.delete(u); gone.set(u, 1); } while (gone.size > MAX_GONE) gone.delete(gone.keys().next().value); if (list.length) save(); }
+  function drop(list) { for (const u of list) { heroes.delete(u); guests.delete(u); owners.delete(u); gone.set(u, 1); } while (gone.size > MAX_GONE) gone.delete(gone.keys().next().value); if (list.length) save(); }
   return {
     file, all, list, drop,
+    /** Герои без акаунт: от времето, когато приложението не питаше кой играе. */
+    orphans: () => [...heroes.values()].filter((h) => !owners.has(h.uid)),
+    claim(who, uids) { let n = 0; for (const u of uids) if (heroes.has(u) && !owners.has(u)) { owners.set(u, who); n++; } if (n) save(); },
     /** Преди чужд свят: копие с дата (последните пет, само при разлика), към което може да се върне човек, ако домакинът е развалил герой. Пише се проверената версия от паметта, не файлът. */
     keepCopy() {
       if (!heroes.size) return; const old = copies(), text = full(), last = old.at(-1);
@@ -67,8 +72,8 @@ export function createHeroStore(dir) {
       for (const n of copies().slice(0, -COPIES)) fs.rmSync(path.join(dir, n), { force: true });
     },
     /** Едно влизане в свят. note(json) приема новото; ver() е докъде е прочетено; asks() са изтритите, за които решава играчът. */
-    session(guest, origin = '') {
-      let ver = 0, fresh = 0, world = guest ? 'гост ' + String(origin).slice(0, 200) : 'свой'; const ask = new Set();
+    session(guest, origin = '', who) {
+      let ver = 0, fresh = 0, world = guest ? 'гост ' + String(origin).slice(0, 200) : 'свой'; const ask = new Set(), alien = (u) => who !== undefined && owners.has(u) && owners.get(u) !== who; // на друг акаунт от този компютър: не се пипа
       return {
         ver: () => ver,
         reset() { ver = 0; }, // страницата се е презаредила
@@ -77,17 +82,18 @@ export function createHeroStore(dir) {
           let d; try { d = JSON.parse(json); } catch { return false; } if (!d || !Array.isArray(d.heroes)) return false;
           let changed = false; if (guest && UID.test(d.world)) world = 'гост ' + d.world; // линкът е нов всеки път, номерът на света не е
           for (const raw of d.heroes.slice(0, MAX)) {
-            const h = cleanPack(raw), old = h && heroes.get(h.uid); if (!h || gone.has(h.uid)) continue;
+            const h = cleanPack(raw), old = h && heroes.get(h.uid); if (!h || gone.has(h.uid) || alien(h.uid)) continue;
+            if (old && who !== undefined && !owners.has(h.uid) && h.name === old.name && h.race === old.race && h.classId === old.classId) { owners.set(h.uid, who); changed = true; } // светът го пази в този акаунт
             if (old && (h.rev <= old.rev || h.rev - old.rev > MAX_JUMP || h.name !== old.name || h.race !== old.race || h.classId !== old.classId || guest && h.level < old.level)) continue;
             if (!old) {
               if (heroes.size >= MAX || guest && (fresh >= NEW_PER_VISIT || guests.size >= MAX_GUEST)) { console.error('[герои] няма място за', h.name); continue; }
               if (guest) { fresh++; guests.add(h.uid); }
             } else if (!guest && h.rev - old.rev >= 10) guests.delete(h.uid); // влизал е в игра в свой свят: вече е свой
-            heroes.set(h.uid, h); changed = true;
+            heroes.set(h.uid, h); changed = true; if (who !== undefined) owners.set(h.uid, who);
           }
           // Без въпрос се маха само героят, за който играчът сам е натиснал „Изтрий“ в свой свят. Всичко друго се пита.
           const mine = !guest && Array.isArray(d.mine) ? d.mine : [], out = [];
-          for (const u of Array.isArray(d.gone) ? d.gone.slice(0, 500) : []) if (typeof u === 'string' && heroes.has(u)) { if (mine.includes(u)) out.push(u); else if (!kept.get(world)?.has(u)) ask.add(u); }
+          for (const u of Array.isArray(d.gone) ? d.gone.slice(0, 500) : []) if (typeof u === 'string' && heroes.has(u) && !alien(u)) { if (mine.includes(u)) out.push(u); else if (!kept.get(world)?.has(u)) ask.add(u); }
           if (out.length) { drop(out); changed = true; }
           if (dirty ||= changed) { save(); dirty = false; } // неуспял запис се опитва пак
           if (Number.isSafeInteger(d.ver)) ver = d.ver;

@@ -103,12 +103,11 @@ const gameVersion = () => { try { return String(JSON.parse(fs.readFileSync(path.
 
 /** → {port, urls, stats(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
 export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects } = {}) {
-  const files = createStatic(); let report = null;
-  const serve = async (req, res) => (report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
+  const files = createStatic(); let report = null, game = null;
+  const serve = async (req, res) => (game && req.url.split('?', 1)[0] === '/world' ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }), void res.end(JSON.stringify({ id: game.worldId }))) : report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
   const server = http.createServer((req, res) => { serve(req, res).catch((e) => { console.error('Заявка:', e.message); if (!res.headersSent) res.writeHead(500); res.end(); }); });
   // Първо портът, после светът: втори сървър върху същия запис не бива да тръгва.
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, () => { server.off('error', no); ok(); }); });
-  let game;
   try { game = createGame({ storage: createStorage(path.resolve(saveDir)), now: Date.now }); } catch (e) { server.close(); throw e; }
   report = createReports({ dir: path.join(path.resolve(saveDir), 'reports'), userOf: game.userOf, version, onReport, collects });
 

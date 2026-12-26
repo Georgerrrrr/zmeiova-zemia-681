@@ -28,12 +28,20 @@ export function createLogin(ctx) {
   const stopPv = () => { pv?.dispose(); pv = null; };
   function setBusy(v) { busy = v; el.classList.toggle('busy', v); for (const b of el.querySelectorAll('button.gold')) b.disabled = v; }
   // ---------- вход ----------
+  let auto = true, ask = ''; // auto: приложението ни вкарва само веднъж, после по бутон; ask: в този свят трябва парола
+  function appLogin(name) {
+    view = 'login'; stopPv(); const go = btn(T('Влез в света'), () => start(), 'gold big'), start = () => { msg.textContent = ''; setBusy(true); actions.login('app'); };
+    paintBar(); fill(el, langs, h('div', { class: 'loginw' }, logo(), h('div', { class: 'panel login' }, h('p', null, T('Влизаш като {name}', { name })), msg, go))); newsOnce(el);
+    if (auto) { auto = false; start(); }
+  }
+  addEventListener('appaccount', () => { if (view === 'login' && auto && !busy) login(); });
   function login() {
-    view = 'login'; stopPv(); let mode = ls('z681.user') ? 'login' : 'register'; const solo = state.solo;
-    const user = h('input', { class: 'inp', name: 'username', autocomplete: 'username', maxLength: 20, required: true, value: ls('z681.user'), autocapitalize: 'off', spellcheck: false }), pass = h('input', { class: 'inp', type: 'password', name: 'password', maxLength: 100, required: true }), here = location.host, roam = !!window.__heroes, own = /^(localhost|127\.|\[::1\])/.test(here);
+    const acct = window.__account; if (acct && !ask) return appLogin(acct.user);
+    view = 'login'; stopPv(); let mode = ask || ls('z681.user') ? 'login' : 'register'; const solo = state.solo;
+    const user = h('input', { class: 'inp', name: 'username', autocomplete: 'username', maxLength: 20, required: true, value: acct?.user || ls('z681.user'), autocapitalize: 'off', spellcheck: false }), pass = h('input', { class: 'inp', type: 'password', name: 'password', maxLength: 100, required: true }), here = location.host, roam = !!window.__heroes, own = /^(localhost|127\.|\[::1\])/.test(here);
     const tabs = h('div', { class: 'seg' }), go = btn('', null, 'gold big'); go.type = 'submit';
     const eye = h('button', { type: 'button', class: 'ib', 'aria-label': T('Покажи паролата'), onclick: () => { pass.type = pass.type === 'password' ? 'text' : 'password'; eye.classList.toggle('on', pass.type === 'text'); } }, ico('eye'));
-    const paint = () => { fill(tabs, [['login', T('Вход')], ['register', T('Нов акаунт')]].map(([k, t]) => h('button', { type: 'button', class: k === mode ? 'on' : '', 'aria-pressed': String(k === mode), onclick: () => { mode = k; paint(); } }, t))); fill(go, h('span', null, mode === 'login' ? T('Влез в света') : T('Създай акаунт'))); pass.autocomplete = mode === 'login' ? 'current-password' : 'new-password'; msg.textContent = ''; }; paint();
+    const paint = () => { fill(tabs, [['login', T('Вход')], ['register', T('Нов акаунт')]].map(([k, t]) => h('button', { type: 'button', class: k === mode ? 'on' : '', 'aria-pressed': String(k === mode), onclick: () => { mode = k; paint(); } }, t))); fill(go, h('span', null, mode === 'login' ? T('Влез в света') : T('Създай акаунт'))); pass.autocomplete = mode === 'login' ? 'current-password' : 'new-password'; msg.textContent = ask; }; paint();
     const form = h('form', { class: 'panel login', onsubmit: (e) => { e.preventDefault(); if (busy) return; const u = user.value.trim(), p = pass.value; if (!/^[\p{L}\p{N}_-]{3,20}$/u.test(u)) { msg.textContent = T('Името е от 3 до 20 букви, цифри, _ или -.'); user.focus(); return; } if (p.length < 4) { msg.textContent = T('Паролата трябва да е поне 4 знака.'); pass.focus(); return; } msg.textContent = ''; ls('z681.user', u); setBusy(true); clearTimeout(form._t); form._t = setTimeout(() => { if (busy && view === 'login') { setBusy(false); msg.textContent = T('Сървърът мълчи. Опитай пак.'); } }, 60000); actions.login(mode, u, p); } }, tabs, h('label', null, T('Име'), user), h('label', null, T('Парола'), h('span', { class: 'with' }, pass, eye)), solo ? h('small', null, T('Сам в света: героят се пази само в този браузър.')) : h('small', null, own ? T('Това е твоят свят. Приятелите влизат с линка от приложението: „Копирай линка“.') : roam ? T('Влизаш в света на приятеля си. Името и паролата важат само за този свят, а героите ти идват с теб.') : T('Влизаш в света на приятеля си. Името и паролата важат само за този свят.')), msg, go);
     paintBar(); fill(el, langs, h('div', { class: 'loginw' }, logo(), form, h('p', { class: 'foot-note' }, T('Хан Аспарух премина Дунава. Земята помни стари имена и стари страхове.')), h('p', { class: 'credit' }, T('Музика: Kevin MacLeod (incompetech.com), CC BY 4.0 · Икони: game-icons.net, CC BY 3.0')))); newsOnce(el);
   }
@@ -51,7 +59,7 @@ export function createLogin(ctx) {
     }
     paintBar(); fill(el, langs, h('div', { class: 'select' }, h('div', { class: 'panel plist' }, h('h3', null, T('Твоите герои')), list), stage, info)); paint(); newsOnce(el);
   }
-  const back = () => { stopPv(); if (actions.logout) actions.logout(); if (view !== 'login') login(); };
+  const back = () => { stopPv(); if (window.__account) return actions.exit(); if (actions.logout) actions.logout(); if (view !== 'login') login(); };
   // ---------- създаване ----------
   function create() {
     view = 'create'; stopPv(); setBusy(false); msg.textContent = ''; step = 0; const rk = Object.keys(RACES), ck = Object.keys(CLASSES);
@@ -76,9 +84,9 @@ export function createLogin(ctx) {
     }
     paintBar(); fill(el, langs, wrap); fill(wrap, steps, h('div', { class: 'panel prace' }, h('h3', null, T('Род')), races, rd), h('div', { class: 'cmid' }, stage, h('div', { class: 'cname' }, h('div', { class: 'with' }, name, h('button', { class: 'ib', 'aria-label': T('Случаен облик и име'), title: T('Случаен облик и име'), onclick: random }, ico('rotate'))), msg, h('div', { class: 'acts end' }, btn(T('Назад'), () => { if (state.chars?.length) chars(); else back(); }, ''), btn(T('Напред'), () => { step = Math.min(2, step + 1); paint(); }, 'next'), btn(T('Роди се'), done, 'gold', 'sun')))), h('div', { class: 'panel pclass' }, h('h3', null, T('Призвание')), classes, cd), h('div', { class: 'panel plook' }, h('h3', null, T('Облик')), lk)); paint();
   }
-  bus.on('phase', (p) => { el.hidden = p === 'game'; if (p === 'login') { setBusy(false); login(); } else if (p === 'chars') { C = null; chars(); } else { stopPv(); view = ''; el.textContent = ''; } });
+  bus.on('phase', (p) => { el.hidden = p === 'game'; if (p === 'login') { setBusy(false); login(); } else if (p === 'chars') { ask = ''; C = null; chars(); } else { stopPv(); view = ''; el.textContent = ''; } });
   bus.on('msg:chars', () => { if (state.phase === 'chars') { if (view === 'create') { const n = state.chars?.at(-1); if (n) sel = n.id; } C = null; chars(); } });
-  bus.on('msg:error', (m) => { if (state.phase === 'game') return; setBusy(false); msg.textContent = trMsg(m) || T('Нещо се обърка.'); });
+  bus.on('msg:error', (m) => { if (state.phase === 'game') return; setBusy(false); const t = trMsg(m) || T('Нещо се обърка.'); if (m.code === 'link' && window.__account) { ask = t; login(); return; } msg.textContent = t; });
   if (state.phase === 'chars') chars(); else if (state.phase === 'login') login(); else el.hidden = true;
   return { el };
 }

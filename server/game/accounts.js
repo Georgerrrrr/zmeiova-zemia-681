@@ -135,6 +135,17 @@ export function installAccounts(G) {
       if (!acc) return s.error(tx('Сесията е изтекла. Влез отново.'), 'auth');
       tokens.delete(m.token); return login(s, acc);
     }
+    // Вход от приложението: ключ за точно този свят вместо парола. Стар акаунт с парола се свързва веднъж: сам в света на домакина, другаде след паролата му.
+    const appKey = typeof m.app === 'string' && /^[0-9a-f]{64}$/.test(m.app) ? m.app : null, appUser = typeof m.appUser === 'string' && USER_RE.test(m.appUser) ? m.appUser.normalize('NFC').toLowerCase() : null;
+    const bind = (a) => { if (appKey && appUser) { a.app = storage.hash(appKey); a.appUser = appUser; } return a; };
+    if (m.mode === 'app') {
+      if (!appKey || !appUser) return s.error(tx('Непознат вид вход.'), 'auth');
+      const acc = accounts.get(appUser), all = [acc, ...[...accounts.values()].filter((a) => a !== acc && a.appUser === appUser)].filter((a) => a?.app && a.appUser === appUser).slice(0, 4), hit = all.find((a) => storage.verify(appKey, a.app));
+      if (hit) return login(s, hit);
+      if (acc && s.admin && m.own === true && !acc.app) return login(s, bind(acc));
+      if (acc) return s.error(tx('В този свят вече има акаунт {name}. Ако е твой, въведи паролата му веднъж. Ако не е, направи нов с друго име.', { name: acc.user }), 'link');
+      const a = bind({ key: appUser, user: m.appUser.normalize('NFC'), chars: [], created: world.now }); accounts.set(a.key, a); return login(s, a);
+    }
     if (typeof m.user !== 'string' || typeof m.pass !== 'string') return s.error(tx('Въведи име и парола.'), 'auth');
     const user = m.user.trim().normalize('NFC'), key = user.toLowerCase();
     if (!USER_RE.test(user)) return s.error(tx('Името на акаунта е от 3 до 20 букви, цифри, _ или -.'), 'auth');
@@ -143,11 +154,12 @@ export function installAccounts(G) {
     if (m.mode === 'register') {
       if (acc) return s.error(tx('Този акаунт вече съществува.'), 'auth');
       const a = { key, user, pass: storage.hash(m.pass), chars: [], created: world.now };
-      accounts.set(key, a); return login(s, a);
+      accounts.set(key, bind(a)); return login(s, a);
     }
     if (m.mode !== 'login') return s.error(tx('Непознат вид вход.'), 'auth');
+    if (acc && !acc.pass) return s.error(tx('Този акаунт е направен от приложението. Влез от него.'), 'auth');
     if (!acc || !storage.verify(m.pass, acc.pass)) return s.error(tx('Грешно име или парола.'), 'auth');
-    login(s, acc);
+    login(s, bind(acc));
   });
 
   G.on('createChar', { state: 'account' }, (s, m) => {
