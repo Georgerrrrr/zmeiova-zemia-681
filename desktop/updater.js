@@ -12,7 +12,8 @@ const mb = (n) => Math.max(1, Math.round(n / 1048576));
 export function createUpdater({ app, shell, fetch, free, apply, onState }) {
   const feed = process.env.Z681_FEED || FEED; let last = { state: 'none' }, busy = false, fails = 0, ready = null, u = null, version = '';
   const set = (s) => { last = s; onState(s); };
-  if (!app.isPackaged || !shell?.engine) return { get state() { return last; }, async check() {}, async install() {}, async settle() {} };
+  // от Microsoft Store: обновява само магазинът
+  if (process.windowsStore || !app.isPackaged || !shell?.engine) return { get state() { return last; }, async check() {}, async install() {}, async settle() {} };
   const full = !process.env.PORTABLE_EXECUTABLE_DIR && (process.platform === 'win32' || (process.platform === 'linux' && !!process.env.APPIMAGE));
   const old = () => { if (u) return u; u = shell.require('electron-updater').autoUpdater;
     u.setFeedURL({ provider: 'generic', url: feed, useMultipleRangeRequest: false }); u.autoDownload = false; u.autoInstallOnAppQuit = false; u.allowDowngrade = false; u.logger = { info: (m) => console.log('[обновяване]', m), warn: (m) => console.warn('[обновяване]', m), error: (m) => console.error('[обновяване]', String(m).slice(0, 400)), debug() {} };

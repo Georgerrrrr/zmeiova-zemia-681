@@ -235,7 +235,8 @@ handle('reportsOpen', async () => { fs.mkdirSync(REPORTS, { recursive: true }); 
 handle('reportsConnect', (a) => reports.connect(a));
 handle('reportsDisconnect', () => reports.disconnect());
 handle('reportsRun', async () => { await reports.run(); return reports.refresh(); });
-handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.openPath(SAVES); });
+// При играта от Microsoft Store Windows държи записите в папката на пакета; Explorer ги вижда само там.
+handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); const own = process.windowsStore && path.join(process.env.LOCALAPPDATA, 'Packages', 'RAYNINO.681LandofDragons_ds4669e9vdpcm', 'LocalCache', 'Roaming', path.basename(DATA), 'save'); shell.openPath(own && fs.existsSync(own) ? own : SAVES); });
 
 // Две копия на приложението биха писали в един и същ запис.
 { // ключалката е взета в boot.js

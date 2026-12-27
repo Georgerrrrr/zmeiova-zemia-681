@@ -1,0 +1,35 @@
+# Пакет за Microsoft Store: сглобява го, инсталира го като от магазина и влиза в играта. Не пипа изданието за играчите.
+name: Пакет за Microsoft Store
+on:
+  workflow_dispatch:
+  push: { branches: [microsoft-store] }
+permissions: { contents: read }
+concurrency: { group: store, cancel-in-progress: true }
+jobs:
+  store:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm --prefix desktop ci
+      - name: Сглобяване
+        shell: bash
+        run: |
+          v=$(node -e "import('./shared/news.js').then((m) => console.log(m.NEWS[0].v))")
+          export Z681_STORE=$v Z681_ENGINE=store
+          cd desktop && node fetch-tunnel.mjs win
+          npx electron-builder --win appx --publish never -c electron-builder.store.yml -c.extraMetadata.version=1.${v#*.} -c.directories.output=../dist/store
+      - uses: actions/upload-artifact@v4
+        with: { name: Microsoft-Store, path: dist/store/*.appx, retention-days: 30, compression-level: 0, if-no-files-found: error }
+      - name: Инсталиране и игра
+        shell: pwsh
+        run: |
+          npm install --no-save --no-package-lock playwright-core
+          ./tools/ci/store-check.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: store-snimki, path: dist/ci/*, retention-days: 14, if-no-files-found: ignore }
