@@ -51,7 +51,7 @@ export function installAccounts(G) {
   const failed = new Map();            // адрес → кофа за опити
   const { accounts, chars, names } = G; G.online = online;
 
-  const summary = (acc) => acc.chars.map((id) => { const c = liveChar(id); return { id, name: c.name, race: c.race, classId: c.classId, level: c.level, look: c.look, ...(c.made ? { made: true } : {}) }; }); // made: роден в този свят
+  const summary = (acc) => acc.chars.map((id) => { const c = liveChar(id); return { id, name: c.name, race: c.race, classId: c.classId, level: c.level, look: c.look, equip: Object.fromEntries(Object.entries(c.equipment || {}).filter(([, v]) => v).map(([k, v]) => [k, v.item])), ...(c.made ? { made: true } : {}) }; }); // made: роден в този свят
   const liveChar = (id) => { for (const p of world.players.values()) if (p.charId === id) return p; return chars.get(id); };
   /** changed: само ако има разлика, за да не прекъсва създаването на герой. */
   G.sendChars = (s, changed) => { const l = summary(s.account), sig = JSON.stringify(l); if (changed && sig === s.charsSig) return; s.charsSig = sig; s.send({ t: 'chars', chars: l }); };

@@ -80,3 +80,5 @@ export function createTips(root) {
   }
   return { attach, show, hide: () => hide(true), check() { if (owner && !owner.isConnected) hide(true); }, el };
 }
+/** Значката на рода до името: дарбата му се чете при посочване или докосване. */
+export const kinMark = (tips, r) => (r?.trait ? tips.attach(h('span', { class: 'kinm', tabindex: 0, 'aria-label': `${r.trait.name}. ${r.trait.desc}` }, ico(r.icon)), () => h('div', { class: 'card' }, h('h4', null, r.trait.name), r.trait.desc.split(/\.\s*/).filter(Boolean).map((t) => h('p', null, t)))) : null);

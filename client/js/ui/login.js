@@ -60,7 +60,7 @@ export function createLogin(ctx) {
       const born = L.filter((x) => x.made).length; // донесените от други светове не пречат
       fill(list, L.map((x) => h('button', { class: 'cc' + (x.id === sel ? ' on' : ''), ondblclick: enter, onclick: () => { sel = x.id; paint(); } }, h('span', { class: 'medal' }, portrait(x)), h('span', { class: 'pb' }, h('b', null, x.name), h('small', null, T('{name}, ниво {level}', { name: pick(CLASSES, x.classId)?.name || '', level: x.level }))))), born < MAX_CHARS ? h('button', { class: 'cc new', onclick: create }, h('span', { class: 'medal' }, ico('plus')), h('span', { class: 'pb' }, h('b', null, T('Нов герой')), h('small', null, T('още {n}', { n: MAX_CHARS - born })))) : null);
       fill(info, h('h2', { style: { color: k?.color } }, c.name), h('p', null, T('{name} · {name2} · ниво {level}', { name: r?.name || '', name2: k?.name || '', level: c.level })), msg, h('div', { class: 'acts end' }, btn(T('Влез в света'), enter, 'gold big', 'sun')), h('div', { class: 'acts end' }, btn(T('Изтрий'), () => ctx.confirm(T('Да изтриеш {name} завинаги?', { name: c.name }), () => actions.deleteChar(c.id), T('Изтрий')), 'small red', 'trash'), btn(T('Назад'), back, 'small', 'exit')));
-      const eq = {}; for (const s in k?.startEquip || {}) eq[s] = k.startEquip[s]; pv.set({ classId: c.classId, race: c.race, look: c.look, equip: eq });
+      const eq = c.equip || {}; pv.set({ classId: c.classId, race: c.race, look: c.look, equip: eq });
     }
     paintBar(); fill(el, langs, h('div', { class: 'select' }, h('div', { class: 'panel plist' }, h('h3', null, T('Твоите герои')), list), stage, info)); paint(); newsOnce(el);
   }
