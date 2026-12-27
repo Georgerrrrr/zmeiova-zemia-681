@@ -17,13 +17,14 @@ export function createMinimap(ctx) {
   const zoom = (d) => { zi = Math.max(0, Math.min(Z.length - 1, zi + d)); store.set('mz', zi); lt = 0; };
   // Стрелката на героя е отделно платно над картата: върти се всеки кадър, а картата се прерисува по-рядко.
   const me_ = h('canvas', { width: 48, height: 48, class: 'mm-me', 'aria-hidden': 'true' }); { const q = me_.getContext('2d'); q.translate(24, 24); q.beginPath(); q.moveTo(0, -17); q.lineTo(11, 13); q.lineTo(0, 7); q.lineTo(-11, 13); q.closePath(); q.fillStyle = '#ffe9a8'; q.fill(); q.lineWidth = 3; q.strokeStyle = '#2a1203'; q.stroke(); }
-  let yaw = null, tt = 0;
-  function turn(t) { // по късия път към посоката на героя, гладко при всяка кадрова честота
-    const to = state.pos.yaw, dt = Math.min(0.1, (t - tt) / 1000); tt = t; if (yaw === null) yaw = to;
-    const d = Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw)); if (Math.abs(d) < 0.002 && me_.style.transform) return;
-    yaw += Math.abs(d) < 0.01 ? d : d * (1 - Math.exp(-dt * 22)); me_.style.transform = `rotate(${(Math.PI - yaw).toFixed(4)}rad)`;
-  }
-  const ring = h('div', { class: 'mm-ring' }), el = h('div', { class: 'mm' }, cv, me_, ring, h('span', { class: 'mm-n' }, T('С')), h('button', { class: 'ib mz in', 'aria-label': T('Приближи миникартата'), onclick: () => zoom(-1) }, ico('plus')), h('button', { class: 'ib mz out', 'aria-label': T('Отдалечи миникартата'), onclick: () => zoom(1) }, h('b', null, '–')));
+  let yaw = null;
+  /** Всеки кадър: точно посоката на героя в този миг, без изглаждане и закъснение. */
+  function turn() { if (state.pos.yaw === yaw) return; yaw = state.pos.yaw; me_.style.transform = `rotate(${(Math.PI - yaw).toFixed(4)}rad)`; }
+  // Следене на враговете: изключено, докато играчът не го пусне. Бутонът помни избора.
+  let mobs = store.get('mmMobs', false);
+  const eye = h('button', { class: 'ib mz mobs', onclick: () => { mobs = !mobs; store.set('mmMobs', mobs); lt = 0; showEye(); } }, ico('wolf'));
+  const showEye = () => { const t = mobs ? T('Скрий враговете от миникартата') : T('Покажи враговете на миникартата'); eye.title = t; eye.setAttribute('aria-label', t); eye.setAttribute('aria-pressed', String(mobs)); eye.classList.toggle('on', mobs); }; showEye();
+  const ring = h('div', { class: 'mm-ring' }), el = h('div', { class: 'mm' }, cv, me_, ring, h('span', { class: 'mm-n' }, T('С')), h('button', { class: 'ib mz in', 'aria-label': T('Приближи миникартата'), onclick: () => zoom(-1) }, ico('plus')), h('button', { class: 'ib mz out', 'aria-label': T('Отдалечи миникартата'), onclick: () => zoom(1) }, h('b', null, '–')), eye);
   cv.addEventListener('click', () => ctx.toggle('map'));
   const dot = (x, y, r, c, s) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = c; g.fill(); if (s) { g.lineWidth = 2; g.strokeStyle = s; g.stroke(); } };
   const glyph = (id, x, y, s, c) => { g.save(); g.translate(x - s / 2, y - s / 2); g.scale(s / 512, s / 512); g.lineWidth = 70; g.strokeStyle = '#1a0f07'; const p = iconPath(id); g.stroke(p); g.fillStyle = c; g.fill(p); g.restore(); };
@@ -49,13 +50,14 @@ export function createMinimap(ctx) {
     const late = [];
     for (const e of state.ents.values()) {
       const [x, y] = P(e.x, e.z); if (x < 0 || y < 0 || x > S * 2 || y > S * 2) continue;
-      if (e.kind === 'npc') { if (e.quest) late.push([e.quest, x, y]); else dot(x, y, 6, '#7ee06a', '#12300c'); } else if (e.kind === 'player') dot(x, y, 6, e.pvp && me.pvp ? '#ff5a4a' : '#6cb8ff', '#0b2036'); else if (e.kind === 'grave') glyph('tomb', x, y, 24, '#e8dcc0');
-      else if (!e.dead && e.anim !== 'dead') { const b = MOBS[e.mob]?.behavior; if (e.boss) glyph('skull', x, y, 34, '#ff5a4a'); else { if (want.has(e.mob)) dot(x, y, 10, '#ffd23e', '#2a0d08'); dot(x, y, e.elite ? 7 : 5, b === 'hostile' ? '#ff5442' : b === 'neutral' ? '#ffd23e' : '#cfc7b4', '#2a0d08'); } }
+      if (e.kind === 'npc') { if (e.quest) late.push([e.quest, x, y]); else dot(x, y, 6, '#7ee06a', '#12300c'); } else if (e.kind === 'player') dot(x, y, 6, e.pvp && me.pvp ? '#ff5a4a' : '#6cb8ff', '#0b2036'); else if (e.kind === 'grave') continue;
+      else if (mobs && !e.dead && e.anim !== 'dead') { const b = MOBS[e.mob]?.behavior; if (e.boss) glyph('skull', x, y, 34, '#ff5a4a'); else { if (want.has(e.mob)) dot(x, y, 10, '#ffd23e', '#2a0d08'); dot(x, y, e.elite ? 7 : 5, b === 'hostile' ? '#ff5442' : b === 'neutral' ? '#ffd23e' : '#cfc7b4', '#2a0d08'); } }
     }
     g.font = 'bold 34px Madara, Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; for (const [t, x, y] of late) { g.lineWidth = 7; g.strokeStyle = '#1a0f07'; g.strokeText(t, x, y); g.fillStyle = '#ffd23e'; g.fillText(t, x, y); }
     const rim = (x, z, c) => { let dx = (x - p.x) * k, dy = (z - p.z) * k; const d = Math.hypot(dx, dy), m = C - 26; if (d > m) { const a = Math.atan2(dy, dx); g.save(); g.translate(C + Math.cos(a) * m, C + Math.sin(a) * m); g.rotate(a); g.beginPath(); g.moveTo(14, 0); g.lineTo(-7, 9); g.lineTo(-3, 0); g.lineTo(-7, -9); g.closePath(); g.fillStyle = c; g.fill(); g.lineWidth = 2.5; g.strokeStyle = '#1a0f07'; g.stroke(); g.restore(); } return d <= m; };
     for (const m of state.party || []) if (m.id !== me.id && m.x != null && rim(m.x, m.z, '#6cb8ff')) dot(...P(m.x, m.z), 8, '#6cb8ff', '#fff');
     for (const q of [...Q].reverse()) { const s = q.spots[0]; if (!s) continue; let dx = (s.x - p.x) * k, dy = (s.z - p.z) * k; const d = Math.hypot(dx, dy), m = C - 24; if (d > m) { rim(s.x, s.z, '#ffd23e'); dx *= (m - 26) / d; dy *= (m - 26) / d; } else if (q.ready) continue; dot(C + dx, C + dy, 15, q.ready ? '#2f7d2a' : '#7a1518', '#ffd23e'); g.font = 'bold 22px Madara, Georgia, serif'; g.fillStyle = '#fff6cf'; g.fillText(q.ready ? '?' : q.n, C + dx, C + dy + 1); }
+    if (!dg) for (const [gx, gz] of me.graves || []) if (rim(gx, gz, '#e9e2d2')) glyph('tomb', ...P(gx, gz), 30, '#f4ecd8'); // къде си паднал
     const mk = dg ? null : getMark(); if (mk) { if (Math.hypot(mk.x - p.x, mk.z - p.z) < 14) { setMark(null); ctx.toast(T('Стигна до отбелязаното: {name}', { name: mk.name })); } else if (rim(mk.x, mk.z, '#8fe8dc')) drawSign(g, 'mark', ...P(mk.x, mk.z), 30); }
   }
   return { el, turn, /** карта: 2 до 8 пъти в секунда; стрелката (turn) се вика всеки кадър */ tick() { const t = performance.now(), p = state.pos, mv = Math.hypot(p.x - lx, p.z - lz); if (t - lt < (mv > 0.4 ? 130 : 500)) return; lt = t; lx = p.x; lz = p.z; draw(t); } };

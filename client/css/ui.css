@@ -381,3 +381,6 @@ a{color:var(--gold2)}
 }
 @media(max-width:1180px) and (min-width:760px){.create .prace{width:220px}.create .cright{width:280px}.create .pclass{left:calc(50% - 140px)}.create .pclass .pickers{grid-template-columns:repeat(6,minmax(64px,80px))}.create .pclass .pk{font-size:12px!important}}
 @media(max-width:759px){.create .cright{display:contents}.create .plook{display:none}.create[data-step="2"] .plook{display:block}.create[data-step="2"] .pinfo{display:flex}.create .cname{display:flex!important}.create .backb{display:none}}
+
+.create .sexes{flex:none}.create .prace .sexes{margin-bottom:2px}
+.mz.mobs{left:-8px;top:14px;opacity:.75}.mz.mobs .ico{width:18px;height:18px}.mz.mobs.on{opacity:1;color:var(--gold2);box-shadow:0 0 0 2px #ffd76a,0 0 10px #ffb84a}

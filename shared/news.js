@@ -2,6 +2,15 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.49', date: '2026-12-28',
+    added: [['Новият герой вече е облечен: всеки клас започва със свои прости сиви дрехи, а Кукерът пак носи маската си', 'New heroes are now dressed: each class starts in its own simple gray clothes, and the Kuker wears his mask again'],
+      ['При нов герой избираш лице и възраст', 'You can now choose a face and an age for a new hero']],
+    changed: [['Когато умреш, всичките ти вещи остават при теб. Малката и голямата карта показват къде си паднал', 'When you die you keep all your belongings. Both the minimap and the large map show where you fell'],
+      ['Малката карта е по-чиста: враговете се показват само ако ги пуснеш от бутона с вълчата глава, а стрелката следва героя на мига', 'The minimap is cleaner: enemies show only when you turn them on with the wolf-head button, and your arrow follows your hero instantly'],
+      ['Героите тичат по-бавно и по-спокойно, както и спринтът и конете; враговете са забавени със същия дял', 'Heroes run at a slower, calmer pace, and so do sprinting and mounts; enemies are slowed by the same share'],
+      ['Полът се избира веднага при рода, преди класа', 'Sex is chosen right along with the people, before the class'],
+      ['Обновяването продължава само, ако връзката прекъсне, и не иска ново инсталиране', 'Updates resume on their own if the connection drops, with no reinstalling']],
+    fixed: [['Цветът на кожата, косата и брадата вече не променят лицето', 'Skin color, hair and beard no longer change the face']] },
   { v: '0.3.48', date: '2026-12-28',
     changed: [['Картата е по-изчистена: избери поръка и виждаш само къде са враговете или мястото за нея, без номера', 'The map is cleaner: pick a quest and you see only where its enemies or place are, with no numbers']],
     fixed: [['Стрелката на героя върху малката карта се върти плавно и веднага, накъдето се обърнеш', 'Your arrow on the minimap now turns smoothly and at once, wherever you face']] },

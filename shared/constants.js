@@ -19,7 +19,7 @@ export const MELEE_RANGE = 3.2;
 export const INTERACT_RANGE = 4.5;
 export const BUILD_RANGE = 12;
 export const STATION_RANGE = 12;         // колко близо трябва да е станцията
-export const SPEED = { walk: 2.6, run: 6, sprint: 9, swim: 3, back: 3.5, mount: 12 }; // м/с
+export const SPEED = { walk: 2.4, run: 5, sprint: 6.5, swim: 2.8, back: 3.2, mount: 9 }; // м/с
 export const STAMINA = { base: 100, regen: 14, sprint: 9, jump: 8, dodge: 22, gather: 4, block: 12 };
 export const DODGE = { ms: 550, iframesMs: 400, distance: 5 };
 export const JUMP_V = 7.5;
@@ -65,3 +65,6 @@ export const MOUNT_CAST_MS = 1000;
 export const MAX_CHARS = 10;             // герои, които играчът може да създаде в един свят
 export const PROF_MAX = 100;             // макс. ниво на професия/умение
 export const MAIN_PROFS = 2;             // колко занаята (kind:'craft') може да учи герой; събирателските и готварството са за всички
+
+/** Колко лица има за избор във всеки род и пол. */
+export const FACES = 12;

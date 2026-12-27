@@ -30,8 +30,6 @@ import { cleanItems, merge } from './inventory.js';
 import { tx } from './text.js';
 
 const ANIMS = new Set(['idle', 'walk', 'run', 'sprint', 'jump', 'swim', 'dive', 'block', 'sit', 'ride', 'dance', 'chop', 'mine', 'pick']);
-const NEVER_DROPPED = new Set([SADDLE]);
-const DROPPED_TYPES = new Set(['material', 'food', 'trophy']);
 const FAR = 60 * 60;                   // отвъд 60 м стига половината честота
 const JUMP_MS = 700;                   // един скок (0.75 сек във въздуха) се плаща веднъж
 const LINGER_MS = 8000;                // излезе ли по време на бой, героят остава толкова в света
@@ -137,14 +135,9 @@ export function createGame({ storage, now }) {
   function onPlayerDied(p, killer) {
     p.diedAt = world.now; p.sync = null; G.dismount(p); G.tradeStop(p); G.duelStop(p);
     world.dirty(p, 'dead', 'hp');
+    G.markFall(p);
     if (killer?.kind === 'player' && killer !== p) return; // при двубой нищо не се губи
-    world.wear(p, 8);
-    if (p.dungeon) return; // копието изчезва: под земята нищо не пада
-    const items = [];
-    p.inventory.forEach((s, i) => { if (s && DROPPED_TYPES.has(ITEMS[s.item].type) && !NEVER_DROPPED.has(s.item)) { items.push(s); p.inventory[i] = null; } });
-    if (!items.length) return;
-    G.playerGrave(p, items); G.invChanged(p);
-    world.toast(p, tx('Гробът ти пази нещата, които носеше. Върни се за тях.'), 'info');
+    world.wear(p, 8); // вещите остават при героя; картата помни само мястото
   }
 
   // ---------- места ----------
@@ -458,6 +451,7 @@ export function createGame({ storage, now }) {
     if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => slowTick(p));
     if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); safe('подземията', G.dungeonTick); safe('снимките на героите', G.heroTick); }
     if (tickNo % (TICK_HZ * 10) === 0) safe('гробовете', G.graveTick);
+    if (tickNo % TICK_HZ === 0) safe('къде падна', G.fallTick);
     if (tickNo % Math.round(TICK_HZ / SNAP_HZ) === 0) { seq++; for (const p of [...world.players.values()]) if (!p.linger) safe('снимката', () => snapshot(p)); }
     for (const p of [...world.players.values()]) if (p.linger && t >= p.linger) safe('излизането', () => removePlayer(p));
     safe('събитията', flushEvents);

@@ -99,7 +99,7 @@ MOB    {id,name,level:[a,b],hp,damage,attackSpeed(сек),range,speed,aggro(м; 
    // босове по POIS[*].boss: boss_karakondzhul(5) boss_lamya(9) boss_hala(12) boss_strateg(14) boss_vampir(17) boss_zmey(20); ~34 моба общо (~600 бройки): животни, разбойници, ромеи, авари, пирати и фолклорни същества по области. Дарът се събира в същата област
 NPC    {id,name,title,city:poiId,x,z (отместване от центъра му),yaw,role:'quest'|'vendor'|'trainer'|'travel'|'stable',trains?:[professionIds],race,look:{...като player},classId,vendor?:[{item,price}],greeting}
 QUEST  {id,name,text,done(текст при предаване),giver,turnIn,level,requires:[ids],
-        objectives:[{kind:'kill',mob,count}|{kind:'collect',item,count}|{kind:'craft',item,count}|{kind:'build',piece,count}|{kind:'visit',poi}|{kind:'talk',npc}],
+        objectives:[{kind:'kill',mob,count}|{kind:'collect',item,count}|{kind:'craft',item,count}|{kind:'build',piece,count}|{kind:'visit',poi}|{kind:'talk',npc,carry?:'какво носиш'}],
         rewards:{xp,gold,items:[{item,qty}]}}    // ~36 куеста: главна сага (Аспарух, договорът от 681, Седемте славянски племена, ромейският стратег, Змеят) + странични във всички области; първите учат на бране, крафт, строеж, кон
 TALENT {id,classId,branch:0|1|2,tier:0..3,name,desc,icon,maxRank,level,perRank:{ключове от deriveStats: hp,res,power,armor,crit,stamina,hpRegen,speed,damageDealt(+0.02),damageTaken(-0.02),healingDone,cooldown(-0.03),attackSpeed(+0.03)}}   // по 12 на клас: 3 клона × 4 реда; ред t иска 3*t точки в клона; CLASS.branches:[{name,desc,icon}×3]
 ```
@@ -145,10 +145,10 @@ loot {items:[{item,qty}],gold,xp}   toast {text,kind:'info'|'quest'|'level'|'bos
 ```
 SELF {id,charId,name,race,classId,mounted,visited:[cityIds],profs:{profId:{level,xp}},region,look,level,xp,xpNext,gold,hp,maxHp,res,maxRes,stamina,maxStamina,stats(от deriveStats),x,y,z,dead,combat:bool,rested:bool,
       inventory:[40×null|{item,qty}],equipment:{slot:null|{item}},foods:[{item,until}],cooldowns:{abilityId|'item:<id>':until},gcdUntil,
-      quests:{active:[{id,progress:[n…],ready:bool}],done:[ids]},talents:{id:rank},talentPoints,bar:[10],auras:[{aura,until,stacks}],cast:null|{ability,start,end},bind:null|{x,y,z},graves:[[x,z]…],pvp,target}
+      quests:{active:[{id,progress:[n…],ready:bool}],done:[ids]},talents:{id:rank},talentPoints,bar:[10],auras:[{aura,until,stacks}],cast:null|{ability,start,end},bind:null|{x,y,z},graves:[[x,z]…] (къде е паднал героят, до 30 мин, и чакащи торби),pvp,target}
 ENT  {id,kind:'player'|'mob'|'npc'|'grave',name,x,y,z,yaw,anim(+'dead'),hp,maxHp,level,auras,cast,target,
       player: race,classId,look,mounted,equip:{slot:itemId},res,maxRes,pvp,guildless | mob: mob:mobDefId,boss?,elite? | npc: npc:npcDefId, quest?:'!'|'?' (само за този играч) | grave: owner}
-look {hair:0-5,hairColor,skin:'#',beard:0-3,sex:'m'|'f'}
+look {hair:0-5,hairColor,skin:'#',beard:0-3,sex:'m'|'f',face?:0-11,age?:0-2}   (с face чертите зависят само от рода, face и age; без него, при старите герои, от целия look)
 STRUCT {id:'s12',piece,x,y,z,rot,hp,owner(charId),ownerName,open?:bool}
 EVENT kind(k): castStart{src,ability,dur(ms),tgt} castStop{src} cast{src,ability,tgt,x,y,z(точка на ефекта),travel(ms),dash?:{x,y,z,tx,tz,ms,leap?}}
 // dash: набег/скок. Сървърът мести веднага, клиентите рисуват пътя от x,y,z до tx,tz за ms; щетите и зашеметяването идват след ms.
@@ -172,7 +172,7 @@ world = { now, dt, entities:Map<id,E>, players:Map<id,E>, structures:Map, newId(
   nearby(x,z,r,filter?) → E[], add(E), remove(id),
   emit(ev, x, z), emitAll(ev), send(player,msg), toast(player,text,kind), dirty(player, ...selfKeys),   // dirty → ще прати тези ключове със self
   place(player,x,y,z)  // мести + correct
-  gainXp(player,n), onMobKilled(mob, creditedPlayers:E[]) /*лут,злато,xp,куестове; core*/, onPlayerDied(player, killer) /*гроб; core*/,
+  gainXp(player,n), onMobKilled(mob, creditedPlayers:E[]) /*лут,злато,xp,куестове; core*/, onPlayerDied(player, killer) /*вещите остават, помни се само мястото; core*/,
   recalc(player) /*deriveStats + аури.add → player.stats*/, damageStructure(id,n), structuresNear(x,z,r), sameParty(a,b) }
 E (общо) {id,kind,name,x,y,z,yaw,anim,hp,maxHp,level,auras:[{aura,until,stacks,src,nextTick,absorb?}],cast:null|{ability,start,end,tgt},target,dead,
           combatUntil(ms)}
@@ -297,7 +297,7 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 **Файлове:** character-artist държи и `render/ability-*.js`, `models-chariot.js`, `models-dungeon.js`, `models-epic2.js`; world-smith: `world-inn.js`, `world-dungeon.js`; audio-bard: `signals.js`, `spells.js`.
 
 ## 17. Обновяване на приложението
-`desktop/boot.js` е единственото в app.asar; лаунчерът, сървърът и клиентът са в `resources/game` и се обновяват файл по файл (`desktop/quick.js`) в `<данни>/igra/<версия>` от `igra.json` + `igra-<версия>.pack` в изданието `windows`. Инсталираното и прекият път не се пипат. Пълен инсталатор се тегли само при смяна на `engine` (`desktop/manifest.cjs`: boot.js, Electron, electron-updater, cloudflared), затова не ги сменяй без нужда. Нов файл в `desktop/` се добавя във filter-а на `electron-builder.yml`.
+`desktop/boot.js` е единственото в app.asar; лаунчерът, сървърът и клиентът са в `resources/game` и се обновяват файл по файл (`desktop/quick.js`) в `<данни>/igra/<версия>` от `igra.json` + `igra-<версия>.pack` в изданието `windows`. Инсталираното и прекият път не се пипат. Прекъсне ли връзката, тегленето продължава от последния байт и опитва само, без бутон; грешките се пишат в `<данни>/update.log`. Пълен инсталатор се тегли само при смяна на `engine` (`desktop/manifest.cjs`: boot.js, Electron, electron-updater, cloudflared), затова не ги сменяй без нужда. Нов файл в `desktop/` се добавя във filter-а на `electron-builder.yml`.
 
 Екран и мишка (приложението): страницата иска режим с кратка смяна на адреса `#screen=full|free|window`, приложението отговаря със събитие `appscreen` {mode, hold}. Режимът се помни в prefs.json. На Windows `full` държи мишката в прозореца (desktop/mouse.js), докато играта е отпред.
 

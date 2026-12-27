@@ -6,7 +6,7 @@ export const CLASSES = byId([
     desc: 'Тежкият конник на хана, първи в строя и последен в отстъплението. Приема ударите върху щита си, трупа гняв от всяка размяна и го връща с името на Тангра. Блокира и отбива удари сам, а с щит много по-често.',
     base: { hp: 124, res: 100, power: 10, armor: 20, crit: 0.05, block: 0.06, parry: 0.06 }, perLevel: { hp: 19, res: 0, power: 2.2, armor: 6 }, resRegen: -2,
     weapons: ['sword', 'axe', 'mace'],
-    startEquip: { weapon: 'start_sword', offhand: 'start_shield', chest: 'start_vest', legs: 'start_pants' },
+    startEquip: { weapon: 'start_sword', offhand: 'start_shield', chest: 'start_quilt', waist: 'start_belt', legs: 'start_pants', feet: 'start_shoes' },
     startItems: [{ item: 'bread', qty: 5 }, { item: 'potion_heal_1', qty: 2 }],
     abilities: ['w_cut', 'w_bash', 'w_charge', 'w_provoke', 'w_sweep', 'w_warcry', 'w_wall', 'w_judgement'],
     branches: [
@@ -17,7 +17,7 @@ export const CLASSES = byId([
     desc: 'Под маската няма човек, има зима, която си отива. Кукерът дрънчи с хлопките, върти се в хоро и гони злото с кривака, без да брои раните си.',
     base: { hp: 122, res: 100, power: 10, armor: 13, crit: 0.07, block: 0.03, parry: 0.06 }, perLevel: { hp: 19.5, res: 0, power: 1.6, armor: 5 }, resRegen: -2,
     weapons: ['axe', 'mace'],
-    startEquip: { weapon: 'start_club', chest: 'start_vest', legs: 'start_pants' },
+    startEquip: { weapon: 'start_club', head: 'start_mask', chest: 'start_goatskin', waist: 'start_belt', legs: 'start_pants', feet: 'start_shoes' },
     startItems: [{ item: 'bread', qty: 5 }, { item: 'potion_heal_1', qty: 2 }],
     abilities: ['b_club', 'b_bells', 'b_leap', 'b_rend', 'b_horo', 'b_fury', 'b_banish', 'b_oldman'],
     branches: [
@@ -28,7 +28,7 @@ export const CLASSES = byId([
     desc: 'Чете по небето и говори с огъня, града и мълнията. Крехък отблизо, страшен отдалеч: забавя врага с лед и го довършва, преди да е стигнал до него.',
     base: { hp: 88, res: 100, power: 13, armor: 5, crit: 0.05, block: 0, parry: 0.01 }, perLevel: { hp: 9, res: 12, power: 2.9, armor: 1.5 }, resRegen: 4,
     weapons: ['staff', 'dagger'],
-    startEquip: { weapon: 'start_staff', chest: 'start_robe', legs: 'start_pants' },
+    startEquip: { weapon: 'start_branch', head: 'start_cap', chest: 'start_gown', legs: 'start_pants', feet: 'start_shoes' },
     startItems: [{ item: 'bread', qty: 5 }, { item: 'potion_res_1', qty: 2 }],
     abilities: ['m_ember', 'm_icicle', 'm_icebark', 'm_thunder', 'm_hail', 'm_step', 'm_zmeyfire', 'm_perun'],
     branches: [
@@ -39,7 +39,7 @@ export const CLASSES = byId([
     desc: 'Рогов лък, тетива от жила и око на сокол. Стрелецът държи разстояние, залага ями и пуска партския изстрел, от който бяха разбити цели легиони.',
     base: { hp: 66, res: 100, power: 11, armor: 4, crit: 0.08, block: 0, parry: 0.07 }, perLevel: { hp: 15.5, res: 0, power: 3.5, armor: 3.7 }, resRegen: 6,
     weapons: ['bow'],
-    startEquip: { weapon: 'start_bow', chest: 'start_vest', legs: 'start_pants' },
+    startEquip: { weapon: 'start_bow', chest: 'start_vest', wrist: 'start_cuffs', legs: 'start_pants', feet: 'start_shoes' },
     startItems: [{ item: 'bread', qty: 5 }, { item: 'potion_heal_1', qty: 2 }],
     abilities: ['r_aimed', 'r_lame', 'r_pit', 'r_venom', 'r_triple', 'r_falcon', 'r_rain', 'r_parthian'],
     branches: [
@@ -50,7 +50,7 @@ export const CLASSES = byId([
     desc: 'Жрец на Тангра и пазител на рода. С билки, роса и слънчев лъч затваря рани, а когато трябва, същият лъч изгаря нечистото.',
     base: { hp: 80, res: 110, power: 12, armor: 7, crit: 0.05, block: 0.03, parry: 0.01 }, perLevel: { hp: 12, res: 13, power: 2.5, armor: 2 }, resRegen: 4.5,
     weapons: ['staff', 'mace'],
-    startEquip: { weapon: 'start_staff', chest: 'start_robe', legs: 'start_pants' },
+    startEquip: { weapon: 'start_sunstaff', chest: 'start_vestment', waist: 'start_belt', legs: 'start_pants', feet: 'start_shoes' },
     startItems: [{ item: 'bread', qty: 5 }, { item: 'potion_res_1', qty: 2 }],
     abilities: ['p_ray', 'p_mend', 'p_blessing', 'p_dew', 'p_skyfire', 'p_circle', 'p_cleanse', 'p_banner'],
     branches: [
@@ -61,7 +61,7 @@ export const CLASSES = byId([
     desc: 'Очите и ушите на хана отвъд вала. Влиза в чуждия стан като сянка, оставя отрова в раната и изчезва в дима, преди да са вдигнали тревога. Чуждото острие често среща неговото и отскача.',
     base: { hp: 108, res: 100, power: 12, armor: 12, crit: 0.1, block: 0, parry: 0.09 }, perLevel: { hp: 20, res: 0, power: 4.1, armor: 5.4 }, resRegen: 10,
     weapons: ['dagger', 'sword'],
-    startEquip: { weapon: 'start_dagger', chest: 'start_vest', legs: 'start_pants' },
+    startEquip: { weapon: 'start_dagger', head: 'start_hood', chest: 'start_jacket', hands: 'start_gloves', legs: 'start_pants', feet: 'start_shoes' },
     startItems: [{ item: 'bread', qty: 5 }, { item: 'potion_heal_1', qty: 2 }],
     abilities: ['g_stab', 'g_gash', 'g_shadow', 'g_poison', 'g_trip', 'g_smoke', 'g_knives', 'g_death'],
     branches: [

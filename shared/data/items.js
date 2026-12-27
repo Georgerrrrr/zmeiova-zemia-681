@@ -55,6 +55,7 @@ function gear(id, family, tier, quality, name, desc, o = {}) {
   const it = { id, name, desc, icon: o.icon || (isWeapon ? family : f.icon || SLOT_ICON[slot]), color: o.color || TIER_COLOR[tier],
     type: isWeapon ? 'weapon' : 'armor', slot, quality, stack: 1, level: il, family, tier,
     value: Math.max(1, r(3.2 * Math.pow(il, 1.5) * VALUE_W[slot] * m * m)) };
+  if (o.legacy) it.legacy = true; // вече не се дава, пази се за старите герои
   if (f.classes) it.classes = o.classes || f.classes;
   if (f.armorClass) it.armorClass = f.armorClass;
   if (isWeapon) {
@@ -83,13 +84,27 @@ const ladder = (base, family, rows, o) => rows.map(([name, desc], i) => gear(`${
 const START = [
   gear('start_sword', 'sword', 0, 0, 'Очукан къс меч', 'Преживял Онгъла, но не и точиларя.'),
   gear('start_club', 'mace', 0, 0, 'Чепат кривак', 'Още мирише на дрян и на пролет.'),
-  gear('start_staff', 'staff', 0, 0, 'Овчарска гега', 'С нея са пасли стадо. Сега ще пасе беди.'),
+  gear('start_staff', 'staff', 0, 0, 'Овчарска гега', 'С нея са пасли стадо. Сега ще пасе беди.', { legacy: true }),
   gear('start_bow', 'bow', 0, 0, 'Детски лък', 'С такъв се учи всяко дете от степта.'),
   gear('start_dagger', 'dagger', 0, 0, 'Нож за хляб', 'Реже хляб. И не само.'),
   gear('start_shield', 'shield', 0, 0, 'Дъска с дръжка', 'По-добре от гола ръка.'),
   gear('start_vest', 'leather', 0, 0, 'Протрит елек', 'Кръпка върху кръпка.', { slot: 'chest' }),
-  gear('start_robe', 'cloth', 0, 0, 'Конопена риза', 'Майчина ръка е шила по пазвата червен конец против уроки.', { slot: 'chest' }),
+  gear('start_robe', 'cloth', 0, 0, 'Конопена риза', 'Майчина ръка е шила по пазвата червен конец против уроки.', { slot: 'chest', legacy: true }),
   gear('start_pants', 'cloth', 0, 0, 'Кърпени потури', 'Държат топло. Почти.', { slot: 'legs' }),
+  gear('start_quilt', 'leather', 0, 0, 'Ватиран войнишки елек', 'Три пласта вълна и един стар ремък. Първата броня на всеки багатур.', { slot: 'chest' }),
+  gear('start_goatskin', 'leather', 0, 0, 'Козя кожа', 'Козелът беше упорит. Останало е нещо от него.', { slot: 'chest' }),
+  gear('start_mask', 'leather', 0, 0, 'Първа кукерска маска', 'Дялана от върба, с рога от вуйчовия козел. Плаши духове, кокошки и съседи.', { slot: 'head' }),
+  gear('start_branch', 'staff', 0, 0, 'Чворест клон с речен камък', 'Камъкът свети само ако много му се помолиш.'),
+  gear('start_sunstaff', 'staff', 0, 0, 'Жезъл с дървено слънце', 'Слънцето е изрязано с нож и с много търпение.'),
+  gear('start_cap', 'cloth', 0, 0, 'Островърха плъстена шапка', 'Пази мислите да не излетят.', { slot: 'head' }),
+  gear('start_hood', 'leather', 0, 0, 'Сянката на съседа', 'Качулка, взета назаем. Съседът още я търси.', { slot: 'head' }),
+  gear('start_vestment', 'cloth', 0, 0, 'Бяла риза на послушник', 'Прана в изворна вода толкова пъти, че сама свети.', { slot: 'chest' }),
+  gear('start_gown', 'cloth', 0, 0, 'Сива ученическа дреха', 'Ръкавите са дълги, за да не се вижда, че ръцете още треперят.', { slot: 'chest' }),
+  gear('start_jacket', 'leather', 0, 0, 'Тъмен къс кожух', 'Нощем не се вижда. Денем по-добре да не се вижда.', { slot: 'chest' }),
+  gear('start_shoes', 'cloth', 0, 0, 'Стари цървули', 'Стъпили са във всяка локва от Онгъла дотук.', { slot: 'feet' }),
+  gear('start_belt', 'cloth', 0, 0, 'Въжен пояс', 'Държи потурите. Това му е цялата работа.', { slot: 'waist' }),
+  gear('start_cuffs', 'leather', 0, 0, 'Протрити накитници', 'Тетивата вече не щипе толкова.', { slot: 'wrist' }),
+  gear('start_gloves', 'leather', 0, 0, 'Ръкавици без пръсти', 'За да усещаш чуждия възел.', { slot: 'hands' }),
 ];
 
 const LADDERS = [
