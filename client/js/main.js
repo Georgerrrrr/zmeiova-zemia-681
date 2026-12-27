@@ -366,7 +366,7 @@ const actions = {
   /** За доклада (F2): какво се е случвало, без лични данни. */
   reportInfo() {
     const m = me() || {}, gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), t = state.ents.get(state.targetId);
-    return { time: new Date().toISOString(), name: m.name, race: m.race, classId: m.classId, level: m.level, region: regionAt(body.x, body.z), x: +body.x.toFixed(1), y: +body.y.toFixed(1), z: +body.z.toFixed(1), anim, quality: S.quality, fps: state.fps, ping: state.ping, gpu: gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER), screen: `${innerWidth}×${innerHeight}@${devicePixelRatio}`, lang: LANG, solo: !!state.solo, quests: (m.quests?.active || []).map((q) => ({ id: q.id, progress: q.progress })), target: t && (t.mob || t.npc || t.kind), errors: [...errors] };
+    return { time: new Date().toISOString(), name: m.name, race: m.race, classId: m.classId, level: m.level, region: regionAt(body.x, body.z), x: +body.x.toFixed(1), y: +body.y.toFixed(1), z: +body.z.toFixed(1), anim, quality: S.quality, fps: state.fps, ping: state.ping, gpu: gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER), screen: `${innerWidth}×${innerHeight}@${devicePixelRatio}`, lang: LANG, solo: !!state.solo, quests: (m.quests?.active || []).map((q) => ({ id: q.id, progress: q.progress })), target: t && (t.mob || t.npc || t.kind), errors: [...errors, ...((q) => (q.bad || q.retries || /retry|off/.test(q.hd) ? ['materials ' + JSON.stringify(q)] : []))(ents.health)] };
   },
   /** Картината от света в този миг (без прозорците). */
   snapshot() {

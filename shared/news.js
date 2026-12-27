@@ -2,6 +2,8 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.42', date: '2026-12-27',
+    fixed: [['Героите вече не излизат с черни дрехи, нито в света, нито при създаване на герой', 'Heroes no longer appear in black clothes, neither in the world nor when creating a hero']] },
   { v: '0.3.41', date: '2026-12-26',
     changed: [['Малката карта е като радар: показва знаците „!“ и „?“ винаги, щом са наблизо, и през стени, и извън града', 'The minimap works like a radar: it always shows nearby "!" and "?" marks, through walls and outside towns too']] },
   { v: '0.3.40', date: '2026-12-26',

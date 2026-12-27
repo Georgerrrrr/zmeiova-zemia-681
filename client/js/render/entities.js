@@ -6,7 +6,7 @@ import { RACES } from '../../../shared/data/races.js';
 import { MOBS } from '../../../shared/data/mobs.js';
 import { NPCS } from '../../../shared/data/npcs.js';
 import { ABILITIES } from '../../../shared/data/abilities.js';
-import { bodyMaterial, uni, L, matsLoaded, setMatQuality, drawPreview, hdOwner, hdRestore } from './models-mat.js';
+import { bodyMaterial, uni, L, matsLoaded, setMatQuality, matHealth, drawPreview, hdOwner, hdRestore } from './models-mat.js';
 import { Geo, lerp, smooth } from './models-geo.js';
 import { makeSkinned, clips, clipsLoaded, addClip, applyAcc } from './models-rig.js';
 import { anatLoaded, LID } from './models-anat.js';
@@ -312,6 +312,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
     setTarget(id) { target = id ?? null; }, position(id) { const o = ents.get(id); return o ? o.g.position : null; },
     restore: hdRestore,
     setQuality(q) { if (!LODQ[q] || q === Q) return; Q = q; setMatQuality(q); vfx.setQuality(q); abil.setQuality(q); for (const o of ents.values()) if (o.M?.type !== 'grave') { o.dirty = true; o.lod = -1; if (!queue.includes(o)) queue.push(o); } },
+    get health() { return { ...matHealth }; },
     get stats() { let tris = 0; for (const o of ents.values()) if (o.h) tris += o.h.mesh.geometry.index.count / 3; return { count: ents.size, geos: cache.size, tris, queue: queue.length, fx: vfx.count }; }, _ents: ents, _abil: abil };
 }
 export function hostileColor(o, me) { if (o.e.kind === 'mob') { const b = MOBS[o.e.mob]?.behavior; return b === 'escort' ? '#58e070' : b === 'passive' ? '#f0e070' : b === 'neutral' && o.e.target !== me?.id ? '#ffd040' : '#ff4030'; } if (o.e.kind === 'player') return o.e.duel || o.e.pvp && me?.e.pvp ? '#ff4030' : '#4ade60'; return '#58e070'; }

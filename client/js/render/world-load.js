@@ -1,6 +1,7 @@
 // Зареждане на снимковите текстури (Poly Haven, CC0): ленти WebP → масиви с mip нива и нормали. Ако липсват, рисуват се в браузъра.
 import * as THREE from 'three';
 import { createHD } from './hd-load.js';
+import { blank } from './models-mat.js';
 import { baseQuality } from '../core/quality.js';
 import { GROUND_LAYERS, BUILD_LAYERS, paintGround, paintBuild, paintLeaves } from './world-tex.js';
 
@@ -31,7 +32,7 @@ export function createTextures(renderer) {
     try {
       const im = await bitmap(k), w = im.width, c = new OffscreenCanvas(s, s), g = c.getContext('2d', { willReadFrequently: true }); if (im.height !== w * n) throw new Error(`${k}: неочакван размер`); data = new Uint8Array(s * s * 4 * n); g.imageSmoothingQuality = 'high';
       g.setTransform(1, 0, 0, -1, 0, s); // горе на снимката = горе по стената
-      for (let i = 0; i < n; i++) { g.drawImage(im, 0, i * w, w, w, 0, 0, s, s); data.set(g.getImageData(0, 0, s, s).data, i * s * s * 4); if (i % 3 === 2) await breath(); } im.close();
+      for (let i = 0; i < n; i++) { g.drawImage(im, 0, i * w, w, w, 0, 0, s, s); const px = g.getImageData(0, 0, s, s).data; if (blank(px)) throw new Error(k + ': празна снимка'); data.set(px, i * s * s * 4); if (i % 3 === 2) await breath(); } im.close();
     } catch (e) { console.warn('[свят] рисувана резерва:', e.message); s = Math.min(s, 256); data = new Uint8Array(s * s * 4 * n); for (let i = 0; i < n; i++) { data.set((k === 'ground' ? paintGround : paintBuild)(s, i), i * s * s * 4); await breath(); } }
     if (mine === job) { setData(T[k], data, s, n); cur[k] = want; }
   }

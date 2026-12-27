@@ -66,10 +66,14 @@ function paint(k, g, R) {
 // Сила на релефа и грапавост за слоевете, рисувани с код (снимките носят своя грапавост).
 const REL = { [L.plain]: 0.25, [L.wool]: 1.7, [L.shev1]: 1.1, [L.shev2]: 1.1, [L.shev3]: 1.1, [L.mail]: 2.2, [L.lamellar]: 1.8, [L.fur]: 1.5, [L.leather]: 1.5, [L.sash]: 1.0, [L.wood]: 1.3, [L.scales]: 2.4, [L.hair]: 1.4, [L.metal]: 0.7, [L.stone]: 2.6, [L.bone]: 0.9, [L.rug]: 1.2, [L.thatch]: 1.6, [L.skin]: 0.55, [L.planks]: 1.6, [L.wall]: 1.6, [L.felt]: 1.5, [L.feather]: 1.5, [L.tiles]: 1.6, [L.linen]: 1.5, [L.fleece]: 2.4, [L.bark]: 3.2, [L.hide]: 0.8, [L.strand]: 0.8, [L.furc]: 0.6, [L.web]: 1.2 };
 const RGH = { [L.mail]: 0.38, [L.lamellar]: 0.34, [L.metal]: 0.3, [L.scales]: 0.42, [L.skin]: 0.55, [L.bone]: 0.5, [L.leather]: 0.55, [L.hair]: 0.45, [L.strand]: 0.45, [L.hide]: 0.6, [L.plain]: 0.35, [L.web]: 0.5 };
-function fillLayer(k, g, data, nd, hb) {
-  const n = S * S, o = k * n * 4, ph = photos && photos[k];
+/** Празна (черна) ли е картинката: видеодрайверът понякога връща нули, без да съобщи за грешка. d: RGBA. */
+export const blank = (d) => { let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { s += d[i] + d[i + 1] + d[i + 2]; n++; } return s / n < 24; };
+export const matHealth = { photos: 0, bad: 0, retries: 0, hd: '' }; // влиза в доклада с F2
+function fillLayer(k, g, data, nd, hb, usePhoto = true) {
+  const n = S * S, o = k * n * 4, ph = usePhoto && photos && photos[k];
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S); if (ph) g.drawImage(ph, 0, 0, S, S); else { if (k < CARD || k > CARD + 1) g.setTransform(1, 0, 0, -1, 0, S); paint(k, g, rnd(k * 77 + 5)); }
-  const d = g.getImageData(0, 0, S, S).data; const r0 = (RGH[k] ?? 0.85) * 255;
+  const d = g.getImageData(0, 0, S, S).data; if (ph && blank(d)) { matHealth.bad++; return fillLayer(k, g, data, nd, hb, false); } // рисуваният материал вместо черно
+  const r0 = (RGH[k] ?? 0.85) * 255;
   for (let i = 0, j = o; i < n; i++, j += 4) { const q = i * 4; if (ph) { data[j] = data[j + 1] = data[j + 2] = d[q]; data[j + 3] = 255; hb[i] = d[q + 2]; if (nd) nd[j + 2] = d[q + 1]; } else { data[j] = d[q]; data[j + 1] = d[q + 1]; data[j + 2] = d[q + 2]; data[j + 3] = d[q + 3]; hb[i] = (d[q] * 3 + d[q + 1] * 5 + d[q + 2] * 2) / 10; if (nd) nd[j + 2] = Math.min(255, r0 + (128 - hb[i]) * 0.12); } }
   if (!nd) return; const m = S - 1, z = REL[k] ?? 1;
   for (let y = 0; y < S; y++) { const a = y * S, u = ((y + 1) & m) * S, w = ((y - 1) & m) * S; for (let x = 0; x < S; x++) { const dx = (hb[a + ((x - 1) & m)] - hb[a + ((x + 1) & m)]) * z, dy = (hb[w + x] - hb[u + x]) * z, l = 127 / Math.sqrt(dx * dx + dy * dy + 16129), j = o + (a + x) * 4; nd[j] = 128 + dx * l; nd[j + 1] = 128 + dy * l; nd[j + 3] = hb[a + x]; } }
@@ -84,10 +88,23 @@ export function detailTexture() {
   for (let k = 0; k < LAYERS; k++) fillLayer(k, g, data, nd, hb);
   uni.tDetail.value = tex = arr(data, true); if (nd) uni.tNorm.value = ntex = arr(nd, false); return tex;
 }
+/** Разчита снимка в обикновената памет и се уверява, че не е празна. Пробва няколко пъти и по два начина; не стане ли → null. */
+async function sure(blob) {
+  for (let i = 0; i < 5; i++) {
+    if (i) { matHealth.retries++; await new Promise((r) => setTimeout(r, 120 * i)); }
+    let im = null, url = null;
+    try {
+      if (i % 2) { im = new Image(); im.src = url = URL.createObjectURL(blob); await im.decode(); } else im = await createImageBitmap(blob, { colorSpaceConversion: 'none' });
+      const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0);
+      if (!blank(g.getImageData(0, 0, c.width, c.height).data)) return c;
+    } catch { /* следващият опит */ } finally { im?.close?.(); if (url) URL.revokeObjectURL(url); }
+  }
+  return null;
+}
 /** Снимани материали (Poly Haven, CC0): R албедо, G грапавост, B височина. Липсват ли, остават рисуваните. */
 let ml = null;
 export const matsLoaded = () => ml || (ml = fetch(new URL('../../assets/models/mat.bin', import.meta.url)).then((r) => { if (!r.ok) throw new Error('mat ' + r.status); return r.arrayBuffer(); }).then(async (b) => {
-  const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), P = {}; await Promise.all(H.l.map(async ([k, o, l]) => { P[k] = await createImageBitmap(new Blob([new Uint8Array(b, 4 + n + o, l)], { type: 'image/jpeg' }), { colorSpaceConversion: 'none' }); })); photos = P; if (tex) rebuild(); return true;
+  const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), P = {}; await Promise.all(H.l.map(async ([k, o, l]) => { const c = await sure(new Blob([new Uint8Array(b, 4 + n + o, l)], { type: 'image/jpeg' })); if (c) { P[k] = c; matHealth.photos++; } })); photos = P; if (tex) rebuild(); return true;
 }).catch((e) => { console.warn('Снимките на материалите не се заредиха, ползвам рисувани', e); return false; }));
 function rebuild() { tex?.dispose(); ntex?.dispose(); tex = ntex = null; uni.tNorm.value = NONE; detailTexture(); }
 /** Ниво на материала: 'low' без релеф, 'medium', 'high'. */
@@ -95,7 +112,7 @@ export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2, ultra
 
 // ---------- HD материали (високо и ултра): снимки и релеф с 2-3 пъти по-висока резолюция, свалят се след тръгването ----------
 const HDL = [1, 20, 24, 7, 25, 26, 13, 12, 31, 32, 33, 2, 3, 23, 15, 8, 4, 5, 10, 17, 6, 27, 11]; // слой → място в HD масива; файлове chars-<слой>-{c,n}{1,2}.webp
-const hdIx = Array.from({ length: 34 }, (_, k) => HDL.indexOf(k)), hd = { lvl: 0, gen: 0, q: [], left: 0, frame: -1, c: null, n: null, mix: 0, on: false, owner: 'main' };
+const hdIx = Array.from({ length: 34 }, (_, k) => HDL.indexOf(k)), hd = { lvl: 0, gen: 0, q: [], left: 0, frame: -1, c: null, n: null, mix: 0, on: false, owner: 'main', tries: 0 };
 // Прегледът на героя има свой WebGL рендър, а материалът е общ. HD масивите живеят само в един рендър (owner); другият рисува с обикновените, иначе част от слоевете
 // отиват при единия, част при другия и героите излизат черни.
 let drawing = 'main';
@@ -121,7 +138,18 @@ function hdPump(rd) {
   const mk = (srgb) => { const t = new THREE.DataArrayTexture(null, e.bm.width, e.bm.height, HDL.length); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.mipmapsAutoUpdate = false; t.anisotropy = srgb ? 8 : 4; t.source.dataReady = false; t.userData.n = 0; t.needsUpdate = true; return t; };
   if (!hd.c) { hd.c = mk(true); hd.n = mk(false); rd.initTexture(hd.c); rd.initTexture(hd.n); }
   const src = new THREE.Texture(e.bm); src.flipY = false; hd.left--; const T = e.t === 'c' ? hd.c : hd.n; T.mipmapsAutoUpdate = ++T.userData.n === HDL.length; rd.copyTextureToTexture(src, T, null, at3.set(0, 0, e.i)); T.mipmapsAutoUpdate = false; src.dispose(); e.bm.close?.();
-  if (!hd.left) { hd.on = true; hdShow(); }
+  if (!hd.left) {
+    if (hdBlack(rd)) { const l = hd.lvl; hdDrop(); if (hd.tries++ < 1) { matHealth.hd = 'retry'; hdWant(l); } else { matHealth.hd = 'off'; hd.lvl = l; } console.warn('HD материалите пристигнаха празни, оставам на обикновените'); return; }
+    hd.on = true; if (!matHealth.hd) matHealth.hd = 'ok'; hdShow();
+  }
+}
+/** Чете най-малкото ниво (средния цвят) на всеки слой от видеопаметта: празен слой би облякъл героите в черно. */
+function hdBlack(rd) {
+  const gl = rd.getContext(), h = rd.properties.get(hd.c).__webglTexture; if (!h) return true;
+  const was = gl.getParameter(gl.READ_FRAMEBUFFER_BINDING), pack = gl.getParameter(gl.PIXEL_PACK_BUFFER_BINDING), f = gl.createFramebuffer(), px = new Uint8Array(4), lv = Math.floor(Math.log2(hd.c.image.width)); let bad = false;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, f); if (pack) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+  for (let i = 0; i < HDL.length && !bad; i++) { gl.framebufferTextureLayer(gl.READ_FRAMEBUFFER, gl.COLOR_ATTACHMENT0, h, lv, i); if (gl.checkFramebufferStatus(gl.READ_FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) break; px.fill(0); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); bad = px[0] + px[1] + px[2] < 24; }
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER, was); if (pack) gl.bindBuffer(gl.PIXEL_PACK_BUFFER, pack); gl.deleteFramebuffer(f); return bad;
 }
 export const hdState = () => ({ lvl: hd.lvl, left: hd.left, mix: hd.mix, owner: hd.owner === 'main' ? 'main' : 'preview' });
 
