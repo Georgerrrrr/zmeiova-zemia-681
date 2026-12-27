@@ -806,5 +806,13 @@ export const DUNGEON_GATES = DUNGEON_LIST.map((d) => {
   }
   return best || { id: d.id, x: p.x, z: p.z, y: heightAt(p.x, p.z), yaw: 0 };
 });
+/** Стъпил ли е някой в самия портал: 'in:<id>' горе, 'exit' или 'out2' под земята, иначе null. Влиза се с крачка, без клавиш. */
+export function portalAt(x, z) {
+  const inside = (px, pz, yaw, back) => { const s = Math.sin(yaw), c = Math.cos(yaw), front = px * s + pz * c + back; return Math.abs(px * c - pz * s) < 1.75 && front < 0.55 && front > -1.4; };
+  const q = dungeonAt(x, z);
+  if (!q) { for (const g of DUNGEON_GATES) if (Math.abs(g.x - x) < 5 && Math.abs(g.z - z) < 5 && inside(x - g.x, z - g.z, g.yaw, 0.95)) return 'in:' + g.id; return null; }
+  for (const k of ['exit', 'out2']) { const p = q.d[k], t = k === 'exit' ? q.d.spawn : roomAt(q.d, p.x, p.z) || q.d.spawn, yaw = Math.round(Math.atan2(t.x - p.x, t.z - p.z) / (Math.PI / 2)) * Math.PI / 2; if (inside(q.x - p.x, q.z - p.z, yaw, 0)) return k; }
+  return null;
+}
 /** Къде по картата е това място: в подземие → входът му горе. */
 export function surfaceAt(x, z) { const q = dungeonAt(x, z); if (!q) return { x, z }; const g = DUNGEON_GATES.find((o) => o.id === q.d.id); return { x: g.x, z: g.z }; }

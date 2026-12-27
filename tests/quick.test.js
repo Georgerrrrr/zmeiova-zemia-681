@@ -53,3 +53,11 @@ test('замряла връзка се сменя с другия път; без
   const r = await go('h7', { fetch: [hang, fetch], stall: 60, retry: 1 }); assert.ok(dead > 0 && fs.existsSync(path.join(r.dir, 'game.json')));
   await assert.rejects(go('h8', { fetch: hang, stall: 20, retry: 1, giveUp: 150 }), /няма отговор/);
 });
+test('чистенето пази недовършеното за по-нова версия', async () => {
+  const h = path.join(root, 'h9'), newer = (v) => v > '0.3.4'; for (const n of ['0.3.2', '0.3.3.part', '0.3.4', '0.3.5.part', 'друго']) fs.mkdirSync(path.join(h, n), { recursive: true });
+  await tidy(h, ['0.3.4'], newer); assert.deepEqual(fs.readdirSync(h).sort(), ['0.3.4', '0.3.5.part', 'друго']);
+});
+test('изчезнал по време на тегленето файл: версията не се приема, следващият опит я довършва', async () => {
+  const thief = async (...a) => { const r = await fetch(...a); fs.rmSync(path.join(root, 'h10', '0.3.2.part', 'client/voice.mp3'), { force: true }); return r; };
+  await assert.rejects(go('h10', { fetch: thief }), /липсва файл/); assert.ok(!fs.existsSync(path.join(root, 'h10', '0.3.2'))); const r = await go('h10'); assert.equal(fs.readFileSync(path.join(r.dir, 'client/voice.mp3'), 'utf8'), big);
+});

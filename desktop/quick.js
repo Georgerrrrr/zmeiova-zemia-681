@@ -71,6 +71,8 @@ export async function quickUpdate({ manifest: m, feed, game, home, fetch, onProg
     try { while (!dead && at < jobs.length) { const p = jobs[at++], raws = await grab(p); for (const [i, x] of p.files.entries()) await patient(() => fsp.writeFile(x.to, raws[i]), pause); } } catch (e) { dead ||= e; }
   }));
   if (dead) throw dead;
+  // Последна сметка: липсва ли нещо (антивирусна, чужда програма), версията не е готова и опитът се повтаря.
+  let look = 0; await Promise.all(Array.from({ length: 8 }, async () => { while (look < names.length) { const f = names[look++]; if ((await fsp.stat(path.join(part, f)).catch(() => null))?.size !== m.files[f][1]) throw Object.assign(new Error('липсва файл: ' + f), { code: 'EMISSING' }); } }));
   const card = JSON.stringify({ version: m.version, engine: m.engine, files: Object.fromEntries(names.map((f) => [f, m.files[f].slice(0, 2)])) });
   await patient(() => fsp.writeFile(path.join(part, 'game.json'), card), pause);
   await patient(() => fsp.rm(dir, { recursive: true, force: true }), pause);
@@ -85,7 +87,7 @@ export async function quickUpdate({ manifest: m, feed, game, home, fetch, onProg
 }
 
 /** Маха старите изтеглени версии; недовършената за новата версия остава. */
-export async function tidy(home, keep) { for (const n of await fsp.readdir(home).catch(() => [])) if (/^\d+\.\d+\.\d+(\.part)?$/.test(n) && !keep.includes(n)) await fsp.rm(path.join(home, n), { recursive: true, force: true }).catch(() => {}); }
+export async function tidy(home, keep, newer = () => false) { for (const n of await fsp.readdir(home).catch(() => [])) if (/^\d+\.\d+\.\d+(\.part)?$/.test(n) && !keep.includes(n) && !(n.endsWith('.part') && newer(n.slice(0, -5)))) await fsp.rm(path.join(home, n), { recursive: true, force: true }).catch(() => {}); }
 
 /** Защо е спряло, с думи за играча. */
 export function whyFailed(e) {
@@ -93,5 +95,6 @@ export function whyFailed(e) {
   if (c === 'ENOSPC') return 'Няма достатъчно място на диска.';
   if (LOCKED.includes(c)) return 'Друга програма държи файловете, най-често антивирусната.';
   if (/повреден/.test(e?.message || '')) return 'Свалените файлове дойдоха повредени.';
+  if (c === 'EMISSING') return 'Друга програма премахна част от файловете, най-често антивирусната.';
   return /^E[A-Z]+$/.test(c) && !/^E(CONN|TIMED|NOTFOUND|AI_|HOST|NET|PIPE)/.test(c) ? `Файловете не можаха да се запишат (${c}).` : 'Връзката с интернет прекъсна.';
 }

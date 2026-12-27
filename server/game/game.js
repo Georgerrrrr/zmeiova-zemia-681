@@ -340,6 +340,7 @@ export function createGame({ storage, now }) {
     if (typeof g.k === 'string') return { text: g.name, k: g.k, v: g.v || {} };
     const m = /^Гробът на (.+)$/.exec(g.name); return m ? tx('Гробът на {name}', { name: m[1] }) : tx(String(g.name));
   };
+  G.fallsIn(data.falls);
   for (const g of data.graves || []) { const items = cleanItems(g.items); if (items.length && isNum(g.x) && isNum(g.z)) G.spawnGrave({ ...g, y: Math.max(heightAt(g.x, g.z), waterAt(g.x, g.z)), name: graveName(g), items }); }
   for (const [id, at] of data.down || []) if (Number.isInteger(id) && at > world.now) G.down.set(id, at);
 
@@ -497,7 +498,7 @@ export function createGame({ storage, now }) {
     const graves = [];
     for (const e of world.entities.values()) if (e.kind === 'grave') { const at = G.dungeonOut(e); graves.push({ owner: e.owner, name: e.name, ...e.label, items: e.items, x: r2(at.x), y: r2(at.y), z: r2(at.z), until: e.until }); }
     return {
-      version: 2, savedAt: world.now, ...G.meta, accounts: [...G.accounts.values()], chars: [...G.chars.values()], graves, down: [...G.down], refunds: [...G.refunds], gone: [...G.goneHeroes],
+      version: 2, savedAt: world.now, ...G.meta, accounts: [...G.accounts.values()], chars: [...G.chars.values()], graves, falls: G.fallsOut(), down: [...G.down], refunds: [...G.refunds], gone: [...G.goneHeroes],
     };
   }
   /** save(true): във фонов режим, ако хранилището го умее. */

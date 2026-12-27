@@ -2,8 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
-  { v: '0.3.49', date: '2026-12-28',
-    added: [['Новият герой вече е облечен: всеки клас започва със свои прости сиви дрехи, а Кукерът пак носи маската си', 'New heroes are now dressed: each class starts in its own simple gray clothes, and the Kuker wears his mask again'],
+  { v: '0.3.50', date: '2026-12-28',
+    added: [['В подземията се влиза, като минеш през портала, без клавиш. Навън се излиза по същия начин', 'Walk through the portal to enter a dungeon, no key needed. You leave the same way'],
+      ['Новият герой вече е облечен: всеки клас започва със свои прости сиви дрехи, а Кукерът пак носи маската си', 'New heroes are now dressed: each class starts in its own simple gray clothes, and the Kuker wears his mask again'],
       ['При нов герой избираш лице и възраст', 'You can now choose a face and an age for a new hero']],
     changed: [['Когато умреш, всичките ти вещи остават при теб. Малката и голямата карта показват къде си паднал', 'When you die you keep all your belongings. Both the minimap and the large map show where you fell'],
       ['Малката карта е по-чиста: враговете се показват само ако ги пуснеш от бутона с вълчата глава, а стрелката следва героя на мига', 'The minimap is cleaner: enemies show only when you turn them on with the wolf-head button, and your arrow follows your hero instantly'],

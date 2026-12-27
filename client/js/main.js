@@ -14,7 +14,7 @@ import { rideRoute, ridePose } from '../shared/ride.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
 import { clearLine } from '../shared/los.js';
-import { heightAt, waterAt, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, nodesNear, NODE_TYPES, POIS, STATIONS } from '../shared/world.js';
+import { heightAt, waterAt, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, POIS, STATIONS } from '../shared/world.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -284,9 +284,16 @@ function findNear() {
   }
   for (const s of STATIONS || []) { const d = Math.hypot(s.x - body.x, s.z - body.z); if (d < 4) put('station', s.id, d - 0.5, T('Използвай: {name}', { name: FN[s.fn] })); }
   for (const id in POIS) { const p = POIS[id]; if (p.kind === 'altar') { const d = Math.hypot(p.x - body.x, p.z - body.z); if (d < 7) put('altar', id, d - 2, T('Принеси дар: {name}', { name: p.name })); } }
-  for (const g of DUNGEON_GATES) { const d = Math.hypot(g.x - body.x, g.z - body.z), q = DUNGEONS[g.id]; if (d < K.INTERACT_RANGE) put('dgate', g.id, d - 1.2, T('Влез: {name} (нива {level}–{level2})', { name: LANG === 'en' ? q.en : q.name, level: q.level[0], level2: q.level[1] })); }
-  { const q = dungeonAt(body.x, body.z); if (q) for (const [k, p] of [['exit', q.d.exit], ['out2', q.d.out2]]) if (k === 'exit' || me().dungeon?.done) { const d = Math.hypot(p.x - q.x, p.z - q.z); if (d < K.INTERACT_RANGE) put('dleave', k, d - 1.2, T('Излез навън')); } }
+  for (const g of DUNGEON_GATES) { const d = Math.hypot(g.x - body.x, g.z - body.z), q = DUNGEONS[g.id]; if (d < K.INTERACT_RANGE) put('dgate', g.id, d - 1.2, T('Мини през портала: {name} (нива {level}–{level2})', { name: LANG === 'en' ? q.en : q.name, level: q.level[0], level2: q.level[1] })); }
+  { const q = dungeonAt(body.x, body.z); if (q) for (const [k, p] of [['exit', q.d.exit], ['out2', q.d.out2]]) if (k === 'exit' || me().dungeon?.done) { const d = Math.hypot(p.x - q.x, p.z - q.z); if (d < K.INTERACT_RANGE) put('dleave', k, d - 1.2, T('Мини през портала, за да излезеш')); } }
   return best;
+}
+/** Крачка в портала те пренася сама. Отказът (бой, ниво) се повтаря рядко, докато стоиш в него. */
+let portal = null, portalNext = 0;
+function portalStep(now) {
+  const k = me().dead ? null : portalAt(body.x, body.z); if (k !== portal) { portal = k; portalNext = 0; }
+  if (!k || now < portalNext || k === 'out2' && !me().dungeon?.done) return; portalNext = now + 4000;
+  net.send(k.startsWith('in:') ? { t: 'dungeonEnter', id: k.slice(3) } : { t: 'dungeonLeave' });
 }
 function interact() {
   if (ui.lootAll?.()) return;
@@ -294,8 +301,7 @@ function interact() {
   if (n.kind === 'npc' || n.kind === 'grave') net.send({ t: 'interact', id: n.id });
   else if (n.kind === 'node') { if (gathering?.id === n.id) stopGather(); else startGather(n.ref); }
   else if (n.kind === 'altar') net.send({ t: 'altar', poi: n.id });
-  else if (n.kind === 'dgate') net.send({ t: 'dungeonEnter', id: n.id });
-  else if (n.kind === 'dleave') net.send({ t: 'dungeonLeave' });
+  else if (n.kind === 'dgate' || n.kind === 'dleave') return; // влиза се с крачка през портала
   else if (n.kind === 'loot') net.send({ t: 'lootOpen', id: n.id });
   else ui.toggle('crafting');
 }
@@ -487,7 +493,7 @@ function frame(t) {
   const timeMs = playing ? state.serverTime() : K.DAY_MS * 0.33;
   let focus = home;
   if (playing) {
-    updatePlayer(dt); gatherTick(); signals();
+    updatePlayer(dt); portalStep(t); gatherTick(); signals();
     interp.update(dt, state.serverTime(), (id, x, y, z, yaw, sp, t) => { const e = state.ents.get(id); if (e) ents.setTransform(id, x, y, z, yaw, e.dead ? 'dead' : (t.dash ? (t.dash.leap ? 'jump' : 'sprint') : e.anim) || 'idle', sp); }, heightAt);
     updateCamera(dt); focus = state.pos;
     audio.setListener({ x: body.x, y: body.y, z: body.z, yaw: cam.yaw, anim, mounted: me().mounted });
