@@ -15,7 +15,15 @@ export function createMinimap(ctx) {
   const Z = [45, 90, 180, 400]; let zi = store.get('mz', 1), art = null, world = null, nodes = [], nodeT = 0, lx = 1e9, lz = 0, lt = 0;
   mapArt().then((a) => { art = a; lt = 0; }); import('../../shared/world.js').then((w) => { world = w; }).catch(() => {});
   const zoom = (d) => { zi = Math.max(0, Math.min(Z.length - 1, zi + d)); store.set('mz', zi); lt = 0; };
-  const ring = h('div', { class: 'mm-ring' }), el = h('div', { class: 'mm' }, cv, ring, h('span', { class: 'mm-n' }, T('С')), h('button', { class: 'ib mz in', 'aria-label': T('Приближи миникартата'), onclick: () => zoom(-1) }, ico('plus')), h('button', { class: 'ib mz out', 'aria-label': T('Отдалечи миникартата'), onclick: () => zoom(1) }, h('b', null, '–')));
+  // Стрелката на героя е отделно платно над картата: върти се всеки кадър, а картата се прерисува по-рядко.
+  const me_ = h('canvas', { width: 48, height: 48, class: 'mm-me', 'aria-hidden': 'true' }); { const q = me_.getContext('2d'); q.translate(24, 24); q.beginPath(); q.moveTo(0, -17); q.lineTo(11, 13); q.lineTo(0, 7); q.lineTo(-11, 13); q.closePath(); q.fillStyle = '#ffe9a8'; q.fill(); q.lineWidth = 3; q.strokeStyle = '#2a1203'; q.stroke(); }
+  let yaw = null, tt = 0;
+  function turn(t) { // по късия път към посоката на героя, гладко при всяка кадрова честота
+    const to = state.pos.yaw, dt = Math.min(0.1, (t - tt) / 1000); tt = t; if (yaw === null) yaw = to;
+    const d = Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw)); if (Math.abs(d) < 0.002 && me_.style.transform) return;
+    yaw += Math.abs(d) < 0.01 ? d : d * (1 - Math.exp(-dt * 22)); me_.style.transform = `rotate(${(Math.PI - yaw).toFixed(4)}rad)`;
+  }
+  const ring = h('div', { class: 'mm-ring' }), el = h('div', { class: 'mm' }, cv, me_, ring, h('span', { class: 'mm-n' }, T('С')), h('button', { class: 'ib mz in', 'aria-label': T('Приближи миникартата'), onclick: () => zoom(-1) }, ico('plus')), h('button', { class: 'ib mz out', 'aria-label': T('Отдалечи миникартата'), onclick: () => zoom(1) }, h('b', null, '–')));
   cv.addEventListener('click', () => ctx.toggle('map'));
   const dot = (x, y, r, c, s) => { g.beginPath(); g.arc(x, y, r, 0, TAU); g.fillStyle = c; g.fill(); if (s) { g.lineWidth = 2; g.strokeStyle = s; g.stroke(); } };
   const glyph = (id, x, y, s, c) => { g.save(); g.translate(x - s / 2, y - s / 2); g.scale(s / 512, s / 512); g.lineWidth = 70; g.strokeStyle = '#1a0f07'; const p = iconPath(id); g.stroke(p); g.fillStyle = c; g.fill(p); g.restore(); };
@@ -49,7 +57,6 @@ export function createMinimap(ctx) {
     for (const m of state.party || []) if (m.id !== me.id && m.x != null && rim(m.x, m.z, '#6cb8ff')) dot(...P(m.x, m.z), 8, '#6cb8ff', '#fff');
     for (const q of [...Q].reverse()) { const s = q.spots[0]; if (!s) continue; let dx = (s.x - p.x) * k, dy = (s.z - p.z) * k; const d = Math.hypot(dx, dy), m = C - 24; if (d > m) { rim(s.x, s.z, '#ffd23e'); dx *= (m - 26) / d; dy *= (m - 26) / d; } else if (q.ready) continue; dot(C + dx, C + dy, 15, q.ready ? '#2f7d2a' : '#7a1518', '#ffd23e'); g.font = 'bold 22px Madara, Georgia, serif'; g.fillStyle = '#fff6cf'; g.fillText(q.ready ? '?' : q.n, C + dx, C + dy + 1); }
     const mk = dg ? null : getMark(); if (mk) { if (Math.hypot(mk.x - p.x, mk.z - p.z) < 14) { setMark(null); ctx.toast(T('Стигна до отбелязаното: {name}', { name: mk.name })); } else if (rim(mk.x, mk.z, '#8fe8dc')) drawSign(g, 'mark', ...P(mk.x, mk.z), 30); }
-    g.save(); g.translate(C, C); g.rotate(Math.PI - p.yaw); g.beginPath(); g.moveTo(0, -17); g.lineTo(11, 13); g.lineTo(0, 7); g.lineTo(-11, 13); g.closePath(); g.fillStyle = '#ffe9a8'; g.fill(); g.lineWidth = 3; g.strokeStyle = '#2a1203'; g.stroke(); g.restore();
   }
-  return { el, tick() { const t = performance.now(), p = state.pos, mv = Math.hypot(p.x - lx, p.z - lz); if (t - lt < (mv > 0.4 ? 130 : 500)) return; lt = t; lx = p.x; lz = p.z; draw(t); } };
+  return { el, tick() { const t = performance.now(), p = state.pos; turn(t); const mv = Math.hypot(p.x - lx, p.z - lz); if (t - lt < (mv > 0.4 ? 130 : 500)) return; lt = t; lx = p.x; lz = p.z; draw(t); } };
 }

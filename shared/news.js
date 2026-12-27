@@ -2,6 +2,8 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.48', date: '2026-12-28',
+    fixed: [['Стрелката на героя върху малката карта се върти плавно и веднага, накъдето се обърнеш', 'Your arrow on the minimap now turns smoothly and at once, wherever you face']] },
   { v: '0.3.47', date: '2026-12-27',
     added: [['Настройка „Далечина на виждане“ в менюто, част „Картина“: тревата, дърветата и подробностите се виждат много по-надалеч', 'A "View distance" setting in the menu, under the picture settings: grass, trees and details can be seen much farther away']],
     changed: [['Светът се вижда до хоризонта: тревата прелива плавно в далечината, без видим кръг около героя', 'The world is visible to the horizon: grass blends smoothly into the distance with no visible circle around your hero'],
