@@ -91,8 +91,8 @@ export function createLogin(ctx) {
       requestAnimationFrame(more); setTimeout(() => pv?.set({ classId: C.classId || 'none', race: C.race, look: { ...L }, equip: { ...c?.startEquip } }));
     }
     paintBar(); fill(el, langs, wrap); fill(wrap, steps, h('div', { class: 'cmid' }, stage, state.isTouch ? null : h('small', { class: 'zoomh' }, T('Колелцето на мишката приближава до лицето, влаченето върти героя'))), h('div', { class: 'panel prace' }, h('h3', null, T('Род')), races, btn(T('Назад'), () => { if (state.chars?.length) chars(); else back(); }, 'small backb')),
-      h('div', { class: 'panel pinfo' }, cd), h('div', { class: 'panel plook' }, lk), h('div', { class: 'panel pclass' }, h('h3', null, T('Призвание')), classes),
-      h('div', { class: 'panel cname' }, h('div', { class: 'with' }, name, h('button', { class: 'ib', 'aria-label': T('Случаен облик и име'), title: T('Случаен облик и име'), onclick: random }, ico('rotate'))), msg, h('div', { class: 'acts end' }, btn(T('Напред'), () => { step = Math.min(2, step + 1); paint(); }, 'next'), btn(T('Роди се'), done, 'gold big', 'sun')))); paint();
+      h('div', { class: 'panel pclass' }, h('h3', null, T('Призвание')), classes), h('div', { class: 'cright' }, h('div', { class: 'panel pinfo' }, cd), h('div', { class: 'panel plook' }, lk),
+      h('div', { class: 'panel cname' }, h('div', { class: 'with' }, name, h('button', { class: 'ib', 'aria-label': T('Случаен облик и име'), title: T('Случаен облик и име'), onclick: random }, ico('rotate'))), msg, h('div', { class: 'acts end' }, btn(T('Напред'), () => { step = Math.min(2, step + 1); paint(); }, 'next'), btn(T('Роди се'), done, 'gold big', 'sun'))))); paint();
   }
   bus.on('phase', (p) => { el.hidden = p === 'game'; if (p === 'login') { setBusy(false); login(); } else if (p === 'chars') { ask = ''; C = null; chars(); } else { stopPv(); view = ''; el.textContent = ''; } });
   bus.on('msg:chars', () => { if (state.phase === 'chars') { if (view === 'create') { const n = state.chars?.at(-1); if (n) sel = n.id; } C = null; chars(); } });
