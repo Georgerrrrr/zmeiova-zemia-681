@@ -2,6 +2,16 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.44', date: '2026-12-27',
+    added: [['Шестнайсет места за предмети: и врат, рамене, китки, ръце, кръст, стъпала, два пръстена и два талисмана', 'Sixteen item slots, now with neck, shoulders, wrists, hands, waist, feet, two rings and two trinkets'],
+      ['171 нови предмета от търговци, занаяти, врагове, босове и куестове', '171 new items from merchants, crafting, enemies, bosses and quests'],
+      ['Дрехите се появяват и изчезват върху героя веднага. Всеки предмет има свой вид, а епичните блестят', 'Clothes appear and disappear on your hero at once. Every item has its own look, and epic ones shine'],
+      ['Снаряжението се износва бавно и всеки търговец го поправя', 'Gear slowly wears out and any merchant can repair it'],
+      ['Падането от високо вече боли', 'Falling from a great height now hurts'],
+      ['Можеш да създадеш до десет героя', 'You can create up to ten heroes']],
+    changed: [['Ново, по-просто меню за нов герой: родовете се различават по тялото, а колелцето приближава до лицето', 'A new, simpler hero creation screen: peoples differ by body, and the mouse wheel zooms in on the face'],
+      ['Всеки род има свои малки дарби вместо бонус към живот, сила и броня', 'Each people has its own small gifts instead of bonus health, power and armor'],
+      ['Враговете навън са малко по-силни', 'Enemies out in the world are a little stronger']] },
   { v: '0.3.43', date: '2026-12-27',
     fixed: [['По-плавна картина, най-вече на „Ултра“: играта вече не спира за миг, когато наблизо се появи нов враг, човек или кон', 'A smoother picture, most of all on Ultra: the game no longer stops for a moment when a new enemy, person or horse appears nearby'],
       ['Подробните текстури се зареждат на по-малки части, а остротата вече не скача нагоре-надолу', 'Detailed textures load in smaller pieces and the sharpness no longer jumps up and down']] },
