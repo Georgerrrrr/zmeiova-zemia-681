@@ -209,5 +209,7 @@ const DUNGEON = [
     ab(['d_mornik_anchor', 10], ['d_mornik_wave', 14], ['d_mornik_whirl', 18], ['d_mornik_depths', 20], ['d_mornik_call', 36, 0.6])),
 ];
 const ALL = [...LUDOGORIE, ...COAST, ...DANUBE, ...BALKAN, ...THRACE, ...STRANDZHA, ...RHODOPE, ...RILA, ...ELITES, ...TRAVELERS, ...BOSSES, ...DUNGEON];
-for (const m of ALL) m.loot.push(...smallLoot(m));
+/** Скоростите по-горе са спрямо тичане 6 м/с; героите вече тичат с 5, затова всички врагове се забавят със същия дял. */
+const PACE = 5 / 6;
+for (const m of ALL) { m.loot.push(...smallLoot(m)); m.speed = Math.round(m.speed * PACE * 100) / 100; }
 export const MOBS = byId(ALL);

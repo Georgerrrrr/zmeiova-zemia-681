@@ -64,7 +64,7 @@ function showUpdate(s) {
   $('updateGo').textContent = st === 'failed' ? 'Опитай пак' : 'Обнови'; bar.hidden = st !== 'loading'; bar.value = s.percent || 0;
   const load = `${s.percent || 0}%${s.mb ? ` от ${s.mb} MB` : ''}`;
   $('updateText').textContent = (s.quick ? {
-    loading: `Свалям версия ${s.version}: ${load}. Можеш да играеш през това време.`, waiting: `Версия ${s.version} е свалена. Ще се включи, щом излезеш от играта и спреш сървъра.`,
+    loading: s.again ? `Свалям версия ${s.version}: ${load}. ${s.why || 'Връзката прекъсна за момент.'} Продължавам сам оттам, докъдето стигнах.` : `Свалям версия ${s.version}: ${load}. Можеш да играеш през това време.`, waiting: `Версия ${s.version} е свалена. Ще се включи, щом излезеш от играта и спреш сървъра.`,
     done: `Играта е обновена до версия ${s.version}.`, failed: `Обновяването прекъсна. ${s.why || ''} Играта работи със сегашната версия.`,
   } : {
     found: `Има голямо обновяване до версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия… ${load}`,

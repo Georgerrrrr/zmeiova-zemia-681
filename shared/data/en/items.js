@@ -14,6 +14,20 @@ add({
   start_vest: ['Threadbare Vest', 'Patch upon patch.'],
   start_robe: ['Hempen Shirt', "A mother's hand stitched red thread at the breast, to ward off the evil eye."],
   start_pants: ['Mended Breeches', 'They keep you warm. Almost.'],
+  start_quilt: ['Quilted Soldier\'s Vest', 'Three layers of wool and one old strap. Every bagatur\'s first armor.'],
+  start_goatskin: ['Goatskin', 'The goat was stubborn. Something of that has remained.'],
+  start_mask: ['First Kuker Mask', "Carved from willow, with horns from an uncle's goat. It scares spirits, hens and neighbors."],
+  start_branch: ['Gnarled Branch with a River Stone', 'The stone glows only if you ask it very nicely.'],
+  start_sunstaff: ['Staff with a Wooden Sun', 'The sun was carved with a knife and a great deal of patience.'],
+  start_cap: ['Pointed Felt Cap', 'It keeps the thoughts from flying off.'],
+  start_hood: ["The Neighbor's Shadow", 'A borrowed hood. The neighbor is still looking for it.'],
+  start_vestment: ["Acolyte's White Shirt", 'Washed in spring water so many times that it shines on its own.'],
+  start_gown: ['Gray Pupil\'s Robe', 'The sleeves are long, so nobody sees that the hands still tremble.'],
+  start_jacket: ['Dark Short Coat', 'Cannot be seen at night. By day, better not seen at all.'],
+  start_shoes: ['Old Tsarvuli', 'They have stepped in every puddle from Ongal to here.'],
+  start_belt: ['Rope Belt', 'It holds up the breeches. That is its whole job.'],
+  start_cuffs: ['Worn Wristguards', 'The bowstring no longer stings quite so much.'],
+  start_gloves: ['Fingerless Gloves', 'So you can feel another man\'s knot.'],
 });
 ladder('heavy_head', [['Studded Fur Cap', 'A felt cap with bone plates sewn on.'], ['Copper Helm', 'Forged from copper near Pliska, bright as a sunset.'], ['Iron Helm with Noseguard', 'Protects the brow, the nose, and the pride.'], ["Bagatur's Silver Helm", 'Marks of victory are cut along its rim.'], ['Zmey Helm', 'Scale upon scale, and beneath them not even embers burn.']]);
 ladder('heavy_chest', [['Leather Armor with Bone Plates', 'This is how our grandfathers armored themselves on the steppe.'], ['Copper Scale Armor', 'It jingles at every step.'], ['Ring Mail', 'A thousand iron rings, a thousand blows of the hammer.'], ["Lamellar of the Warband", "The armor of the Khan's heavy cavalry."], ['Zmeyscale Armor', 'Fire knows it, and draws back.']]);

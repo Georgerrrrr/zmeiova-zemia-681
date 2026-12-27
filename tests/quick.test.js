@@ -40,3 +40,16 @@ test('заключени от антивирусна файлове: копир�
   assert.equal(n, 30); assert.ok(fs.readFileSync(path.join(r.dir, 'client/a.js'), 'utf8').startsWith('нов')); assert.equal(JSON.parse(fs.readFileSync(path.join(r.dir, 'game.json'), 'utf8')).version, '0.3.2'); assert.ok(!fs.existsSync(r.dir + '.part'));
   assert.match(whyFailed({ code: 'ENOSPC' }), /място/); assert.match(whyFailed({ code: 'EBUSY' }), /антивирусната/); assert.match(whyFailed(new TypeError('fetch failed')), /интернет/); assert.match(whyFailed({ code: 'ECONNRESET' }), /интернет/); assert.match(whyFailed(new Error('повреден файл: x')), /повредени/); assert.match(whyFailed({ code: 'EIO' }), /EIO/);
 });
+test('връзка, която се къса на всеки няколко хиляди байта: стига до край сама, от последния получен байт', async () => {
+  const noise = Array.from({ length: 3000 }, (_, i) => sha(String(i))).join(''), n3 = make('new3', '0.3.3', { ...base, 'client/voice.mp3': noise }), out = path.join(root, 'feed3'); execFileSync(process.execPath, ['tools/pack-update.mjs', n3, out]);
+  let calls = 0, bytes = 0; const flaky = http.createServer((q, r) => { calls++; const b = fs.readFileSync(path.join(out, path.basename(q.url))), [, a, z] = /bytes=(\d+)-(\d+)/.exec(q.headers.range), p = b.subarray(+a, +z + 1);
+    if (calls % 3 === 0) { r.writeHead(503); return r.end(); } r.writeHead(206, { 'content-length': p.length }); const c = p.subarray(0, 30000); bytes += c.length; if (c.length === p.length) return r.end(c); r.write(c, () => setTimeout(() => r.destroy(), 5)); });
+  await new Promise((d) => flaky.listen(0, '127.0.0.1', d)); let again = 0;
+  try { const m = JSON.parse(fs.readFileSync(path.join(out, 'igra.json'), 'utf8')), r = await quickUpdate({ manifest: checkManifest(m), feed: `http://127.0.0.1:${flaky.address().port}/`, game: old, home: path.join(root, 'h6'), fetch: [fetch, fetch], retry: 1, onProgress: (_a, _b, c) => { if (c) again++; } });
+    assert.equal(fs.readFileSync(path.join(r.dir, 'client/voice.mp3'), 'utf8'), noise); assert.ok(calls > 6 && again > 5, `${calls} ${again}`); assert.ok(bytes < 200000, 'не тегли отначало: ' + bytes); } finally { flaky.close(); }
+});
+test('замряла връзка се сменя с другия път; без интернет се отказва след определеното време', async () => {
+  let dead = 0; const hang = (_u, o) => { dead++; return new Promise((_r, no) => o.signal.addEventListener('abort', () => no(o.signal.reason))); };
+  const r = await go('h7', { fetch: [hang, fetch], stall: 60, retry: 1 }); assert.ok(dead > 0 && fs.existsSync(path.join(r.dir, 'game.json')));
+  await assert.rejects(go('h8', { fetch: hang, stall: 20, retry: 1, giveUp: 150 }), /няма отговор/);
+});

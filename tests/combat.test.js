@@ -437,7 +437,7 @@ test('ескорт: стига до целта, заобикаля вода, ч�
   let wet = 0, t = 0; const go = follow(w, p, e); while (!w.done.length && t++ < 400) w.run(500, () => { go(); if (!lake(e.x, e.z)) wet++; });
   assert.deepEqual(w.done.map((a) => [a[0], a[1], a[2]]), [[p, 'q1', true]]); assert.equal(wet, 0); assert.ok(Math.hypot(e.x - 200, e.z) < 12); w.run(9500); assert.ok(!w.entities.has(e.id));
   // играч, който тича напред, води пътника с бяг
-  const b = trip(); b.w.run(1000); const x0 = b.e.x, t0 = b.w.now; b.w.run(15000, () => { b.p.x += SPEED.run * 0.05; }); const v = ((b.e.x - x0) / (b.w.now - t0)) * 1000; assert.ok(v > 5, `темпо ${v.toFixed(1)}`);
+  const b = trip(); b.w.run(1000); const x0 = b.e.x, t0 = b.w.now; b.w.run(15000, () => { b.p.x += SPEED.run * 0.05; }); const v = ((b.e.x - x0) / (b.w.now - t0)) * 1000; assert.ok(v > SPEED.run * 0.9, `темпо ${v.toFixed(1)}`);
 });
 
 test('ескорт: играчи не го удрят, враговете го нападат; засада, смърт, изоставяне, отказ и ново тръгване', () => {

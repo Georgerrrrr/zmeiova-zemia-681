@@ -1,7 +1,7 @@
 // Обновяване от самата игра. Обичайно е бързо: в лаунчера, само сменените файлове (quick.js). Смени ли се обвивката (Electron, boot.js), тегли се цял инсталатор.
 import fs from 'node:fs';
 import path from 'node:path';
-import { checkManifest, quickUpdate, tidy, whyFailed } from './quick.js';
+import { checkManifest, codeOf, quickUpdate, tidy, whyFailed } from './quick.js';
 
 /** Откъде идват новите версии: постоянното издание `windows` в публичното хранилище. Файловете ги качва .github/workflows/windows.yml след минала проверка. */
 const FEED = 'https://github.com/Georgerrrrr/zmeiova-zemia-681/releases/download/windows/';
@@ -10,7 +10,7 @@ const mb = (n) => Math.max(1, Math.round(n / 1048576));
 
 /** onState получава {state:'none'|'found'|'loading'|'waiting'|'ready'|'done'|'failed', quick, version, percent, mb}. free(): нито играем, нито домакинстваме. apply({dir, version, shell}) превключва на новата игра. */
 export function createUpdater({ app, shell, fetch, free, apply, onState }) {
-  const feed = process.env.Z681_FEED || FEED; let last = { state: 'none' }, busy = false, fails = 0, ready = null, u = null, version = '';
+  const feed = process.env.Z681_FEED || FEED; let last = { state: 'none' }, busy = false, fails = 0, ready = null, u = null, version = '', again = null;
   const set = (s) => { last = s; onState(s); };
   if (!app.isPackaged || !shell?.engine) return { get state() { return last; }, async check() {}, async install() {}, async settle() {} };
   const full = !process.env.PORTABLE_EXECUTABLE_DIR && (process.platform === 'win32' || (process.platform === 'linux' && !!process.env.APPIMAGE));
@@ -18,25 +18,30 @@ export function createUpdater({ app, shell, fetch, free, apply, onState }) {
     u.setFeedURL({ provider: 'generic', url: feed, useMultipleRangeRequest: false }); u.autoDownload = false; u.autoInstallOnAppQuit = false; u.allowDowngrade = false; u.logger = { info: (m) => console.log('[обновяване]', m), warn: (m) => console.warn('[обновяване]', m), error: (m) => console.error('[обновяване]', String(m).slice(0, 400)), debug() {} };
     u.on('download-progress', (p) => set({ state: 'loading', version, percent: Math.floor(p.percent), mb: mb(p.total) })); u.on('error', () => { /* съобщава се от обещанието */ }); return u; };
   async function settle() { if (!ready) return; if (!free()) { set({ state: 'waiting', quick: true, version: ready.version }); return; } const r = ready; ready = null; shell.use(r.version); await apply(r); set({ state: 'done', quick: true, version: r.version }); }
+  /** Обновява сама. Прекъсне ли нещо, опитва пак сама и продължава от свършеното; цял инсталатор тръгва само при сменена обвивка, никога заради лоша връзка. */
   async function check() {
-    if (busy || ready) return; busy = true; let m = null;
+    if (busy || ready) return; busy = true; clearTimeout(again); let m = null;
     try {
-      const r = await fetch(feed + 'igra.json', { cache: 'no-store', signal: AbortSignal.timeout(30e3) }); if (!r.ok) throw new Error('отговор ' + r.status);
-      m = checkManifest(await r.json());
-    } catch (e) { console.warn('[обновяване] проверката не стана:', e.message.slice(0, 200)); busy = false; return; } // без интернет просто мълчи: играта тръгва и така
+      m = checkManifest(await list());
+    } catch (e) { console.warn('[обновяване] проверката не стана:', e.message.slice(0, 200)); busy = false; if (last.state === 'loading' || last.state === 'failed') later(e); return; } // без интернет просто мълчи: играта тръгва и така
     try {
-      if (!shell.newer(m.version, shell.version) || m.version === shell.bad) return;
+      if (!shell.newer(m.version, shell.version) || m.version === shell.bad) { if (last.state !== 'done') set({ state: 'none' }); return; }
       version = m.version;
       if (m.engine !== shell.engine) { if (full && (await old().checkForUpdates())?.isUpdateAvailable) set({ state: 'found', version }); return; }
-      let shown = -1; set({ state: 'loading', quick: true, version, percent: 0 });
-      const r = await quickUpdate({ manifest: m, feed, game: shell.game, home: shell.home, fetch, onProgress: (a, b) => { const p = b ? Math.floor((a / b) * 100) : 100; if (p !== shown) { shown = p; set({ state: 'loading', quick: true, version, percent: p, mb: mb(b) }); } } });
-      console.log(`[обновяване] ${shell.version} → ${version}: ${(r.bytes / 1e6).toFixed(1)} MB`);
+      let shown = ''; const tell = (a, b, code) => { const p = b ? Math.floor((a / b) * 100) : 100, k = p + (code ? '!' : ''); if (k !== shown) { shown = k; set({ state: 'loading', quick: true, version, percent: p, mb: mb(b), again: !!code }); } if (code) note(code); };
+      if (last.state !== 'loading') set({ state: 'loading', quick: true, version, percent: 0 });
+      const r = await quickUpdate({ manifest: m, feed, game: shell.game, home: shell.home, fetch: ways, onProgress: tell });
+      console.log(`[обновяване] ${shell.version} → ${version}: ${(r.bytes / 1e6).toFixed(1)} MB`); fails = 0;
       ready = { ...r, version }; await settle();
-    } catch (e) { console.error('[обновяване]', e); fails++;
-      try { fs.appendFileSync(path.join(shell.data, 'update.log'), `${new Date().toISOString()} ${shell.version} → ${version} ${String(e?.stack || e).slice(0, 1500)}\n`); } catch { /* само за справка */ }
-      // Вторият път предлагаме целия инсталатор: той минава по друг път и пак тегли само разликата.
-      if (fails >= 2 && full) try { if ((await old().checkForUpdates())?.isUpdateAvailable) { set({ state: 'found', version }); return; } } catch (x) { console.error('[обновяване]', x.message); }
-      set({ state: 'failed', quick: true, version, why: whyFailed(e) }); } finally { busy = false; }
+    } catch (e) { console.error('[обновяване]', e); note(String(e?.stack || e).slice(0, 1500)); later(e); } finally { busy = false; }
+  }
+  const ways = [fetch, globalThis.fetch];
+  async function list() { let err; for (let n = 0; n < 4; n++) try { const r = await ways[n % 2](feed + 'igra.json', { cache: 'no-store', signal: AbortSignal.timeout(20e3) }); if (!r.ok) throw new Error('отговор ' + r.status); return await r.json(); } catch (e) { err = e; await new Promise((d) => setTimeout(d, 500 * (n + 1))); } throw err; }
+  function note(t) { try { const f = path.join(shell.data, 'update.log'); if (fs.statSync(f, { throwIfNoEntry: false })?.size > 200e3) fs.rmSync(f); fs.appendFileSync(f, `${new Date().toISOString()} ${shell.version} → ${version} ${t}\n`); } catch { /* само за справка */ } }
+  /** Пълен диск чака човека; всичко друго се опитва пак само, на 5, 10, 20… най-много 60 секунди. */
+  function later(e) {
+    fails++; if ((e?.code || e?.cause?.code) === 'ENOSPC') { set({ state: 'failed', quick: true, version, why: whyFailed(e) }); return; }
+    set({ ...last, state: 'loading', quick: true, version, again: true, why: fails > 2 ? `${whyFailed(e)} (${codeOf(e)})` : '' }); again = setTimeout(check, Math.min(60e3, 5e3 * 2 ** (fails - 1))); again.unref?.();
   }
   return {
     get state() { return last; }, check, settle,

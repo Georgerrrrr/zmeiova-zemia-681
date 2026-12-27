@@ -9,7 +9,7 @@ import { countItem, removeItem, addItem } from './inventory.js';
 import { tx } from './text.js';
 
 const GATHER_MS = 500, NODE_HEAL_MS = 60e3;
-const BAG_MS = 15 * 60e3, GRAVE_MS = 7 * 24 * 3600e3;
+const BAG_MS = 15 * 60e3, FALL_MS = 30 * 60e3;
 
 export function installGather(G) {
   const { world } = G;
@@ -67,14 +67,14 @@ export function installGather(G) {
 
   // --- гробове и торби: предметите чакат собственика си
   const ownerSees = (owner) => { for (const p of world.players.values()) if (p.charId === owner) world.dirty(p, 'graves'); };
-  G.gravesOf = (p) => { const l = []; for (const e of world.entities.values()) if (e.kind === 'grave' && e.owner === p.charId) l.push([Math.round(e.x), Math.round(e.z)]); return l; };
+  G.gravesOf = (p) => { const l = []; for (const e of world.entities.values()) if (e.kind === 'grave' && e.owner === p.charId) l.push([Math.round(e.x), Math.round(e.z)]); const f = fallen.get(p.charId); if (f) l.push([Math.round(f.x), Math.round(f.z)]); return l; };
   const buryAt = ({ owner, name, items, x, y, z, until }) => world.add({ id: world.newId(), kind: 'grave', name: name.text, label: { k: name.k, v: name.v }, owner, items, x, y, z, yaw: 0, anim: 'idle', hp: 1, maxHp: 1, level: 1, auras: [], cast: null, target: null, dead: false, combatUntil: 0, until });
   G.spawnGrave = (g) => { const e = buryAt(g); ownerSees(g.owner); return e; };
   G.dropBag = (p, items, at, name, ms = BAG_MS) => G.spawnGrave({ owner: p.charId, name, items, x: at.x, y: Math.max(heightAt(at.x, at.z), waterAt(at.x, at.z) - 1), z: at.z, until: world.now + ms });
-  G.playerGrave = (p, items) => {
-    const g = Math.max(heightAt(p.x, p.z), waterAt(p.x, p.z) - 1);
-    G.spawnGrave({ owner: p.charId, name: tx('Гробът на {name}', { name: p.name }), items, x: p.x, y: g, z: p.z, until: world.now + GRAVE_MS });
-  };
+  // Къде е паднал героят: само знак на картите, нищо не остава там. Изчезва, щом живият стигне до него, или след време.
+  const fallen = new Map();
+  G.markFall = (p) => { const at = p.dungeon ? G.dungeonOut(p) : p; fallen.set(p.charId, { x: at.x, z: at.z, until: world.now + FALL_MS }); world.dirty(p, 'graves'); };
+  G.fallTick = () => { for (const [id, f] of fallen) { const p = G.byChar.get(id), there = p && !p.dead && !p.dungeon && within(p, f, 8); if (there || f.until < world.now) { fallen.delete(id); ownerSees(id); } } };
   G.graveTick = () => { for (const e of world.entities.values()) if (e.kind === 'grave' && e.until < world.now) { world.remove(e.id); ownerSees(e.owner); } };
   G.openGrave = (s, e) => {
     const p = s.player;

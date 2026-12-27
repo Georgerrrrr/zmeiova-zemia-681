@@ -32,3 +32,9 @@ test('съблечен и облечен герой от всеки род се 
 test('обликът на NPC и мобовете не минава през гардероба на играча', () => {
   for (const x of [{ kind: 'npc', race: 'bulgar', classId: 'warrior' }, { kind: 'npc', race: 'slav', classId: 'mage' }, { kind: 'mob', race: 'romei', classId: 'ranger', over: { cape: null } }]) { const a = look.resolveLook({ look: { sex: 'm' }, ...x }); assert.equal(a.wear, undefined); assert.ok(a.torso && a.legs && a.torso.style, 'има класова дреха'); assert.notEqual(a.key, hero({}, x).key); }
 });
+test('избраното лице не зависи от кожата, косата, цвета и брадата; старите герои пазят своето', async () => {
+  const { resolveLook, setLookData } = await import('../client/js/render/models-look.js'), { ITEMS, RACES } = await import('../shared/data/index.js'); setLookData(ITEMS, RACES);
+  const f = (look, sex = 'm') => { const a = resolveLook({ race: 'slav', classId: 'warrior', player: true, equip: {}, look: { sex, hair: 0, hairColor: '#112233', skin: '#ddbb99', beard: 1, face: 3, age: 1, ...look } }); return JSON.stringify([a.face, a.lean, a.age, a.fs, a.ribbon]); };
+  for (const sex of ['m', 'f']) { for (const o of [{ skin: '#ffeedd' }, { hairColor: '#e8e8e8' }, { hair: 4 }, { beard: 3 }]) assert.equal(f(o, sex), f({}, sex), JSON.stringify(o)); assert.equal(new Set(Array.from({ length: 12 }, (_, i) => f({ face: i }, sex))).size, 12); assert.notEqual(f({ age: 2 }, sex), f({}, sex)); }
+  assert.notEqual(f({ face: undefined, skin: '#ffeedd' }), f({ face: undefined }));
+});

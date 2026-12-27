@@ -33,6 +33,8 @@ const ui = {
   '{n}: назад': '{n}: previous', '{n}: напред': '{n}: next', 'Случаен облик и име': 'Random looks and name', ' · дар на рода': ' · kin gift',
   'Назад': 'Back', 'Напред': 'Next', 'Роди се': 'Be born', 'Преглед на героя': 'Hero preview',
   'Къса': 'Short', 'Дълга': 'Long', 'Чумбас': 'Chumbas', 'На кон': 'Ponytail', 'Разрошена': 'Tousled', 'С плитки': 'Braided',
+  'Скрий враговете от миникартата': 'Hide enemies on the minimap', 'Покажи враговете на миникартата': 'Show enemies on the minimap',
+  'Лице': 'Face', 'Години': 'Age', '{a} от {b}': '{a} of {b}', 'Млади': 'Young', 'Зрели': 'Mature', 'Напреднали': 'Elderly',
   'Гладко лице': 'Clean-shaven', 'Мустак': 'Moustache', 'Къса брада': 'Short beard', 'Дълга брада': 'Long beard',
   // ---------- имена на неща ----------
   'Гняв': 'Rage', 'Мана': 'Mana', 'Енергия': 'Energy', 'Съсредоточие': 'Focus',
@@ -77,7 +79,7 @@ const ui = {
   'Добре дошъл в 681 година. Enter пише в чата, F1 показва помощта.': 'Welcome to the year 681. Press Enter to chat, F1 for help.',
   'Празен стомах': 'Empty stomach', 'Изяж нещо, за да вдигнеш живота и издръжливостта си.': 'Eat something to raise your health and stamina.',
   'Върни се при {name}{name2}': 'Return to {name}{name2}', 'Незнайна земя': 'Unknown land', '{sub} · нива {level}–{level2}': '{sub} · levels {level}–{level2}',
-  'Събуди се': 'Wake up', 'Падна в битка': 'You fell in battle', 'Тангра още не те вика. Вещите ти чакат в гроба, където падна.': 'Tangra is not calling you yet. Your belongings wait in the grave where you fell.',
+  'Събуди се': 'Wake up', 'Падна в битка': 'You fell in battle', 'Тангра още не те вика. Вещите ти остават при теб, а картата помни къде падна.': 'Tangra is not calling you yet. You keep your belongings, and the map remembers where you fell.',
   'Ще се събудиш в своето легло.': 'You will wake up in your own bed.', 'Ще се събудиш в най-близкото селище.': 'You will wake up in the nearest settlement.',
   // ---------- подредба на екрана ----------
   'Подреди екрана': 'Edit layout', 'Рамка на героя': 'Player frame', 'Рамка на целта': 'Target frame', 'Списък с поръки': 'Quest list', 'Лента с умения': 'Ability bar', 'Лента при изричане': 'Cast bar', 'Бутони': 'Buttons', 'Известия': 'Notices', 'Получена плячка': 'Loot received', 'Подсказка за действие': 'Action prompt',
@@ -242,7 +244,7 @@ const server = {
   'Олтарът мълчи.': 'The altar is silent.', 'Твърде далеч си от олтара.': 'You are too far from the altar.', '{mob} вече е тук!': '{mob} is already here!', 'Нужен е дар: {item} × {qty}.': 'An offering is needed: {item} × {qty}.', '{name} призова {mob} при „{poi}“!': '{name} has summoned {mob} at {poi}!',
   'Вцепенен си!': 'You are stunned!', 'Вече правиш заклинание.': 'You are already casting.', 'Умението още не е готово.': 'That ability is not ready yet.', 'Нямаш достатъчно гняв.': 'Not enough rage.', 'Нямаш достатъчно мана.': 'Not enough mana.', 'Нямаш достатъчно енергия.': 'Not enough energy.', 'Нямаш достатъчно съсредоточие.': 'Not enough focus.', 'Нямаш достатъчно сили.': 'Not enough strength.',
   'Нямаш подходяща цел.': 'You have no suitable target.', 'Целта е твърде далеч.': 'The target is too far away.', 'Не виждаш целта.': 'You cannot see the target.', 'Прикован си към земята.': 'You are rooted to the ground.', 'Не можеш да се скриеш по време на бой.': 'You cannot hide during combat.', 'Целта вече я няма.': 'The target is gone.', 'Нямаш дъх за претъркулване.': 'You are too winded to roll.',
-  'Ново умение: {ability}': 'New ability: {ability}', 'Достигна ниво {level}!': 'You reached level {level}!', '{mob} е повален от {names}!': '{mob} was slain by {names}!', 'Гробът ти пази нещата, които носеше. Върни се за тях.': 'Your grave keeps the things you carried. Go back for them.', 'Леглото ти вече го няма.': 'Your bed is gone.',
+  'Ново умение: {ability}': 'New ability: {ability}', 'Достигна ниво {level}!': 'You reached level {level}!', '{mob} е повален от {names}!': '{mob} was slain by {names}!', 'Леглото ти вече го няма.': 'Your bed is gone.',
   '{name} влезе в играта.': '{name} joined the game.', '{name} напусна играта.': '{name} left the game.', 'Още не владееш това умение.': 'You have not mastered this ability yet.', 'Твърде далеч си.': 'You are too far away.', 'Първо излез от играта.': 'Leave the game first.', 'Първо влез в акаунта си.': 'Log in to your account first.', 'Нещо се обърка. Опитай пак.': 'Something went wrong. Try again.',
   'Трябва ти тезгях наблизо.': 'You need a workbench nearby.', 'Трябва ти ковачница наблизо.': 'You need a forge nearby.', 'Трябва ти огнище наблизо.': 'You need a hearth nearby.', 'Трябва ти казан наблизо.': 'You need a cauldron nearby.', 'Трябва ти стан наблизо.': 'You need a loom nearby.', 'Трябва ти станция наблизо.': 'You need a work station nearby.', '{prof}: {level}': '{prof}: {level}',
   'Това не може да се облече.': 'This cannot be worn.', 'Твоят клас не може да носи това.': 'Your calling cannot wear this.', 'Не умееш да си служиш с такова оръжие.': 'You do not know how to use this kind of weapon.', 'Зашеметен си.': 'You are stunned.', 'Още си сит от това.': 'You are still full from this.', 'Не можеш да хапнеш повече.': 'You cannot eat any more.', 'Още не можеш да пиеш това.': 'You cannot drink this yet.', 'Това не се ползва така.': 'This is not used that way.',
