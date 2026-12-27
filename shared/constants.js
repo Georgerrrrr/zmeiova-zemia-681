@@ -9,7 +9,7 @@ export const DAY_MS = 20 * 60 * 1000;    // едно денонощие
 export const TICK_HZ = 20;               // симулация
 export const SNAP_HZ = 10;               // снимки към клиента
 export const VIEW_RADIUS = 110;          // interest radius за същества
-export const MAX_LEVEL = 20;
+export { MAX_LEVEL } from './scale.js';
 export const INV_SIZE = 40;
 export const CHEST_SIZE = 24;
 export const PARTY_MAX = 5;
@@ -41,15 +41,15 @@ export function slotFor(equipment, it, ITEMS, want) {
 }
 // Области (зони). Нивата са ориентир за мобове/ресурси.
 export const REGIONS = {
-  ludogorie: { name: 'Лудогорие', sub: 'Земята на Аспарух', level: [1, 5], color: '#6fae4a' },
-  coast:     { name: 'Черноморие', sub: 'Понтийският бряг', level: [4, 9], color: '#e0c878' },
-  danube:    { name: 'Дунавска равнина', sub: 'Долна Мизия', level: [6, 11], color: '#b6b04a' },
-  balkan:    { name: 'Стара планина', sub: 'Хемус', level: [9, 13], color: '#3f7a4a' },
-  thrace:    { name: 'Тракия', sub: 'Земя на ромеи и рози', level: [11, 15], color: '#d59a4e' },
-  strandzha: { name: 'Странджа', sub: 'Гората на огньовете', level: [13, 16], color: '#2f6b52' },
-  rhodope:   { name: 'Родопи', sub: 'Планината на Орфей', level: [15, 18], color: '#4a6f8a' },
-  rila:      { name: 'Рила и Пирин', sub: 'Царството на змея', level: [17, 20], color: '#cfe0ee' },
-  sea:       { name: 'Черно море', sub: 'Понт Евксински', level: [1, 20], color: '#2f6fa8' },
+  ludogorie: { name: 'Лудогорие', sub: 'Земята на Аспарух', level: [1, 9], color: '#6fae4a' },
+  coast:     { name: 'Черноморие', sub: 'Понтийският бряг', level: [8, 17], color: '#e0c878' },
+  danube:    { name: 'Дунавска равнина', sub: 'Долна Мизия', level: [11, 22], color: '#b6b04a' },
+  balkan:    { name: 'Стара планина', sub: 'Хемус', level: [17, 26], color: '#3f7a4a' },
+  thrace:    { name: 'Тракия', sub: 'Земя на ромеи и рози', level: [22, 30], color: '#d59a4e' },
+  strandzha: { name: 'Странджа', sub: 'Гората на огньовете', level: [26, 32], color: '#2f6b52' },
+  rhodope:   { name: 'Родопи', sub: 'Планината на Орфей', level: [30, 36], color: '#4a6f8a' },
+  rila:      { name: 'Рила и Пирин', sub: 'Царството на змея', level: [34, 40], color: '#cfe0ee' },
+  sea:       { name: 'Черно море', sub: 'Понт Евксински', level: [1, 40], color: '#2f6fa8' },
 };
 export const QUALITY = [
   { name: 'Обикновен', color: '#ffffff' },

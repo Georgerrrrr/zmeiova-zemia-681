@@ -19,7 +19,7 @@ import { tx } from './text.js';
 
 export const SELL_RATE = 1;              // част от value, която търговецът плаща (той продава на 2 × value)
 export const SADDLE = 'saddle_horse';
-export const MOUNT_LEVEL = 5;
+export const MOUNT_LEVEL = 9;
 export const travelCost = (a, b) => Math.ceil(5 + Math.sqrt(dist2(a, b)) / 60);
 const NEED_STATION = { // цели изречения: на други езици думата се мени според предмета
   workbench: tx('Трябва ти тезгях наблизо.'), forge: tx('Трябва ти ковачница наблизо.'), cooking: tx('Трябва ти огнище наблизо.'),

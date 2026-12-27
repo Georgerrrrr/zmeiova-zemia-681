@@ -37,7 +37,7 @@ function helperFor(ctx, e) {
   if (e.lair) return (e._helper = null);                     // бос в подземие вика само каквото му е дадено като умение
   for (const a of e.def.abilities || []) for (const f of ABILITIES[a.id]?.effects || []) if (f.kind === 'summon') return (e._helper = null);
   const shape = e.def.model?.shape;
-  const list = Object.values(MOBS).filter((m) => !m.boss && !m.elite && !m.dungeon && m.behavior === 'hostile' && (m.regions || []).some((r) => (e.def.regions || []).includes(r)) && Math.abs(m.level[1] - e.level) <= 5)
+  const list = Object.values(MOBS).filter((m) => !m.boss && !m.elite && !m.dungeon && m.behavior === 'hostile' && (m.regions || []).some((r) => (e.def.regions || []).includes(r)) && Math.abs(m.level[1] - e.level) <= 10)
     .sort((a, b) => (b.model?.shape === shape) - (a.model?.shape === shape) || Math.abs(a.level[1] - e.level) - Math.abs(b.level[1] - e.level) || a.hp - b.hp);
   return (e._helper = list[0]?.id ?? null);
 }

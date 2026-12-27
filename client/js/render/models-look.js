@@ -25,7 +25,7 @@ function chestStyle(it, classId) {
   if (has(it, /fur|kozhuh|кожух|вълч|мечеш|козе|овч|sheep/)) return classId === 'berserker' ? 'kuker' : 'fur';
   if (has(it, /leather|кожен|кожена|jerkin|елек|vest/)) return 'leather';
   if (has(it, /shirt|linen|риза|ленен|туника|tunic/)) return 'shirt';
-  return { warrior: it && it.level >= 8 ? 'lamellar' : 'mail', berserker: 'kuker', mage: 'robe', priest: 'robe', ranger: 'leather', rogue: 'leather' }[classId] || 'shirt';
+  return { warrior: it && it.level >= 15 ? 'lamellar' : 'mail', berserker: 'kuker', mage: 'robe', priest: 'robe', ranger: 'leather', rogue: 'leather' }[classId] || 'shirt';
 }
 function headStyle(it, classId) {
   const v = hash(it.id), q = it.quality || 0, col = it.color;

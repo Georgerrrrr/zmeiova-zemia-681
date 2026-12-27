@@ -62,7 +62,7 @@ export function installAccounts(G) {
     for (const { item, qty } of cls.startItems || []) addItem(inv, item, qty);
     const spot = G.findSpot(city.x, city.z);
     const c = {
-      id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), gear: 100, level: 1, xp: 0, gold: 10,
+      id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), gear: 100, scale: MAX_LEVEL, level: 1, xp: 0, gold: 10,
       hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
       quests: { active: [], done: [] }, talents: {}, bar: new Array(10).fill(null), visited: [START_CITY], discovered: [START_CITY],
       profs: startProfs(), pvp: false, created: world.now,
@@ -104,7 +104,7 @@ export function installAccounts(G) {
     const now = world.now, cooldowns = {}, at = p.ride ? G.rideEnd(p) : p.dungeon ? G.dungeonDoor(p) : p;
     for (const id in p.cooldowns) if (p.cooldowns[id] > now) cooldowns[id] = p.cooldowns[id] - now;
     return {
-      id: p.charId, uid: p.uid, rev: p.rev, made: p.made, trueName: p.trueName, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, gear: r2(p.gear), level: p.level, xp: p.xp, gold: p.gold,
+      id: p.charId, uid: p.uid, rev: p.rev, made: p.made, trueName: p.trueName, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, gear: r2(p.gear), scale: MAX_LEVEL, level: p.level, xp: p.xp, gold: p.gold,
       hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(at.x), y: r2(at.y), z: r2(at.z), yaw: r2(p.yaw), baseSlots: p.baseSlots, bags: p.bags, inventory: p.inventory, equipment: p.equipment,
       foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: { active: p.quests.active.map((q) => ({ id: q.id, progress: q.progress, keys: questKeys(q.id) })), done: [...p.quests.done, ...p.oldDone] },
       auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar, home: p.home, seen: p.seen,

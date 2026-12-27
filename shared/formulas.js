@@ -1,5 +1,6 @@
 // Формули, общи за сървъра и интерфейса. Собственик: lead.
 import { STAMINA } from './constants.js';
+import { curve, STEP } from './scale.js';
 import { CLASSES } from './data/classes.js';
 import { ITEMS } from './data/items.js';
 import { TALENTS } from './data/talents.js';
@@ -9,22 +10,23 @@ export const xpForLevel = (level) => Math.round(90 * Math.pow(level, 1.65) + 60 
 /** Колко XP дава моб спрямо нивото на играча. */
 export const mobXp = (mobXpBase, mobLevel, playerLevel) => {
   const d = mobLevel - playerLevel;
-  const k = d <= -6 ? 0.05 : d < 0 ? 1 + d * 0.15 : 1 + Math.min(d, 5) * 0.08;
+  const k = d <= -9 ? 0.05 : d < 0 ? 1 + d * 0.1 : 1 + Math.min(d, 8) * 0.05;
   return Math.max(1, Math.round(mobXpBase * Math.max(0.05, k)));
 };
 /** Част от физическите щети, която бронята спира (0..0.7). */
-export const armorReduction = (armor, attackerLevel) => Math.min(0.7, armor / (armor + 60 + 22 * attackerLevel));
-export const talentPointsAt = (level) => Math.max(0, level - 1);
-export const mobHpAt = (def, level) => Math.round(def.hp * (1 + 0.12 * (level - def.level[0])));
-export const mobDamageAt = (def, level) => def.damage * (1 + 0.09 * (level - def.level[0]));
+export const armorReduction = (armor, attackerLevel) => Math.min(0.7, armor / (armor + 60 + 22 * curve(attackerLevel)));
+/** Точка на всеки две нива, 19 на най-високото. */
+export const talentPointsAt = (level) => Math.max(0, Math.round(curve(level) - 1));
+export const mobHpAt = (def, level) => Math.round(def.hp * (1 + 0.12 * STEP * (level - def.level[0])));
+export const mobDamageAt = (def, level) => def.damage * (1 + 0.09 * STEP * (level - def.level[0]));
 
 // ---------- пасивна защита ----------
 export const DEFENSE_CAP = 0.4;          // таван на шанса за блок и за отбиване
 export const RANGED_MIN = 28;            // лък и жезъл стрелят поне от толкова метра
 /** По клас, ако данните нямат base.block/parry. Без щит се блокира с оръжието, затова е рядко. */
 const CLASS_DEFENSE = { warrior: { block: 0.06, parry: 0.06 }, berserker: { block: 0.03, parry: 0.06 }, rogue: { block: 0, parry: 0.09 }, ranger: { block: 0, parry: 0.07 }, priest: { block: 0.03, parry: 0.01 }, mage: { block: 0, parry: 0.01 } };
-/** Дял от вродената защита: четвърт на ниво 1, цялата на ниво 20; в началото расте бавно. */
-export const defenseGrowth = (level) => Math.min(1, 0.25 + 0.75 * Math.pow(Math.max(0, level - 1) / 19, 1.5));
+/** Дял от вродената защита: четвърт на ниво 1, цялата на най-високото; в началото расте бавно. */
+export const defenseGrowth = (level) => Math.min(1, 0.25 + 0.75 * Math.pow(Math.max(0, curve(level) - 1) / 19, 1.5));
 export const isShield = (it) => !!it && it.slot === 'offhand' && (it.family === 'shield' || it.shield === true);
 export const capDefense = (v) => Math.min(DEFENSE_CAP, Math.max(0, v || 0));
 export const isRangedWeapon = (w) => !!w && (w.kind === 'bow' || w.kind === 'staff');
@@ -39,7 +41,7 @@ const HORO_KEYS = ['maxHp', 'maxRes', 'maxStamina', 'power', 'armor', 'crit', 'h
  */
 export function deriveStats(c) {
   const cls = CLASSES[c.classId];
-  const L = c.level - 1, innate = (k) => ((cls.base[k] ?? CLASS_DEFENSE[c.classId]?.[k] ?? 0) + (cls.perLevel[k] || 0) * L) * defenseGrowth(c.level);
+  const L = curve(c.level) - 1, innate = (k) => ((cls.base[k] ?? CLASS_DEFENSE[c.classId]?.[k] ?? 0) + (cls.perLevel[k] || 0) * L) * defenseGrowth(c.level);
   const s = {
     maxHp: cls.base.hp + 15 + cls.perLevel.hp * L,   // 15 живот и 1 възстановяване: общи за всички родове
     maxRes: cls.base.res + (cls.perLevel.res || 0) * L,
@@ -63,7 +65,7 @@ export function deriveStats(c) {
     add(worn < 1 && it.stats ? { ...it.stats, power: (it.stats.power || 0) * worn, armor: (it.stats.armor || 0) * worn } : it.stats);
     if (slot === 'weapon' && it.weapon) s.weapon = isRangedWeapon(it.weapon) && !(it.weapon.range >= RANGED_MIN) ? { ...it.weapon, range: RANGED_MIN } : it.weapon;
     if (slot === 'weapon' && it.weapon && worn < 1) s.weapon = { ...s.weapon, damage: s.weapon.damage.map((v) => Math.round(v * worn)) };
-    if (slot === 'offhand' && isShield(it) && it.stats?.block == null) s.block += 0.03 + 0.006 * Math.min(20, it.level || 1);
+    if (slot === 'offhand' && isShield(it) && it.stats?.block == null) s.block += 0.03 + 0.006 * curve(it.level || 1);
   }
   for (const id in c.talents || {}) {
     const t = TALENTS[id]; if (!t) continue;
@@ -79,7 +81,7 @@ export function deriveStats(c) {
 }
 /** Снаряжението е едно число за целия герой: 100 здраво, 0 износено. Чак на нула дава с 20% по-малко сила, броня и удар. */
 export const WORN_MULT = 0.8, GEAR_LOW = 25;
-export const repairCost = (gear, level) => Math.ceil((100 - Math.max(0, Math.min(100, gear))) / 100 * (4 + level * 3) - 1e-9);
+export const repairCost = (gear, level) => Math.ceil((100 - Math.max(0, Math.min(100, gear))) / 100 * (4 + curve(level) * 3) - 1e-9);
 /** Щета от падане като дял от живота: до 8 м нищо, после по 5% на метър, най-много 90%. */
 export const fallHurt = (drop) => Math.min(0.9, Math.max(0, drop - 8) * 0.05);
 /** Опит за следващо ниво на професия. */

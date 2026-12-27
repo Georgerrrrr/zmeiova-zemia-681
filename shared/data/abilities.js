@@ -1,5 +1,6 @@
 // Умения: на класовете, на расите и на мобовете. Щети = base + power*сила + weapon*удар на оръжието.
 import { byId } from './util.js';
+import { stretch } from '../scale.js';
 const dmg = (base, power, weapon) => (weapon ? { kind: 'damage', base, power, weapon } : { kind: 'damage', base, power });
 const heal = (base, power) => ({ kind: 'heal', base, power });
 const aura = (id, to = 'target') => ({ kind: 'aura', aura: id, to });
@@ -8,7 +9,7 @@ const around = (radius, extra) => ({ radius, center: 'caster', ...extra });
 const spot = (radius) => ({ radius, center: 'target' });
 const COLORS = { physical: '#e8dcc0', fire: '#ff7a2a', frost: '#8fd8ff', holy: '#ffe08a', nature: '#7fd45a', shadow: '#8a5cc8', arcane: '#c08cff' };
 const A = (classId, level, id, name, icon, o) => ({
-  id, name, desc: '', icon, classId, level, school: 'physical', cost: 0, cooldown: 0, castTime: 0, gcd: true, range: 3.2,
+  id, name, desc: '', icon, classId, level: stretch(level), school: 'physical', cost: 0, cooldown: 0, castTime: 0, gcd: true, range: 3.2,
   target: 'enemy', area: null, anim: 'slash', vfx: 'melee', color: COLORS[o.school || 'physical'], ...o,
 });
 

@@ -190,7 +190,7 @@ add({ // Masterwork
   grain: ['Millet and Wheat', 'Bought from a merchant, ground on a hand mill.'],
   milk: ["Mare's Milk", 'For kumis and soured milk.'],
   vial: ['Clay Vial', 'For potions.'],
-  saddle_horse: ['Saddled Steppe Horse', 'Short, shaggy, and tireless. You call, and he comes. Requires level 5.'],
+  saddle_horse: ['Saddled Steppe Horse', 'Short, shaggy, and tireless. You call, and he comes. Requires level 9.'],
   martenitsa: ['Red-and-White Thread', "A martenitsa. Asparuh tied one like it to his falcon's leg. It brings good health."],
   // Offerings
   karakondzhul_claw: ['Karakondzhul Claw', 'An offering for the shrine at Madara. Carried by the karakondzhul imps, the night demons of Ludogorie.'],

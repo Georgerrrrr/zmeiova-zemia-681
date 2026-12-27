@@ -28,7 +28,7 @@ export default {
     const SPOTS = spots(), { state } = ctx, here = () => surfaceAt(state.pos.x, state.pos.z), cv = h('canvas', { class: 'mapcv', 'aria-label': T('Карта') }), wrap = h('div', { class: 'mapwrap' }, cv), side = h('div', { class: 'mapside' }), body = h('div', { class: 'mapbody' }, wrap, side);
     const g = cv.getContext('2d'); let art = null, z = 1, cx = 0, cy = 0, vw = 0, vh = 0, dpr = 1, dirty = true, sel = null, hits = [], hot = null, fq = null, clear = 1, t0 = 0;
     const hide = new Set(store.get('map.hide', [])); let tab = store.get('map.tab', 'quest');
-    const visited = (s) => (state.me?.visited || []).includes(s.id), known = (s) => (s.type === 'city' ? visited(s) : isSeen(s.x, s.z) || !!state.me?.discovered?.includes?.(s.p.id));
+    const visited = (s) => (state.me?.visited || []).includes(s.id), known = (s) => (s.type === 'city' && visited(s)) || isSeen(s.x, s.z) || !!state.me?.discovered?.includes?.(s.p.id);
     const minZ = () => Math.max(0.12, Math.min(vw / (BX[1] - BX[0]), vh / (BY[1] - BY[0]))), P = (x, zz) => [((x + GEO.width / 2) * SCALE - cx) * z + vw / 2, ((zz + GEO.depth / 2) * SCALE - cy) * z + vh / 2];
     function clamp() { z = Math.max(minZ(), Math.min(5, z)); const hw = vw / 2 / z, hh = vh / 2 / z; const fit = (c, v, [a, b]) => (v * 2 >= b - a ? (a + b) / 2 : Math.max(a + v, Math.min(b - v, c))); cx = fit(cx, hw, BX); cy = fit(cy, hh, BY); }
     function center(x, zz, k) { cx = (x + GEO.width / 2) * SCALE; cy = (zz + GEO.depth / 2) * SCALE; if (k) z = k; clamp(); dirty = true; }
@@ -69,7 +69,7 @@ export default {
       // знаци
       const bind = state.me?.bind, home = bind && P(bind.x, bind.z); let homeIn = false, signs = [];
       for (const type of ['city', 'boss', 'dungeon', 'place']) for (const s of SPOTS[type]) {
-        const must = s.key === sel?.key; if (!must && (!show(type) || (type === 'place' && !mid))) continue; const kn = known(s); if (type !== 'city' && !kn && !must) continue; const [x, y] = P(s.x, s.z); if (!on(x, y)) continue;
+        const must = s.key === sel?.key; if (!must && (!show(type) || (type === 'place' && !mid))) continue; const kn = known(s); if (!kn && !must) continue; const [x, y] = P(s.x, s.z); if (!on(x, y)) continue;
         if (type === 'place' && !must && signs.some((o) => o.s.type === 'dungeon' && Math.hypot(o.x - x, o.y - y) < 18)) continue;
         const isHome = type === 'city' && bind?.city === s.id && home && Math.hypot(home[0] - x, home[1] - y) < 20; homeIn ||= isHome; const r = SIZE[type] * (s.p.start ? 1.2 : 1) * (small ? 0.9 : 1) * (near ? 1.15 : 1); signs.push({ s, x, y, r, kn, must, sign: isHome ? 'home' : type }); put(s, x, y, r);
       }
@@ -153,7 +153,7 @@ export default {
     const spotRow = (s) => h('button', { class: 'maprow one' + (known(s) ? '' : ' unk') + (s.key === sel?.key ? ' on' : ''), onclick: () => go(s) }, h('span', null, s.name, s.modern !== s.name ? h('small', null, s.modern) : null), h('em', { title: T('Ниво {level}', { level: s.level }) }, s.level));
     function rows(t) {
       if (t === 'quest') { const H = questHelp(); return H.length ? H.map(questRow) : [h('p', { class: 'dim' }, T('Нямаш поръки. Потърси хора със знак „!“ над главата.'))]; }
-      if (t === 'city') return SPOTS.city.map(spotRow); const L = SPOTS[t].filter(known), n = SPOTS[t].length - L.length; return [...L.map(spotRow), n ? h('p', { class: 'dim' }, T('Под мъглата: още {n}', { n })) : null];
+      const L = SPOTS[t].filter(known), n = SPOTS[t].length - L.length; return [...L.map(spotRow), n ? h('p', { class: 'dim' }, T('Под мъглата: още {n}', { n })) : null];
     }
     const listSig = () => questHelp().map((q) => [q.id, q.ready, q.spots[0]?.raw, Math.round((q.spots[0]?.d || 0) / 10)]).join('|');
     function list() {

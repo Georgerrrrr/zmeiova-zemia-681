@@ -243,7 +243,7 @@ export function buildAI(world, combat, deps) {
     for (const p of world.players.values()) {
       if (p.dead) continue;
       const d = dist2d(p, e); if (d > aggro * 1.4 + 2 || Math.abs(p.y - e.y) > 12) continue;
-      let r = clamp(aggro + (e.level - p.level) * 0.8, aggro * 0.35, aggro * 1.4);
+      let r = clamp(aggro + (e.level - p.level) * 0.4, aggro * 0.35, aggro * 1.4);
       if (p.anim === 'walk' || p.anim === 'sit') r *= 0.8;
       if (combat.modsOf(p).stealth) r = Math.max(1.5, r * 0.2);
       if (d < r && d < bd && combat.canAttack(e, p) && !inSafeZone(p.x, p.z) && (e.lair ? e.lair.holds(e, p) && e.lair.sees(e, p) : combat.canSee(e, p))) { best = p; bd = d; }

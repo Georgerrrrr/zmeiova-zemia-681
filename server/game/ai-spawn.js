@@ -63,7 +63,7 @@ function plan(deps) {
   for (const l of Object.values(cells)) { const s = l.map((c) => c.y).sort((a, b) => a - b); for (const c of l) { let a = 0, b = s.length; while (a < b) { const m = (a + b) >> 1; if (s[m] < c.y) a = m + 1; else b = m; } c.high = a / s.length; } }
   /** Колко вида си обича мястото, 0..1. */
   const HOME = { forest: (c) => 0.2 + 0.8 * c.wood, open: (c) => 1 - 0.8 * c.wood, high: (c) => clamp(c.high * 1.5 - 0.1, 0.3, 1), water: (c) => clamp(1.3 - c.wet / 90, 0.2, 1) };
-  const likes = (def, c) => (HOME[def.habitat]?.(c) ?? 0.7) * Math.max(0.1, 1 - Math.abs(c.lvl - clamp(c.lvl, def.level[0] - 0.6, def.level[1] + 0.3)) * 0.4);
+  const likes = (def, c) => (HOME[def.habitat]?.(c) ?? 0.7) * Math.max(0.1, 1 - Math.abs(c.lvl - clamp(c.lvl, def.level[0] - 1.2, def.level[1] + 0.6)) * 0.2);
 
   // ---------- групи ----------
   const out = [], centers = new Map(), CC = 40; let pack = 0;
@@ -136,7 +136,7 @@ function plan(deps) {
       const free = room(x, z, kind); if (free < 0) continue; seen++;
       const s = free * c.dens * likes(def, c) ** 0.6; if (s > bs && VIEWS.every(([a, b]) => crowd(x + a, z + b) + n <= CROWD)) { bs = s; best = { x, z, c }; }
     }
-    if (best) settle(def, n, best.x, best.z, { den, region: best.c.region, level: best.c.lvl + rnd() * 1.2 - 0.6 });
+    if (best) settle(def, n, best.x, best.z, { den, region: best.c.region, level: best.c.lvl + rnd() * 2.4 - 1.2 });
   }
   return out;
 }

@@ -1,6 +1,7 @@
 // Мобове. hp, damage и xp идват от кривите по ниво (настроени със симулацията в tests/data.test.js) по множител за всяко същество.
 // Умения на мобове: щети = power * damage (виж abilities.js).
 import { byId } from './util.js';
+import { stretch } from '../scale.js';
 /** Живот и щети в секунда на обикновен моб на ниво L. */
 /** Десетте малки места правят героя с около 10% по-силен; враговете са вдигнати наполовина от това, за да издържа и герой само със старите шест. */
 const GEAR_HP = 1.03, GEAR_DPS = 1.06;
@@ -210,4 +211,6 @@ const DUNGEON = [
 ];
 const ALL = [...LUDOGORIE, ...COAST, ...DANUBE, ...BALKAN, ...THRACE, ...STRANDZHA, ...RHODOPE, ...RILA, ...ELITES, ...TRAVELERS, ...BOSSES, ...DUNGEON];
 for (const m of ALL) m.loot.push(...smallLoot(m));
+// дотук level е мястото по кривата на силата; оттук нататък е нивото, което играчът вижда, и опитът е според него
+for (const m of ALL) { const mid = (m.level[0] + m.level[1]) / 2; m.level = m.level.map(stretch); m.xp = Math.round(m.xp * XP((m.level[0] + m.level[1]) / 2) / XP(mid)); }
 export const MOBS = byId(ALL);

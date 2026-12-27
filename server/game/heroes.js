@@ -6,6 +6,8 @@ import { own, isInt, isNum, bucket, HEX_UID } from './util.js';
 import { bagSlots, stackOf } from './inventory.js';
 import { MAX_ACTIVE, questKeys, restoreQuests } from './quests.js';
 import { sanitizeLook, NAME_RE } from './accounts.js';
+import { stretchHero } from './migrate.js';
+import { CURVE } from '../../shared/scale.js';
 import { tx } from './text.js';
 
 /** Донесените герои са над ограничението за създаване, но и те имат таван. */
@@ -15,7 +17,9 @@ const PACK_MS = 20e3, GOLD_MAX = 1e6, REV_MAX = 1e9, GONE_MAX = 5000;
 const LASTING = ['name', 'race', 'classId', 'look', 'level', 'xp', 'gold', 'dead', 'baseSlots', 'bags', 'inventory', 'equipment', 'quests', 'talents', 'bar', 'home', 'seen', 'visited', 'discovered', 'profs', 'pvp', 'created'];
 const PASSING = ['hp', 'res', 'gear', 'x', 'y', 'z', 'yaw', 'foods', 'cooldowns', 'auras']; // менят се непрекъснато: сами по себе си не са повод за нова снимка
 
-export const packOf = (c) => { const o = { v: 1, uid: c.uid, rev: c.rev }; for (const k of [...LASTING, ...PASSING]) if (c[k] !== undefined) o[k] = c[k]; o.name = c.trueName || c.name; return o; };
+/** Снимка 2 носи нивото с 50 нагоре: свят отпреди четиридесетте нива я отказва, вместо да я приеме със старата мярка и после да я върне за второ разтягане. */
+const LIFT = 50;
+export const packOf = (c) => { const o = { v: 2, uid: c.uid, rev: c.rev }; for (const k of [...LASTING, ...PASSING]) if (c[k] !== undefined) o[k] = c[k]; o.name = c.trueName || c.name; o.level = c.level + LIFT; return o; };
 const sigOf = (c) => JSON.stringify(LASTING.map((k) => (k === 'name' ? c.trueName || c.name : c[k])));
 
 const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
@@ -39,7 +43,8 @@ function cleanTalents(raw, classId, level) {
 
 /** Донесен герой → чист запис (във вида на записа на света, без id и акаунт) или null. extra: познати вещи, за които няма място. */
 export function cleanHero(raw, now, extra = []) {
-  const r = obj(raw), name = typeof r.name === 'string' && r.name.length <= 40 ? r.name.trim().normalize('NFC') : '', cls = own(CLASSES, r.classId);
+  const r = { ...obj(raw) }; if (r.v === 2) { r.level = isInt(r.level, LIFT + 1, LIFT + MAX_LEVEL) ? r.level - LIFT : 0; r.scale = MAX_LEVEL; } else { delete r.scale; if (!isInt(r.level, 1, CURVE)) return null; stretchHero(r); }
+  const name = typeof r.name === 'string' && r.name.length <= 40 ? r.name.trim().normalize('NFC') : '', cls = own(CLASSES, r.classId);
   if (!HEX_UID(r.uid) || !isInt(r.rev, 1, REV_MAX) || !NAME_RE.test(name) || !own(RACES, r.race) || !cls || !isInt(r.level, 1, MAX_LEVEL)) return null;
   const level = r.level, spare = [];
   const wearable = (it) => (it.level || 1) <= level && (!it.classes || it.classes.includes(cls.id)) && !(it.weapon && it.slot === 'weapon' && !cls.weapons.includes(it.weapon.kind));
@@ -62,7 +67,7 @@ export function cleanHero(raw, now, extra = []) {
   const active = restoreQuests(list(obj(r.quests).active, 60)).filter((q) => !done.includes(q.id)).slice(0, MAX_ACTIVE).map((q) => ({ id: q.id, progress: q.progress, keys: questKeys(q.id) }));
   const at = isNum(r.x) && isNum(r.z) && inBounds(r.x, r.z);
   return {
-    uid: r.uid, rev: r.rev, name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: r.race, classId: cls.id, look: sanitizeLook(r.look, r.race), gear: isNum(r.gear) ? Math.max(0, Math.min(100, r.gear)) : 100, level,
+    uid: r.uid, rev: r.rev, name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: r.race, classId: cls.id, scale: MAX_LEVEL, look: sanitizeLook(r.look, r.race), gear: isNum(r.gear) ? Math.max(0, Math.min(100, r.gear)) : 100, level,
     xp: level >= MAX_LEVEL ? 0 : clamp(r.xp, 0, xpForLevel(level) - 1), gold: clamp(r.gold, 0, GOLD_MAX), dead: r.dead === true, baseSlots, bags, inventory, equipment,
     quests: { active, done }, talents: cleanTalents(obj(r.talents), cls.id, level),
     bar: Array.from({ length: 10 }, (_, i) => { const b = list(r.bar, 10)[i]; return typeof b === 'string' && (own(ABILITIES, b) || b.startsWith('item:') && own(ITEMS, b.slice(5))) ? b : null; }),

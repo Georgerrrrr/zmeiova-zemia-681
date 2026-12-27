@@ -23,7 +23,7 @@ import { installLoot } from './loot.js';
 import { installTrade } from './trade.js';
 import { installDuel } from './duel.js';
 import { installDive } from './dive.js';
-import { refundStructs, stampHeroes } from './migrate.js';
+import { refundStructs, stampHeroes, stretchHeroes } from './migrate.js';
 import { installHeroes } from './heroes.js';
 import { installSocial } from './social.js';
 import { cleanItems, merge } from './inventory.js';
@@ -74,7 +74,7 @@ export function createGame({ storage, now }) {
     on: (t, opts, fn) => handlers.set(t, { ...opts, fn }),
   };
   for (const a of data.accounts || []) G.accounts.set(a.key, a);
-  const stamped = stampHeroes(data.chars || [], storage.heroUid) || (!!data.chars && !HEX_UID(data.worldId));
+  const grown = stretchHeroes(data.chars || []), stamped = stampHeroes(data.chars || [], storage.heroUid) || grown || (!!data.chars && !HEX_UID(data.worldId));
   for (const c of data.chars || []) { G.chars.set(c.id, c); G.names.set(c.name.toLowerCase(), c.id); }
 
   /** Връща клиента там, където е според сървъра, и чака потвърждение. */
@@ -331,7 +331,7 @@ export function createGame({ storage, now }) {
     const c = Object.hasOwn(POIS_, d.city) ? POIS_[d.city] : null;
     if (!c) { console.warn('NPC без място:', d.id); continue; }
     const x = c.x + d.x, z = c.z + d.z;
-    const e = world.add({ id: world.newId(), kind: 'npc', npc: d.id, def: d, name: d.name, x, y: heightAt(x, z), z, yaw: d.yaw || 0, anim: 'idle', hp: 100, maxHp: 100, level: d.level || 20, auras: [], cast: null, target: null, dead: false, combatUntil: 0 });
+    const e = world.add({ id: world.newId(), kind: 'npc', npc: d.id, def: d, name: d.name, x, y: heightAt(x, z), z, yaw: d.yaw || 0, anim: 'idle', hp: 100, maxHp: 100, level: d.level || 40, auras: [], cast: null, target: null, dead: false, combatUntil: 0 });
     G.npcByDef.set(d.id, e);
   }
   G.refund = (owner, items) => { const all = merge([...(G.refunds.get(owner) || []), ...items]); if (all.length) G.refunds.set(owner, all); };
