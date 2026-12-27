@@ -9,11 +9,10 @@ import { ABILITIES } from '../../../shared/data/abilities.js';
 import { bodyMaterial, uni, L, matsLoaded, setMatQuality, matHealth, drawPreview, hdOwner, hdRestore } from './models-mat.js';
 import { Geo, lerp, smooth } from './models-geo.js';
 import { makeSkinned, clips, clipsLoaded, addClip, applyAcc } from './models-rig.js';
-import { anatLoaded, LID } from './models-anat.js';
-import { humanDef, buildHuman } from './models-human.js';
+import { anatLoaded, anatRaw, LID } from './models-anat.js';
+import { humanDef } from './models-human.js';
+import { BEASTS, make as makeModel } from './models-build.js';
 import { resolveLook, setLookData } from './models-look.js';
-import { BEASTS as QUADS } from './models-beasts.js';
-import { BEASTS as DRAGONS } from './models-dragon.js';
 import { SPECIAL } from './models-dungeon.js';
 import { BIPEDS } from './models-biped.js';
 import { npcLook, mobLook } from './models-cast.js';
@@ -28,14 +27,24 @@ import { tailPose } from './entities-tail.js';
 import { ATK, BLADE, CASTLOOP, TOOL, castClip, stowPose, bowPose, swimPose, swimFx, holdPose, createTrails } from './entities-act.js';
 
 setLookData(ITEMS, RACES);
-const BEASTS = { ...QUADS, ...DRAGONS }, S = Math.sin, C = Math.cos, TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
+const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x;
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)); const angd = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const castDur = (c) => (c.dur || c.end - c.start || 1500) / 1000;
 const strHash = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
 // ---------- кеш на геометрии ----------
-const cache = new Map(); let tick = 0;
-function geoOf(key, make) { let g = cache.get(key); if (!g) { g = { geo: make().build(), refs: 0, used: 0 }; cache.set(key, g); } g.used = ++tick; return g; }
+const cache = new Map(), api_sync = { n: 0 }; let tick = 0;
+function geoOf(key, make) { let g = cache.get(key); if (!g) { api_sync.n++; g = { geo: make().build(), refs: 0, used: 0 }; cache.set(key, g); } g.used = ++tick; return g; }
+// Моделите се строят във фонова нишка (models-worker.js); няма ли я, по старому тук.
+let crew = null, noCrew = false; const orders = new Map(); let orderN = 0;
+const crewDown = () => { noCrew = true; crew?.terminate(); crew = null; for (const r of orders.values()) r.ok(); orders.clear(); };
+/** Поръчва модел. Връща false, ако трябва да се построи на място. done се вика, щом е в кеша. */
+function order(key, job, q, done) {
+  if (noCrew || cache.has(key)) return false; for (const r of orders.values()) if (r.key === key) { const f = r.ok; r.ok = () => { f(); done?.(); }; return true; }
+  try { if (!crew) { crew = new Worker(new URL('./models-worker.js', import.meta.url), { type: 'module' }); if (anatRaw()) crew.postMessage({ anat: anatRaw() }); crew.onerror = (e) => { e.preventDefault(); console.warn('Моделите се строят на място', e.message || ''); crewDown(); }; crew.onmessage = ({ data }) => { const r = orders.get(data.id); if (!r) return; orders.delete(data.id); if (data.err) { console.warn('Модел', r.key, data.err); bad.add(r.key); } else if (!cache.has(r.key)) { const g = new THREE.BufferGeometry(); for (const [k, [a, n, z]] of Object.entries(data.A)) g.setAttribute(k, new THREE.BufferAttribute(a, n, z)); g.setIndex(new THREE.BufferAttribute(data.i, 1)); if (data.body) g.userData.body = data.body; cache.set(r.key, { geo: g, refs: 0, used: ++tick }); } r.ok(); }; } } catch { noCrew = true; return false; }
+  if (bad.has(key)) return false; const id = ++orderN; orders.set(id, { key, ok: done || (() => {}) }); crew.postMessage({ id, job, q }); return true;
+}
+const bad = new Set();
 function trimCache(max = 140) { if (cache.size <= max) return; const a = [...cache].filter(([, g]) => g.refs <= 0).sort((x, y) => x[1].used - y[1].used); for (const [k, g] of a.slice(0, cache.size - max)) { g.geo.dispose(); cache.delete(k); } }
 
 /** Описание на модела: какво да се построи и как се движи. */
@@ -50,7 +59,7 @@ function modelOf(e) {
   if (e.kind === 'life') { const a = resolveLook(e); return { type: 'human', a, key: a.key, scale: e.scale || 1, h: 1.95, r: 1.5, child: e.child }; }
   const a = resolveLook(e); return { type: 'human', a, key: a.key, scale: 1, h: 1.95, r: 1.5 };
 }
-const buildFn = (M, q) => M.type === 'human' ? () => buildHuman(M.a, q) : () => M.b.make(M.m, q);
+const jobOf = (M) => M.type === 'human' ? { a: M.a } : { m: M.m }, buildFn = (M, q) => () => makeModel(jobOf(M), q);
 const HORSE = BEASTS.horse, HORSES = [['#6a4428', '#2a1c14'], ['#3a2a20', '#161010'], ['#b8a890', '#efe6d2'], ['#8a5a34', '#e0d0b0']];
 const horseModel = (id) => { const c = HORSES[strHash(id) % 4]; return { shape: 'horse', color: c[0], color2: c[1], saddle: true, scale: 1, id: 'mount' }; };
 
@@ -162,7 +171,8 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
   function remodel(o) { const M = modelOf(o.e); if (o.M && o.M.key === M.key) return; if (o.M && o.h && o.M.type !== M.type) dropBody(o); o.M = M; o.und = M.m?.shape === 'skeleton'; o.lod = -1; o.dirty = true; if (!queue.includes(o)) queue.push(o); }
   function dropBody(o) { if (o.h) { o.g.remove(o.h.mesh); o.h.dispose(); o.h = null; } if (o.gref) { o.gref.refs--; o.gref = null; } }
   function setLod(o, lod) { const M = o.M, q = LODQ[Q][lod], key = M.key + '|' + q; const g = geoOf(key, buildFn(M, q)); g.refs++; if (o.gref) o.gref.refs--; o.gref = g; o.lod = lod; o.dirty = false; if (!o.h) { const def = M.type === 'human' ? humanDef : M.b.def; o.h = makeSkinned(g.geo, def, bodyMaterial, M.r * 1.25, M.h * 0.5); o.h.mesh.scale.setScalar(M.scale); o.h.mesh.receiveShadow = true; o.g.add(o.h.mesh); if (M.glow) o.fcol = [0.75, 0.95, 1]; } else o.h.mesh.geometry = g.geo; o.first = true; }
-  function horseFor(o) { const m = horseModel(o.id), g = geoOf('mount:' + m.color + Q, () => HORSE.make(m, Q === 'ultra' ? 1.25 : Q === 'high' ? 1 : 0.6)); g.refs++; const hh = makeSkinned(g.geo, HORSE.def, bodyMaterial, 2.2, 1.1); hh.mesh.receiveShadow = true; o.g.add(hh.mesh); return { hg: g, hh, hst: { t: 0, phase: 0, speed: 0, atk: -1, cast: 0, dead: 0, seed: o.seed, alert: true } }; }
+  const horseQ = () => Q === 'ultra' ? 1.25 : Q === 'high' ? 1 : 0.6, horseKey = (m) => 'mount:' + m.color + Q;
+  function horseFor(o) { const m = horseModel(o.id), g = geoOf(horseKey(m), () => HORSE.make(m, horseQ())); g.refs++; const hh = makeSkinned(g.geo, HORSE.def, bodyMaterial, 2.2, 1.1); hh.mesh.receiveShadow = true; o.g.add(hh.mesh); return { hg: g, hh, hst: { t: 0, phase: 0, speed: 0, atk: -1, cast: 0, dead: 0, seed: o.seed, alert: true } }; }
   /** Викане на коня: ездачът маха и свирва, конят долита в галоп отзад и спира до него. */
   function callHorse(o, s) { if (o.mounted || o.call || o.M.type === 'beast') return; action(o, 'wave', { len: Math.max(0.9, s), fin: 0.1, fout: 0.15 }); if (o.dist < 90) o.call = { ...horseFor(o), t: 0, s }; }
   function dropCall(o) { const c = o.call; if (!c) return; o.call = null; o.g.remove(c.hh.mesh); c.hh.dispose(); c.hg.refs--; }
@@ -267,7 +277,16 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
   function update(dt, timeMs) { life.update(dt, timeMs); horo.begin(dt, timeMs, selfId, heightAt);
     time += dt; frame++; for (let i = 0; i < later.length; i++) if (later[i].t <= time) { const f = later[i].f; later.splice(i--, 1); f(); }
     uni.uTime.value = time; void timeMs; const cp = camera.position; pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
-    if (ready && queue.length) { queue.sort((a, b) => a.dist - b.dist); const t0 = performance.now(); while (queue.length && performance.now() - t0 < 7) { const o = queue.shift(); if (o.dirty && ents.has(o.id)) { try { setLod(o, o.id === selfId || o.dist < 15.5 * (Q === 'low' ? 0.6 : Q === 'ultra' ? 1.9 : Q === 'high' ? 1.4 : 1) * crowd ? 0 : 1); } catch (err) { console.error('Модел', o.M?.key, err); o.dirty = false; } } } trimCache(); }
+    if (ready && queue.length) {
+      queue.sort((a, b) => a.dist - b.dist); const t0 = performance.now();
+      for (let i = 0; i < queue.length && performance.now() - t0 < 4; i++) {
+        const o = queue[i]; if (!o.dirty || !ents.has(o.id)) { queue.splice(i--, 1); continue; }
+        const l = o.id === selfId || o.dist < 15.5 * (Q === 'low' ? 0.6 : Q === 'ultra' ? 1.9 : Q === 'high' ? 1.4 : 1) * crowd ? 0 : 1, q = LODQ[Q][l], key = o.M.key + '|' + q;
+        if (!cache.has(key) && !noCrew && !bad.has(key)) { if (orders.size < 2) order(key, jobOf(o.M), q); continue; } // строи се отзад; дотогава стои старият модел
+        queue.splice(i--, 1); try { setLod(o, l); } catch (err) { console.error('Модел', o.M?.key, err); o.dirty = false; }
+      }
+      trimCache();
+    } else if (ready && !noCrew && !orders.size && frame % 90 === 0) for (const o of ents.values()) if (o.e.kind === 'player' && o.dist < 90) { const m = horseModel(o.id); if (order(horseKey(m), { m }, horseQ())) break; } // конят е готов, преди да го повикат
     { let n = 0; const R = Q === 'low' ? 10 : Q === 'ultra' ? 40 : Q === 'high' ? 24 : 17; for (const o of ents.values()) if (o.h && o.dist < R) n++; crowd = damp(crowd, clamp(16 / Math.max(1, n), 0.45, 1), 2, dt); } /* в тълпа подробният модел остава за най-близките */ blob.begin(); const maxShadow = Q === 'ultra' ? 34 : Q === 'high' ? 40 : Q === 'medium' ? 24 : 0;
     for (const o of ents.values()) {
       const p = o.g.position; o.dist = Math.hypot(p.x - cp.x, p.y - cp.y, p.z - cp.z); if (o.M.type === 'grave') { labels.item(o, target === o.id); continue; }
@@ -282,7 +301,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
       if (o.h) {
         sph.center.set(p.x, p.y + o.M.h * 0.5 * o.M.scale, p.z); sph.radius = o.M.r * 1.4 * o.M.scale + (o.ch ? 4 : o.mounted ? 1.2 : 0); const vis = fr.intersectsSphere(sph) && o.dist < 170; o.g.visible = (vis || o.dist < 30) && !(o.id === selfId && selfHidden);
         const d = o.dist, near = Q === 'low' ? 0.6 : Q === 'high' || Q === 'ultra' ? 1.4 : 1; o.acc += dt; const step = !vis ? 0.3 : o.id === selfId || o.first ? 0 : d < 20 * near ? 0 : d < 38 * near ? 1 / 32 : d < 70 * near ? 1 / 16 : 1 / 8;
-        const wl = o.id === selfId || d < 14 * near * crowd ? 0 : d > 17 * near * crowd ? 1 : o.lod; if (wl !== o.lod && o.lod >= 0 && !o.dirty && queue.length < 3) { const key = o.M.key + '|' + LODQ[Q][wl]; if (cache.has(key)) setLod(o, wl); else { o.dirty = true; o.lod = -1; queue.push(o); } }
+        const wl = o.id === selfId || d < 14 * near * crowd ? 0 : d > 17 * near * crowd ? 1 : o.lod; if (wl !== o.lod && o.lod >= 0 && !o.dirty && queue.length < 3) { const key = o.M.key + '|' + LODQ[Q][wl]; if (cache.has(key)) setLod(o, wl); else { o.dirty = true; queue.push(o); } }
         if (o.acc >= step - 0.004) {
           const a = Math.min(0.35, o.acc); o.acc = 0; o.first = false; if (o.hh) { const s = o.hst, HS = HORSE; s.t += a; s.speed = damp(s.speed, o.sp, 7, a); s.phase = (s.phase + s.speed / Math.max(0.2, HS.stride(s.speed)) * a) % 1; o.hh.pose.reset(); HS.pose(o.hh.pose, s); o.hh.pose.solve(); o.hh.flush(); o.hh.pose.point(0, 0, 0, 0, v1); o.h.mesh.position.set(0, v1.y + 0.30 - 0.95 + 0.0, v1.z - 0.05); } o.ch?.tick(a, timeMs);
           if (o.M.type === 'beast') animateBeast(o, a); else { const p0 = o.toolP; animateHuman(o, a); o.ch?.seat(a); if (o.toolK && o.toolC && (p0 < o.toolC.hit) && o.toolP >= o.toolC.hit) o.toolFx = true; } o.h.pose.solve(); o.h.flush(); if (o.toolFx) { o.toolFx = false; toolHit(o); } if (o.act?.atk) blade(o); else if (o.trail) o.trail = null;
@@ -313,7 +332,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
     restore: hdRestore,
     setQuality(q) { if (!LODQ[q] || q === Q) return; Q = q; setMatQuality(q); vfx.setQuality(q); abil.setQuality(q); for (const o of ents.values()) if (o.M?.type !== 'grave') { o.dirty = true; o.lod = -1; if (!queue.includes(o)) queue.push(o); } },
     get health() { return { ...matHealth }; },
-    get stats() { let tris = 0; for (const o of ents.values()) if (o.h) tris += o.h.mesh.geometry.index.count / 3; return { count: ents.size, geos: cache.size, tris, queue: queue.length, fx: vfx.count }; }, _ents: ents, _abil: abil };
+    get stats() { let tris = 0; for (const o of ents.values()) if (o.h) tris += o.h.mesh.geometry.index.count / 3; return { count: ents.size, geos: cache.size, onSpot: api_sync.n, tris, queue: queue.length, fx: vfx.count }; }, _ents: ents, _abil: abil };
 }
 export function hostileColor(o, me) { if (o.e.kind === 'mob') { const b = MOBS[o.e.mob]?.behavior; return b === 'escort' ? '#58e070' : b === 'passive' ? '#f0e070' : b === 'neutral' && o.e.target !== me?.id ? '#ffd040' : '#ff4030'; } if (o.e.kind === 'player') return o.e.duel || o.e.pvp && me?.e.pvp ? '#ff4030' : '#4ade60'; return '#58e070'; }
 function blobShadows(scene) {
@@ -328,11 +347,11 @@ export function createCharacterPreview(canvas, { hd = false } = {}) {
   const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; r.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(27, 1, 0.1, 30);
   s.add(new THREE.HemisphereLight('#dfe8ff', '#6a5238', 1.5)); const k = new THREE.DirectionalLight('#ffe6c0', 2.6); k.position.set(2, 3, 3.5); s.add(k); const rim = new THREE.DirectionalLight('#8ab8ff', 1.6); rim.position.set(-2.5, 2.5, -3); s.add(rim);
   if (hd) hdOwner(r);
-  let yaw = 0.35, o = null, raf = 0, last = performance.now(), gone = false, pend = null, drag = null, spin = 0; const ds = document.createElement('div'); void ds;
+  let yaw = 0.35, o = null, raf = 0, last = performance.now(), gone = false, pend = null, want = null, drag = null, spin = 0; const ds = document.createElement('div'); void ds;
   const mk = () => ({ id: 'pv', e: {}, t: 0, seed: 1.3, sp: 0, anim: 'idle', yawS: 0, moveYaw: 0, yawRate: 0, accel: 0, vy: 0, phase: 0, idleRate: 1, wSwim: 0, wSit: 0, wRide: 0, wAir: 0, wMove: 0, wCombat: 0, wBlock: 0, wCast: 0, legYaw: 0, airT: 9, landT: 9, deadT: 0, combatT: 0, exert: 0.12, breath: 0, lean: 0, pitch: 0, look: 0, lookYaw: 0, lookP: 0, lookPitch: 0, cx: 0, cv: 0, cy: 0, sv: 0, blink: 1.5, act: null, cast: null });
-  function apply(p) { const a = resolveLook(p); if (o?.key === a.key) return; const g = geoOf(a.key + '|pv', () => buildHuman(a, 0.9)); g.refs++; if (!o) { o = mk(); o.h = makeSkinned(g.geo, humanDef, bodyMaterial, 2, 1); s.add(o.h.mesh); } else { o.gref.refs--; o.h.mesh.geometry = g.geo; } o.gref = g; o.key = a.key; o.M = { type: 'human', a, scale: 1 }; }
+  function apply(p) { const a = resolveLook(p); if (o?.key === a.key) return; const k = a.key + '|pv'; if (!cache.has(k) && order(k, { a }, 0.9, () => { if (!pend && want === p) pend = p; })) return; const g = geoOf(k, () => makeModel({ a }, 0.9)); g.refs++; if (!o) { o = mk(); o.h = makeSkinned(g.geo, humanDef, bodyMaterial, 2, 1); s.add(o.h.mesh); } else { o.gref.refs--; o.h.mesh.geometry = g.geo; } o.gref = g; o.key = a.key; o.M = { type: 'human', a, scale: 1 }; }
   const dn = (e) => { drag = e.clientX; }, mv = (e) => { if (drag != null) { yaw += (e.clientX - drag) * 0.012; drag = e.clientX; } }, up = () => { drag = null; }; canvas.addEventListener('pointerdown', dn); addEventListener('pointermove', mv); addEventListener('pointerup', up);
   function loop(t) { if (gone) return; raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); if (dt < 0.015) return; last = t; if (pend && clips.idle && rdy) { try { apply(pend); } catch (e) { console.error(e); } pend = null; } if (!o) return; const w = canvas.clientWidth || 300, h = canvas.clientHeight || 400, pr = r.getPixelRatio(); if (Math.abs(canvas.width - w * pr) > 1 || Math.abs(canvas.height - h * pr) > 1) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } const top = Math.max(2.02, topOf(o.h.mesh.geometry) + 0.06), d = Math.max(4.7, top * 2.33, 2.7 / Math.min(1, cam.aspect)); cam.position.set(0, top * 0.485 + 0.27, d); cam.lookAt(0, top * 0.485, 0); spin += dt; /* високите маски и рога се събират */ o.lookYaw = clamp(-yaw * 0.6, -0.5, 0.5); o.lookPitch = 0; animateHuman(o, dt); o.h.pose.solve(); o.h.flush(); o.h.mesh.rotation.y = yaw; drawPreview(r, () => r.render(s, cam)); }
   let rdy = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded()]).then(() => { rdy = true; if (!gone) raf = requestAnimationFrame(loop); });
-  return { set(p) { pend = { ...p }; }, dispose() { gone = true; cancelAnimationFrame(raf); canvas.removeEventListener('pointerdown', dn); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (o) { o.gref.refs--; o.h.dispose(); } if (hd) hdOwner('main', r); r.dispose(); r.forceContextLoss(); } }; // без това контекстът чака боклукчията и след ~15 отваряния браузърът убива картината на света
+  return { set(p) { pend = want = { ...p }; }, dispose() { gone = true; cancelAnimationFrame(raf); canvas.removeEventListener('pointerdown', dn); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (o) { o.gref.refs--; o.h.dispose(); } if (hd) hdOwner('main', r); r.dispose(); r.forceContextLoss(); } }; // без това контекстът чака боклукчията и след ~15 отваряния браузърът убива картината на света
 }

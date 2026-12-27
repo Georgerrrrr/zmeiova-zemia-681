@@ -2,6 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.43', date: '2026-12-27',
+    fixed: [['По-плавна картина, най-вече на „Ултра“: играта вече не спира за миг, когато наблизо се появи нов враг, човек или кон', 'A smoother picture, most of all on Ultra: the game no longer stops for a moment when a new enemy, person or horse appears nearby'],
+      ['Подробните текстури се зареждат на по-малки части, а остротата вече не скача нагоре-надолу', 'Detailed textures load in smaller pieces and the sharpness no longer jumps up and down']] },
   { v: '0.3.42', date: '2026-12-27',
     fixed: [['Героите вече не излизат с черни дрехи, нито в света, нито при създаване на герой', 'Heroes no longer appear in black clothes, neither in the world nor when creating a hero']] },
   { v: '0.3.41', date: '2026-12-26',

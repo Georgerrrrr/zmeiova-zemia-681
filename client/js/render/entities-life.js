@@ -20,11 +20,6 @@ function prop(k) {
   }
   return props[k] = G.build(false);
 }
-/** Кобилица с два медни менци на раменете. */
-export function yoke(G, B) {
-  G.bone(B.chest).set('#9a6a3a', L.wood, 0.1).tube([[-0.62, 1.44, -0.07], [-0.4, 1.525, -0.075], [0, 1.545, -0.085], [0.4, 1.525, -0.075], [0.62, 1.44, -0.07]], 0.019, { n: 7 });
-  for (const s of [1, -1]) { const x = s * 0.6; G.set('#5a4a3a', L.metal, 0.4).tube([[x, 1.46, -0.07], [x, 1.08, -0.05]], 0.006, { n: 4 }); G.torus([x, 0.9, -0.05], 0.125, 0.007, { ax: 'z', n: 14, m: 4 }); G.set('#c87840', L.metal, 0.95).loft([[0, 0.10], [0.03, 0.135], [0.15, 0.145], [0.26, 0.118], [0.29, 0.13]].map(([y, r]) => ({ c: [x, 0.62 + y, -0.05], r })), { n: 14, two: true, cap0: true }); G.set('#7aa0b0', L.plain, 0.9).ball([x, 0.86, -0.05], [0.12, 0.006, 0.12], { n: 12, h: 4 }); }
-}
 function person(kind, style) {
   const race = pickOf(RACES[style] || RACES.slav), f = kind === 'menci' || kind === 'woman' || kind === 'child' && Math.random() < 0.5, c = pickOf(DYE), look = { sex: f ? 'f' : 'm', hair: (Math.random() * 6) | 0, hairColor: pickOf(HAIR), beard: kind === 'man' ? 1 + ((Math.random() * 3) | 0) : 0 }; let classId = 'none', over = { weapon: null, offhand: null };
   if (kind === 'guard') { classId = 'warrior'; over = { torso: { style: 'mail', col: '#b0b8c0', accent: '#a81c1c' }, head: { kind: style === 'roman' || style === 'port' ? 'helm' : 'kalpak', fur: '#2e2018', top: '#a81c1c', q: 1, col: '#cfd6de', tail: '#1c1512' }, weapon: { kind: 'spear', v: 0, q: 0, col: '#cfd6de' } }; }

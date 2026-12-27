@@ -34,8 +34,8 @@ export function createHD(renderer) {
   /** Кой слой е най-нужен сега: общите, после тези за областта. Слой от вече свален файл върви веднага след съседа си. */
   function next(region) { let b = -1, bs = -1; for (let i = 0; i < left.length; i++) { const e = left[i], s = (e.f === lastF ? 9 : 0) + (e.r === '*' ? 4 : e.r.includes(region) ? 3 : 0) + (e.k === 'ground' ? 0.5 : 0) - i * 1e-3; if (s > bs) { bs = s; b = i; } } if (b < 0) return null; lastF = left[b].f; return left.splice(b, 1)[0]; }
   function upload(t0) {
-    const st = renderer.state; let bound = null;
-    while (up.length && performance.now() - t0 < api.budget) {
+    const st = renderer.state, b0 = bytes; let bound = null;
+    while (up.length && performance.now() - t0 < api.budget && bytes - b0 < api.most) {
       const j = up[0], L = j.set ? j.M : j.C, tex = u[j.k][j.set ? 'm' : 'c'].value, h = renderer.properties.get(tex).__webglTexture; if (!h) { up.shift(); continue; }
       if (bound !== h) { st.activeTexture(gl.TEXTURE0); st.bindTexture(gl.TEXTURE_2D_ARRAY, h); bound = h; for (const [n, v] of [[gl.UNPACK_FLIP_Y_WEBGL, false], [gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false], [gl.UNPACK_ALIGNMENT, 1], [gl.UNPACK_COLORSPACE_CONVERSION_WEBGL, gl.NONE]]) st.pixelStorei(n, v); }
       const n = j.s >> j.lv, rows = Math.min(n - j.row, Math.max(1, Math.floor(CHUNK / (n * 4)))); gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, j.lv, 0, j.row, j.i, n, rows, 1, gl.RGBA, gl.UNSIGNED_BYTE, L[j.lv], j.row * n * 4); bytes += rows * n * 4; j.row += rows;
@@ -52,7 +52,7 @@ export function createHD(renderer) {
       if (up.length) upload(performance.now()); else if (!left.length && !busy && !fade.length) { worker.terminate(); worker = null; }
       for (let i = fade.length - 1; i >= 0; i--) { const [a, k] = fade[i]; a[k] = Math.min(1, a[k] + dt * 0.8); if (a[k] >= 1) fade.splice(i, 1); }
     },
-    restore() { const k = q; q = null; setQuality(k); }, count: 0, budget: 2.5, // мс на кадър за качване
+    restore() { const k = q; q = null; setQuality(k); }, count: 0, budget: 2.5, most: 4 << 20, // мс и байтове на кадър за качване: времето тук не вижда работата на видеодрайвера, затова има и таван
     get stats() { return { q, waiting: left.length + busy + up.length, uploadedMB: Math.round(bytes / 1048576), ready: kinds.map((k) => u[k].has.value.reduce((a, b) => a + (b >= 1), 0)), missing: dead }; },
   };
   return api;

@@ -497,14 +497,16 @@ function frame(t) {
 }
 function applyQuality(v) { S.quality = v; world.setQuality(v); ents.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; setupComposer().then(resize); }
 /** Динамична резолюция и качество за слаби машини. */
-let strain = 0;
+let strain = 0, calm = 0, poor = 0, roof = 1, roofT = 0; // всяка смяна на остротата заделя картината наново и сама спира кадъра: затова нагоре се качва рядко и не се връща там, където вече не е смогнало
 function adapt() {
   if (!S.dynamicRes || document.hidden) return;
   const lo = S.quality === 'low' ? 26 : 40, old = pixelScale;
   // Остротата вече е на дъното и пак насича: по-леко ниво, освен ако играчът сам е избрал качеството
   strain = state.phase === 'game' && !S.qualityPicked && fps < lo - 8 && pixelScale <= 0.75 ? strain + 1 : 0;
   if (strain >= 4 && lowerQuality(S.quality)) { strain = 0; applyQuality(lowerQuality(S.quality)); saveSettings(); bus.emit('msg:toast', { t: 'toast', kind: 'info', text: T('Картината мина на по-леко качество, за да върви плавно. Сменя се от менюто.') }); return; }
-  if (fps < lo) pixelScale = Math.max(0.55, pixelScale - 0.1); else if (fps > 56 && pixelScale < 1) pixelScale = Math.min(1, pixelScale + 0.05);
+  if (now() > roofT) roof = 1;
+  if (fps < lo) { if (++poor >= 2 && pixelScale > 0.55) { poor = 0; roof = Math.max(0.55, pixelScale - 0.1); roofT = now() + 180e3; pixelScale = roof; } calm = 0; }
+  else { poor = 0; calm = fps > 56 ? calm + 1 : 0; if (calm >= 8 && pixelScale < roof) { calm = 0; pixelScale = Math.min(roof, pixelScale + 0.1); } }
   if (old !== pixelScale) resize();
 }
 audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });

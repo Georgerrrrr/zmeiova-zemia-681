@@ -5,7 +5,7 @@ import { L } from './models-mat.js';
 import { RigDef, HB } from './models-rig.js';
 import { HR, anat, headShape, torsoR, torsoZ, lodOf } from './models-anat.js';
 import { hair, brows } from './models-hair.js';
-import { yoke } from './entities-life.js';
+import { yoke } from './models-yoke.js';
 import { bodyOf, shapeBody, raceFace, skinPaint, features, tattoos, zmeyArms, raceGear, flowers } from './models-race.js';
 import { chestEpic, legsEpic, amuletEpic, capeEpic, wingsEpic } from './models-epic.js';
 import { scabbards } from './models-stow.js';

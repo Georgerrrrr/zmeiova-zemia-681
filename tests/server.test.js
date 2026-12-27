@@ -625,3 +625,18 @@ test('Z прибира оръжието: вижда се от другите, б
   a.p.combatUntil = world.now + 3000; run(200); assert.equal(a.p.sheathed, false); a.send({ t: 'sheathe', on: true }); assert.equal(a.p.sheathed, false, 'в бой не се прибира');
   a.p.combatUntil = 0; a.p.equipment.weapon = null; a.send({ t: 'sheathe', on: true }); assert.ok(!a.p.sheathed, 'без оръжие няма какво');
 });
+
+test('моделите за фоновата нишка идват с пълен адрес на three и не внасят света', async () => {
+  const { startServer } = await import('../server/index.js'), fs = await import('node:fs'), os = await import('node:os'), path = await import('node:path');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'z681-w-')), srv = await startServer({ port: 0, host: '127.0.0.1', saveDir: dir });
+  try {
+    const seen = new Set(), todo = ['/js/render/models-worker.js'];
+    while (todo.length) {
+      const u = todo.pop(); if (seen.has(u)) continue; seen.add(u); if (u.startsWith('/vendor/')) continue;
+      assert.match(u, /^\/js\/render\/models-|^\/shared\//); assert.notEqual(u, '/shared/world.js');
+      const r = await fetch(`http://127.0.0.1:${srv.port}${u}`); assert.equal(r.status, 200, u); const s = await r.text();
+      for (const [, f] of s.matchAll(/^import[^'"]*['"]([^'"]+)['"]/gm)) { assert.match(f, /^[./]/, `${u}: ${f} не се намира в Worker`); todo.push(new URL(f, 'http://x' + u).pathname); }
+    }
+    assert.ok([...seen].some((u) => u.startsWith('/vendor/three/')));
+  } finally { await srv.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});

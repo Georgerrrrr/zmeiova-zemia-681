@@ -2,12 +2,15 @@
 // Върховете са общи за трите нива на детайл, сменя се само списъкът с триъгълници.
 import { lerp } from './models-geo.js';
 export const HR = [0.0835, 0.122, 0.103]; // полуоси на черепа (шапките стъпват на тях)
-let A = null, wait = null; const Q = 1 / 12000;
+let A = null, wait = null, raw = null; const Q = 1 / 12000;
 export const anat = () => A;
-export const anatLoaded = () => wait || (wait = fetch(new URL('../../assets/models/human.bin', import.meta.url)).then((r) => { if (!r.ok) throw new Error('human ' + r.status); return r.arrayBuffer(); }).then((b) => {
-  const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); const g = (T, k) => new T(b, 4 + n + H[k][0], H[k][1]);
+export const anatLoaded = () => wait || (wait = fetch(new URL('../../assets/models/human.bin', import.meta.url)).then((r) => { if (!r.ok) throw new Error('human ' + r.status); return r.arrayBuffer(); }).then(setAnat).catch((e) => { console.warn('Анатомията не се зареди, ползвам прости форми', e); return false; }));
+/** Суровите данни за models-worker.js: той не ги тегли сам, защото в соло пакета файлът стои другояче. */
+export const anatRaw = () => raw;
+export function setAnat(b) {
+  raw = b; const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); const g = (T, k) => new T(b, 4 + n + H[k][0], H[k][1]);
   A = { H, hv: H.hv, gv: H.gv, hp: g(Int16Array, 'hp'), lip: g(Uint8Array, 'lip'), lid: g(Uint8Array, 'lidw'), hi: [0, 1, 2].map((i) => g(Uint16Array, 'hi' + i)), gp: g(Int16Array, 'gp'), gi: [0, 1, 2].map((i) => g(Uint16Array, 'gi' + i)), t: [g(Int16Array, 'tm'), g(Int16Array, 'tf')], hr: [0, 1, 2].map((i) => g(Int16Array, 'hr' + i)) }; return true;
-}).catch((e) => { console.warn('Анатомията не се зареди, ползвам прости форми', e); return false; }));
+}
 export const LID = () => A ? A.H.lid : 0.62;
 
 /** Форма на глава: пол, възраст 0..1, изпитост 0..1 → { p: позиции спрямо центъра, eye, er, r(ph, th), front(x, y) }. */

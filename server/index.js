@@ -60,6 +60,7 @@ export function resolveStatic(url) {
 
 function createStatic() {
   const zipped = new Map(); // файл → {tag, body}
+  const bare = /[\\/]client[\\/]js[\\/]render[\\/]models-[\w-]+\.js$/, THREE_URL = "from '/vendor/three/build/three.module.js'"; // models-worker.js ги зарежда в Worker, където import map не важи
   return async (req, res) => {
     const head = { 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' };
     const end = (code, h, body) => { res.writeHead(code, { ...head, ...h }); res.end(req.method === 'HEAD' ? undefined : body); };
@@ -69,16 +70,18 @@ function createStatic() {
     let st = null;
     if (file) try { st = await fs.promises.stat(file); } catch { /* няма го */ }
     if (!st?.isFile()) return text(404, 'Няма такъв файл.');
-    const ext = path.extname(file).slice(1).toLowerCase(), tag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}"`;
+    const ext = path.extname(file).slice(1).toLowerCase(), swap = bare.test(file), tag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}${swap ? 'w' : ''}"`;
+    const read = async () => swap ? Buffer.from((await fs.promises.readFile(file, 'utf8')).replace("from 'three'", THREE_URL)) : fs.promises.readFile(file);
     const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': CODE.has(ext) ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=86400' };
     const isText = TEXT.has(ext);
     if (isText) h.Vary = 'Accept-Encoding';
     if (req.headers['if-none-match'] === tag) return end(304, h);
     if (isText && st.size > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
       let z = zipped.get(file);
-      if (z?.tag !== tag) { z = { tag, body: await gzip(await fs.promises.readFile(file), { level: 6 }) }; zipped.set(file, z); }
+      if (z?.tag !== tag) { z = { tag, body: await gzip(await read(), { level: 6 }) }; zipped.set(file, z); }
       return end(200, { ...h, 'Content-Encoding': 'gzip', 'Content-Length': z.body.length }, z.body);
     }
+    if (swap) return end(200, h, await read());
     if (!isText) h['Accept-Ranges'] = 'bytes';
     let from = 0, to = st.size - 1, code = 200;
     const r = !isText && /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || ''); // звукът в Safari иска части
