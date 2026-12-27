@@ -5,7 +5,8 @@ import * as WORLD from '../../shared/world.js';
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const GRID = 20, FAR = 400;
 export const MAX_PACK = 4;                                 // никога повече заедно
-const SIZE_W = [42, 30, 26, 22];                           // тежест на групите от 1, 2, 3, 4; четворки само в лагер или бърлога
+const ALONE = [0.66, 0.8];                                // каква част от всеки вид е сама: повечето врагове са по един, за да се играе и без дружина
+const SIZE_W = [55, 33, 30];                               // тежест на групите от 2, 3, 4; четворки само в лагер или бърлога
 /** Метри между водачите на две групи: боят с едната не събужда другата (агро 13 + блуждаене). */
 export const GAP = { hostile: 27, calm: 17, camp: 22 };
 const ROAD = { hostile: 24, calm: 4, camp: 9 };            // чист път: от ръба му
@@ -15,7 +16,13 @@ const DEN = 60;                                            // бърлогите
 const ROAM = { hostile: 7, calm: 9, camp: 3 };           // колко се отдалечава водачът
 
 /** → [{def, level, x, z, pack, leader, roam, camp, den}] */
+const USED = ['MOBS', 'POIS', 'regionAt', 'isWalkable', 'inSafeZone', 'roadDist', 'heightAt', 'waterAt', 'forestAt']; let last = null;
+/** Разполагането зависи само от света и семето: за същия свят се смята веднъж. Всеки получава свои копия на местата. */
 export function planSpawns(deps) {
+  if (!last || USED.some((k) => last.deps[k] !== deps[k])) last = { deps: Object.fromEntries(USED.map((k) => [k, deps[k]])), plan: plan(deps) };
+  return last.plan.map((s) => ({ ...s }));
+}
+function plan(deps) {
   const { MOBS, POIS, regionAt, isWalkable, inSafeZone } = deps, real = isWalkable === WORLD.isWalkable;   // в изкуствените светове на тестовете няма гори, води и пътища
   const roadDist = deps.roadDist || (() => 99), heightAt = deps.heightAt || (() => 0);
   const waterAt = deps.waterAt || (real ? WORLD.waterAt : () => -1e3), forestAt = deps.forestAt || (real ? WORLD.forestAt : () => 0.5);
@@ -86,26 +93,36 @@ export function planSpawns(deps) {
     }
     list.forEach((q, i) => out.push({ def, level: clamp(Math.round(o.level) - (i && rnd() < 0.5 ? 1 : 0), def.level[0], def.level[1]), x: q.x, z: q.z, pack, leader: i === 0, roam: ROAM[kind], camp: !!o.camp, den: !!o.den }));
   }
-  const sizes = (def, camp) => { const top = Math.min(MAX_PACK, def.pack?.[1] || 1), low = clamp(def.pack?.[0] || 1, 1, top); return (left, den) => { const max = Math.min(top, left, camp || den ? 4 : 3); let s = 0; for (let k = low; k <= max; k++) s += SIZE_W[k - 1]; let r = rnd() * s; for (let k = low; k <= max; k++) if ((r -= SIZE_W[k - 1]) < 0) return k; return Math.max(1, Math.min(low, left)); }; };
+  /** Разделя броя на вида: първо самотните, остатъкът на случайни групи; накрая всичко се разбърква. → [{n, den}] */
+  const split = (def, camp) => {
+    const top = Math.min(MAX_PACK, def.pack?.[1] || 1), list = []; let left = def.count;
+    if (top > 1) { for (let k = Math.ceil(left * (ALONE[0] + rnd() * (ALONE[1] - ALONE[0]))); k > 0; k--, left--) list.push({ n: 1 }); }
+    while (left > 0) {
+      const den = !camp && top > 3 && left > 3 && rnd() < 0.17, max = Math.min(top, left, camp ? 4 : 3); let n = den ? 4 : 1;
+      if (!den && max > 1) { let r = rnd() * SIZE_W.slice(0, max - 1).reduce((a, b) => a + b, 0); for (n = 2; n < max && (r -= SIZE_W[n - 2]) >= 0; n++); }
+      list.push({ n, den }); left -= n;
+    }
+    for (let i = list.length - 1; i > 0; i--) { const k = Math.floor(rnd() * (i + 1)); [list[i], list[k]] = [list[k], list[i]]; }
+    return list;
+  };
 
   // лагери, гробници, езера: изпълват се отвътре навън
   const live = Object.values(MOBS).filter((d) => !d.boss && d.behavior !== 'escort' && d.count > 0), atOf = (def) => (def.poi || []).map((id) => POIS[id]).filter(Boolean);
   for (const def of live.filter((d) => atOf(d).length).sort((a, b) => !!b.elite - !!a.elite)) {
-    const at = atOf(def), size = sizes(def, true); let left = def.count, turn = 0;
-    for (let guard = 0; left > 0 && guard < def.count * 3; guard++) {
-      const p = at[turn++ % at.length], n = size(left, false), altar = altars.includes(p);
+    const at = atOf(def), todo = split(def, true); let turn = 0;
+    for (let guard = 0; todo.length && guard < def.count * 3; guard++) {
+      const p = at[turn++ % at.length], { n } = todo[0], altar = altars.includes(p);
       for (let k = 0; k < 400; k++) {
         const a = rnd() * Math.PI * 2, r = altar ? p.radius + 8 + rnd() * (14 + k * 0.1) : Math.sqrt(rnd()) * p.radius * (0.8 + k * 0.005), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
         if (!dry(x, z) || cityGap(x, z) < 40 || roadDist(x, z) < (k < 250 ? ROAD.camp : 5) || !def.regions.includes(regionAt(x, z)) || room(x, z, 'camp', 60) < 0) continue;
-        settle(def, n, x, z, { camp: true, level: int(def.level[0], def.level[1]) }); left -= n; break;
+        settle(def, n, x, z, { camp: true, level: int(def.level[0], def.level[1]) }); todo.shift(); break;
       }
     }
   }
   // дивото: групите на всички видове в разбъркан ред (хостилните по-рано: искат място далеч от пътя), всяка в най-празното от няколко подходящи места; нощните запълват накрая
   const wild = [];
   for (const def of live.filter((d) => !atOf(d).length)) {
-    const size = sizes(def, false); let left = def.count;
-    while (left > 0) { const den = def.pack?.[1] > 3 && left > 3 && rnd() < 0.17, n = den ? 4 : size(left, false); wild.push({ def, n, den, order: (def.elite ? 0 : def.night ? 2 : 1) + (def.behavior === 'hostile' ? rnd() * 0.6 : 0.2 + rnd() * 0.79) }); left -= n; }
+    for (const { n, den } of split(def, false)) wild.push({ def, n, den, order: (def.elite ? 0 : def.night ? 2 : 1) + (def.behavior === 'hostile' ? rnd() * 0.6 : 0.2 + rnd() * 0.79) });
   }
   const pools = new Map();
   for (const { def, n, den } of wild.sort((a, b) => a.order - b.order)) {

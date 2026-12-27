@@ -368,9 +368,13 @@ test('новите места: стълбици, по две двойки на �
   for (const j of JEWELS) for (let t = 1; t <= 5; t++) { const i = ITEMS[`${j}_${t}`]; assert.ok(i && !i.classes, j); }
   for (const s of ['neck', 'ring', 'trinket']) for (const q of [2, 3]) assert.ok(list.filter((i) => i.slot === s && i.quality === q && !i.classes).length >= 2, s);
   for (const i of list) { assert.ok(Object.keys(i.stats).length, i.id); assert.ok(!i.potion, `${i.id}: талисманите са само пасивни`); }
-  // раницата не се залива: обикновен враг дава предмет от новите най-много веднъж на трийсет убийства, елитът веднъж на три, бос на олтар през убийство
-  const chance = (m) => m.loot.filter((l) => SMALL.has(ITEMS[l.item].slot) && !['rare', 'epic'].includes(l.pick)).reduce((n, l) => n + l.chance, 0);
-  for (const m of all(MOBS)) assert.ok(chance(m) <= (m.boss ? 0.5 : m.elite && !m.dungeon ? 0.31 : m.dungeon ? 0.05 : 0.031), `${m.id}: ${chance(m)}`);
+  // раницата не се залива: честите врагове рядко дават предмет, редките по-често, водачите най-често, бос на олтар през убийство
+  const chance = (m) => m.loot.filter((l) => SMALL.has(ITEMS[l.item].slot) && !['rare', 'epic', 'blue'].includes(l.pick)).reduce((n, l) => n + l.chance, 0);
+  for (const m of all(MOBS)) assert.ok(chance(m) <= (m.boss ? 0.5 : m.elite && !m.dungeon ? 0.61 : m.dungeon ? 0.05 : 0.151), `${m.id}: ${chance(m)}`);
+  // чести < редки < водачи: и за предмет, и за син предмет
+  const good = (m, k) => m.loot.filter((l) => l.pick === k).reduce((n, l) => n + l.chance, 0), wild = all(MOBS).filter((m) => m.behavior !== 'escort' && m.behavior !== 'passive' && !m.dungeon && !m.boss).sort((a, b) => b.count - a.count), plain = wild.filter((m) => !m.elite);
+  for (const k of ['small', 'blue']) { plain.forEach((m, i) => assert.ok(good(m, k) > 0 && (!i || good(m, k) >= good(plain[i - 1], k) - 1e-9), `${m.id}: ${k}`)); const top = Math.max(...plain.map((m) => good(m, k))); for (const m of wild) if (m.elite) assert.ok(good(m, k) > top * 2, `${m.id}: ${k}`); }
+  for (const m of wild) for (const l of m.loot) if (l.pick === 'blue') { assert.equal(ITEMS[l.item].quality, 2); assert.ok(ITEMS[l.item].level <= m.level[1] + 4, `${m.id}: ${l.item}`); }
 });
 
 // ---------- английски ----------

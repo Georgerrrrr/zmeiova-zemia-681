@@ -551,10 +551,11 @@ test('истинската карта: популация, области и б�
   assert.ok(avg < 5, 'среден tick ' + avg.toFixed(2)); assert.ok(times[570] < 10);
 });
 
-test('населеност: групи до 4 в нужното съотношение, разделени една от друга, вън от градове, вода и стени', () => {
+test('населеност: поне 60% от всеки вид са сами, групи до 4, разделени една от друга, вън от градове, вода и стени', () => {
   const plan = planSpawns({ ...WORLD, MOBS }), packs = new Map(); for (const s of plan) packs.set(s.pack, [...(packs.get(s.pack) || []), s]);
   const n = [0, 0, 0, 0, 0]; for (const l of packs.values()) { assert.ok(l.length <= 4, `${l[0].def.id}: група от ${l.length}`); n[l.length]++; }
-  for (const [k, want, slack] of [[1, 0.45, 0.06], [2, 0.3, 0.06], [3, 0.2, 0.05], [4, 0.05, 0.025]]) assert.ok(Math.abs(n[k] / packs.size - want) <= slack, `групи по ${k}: ${(n[k] / packs.size * 100).toFixed(1)}%`);
+  assert.ok(n[1] / plan.length >= 0.66 && n[1] / plan.length < 0.85, `сами: ${(n[1] / plan.length * 100).toFixed(1)}% от всички`); assert.ok(n[2] > n[3] && n[3] > n[4] && n[4] > 0, 'групите: ' + n);
+  for (const id of new Set(plan.map((s) => s.def.id))) { const l = plan.filter((s) => s.def.id === id), one = l.filter((s) => packs.get(s.pack).length === 1).length; assert.ok(one / l.length >= 0.6, `${id}: сами са ${one} от ${l.length}`); }
   assert.ok(plan.length >= 2200, 'светът е пуст: ' + plan.length);
   const cells = new Map(), key = (x, z) => Math.floor(x / 30) * 1000 + Math.floor(z / 30); for (const s of plan) cells.set(key(s.x, s.z), [...(cells.get(key(s.x, s.z)) || []), s]);
   for (const s of plan) {

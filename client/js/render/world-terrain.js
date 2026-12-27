@@ -168,8 +168,8 @@ const EDGE = [(i) => [N - i, 0], (i) => [i, N], (i) => [0, i], (i) => [N, N - i]
 
 export function createTerrain({ scene, tex, noiseTex, quality }) {
   const group = new THREE.Group(); group.name = 'terrain'; scene.add(group); const shade = [];
-  const chunks = new Map(); let mat, base = 100, sel = [], px = 1e9, pz = 1e9, stamp = 0, pending = [];
-  const setQuality = (q) => { mat?.dispose(); mat = material(tex, noiseTex, q); base = { low: 78, medium: 104, high: 150 }[baseQuality(q)]; mat.userData.morph.value.x = base; for (const c of chunks.values()) c.mesh.material = mat; px = 1e9; };
+  const chunks = new Map(); let mat, view = 1, Q = quality, base = 100, sel = [], px = 1e9, pz = 1e9, stamp = 0, pending = [];
+  const setQuality = (q) => { mat?.dispose(); mat = material(tex, noiseTex, q); Q = q; base = { low: 78, medium: 104, high: 150 }[baseQuality(q)] * (1 + (view - 1) * 0.35); mat.userData.morph.value.x = base; for (const c of chunks.values()) c.mesh.material = mat; px = 1e9; };
   function build(l, ci, cj) {
     const size = 64 << l, cell = size / N, x0 = -HX + ci * size, z0 = -HZ + cj * size, W = V + 2, h = new Float32Array(W * W);
     if (l === 0) for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) { // общи точки с плочките на heightAt
@@ -216,7 +216,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
   }
   setQuality(quality);
   return {
-    group, setQuality, count: () => sel.length,
+    group, setQuality, setView(v) { if (v !== view) { view = v; setQuality(Q); } }, count: () => sel.length,
     update(cam, budgetMs = 5) {
       const jump = Math.hypot(cam.x - px, cam.z - pz);
       if (jump > 5 || pending.length) {
@@ -229,7 +229,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
             select();
           } while (pending.length && performance.now() - t0 < limit);
         }
-        if (chunks.size > 420) for (const [k, c] of chunks) if (c.stamp < stamp - 60 && c.l < TOP) { group.remove(c.mesh); c.mesh.geometry.dispose(); chunks.delete(k); if (chunks.size < 340) break; }
+        if (chunks.size > 620) for (const [k, c] of chunks) if (c.stamp < stamp - 60 && c.l < TOP) { group.remove(c.mesh); c.mesh.geometry.dispose(); chunks.delete(k); if (chunks.size < 520) break; }
       }
     },
   };

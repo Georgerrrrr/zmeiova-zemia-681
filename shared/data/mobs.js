@@ -47,12 +47,21 @@ const SPECIAL = {
 /** Кой какво носи: хора и мъртви воини тежко и пръстени, зверове кожа, духове плат и накити. Едно хвърляне на враг, най-много един предмет. */
 const CARRY = { humanoid: 'heavy ring_a ring_b', skeleton: 'heavy neck ring_a', golem: 'heavy ring_b', troll: 'heavy trinket_b', karakondzhul: 'cloth trinket_a trinket_b', wraith: 'cloth trinket_a neck', samodiva: 'cloth neck trinket_b', slime: 'cloth ring_b', treant: 'cloth trinket_b', crab: 'leather neck' };
 const BODY = ['shoulders', 'wrist', 'hands', 'waist', 'feet'], TIER_FROM = [2, 6, 10, 14, 18];
+/** Сините от майсторите по степени: падат и от врагове, според рядкостта на вида. */
+const BLUES = [
+  [7, 'm_boar_helm m_wolf_shoulders m_shell_necklace m_martenitsa_cuffs m_survachka m_navi_staff'],
+  [11, 'm_enyov_wreath m_falconer_bracer m_pafti_belt m_ram_shoulders m_tamga_ring m_tamga_shield m_wolf_cape m_stone_mace'],
+  [15, 'm_bark_staff m_falcon_bow m_red_muska m_rider_boots m_rune_torque m_silk_vest m_silver_mail'],
+  [99, 'm_edelweiss_shawl m_ember_amulet m_ember_bells m_ember_ring m_glass_dagger m_scale_gauntlets m_silent_boots m_veil_robe']];
+/** Рядкост на вида спрямо сто създания по света: колкото по-малко са, толкова по-добра плячка (вълците 0.5, най-редките 5). */
+export const rarity = (count) => Math.min(5, Math.max(0.5, 100 / Math.max(1, count)));
 function smallLoot(m) {
   if (m.behavior === 'escort' || m.behavior === 'passive' || m.dungeon && !m.elite && !m.boss) return [];
   const own = SPECIAL[m.id]; if (m.boss) return m.dungeon ? [] : pick('special', 0.45, own);
   const tier = TIER_FROM.filter((il) => il <= Math.max(2, m.level[1])).length, [body, ...jewels] = (CARRY[m.model.shape] || 'leather trinket_a').split(' ');
   const common = [...BODY.map((s) => `${body}_${s}_${tier}`), ...jewels.map((j) => `${j}_${tier}`)].join(' ');
-  return [...(own ? pick('special', 0.2, own) : []), ...pick('small', m.dungeon ? 0.04 : m.elite ? 0.1 : 0.025, common)];
+  return [...(own ? pick('special', 0.2, own) : []), ...pick('small', m.dungeon ? 0.04 : m.elite ? 0.4 : 0.03 * rarity(m.count), common),
+    ...(m.dungeon ? [] : pick('blue', m.elite ? 0.25 : 0.01 * rarity(m.count), BLUES.find(([to]) => (m.level[0] + m.level[1]) / 2 <= to)[1]))];
 }
 
 const LUDOGORIE = [

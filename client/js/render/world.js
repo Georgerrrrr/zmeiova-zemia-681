@@ -54,13 +54,17 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   }
   setQuality(quality);
 
+  let haze = 1;
+  /** Далечина на виждане (VIEWS): трева, дървета, подробности, терен и прозрачност на въздуха. */
+  function setView(v) { haze = v ** 0.7; terrain.setView(v); flora.setView(v); towns.setView(v); }
+
   function light(focus, timeMs, dt) {
     const f = dayFraction(timeMs), D = dayAt(f), m = MOOD[region] || MOOD.ludogorie, k = first ? 1 : Math.min(1, dt * 0.5);
     mood.fog += (m[0] - mood.fog) * k; mood.cloud += (m[1] - mood.cloud) * k; mood.k += (m[3] - mood.k) * k; mood.mist += (m[4] - mood.mist) * k; mood.tint.lerp(tc.set(m[2]), k);
     U.uSunDir.value.copy(D.sun); U.uLightDir.value.copy(D.sun).multiplyScalar(D.moon ? -1 : 1);
     U.uSkyTop.value.copy(D.top); U.uSkyHor.value.copy(D.hor); U.uGlow.value.copy(D.glow); U.uNight.value = D.night; U.uCloud.value = mood.cloud;
     const lum = D.hor.r * 0.3 + D.hor.g * 0.5 + D.hor.b * 0.2; U.uSkyHor.value.lerp(tc.copy(mood.tint).multiplyScalar(lum * 1.15), mood.k);
-    U.uFog.value.set(0.00098 * D.fog * mood.fog, 1.25, 0.010, 0.94);
+    U.uFog.value.set(0.00098 / haze * D.fog * mood.fog, 1.25, 0.010, 0.94);
     { // дъното на долината: най-ниското наоколо; мъглата лежи върху него и се вдига след изгрев
       if (first || Math.hypot(focus.x - mx, focus.z - mz) > 24) { mx = focus.x; mz = focus.z; low = 1e9; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, r = 50 + (i % 3) * 70; low = Math.min(low, Math.max(0, heightAt(focus.x + Math.sin(a) * r, focus.z + Math.cos(a) * r))); } }
       mood.base += (low - mood.base) * (first ? 1 : Math.min(1, dt * 0.3)); const dawn = THREE.MathUtils.smoothstep(f, 0.19, 0.26) * (1 - THREE.MathUtils.smoothstep(f, 0.3, 0.42)), eve = THREE.MathUtils.smoothstep(f, 0.72, 0.79) * (1 - THREE.MathUtils.smoothstep(f, 0.84, 0.95)), w = Math.max(dawn, eve * 0.55, 0.1); U.uMist.value.set(0.0075 * w * mood.mist, mood.base + 1.5, 0.16, 0); }
@@ -104,6 +108,6 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     /** Видовете възли или предмети за активните поръки: местата им светят над тревата. */
     setQuestNodes(set) { beacons.setWanted(set); },
     setNodeAlive(id, alive) { flora.setAlive(id, alive); beacons.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, pickNode(ray, max = 30) { return flora.pick(ray, max); },
-    setQuality, sun, hemi, terrain, flora, towns, water, uniforms: U, textures: T,
+    setQuality, setView, sun, hemi, terrain, flora, towns, water, uniforms: U, textures: T,
   };
 }

@@ -1,7 +1,7 @@
 // Главен цикъл: свързва мрежа, вход, физика, камера, рендер, интерфейс и звук.
 import * as THREE from 'three';
 import { T, LANG, LANGS, addRefs } from './i18n/index.js';
-import { isHigh, baseQuality, lowerQuality, weakGpu } from './core/quality.js';
+import { isHigh, baseQuality, lowerQuality, weakGpu, viewOf, VIEWS } from './core/quality.js';
 import { actionOf, WINDOWS } from './core/keys.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
@@ -384,6 +384,7 @@ const actions = {
     S[k] = v; if (k === 'quality') S.qualityPicked = true; saveSettings();
     if (k === 'quality') applyQuality(v);
     if (k === 'brightness') setLight();
+    if (k === 'view') setView();
     if (k === 'volume' || k === 'music' || k === 'voice') audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });
     bus.emit('settings', k);
   },
@@ -503,7 +504,9 @@ function frame(t) {
   world.setDungeon?.(state.phase === 'game' && me()?.dungeon || null); world.update(dt, focus, timeMs); ents.update(dt, timeMs); ui.update(dt);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 }
-function applyQuality(v) { S.quality = v; world.setQuality(v); ents.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; setupComposer().then(resize); }
+function setView() { world.setView(VIEWS[viewOf(S)]); }
+setView();
+function applyQuality(v) { S.quality = v; world.setQuality(v); setView(); ents.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; setupComposer().then(resize); }
 /** Динамична резолюция и качество за слаби машини. */
 let strain = 0, calm = 0, poor = 0, roof = 1, roofT = 0; // всяка смяна на остротата заделя картината наново и сама спира кадъра: затова нагоре се качва рядко и не се връща там, където вече не е смогнало
 function adapt() {
@@ -511,6 +514,7 @@ function adapt() {
   const lo = S.quality === 'low' ? 26 : 40, old = pixelScale;
   // Остротата вече е на дъното и пак насича: по-леко ниво, освен ако играчът сам е избрал качеството
   strain = state.phase === 'game' && !S.qualityPicked && fps < lo - 8 && pixelScale <= 0.75 ? strain + 1 : 0;
+  if (strain >= 4 && VIEWS[viewOf(S)] > 1) { strain = 0; S.view = 'mid'; saveSettings(); setView(); bus.emit('settings', 'view'); bus.emit('msg:toast', { t: 'toast', kind: 'info', text: T('Далечината на виждане намаля, за да върви играта плавно. Сменя се от менюто.') }); return; }
   if (strain >= 4 && lowerQuality(S.quality)) { strain = 0; applyQuality(lowerQuality(S.quality)); saveSettings(); bus.emit('msg:toast', { t: 'toast', kind: 'info', text: T('Картината мина на по-леко качество, за да върви плавно. Сменя се от менюто.') }); return; }
   if (now() > roofT) roof = 1;
   if (fps < lo) { if (++poor >= 2 && pixelScale > 0.55) { poor = 0; roof = Math.max(0.55, pixelScale - 0.1); roofT = now() + 180e3; pixelScale = roof; } calm = 0; }

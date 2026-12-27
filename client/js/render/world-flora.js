@@ -154,7 +154,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   // ---- само за окото: камъчета, клек, храсти и канари по стръмното (без колизия, затова малки или на непроходими места)
   const CL = 16, cl = new Map();
   function clutter(i, j) {
-    const key = i * 4096 + j; let o = cl.get(key); if (o) return o; if (cl.size > 900) cl.clear(); cl.set(key, o = []); const R = rng((hash2(i, j, 21) * 4294967296) >>> 0), x0 = i * CL, z0 = j * CL;
+    const key = i * 4096 + j; let o = cl.get(key); if (o) return o; if (cl.size > 2400) cl.clear(); cl.set(key, o = []); const R = rng((hash2(i, j, 21) * 4294967296) >>> 0), x0 = i * CL, z0 = j * CL;
     for (let n = 0; n < 9; n++) { const x = x0 + R() * CL, z = z0 + R() * CL, u = R(), v = R(), w = R(); if (isSea(x, z) || Math.abs(x) > WORLD_W / 2 - 8 || Math.abs(z) > WORLD_D / 2 - 8) continue; const y = heightAt(x, z), P = poiAt(x, z); if (P && P.kind !== 'landmark' && P.kind !== 'altar') continue; if (waterAt(x, z) > y - 0.05 || roadDist(x, z) < 0.4) continue;
       const dx = (heightAt(x + 1.5, z) - heightAt(x - 1.5, z)) / 3, dz = (heightAt(x, z + 1.5) - heightAt(x, z - 1.5)) / 3, g = Math.hypot(dx, dz), mt = clamp((y - 45) / 90, 0, 1), rg = regionIndexAt(x, z), nn = noise2(x / 23, z / 23) * 0.5 + 0.5; let type = null, s = 1;
       if (g > 1.0 && n < 5 && !P) { if (g < 2.2 && u < 0.24 + mt * 0.1) { type = 'x_crag'; s = 1 + w * w * 3.2; } }
@@ -234,17 +234,22 @@ export function createFlora({ scene, renderer, atlas, quality }) {
 
   const sph = new THREE.Sphere(), hit = new THREE.Vector3();
   /** Ново качество: материали от world.js, модели и импостори според нивото. */
+  let view = 1;
+  /** Далечината: тревата расте с целия множител, моделите с част от него, защото отвъд тях има плоски дървета. */
+  function reach(qq) {
+    Object.assign(rad, { low: { tree: 46, small: 40, grass: 0, clutter: 34 }, medium: { tree: 72, small: 60, grass: 42, clutter: 62 }, high: { tree: 78, small: 80, grass: 54, clutter: 92 } }[qq]); const m = 1 + (view - 1) * 0.6; rad.tree *= m; rad.small *= m; rad.clutter *= m; rad.grass *= view;
+  }
   function setQuality(qq, mats) {
-    Object.assign(rad, { low: { tree: 46, small: 40, grass: 0, clutter: 34 }, medium: { tree: 72, small: 60, grass: 42, clutter: 62 }, high: { tree: 78, small: 80, grass: 54, clutter: 92 } }[qq]); per = { low: 0, medium: 230, high: 430 }[qq];
+    reach(qq); per = { low: 0, medium: 230, high: 430 }[qq];
     ({ rock: rockMat, leaf: leafMat, grass: grassMat } = mats); quality = qq; ig.instanceCount = impCount(qq); for (const t in M) M[t].geometry.dispose(); GB.fine = qq !== 'low'; G = makeGeos(qq); for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32); if (texOk) bake();
     mkGrass(); dirty = true;
   }
   const bake = () => { texOk = true; imp.bake([...TREES.map((t) => G[t]), ...makeVariants(quality)], { low: 256, medium: 384, high: 512 }[quality]); };
   return {
-    setQuality, bake,
+    setQuality, bake, setView(v) { if (v === view) return; view = v; reach(quality); mkGrass(); dirty = true; },
     update(cam, focus, first) {
       const t = U.uTime.value; for (const [id, f] of falls) { dirty = true; if (t - f.t > 3.4 || t < f.t) falls.delete(id); } for (const [id, h] of shakes) if (t - h > 2) shakes.delete(id);
-      const mv = Math.hypot(focus.x - cx, focus.z - cz); if (mv > 5 || dirty) refill(focus.x, focus.z); updGrass(focus.x, focus.z, first || mv > 60);
+      const mv = Math.hypot(focus.x - cx, focus.z - cz); if (mv > 5 * Math.max(1, view) || dirty) refill(focus.x, focus.z); updGrass(focus.x, focus.z, first || mv > 60);
     },
     setAlive(id, alive) { const n = RESOURCE_NODES[id]; if (!n) return; if (alive) { dead_.delete(id); falls.delete(id); } else if (!dead_.has(id)) { dead_.add(id); if (n.type.startsWith('tree_') && Math.hypot(n.x - cx, n.z - cz) < rad.tree) falls.set(id, { t: U.uTime.value, a: Math.atan2(n.x - U.uFocus.value.x, n.z - U.uFocus.value.z) + 0.3 }); } const i = slot.get(id); if (i !== undefined) { iD[i * 4 + 2] = alive ? 1 : 0; dAttr.needsUpdate = true; } dirty = true; },
     hit(id) { shakes.set(id, U.uTime.value); dirty = true; },

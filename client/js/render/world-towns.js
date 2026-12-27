@@ -275,7 +275,7 @@ function blossomTree(x, y, z) {
 export function createTowns({ scene, atlas, noiseTex, quality }) {
   let mat = null, leafMat = null, hq = false;
   const by = new Map(); for (const p of TOWN_LAYOUT) { if (!by.has(p.poi)) by.set(p.poi, []); by.get(p.poi).push(p); }
-  const built = new Map(); let view = 900, dview = 130, nl = 2;
+  const built = new Map(); let view = 900, dview = 130, nl = 2, far = 1, Q = quality;
   const lights = [0, 1].map(() => { const l = new THREE.PointLight('#ff9a48', 0, 17, 1.6); scene.add(l); return l; });
   const fg = new THREE.InstancedBufferGeometry(), MAX = 600; fg.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); fg.setIndex([0, 1, 2, 0, 2, 3]); const fP = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4), fK = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2); fg.setAttribute('iP', fP); fg.setAttribute('iK', fK); fg.instanceCount = 0;
   const fm = new THREE.Mesh(fg, new THREE.ShaderMaterial({ vertexShader: FV, fragmentShader: FF, transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { ...U, map: { value: atlas }, uNoise: { value: noiseTex }, uC0: { value: new THREE.Vector4(...LEAF.flame) }, uC1: { value: new THREE.Vector4(...LEAF.smoke) } } })); fm.frustumCulled = false; fm.renderOrder = 6; fm.name = 'fires'; scene.add(fm);
@@ -289,7 +289,7 @@ export function createTowns({ scene, atlas, noiseTex, quality }) {
   }
   let fx_ = -1, fz_ = 1e9, near = [];
   function fires(x, z) { near = []; let n = 0; for (const b of built.values()) { if (Math.hypot(b.x - x, b.z - z) > 320) continue; const far = Math.hypot(b.x - x, b.z - z) - b.r > dview - 14; for (const f of b.fx.fires) { if (far && f[5]) continue; /* огнището му вече не се рисува */ near.push(f); for (let k = 0; k < 3 && n < MAX; k++, n++) { fP.array.set(f.slice(0, 4), n * 4); fK.array[n * 2] = 0; fK.array[n * 2 + 1] = k; } } if (Math.hypot(b.x - x, b.z - z) < 90) for (const f of b.fx.candles) if (n < MAX) { fP.array.set(f, n * 4); fK.array[n * 2] = 0; fK.array[n * 2 + 1] = 0; n++; } for (const f of b.fx.smokes) for (let k = 0; k < 5 && n < MAX; k++, n++) { fP.array.set(f, n * 4); fK.array[n * 2] = 1; fK.array[n * 2 + 1] = k; } } fg.instanceCount = n; fm.visible = n > 0; fP.needsUpdate = fK.needsUpdate = true; }
-  const setQuality = (q, mats) => { hq = isHigh(q); for (const b of built.values()) for (const m of b.meshes) tagVariants(m.geometry, hq); if (mats) { mat = mats.town; leafMat = mats.leaf; for (const b of built.values()) for (const m of b.meshes) m.material = m.userData.leaf ? leafMat : mat; } view = { low: 520, medium: 900, high: 1400 }[q]; dview = { low: 80, medium: 140, high: 220 }[q]; nl = q === 'low' ? 0 : 2; lights.forEach((l) => { l.visible = nl > 0; }); };
+  const setQuality = (q, mats) => { hq = isHigh(q); for (const b of built.values()) for (const m of b.meshes) tagVariants(m.geometry, hq); if (mats) { mat = mats.town; leafMat = mats.leaf; for (const b of built.values()) for (const m of b.meshes) m.material = m.userData.leaf ? leafMat : mat; } Q = q; view = { low: 520, medium: 900, high: 1400 }[q] * Math.max(1, far ** 0.5); dview = { low: 80, medium: 140, high: 220 }[q] * far; nl = q === 'low' ? 0 : 2; lights.forEach((l) => { l.visible = nl > 0; }); };
   /** Най-близкият хан дава светлината си на шейдъра (INN_GLSL); връща го, ако героят е вътре. */
   let innN = null; function room(f) {
     let n = null, bd = 160 * 160; for (const q of INNS) { const e = (q.x - f.x) ** 2 + (q.z - f.z) ** 2; if (e < bd) { bd = e; n = q; } } if (!n) { innN = null; U.uInnB.value.set(0, 0, 0, 0); return null; }
@@ -300,7 +300,7 @@ export function createTowns({ scene, atlas, noiseTex, quality }) {
   }
   setQuality(quality);
   return {
-    setQuality,
+    setQuality, setView(v) { far = v; setQuality(Q); fz_ = 1e9; },
     update(cam, focus, first) {
       if (PROPS && built.size < by.size) for (;;) { let id = null, bd = view + 60; for (const k of by.keys()) if (!built.has(k)) { const c = POIS[k], d = Math.hypot(c.x - focus.x, c.z - focus.z); if (d < bd) { bd = d; id = k; } } if (!id) break; built.set(id, build(id)); fz_ = 1e9; if (!first) break; } // най-близкото първо
       for (const b of built.values()) { const d = Math.max(0, Math.hypot(b.x - cam.x, b.z - cam.z) - b.r); for (const m of b.meshes) m.visible = d < (m.userData.detail ? dview : view); }

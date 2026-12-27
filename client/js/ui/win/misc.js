@@ -1,3 +1,4 @@
+import { viewOf } from '../../core/quality.js';
 import { GROUPS, keyName, bind, unbind, resetKeys } from '../../core/keys.js';
 import { PARTY_MAX } from '../../../shared/constants.js';
 import { CLASSES } from '../../../shared/data/index.js';
@@ -60,6 +61,7 @@ export const menu = {
     const PAGES = {
       picture: () => [
         row(T('Качество'), T('„Бърза“, ако насича. „Ултра“ тегли още 200 MB.'), choice(T('Качество'), [['low', T('Бърза')], ['medium', T('Средна')], ['high', T('Красива')], ['ultra', T('Ултра')]], S.quality, (k) => { actions.setSetting('quality', k); show('settings', k); })),
+        row(T('Далечина на виждане'), T('Колко надалеч се виждат тревата, дърветата и подробностите. По-далеч натоварва повече.'), choice(T('Далечина на виждане'), [['near', T('Близо')], ['mid', T('Обичайна')], ['far', T('Далеч')], ['max', T('Най-далеч')]], viewOf(S), (k) => { actions.setSetting('view', k); show('settings', k); })),
         ...(appScreen() ? [row(T('Екран'), appScreen().hold ? T('На „Цял екран“ мишката остава в играта.') : null, choice(T('Екран'), [['full', T('Цял екран')], ...(appScreen().hold ? [['free', T('Цял екран в прозорец')]] : []), ['window', T('Прозорец')]], appScreen().mode === 'free' && !appScreen().hold ? 'full' : appScreen().mode, (k) => setAppScreen(k)))] : []),
         slider('brightness', T('Яркост'), 0.5, 2.5),
         check(T('По-плавна игра'), T('Сваля остротата, когато компютърът се затруднява.'), S.dynamicRes !== false, (v) => actions.setSetting('dynamicRes', v)),

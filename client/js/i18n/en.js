@@ -175,7 +175,7 @@ const ui = {
   'Следваш {name}. Тръгни, за да спреш.': 'Following {name}. Move to stop.',
   'Спря да следваш {name}.': 'You stopped following {name}.',
   'Докладът е записан. Сам ще стигне до създателя, когато влезеш в неговия свят.': 'Your report is saved. It will reach the creator on its own when you join their world.',
-  'Яркост': 'Brightness', 'Викаш коня…': 'Calling your horse…',
+  'Далечина на виждане': 'View distance', 'Колко надалеч се виждат тревата, дърветата и подробностите. По-далеч натоварва повече.': 'How far grass, trees and details are drawn. Farther is heavier.', 'Близо': 'Near', 'Обичайна': 'Normal', 'Далеч': 'Far', 'Най-далеч': 'Farthest', 'Далечината на виждане намаля, за да върви играта плавно. Сменя се от менюто.': 'View distance was lowered to keep the game smooth. You can change it in the menu.', 'Яркост': 'Brightness', 'Викаш коня…': 'Calling your horse…',
   'Дъх': 'Breath', ' иска да разменяте.': ' wants to trade with you.', 'Десен бутон: още': 'Right click for more', 'Давиш се! Изплувай!': 'You are drowning! Swim up!',
   'Дъх {n} сек': 'Breath {n} s', 'Изоставаш от пътника. Върни се назад!': 'You are falling behind the traveler. Go back!', 'Върни се при пътника!': 'Go back to the traveler!', 'Пази пътника! Живот {n}%': 'Guard the traveler! Health {n}%',
   'Говори с поръчителя, за да тръгнете.': 'Talk to the quest giver to set out.', 'Размяната е готова.': 'The trade is complete.', 'Размяната пропадна.': 'The trade was called off.', 'Чанта': 'Bag',
