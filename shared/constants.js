@@ -26,7 +26,19 @@ export const JUMP_V = 7.5;
 export const GRAVITY = 20;
 export const PLAYER_RADIUS = 0.4;
 export const PLAYER_HEIGHT = 1.8;
-export const EQUIP_SLOTS = ['weapon', 'offhand', 'head', 'chest', 'legs', 'cape'];
+// Места по героя. ITEMS[x].slot е видът; пръстените и талисманите имат по две места (ring → ring1, ring2).
+export const EQUIP_SLOTS = ['head', 'neck', 'shoulders', 'cape', 'chest', 'wrist', 'hands', 'waist', 'legs', 'feet', 'ring1', 'ring2', 'trinket1', 'trinket2', 'weapon', 'offhand'];
+const SLOT_PAIRS = { ring: ['ring1', 'ring2'], trinket: ['trinket1', 'trinket2'] };
+/** Местата за вид предмет: 'ring' → ['ring1','ring2'], 'head' → ['head']; непознат вид → []. */
+export const slotsOf = (kind) => (Object.hasOwn(SLOT_PAIRS, kind) ? SLOT_PAIRS[kind] : EQUIP_SLOTS.includes(kind) && !/\d$/.test(kind) ? [kind] : []);
+/** Къде отива предметът: поисканото място, иначе празното, иначе по-слабото. Един и същ предмет не се носи два пъти: отива върху себе си. */
+export function slotFor(equipment, it, ITEMS, want) {
+  const all = slotsOf(it?.slot); if (all.length < 2) return all[0] || null;
+  const eq = equipment || {}, same = all.find((k) => eq[k]?.item === it.id); if (same) return same;
+  if (all.includes(want)) return want;
+  const worth = (k) => { const d = ITEMS[eq[k]?.item]; return d ? (d.level || 1) + (d.quality || 0) * 3 : -1; };
+  return worth(all[1]) < worth(all[0]) ? all[1] : all[0];
+}
 // Области (зони). Нивата са ориентир за мобове/ресурси.
 export const REGIONS = {
   ludogorie: { name: 'Лудогорие', sub: 'Земята на Аспарух', level: [1, 5], color: '#6fae4a' },

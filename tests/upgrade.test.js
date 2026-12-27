@@ -1,15 +1,16 @@
 // Зелената стрелка „по-добър от носения“: истински показатели, без лъжа при равни и за предмети, които не може да носиш.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { slotFor } from '../shared/constants.js';
 import { createUpgrade, defenseParts } from '../client/js/ui/upgrade.js';
 import { ITEMS, CLASSES } from '../shared/data/index.js';
 import { deriveStats, armorReduction } from '../shared/formulas.js';
 
-const { isUpgrade, canWear } = createUpgrade({ ITEMS, CLASSES, deriveStats, armorReduction });
+const { isUpgrade, canWear } = createUpgrade({ ITEMS, CLASSES, deriveStats, armorReduction, slotFor });
 const eq = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, v && { item: v }]));
 const hero = (classId, level, equipment = {}, more) => ({ classId, race: 'bulgar', level, equipment: eq(equipment), talents: {}, ...more });
 /** Уред с измислени предмети: само разликата, която ни трябва. */
-const lab = (extra) => createUpgrade({ ITEMS: { ...ITEMS, ...extra }, CLASSES, armorReduction, deriveStats: (c) => { const s = deriveStats({ ...c, equipment: {} }); for (const e of Object.values(c.equipment || {})) { const d = e && (extra[e.item] || ITEMS[e.item]); for (const k in d?.stats || {}) s[k === 'hp' ? 'maxHp' : k] += d.stats[k]; if (d?.weapon) s.weapon = d.weapon; } return s; } });
+const lab = (extra) => createUpgrade({ ITEMS: { ...ITEMS, ...extra }, CLASSES, armorReduction, slotFor, deriveStats: (c) => { const s = deriveStats({ ...c, equipment: {} }); for (const e of Object.values(c.equipment || {})) { const d = e && (extra[e.item] || ITEMS[e.item]); for (const k in d?.stats || {}) s[k === 'hp' ? 'maxHp' : k] += d.stats[k]; if (d?.weapon) s.weapon = d.weapon; } return s; } });
 
 test('по-високата степен от същия вид е по-добра, обратното не е', () => {
   for (const [cls, fam] of [['warrior', 'sword'], ['berserker', 'axe'], ['ranger', 'bow'], ['mage', 'staff'], ['rogue', 'dagger']]) for (let t = 1; t < 5; t++) {

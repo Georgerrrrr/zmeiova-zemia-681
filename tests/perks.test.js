@@ -5,7 +5,7 @@ import { createGame } from '../server/game/game.js';
 import { NPCS, RACES, ITEMS } from '../shared/data/index.js';
 import { perk, buyCost } from '../shared/data/races.js';
 import { deriveStats, fallHurt, repairCost } from '../shared/formulas.js';
-import { MAX_CHARS, MOUNT_CAST_MS } from '../shared/constants.js';
+import { MAX_CHARS, MOUNT_CAST_MS, slotFor, slotsOf } from '../shared/constants.js';
 import { heightAt, waterAt } from '../shared/world.js';
 import { cleanHero, packOf } from '../server/game/heroes.js';
 
@@ -55,4 +55,10 @@ test('до десет героя', () => {
   const h = createGame({ storage: memory(), now: () => 1_700_000_000_000 }), log = [], c = h.connect((o) => log.push(o), { ip: 'b', close() {} }); c.receive({ t: 'auth', mode: 'register', user: 'drug', pass: 'tayna1' });
   for (const x of 'абвгдежзиклм') c.receive({ t: 'createChar', name: 'Герой' + x, race: 'slav', classId: 'mage', look: {} });
   assert.equal(log.findLast((m) => m.t === 'chars').chars.length, 10); assert.ok(g);
+});
+test('пръстени и талисмани: две места, без повторения', () => {
+  const I = { a: { id: 'a', slot: 'ring', level: 3 }, b: { id: 'b', slot: 'ring', level: 9 }, c: { id: 'c', slot: 'ring', level: 5 }, h: { id: 'h', slot: 'head' } };
+  assert.deepEqual(slotsOf('ring1'), []); assert.deepEqual(slotsOf('constructor'), []); assert.equal(slotFor({}, I.h, I), 'head'); assert.equal(slotFor({}, I.a, I), 'ring1');
+  assert.equal(slotFor({ ring1: { item: 'a' } }, I.b, I), 'ring2'); assert.equal(slotFor({ ring1: { item: 'b' }, ring2: { item: 'a' } }, I.c, I), 'ring2'); assert.equal(slotFor({ ring1: { item: 'b' }, ring2: { item: 'a' } }, I.c, I, 'ring1'), 'ring1');
+  assert.equal(slotFor({ ring1: { item: 'b' } }, I.b, I, 'ring2'), 'ring1');
 });

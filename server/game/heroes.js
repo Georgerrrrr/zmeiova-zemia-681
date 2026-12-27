@@ -1,5 +1,5 @@
 // Героите пътуват с играча: пълна снимка към собственика и приемане на донесени герои. Всичко донесено е враждебен вход и се сглобява наново, поле по поле.
-import { EQUIP_SLOTS, BASE_SLOTS, INV_SIZE, BAG_SLOTS, FOOD_SLOTS, MAX_LEVEL, PROF_MAX, START_CITY, POIS_, inBounds } from './refs.js';
+import { slotsOf, EQUIP_SLOTS, BASE_SLOTS, INV_SIZE, BAG_SLOTS, FOOD_SLOTS, MAX_LEVEL, PROF_MAX, START_CITY, POIS_, inBounds } from './refs.js';
 import { talentPointsAt, xpForLevel, profXpFor } from '../../shared/formulas.js';
 import { RACES, CLASSES, ITEMS, ABILITIES, AURAS, PROFESSIONS, QUESTS, TALENTS } from '../../shared/data/index.js';
 import { own, isInt, isNum, bucket, HEX_UID } from './util.js';
@@ -46,7 +46,7 @@ export function cleanHero(raw, now, extra = []) {
   const equipment = {}, eq = obj(r.equipment);
   for (const s of EQUIP_SLOTS) {
     const it = own(ITEMS, get(eq, s)?.item); equipment[s] = null;
-    if (it && it.slot === s) { if (wearable(it)) equipment[s] = { item: it.id }; else spare.push({ item: it.id, qty: 1 }); }
+    if (it && slotsOf(it.slot).includes(s) && !Object.values(equipment).some((e) => e && e.item === it.id)) { if (wearable(it)) equipment[s] = { item: it.id }; else spare.push({ item: it.id, qty: 1 }); }
   }
   const baseSlots = r.baseSlots === INV_SIZE ? INV_SIZE : BASE_SLOTS;
   const bags = Array.from({ length: BAG_SLOTS }, (_, i) => { const id = list(r.bags, BAG_SLOTS)[i]?.item; return bagSlots(id) && (ITEMS[id].level || 1) <= level ? { item: id } : null; });

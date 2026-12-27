@@ -1,5 +1,5 @@
 // Раница, чанти, екипировка, храна и отвари, занаяти, таланти, търговци, пътуване, кон.
-import { EQUIP_SLOTS, FOOD_SLOTS, STATION_RANGE, INTERACT_RANGE, PROF_MAX, MAIN_PROFS, MOUNT_CAST_MS, POIS_ } from './refs.js';
+import { slotFor, EQUIP_SLOTS, FOOD_SLOTS, STATION_RANGE, INTERACT_RANGE, PROF_MAX, MAIN_PROFS, MOUNT_CAST_MS, POIS_ } from './refs.js';
 import { talentPointsAt, profXpFor } from '../../shared/formulas.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { RECIPES } from '../../shared/data/recipes.js';
@@ -68,22 +68,23 @@ export function installItems(G) {
     G.invChanged(p);
   });
 
-  function equip(s, i) {
+  function equip(s, i, want) {
     const p = s.player, st = slotAt(p, i), it = st && ITEMS[st.item];
     if (!it) return;
-    if (!it.slot || !EQUIP_SLOTS.includes(it.slot)) return s.error(tx('Това не може да се облече.'));
+    const at = it.slot && slotFor(p.equipment, it, ITEMS, want);
+    if (!at) return s.error(tx('Това не може да се облече.'));
     if ((it.level || 1) > p.level) return s.error(tx('Нужно е ниво {level}.', { level: it.level }));
     if (it.classes && !it.classes.includes(p.classId)) return s.error(tx('Твоят клас не може да носи това.'));
     if (it.weapon && it.slot === 'weapon' && !CLASSES[p.classId].weapons.includes(it.weapon.kind)) return s.error(tx('Не умееш да си служиш с такова оръжие.'));
-    const old = p.equipment[it.slot];
+    const old = p.equipment[at];
     if (st.qty > 1) { // от куп: старото отива на свободно място
       if (old && !p.inventory.includes(null)) return s.error(tx('Раницата е пълна.'));
       st.qty--; if (old) addItem(p.inventory, old.item, 1);
     } else p.inventory[i] = old ? { item: old.item, qty: 1 } : null;
-    p.equipment[it.slot] = { item: it.id };
+    p.equipment[at] = { item: it.id };
     world.recalc(p); world.dirty(p, 'equipment'); G.invChanged(p);
   }
-  G.on('equip', { state: 'game' }, (s, m) => equip(s, m.inv));
+  G.on('equip', { state: 'game' }, (s, m) => equip(s, m.inv, m.slot));
   G.on('unequip', { state: 'game' }, (s, m) => {
     const p = s.player;
     if (!EQUIP_SLOTS.includes(m.slot) || !p.equipment[m.slot]) return;

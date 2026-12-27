@@ -3,10 +3,11 @@ import { ITEMS, CLASSES } from '../../shared/data/index.js';
 import { deriveStats, armorReduction } from '../../shared/formulas.js';
 import { h, ico, svgEl } from './dom.js';
 import { item } from './names.js';
+import { slotFor } from '../../shared/constants.js';
 import { createUpgrade, defenseParts } from './upgrade.js';
 import { T } from '../i18n/index.js';
 
-const U = createUpgrade({ ITEMS, CLASSES, deriveStats, armorReduction });
+const U = createUpgrade({ ITEMS, CLASSES, deriveStats, armorReduction, slotFor });
 export const better = (me, id) => { try { return U.isUpgrade(me, id); } catch { return false; } };
 export const canWear = U.canWear;
 export const passives = (me) => defenseParts(me, { deriveStats, CLASSES });

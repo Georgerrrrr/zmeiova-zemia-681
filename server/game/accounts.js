@@ -1,5 +1,5 @@
 // Акаунти, герои и преобразуване герой ↔ запис.
-import { MAX_CHARS, INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, START_CITY, POIS_, MAX_LEVEL, PROF_MAX } from './refs.js';
+import { slotsOf, MAX_CHARS, INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, START_CITY, POIS_, MAX_LEVEL, PROF_MAX } from './refs.js';
 import { RACES } from '../../shared/data/races.js';
 import { CLASSES } from '../../shared/data/classes.js';
 import { ITEMS } from '../../shared/data/items.js';
@@ -79,7 +79,7 @@ export function installAccounts(G) {
   /** Записан герой → чиста, проверена обвивка за E player. */
   function fromSave(c) {
     const now = world.now, equipment = {}, talents = {}, profs = startProfs();
-    for (const s of EQUIP_SLOTS) { const it = own(ITEMS, c.equipment?.[s]?.item); equipment[s] = it && it.slot === s ? { item: it.id } : null; }
+    for (const s of EQUIP_SLOTS) { const it = own(ITEMS, c.equipment?.[s]?.item); equipment[s] = it && slotsOf(it.slot).includes(s) ? { item: it.id } : null; }
     for (const id in c.talents || {}) { const t = own(TALENTS, id); if (t && t.classId === c.classId && isInt(c.talents[id], 1, t.maxRank)) talents[id] = c.talents[id]; }
     for (const id in c.profs || {}) if (own(PROFESSIONS, id) && isInt(c.profs[id]?.level, 0, PROF_MAX)) profs[id] = { level: c.profs[id].level, xp: Math.max(0, c.profs[id].xp | 0) };
     const cooldowns = {};

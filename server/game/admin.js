@@ -1,5 +1,5 @@
 // Админски панел за проба: само за домакина (местна връзка) и за играта сам. Сървърът решава кой е админ (meta.admin), никога клиентът.
-import { EQUIP_SLOTS, MAX_LEVEL, PROF_MAX, POIS_, CITIES_ } from './refs.js';
+import { slotsOf, EQUIP_SLOTS, MAX_LEVEL, PROF_MAX, POIS_, CITIES_ } from './refs.js';
 import { CLASSES, ITEMS, MOBS, PROFESSIONS, QUESTS } from '../../shared/data/index.js';
 import { DUNGEONS } from '../../shared/dungeons.js';
 import { DUNGEON_GATES } from '../../shared/world.js';
@@ -16,7 +16,9 @@ export function bestGear(classId, level) {
   const out = {}, cls = CLASSES[classId];
   for (const it of Object.values(ITEMS)) {
     if (!it.slot || (it.level || 1) > level || it.classes && !it.classes.includes(classId) || it.weapon && it.slot === 'weapon' && !cls.weapons.includes(it.weapon.kind)) continue;
-    if (!out[it.slot] || worth(it) > worth(out[it.slot])) out[it.slot] = it;
+    const at = slotsOf(it.slot), i = at.findIndex((k) => !out[k] || worth(it) > worth(out[k])); if (i < 0) continue;
+    if (at.length > i + 1) out[at[i + 1]] = out[at[i]]; // изместеният минава на второто място
+    out[at[i]] = it;
   }
   return out;
 }

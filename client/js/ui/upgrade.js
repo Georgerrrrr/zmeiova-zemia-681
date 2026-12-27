@@ -2,7 +2,7 @@
 // Мери се целият герой с двата предмета по истинските формули на играта, не отделни числа от картата.
 const CASTER = new Set(['staff']), MARGIN = 0.002; // под 0,2% разлика е равенство
 
-export function createUpgrade({ ITEMS, CLASSES, deriveStats, armorReduction }) {
+export function createUpgrade({ ITEMS, CLASSES, deriveStats, armorReduction, slotFor }) {
   const own = (o, k) => (o && k != null && Object.hasOwn(o, k) ? o[k] : null);
   /** Може ли героят да го носи сега: място, ниво, клас, вид оръжие (същите правила като на сървъра). */
   function canWear(me, id) {
@@ -23,10 +23,10 @@ export function createUpgrade({ ITEMS, CLASSES, deriveStats, armorReduction }) {
   let sig = '', memo = new Map(), base = 0;
   /** true само ако героят може да го облече сега и с него става осезаемо по-силен, отколкото с носеното. */
   function isUpgrade(me, id) {
-    const d = own(ITEMS, id); if (!d?.slot || !me) return false; const eq = me.equipment || {}; if (eq[d.slot]?.item === id || !canWear(me, id)) return false;
+    const d = own(ITEMS, id); if (!d?.slot || !me) return false; const eq = me.equipment || {}; const at = slotFor(eq, d, ITEMS); if (!at || eq[at]?.item === id || !canWear(me, id)) return false;
     const now = [me.classId, me.race, me.level, JSON.stringify(eq), JSON.stringify(me.talents || {})].join('|');
     if (now !== sig) { sig = now; memo = new Map(); base = heroScore(me, eq); }
-    if (!memo.has(id)) memo.set(id, heroScore(me, { ...eq, [d.slot]: { item: id } }) - base > MARGIN);
+    if (!memo.has(id)) memo.set(id, heroScore(me, { ...eq, [at]: { item: id } }) - base > MARGIN);
     return memo.get(id);
   }
   return { canWear, isUpgrade, heroScore };
