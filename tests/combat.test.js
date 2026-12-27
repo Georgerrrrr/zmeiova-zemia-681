@@ -387,13 +387,13 @@ test('пасивен блок и отбиване: шанс, само отпре
 
 test('показатели: защита по клас, щит и ниво; хорото вдига всичко с 10% и пада с аурата', () => {
   const at = (classId, level, equipment = {}, x = {}) => deriveStats({ classId, race: 'slav', level, equipment, talents: {}, foods: [], ...x });
-  for (const c of Object.keys(DATA.CLASSES)) for (const k of ['block', 'parry']) { let last = -1; for (let L = 1; L <= 20; L++) { const v = at(c, L)[k]; assert.ok(v >= last && v <= DEFENSE_CAP, `${c} ${k} ${L}`); last = v; } }
+  for (const c of Object.keys(DATA.CLASSES)) for (const k of ['block', 'parry']) { let last = -1; for (let L = 1; L <= 40; L++) { const v = at(c, L)[k]; assert.ok(v >= last && v <= DEFENSE_CAP, `${c} ${k} ${L}`); last = v; } }
   const sh = { offhand: { item: 'start_shield' } }; assert.ok(at('warrior', 1, sh).block > at('warrior', 1).block); assert.ok(at('warrior', 1, sh).block + at('warrior', 1, sh).parry < 0.12, 'в началото е малка');
-  assert.ok(at('warrior', 20, { offhand: { item: 'shield_5' } }).block > 0.15); assert.ok(at('rogue', 20).parry > at('mage', 20).parry);
-  const a = at('warrior', 10, sh), b = at('warrior', 10, sh, { auras: [{ aura: HORO_BLESSING }] });
+  assert.ok(at('warrior', 40, { offhand: { item: 'shield_5' } }).block > 0.15); assert.ok(at('rogue', 40).parry > at('mage', 40).parry);
+  const a = at('warrior', 19, sh), b = at('warrior', 19, sh, { auras: [{ aura: HORO_BLESSING }] });
   for (const k of ['maxHp', 'maxStamina', 'power', 'armor', 'crit', 'hpRegen', 'speed', 'block', 'parry']) assert.ok(Math.abs(b[k] / a[k] - 1.1) < 0.01, `${k} ${a[k]} → ${b[k]}`);
   const w = makeWorld({ ...realFlat, AURAS: { ...AURAS, [HORO_BLESSING]: { id: HORO_BLESSING, debuff: false, duration: 1800, maxStacks: 1 } } }, DAY_MS / 2, true), p = hero(w, 'mage', 5), hp = p.maxHp;
-  w.combat.addAura(p, p, HORO_BLESSING, { duration: 1800 }); assert.equal(p.maxHp, Math.round(hp * 1.1));
+  w.combat.addAura(p, p, HORO_BLESSING, { duration: 1800 }); assert.ok(Math.abs(p.maxHp - hp * 1.1) <= 1, 'закръгляне');
   w.combat.dealDamage(null, p, 1e9, { crit: false }); assert.ok(p.dead && p.auras.some((x) => x.aura === HORO_BLESSING), 'трае през смърт');
   w.combat.removeAura(p, HORO_BLESSING); assert.equal(p.maxHp, hp);
 });
@@ -499,7 +499,7 @@ test('трупът чака, докато има плячка, а мястото
 
 test('всички истински умения се изпълняват без грешка', () => {
   for (const ab of Object.values(ABILITIES)) if (!ab.common) {
-    const w = makeWorld(realFlat, DAY_MS / 2, true), classId = ab.classId || 'warrior', p = hero(w, classId, 20, { race: ab.race || 'slav', hp: 0 }), q = hero(w, 'warrior', 20, { party: 2, x: 1, z: 3 });
+    const w = makeWorld(realFlat, DAY_MS / 2, true), classId = ab.classId || 'warrior', p = hero(w, classId, 40, { race: ab.race || 'slav', hp: 0 }), q = hero(w, 'warrior', 40, { party: 2, x: 1, z: 3 });
     const mobId = Object.values(MOBS).find((m) => !m.boss && m.behavior === 'hostile').id, m = w.ai.summon(mobId, 0, 2.5); m.hp = m.maxHp = 1e6; p.res = p.maxRes; p.hp = 100;
     if (ab.classId || ab.race) assert.equal(w.combat.cast(p, ab.id, ab.target === 'enemy' ? m.id : null), true, ab.id + ' ' + JSON.stringify(w.errors));
     else assert.equal(w.combat.useMobAbility(m, ab.id, q), true, ab.id);

@@ -15,10 +15,10 @@ const lab = (extra) => createUpgrade({ ITEMS: { ...ITEMS, ...extra }, CLASSES, a
 test('по-високата степен от същия вид е по-добра, обратното не е', () => {
   for (const [cls, fam] of [['warrior', 'sword'], ['berserker', 'axe'], ['ranger', 'bow'], ['mage', 'staff'], ['rogue', 'dagger']]) for (let t = 1; t < 5; t++) {
     const lo = `${fam}_${t}`, hi = `${fam}_${t + 1}`; if (!ITEMS[lo] || !ITEMS[hi]) continue;
-    assert.equal(isUpgrade(hero(cls, 20, { weapon: lo }), hi), true, `${hi} > ${lo}`); assert.equal(isUpgrade(hero(cls, 20, { weapon: hi }), lo), false, `${lo} < ${hi}`);
+    assert.equal(isUpgrade(hero(cls, 40, { weapon: lo }), hi), true, `${hi} > ${lo}`); assert.equal(isUpgrade(hero(cls, 40, { weapon: hi }), lo), false, `${lo} < ${hi}`);
   }
-  assert.equal(isUpgrade(hero('warrior', 20, { chest: 'heavy_chest_2' }), 'heavy_chest_5'), true);
-  assert.equal(isUpgrade(hero('warrior', 20, { chest: 'heavy_chest_5' }), 'heavy_chest_2'), false);
+  assert.equal(isUpgrade(hero('warrior', 40, { chest: 'heavy_chest_2' }), 'heavy_chest_5'), true);
+  assert.equal(isUpgrade(hero('warrior', 40, { chest: 'heavy_chest_5' }), 'heavy_chest_2'), false);
 });
 test('същият и равен предмет не получават стрелка', () => {
   assert.equal(isUpgrade(hero('warrior', 20, { weapon: 'sword_3' }), 'sword_3'), false);
@@ -32,7 +32,7 @@ test('две неща никога не са едновременно по-до�
   const top = (list) => list.reduce((x, y) => (ITEMS[y].level + ITEMS[y].quality * 3 > ITEMS[x].level + ITEMS[x].quality * 3 ? y : x));
   for (const cls of Object.keys(CLASSES)) for (const slot in by) {
     const me = hero(cls, 20), ids = by[slot].filter((id) => canWear(me, id)), [at, twin] = slotsOf(slot); if (!ids.length) continue;
-    const best = twin && top(ids), worn = (id) => hero(cls, 20, twin ? { [at]: id, [twin]: best } : { [at]: id }); // при пръстени и талисмани второто място е заето от най-силния
+    const best = twin && top(ids), worn = (id) => hero(cls, 40, twin ? { [at]: id, [twin]: best } : { [at]: id }); // при пръстени и талисмани второто място е заето от най-силния
     for (const a of ids) for (const b of ids) if (a < b && a !== best && b !== best) assert.ok(!(isUpgrade(worn(a), b) && isUpgrade(worn(b), a)), `${cls}: ${a} / ${b}`);
   }
 });
@@ -51,7 +51,7 @@ test('празно място: всичко полезно е по-добро', 
   assert.equal(lab({ nil: { id: 'nil', slot: 'cape', level: 1 } }).isUpgrade(hero('warrior', 5), 'nil'), false, 'без никаква полза');
 });
 test('смяна на носеното или на нивото сменя отговора', () => {
-  const m = hero('warrior', 9, { weapon: 'sword_1' }); assert.equal(isUpgrade(m, 'sword_3'), false); m.level = 10; assert.equal(isUpgrade(m, 'sword_3'), true); m.equipment = eq({ weapon: 'sword_4' }); assert.equal(isUpgrade(m, 'sword_3'), false);
+  const m = hero('warrior', ITEMS.sword_3.level - 1, { weapon: 'sword_1' }); assert.equal(isUpgrade(m, 'sword_3'), false); m.level = ITEMS.sword_3.level; assert.equal(isUpgrade(m, 'sword_3'), true); m.equipment = eq({ weapon: 'sword_4' }); assert.equal(isUpgrade(m, 'sword_3'), false);
 });
 test('пасивна защита: частите се събират до истинския процент', () => {
   const m = hero('warrior', 20, { weapon: 'sword_3', offhand: 'shield_4' }, { talents: { t_warrior_0_2: 2 } }); m.stats = deriveStats(m);

@@ -278,7 +278,7 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 
 
 ## 15. Подземия (26.12). `shared/dungeons.js`, `shared/world.js` DUNGEON_GATES (lead)
-- Три: `grobnica` (7–9), `peshtera` (12–14), `krepost` (15–17). План: rooms/pillars/packs/bosses в местни координати; `dungeonOrigin(id, slot)`, `dungeonAt(x,z)`, `ceilingAt(x,z)`. В тях `heightAt`=0, без вода, `colliderAt`/`isWalkable` работят. `x > DUNGEON_X` = под земята: терен, трева, небе, време, вода не се рисуват.
+- Три: `grobnica` (13–17), `peshtera` (24–28), `krepost` (30–34). План: rooms/pillars/packs/bosses в местни координати; `dungeonOrigin(id, slot)`, `dungeonAt(x,z)`, `ceilingAt(x,z)`. В тях `heightAt`=0, без вода, `colliderAt`/`isWalkable` работят. `x > DUNGEON_X` = под земята: терен, трева, небе, време, вода не се рисуват.
 - Копие (instance): дружина (или сам играч) = свой slot; същата дружина влиза в същото копие; празно 5 мин → нулира се. Мобовете не се възраждат в копието. Кръвта и щетите им се мащабират по броя влезли (1…5), така че и сам на подходящото ниво да мине.
 - Клиент → `{t:'dungeonEnter', id}` (до портала горе, INTERACT_RANGE), `{t:'dungeonLeave'}` (до exit или до out2 след последния бос). Клиентът ги праща сам, щом героят стъпи в портала (`portalAt(x,z)` → `'in:<id>'|'exit'|'out2'|null`), без клавиш.
 - SELF `dungeon: null | {id, slot, killed:[mobId…], total, done:bool}`. EV `{k:'dungeonIn', id: играч, dungeon}`, `{k:'dungeonDone', id: dungeonId, x, z}`.
@@ -350,3 +350,9 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 **Износване:** `SELF.gear` 0..100, едно число за героя; `world.wear(p,n)`; на 0 предметите дават x0.8 (`WORN_MULT`); `{t:'vendor',npc,op:'repair'}` при всеки търговец, `repairCost(gear,level)`. **Падане:** сървърът мери по `move`; `fallHurt(drop)`, без щета до 8 м и във вода. **Герои:** `MAX_CHARS` 10.
 
 **Места по героя (0.3.44):** `EQUIP_SLOTS` са 16: head neck shoulders cape chest wrist hands waist legs feet ring1 ring2 trinket1 trinket2 weapon offhand. `ITEMS[x].slot` е видът: head neck shoulders cape chest wrist hands waist legs feet **ring trinket** weapon offhand. `slotsOf(kind)` и `slotFor(equipment,item,ITEMS,want?)` от shared/constants.js решават мястото. `{t:'equip',inv,slot?}`: slot избира кой от двата пръстена или талисмана. Един и същ предмет не може да се носи два пъти. Видими върху модела: head shoulders cape chest wrist hands waist legs feet weapon offhand (и neck като накит).
+
+## 16. Нива до 40 (28.12). `shared/scale.js` (lead)
+- `MAX_LEVEL = 40`. Кривите на силата са настроени за `CURVE = 20` места: `curve(level)` е мястото (дробно), `stretch(място)` обратно нивото. Данните за враговете и предметите се пишат по мястото, а играчът и мрежата виждат само нивото.
+- Герои: полето `scale: 40` значи вече преведен. Стар запис се разтяга веднъж (`migrate.js stretchHero`: 5 → 9, 20 → 40, делът опит остава). Снимката `heroPack` е `v: 2` с `level + 50`, за да не я приеме свят със стара версия; `v: 1` се разтяга при внасяне.
+- Поръка с `{kind:'talk', npc, carry}` е пренасяне: нищо не влиза в раницата. От всеки град поне една води към следващия.
+- Карта: град, който не е в `visited`/`discovered`, няма име и знак.

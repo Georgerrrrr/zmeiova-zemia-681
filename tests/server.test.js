@@ -55,13 +55,14 @@ function setup(storage = memory()) {
 const hammer = 'axe_flint'; // неделим предмет
 const WALL = Object.fromEntries(refundStructs([{ piece: 'wood_wall', owner: 'x' }]).get('x').map((c) => [c.item, c.qty])).wood;
 const material = Object.values(ITEMS).find((i) => i.type === 'material' && i.stack >= 20).id;
-/** Равно място далеч от селища. */
+/** Равно място далеч от селища и от враждебни твари. */
 const wild = (() => {
+  const foes = createGame({ storage: { load: () => null, save() {}, hash: (p) => p, verify: () => false }, now: () => 1.7e12 }).world.ai.slots.filter((s) => s.def.behavior === 'hostile');
   const c = POIS.pliska;
   for (let r = c.radius + 40; r < 900; r += 20) for (let a = 0; a < 6.28; a += 0.3) {
     const x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r;
     if ([[0, 0], [14, 0], [-14, 0], [0, 14], [0, -14]].every(([i, j]) => isWalkable(x + i, z + j) && inBounds(x + i, z + j) && !inSafeZone(x + i, z + j) && slopeAt(x + i, z + j) < 0.25)
-      && Object.values(POIS).every((p) => Math.hypot(p.x - x, p.z - z) > p.radius + 40)) return { x, z };
+      && foes.every((s) => Math.hypot(s.x - x, s.z - z) > 45) && Object.values(POIS).every((p) => Math.hypot(p.x - x, p.z - z) > p.radius + 40)) return { x, z };
   }
   throw new Error('няма равно място');
 })();
@@ -400,7 +401,7 @@ test('админ: само домакинът, максимален герой �
     const log = []; const c = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'adm' + i, admin: true }), nm = 'Майстор' + 'абвгде'[i];
     c.receive({ t: 'auth', mode: 'register', user: 'adm' + i + 'x', pass: 'tayna1' }); c.receive({ t: 'createChar', name: nm, race: 'bulgar', classId, look: { hair: 1, hairColor: '#112233', skin: '#aabbcc', beard: 1, sex: 'm' } });
     c.receive({ t: 'enter', charId: log.findLast((m) => m.t === 'chars').chars[0].id }); const p = [...game.world.players.values()].find((q) => q.name === nm); assert.equal(log.find((m) => m.t === 'welcome').admin, true);
-    c.receive({ t: 'admin', op: 'max' }); assert.equal(p.level, 20); assert.ok(p.profs.smithing.level === 100);
+    c.receive({ t: 'admin', op: 'max' }); assert.equal(p.level, 40); assert.ok(p.profs.smithing.level === 100);
     for (const k of ['weapon', 'offhand', 'head', 'chest', 'legs', 'cape']) { const it = ITEMS[p.equipment[k]?.item]; assert.ok(it?.level >= 14, `${classId} ${k}: ${it?.id}`); assert.ok(!it.classes || it.classes.includes(classId)); }
     for (const o of Object.values(POIS).filter((q) => q.kind === 'city' || q.boss)) { c.receive({ t: 'admin', op: 'tp', poi: o.id }); assert.ok(Math.hypot(p.x - o.x, p.z - o.z) < 62 && isWalkable(p.x, p.z), o.id); }
     c.receive({ t: 'admin', op: 'god', on: true }); const hp = p.hp; game.world.combat.dealDamage(null, p, 1e6, {}); assert.equal(p.hp, hp); assert.ok(!p.dead);

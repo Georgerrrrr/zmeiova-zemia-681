@@ -2,6 +2,12 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.51', date: '2026-12-28',
+    added: [['Най-високото ниво вече е 40. Сегашните герои запазват силата си, само числото расте: ниво 5 става 9, а ниво 20 става 40', 'The maximum level is now 40. Existing heroes keep their strength, only the number grows: level 5 becomes 9 and level 20 becomes 40'],
+      ['31 нови поръки. От всеки град една поръка те води към следващия, а в края на всяка област те чака силен враг', '31 new quests. From every town a quest leads you to the next, and a strong enemy waits at the end of each region']],
+    changed: [['Областите, враговете, подземията и поръките са подредени наново за нива от 1 до 40', 'Regions, enemies, dungeons and quests are rearranged for levels 1 to 40'],
+      ['Градовете, в които не си бил, са скрити под мъглата на картата', 'Towns you have not visited are hidden under the fog on the map'],
+      ['По-чист екран за нов герой: без надпис за мишката', 'Cleaner hero creation screen: the mouse hint is gone']] },
   { v: '0.3.50', date: '2026-12-28',
     added: [['В подземията се влиза, като минеш през портала, без клавиш. Навън се излиза по същия начин', 'Walk through the portal to enter a dungeon, no key needed. You leave the same way'],
       ['Новият герой вече е облечен: всеки клас започва със свои прости сиви дрехи, а Кукерът пак носи маската си', 'New heroes are now dressed: each class starts in its own simple gray clothes, and the Kuker wears his mask again'],

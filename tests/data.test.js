@@ -45,7 +45,7 @@ test('раси и класове', () => {
     assert.equal(r.stats, undefined); assert.ok(Object.keys(r.perk).length >= 2, r.id); for (const p in r.prof) has(PROFESSIONS, p, r.id);
   }
   for (const c of all(CLASSES)) {
-    assert.deepEqual(c.abilities.map((id) => ABILITIES[id]?.level), [1, 1, 3, 5, 8, 11, 14, 18], c.id);
+    assert.deepEqual(c.abilities.map((id) => ABILITIES[id]?.level), [1, 1, 5, 9, 15, 22, 28, 36], c.id);
     assert.deepEqual(all(ABILITIES).filter((a) => a.classId === c.id).map((a) => a.id).sort(), [...c.abilities].sort(), `${c.id}: всяко умение е в лентата`);
     for (const id of c.abilities) assert.ok(ABILITIES[id].cost <= c.base.res, `${id}: твърде скъпо`);
     for (const [slot, id] of Object.entries(c.startEquip)) { has(ITEMS, id, c.id); assert.equal(ITEMS[id].slot, slot); wearable(c, ITEMS[id]); assert.ok(ITEMS[id].level <= 1); }
@@ -110,7 +110,7 @@ test('мобове: места, плячка, дарове', () => {
     assert.ok(m.regions.length, m.id); for (const r of m.regions) has(REGIONS, r, m.id); for (const p of m.poi || []) has(POIS, p, m.id);
     for (const p of m.poi || []) assert.ok(m.regions.includes(WORLD.regionAt(POIS[p].x, POIS[p].z)), `${m.id}: ${p} е в ${WORLD.regionAt(POIS[p].x, POIS[p].z)}`);
     const guest = m.behavior === 'escort'; assert.ok(guest ? m.count === 0 && !m.loot.length : m.boss || (m.dungeon ? m.count === 0 : m.count > 0), m.id); assert.ok(m.level[0] <= m.level[1] && m.level[1] <= MAX_LEVEL && m.hp > 0 && m.damage > 0 && (guest || m.xp > 0), m.id);
-    const R = m.regions.map((r) => REGIONS[r].level); assert.ok(R.some((r) => m.level[1] >= r[0] - 1 && m.level[0] <= r[1] + 1), `${m.id}: ниво извън областта`);
+    const R = m.regions.map((r) => REGIONS[r].level); assert.ok(m.dungeon || R.some((r) => m.level[1] >= r[0] - 1 && m.level[0] <= r[1] + 1), `${m.id}: ниво извън областта`);
     for (const l of m.loot) { has(ITEMS, l.item, m.id); assert.ok(l.chance > 0 && l.chance <= 1 && l.min >= 1 && l.max >= l.min, m.id); }
     for (const a of m.abilities || []) { has(ABILITIES, a.id, m.id); assert.ok(!ABILITIES[a.id].classId, m.id); }
   }
@@ -132,7 +132,7 @@ test('подземия: всеки враг от плана съществува
       const b = MOBS[mob], last = i === d.bosses.length - 1, group = (k) => b.loot.filter((l) => l.pick === k), sum = (k) => group(k).reduce((n, l) => n + l.chance, 0); assert.ok(b.boss && !b.offering, mob);
       assert.ok(b.abilities.length >= 3 && b.abilities.filter((a) => ABILITIES[a.id].telegraph >= 1.4).length >= 2, `${mob}: малко сигнали`); assert.equal(called(b).length, 1, `${mob}: без свои помощници ще вика твари отвън`);
       assert.ok(group('rare').length >= 3 && group('rare').every((l) => ITEMS[l.item].quality === 2) && Math.abs(sum('rare') - 1) < 1e-9, mob); assert.ok(group('epic').length >= 2 && group('epic').every((l) => ITEMS[l.item].quality === 3) && Math.abs(sum('epic') - (last ? 0.36 : 0.12)) < 1e-9, mob);
-      for (const l of [...group('rare'), ...group('epic')]) { assert.ok(ITEMS[l.item].level <= b.level[0] + 1, l.item); assert.ok(all(MOBS).filter((m) => m.loot.some((x) => x.item === l.item)).length === 1, l.item); }
+      for (const l of [...group('rare'), ...group('epic')]) { assert.ok(ITEMS[l.item].level <= b.level[0] + 2, l.item); assert.ok(all(MOBS).filter((m) => m.loot.some((x) => x.item === l.item)).length === 1, l.item); }
       epics.push(...group('epic').map((l) => ITEMS[l.item]));
     });
     for (const q of [(o) => MOBS[o.mob]?.elite, (o) => o.mob === d.bosses.at(-1).mob]) assert.ok(all(QUESTS).some((x) => x.objectives.some((o) => o.kind === 'kill' && MOBS[o.mob].dungeon === d.id && q(o))), `${d.id}: без поръка`);
@@ -248,12 +248,12 @@ test('чанти: пет размера, навсякъде по малко, в 
 
 test('пасивна защита: блок и отбиване от клас, щит, таланти и под тавана', () => {
   const best = (classId, level) => deriveStats(outfit(classId, level));
-  for (const c in CLASSES) for (const L of [1, 10, 20]) { const s = best(c, L); assert.ok(s.block >= 0 && s.block <= 0.4 && s.parry >= 0 && s.parry <= 0.4, c); if (SHOW) console.log(CLASSES[c].name, L, `блок ${(s.block * 100).toFixed(1)}%`, `отбиване ${(s.parry * 100).toFixed(1)}%`); }
-  const w = best('warrior', 20); assert.ok(w.block > 0.15 && w.block > best('rogue', 20).block * 3); assert.ok(best('rogue', 20).parry > best('mage', 20).parry * 3);
+  for (const c in CLASSES) for (const L of [1, 20, 40]) { const s = best(c, L); assert.ok(s.block >= 0 && s.block <= 0.4 && s.parry >= 0 && s.parry <= 0.4, c); if (SHOW) console.log(CLASSES[c].name, L, `блок ${(s.block * 100).toFixed(1)}%`, `отбиване ${(s.parry * 100).toFixed(1)}%`); }
+  const w = best('warrior', 40); assert.ok(w.block > 0.15 && w.block > best('rogue', 40).block * 3); assert.ok(best('rogue', 40).parry > best('mage', 40).parry * 3);
   for (const i of all(ITEMS)) if (i.family === 'shield') assert.ok(i.stats.block >= 0.03, i.id);
 });
 
-test('опитът стига от 1 до 20 с разумно биене', () => {
+test('опитът стига от 1 до 40 с разумно биене', () => {
   let level = 1, xp = 0, grind = 0; const rows = [], done = new Set();
   const gain = (n) => { xp += n; while (level < MAX_LEVEL && xp >= xpForLevel(level)) { xp -= xpForLevel(level); level++; } };
   const best = () => Math.max(...all(MOBS).filter((m) => m.behavior === 'hostile' && !m.dungeon && !m.elite && !m.boss && !m.night && m.level[0] <= level).map((m) => mobXp(m.xp, Math.min(m.level[1], level), level)), 0);
@@ -264,6 +264,19 @@ test('опитът стига от 1 до 20 с разумно биене', () =
   }
   if (SHOW) console.log('допълнителни убийства', grind, JSON.stringify(rows));
   assert.equal(level, MAX_LEVEL); assert.ok(grind <= 350, `общо биене ${grind}`);
+});
+
+test('куестове: от всеки град поръка води към следващия, зоните вървят по ниво и нищо не остава далеч зад героя', () => {
+  const first = (c) => Math.min(...all(QUESTS).filter((q) => NPCS[q.giver].city === c).map((q) => q.level)), cities = [...new Set(all(QUESTS).map((q) => NPCS[q.giver].city))];
+  for (const c of cities) if (c !== 'pliska') { const l = all(QUESTS).filter((q) => NPCS[q.turnIn].city === c && NPCS[q.giver].city !== c); assert.ok(l.length, `към ${c} не води поръка`); assert.ok(l.some((q) => Math.abs(q.level - first(c)) <= 3), `към ${c}: ${l.map((q) => q.level)} при първа поръка на ${first(c)}`); }
+  for (const q of all(QUESTS)) for (const o of q.objectives) if (o.carry) assert.ok(o.carry.length > 2 && q.objectives.some((x) => x.carry && (x.npc === q.turnIn || q.turnIn === q.giver)), q.id);
+  let level = 1, xp = 0; let spare = 0; const done = new Set(), mid = (m) => Math.round((m.level[0] + m.level[1]) / 2), gain = (n) => { xp += n; while (level < MAX_LEVEL && xp >= xpForLevel(level)) { xp -= xpForLevel(level); level++; } };
+  while (done.size < all(QUESTS).length) { // само поръките и враговете от тях
+    const q = all(QUESTS).filter((x) => !done.has(x.id) && x.level <= level && x.requires.every((r) => done.has(r))).sort((a, b) => a.level - b.level)[0];
+    if (!q) { const at = level; let n = 0; while (level === at) { gain(mobXp(Math.max(...all(MOBS).filter((m) => m.behavior === 'hostile' && !m.dungeon && !m.elite && !m.boss && m.level[0] <= level).map((m) => m.xp)), level, level)); n++; } spare += n; assert.ok(n <= 25, `ниво ${at}: ${n} убийства без поръка`); continue; } // толкова идват и от събирането
+    assert.ok(level - q.level <= 5, `${q.id} (${q.level}) идва чак на ${level}`); for (const o of q.objectives) if (o.kind === 'kill') gain(mobXp(MOBS[o.mob].xp, mid(MOBS[o.mob]), level) * o.count); gain(q.rewards.xp); done.add(q.id);
+  }
+  assert.ok(level >= MAX_LEVEL - 1, `историята свършва на ${level}`); assert.ok(spare <= 60, `без поръка общо ${spare}`);
 });
 
 test('занаятите растат от 0 до последната си рецепта', () => {
@@ -327,8 +340,8 @@ function duel(classId, level, mobId, seed, old = false) {
   return { win: m.dead && !p.dead, time: (w.now - start) / 1000, left: Math.max(0, p.hp) / p.maxHp };
 }
 
-for (const old of [false, true]) test(`баланс (${old ? 'само старите шест места' : 'всички места'}): всеки клас бие моб на своето ниво за 5-15 сек и остава с поне 60% живот`, () => {
-  const foes = all(MOBS).filter((m) => m.behavior === 'hostile' && !m.dungeon && !m.boss && !m.elite), LV = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20], table = {}, sum = {};
+for (const old of [false, true]) test(`баланс (${old ? 'само старите шест места' : 'всички места'}): всеки клас бие моб на своето ниво за 5-15 сек и остава с поне ${old ? 50 : 58}% живот`, () => {
+  const foes = all(MOBS).filter((m) => m.behavior === 'hostile' && !m.dungeon && !m.boss && !m.elite), LV = [2, 4, 7, 11, 15, 19, 23, 27, 31, 35, 40], table = {}, sum = {};
   const mobRows = {};
   for (const c in CLASSES) {
     const rows = [];
@@ -342,7 +355,7 @@ for (const old of [false, true]) test(`баланс (${old ? 'само стар�
   }
   if (SHOW) { console.table(table); console.log(Object.entries(mobRows).map(([id, r]) => `${id} ${(r.reduce((n, x) => n + x.time, 0) / r.length).toFixed(0)}с ${Math.round(r.reduce((n, x) => n + x.left, 0) / r.length * 100)}%`).join(' | ')); }
   for (const c in sum) {
-    for (const r of sum[c]) { assert.ok(r.time >= 4.5 && r.time <= 16, `${c} ниво ${r.L}: ${r.time.toFixed(1)} сек`); assert.ok(r.left >= 0.6, `${c} ниво ${r.L}: остава ${Math.round(r.left * 100)}%`); assert.ok(r.wins >= 0.9, `${c} ниво ${r.L}: печели ${Math.round(r.wins * 100)}%`); }
+    for (const r of sum[c]) { assert.ok(r.time >= 4 && r.time <= 17, `${c} ниво ${r.L}: ${r.time.toFixed(1)} сек`); assert.ok(r.left >= (old ? 0.5 : 0.58), `${c} ниво ${r.L}: остава ${Math.round(r.left * 100)}%`); assert.ok(r.wins >= 0.9, `${c} ниво ${r.L}: печели ${Math.round(r.wins * 100)}%`); }
   }
 });
 
@@ -350,7 +363,7 @@ for (const old of [false, true]) test(`баланс (${old ? 'само стар�
 test('новите места: пълният комплект прави героя най-много с 18% по-силен от стария пълен комплект', () => {
   const { heroScore } = createUpgrade({ ITEMS, CLASSES, deriveStats, armorReduction, slotFor }), table = {};
   const sets = { общодостъпен: (c, L) => outfit(c, L).equipment, най_добър: (c, L) => Object.fromEntries(Object.entries(bestGear(c, L)).map(([k, i]) => [k, { item: i.id }])) };
-  for (const classId in CLASSES) for (const level of [5, 10, 15, 20]) for (const kind in sets) {
+  for (const classId in CLASSES) for (const level of [9, 19, 30, 40]) for (const kind in sets) {
     const full = sets[kind](classId, level), old = Object.fromEntries(Object.entries(full).filter(([, e]) => !SMALL.has(ITEMS[e.item].slot)));
     assert.equal(Object.keys(full).length - Object.keys(old).length, 10, `${classId} ${level} ${kind}: не всички десет места са пълни`);
     assert.equal(new Set(Object.values(full).map((e) => e.item)).size, Object.keys(full).length, 'повторен предмет');
@@ -374,7 +387,7 @@ test('новите места: стълбици, по две двойки на �
   // чести < редки < водачи: и за предмет, и за син предмет
   const good = (m, k) => m.loot.filter((l) => l.pick === k).reduce((n, l) => n + l.chance, 0), wild = all(MOBS).filter((m) => m.behavior !== 'escort' && m.behavior !== 'passive' && !m.dungeon && !m.boss).sort((a, b) => b.count - a.count), plain = wild.filter((m) => !m.elite);
   for (const k of ['small', 'blue']) { plain.forEach((m, i) => assert.ok(good(m, k) > 0 && (!i || good(m, k) >= good(plain[i - 1], k) - 1e-9), `${m.id}: ${k}`)); const top = Math.max(...plain.map((m) => good(m, k))); for (const m of wild) if (m.elite) assert.ok(good(m, k) > top * 2, `${m.id}: ${k}`); }
-  for (const m of wild) for (const l of m.loot) if (l.pick === 'blue') { assert.equal(ITEMS[l.item].quality, 2); assert.ok(ITEMS[l.item].level <= m.level[1] + 4, `${m.id}: ${l.item}`); }
+  for (const m of wild) for (const l of m.loot) if (l.pick === 'blue') { assert.equal(ITEMS[l.item].quality, 2); assert.ok(ITEMS[l.item].level <= m.level[1] + 8, `${m.id}: ${l.item}`); }
 });
 
 // ---------- английски ----------

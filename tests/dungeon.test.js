@@ -65,8 +65,8 @@ test('влизане: проверки, сам, сбъркан вход', () => 
   for (const id of ['__proto__', 'constructor', null, 5, {}, undefined]) a.gate('grobnica').send({ t: 'dungeonEnter', id });
   a.send({ t: 'dungeonLeave' }); assert.equal(a.p.dungeon, null); assert.equal(lairs.size, 0);
   a.p.combatUntil = world.now + 3000; a.go('grobnica'); assert.match(a.err(), /бой/); a.p.combatUntil = 0;
-  const low = client('Тервел', 3); low.go('grobnica'); assert.match(low.err(), /ниво 4/); assert.equal(lairs.size, 0);
-  low.clear().send({ t: 'admin', op: 'level', level: 5 }).go('grobnica'); assert.ok(low.p.dungeon); assert.ok(low.of('toast').some((t) => /нива 7–9/.test(t.text)));
+  const low = client('Тервел', 3); low.go('grobnica'); assert.match(low.err(), /ниво 8/); assert.equal(lairs.size, 0);
+  low.clear().send({ t: 'admin', op: 'level', level: 9 }).go('grobnica'); assert.ok(low.p.dungeon); assert.ok(low.of('toast').some((t) => /нива 13–17/.test(t.text)));
   a.clear(); a.p.mounted = true; a.go('grobnica'); run(300); assert.ok(a.p.dungeon); assert.equal(a.p.mounted, false);
   assert.ok(a.p.dungeon !== low.p.dungeon, 'двама без дружина са отделно'); assert.equal(a.p.dungeon.slot, 1);
   assert.equal(a.events('dungeonIn')[0].dungeon, 'grobnica'); assert.deepEqual(Object.keys(a.self()).sort(), ['done', 'id', 'killed', 'left', 'slot', 'total']); assert.equal(a.self().total, 2);
@@ -148,7 +148,7 @@ test('смърт: нищо не пада, събуждаш се при вход�
 });
 
 test('запис вътре: излизаш пред портала горе; торбите също', () => {
-  const storage = memory(), S = setup(storage), a = S.client('Кубрат'), g = DUNGEON_GATES.find((q) => q.id === 'peshtera'); a.send({ t: 'admin', op: 'level', level: 13 }).go('peshtera'); S.run(300); assert.ok(a.p.dungeon);
+  const storage = memory(), S = setup(storage), a = S.client('Кубрат'), g = DUNGEON_GATES.find((q) => q.id === 'peshtera'); a.send({ t: 'admin', op: 'level', level: 26 }).go('peshtera'); S.run(300); assert.ok(a.p.dungeon);
   a.p.inventory.fill({ item: 'axe_flint', qty: 1 }); a.in(-36, 54).send({ t: 'admin', op: 'gear' }); S.run(200);
   const bag = [...S.world.entities.values()].find((e) => e.kind === 'grave'); assert.ok(bag, 'торба под земята'); assert.ok(bag.x > 8000);
   S.game.save(); let d = JSON.parse(storage.json); assert.ok(Math.hypot(d.chars[0].x - g.x, d.chars[0].z - g.z) < 5); assert.ok(d.graves.every((k) => k.x < 2400));
@@ -170,7 +170,7 @@ test('сила според броя: нагоре веднага, надолу 
 });
 
 test('всички места заети: учтив отказ, празните се освобождават; празно копие не думка в тика', () => {
-  const { client, run, world, lairs } = setup(), L = []; for (let i = 0; i <= SLOTS; i++) L.push(client('Юнак' + 'абвгдежзийклмн'[i]));
+  const { client, run, world, lairs } = setup(), L = []; for (let i = 0; i <= SLOTS; i++) L.push(client('Юнак' + 'абвгдежзийклмн'[i], 16));
   for (let i = 0; i < SLOTS; i++) L[i].go('krepost'); assert.equal(lairs.size, 0, 'твърде ниски нива');
   for (let i = 0; i < SLOTS; i++) L[i].go('grobnica'); assert.equal(lairs.size, SLOTS); assert.equal(new Set(L.slice(0, SLOTS).map((c) => c.p.dungeon.slot)).size, SLOTS);
   L[SLOTS].go('grobnica'); assert.match(L[SLOTS].err(), /пълно/); assert.ok(!L[SLOTS].p.dungeon);
