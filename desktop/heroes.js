@@ -26,6 +26,9 @@ export function cleanPack(h) {
   return JSON.stringify(h).length > MAX_PACK ? null : tidy(h);
 }
 
+/** Нивото, което вижда играчът: от версия 2 нататък снимката го носи с 50 нагоре, за да не я приеме стар свят. */
+export const shownLevel = (h) => (h.v === 2 && h.level > 50 ? h.level - 50 : h.level);
+
 /** Хранилище: атомарен запис с копие. Повреден файл се заменя с копието, а сам остава настрана. */
 export function createHeroStore(dir) {
   const file = path.join(dir, 'heroes.json'), bak = file + '.bak', heroes = new Map(), gone = new Map();

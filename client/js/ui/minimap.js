@@ -4,7 +4,7 @@ import { MOBS } from '../../shared/data/index.js';
 import { perk } from '../../shared/data/races.js';
 import { h, ico, store } from './dom.js';
 import { iconPath } from './icons.js';
-import { mapArt, riverPaths, borderPath, toMap, SCALE } from './mapart.js';
+import { mapArt, riverPaths, borderPath, toMap, SCALE, isSeen } from './mapart.js';
 import { getMark, setMark, drawSign } from './mapsigns.js';
 import { T } from '../i18n/index.js';
 import { questHelp, wantedMobs } from '../core/questhelp.js';
@@ -39,12 +39,13 @@ export function createMinimap(ctx) {
       dot(...P(ox + dg.d.exit.x, oz + dg.d.exit.z), 9, '#8fd0ff', '#0b2036');
     } else if (art) { const [mx, my] = toMap(p.x - R, p.z - R), w = R * 2 * SCALE; g.imageSmoothingQuality = 'medium'; g.drawImage(art, mx, my, w, w, 0, 0, S * 2, S * 2); }
     if (!dg) { g.strokeStyle = '#4b8fb0'; riverPaths(g, P, k, 3); g.strokeStyle = '#a3232a'; g.lineWidth = 4; g.setLineDash([12, 8]); borderPath(g, P); g.stroke(); g.setLineDash([]); }
-    for (const id in POIS) { const q = POIS[id]; if (Math.abs(q.x - p.x) > R + q.radius || Math.abs(q.z - p.z) > R + q.radius) continue; const [x, y] = P(q.x, q.z); g.beginPath(); g.arc(x, y, q.radius * k, 0, TAU); g.fillStyle = q.kind === 'city' ? 'rgba(255,226,150,.25)' : 'rgba(160,30,30,.22)'; g.fill(); g.lineWidth = 3; g.strokeStyle = q.kind === 'city' ? 'rgba(255,226,150,.8)' : 'rgba(200,60,50,.7)'; g.stroke(); if (q.kind !== 'city') glyph(q.kind === 'altar' ? 'skull' : 'star', x, y, 26, '#ffd9a0'); }
+    const known = (id, q) => isSeen(q.x, q.z) || !!me?.visited?.includes(id) || !!me?.discovered?.includes?.(id); // неразкритото не издава и малката карта
+    for (const id in POIS) { const q = POIS[id]; if (!known(id, q) || Math.abs(q.x - p.x) > R + q.radius || Math.abs(q.z - p.z) > R + q.radius) continue; const [x, y] = P(q.x, q.z); g.beginPath(); g.arc(x, y, q.radius * k, 0, TAU); g.fillStyle = q.kind === 'city' ? 'rgba(255,226,150,.25)' : 'rgba(160,30,30,.22)'; g.fill(); g.lineWidth = 3; g.strokeStyle = q.kind === 'city' ? 'rgba(255,226,150,.8)' : 'rgba(200,60,50,.7)'; g.stroke(); if (q.kind !== 'city') glyph(q.kind === 'altar' ? 'skull' : 'star', x, y, 26, '#ffd9a0'); }
     if (world?.nodesNear && R < 200) {
       const ore = perk(state.me?.race, 'oreSight', 90); if (now - nodeT > 1500) { nodeT = now; nodes = world.nodesNear(p.x, p.z, Math.min(R, Math.max(90, ore))).filter((n) => { const t = world.NODE_TYPES[n.type]; return t && t.prof !== 'woodcutting' && t.prof && n.type !== 'rock' && (t.prof === 'mining' || Math.hypot(n.x - p.x, n.z - p.z) <= 90); }); }
       for (const n of nodes) { if (state.nodesDown.has(n.id)) continue; const [x, y] = P(n.x, n.z), t = world.NODE_TYPES[n.type].prof; g.fillStyle = t === 'mining' ? '#ffb066' : t === 'fishing' ? '#9fe0ff' : '#b6f07a'; g.strokeStyle = '#1a0f07'; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y - 7); g.lineTo(x + 6, y); g.lineTo(x, y + 7); g.lineTo(x - 6, y); g.fill(); g.stroke(); }
     }
-    g.fillStyle = '#5b3a20'; for (const s of world?.STATIONS || []) if (Math.abs(s.x - p.x) < R && Math.abs(s.z - p.z) < R) { const [x, y] = P(s.x, s.z), q = Math.max(4, 2 * k); g.fillRect(x - q / 2, y - q / 2, q, q); }
+    g.fillStyle = '#5b3a20'; for (const s of world?.STATIONS || []) if (Math.abs(s.x - p.x) < R && Math.abs(s.z - p.z) < R && isSeen(s.x, s.z)) { const [x, y] = P(s.x, s.z), q = Math.max(4, 2 * k); g.fillRect(x - q / 2, y - q / 2, q, q); }
     const Q = questHelp().filter((q) => isTracked(q.id)), want = wantedMobs();
     for (const q of Q) for (const s of q.spots) if (s.r && Math.abs(s.x - p.x) < R + s.r && Math.abs(s.z - p.z) < R + s.r) { const [x, y] = P(s.x, s.z); g.beginPath(); g.arc(x, y, s.r * k, 0, TAU); g.fillStyle = 'rgba(255,200,40,.2)'; g.fill(); g.lineWidth = 3; g.strokeStyle = 'rgba(255,214,70,.85)'; g.stroke(); }
     const late = [];

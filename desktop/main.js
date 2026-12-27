@@ -1,7 +1,7 @@
 // 681: Земя на змейове. Приложение за компютър: сам, сървър за приятели или влизане в чужд сървър.
 import { randomUUID } from 'node:crypto';
 import { createUpdater } from './updater.js';
-import { createHeroStore, give, LEAVE, peek } from './heroes.js';
+import { createHeroStore, give, LEAVE, peek, shownLevel } from './heroes.js';
 import { createAccounts, giveAccount } from './accounts.js';
 import { canHold, clipNow, holdMouse } from './mouse.js';
 import { useLocalAssets } from './local-assets.js';
@@ -159,7 +159,7 @@ async function openGame(origin, guest = false) {
     if (server?.mode === 'solo') await stopLocal();
     showLauncher(); updater.settle();
     for (const h of heroes.asks()) { // светът не може сам да изтрие герой отвсякъде
-      const o = { type: 'question', buttons: ['Запази го', 'Изтрий го отвсякъде'], defaultId: 0, cancelId: 0, title: 'Изтрит герой', message: `Изтри ли ${h.name} (ниво ${h.level})?`, detail: `${guest ? 'В света на приятеля ти' : 'В твоя свят'} този герой е изтрит. Ако не си го изтрил ти, запази го: ще остане в другите светове.` };
+      const o = { type: 'question', buttons: ['Запази го', 'Изтрий го отвсякъде'], defaultId: 0, cancelId: 0, title: 'Изтрит герой', message: `Изтри ли ${h.name} (ниво ${shownLevel(h)})?`, detail: `${guest ? 'В света на приятеля ти' : 'В твоя свят'} този герой е изтрит. Ако не си го изтрил ти, запази го: ще остане в другите светове.` };
       if ((await (launcher ? dialog.showMessageBox(launcher, o) : dialog.showMessageBox(o))).response === 1) heroes.drop([h.uid]); else heroes.keep(h.uid);
     }
   });
@@ -190,7 +190,7 @@ async function adopt() {
   const who = accounts.current().key, chars = new Map(accounts.home().chars.map((c) => [c.uid, c.user]));
   for (const h of heroStore.orphans()) if (chars.has(h.uid)) heroStore.claim(chars.get(h.uid), [h.uid]);
   const a = accounts.find(who), left = heroStore.orphans().filter((h) => !a.notMine?.includes(h.uid)); if (!left.length) return;
-  const r = await dialog.showMessageBox(launcher, { type: 'question', buttons: ['Мои са', 'Не са мои'], defaultId: 0, cancelId: 1, title: 'Герои от предишни игри', message: left.length === 1 ? `Твой ли е ${left[0].name} (ниво ${left[0].level})?` : 'Твои ли са тези герои?', detail: (left.length === 1 ? '' : left.map((h) => `${h.name} (ниво ${h.level})`).join(', ') + '. ') + `Играни са на този компютър, преди да има акаунти. Ако са твои, ще са в акаунта ${a.user}.` });
+  const r = await dialog.showMessageBox(launcher, { type: 'question', buttons: ['Мои са', 'Не са мои'], defaultId: 0, cancelId: 1, title: 'Герои от предишни игри', message: left.length === 1 ? `Твой ли е ${left[0].name} (ниво ${shownLevel(left[0])})?` : 'Твои ли са тези герои?', detail: (left.length === 1 ? '' : left.map((h) => `${h.name} (ниво ${shownLevel(h)})`).join(', ') + '. ') + `Играни са на този компютър, преди да има акаунти. Ако са твои, ще са в акаунта ${a.user}.` });
   if (r.response === 0) heroStore.claim(who, left.map((h) => h.uid)); else { a.notMine = [...(a.notMine || []), ...left.map((h) => h.uid)].slice(-200); accounts.save(); }
 }
 handle('login', async (a) => { if (gameWin) throw new Error('Първо излез от играта.'); accounts.login(a && typeof a === 'object' ? a : {}); try { await adopt(); } catch (e) { console.error('[герои]', e.message); } }, true);

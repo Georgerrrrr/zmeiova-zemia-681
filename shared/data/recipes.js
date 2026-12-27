@@ -1,10 +1,11 @@
 // Рецепти. Стълбиците се пълнят от таблицата MAT, останалите са ръчни. xp = опит в занаята.
 import { byId } from './util.js';
 import { ITEMS } from './items.js';
+import { stretch } from '../scale.js';
 
 /** 'iron_ingot:4 leather:1' → [{item,qty}] ; n = количество според мястото, h = половината. */
 const cost = (text, n = 1) => text.split(' ').map((p) => { const [item, q] = p.split(':'); return { item, qty: q === 'n' ? n : q === 'h' ? Math.ceil(n / 2) : +q }; });
-const R = (out, qty, mats, station, prof, profLevel, xp, level) => ({ id: out, out: { item: out, qty }, cost: cost(mats), station, prof, profLevel, xp, level: ITEMS[out].level });
+const R = (out, qty, mats, station, prof, profLevel, xp, level) => ({ id: out, out: { item: out, qty }, cost: cost(mats), station, prof, profLevel, xp, level: ['weapon', 'armor'].includes(ITEMS[out].type) ? ITEMS[out].level : Math.max(ITEMS[out].level || 1, stretch(level || 1)) }); // level: място по кривата; за оръжие и броня важи нивото на предмета
 
 const TIER_PROF = [0, 0, 1, 20, 40, 60], TIER_XP = [0, 0, 110, 320, 550, 800];
 const N = { head: 3, chest: 5, legs: 4, cape: 3, offhand: 3, weapon: 4,
