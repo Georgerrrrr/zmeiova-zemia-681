@@ -239,5 +239,5 @@ export function createHud(ctx) {
       for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } explore(); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
     }
   }
-  return { el, layout, tick, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); t2 = 0; } };
+  return { el, layout, tick, spin: mini.turn, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); t2 = 0; } };
 }

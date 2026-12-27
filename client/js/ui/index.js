@@ -108,7 +108,7 @@ export function createUI({ root, state, bus, net, actions }) {
     lootAll() { if (!open.has('loot')) return false; wins.loot.api.takeAll(); return true; },
     isOpen: (id) => open.has(id),
     update(dt) {
-      if (state.phase !== 'game') return; acc += dt; if (acc < 0.1) { if (open.has('map')) wins.map.api.tick(); return; } acc = 0;
+      if (state.phase !== 'game') return; hud.spin(performance.now()); acc += dt; if (acc < 0.1) { if (open.has('map')) wins.map.api.tick(); return; } acc = 0;
       hud.tick(); if (!ctx.dnd.active && pending.size) { const p = pending; pending = new Set(); for (const id of open) wins[id].api.refresh?.(p); } for (const id of [...open]) wins[id].api.tick?.(); ctx.tips.check();
     },
     isTyping() { const a = document.activeElement; return !!modal || hud.layout.on || !!(a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && !/^(checkbox|range)$/.test(a.type)); },

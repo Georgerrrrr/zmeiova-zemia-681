@@ -58,5 +58,5 @@ export function createMinimap(ctx) {
     for (const q of [...Q].reverse()) { const s = q.spots[0]; if (!s) continue; let dx = (s.x - p.x) * k, dy = (s.z - p.z) * k; const d = Math.hypot(dx, dy), m = C - 24; if (d > m) { rim(s.x, s.z, '#ffd23e'); dx *= (m - 26) / d; dy *= (m - 26) / d; } else if (q.ready) continue; dot(C + dx, C + dy, 15, q.ready ? '#2f7d2a' : '#7a1518', '#ffd23e'); g.font = 'bold 22px Madara, Georgia, serif'; g.fillStyle = '#fff6cf'; g.fillText(q.ready ? '?' : q.n, C + dx, C + dy + 1); }
     const mk = dg ? null : getMark(); if (mk) { if (Math.hypot(mk.x - p.x, mk.z - p.z) < 14) { setMark(null); ctx.toast(T('Стигна до отбелязаното: {name}', { name: mk.name })); } else if (rim(mk.x, mk.z, '#8fe8dc')) drawSign(g, 'mark', ...P(mk.x, mk.z), 30); }
   }
-  return { el, tick() { const t = performance.now(), p = state.pos; turn(t); const mv = Math.hypot(p.x - lx, p.z - lz); if (t - lt < (mv > 0.4 ? 130 : 500)) return; lt = t; lx = p.x; lz = p.z; draw(t); } };
+  return { el, turn, /** карта: 2 до 8 пъти в секунда; стрелката (turn) се вика всеки кадър */ tick() { const t = performance.now(), p = state.pos, mv = Math.hypot(p.x - lx, p.z - lz); if (t - lt < (mv > 0.4 ? 130 : 500)) return; lt = t; lx = p.x; lz = p.z; draw(t); } };
 }
