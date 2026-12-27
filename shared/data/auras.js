@@ -24,7 +24,7 @@ export const AURAS = byId([
   U('warcry', 'Боен вик', 'shout', '#ffcf5a', 20, { mods: { damageDealt: 1.1 }, add: { armor: 30 }, desc: '+10% щети и +30 броня.' }),
   U('shieldwall', 'Стена от щитове', 'shield_magic', '#d8c08a', 8, { mods: { damageTaken: 0.5 }, add: { block: 0.2 }, desc: 'Поема 50% по-малко щети и +20% шанс за блок.' }),
   U('fury', 'Зимна ярост', 'rage', '#ff5a3a', 12, { mods: { damageDealt: 1.2, attackSpeed: 1.25, damageTaken: 1.1 }, desc: '+20% щети, +25% скорост на удара, но и +10% поети щети.' }),
-  U('icebark', 'Ледена кора', 'shield_magic', '#8fd8ff', 15, { absorb: { base: 8, power: 0.5 }, desc: 'Поглъща щети.' }),
+  U('icebark', 'Ледена кора', 'shield_magic', '#8fd8ff', 15, { absorb: { base: 8, power: 0.9 }, desc: 'Поглъща щети.' }),
   U('falcon', 'Соколово око', 'eye', '#ffd873', 12, { add: { crit: 0.2 }, mods: { attackSpeed: 1.2 }, desc: '+20% критичен удар и +20% скорост на стрелба.' }),
   U('swift', 'Бърз като вятър', 'speed', '#a8f0e0', 4, { mods: { speed: 1.35 }, desc: '+35% скорост.' }),
   U('blessing', 'Благослов на Тангра', 'shield_magic', '#ffe08a', 15, { absorb: { base: 14, power: 1.1 }, desc: 'Поглъща щети.' }),

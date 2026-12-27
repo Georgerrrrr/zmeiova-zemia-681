@@ -4,6 +4,8 @@ import { byId } from './util.js';
 /** Живот и щети в секунда на обикновен моб на ниво L. */
 /** Десетте малки места правят героя с около 10% по-силен; враговете са вдигнати наполовина от това, за да издържа и герой само със старите шест. */
 const GEAR_HP = 1.03, GEAR_DPS = 1.06;
+/** Обикновените врагове навън: двама наведнъж са трудни, но възможни за сам герой. От ниво 6 дрехите още са от първата степен, затова 6–8 са още по-леки. Водачи, босове и подземия не се пипат. */
+const SOLO_HP = 0.85, SOLO_DPS = 0.7, STEP_UP = 0.85;
 const HP = (L) => 98 + 34 * L + 2.1 * L * L;
 const DPS = (L) => 8.2 + 2.1 * L + 0.02 * L * L;
 const XP = (L) => 18 + 10 * L;
@@ -21,8 +23,8 @@ const SOLO = [1, 2], HERD = [1, 3], PACK = [1, 4];
 function mob(id, name, level, regions, count, shape, colors, loot, o = {}) {
   const { hp = 1, dps = 1, as = 2, model, armor, gold, xp = 1, bags, ...rest } = o;
   const [a, b] = level, mid = (a + b) / 2, rank = o.boss ? 22 : o.elite ? 5 : 1;
-  const human = shape === 'humanoid';
-  return { id, name, level, hp: Math.round(HP(a) * hp * (o.boss || o.dungeon ? 1 : GEAR_HP)), damage: Math.round(DPS(a) * dps * as * (o.boss || o.dungeon ? 1 : GEAR_DPS) * 10) / 10, attackSpeed: as, range: 2.6, speed: 5.6, aggro: 13, behavior: 'hostile', leash: 45,
+  const human = shape === 'humanoid', plain = !o.boss && !o.elite && !o.dungeon, soft = plain ? (a >= 6 && a <= 7 ? STEP_UP : 1) : 1, kh = plain ? SOLO_HP * soft : 1, kd = plain ? SOLO_DPS * soft : 1;
+  return { id, name, level, hp: Math.round(HP(a) * hp * kh * (o.boss || o.dungeon ? 1 : GEAR_HP)), damage: Math.round(DPS(a) * dps * kd * as * (o.boss || o.dungeon ? 1 : GEAR_DPS) * 10) / 10, attackSpeed: as, range: 2.6, speed: 5.6, aggro: 13, behavior: 'hostile', leash: 45,
     armor: Math.round((armor ?? 4) * a), xp: Math.round(XP(mid) * xp * rank), gold: gold || (human || o.elite || o.boss ? [Math.ceil(mid * 0.5 * Math.sqrt(rank)), Math.ceil(mid * 1.1 * Math.sqrt(rank))] : [0, Math.ceil(mid * 0.35)]),
     regions, count: count > 1 && !o.elite && !o.boss ? Math.round(count * (o.poi ? 1.2 : WILD[regions[0]])) : count, pack: o.elite || o.boss || !count ? [1, 1] : HERD,
     loot: drop(loot + ' ' + (bags ?? bagsOf(id, human, o))), ...rest,
@@ -119,7 +121,7 @@ const RHODOPE = [
   mob('orfeeva_syanka', 'Орфеева сянка', [16, 18], ['rhodope'], 14, 'wraith', ['#7a90c0', '#e8e0ff'], 'navi_dust:1:2-4 silver_ingot:0.4 edelweiss:0.3 staff_4:0.03', { poi: ['perperikon'], hp: 0.93, dps: 0.76, range: 12, abilities: ab(['mob_dance', 14], ['mob_shadowbolt', 8]) }),
 ];
 const RILA = [
-  mob('snezhen_valk', 'Белият вълк', [17, 19], ['rila'], 26, 'wolf', ['#e8ecf0', '#9ab0c0'], 'thick_hide:0.9:1-2 wool:0.9:2-4 fang:0.8:1-2 meat:0.5:1-2', { pack: PACK, habitat: 'forest', hp: 1.35, dps: 1.05, as: 1.7, speed: 7, model: { scale: 1.15 }, abilities: ab(['mob_howl', 14, 0.6]) }),
+  mob('snezhen_valk', 'Белият вълк', [17, 19], ['rila'], 26, 'wolf', ['#e8ecf0', '#9ab0c0'], 'thick_hide:0.9:1-2 wool:0.9:2-4 fang:0.8:1-2 meat:0.5:1-2', { pack: PACK, habitat: 'forest', hp: 1.1, dps: 0.9, as: 1.7, speed: 7, model: { scale: 1.15 }, abilities: ab(['mob_howl', 14, 0.6]) }),
   mob('samodiva_mob', 'Самодива', [17, 19], ['rila'], 16, 'samodiva', ['#f4f8f0', '#a8f0e0'], 'samodiva_veil:0.7 edelweiss:0.6:1-2 silk:0.5:1-3', { ...neutral, poi: ['rila_lakes'], hp: 0.95, range: 12, as: 2, abilities: ab(['mob_dance', 13], ['mob_roots', 15]) }),
   mob('ledena_hala', 'Ледена хала', [17, 19], ['rila'], 22, 'wraith', ['#8ac0e8', '#ffffff'], 'storm_feather:0.4:1-2 edelweiss:0.4 silver_ore:0.7:1-3 samodiva_veil:0.12', { habitat: 'high', hp: 1.25, dps: 0.95, model: { scale: 1.2 }, abilities: ab(['mob_frostbolt', 9]) }),
   mob('zmeyche', 'Змейче', [18, 20], ['rila'], 24, 'drake', ['#d85a2a', '#ffc860'], 'ember_heart:0.55 zmey_scale:0.8:1-3 dragonglass:0.5:1-2', { habitat: 'high', hp: 1.1, dps: 0.85, abilities: ab(['mob_firespit', 9]) }),

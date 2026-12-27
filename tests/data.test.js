@@ -327,7 +327,7 @@ function duel(classId, level, mobId, seed, old = false) {
   return { win: m.dead && !p.dead, time: (w.now - start) / 1000, left: Math.max(0, p.hp) / p.maxHp };
 }
 
-for (const old of [false, true]) test(`баланс (${old ? 'само старите шест места' : 'всички места'}): всеки клас бие моб на своето ниво за 8-20 сек и остава с 30-70% живот`, () => {
+for (const old of [false, true]) test(`баланс (${old ? 'само старите шест места' : 'всички места'}): всеки клас бие моб на своето ниво за 5-15 сек и остава с поне 60% живот`, () => {
   const foes = all(MOBS).filter((m) => m.behavior === 'hostile' && !m.dungeon && !m.boss && !m.elite), LV = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20], table = {}, sum = {};
   const mobRows = {};
   for (const c in CLASSES) {
@@ -342,7 +342,7 @@ for (const old of [false, true]) test(`баланс (${old ? 'само стар�
   }
   if (SHOW) { console.table(table); console.log(Object.entries(mobRows).map(([id, r]) => `${id} ${(r.reduce((n, x) => n + x.time, 0) / r.length).toFixed(0)}с ${Math.round(r.reduce((n, x) => n + x.left, 0) / r.length * 100)}%`).join(' | ')); }
   for (const c in sum) {
-    for (const r of sum[c]) { assert.ok(r.time >= 7 && r.time <= 21, `${c} ниво ${r.L}: ${r.time.toFixed(1)} сек`); assert.ok(r.left >= 0.27 && r.left <= 0.75, `${c} ниво ${r.L}: остава ${Math.round(r.left * 100)}%`); assert.ok(r.wins >= 0.9, `${c} ниво ${r.L}: печели ${Math.round(r.wins * 100)}%`); }
+    for (const r of sum[c]) { assert.ok(r.time >= 4.5 && r.time <= 16, `${c} ниво ${r.L}: ${r.time.toFixed(1)} сек`); assert.ok(r.left >= 0.6, `${c} ниво ${r.L}: остава ${Math.round(r.left * 100)}%`); assert.ok(r.wins >= 0.9, `${c} ниво ${r.L}: печели ${Math.round(r.wins * 100)}%`); }
   }
 });
 
