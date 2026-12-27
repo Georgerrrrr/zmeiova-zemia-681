@@ -307,7 +307,7 @@ a{color:var(--gold2)}
 /* ---------- език ---------- */
 .langs{flex:none;width:104px}.langs button{min-height:32px;padding:0 6px}
 .front>.langs{position:absolute;right:16px;top:14px;z-index:5}
-@media(min-width:760px){.front>.langs:has(+.create){right:386px}}
+
 /* ---------- доклад за проблем (F2) ---------- */
 .w-report{width:560px}.w-report textarea.inp{height:auto;min-height:120px;padding:10px 12px;line-height:1.4;resize:vertical;flex:none}
 .rrow{display:grid;grid-template-columns:minmax(0,1fr) 210px;gap:14px;align-items:start}.rshot{display:grid;place-items:center;min-height:120px;border:1px solid #5a3f1b;border-radius:5px;background:#120a05;overflow:hidden}.rshot img{display:block;width:100%;max-height:260px;object-fit:contain}.rshot.off img{opacity:.25;filter:grayscale(1)}.ui .rshot [hidden]{display:none}
@@ -355,7 +355,7 @@ a{color:var(--gold2)}
 
 /* горната лента преди влизане в света */
 .topbar{position:absolute;right:16px;top:14px;z-index:5;display:grid;grid-template-columns:152px 152px;gap:6px}.topbar .inp{height:34px;font-size:14px;padding:0 8px}.topbar .btn{min-height:32px}.topbar option{background:#1a100a;color:#fff3d6}
-@media(min-width:760px){.front>.topbar:has(+.create){right:386px}}
+@media(min-width:760px){.front>.topbar:has(+.create){right:auto;left:50%;transform:translateX(-50%);grid-template-columns:repeat(4,auto)}.front:has(>.create){background:linear-gradient(#0000 70%,#0a050399)}}
 @media(max-width:1180px),(max-height:560px){.topbar{grid-template-columns:116px 116px}.topbar .inp{font-size:12.5px;padding:0 4px}}
 .ui .topbar select.inp{padding-right:20px;background:linear-gradient(45deg,#0000 50%,#e3b758 50%) right 11px center/5px 5px no-repeat,linear-gradient(-45deg,#0000 50%,#e3b758 50%) right 6px center/5px 5px no-repeat,#120a05e6}
 
@@ -366,3 +366,18 @@ a{color:var(--gold2)}
 
 .sic{position:absolute;inset:0;display:grid;place-items:center;border-radius:inherit;background:radial-gradient(circle at 34% 22%,color-mix(in srgb,var(--a) 62%,#fff) 0,var(--a) 42%,color-mix(in srgb,var(--a) 42%,#000) 100%);box-shadow:inset 0 0 0 1px #0009,inset 0 1px 0 1px #ffffff40,inset 0 -7px 11px #0006}
 .slot .sic .ico{width:74%;height:74%;filter:drop-shadow(0 0 1px #000) drop-shadow(0 1.5px 1px #000d)}.act.nores .sic,.act.far .sic{filter:grayscale(1) brightness(.75)}.act.locked .sic{filter:grayscale(1);opacity:.35}.act kbd{text-shadow:0 0 3px #000,0 0 2px #000,0 1px 2px #000}
+
+/* Създаване на герой: родовете вляво, призванията долу, героят на площада по средата */
+.pinfo .who{font-size:25px;line-height:1.1;text-align:left}.desc .traitb{padding:8px 11px;border:1px solid #8a6528;border-radius:5px;background:#2a190ccc;color:#cfe89a}.traitb b{display:block;color:var(--gold2)}.rolel{display:flex;gap:10px;align-items:center;color:var(--dim)}.role{padding:2px 12px;border-radius:4px;color:#fff;font-weight:700;background:#8c2f22}.r-tank{background:#2c62a0}.r-healer{background:#3c7a34}
+.pface summary{cursor:pointer;padding:9px 12px;border:1px solid #6b4c1f;border-radius:5px;background:#2a190ccc;color:var(--gold2);font-weight:700}.pface[open] summary{margin-bottom:10px}.medal .face{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .3s}.medal .face.ok{opacity:1}.medal:has(.face.ok) .portrait{opacity:0}
+@media(min-width:760px){
+.create{display:block;position:relative;padding:0}.create .cmid{position:absolute;inset:50px 0 200px}.create .zoomh{position:absolute;left:0;right:0;bottom:2px;text-align:center;color:#f3dfb0;text-shadow:0 1px 3px #000,0 0 6px #000;pointer-events:none}.create .sws{flex-wrap:wrap;gap:8px 10px}.create .sw{width:28px;height:28px}.create .cmid .stage{height:100%;min-height:0;background:none}.create .stage canvas{width:100%;height:100%}
+.create .panel{position:absolute;max-height:none}.create .prace{left:14px;top:14px;width:300px}.create .prace .pickers{grid-template-columns:repeat(2,1fr);gap:12px 8px}.create .prace .pk{font-size:15px!important}.create .prace .pk .medal{width:88px;height:88px}.create .backb{align-self:stretch}
+.create .pinfo{right:14px;top:14px;width:344px;max-height:calc(100% - 210px);overflow:hidden}.create .pinfo .desc{border:0;padding-top:0}.create .pface{flex:none}
+.create .pclass{left:50%;bottom:14px;transform:translateX(-50%);width:auto}.create .pclass h3{display:none}.create .pclass .pickers{grid-template-columns:repeat(6,96px);gap:4px}.create .pclass .pk{font-size:15px!important}.create .pclass .pk .medal{width:62px;height:62px;border-radius:10px}
+.create .cname{right:14px;bottom:14px;width:344px;align-self:auto}.create .cname .btn.gold{width:100%}.create .cname .acts{width:100%}
+.create .pinfo h3.who{display:block}
+.create .stage::before{content:"";position:absolute;left:50%;bottom:.6%;width:270px;height:46px;transform:translateX(-50%);background:radial-gradient(#000b,#0000 70%)}
+}
+@media(max-width:1180px) and (min-width:760px){.create .prace{width:220px}.create .pinfo,.create .cname{width:290px}.create .pclass .pickers{grid-template-columns:repeat(6,minmax(64px,80px))}.create .pclass .pk{font-size:12px!important}}
+@media(max-width:759px){.create[data-step="2"] .pinfo{display:flex}.create .cname{display:flex!important}.create .backb{display:none}}

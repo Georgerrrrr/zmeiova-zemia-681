@@ -463,8 +463,14 @@ bus.on('ev:boss', (e) => speak({ who: 'mob', def: e.mob, when: e.phase > 1 ? 'bo
 
 // ---------- меню: камерата обикаля Плиска ----------
 const home = POIS.pliska || Object.values(POIS)[0]; let menuT = 0;
+let shot = false; actions.menuShot = (on) => { shot = on; };
 function menuCamera(dt) {
-  menuT += dt; const a = 0.6 + menuT * 0.03, r = 78, x = home.x + Math.sin(a) * r, z = home.z + Math.cos(a) * r;
+  menuT += dt;
+  if (shot) { // създаване на герой: на площада, на височината на човек, с огъня и юртите отзад
+    const [cx, cz, a, up] = [7, 13, -0.17, 1.5], w = Math.sin(menuT * 0.12) * 0.02, x = home.x + cx, z = home.z + cz, y = heightAt(x, z);
+    camera.position.set(x, y + up, z); camera.lookAt(x + Math.sin(a + w) * 10, y + up - 0.9, z - Math.cos(a + w) * 10); return;
+  }
+  const a = 0.6 + menuT * 0.03, r = 78, x = home.x + Math.sin(a) * r, z = home.z + Math.cos(a) * r;
   camera.position.set(x, Math.max(heightAt(x, z) + 12, heightAt(home.x, home.z) + 20), z); camera.lookAt(home.x, heightAt(home.x, home.z) + 5, home.z);
 }
 

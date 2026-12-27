@@ -25,6 +25,7 @@ const ui = {
   'Твоите герои': 'Your heroes', 'Нов герой': 'New hero', 'още {n}': '{n} more', '{name}, ниво {level}': '{name}, level {level}',
   '{name} · {name2} · ниво {level}': '{name} · {name2} · level {level}', 'Изтрий': 'Delete', 'Да изтриеш {name} завинаги?': 'Delete {name} forever?',
   'Име на героя': 'Hero name', 'Името е от 2 до 16 букви, само кирилица или само латиница.': 'The name must be 2 to 16 letters, all Latin or all Cyrillic.',
+  'Колелцето на мишката приближава до лицето, влаченето върти героя': 'Scroll to zoom in on the face, drag to turn the hero',
   'Род': 'Kin', 'Призвание': 'Calling', 'Облик': 'Looks', 'Пол': 'Sex', 'Мъж': 'Man', 'Жена': 'Woman', 'Кожа': 'Skin', 'Коса': 'Hair', 'Цвят': 'Color', 'Брада': 'Beard',
   '{n}: назад': '{n}: previous', '{n}: напред': '{n}: next', 'Случаен облик и име': 'Random looks and name', ' · дар на рода': ' · kin gift',
   'Назад': 'Back', 'Напред': 'Next', 'Роди се': 'Be born', 'Преглед на героя': 'Hero preview',
