@@ -16,6 +16,9 @@ const FARE = ['bread', 'milk', 'honey', 'cooked_fish', 'raspberry', 'potion_stam
 const weapons = (t) => ['sword', 'axe', 'mace', 'dagger', 'staff', 'bow'].map((f) => `${f}_${t}`);
 const offhands = (t) => ['shield', 'bells', 'amulet'].map((f) => `${f}_${t}`);
 const armor = (t) => ['heavy', 'leather', 'cloth'].flatMap((f) => ['head', 'chest', 'legs'].map((s) => `${f}_${s}_${t}`));
+/** Малките места: s = рамене, китки, ръце, кръст или стъпала; украса = врат, пръстени и талисмани. */
+const small = (t, ...slots) => ['heavy', 'leather', 'cloth'].flatMap((f) => slots.map((s) => `${f}_${s}_${t}`));
+const jewels = (t) => ['neck', 'ring_a', 'ring_b', 'trinket_a', 'trinket_b'].map((f) => `${f}_${t}`);
 const travel = (id, name, city, race, sex, greeting, o) => N(id, name, 'Кервани и коне под наем', city, 'travel', race, sex, 'ranger', greeting, o);
 const inn = (id, name, city, race, sex, classId, greeting, o) => N(id, name, sex === 'f' ? 'Стопанка на странноприемницата' : 'Стопанин на странноприемницата', city, 'inn', race, sex, classId, greeting, { vendor: sell(...FARE), ...o });
 
@@ -26,13 +29,13 @@ const LIST = [
   N('kolobar_irtish', 'Иртиш', 'Върховен колобър', 'pliska', 'trainer', 'bulgar', 'm', 'priest', 'Тангра вижда всичко. Аз виждам само половината, но помня по-добре.', { ...GREY, beard: 3, trains: ['runes', 'alchemy'] }),
   N('kovach_chok', 'Чок', 'Ковач на хана', 'pliska', 'trainer', 'bulgar', 'm', 'warrior', 'Говори бързо, желязото изстива.', { beard: 2, pitch: 0.82, trains: ['smithing', 'leatherworking'] }),
   N('rada_tkach', 'Рада', 'Тъкачка и резбарка', 'pliska', 'trainer', 'slav', 'f', 'mage', 'Всяка шевица е дума. Какво искаш да кажеш?', { hair: 5, trains: ['tailoring', 'woodcarving'] }),
-  N('targovets_mitra', 'Митра', 'Търговка', 'pliska', 'vendor', 'thracian', 'f', 'rogue', 'Гледай, пипай, плащай. В този ред.', { vendor: sell(...BASIC, 'axe_flint', 'pickaxe_flint', ...weapons(1), ...offhands(1), ...armor(1)) }),
-  N('konyar_altsek', 'Алцек', 'Главен коняр', 'pliska', 'stable', 'bulgar', 'm', 'ranger', 'Човек без кон е половин човек. Ела да те направим цял.', { beard: 2, vendor: sell('saddle_horse', 'milk', 'hide') }),
+  N('targovets_mitra', 'Митра', 'Търговка', 'pliska', 'vendor', 'thracian', 'f', 'rogue', 'Гледай, пипай, плащай. В този ред.', { vendor: sell(...BASIC, 'axe_flint', 'pickaxe_flint', ...weapons(1), ...offhands(1), ...armor(1), ...small(1, 'shoulders', 'wrist', 'hands')) }),
+  N('konyar_altsek', 'Алцек', 'Главен коняр', 'pliska', 'stable', 'bulgar', 'm', 'ranger', 'Човек без кон е половин човек. Ела да те направим цял.', { beard: 2, vendor: sell('saddle_horse', 'milk', 'hide', ...small(1, 'waist', 'feet')) }),
   travel('vodach_pliska', 'Домета', 'pliska', 'bulgar', 'f', 'Пътят е дълъг, но конете ми са по-бързи от лошата вест.'),
   // ===== Одесос =====
   N('kapitan_diza', 'Диза', 'Стара мореплавателка', 'odesos', 'quest', 'thracian', 'f', 'ranger', 'Морето дава и взема. Напоследък повече взема.', { hair: 2, hairColor: '#b0a8a0' }),
   N('solar_velko', 'Велко', 'Солар', 'odesos', 'quest', 'slav', 'm', 'rogue', 'Солта е бяло злато, момче. Само дето щипе.', { beard: 2 }),
-  N('targovka_zoya', 'Зоя', 'Търговка на пристана', 'odesos', 'vendor', 'romei', 'f', 'mage', 'Стоки от три морета и цени от четири.', { vendor: sell(...BASIC, 'honey', 'cooked_fish', 'copper_ore', 'copper_ingot', 'potion_heal_2', 'cape_1', ...weapons(2)) }),
+  N('targovka_zoya', 'Зоя', 'Търговка на пристана', 'odesos', 'vendor', 'romei', 'f', 'mage', 'Стоки от три морета и цени от четири.', { vendor: sell(...BASIC, 'honey', 'cooked_fish', 'copper_ore', 'copper_ingot', 'potion_heal_2', 'cape_1', ...weapons(2), ...small(2, 'shoulders', 'wrist', 'hands', 'waist', 'feet')) }),
   N('kozhar_grod', 'Грод', 'Кожар и дърворезбар', 'odesos', 'trainer', 'slav', 'm', 'berserker', 'Кожата помни ножа. Дървото помни ръката.', { trains: ['leatherworking', 'woodcarving'] }),
   travel('vodach_odesos', 'Органа', 'odesos', 'bulgar', 'm', 'Накъде ще ви носят копитата?'),
   // ===== Доростол =====
@@ -49,7 +52,7 @@ const LIST = [
   // ===== Сторгозия =====
   N('dyado_radoy', 'Дядо Радой', 'Старейшина на мизите', 'storgozia', 'quest', 'slav', 'm', 'mage', 'Седни, чедо. Приказката е дълга, а блатото е близо.', { ...GREY, beard: 3, pitch: 0.75 }),
   N('kovach_onegavon', 'Онегавон', 'Ковач', 'storgozia', 'trainer', 'bulgar', 'm', 'warrior', 'Аварите ковяха добре. Ние ковем по-добре.', { beard: 2, trains: ['smithing', 'runes'] }),
-  N('targovka_neda', 'Неда', 'Търговка на жито', 'storgozia', 'vendor', 'slav', 'f', 'priest', 'Житото е добро тази година. Който оцелее, ще яде.', { vendor: sell(...BASIC, 'honey', 'honey_porridge', 'kumis', 'iron_ore', 'potion_heal_2', 'potion_res_2', ...offhands(2), ...weapons(3)) }),
+  N('targovka_neda', 'Неда', 'Търговка на жито', 'storgozia', 'vendor', 'slav', 'f', 'priest', 'Житото е добро тази година. Който оцелее, ще яде.', { vendor: sell(...BASIC, 'honey', 'honey_porridge', 'kumis', 'iron_ore', 'potion_heal_2', 'potion_res_2', ...offhands(2), ...weapons(3), ...small(3, 'shoulders', 'wrist', 'hands', 'waist', 'feet')) }),
   travel('vodach_storgozia', 'Цвета', 'storgozia', 'slav', 'f', 'Дръж се за гривата, не за мен.'),
   // ===== Бонония =====
   N('tribun_marcel', 'Марцел', 'Последният трибун', 'bononia', 'quest', 'romei', 'm', 'warrior', 'Пазя тази стена от трийсет години. Никой не ми каза да спра.', { ...GREY, beard: 1 }),
@@ -81,7 +84,7 @@ const LIST = [
   // ===== Филипопол =====
   N('arhont_irina', 'Ирина', 'Градска управителка', 'philipopol', 'quest', 'romei', 'f', 'priest', 'Този град е видял Филип, Траян и готите. Ще види и вас.', { hair: 4 }),
   N('uchitel_simokat', 'Симокат', 'Учител по всички занаяти', 'philipopol', 'trainer', 'romei', 'm', 'mage', 'Ръката учи по-бързо от главата, но я слушай и нея.', { ...GREY, beard: 2, trains: ['smithing', 'leatherworking', 'tailoring', 'alchemy', 'woodcarving', 'runes'] }),
-  N('targovets_lav', 'Лъв', 'Търговец на едро', 'philipopol', 'vendor', 'romei', 'm', 'rogue', 'На седемте хълма всичко се продава. Освен хълмовете.', { vendor: sell(...BASIC, 'honey', 'iron_ingot', 'banitsa', 'potion_heal_3', 'potion_res_2', 'rune_storm', 'cape_4', ...weapons(4), ...offhands(4)) }),
+  N('targovets_lav', 'Лъв', 'Търговец на едро', 'philipopol', 'vendor', 'romei', 'm', 'rogue', 'На седемте хълма всичко се продава. Освен хълмовете.', { vendor: sell(...BASIC, 'honey', 'iron_ingot', 'banitsa', 'potion_heal_3', 'potion_res_2', 'rune_storm', 'cape_4', ...weapons(4), ...offhands(4), ...small(4, 'shoulders', 'wrist', 'hands', 'waist', 'feet')) }),
   travel('vodach_philipopol', 'Епифан', 'philipopol', 'romei', 'm', 'Сердика, Берое, Онгъла? Казвай.'),
   // ===== Сердика =====
   N('kavhan_mavar', 'Кавхан Мавър', 'Дясна ръка на хана', 'serdika', 'quest', 'bulgar', 'm', 'warrior', 'Говоря от името на хана. А той не обича да чака.', { beard: 3, pitch: 0.78 }),
@@ -96,7 +99,7 @@ const LIST = [
   N('targovka_iskra', 'Искра', 'Търговка при извора', 'pautalia', 'vendor', 'slav', 'f', 'mage', 'Горещ извор, горещи питки, хладни цени.', { vendor: sell(...BASIC, 'honey', 'edelweiss', 'samodiva_tea', 'wedding_roast', 'potion_heal_4', 'potion_res_3', ...offhands(4), 'cape_4') }),
   travel('vodach_pautalia', 'Горан', 'pautalia', 'slav', 'm', 'Нагоре са само орлите. Аз карам надолу.'),
   // ===== Странноприемници: стопанинът стои зад тезгяха =====
-  inn('gostilnitsa_milena', 'Милена', 'pliska', 'slav', 'f', 'priest', 'Влизай, влизай! Топло е, супата е на огъня, а леглото вече те чака.', { hair: 5 }),
+  inn('gostilnitsa_milena', 'Милена', 'pliska', 'slav', 'f', 'priest', 'Влизай, влизай! Топло е, супата е на огъня, а леглото вече те чака.', { hair: 5, vendor: sell(...FARE, ...jewels(1)) }),
   inn('gostilnik_agaton', 'Агатон', 'odesos', 'romei', 'm', 'rogue', 'Моряк или сухоземен? Все едно, при мен и двата вида спят като камъни.', { beard: 2 }),
   inn('gostilnitsa_tuga', 'Туга', 'dorostol', 'bulgar', 'f', 'ranger', 'Дунав е студен, огънят ми е горещ. Лесен избор.', { hair: 4 }),
   inn('gostilnik_dragan', 'Драган', 'prista', 'slav', 'm', 'warrior', 'Който е чужд, да влезе. Който е гладен, да седне.', { beard: 3 }),

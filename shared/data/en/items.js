@@ -1,5 +1,6 @@
 // English items. Ladders are listed by tier 1..5, as in ../items.js.
-const out = {};
+import accessories from './accessories.js';
+const out = { ...accessories };
 const add = (o) => { for (const id in o) out[id] = { name: o[id][0], desc: o[id][1] }; };
 const ladder = (base, rows) => rows.forEach(([name, desc], i) => { out[`${base}_${i + 1}`] = { name, desc }; });
 

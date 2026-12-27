@@ -2,6 +2,8 @@
 // Умения на мобове: щети = power * damage (виж abilities.js).
 import { byId } from './util.js';
 /** Живот и щети в секунда на обикновен моб на ниво L. */
+/** Десетте малки места правят героя с около 10% по-силен; враговете са вдигнати наполовина от това, за да издържа и герой само със старите шест. */
+const GEAR_HP = 1.03, GEAR_DPS = 1.06;
 const HP = (L) => 98 + 34 * L + 2.1 * L * L;
 const DPS = (L) => 8.2 + 2.1 * L + 0.02 * L * L;
 const XP = (L) => 18 + 10 * L;
@@ -20,14 +22,38 @@ function mob(id, name, level, regions, count, shape, colors, loot, o = {}) {
   const { hp = 1, dps = 1, as = 2, model, armor, gold, xp = 1, bags, ...rest } = o;
   const [a, b] = level, mid = (a + b) / 2, rank = o.boss ? 22 : o.elite ? 5 : 1;
   const human = shape === 'humanoid';
-  return { id, name, level, hp: Math.round(HP(a) * hp), damage: Math.round(DPS(a) * dps * as * 10) / 10, attackSpeed: as, range: 2.6, speed: 5.6, aggro: 13, behavior: 'hostile', leash: 45,
+  return { id, name, level, hp: Math.round(HP(a) * hp * (o.boss || o.dungeon ? 1 : GEAR_HP)), damage: Math.round(DPS(a) * dps * as * (o.boss || o.dungeon ? 1 : GEAR_DPS) * 10) / 10, attackSpeed: as, range: 2.6, speed: 5.6, aggro: 13, behavior: 'hostile', leash: 45,
     armor: Math.round((armor ?? 4) * a), xp: Math.round(XP(mid) * xp * rank), gold: gold || (human || o.elite || o.boss ? [Math.ceil(mid * 0.5 * Math.sqrt(rank)), Math.ceil(mid * 1.1 * Math.sqrt(rank))] : [0, Math.ceil(mid * 0.35)]),
     regions, count: count > 1 && !o.elite && !o.boss ? Math.round(count * (o.poi ? 1.2 : WILD[regions[0]])) : count, pack: o.elite || o.boss || !count ? [1, 1] : HERD,
     loot: drop(loot + ' ' + (bags ?? bagsOf(id, human, o))), ...rest,
     model: { shape, color: colors[0], color2: colors[1], scale: 1, ...model } };
 }
+/** Един от списъка, най-много: записите с еднакъв pick делят едно хвърляне (G.rollLoot). Сборът на chance е шансът да падне нещо; 1 = сигурно. */
+const pick = (group, total, ids) => ids.split(' ').map((item, i, l) => ({ item, chance: total / l.length, min: 1, max: 1, pick: group }));
 const passive = { behavior: 'passive', aggro: 0 }, neutral = { behavior: 'neutral', aggro: 0 };
 const ab = (...list) => list.map(([id, every, hpBelow]) => (hpBelow ? { id, every, hpBelow } : { id, every }));
+
+// ---------- плячка за малките места ----------
+/** Сини и епични за малките места. Именуван враг: едно допълнително хвърляне с шанс 0.2; бос на олтар: 0.45. В подземията влизат в досегашното хвърляне. */
+const SPECIAL = {
+  krivozub: 'u_krivozub_bristle', voivoda_dragul: 'u_dragul_bracers', shtipan: 'u_shtipan_pearls', kapitan_kosta: 'u_kosta_gloves', getski_tsar: 'u_tsar_torque', sivogriva: 'u_sivogriva_boots',
+  avarski_kapkan: 'u_bayandur_belt', kamenen_velikan: 'u_velikan_pebble', kriva_lapa: 'u_lapa_gloves', kentarh_leontii: 'u_leontii_ring', pepelen_starets: 'u_pepel_pouch', zalmoks: 'u_zalmoks_ring', rosina: 'u_rosina_shoes', ispolin: 'u_ispolin_shoulders',
+  boss_karakondzhul: 'e_kk_boots e_kk_night', boss_lamya: 'e_lamya_gloves e_lamya_necklace', boss_hala: 'e_hala_shoulders e_hala_bracelets e_hala_thunder', boss_strateg: 'e_strateg_shoulders e_strateg_ring',
+  boss_vampir: 'e_vampir_gloves e_vampir_ring', boss_zmey: 'e_zmey_gauntlets e_zmey_belt e_zmey_heart',
+  d_boss_carica: 'u_carica_gloves u_carica_ring e_carica_belt e_carica_ring', d_boss_dromihet: 'u_dromihet_boots u_dromihet_coin e_dromihet_bracers e_dromihet_cup',
+  d_boss_smokinya: 'u_smokinya_belt u_smokinya_tooth e_smokinya_bracers e_smokinya_necklace', d_boss_zmeitsa: 'u_zmeitsa_shawl u_zmeitsa_ring e_zmeitsa_shoulders e_zmeitsa_ring',
+  d_boss_kastrofilak: 'u_kastro_gauntlets u_kastro_chain e_kastro_boots e_kastro_belt', d_boss_mornik: 'u_mornik_cuffs u_mornik_conch e_mornik_shoes e_mornik_necklace e_mornik_tear',
+};
+/** Кой какво носи: хора и мъртви воини тежко и пръстени, зверове кожа, духове плат и накити. Едно хвърляне на враг, най-много един предмет. */
+const CARRY = { humanoid: 'heavy ring_a ring_b', skeleton: 'heavy neck ring_a', golem: 'heavy ring_b', troll: 'heavy trinket_b', karakondzhul: 'cloth trinket_a trinket_b', wraith: 'cloth trinket_a neck', samodiva: 'cloth neck trinket_b', slime: 'cloth ring_b', treant: 'cloth trinket_b', crab: 'leather neck' };
+const BODY = ['shoulders', 'wrist', 'hands', 'waist', 'feet'], TIER_FROM = [2, 6, 10, 14, 18];
+function smallLoot(m) {
+  if (m.behavior === 'escort' || m.behavior === 'passive' || m.dungeon && !m.elite && !m.boss) return [];
+  const own = SPECIAL[m.id]; if (m.boss) return m.dungeon ? [] : pick('special', 0.45, own);
+  const tier = TIER_FROM.filter((il) => il <= Math.max(2, m.level[1])).length, [body, ...jewels] = (CARRY[m.model.shape] || 'leather trinket_a').split(' ');
+  const common = [...BODY.map((s) => `${body}_${s}_${tier}`), ...jewels.map((j) => `${j}_${tier}`)].join(' ');
+  return [...(own ? pick('special', 0.2, own) : []), ...pick('small', m.dungeon ? 0.04 : m.elite ? 0.1 : 0.025, common)];
+}
 
 const LUDOGORIE = [
   mob('kosuta', 'Кошута', [1, 3], ['ludogorie'], 26, 'deer', ['#a8743c', '#f0e4cc'], 'meat:1:1-2 hide:0.9 horn:0.08', { habitat: 'forest', ...passive, hp: 0.48, dps: 0.4, speed: 5, xp: 0.6 }),
@@ -42,13 +68,13 @@ const LUDOGORIE = [
 const COAST = [
   mob('rak', 'Скален рак', [4, 6], ['coast'], 26, 'crab', ['#c8603a', '#f0c8a0'], 'crab_shell:0.8 meat:0.6 salt:0.5:1-2', { habitat: 'water', ...neutral, hp: 1.05, dps: 0.9, speed: 4, armor: 8, abilities: ab(['mob_pinch', 9]) }),
   mob('morski_orel', 'Морски орел', [5, 7], ['coast'], 16, 'eagle', ['#6a5038', '#f4f0e4'], 'feather:1:2-4 meat:0.3 storm_feather:0.05', { pack: SOLO, habitat: 'high', ...neutral, hp: 0.8, as: 1.6, speed: 7 }),
-  mob('vodnik', 'Водник', [6, 8], ['coast'], 24, 'slime', ['#3a7a8a', '#a0e0d8'], 'black_pearl:0.5 slime:0.8:1-2 fish:0.5 reed:0.4:1-3', { habitat: 'water', speed: 5.4, abilities: ab(['mob_frostbolt', 10]) }),
-  mob('pirat', 'Понтийски пират', [6, 8], ['coast'], 17, 'humanoid', ['#3a5a7a', '#d8c8a0'], 'pirate_loot:0.35 fish_soup:0.15 linen:0.4 iron_ore:0.4:1-2 salt:0.4:1-2', { pack: PACK, poi: ['camp_pirati'], dps: 1.28, as: 1.7, speed: 6.2, armor: 5, model: { weapon: 'sword' } }),
+  mob('vodnik', 'Водник', [6, 8], ['coast'], 24, 'slime', ['#3a7a8a', '#a0e0d8'], 'black_pearl:0.5 slime:0.8:1-2 fish:0.5 reed:0.4:1-3', { habitat: 'water', hp: 1.03, dps: 1.12, speed: 5.4, abilities: ab(['mob_frostbolt', 10]) }),
+  mob('pirat', 'Понтийски пират', [6, 8], ['coast'], 17, 'humanoid', ['#3a5a7a', '#d8c8a0'], 'pirate_loot:0.35 fish_soup:0.15 linen:0.4 iron_ore:0.4:1-2 salt:0.4:1-2', { pack: PACK, poi: ['camp_pirati'], hp: 1.03, dps: 1.3, as: 1.7, speed: 6.2, armor: 5, model: { weapon: 'sword' } }),
   mob('kapitan_kosta', 'Капитан Едноухия', [8, 8], ['coast'], 1, 'humanoid', ['#20304a', '#c8a040'], 'dagger_2:0.35 cape_2:0.3 pirate_loot:1:2-4 iron_ingot:0.8:1-3', { poi: ['camp_pirati'], elite: true, hp: 2.6, dps: 1.4, as: 1.8, armor: 7, model: { weapon: 'sword', scale: 1.12 }, abilities: ab(['mob_bite', 8], ['mob_slam', 12]) }),
 ];
 const DANUBE = [
   mob('div_kon', 'Див степен кон', [6, 9], ['danube'], 20, 'horse', ['#a07040', '#3a2a1a'], 'hide:1:1-2 wool:0.8:1-3 meat:0.8:1-3 milk:0.4:1-2', { habitat: 'open', ...passive, hp: 0.9, dps: 0.6, speed: 8.5 }),
-  mob('stepen_valk', 'Степен вълк', [6, 8], ['danube'], 28, 'wolf', ['#b8a080', '#e8dcc0'], 'hide:0.8 thick_hide:0.2 wool:0.8:1-2 fang:0.5 meat:0.4', { pack: PACK, habitat: 'open', hp: 0.95, dps: 1.28, as: 1.7, speed: 6.4, abilities: ab(['mob_howl', 14, 0.6]) }),
+  mob('stepen_valk', 'Степен вълк', [6, 8], ['danube'], 28, 'wolf', ['#b8a080', '#e8dcc0'], 'hide:0.8 thick_hide:0.2 wool:0.8:1-2 fang:0.5 meat:0.4', { pack: PACK, habitat: 'open', hp: 0.97, dps: 1.34, as: 1.7, speed: 6.4, abilities: ab(['mob_howl', 14, 0.6]) }),
   mob('blatnik', 'Блатник', [7, 9], ['danube'], 22, 'slime', ['#5a6a2a', '#a8b85a'], 'slime:0.9:1-3 reed:0.6:2-4 vial:0.1 mushroom:0.3:1-2', { habitat: 'water', hp: 1.1, dps: 0.9, speed: 5, abilities: ab(['mob_venom', 9]) }),
   mob('getski_mrtvets', 'Гетски мъртвец', [7, 9], ['danube', 'ludogorie'], 16, 'skeleton', ['#d8ccb0', '#7a6a4a'], 'bone:1:1-3 copper_ingot:0.3 navi_dust:0.4 iron_ore:0.4:1-2', { pack: PACK, poi: ['barrow_sveshtari'], armor: 6, model: { weapon: 'sword' } }),
   mob('getski_tsar', 'Незаспалият цар', [9, 9], ['danube', 'ludogorie'], 1, 'skeleton', ['#e8dcb8', '#c8a040'], 'amulet_3:0.3 mace_3:0.3 silver_ore:0.7:2-4 navi_dust:1:2-4', { poi: ['barrow_sveshtari'], elite: true, hp: 2.6, dps: 1.4, as: 2.4, armor: 7, model: { weapon: 'mace', scale: 1.25 }, abilities: ab(['mob_shadowbolt', 9], ['mob_slam', 12]) }),
@@ -81,13 +107,13 @@ const RHODOPE = [
   mob('vampir', 'Вампир', [15, 17], ['rhodope'], 24, 'humanoid', ['#4a2a34', '#c8b8c0'], 'vampire_ash:0.55 navi_dust:0.5:1-2 bone:0.6:1-2 venom:0.3 linen:0.3', { habitat: 'open', hp: 0.9, dps: 0.95, model: { weapon: 'unarmed' }, abilities: ab(['mob_drain', 11]) }),
   mob('peshteren_payak', 'Пещерен паяк', [15, 17], ['rhodope'], 20, 'spider', ['#a8a8b0', '#5a5a6a'], 'silk:0.9:1-3 venom:0.7:1-2', { pack: PACK, habitat: 'high', dps: 1.1, as: 1.7, model: { scale: 1.15 }, abilities: ab(['mob_web', 13]) }),
   mob('brodnik', 'Бродник', [16, 17], ['rhodope'], 14, 'skeleton', ['#b0a890', '#3a5a4a'], 'bone:1:2-4 vampire_ash:0.25 silver_ore:0.5:1-3 navi_dust:0.6:1-2', { poi: ['altar_dyavolsko', 'perperikon'], as: 2.2, model: { weapon: 'axe' }, abilities: ab(['mob_shadowbolt', 11]) }),
-  mob('orfeeva_syanka', 'Орфеева сянка', [16, 18], ['rhodope'], 14, 'wraith', ['#7a90c0', '#e8e0ff'], 'navi_dust:1:2-4 silver_ingot:0.4 edelweiss:0.3 staff_4:0.03', { poi: ['perperikon'], hp: 0.9, dps: 0.78, range: 12, abilities: ab(['mob_dance', 14], ['mob_shadowbolt', 8]) }),
+  mob('orfeeva_syanka', 'Орфеева сянка', [16, 18], ['rhodope'], 14, 'wraith', ['#7a90c0', '#e8e0ff'], 'navi_dust:1:2-4 silver_ingot:0.4 edelweiss:0.3 staff_4:0.03', { poi: ['perperikon'], hp: 0.93, dps: 0.76, range: 12, abilities: ab(['mob_dance', 14], ['mob_shadowbolt', 8]) }),
 ];
 const RILA = [
-  mob('snezhen_valk', 'Белият вълк', [17, 19], ['rila'], 26, 'wolf', ['#e8ecf0', '#9ab0c0'], 'thick_hide:0.9:1-2 wool:0.9:2-4 fang:0.8:1-2 meat:0.5:1-2', { pack: PACK, habitat: 'forest', hp: 1.12, dps: 1.1, as: 1.7, speed: 6.8, model: { scale: 1.15 }, abilities: ab(['mob_howl', 14, 0.6]) }),
+  mob('snezhen_valk', 'Белият вълк', [17, 19], ['rila'], 26, 'wolf', ['#e8ecf0', '#9ab0c0'], 'thick_hide:0.9:1-2 wool:0.9:2-4 fang:0.8:1-2 meat:0.5:1-2', { pack: PACK, habitat: 'forest', hp: 1.35, dps: 1.05, as: 1.7, speed: 7, model: { scale: 1.15 }, abilities: ab(['mob_howl', 14, 0.6]) }),
   mob('samodiva_mob', 'Самодива', [17, 19], ['rila'], 16, 'samodiva', ['#f4f8f0', '#a8f0e0'], 'samodiva_veil:0.7 edelweiss:0.6:1-2 silk:0.5:1-3', { ...neutral, poi: ['rila_lakes'], hp: 0.95, range: 12, as: 2, abilities: ab(['mob_dance', 13], ['mob_roots', 15]) }),
-  mob('ledena_hala', 'Ледена хала', [17, 19], ['rila'], 22, 'wraith', ['#8ac0e8', '#ffffff'], 'storm_feather:0.4:1-2 edelweiss:0.4 silver_ore:0.7:1-3 samodiva_veil:0.12', { habitat: 'high', hp: 1.08, model: { scale: 1.2 }, abilities: ab(['mob_frostbolt', 9]) }),
-  mob('zmeyche', 'Змейче', [18, 20], ['rila'], 24, 'drake', ['#d85a2a', '#ffc860'], 'ember_heart:0.55 zmey_scale:0.8:1-3 dragonglass:0.5:1-2', { habitat: 'high', hp: 1.05, dps: 0.9, abilities: ab(['mob_firespit', 9]) }),
+  mob('ledena_hala', 'Ледена хала', [17, 19], ['rila'], 22, 'wraith', ['#8ac0e8', '#ffffff'], 'storm_feather:0.4:1-2 edelweiss:0.4 silver_ore:0.7:1-3 samodiva_veil:0.12', { habitat: 'high', hp: 1.25, dps: 0.95, model: { scale: 1.2 }, abilities: ab(['mob_frostbolt', 9]) }),
+  mob('zmeyche', 'Змейче', [18, 20], ['rila'], 24, 'drake', ['#d85a2a', '#ffc860'], 'ember_heart:0.55 zmey_scale:0.8:1-3 dragonglass:0.5:1-2', { habitat: 'high', hp: 1.1, dps: 0.85, abilities: ab(['mob_firespit', 9]) }),
   mob('ispolin', 'Леден исполин', [19, 20], ['rila'], 8, 'troll', ['#9ab8d0', '#e8f4ff'], 'stone_heart:0.9:1-2 silver_ingot:1:1-3 dragonglass:0.8:1-3 axe_5:0.05', { poi: ['vihren', 'vitosha'], elite: true, hp: 2.6, dps: 1.4, as: 2.8, speed: 4.8, armor: 9, model: { scale: 1.6 }, abilities: ab(['mob_slam', 10], ['mob_frostbolt', 13]) }),
 ];
 // Именувани елити: един на света, със своя плячка (u_*). Искат приятел или две нива отгоре.
@@ -133,8 +159,6 @@ export const DUNGEON_SCALE = {
   mob: { hp: [0.21, 0.4, 0.58, 0.75, 0.9], damage: [0.16, 0.29, 0.42, 0.54, 0.65] },
   boss: { hp: [0.18, 0.36, 0.53, 0.69, 0.84], damage: [0.12, 0.27, 0.4, 0.52, 0.63] },
 };
-/** Един от списъка, най-много: записите с еднакъв pick делят едно хвърляне (G.rollLoot). Сборът на chance е шансът да падне нещо; 1 = сигурно. */
-const pick = (group, total, ids) => ids.split(' ').map((item, i, l) => ({ item, chance: total / l.length, min: 1, max: 1, pick: group }));
 const TOMB = ['danube', 'ludogorie'], CAVE = ['danube', 'balkan'], SUNK = ['strandzha'];
 const deep = (dungeon, regions) => (id, name, level, shape, colors, loot, o = {}) => {
   const m = mob(id, name, level, regions, 0, shape, colors, loot + (o.elite === false ? '' : ' bag_8:0.05 bag_10:0.06 bag_12:0.03'), { dungeon, elite: true, aggro: 10, armor: 6, xp: 0.36, ...o, hp: 3 * (o.hp ?? 1), dps: 1.9 * (o.dps ?? 1), bags: '' });
@@ -142,7 +166,8 @@ const deep = (dungeon, regions) => (id, name, level, shape, colors, loot, o = {}
 };
 const lord = (dungeon, regions, last) => (id, name, L, shape, colors, loot, rare, epic, scale, abilities, o = {}) => {
   const m = mob(id, name, [L, L], regions, 0, shape, colors, loot, { dungeon, boss: true, as: 2.4, range: 4, speed: 5.8, aggro: 14, leash: 60, armor: 7, xp: last ? 0.7 : 0.45, abilities, ...o, hp: (last ? 20 : 16) * (o.hp ?? 1), dps: (last ? 3 : 2.7) * (o.dps ?? 1), bags: last ? 'bag_12:0.35 bag_16:0.15' : 'bag_12:0.25 bag_16:0.05', model: { scale, ...o.model } });
-  m.loot.push(...pick('rare', 1, rare), ...pick('epic', last ? 0.36 : 0.12, epic)); return m;
+  const more = SPECIAL[id].split(' '), of = (k) => more.filter((x) => x.startsWith(k)); // малките места са в същото хвърляне: броят на предметите не расте
+  m.loot.push(...pick('rare', 1, [rare, ...of('u_')].join(' ')), ...pick('epic', last ? 0.36 : 0.12, [epic, ...of('e_')].join(' '))); return m;
 };
 const tomb = deep('grobnica', TOMB), cave = deep('peshtera', CAVE), sunk = deep('krepost', SUNK), minion = { elite: false, hp: 0.3, dps: 0.4, xp: 0.5 };
 const DUNGEON = [
@@ -172,4 +197,6 @@ const DUNGEON = [
   lord('krepost', SUNK, true)('d_boss_mornik', 'Морникът', 17, 'troll', ['#3a7a80', '#b8f0e0'], 'black_pearl:1:4-8 dragonglass:1:3-6 silver_ingot:1:4-8 potion_heal_4:0.6:1-2', 'u_mornik_legs u_mornik_bow u_mornik_staff u_mornik_vest', 'e_mornik_trident e_mornik_cape e_mornik_pearl', 1.9,
     ab(['d_mornik_anchor', 10], ['d_mornik_wave', 14], ['d_mornik_whirl', 18], ['d_mornik_depths', 20], ['d_mornik_call', 36, 0.6])),
 ];
-export const MOBS = byId([...LUDOGORIE, ...COAST, ...DANUBE, ...BALKAN, ...THRACE, ...STRANDZHA, ...RHODOPE, ...RILA, ...ELITES, ...TRAVELERS, ...BOSSES, ...DUNGEON]);
+const ALL = [...LUDOGORIE, ...COAST, ...DANUBE, ...BALKAN, ...THRACE, ...STRANDZHA, ...RHODOPE, ...RILA, ...ELITES, ...TRAVELERS, ...BOSSES, ...DUNGEON];
+for (const m of ALL) m.loot.push(...smallLoot(m));
+export const MOBS = byId(ALL);

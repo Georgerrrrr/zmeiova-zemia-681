@@ -1,11 +1,20 @@
 // Предмети. Екипировката се смята от ниво на предмета (il), място и качество; имената и описанията са ръчни.
 // Допълнителни полета извън договора (за рендер и рецепти): family, tier (1..5), armorClass.
 import { byId } from './util.js';
+import { accessories } from './accessories.js';
 
 const TIER_IL = [1, 2, 6, 10, 14, 18];
 const TIER_COLOR = ['#8a7a66', '#a08a68', '#c8763c', '#9aa3ad', '#dfe6f0', '#e0603a'];
 const Q_MULT = [0.9, 1, 1.15, 1.3, 1.5];
-const SLOT_W = { head: 0.6, chest: 1, legs: 0.8, cape: 0.4, offhand: 0.7, weapon: 1 };
+const SLOT_W = { head: 0.6, chest: 1, legs: 0.8, cape: 0.4, offhand: 0.7, weapon: 1,
+  shoulders: 0.11, hands: 0.09, feet: 0.09, waist: 0.09, wrist: 0.07, neck: 1, ring: 1, trinket: 1 }; // десетте малки места заедно дават около 15 % сила
+/** Малките места струват повече, отколкото носят: цената е по изработката. */
+const VALUE_W = { ...SLOT_W, shoulders: 0.3, hands: 0.25, feet: 0.25, waist: 0.25, wrist: 0.2, neck: 0.3, ring: 0.25, trinket: 0.3 };
+/** Характер на малките места: множител върху показателите на бронята; extra(il) е собствената им добавка. */
+const SLOT_BIAS = {
+  shoulders: { armor: 1.3, power: 0.8 }, wrist: { power: 1.5, hp: 0.7 }, hands: { power: 1.4, armor: 0.7, extra: (il) => ({ crit: (0.4 + 0.12 * il) / 1000 }) },
+  waist: { hp: 1.5, power: 0.7 }, feet: { power: 0.7, extra: (il) => ({ stamina: 1 + 0.25 * il }) },
+};
 const HEAVY = ['warrior', 'berserker'], LEATHER = ['warrior', 'berserker', 'ranger', 'rogue'];
 const r = Math.round;
 /** Екипировка: семейство → характеристики за ниво il и множител m. */
@@ -17,6 +26,11 @@ const ARMOR = {
   shield: (il, w) => ({ hp: r((3 + 2 * il) * w), armor: r((8 + 8 * il) * w), block: r((30 + 6 * il) * w / SLOT_W.offhand) / 1000 }), // само щитът дава сериозен блок
   bells: (il, w) => ({ hp: r((3 + 1.8 * il) * w), power: r((1 + 0.8 * il) * w), stamina: r((4 + 0.8 * il) * w) }),
   amulet: (il, w) => ({ hp: r((2 + 1.2 * il) * w), power: r((1 + 0.8 * il) * w), res: r((3 + il) * w), crit: r(0.8 * il * w) / 1000 }),
+  neck: (il, w) => ({ hp: r((2 + 0.35 * il) * w), power: r((0.3 + 0.09 * il) * w), res: r((2 + 0.4 * il) * w) }),
+  ring_a: (il, w) => ({ power: r((0.6 + 0.12 * il) * w), crit: r((1 + 0.2 * il) * w) / 1000 }),
+  ring_b: (il, w) => ({ hp: r((2 + 0.35 * il) * w), armor: r((2 + 0.5 * il) * w) }),
+  trinket_a: (il, w) => ({ crit: r((2 + 0.3 * il) * w) / 1000, parry: r((1 + 0.2 * il) * w) / 1000 }),
+  trinket_b: (il, w) => ({ hpRegen: r((3 + il) * w) / 10, healingDone: r((2 + 0.35 * il) * w) / 1000, hp: r((1 + 0.2 * il) * w) }),
 };
 const WEAPONS = { // speed, множител на щетите в секунда, обхват, сила/ниво
   sword: [2, 1, 3.2, 0.55], axe: [2.6, 1.1, 3.2, 0.5], mace: [2.4, 1.05, 3.2, 0.55],
@@ -28,17 +42,18 @@ const FAM = { // семейство → място, икона, класове
   cape: { slot: 'cape', icon: 'cape' }, shield: { slot: 'offhand', icon: 'shield', classes: ['warrior'] },
   bells: { slot: 'offhand', icon: 'bell', classes: ['berserker'] },
   amulet: { slot: 'offhand', icon: 'amulet', classes: ['mage', 'priest', 'ranger', 'rogue'] },
+  neck: { slot: 'neck', icon: 'necklace' }, ring_a: { slot: 'ring', icon: 'ring' }, ring_b: { slot: 'ring', icon: 'ring' }, trinket_a: { slot: 'trinket', icon: 'trinket' }, trinket_b: { slot: 'trinket', icon: 'trinket' },
   sword: { classes: ['warrior', 'rogue'] }, axe: { classes: ['warrior', 'berserker'] }, mace: { classes: ['warrior', 'berserker', 'priest'] },
   dagger: { classes: ['rogue', 'mage'] }, staff: { classes: ['mage', 'priest'] }, bow: { classes: ['ranger'] },
 };
-const SLOT_ICON = { head: 'helmet', chest: 'armor', legs: 'legs' };
+const SLOT_ICON = { head: 'helmet', chest: 'armor', legs: 'legs', shoulders: 'pauldron', wrist: 'bracer', hands: 'gloves', waist: 'belt', feet: 'boots' };
 function gear(id, family, tier, quality, name, desc, o = {}) {
   const f = FAM[family], isWeapon = family in WEAPONS;
   const slot = isWeapon ? 'weapon' : o.slot || f.slot;
   const il = o.il ?? TIER_IL[tier], m = Q_MULT[quality], w = SLOT_W[slot] * m;
   const it = { id, name, desc, icon: o.icon || (isWeapon ? family : f.icon || SLOT_ICON[slot]), color: o.color || TIER_COLOR[tier],
     type: isWeapon ? 'weapon' : 'armor', slot, quality, stack: 1, level: il, family, tier,
-    value: Math.max(1, r(3.2 * Math.pow(il, 1.5) * SLOT_W[slot] * m * m)) };
+    value: Math.max(1, r(3.2 * Math.pow(il, 1.5) * VALUE_W[slot] * m * m)) };
   if (f.classes) it.classes = o.classes || f.classes;
   if (f.armorClass) it.armorClass = f.armorClass;
   if (isWeapon) {
@@ -49,6 +64,14 @@ function gear(id, family, tier, quality, name, desc, o = {}) {
     if (PARRY[family]) it.stats.parry = r((PARRY[family][0] + PARRY[family][1] * il) * m) / 1000;
     if (family === 'dagger' || family === 'bow') it.stats.crit = r((5 + il) * m) / 1000;
   } else it.stats = ARMOR[family](il, w);
+  const bias = !isWeapon && SLOT_BIAS[slot];
+  if (bias) { // закръгля се след множителя, за да се усеща разликата и на ниските нива; живот поне 1
+    const raw = ARMOR[family](il, w * 1000), plus = bias.extra?.(il) || {}; it.stats = {};
+    for (const k in raw) { const v = raw[k] / 1000 * (bias[k] || 1); it.stats[k] = k === 'crit' ? r(v * 1000) / 1000 : r(v); }
+    for (const k in plus) it.stats[k] = r(((it.stats[k] || 0) + plus[k] * m) * 1000) / 1000;
+    if (plus.stamina) it.stats.stamina = r(plus.stamina * m);
+    it.stats.hp = Math.max(1, it.stats.hp);
+  }
   for (const k in o.stats || {}) it.stats[k] = r(((it.stats[k] || 0) + o.stats[k]) * 1000) / 1000;
   for (const k in it.stats) if (!it.stats[k]) delete it.stats[k];
   return it;
@@ -425,4 +448,4 @@ const MISC = [
   mat('saddle_horse', 'Оседлан степен кон', 'saddle', '#8a5f34', 20, 'Нисък, рошав и неуморим. Викаш го и идва. Иска ниво 5.', { type: 'misc', quality: 2, stack: 1, level: 5 }),
   mat('martenitsa', 'Бяло-червен конец', 'thread', '#e0404a', 1, 'Вързан от Аспарух на крака на сокола. Носи здраве.', { type: 'misc', quality: 1, stack: 5 }),
 ];
-export const ITEMS = byId([...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...NAMED, ...DUNGEON, ...REWARD, ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...BAGS, ...LEGACY, ...MISC]);
+export const ITEMS = byId([...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...NAMED, ...DUNGEON, ...REWARD, ...accessories(gear, ladder), ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...BAGS, ...LEGACY, ...MISC]);

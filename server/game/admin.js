@@ -30,8 +30,8 @@ export function installAdmin(G) {
     if (p.level < n) { let need = -p.xp; for (let l = p.level; l < n; l++) need += xpForLevel(l); world.gainXp(p, need); } // наведнъж: един надпис вместо деветнайсет
     if (p.level > n) {
       const heavy = EQUIP_SLOTS.filter((k) => (ITEMS[p.equipment[k]?.item]?.level || 1) > n);
-      if (p.inventory.filter((x) => !x).length < heavy.length) return s.error(tx('Раницата е пълна.'));
-      for (const k of heavy) { addItem(p.inventory, p.equipment[k].item, 1); p.equipment[k] = null; }
+      const off = heavy.map((k) => ({ item: p.equipment[k].item, qty: 1 })); for (const k of heavy) p.equipment[k] = null;
+      if (off.length) G.give(p, off); // непобралото се чака в торба на земята
       p.level = n; p.xp = 0; p.talents = {}; p.questVer++; G.invChanged(p);
       world.dirty(p, 'level', 'xp', 'xpNext', 'talents', 'talentPoints', 'equipment');
     }

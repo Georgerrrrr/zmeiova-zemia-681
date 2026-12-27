@@ -7,10 +7,12 @@ const cost = (text, n = 1) => text.split(' ').map((p) => { const [item, q] = p.s
 const R = (out, qty, mats, station, prof, profLevel, xp, level) => ({ id: out, out: { item: out, qty }, cost: cost(mats), station, prof, profLevel, xp, level });
 
 const TIER_PROF = [0, 0, 1, 20, 40, 60], TIER_XP = [0, 0, 110, 320, 550, 800];
-const N = { head: 3, chest: 5, legs: 4, cape: 3, offhand: 3, weapon: 4 };
+const N = { head: 3, chest: 5, legs: 4, cape: 3, offhand: 3, weapon: 4,
+  shoulders: 3, wrist: 2, hands: 2, waist: 2, feet: 2, neck: 2, ring: 1, trinket: 1 };
 const CRAFT = { heavy: ['smithing', 'forge'], sword: ['smithing', 'forge'], axe: ['smithing', 'forge'], mace: ['smithing', 'forge'], dagger: ['smithing', 'forge'], bells: ['smithing', 'forge'],
   leather: ['leatherworking', 'workbench'], cape: ['leatherworking', 'workbench'], cloth: ['tailoring', 'loom'],
-  bow: ['woodcarving', 'workbench'], staff: ['woodcarving', 'workbench'], shield: ['woodcarving', 'workbench'], amulet: ['runes', 'workbench'] };
+  bow: ['woodcarving', 'workbench'], staff: ['woodcarving', 'workbench'], shield: ['woodcarving', 'workbench'], amulet: ['runes', 'workbench'],
+  neck: ['runes', 'workbench'], ring_a: ['smithing', 'forge'], ring_b: ['runes', 'workbench'], trinket_a: ['woodcarving', 'workbench'], trinket_b: ['leatherworking', 'workbench'] };
 const METAL = ['wood:n flint:h', 'copper_ingot:n wood:2', 'iron_ingot:n finewood:2', 'silver_ingot:n iron_ingot:2 thick_leather:1', 'dragonglass:n silver_ingot:3 ember_heart:1'];
 const MAT = {
   heavy: ['leather:h bone:n', 'copper_ingot:n leather:2', 'iron_ingot:n leather:3', 'silver_ingot:n iron_ingot:2 thick_leather:2', 'zmey_scale:n silver_ingot:3 thick_leather:2'],
@@ -24,9 +26,21 @@ const MAT = {
   staff: ['wood:n resin:1', 'finewood:n copper_ingot:2', 'finewood:n navi_dust:3 iron_ingot:1', 'living_bark:n silver_ingot:2', 'living_bark:n dragonglass:3 ember_heart:1'],
   bow: ['wood:n thread:2', 'finewood:n horn:1 resin:2', 'finewood:n horn:2 feather:4', 'finewood:n silk:3 silver_ingot:2', 'living_bark:n zmey_scale:2 silk:4'],
 };
+/** Малките места: по-малко суровина, същите занаяти и нива. */
+const SMALL = {
+  heavy: ['leather:1 bone:n', 'copper_ingot:n leather:1', 'iron_ingot:n leather:1', 'silver_ingot:n thick_leather:1', 'zmey_scale:n silver_ingot:1'],
+  leather: ['leather:h thread:1', 'leather:n wool:2 thread:1', 'thick_leather:n thread:2', 'thick_leather:n silk:2', 'thick_leather:n zmey_scale:1 silk:1'],
+  cloth: ['linen:h thread:1', 'linen:n wool:2 thread:1', 'wool_cloth:h rose:2 thread:2', 'wool_cloth:h silk:n', 'samodiva_veil:1 silk:n edelweiss:1'],
+  neck: ['stone:3 thread:1', 'copper_ingot:n thread:1', 'iron_ingot:n navi_dust:1', 'silver_ingot:n navi_dust:2', 'zmey_scale:n silver_ingot:1'],
+  ring_a: ['bone:3 flint:1', 'copper_ingot:2 feather:1', 'iron_ingot:2 horn:1', 'silver_ingot:2 storm_feather:1', 'dragonglass:2 silver_ingot:1'],
+  ring_b: ['wood:3 resin:1', 'copper_ingot:2 sage:2', 'iron_ingot:2 horn:1', 'silver_ingot:2 rose:2', 'silver_ingot:1 ember_heart:1'],
+  trinket_a: ['fang:1 thread:1', 'copper_ingot:1 bone:4', 'horn:2 venom:1', 'silver_ingot:1 finewood:3 storm_feather:1', 'dragonglass:2 living_bark:1'],
+  trinket_b: ['sage:3 thread:1', 'leather:1 navi_dust:3', 'thick_leather:1 rose:3', 'silver_ingot:1 thick_leather:1 sage:3', 'edelweiss:3 silk:1'],
+};
+const SMALL_SLOTS = ['shoulders', 'wrist', 'hands', 'waist', 'feet', 'neck', 'ring', 'trinket'];
 const ladders = Object.values(ITEMS).filter((it) => it.family && it.tier >= 1 && /_[1-5]$/.test(it.id)).map((it) => {
   const [prof, station] = CRAFT[it.family], t = it.tier;
-  return { id: it.id, out: { item: it.id, qty: 1 }, cost: cost(MAT[it.family][t - 1], N[it.slot]),
+  return { id: it.id, out: { item: it.id, qty: 1 }, cost: cost((SMALL_SLOTS.includes(it.slot) ? SMALL : MAT)[it.family][t - 1], N[it.slot]),
     station: t === 1 ? 'workbench' : station, prof: t === 1 ? null : prof, profLevel: TIER_PROF[t], xp: TIER_XP[t], level: it.level };
 });
 
@@ -57,6 +71,22 @@ const MASTERWORK = [
   master('m_glass_dagger', 'dragonglass:6 silver_ingot:3 venom:6', 'smithing', 'forge', 70, 1000),
   master('m_ember_amulet', 'ember_heart:5 silver_ingot:4 edelweiss:3', 'runes', 'workbench', 70, 1000),
   master('m_ember_bells', 'silver_ingot:8 ember_heart:4 zmey_scale:3', 'smithing', 'forge', 70, 1000),
+  // малките места
+  master('m_martenitsa_cuffs', 'linen:2 thread:6 raspberry:4', 'tailoring', 'loom', 10, 200),
+  master('m_wolf_shoulders', 'leather:4 fang:4 wool:4', 'leatherworking', 'workbench', 10, 200),
+  master('m_survachka', 'horn:1 wool:4 thread:4', 'woodcarving', 'workbench', 10, 200),
+  master('m_shell_necklace', 'crab_shell:5 black_pearl:2 thread:3', 'runes', 'workbench', 10, 200),
+  master('m_ram_shoulders', 'iron_ingot:4 horn:3 leather:2', 'smithing', 'forge', 30, 480),
+  master('m_tamga_ring', 'iron_ingot:3 avar_buckle:1 stone_heart:1', 'smithing', 'forge', 32, 480),
+  master('m_falconer_bracer', 'thick_leather:2 feather:8 horn:1', 'leatherworking', 'workbench', 30, 480),
+  master('m_pafti_belt', 'wool_cloth:2 silver_ingot:1 rose:4', 'tailoring', 'loom', 30, 480),
+  master('m_rider_boots', 'silver_ingot:4 iron_ingot:2 thick_leather:2', 'smithing', 'forge', 50, 760),
+  master('m_rune_torque', 'silver_ingot:4 navi_dust:6', 'runes', 'workbench', 50, 760),
+  master('m_red_muska', 'thick_leather:2 silk:4 navi_dust:4', 'leatherworking', 'workbench', 50, 760),
+  master('m_scale_gauntlets', 'zmey_scale:4 silver_ingot:2 ember_heart:1', 'smithing', 'forge', 70, 1000),
+  master('m_silent_boots', 'thick_leather:4 silk:5 vampire_ash:3', 'leatherworking', 'workbench', 70, 1000),
+  master('m_edelweiss_shawl', 'silk:5 edelweiss:6 wool_cloth:2', 'tailoring', 'loom', 70, 1000),
+  master('m_ember_ring', 'silver_ingot:3 ember_heart:3', 'runes', 'workbench', 70, 1000),
 ];
 // Легендите искат трофеи, не занаят: всеки клас може да изкове своята.
 const LEGENDS = [

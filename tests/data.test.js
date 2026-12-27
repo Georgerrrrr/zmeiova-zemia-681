@@ -2,10 +2,9 @@
 // SHOW=1 node --test tests/data.test.js показва таблиците с баланса.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import * as DATA from '../shared/data/index.js';
-import { REGIONS, EQUIP_SLOTS, MAX_LEVEL, PROF_MAX, DAY_MS, SPEED } from '../shared/constants.js';
+import { REGIONS, EQUIP_SLOTS, slotsOf, slotFor, MAX_LEVEL, PROF_MAX, DAY_MS, SPEED } from '../shared/constants.js';
 import { POIS, CITIES } from '../shared/geo.js';
 import * as WORLD from '../shared/world.js';
 import { deriveStats, armorReduction, mobDamageAt, mobHpAt, xpForLevel, mobXp, talentPointsAt, profXpFor } from '../shared/formulas.js';
@@ -14,13 +13,15 @@ import { buildAI } from '../server/game/ai-core.js';
 import { SELL_RATE } from '../server/game/items.js';
 import { DUNGEONS, DUNGEON_LIST } from '../shared/dungeons.js';
 import { DUNGEON_SCALE } from '../shared/data/mobs.js';
+import { ICONS as DRAWN } from '../client/js/ui/icons.js';
+import { createUpgrade } from '../client/js/ui/upgrade.js';
+import { bestGear } from '../server/game/admin.js';
 import { localize, loadTexts, textTargets, mergeText } from '../shared/data/localize.js';
 
 const { RACES, CLASSES, PROFESSIONS, ABILITIES, AURAS, ITEMS, RECIPES, MOBS, NPCS, QUESTS, PIECES, TALENTS, VOICE } = DATA;
 const { NODE_TYPES } = WORLD;
 const all = Object.values, SHOW = !!process.env.SHOW;
-const contract = readFileSync(new URL('../docs/CONTRACT.md', import.meta.url), 'utf8');
-const ICONS = new Set(contract.match(/^ICONS \(.*?\): (.*)$/m)[1].replace(/\([^)]*\)/g, '').split(/\s+/));
+const ICONS = new Set(DRAWN); // истината е файлът, който ги рисува
 const has = (table, id, from) => assert.ok(Object.hasOwn(table, id), `${from}: няма „${id}“`);
 const oneOf = (v, list, from) => assert.ok(list.includes(v), `${from}: непозволена стойност „${v}“`);
 const KINDS = ['sword', 'axe', 'mace', 'dagger', 'staff', 'bow'];
@@ -90,7 +91,7 @@ test('умения и аури', () => {
 test('предмети, рецепти, части: верни схеми и препратки', () => {
   for (const i of all(ITEMS)) {
     oneOf(i.type, ['weapon', 'armor', 'tool', 'food', 'potion', 'material', 'trophy', 'misc', 'bag'], i.id); assert.equal(i.type === 'bag', 'slots' in i, i.id); assert.ok(i.quality >= 0 && i.quality <= 4 && i.stack >= 1 && i.level >= 1 && i.level <= MAX_LEVEL && Number.isInteger(i.value) && i.value > 0, i.id);
-    if (i.slot) oneOf(i.slot, EQUIP_SLOTS, i.id); for (const c of i.classes || []) has(CLASSES, c, i.id); for (const k in i.stats || {}) oneOf(k, STATS, i.id);
+    if (i.slot) assert.ok(slotsOf(i.slot).length, `${i.id}: няма място „${i.slot}“`); for (const c of i.classes || []) has(CLASSES, c, i.id); for (const k in i.stats || {}) oneOf(k, STATS, i.id);
     assert.equal(i.type === 'weapon' || i.type === 'armor', !!i.slot, i.id); if (i.type === 'weapon') { oneOf(i.weapon.kind, KINDS, i.id); assert.ok(i.weapon.damage[0] < i.weapon.damage[1]); }
     if (i.type === 'weapon') assert.ok(all(CLASSES).some((c) => c.weapons.includes(i.weapon.kind) && (!i.classes || i.classes.includes(c.id))), `никой не може да носи ${i.id}`);
   }
@@ -283,23 +284,25 @@ test('реплики', () => {
 
 // ---------- бой клас срещу моб на еднакво ниво ----------
 const lcg = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
+/** Местата, добавени в 0.3.44. Герой с old носи само старите шест. */
+const SMALL = new Set(['neck', 'shoulders', 'wrist', 'hands', 'waist', 'feet', 'ring', 'trinket']), JEWELS = ['neck', 'ring_a', 'ring_b', 'trinket_a', 'trinket_b'];
 /** Обикновен играч: общодостъпна екипировка за нивото, две ястия, талантите в бойния клон. */
-function outfit(classId, level) {
+function outfit(classId, level, old = false) {
   const c = CLASSES[classId], eq = Object.fromEntries(Object.entries(c.startEquip).map(([s, item]) => [s, { item }])), armor = { warrior: 'heavy', berserker: 'leather', ranger: 'leather', rogue: 'leather' }[classId] || 'cloth';
   const off = { warrior: 'shield', berserker: 'bells' }[classId] || 'amulet', kind = { berserker: 'axe', rogue: 'dagger' }[classId] || c.weapons[0];
-  for (const it of all(ITEMS)) if (it.slot && it.quality <= 1 && it.tier && it.level <= level && [armor, off, kind, 'cape'].includes(it.family) && it.level >= (ITEMS[eq[it.slot]?.item]?.level || 0)) eq[it.slot] = { item: it.id };
+  for (const it of all(ITEMS)) if (it.slot && !(old && SMALL.has(it.slot)) && it.quality <= 1 && it.tier && it.level <= level && [armor, off, kind, 'cape', ...JEWELS].includes(it.family)) { const at = slotFor(eq, it, ITEMS); if (it.level >= (ITEMS[eq[at]?.item]?.level || 0)) eq[at] = { item: it.id }; }
   const foods = all(ITEMS).filter((i) => i.food && i.level <= level && i.level < 18).sort((a, b) => b.food.hp - a.food.hp).slice(0, 2).map((i) => ({ item: i.id }));
   const talents = {}; let pts = talentPointsAt(level); for (const b of classId === 'warrior' || classId === 'priest' ? [1, 0] : [0, 1]) for (const t of all(TALENTS)) if (t.classId === classId && t.branch === b) { const n = Math.min(pts, t.maxRank); if (n) { talents[t.id] = n; pts -= n; } }
   return { classId, race: 'slav', level, equipment: eq, foods, talents };
 }
-function duel(classId, level, mobId, seed) {
+function duel(classId, level, mobId, seed, old = false) {
   const deps = { ABILITIES, AURAS, MOBS, ITEMS, CLASSES, PIECES, TALENTS, POIS: {}, REGIONS, heightAt: () => 0, isWalkable: () => true, inSafeZone: () => false, regionAt: () => 'ludogorie', slopeAt: () => 0, armorReduction, mobDamageAt, mobHpAt };
   let n = 0; const w = { now: 0, entities: new Map(), players: new Map(), structures: new Map(), rng: lcg(seed), newId: () => ++n, add: (e) => w.entities.set(e.id, e), remove: (id) => w.entities.delete(id),
     nearby: (x, z, r, f) => [...w.entities.values()].filter((e) => Math.hypot(e.x - x, e.z - z) <= r && (!f || f(e))), emit() {}, emitAll() {}, send() {}, toast() {}, dirty() {}, place(p, x, y, z) { p.x = x; p.y = y; p.z = z; }, gainXp() {}, onMobKilled() {}, onPlayerDied() {},
     recalc(p) { const s = deriveStats(p); for (const a of p.auras) for (const k in AURAS[a.aura].add || {}) s[k] += AURAS[a.aura].add[k]; p.stats = s; p.maxHp = s.maxHp; p.maxRes = s.maxRes; p.maxStamina = s.maxStamina; }, damageStructure() {}, structuresNear: () => [], sameParty: () => false };
   w.now = DAY_MS / 2; if (MOBS[mobId].night) w.now = DAY_MS * 0.05;
   w.combat = buildCombat(w, deps); w.ai = buildAI(w, w.combat, deps);
-  const p = { id: w.newId(), kind: 'player', name: 'и', x: 0, y: 0, z: 0, yaw: 0, anim: 'idle', auras: [], cast: null, target: null, dead: false, combatUntil: 0, cooldowns: {}, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0, pvp: false, ...outfit(classId, level) };
+  const p = { id: w.newId(), kind: 'player', name: 'и', x: 0, y: 0, z: 0, yaw: 0, anim: 'idle', auras: [], cast: null, target: null, dead: false, combatUntil: 0, cooldowns: {}, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0, pvp: false, ...outfit(classId, level, old) };
   w.players.set(p.id, p); w.add(p); w.recalc(p); p.hp = p.maxHp; p.stamina = p.maxStamina; p.res = CLASSES[classId].resource === 'rage' ? 0 : p.maxRes;
   const ranged = ['mage', 'priest', 'ranger'].includes(classId), m = w.ai.summon(mobId, 0, ranged ? 22 : 12); m.level = level; m.maxHp = m.hp = mobHpAt(m.def, level);
   const dmg = mobDamageAt(m.def, level); m.stats.power = dmg; m.stats.weapon.damage = [dmg * 0.85, dmg * 1.15];
@@ -324,14 +327,14 @@ function duel(classId, level, mobId, seed) {
   return { win: m.dead && !p.dead, time: (w.now - start) / 1000, left: Math.max(0, p.hp) / p.maxHp };
 }
 
-test('баланс: всеки клас бие моб на своето ниво за 8-20 сек и остава с 30-70% живот', () => {
+for (const old of [false, true]) test(`баланс (${old ? 'само старите шест места' : 'всички места'}): всеки клас бие моб на своето ниво за 8-20 сек и остава с 30-70% живот`, () => {
   const foes = all(MOBS).filter((m) => m.behavior === 'hostile' && !m.dungeon && !m.boss && !m.elite), LV = [2, 4, 6, 8, 10, 12, 14, 16, 18, 20], table = {}, sum = {};
   const mobRows = {};
   for (const c in CLASSES) {
     const rows = [];
     for (const L of LV) {
       const list = foes.filter((m) => m.level[0] <= L && m.level[1] >= L); if (!list.length) list.push(MOBS.valk);
-      const res = list.flatMap((m) => [1, 2, 3, 4].map((s) => { const r = duel(c, L, m.id, s * 97 + L); const k = (mobRows[m.id] ||= []); k.push(r); return r; }));
+      const res = list.flatMap((m) => [1, 2, 3, 4].map((s) => { const r = duel(c, L, m.id, s * 97 + L, old); const k = (mobRows[m.id] ||= []); k.push(r); return r; }));
       const avg = (k) => res.reduce((n, r) => n + +r[k], 0) / res.length, row = { L, time: avg('time'), left: avg('left'), wins: avg('win') }; rows.push(row);
       (table[CLASSES[c].name] ||= {})[L] = `${row.time.toFixed(0)}с ${Math.round(row.left * 100)}%${row.wins < 1 ? ` (${Math.round(row.wins * 100)})` : ''}`;
     }
@@ -341,6 +344,33 @@ test('баланс: всеки клас бие моб на своето ниво
   for (const c in sum) {
     for (const r of sum[c]) { assert.ok(r.time >= 7 && r.time <= 21, `${c} ниво ${r.L}: ${r.time.toFixed(1)} сек`); assert.ok(r.left >= 0.27 && r.left <= 0.75, `${c} ниво ${r.L}: остава ${Math.round(r.left * 100)}%`); assert.ok(r.wins >= 0.9, `${c} ниво ${r.L}: печели ${Math.round(r.wins * 100)}%`); }
   }
+});
+
+/** Силата е същата мярка като стрелката „по-добър от носения“: щети и издръжливост на целия герой, по ролята на класа. */
+test('новите места: пълният комплект прави героя най-много с 18% по-силен от стария пълен комплект', () => {
+  const { heroScore } = createUpgrade({ ITEMS, CLASSES, deriveStats, armorReduction, slotFor }), table = {};
+  const sets = { общодостъпен: (c, L) => outfit(c, L).equipment, най_добър: (c, L) => Object.fromEntries(Object.entries(bestGear(c, L)).map(([k, i]) => [k, { item: i.id }])) };
+  for (const classId in CLASSES) for (const level of [5, 10, 15, 20]) for (const kind in sets) {
+    const full = sets[kind](classId, level), old = Object.fromEntries(Object.entries(full).filter(([, e]) => !SMALL.has(ITEMS[e.item].slot)));
+    assert.equal(Object.keys(full).length - Object.keys(old).length, 10, `${classId} ${level} ${kind}: не всички десет места са пълни`);
+    assert.equal(new Set(Object.values(full).map((e) => e.item)).size, Object.keys(full).length, 'повторен предмет');
+    const me = { classId, race: 'slav', level, talents: outfit(classId, level).talents }, k = Math.exp(heroScore(me, full) - heroScore(me, old)); (table[`${CLASSES[classId].name} ${kind}`] ||= {})[level] = +k.toFixed(3);
+    assert.ok(k > 1.02 && k <= 1.18, `${classId} ниво ${level}, ${kind}: ${k.toFixed(3)}`);
+  }
+  if (SHOW) console.table(table);
+});
+
+test('новите места: стълбици, по две двойки на ниво, сини и епични за всяко място и вид броня', () => {
+  const list = all(ITEMS).filter((i) => SMALL.has(i.slot)); if (SHOW) { const t = {}; for (const i of list) (t[i.slot] ||= {})[['сиви', 'зелени', 'сини', 'епични'][i.quality]] = (t[i.slot][['сиви', 'зелени', 'сини', 'епични'][i.quality]] || 0) + 1; console.table(t); }
+  for (const s of ['shoulders', 'wrist', 'hands', 'waist', 'feet']) for (const f of ['heavy', 'leather', 'cloth']) {
+    for (let t = 1; t <= 5; t++) assert.equal(ITEMS[`${f}_${s}_${t}`]?.slot, s); for (const q of [2, 3]) assert.ok(list.some((i) => i.slot === s && i.family === f && i.quality === q), `${f} ${s}: качество ${q}`);
+  }
+  for (const j of JEWELS) for (let t = 1; t <= 5; t++) { const i = ITEMS[`${j}_${t}`]; assert.ok(i && !i.classes, j); }
+  for (const s of ['neck', 'ring', 'trinket']) for (const q of [2, 3]) assert.ok(list.filter((i) => i.slot === s && i.quality === q && !i.classes).length >= 2, s);
+  for (const i of list) { assert.ok(Object.keys(i.stats).length, i.id); assert.ok(!i.potion, `${i.id}: талисманите са само пасивни`); }
+  // раницата не се залива: обикновен враг дава предмет от новите най-много веднъж на трийсет убийства, елитът веднъж на три, бос на олтар през убийство
+  const chance = (m) => m.loot.filter((l) => SMALL.has(ITEMS[l.item].slot) && !['rare', 'epic'].includes(l.pick)).reduce((n, l) => n + l.chance, 0);
+  for (const m of all(MOBS)) assert.ok(chance(m) <= (m.boss ? 0.5 : m.elite && !m.dungeon ? 0.31 : m.dungeon ? 0.05 : 0.031), `${m.id}: ${chance(m)}`);
 });
 
 // ---------- английски ----------

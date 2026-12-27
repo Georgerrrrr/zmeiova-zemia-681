@@ -6,7 +6,7 @@ import { buildAI } from '../server/game/ai-core.js';
 import { buildChase } from '../server/game/ai-chase.js';
 import { clearLine } from '../shared/los.js';
 import { planSpawns } from '../server/game/ai-spawn.js';
-import { DAY_MS, STAMINA, SPEED } from '../shared/constants.js';
+import { DAY_MS, STAMINA, SPEED, slotsOf } from '../shared/constants.js';
 import * as DATA from '../shared/data/index.js';
 import * as WORLD from '../shared/world.js';
 import { deriveStats, armorReduction, mobDamageAt, mobHpAt, DEFENSE_CAP, HORO_BLESSING } from '../shared/formulas.js';
@@ -303,17 +303,21 @@ const realFlat = { ABILITIES, AURAS, MOBS, ITEMS, CLASSES, PIECES, TALENTS };
 const races = Object.keys(RACES);
 
 /** Екипировка за нивото: качество най-много „рядко" и на едно ниво под героя, както би носил обикновен играч. */
-function gear(classId, level) {
+/** Местата, добавени в 0.3.44; old = герой само със старите шест. */
+const SMALL = ['neck', 'shoulders', 'wrist', 'hands', 'waist', 'feet', 'ring', 'trinket'];
+function gear(classId, level, old = false) {
   const eq = {}, score = (it) => Object.entries(it.stats || {}).reduce((s, [k, v]) => s + v * ({ power: 3, crit: 200, armor: 0.6, hp: 0.5 }[k] || 0.2), 0) + (it.weapon ? (it.weapon.damage[0] + it.weapon.damage[1]) / it.weapon.speed * 3 : 0);
   for (const it of Object.values(ITEMS)) {
     if (!it.slot || it.level > level - 1 || it.quality > 2 || (it.classes?.length && !it.classes.includes(classId)) || (it.weapon && !CLASSES[classId].weapons.includes(it.weapon.kind))) continue;
-    if (it.slot === 'offhand' && classId !== 'warrior') continue;
-    if (!eq[it.slot] || score(it) > score(ITEMS[eq[it.slot].item])) eq[it.slot] = { item: it.id };
+    if (it.slot === 'offhand' && classId !== 'warrior' || old && SMALL.includes(it.slot)) continue;
+    const at = slotsOf(it.slot), i = at.findIndex((k) => !eq[k] || score(it) > score(ITEMS[eq[k].item])); if (i < 0) continue;
+    if (i + 1 < at.length && eq[at[i]]) eq[at[i + 1]] = eq[at[i]]; // по-слабият от двойката минава на второто място
+    eq[at[i]] = { item: it.id };
   }
   return eq;
 }
 function hero(w, classId, level, o = {}) {
-  const p = w.player({ classId, race: 'slav', level, talents: {}, foods: [], equipment: gear(classId, level), party: 1, ...o });
+  const p = w.player({ classId, race: 'slav', level, talents: {}, foods: [], equipment: gear(classId, level, o.old), party: 1, ...o });
   let pts = level - 1; for (const t of Object.values(TALENTS)) if (t.classId === classId && t.branch === 0) { const r = Math.min(pts, t.maxRank); if (r > 0) { p.talents[t.id] = r; pts -= r; } }
   w.recalc(p); p.hp = p.maxHp; p.res = CLASSES[classId].resource === 'rage' ? 0 : p.maxRes; p.stamina = p.maxStamina; return p;
 }
@@ -349,9 +353,9 @@ function brain(w, p, boss, team, skill) {
     if (w.combat.cast(p, a.id, foe.id)) return;
   }
 }
-function bossFight(id, classes, skill, seed = 7, below = 0) {
+function bossFight(id, classes, skill, seed = 7, below = 0, old = false) {
   const def = MOBS[id], w = makeWorld(realFlat, DAY_MS / 2, true); w.rng = lcg(seed); w.tele = [];
-  const lvl = def.level[0] - below, team = classes.map((c, i) => hero(w, c, lvl, { x: 200 + i * 2 - 4, z: 212, race: races[i % races.length] }));
+  const lvl = def.level[0] - below, team = classes.map((c, i) => hero(w, c, lvl, { x: 200 + i * 2 - 4, z: 212, race: races[i % races.length], old }));
   const b = w.ai.summon(id, 200, 200, team[0]); let t = 0, seen = 0, min = 1;
   while (!b.dead && team.some((p) => !p.dead) && t < 900000) {
     w.run(50, () => { for (; seen < w.evs.length; seen++) if (w.evs[seen].k === 'telegraph' && w.evs[seen].src === b.id) w.tele.push(w.evs[seen]); w.tele = w.tele.filter((x) => w.now < x.at + x.dur); for (const p of team) brain(w, p, b, team, skill); });
@@ -519,14 +523,16 @@ test('всеки истински каст на враг, който се пок
 
 test('всеки бос пада от група, но не е тривиален', () => {
   const bosses = Object.values(MOBS).filter((m) => m.boss && !m.dungeon); assert.equal(bosses.length, 6); const rows = [];
+  for (const c of Object.keys(CLASSES)) for (const L of [5, 10, 15, 20]) { const g = gear(c, L), o = gear(c, L, true); assert.equal(Object.keys(g).length - Object.keys(o).length, 10, `${c} ${L}: истински пълен комплект`); }
   for (const b of bosses) {
     const good = [1, 2, 3].map((s) => bossFight(b.id, GROUP, true, s)), solo = ['mage', 'warrior'].map((c) => bossFight(b.id, [c], false, 4)), bad = bossFight(b.id, GROUP, false, 5), trio = bossFight(b.id, GROUP.slice(0, 3), true, 6);
-    rows.push({ boss: b.id, wins: good.filter((r) => r.win).length, time: Math.round(good[0].time), dead: good.map((r) => r.dead).join(), bossLeft: good.map((r) => r.min).join(), solo: solo.map((r) => r.min).join(), badTime: Math.round(bad.time), badWin: bad.win, badDead: bad.dead, trio: trio.win ? Math.round(trio.time) : trio.min });
+    rows.push({ boss: b.id, old: [1, 2, 3].filter((s) => bossFight(b.id, GROUP, true, s, 0, true).win).length, wins: good.filter((r) => r.win).length, time: Math.round(good[0].time), dead: good.map((r) => r.dead).join(), bossLeft: good.map((r) => r.min).join(), solo: solo.map((r) => r.min).join(), badTime: Math.round(bad.time), badWin: bad.win, badDead: bad.dead, trio: trio.win ? Math.round(trio.time) : trio.min });
   }
   if (process.env.SHOW) console.table(rows);
   for (const r of rows) {
     assert.ok(r.wins >= 2, `${r.boss} не може да бъде победен: ${JSON.stringify(r)}`);
     assert.ok(r.time >= 20, `${r.boss} пада твърде бързо: ${r.time} сек`);
+    assert.ok(r.old >= 2, `${r.boss} не пада от група само със старите шест места: ${JSON.stringify(r)}`);
     assert.ok(r.solo.split(',').every((m) => +m > 0), `${r.boss} пада от сам герой, който не бяга от ударите`);
   }
 });
