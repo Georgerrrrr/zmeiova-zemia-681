@@ -2,7 +2,7 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
-  { v: '0.3.45', date: '2026-12-27',
+  { v: '0.3.46', date: '2026-12-27',
     changed: [['При нов герой изборът на пол, кожа, коса и брада е вдясно, а героят се вижда по-голям', 'On the hero creation screen, sex, skin, hair and beard are now on the right and your hero is shown larger']] },
   { v: '0.3.44', date: '2026-12-27',
     added: [['Шестнайсет места за предмети: и врат, рамене, китки, ръце, кръст, стъпала, два пръстена и два талисмана', 'Sixteen item slots, now with neck, shoulders, wrists, hands, waist, feet, two rings and two trinkets'],
