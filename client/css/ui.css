@@ -121,10 +121,10 @@ input[type=range]::-moz-range-thumb{width:16px;height:16px;transform:rotate(45de
 
 .foot{display:flex;align-items:center;gap:12px;padding-top:4px}.foot small{flex:1;color:var(--dim)}.gold .coins{font-size:17px}
 .w-inv{width:478px}.baghead{display:flex;gap:8px;justify-content:space-between;align-items:center;flex:none}.bags{display:flex;gap:4px;padding:3px;border:1px solid #5a3f1b;border-radius:6px;background:#130b0599}.bags .slot{width:40px;height:40px}.bags .bagm{cursor:var(--c-default)}.invsc{max-height:446px;padding:3px 0 3px 3px;scrollbar-gutter:stable}.slot.mybag1{outline:2px solid #ffd76a;outline-offset:-1px;background-color:#5a3a0e!important}.w-inv .chip span{display:none}.w-inv .chip.on span{display:inline}
-.w-char{width:660px}.charbody{display:grid;grid-template-columns:1fr 230px;gap:10px 16px}
-.doll{display:grid;grid-template-columns:54px 1fr 54px;gap:8px}.eqcol{display:flex;flex-direction:column;justify-content:space-around;gap:10px}.slot.eq{width:54px;height:54px}
+.w-char{width:716px}.charbody{display:grid;grid-template-columns:1fr 230px;gap:10px 16px}
+.doll{display:grid;grid-template-columns:52px minmax(0,1fr) 52px;grid-template-rows:minmax(0,1fr) auto;gap:10px 8px}.eqcol{display:flex;flex-direction:column;justify-content:space-between;gap:8px}.eqrow{grid-column:1/-1;display:flex;justify-content:center;gap:8px}.eqrow>:nth-child(3){margin-left:20px}.slot.eq{width:52px;height:52px}.slot.eq.fit{outline:1px solid #ffd76a;outline-offset:2px;box-shadow:0 0 14px 2px #ffc84a99}.slot.eq.fit.over{outline-width:2px}
 .mid{display:flex;flex-direction:column;text-align:center;min-width:0}.chead p{color:var(--dim)}.chead h3{font-size:24px;overflow:hidden;text-overflow:ellipsis}
-.stage{position:relative;flex:1;min-height:300px;overflow:hidden}
+.stage{position:relative;flex:1;min-height:300px;overflow:hidden}.doll .stage{min-height:334px}@media(min-height:900px){.doll .stage{min-height:420px}}
 .mid .stage{background:radial-gradient(ellipse at 50% 92%,#e3b75844,#0000 55%),radial-gradient(circle at 50% 40%,#5a3b1c88,#0000 65%)}
 .pv{position:absolute;inset:0;width:100%;height:100%;opacity:0;transition:opacity .3s}.ready .pv{opacity:1}
 .pv-wait{position:absolute;inset:0;display:grid;place-items:center;transition:opacity .3s}.ready .pv-wait{opacity:0}

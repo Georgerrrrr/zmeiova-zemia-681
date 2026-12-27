@@ -1,7 +1,7 @@
 // Клетки за предмети и умения: общи за раница, герой, сандък, търговец и лента.
 import { spellIcon } from './spellart.js';
 import { ABILITIES } from '../../shared/data/index.js';
-import { QUALITY } from '../../shared/constants.js';
+import { QUALITY, slotsOf } from '../../shared/constants.js';
 import { h, ico, fill } from './dom.js';
 import { item, pick, SLOT_ICON, SLOT } from './names.js';
 import { itemCard, abilityCard } from './tips.js';
@@ -69,10 +69,13 @@ export function bagStrip(ctx, cells) {
   }
   return { el, render };
 }
+/** Подсказка за празно място по героя. */
+export const emptyCard = (slot) => h('div', { class: 'card' }, h('h4', null, SLOT[slot]), h('p', { class: 'dim' }, T('Празно')));
 export function equipSlot(ctx, slot) {
   const { state, net, tips, dnd } = ctx, eq = state.me?.equipment?.[slot], n = slotEl(eq && { item: eq.item, qty: 1 }, { ghost: SLOT_ICON[slot], empty: SLOT[slot], cls: 'eq' });
-  if (eq) { tips.attach(n, () => itemCard(eq.item, { me: state.me, compare: false })); n.addEventListener('contextmenu', (e) => { e.preventDefault(); tips.hide(); net.send({ t: 'unequip', slot }); }); n._ownTap = true; n.addEventListener('click', () => tips.show(n, h('div', null, itemCard(eq.item, { me: state.me, compare: false }), h('div', { class: 'acts' }, h('button', { class: 'btn small', onclick: () => { tips.hide(); net.send({ t: 'unequip', slot }); } }, T('Свали')))), true)); dnd.source(n, () => { tips.hide(); return { kind: 'equip', slot, ghost: ghostOf(eq.item) }; }); }
-  dnd.target(n, (d) => d.kind === 'inv' && item(d.st.item).slot === slot, (d) => net.send({ t: 'equip', inv: d.i }));
+  if (eq) { tips.attach(n, () => itemCard(eq.item, { me: state.me, compare: false })); n.addEventListener('contextmenu', (e) => { e.preventDefault(); tips.hide(); net.send({ t: 'unequip', slot }); }); n._ownTap = true; n.addEventListener('click', () => tips.show(n, h('div', null, itemCard(eq.item, { me: state.me, compare: false }), h('div', { class: 'acts' }, h('button', { class: 'btn small', onclick: () => { tips.hide(); net.send({ t: 'unequip', slot }); } }, T('Свали')))), true)); dnd.source(n, () => { tips.hide(); return { kind: 'equip', slot, ghost: ghostOf(eq.item) }; }); } else tips.attach(n, () => emptyCard(slot));
+  const fits = (d) => d?.kind === 'inv' && slotsOf(item(d.st.item).slot).includes(slot);
+  dnd.target(n, fits, (d) => { tips.hide(); net.send({ t: 'equip', inv: d.i, slot }); ctx.sfx('equip'); }); dnd.glows(n);
   return n;
 }
 /** Съдържание на клетка от лентата: умение или предмет. */

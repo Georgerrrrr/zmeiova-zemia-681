@@ -3,9 +3,10 @@ import { h } from './dom.js';
 export function createDnd(root) {
   let cur = null; const ghost = h('div', { class: 'ghost', hidden: true }); root.append(ghost);
   const find = (x, y) => { let n = document.elementFromPoint(x, y); while (n && n !== document.body) { if (n._drop && (!n._accept || n._accept(cur.data))) return n; n = n.parentElement; } return null; };
+  const glow = (n) => n.classList.toggle('fit', !!cur?.on && !!n._accept(cur.data));
   function start(e) {
     cur.on = true; cur.data = cur.get(); if (!cur.data) { cur = null; return; }
-    ghost.textContent = ''; ghost.append(cur.data.ghost); ghost.hidden = false; cur.el.classList.add('dragging'); root.classList.add('drag-on'); move(e);
+    ghost.textContent = ''; ghost.append(cur.data.ghost); ghost.hidden = false; cur.el.classList.add('dragging'); root.classList.add('drag-on'); root.querySelectorAll('.glows').forEach(glow); move(e);
     try { navigator.vibrate?.(12); } catch { /* */ }
   }
   function move(e) {
@@ -22,7 +23,7 @@ export function createDnd(root) {
     if (!cur.on) { const d = Math.hypot(e.clientX - cur.x, e.clientY - cur.y); if (cur.touch) { if (d > 10) stop(); } else if (d > 5) start(e); return; }
     move(e);
   });
-  function stop() { if (!cur) return; clearTimeout(cur.timer); cur.over?.classList.remove('over'); cur.el.classList.remove('dragging'); root.classList.remove('drag-on'); ghost.hidden = true; cur = null; }
+  function stop() { if (!cur) return; clearTimeout(cur.timer); cur.over?.classList.remove('over'); cur.el.classList.remove('dragging'); root.classList.remove('drag-on'); ghost.hidden = true; cur = null; root.querySelectorAll('.fit').forEach((n) => n.classList.remove('fit')); }
   addEventListener('pointerup', (e) => {
     if (!cur || e.pointerId !== cur.id) return; const c = cur;
     if (c.on) {
@@ -46,6 +47,8 @@ export function createDnd(root) {
       el.addEventListener('dragstart', (e) => e.preventDefault());
     },
     target(el, accept, drop) { el._accept = accept; el._drop = drop; },
+    /** Клетка, която свети, докато се влачи нещо, което приема (и ако е прерисувана по средата). */
+    glows(el) { el.classList.add('glows'); glow(el); },
     get active() { return !!cur?.on; },
   };
 }

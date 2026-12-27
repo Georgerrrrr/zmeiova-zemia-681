@@ -1,7 +1,7 @@
 // Зелената стрелка „по-добър от носения“: истински показатели, без лъжа при равни и за предмети, които не може да носиш.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { slotFor } from '../shared/constants.js';
+import { slotFor, slotsOf } from '../shared/constants.js';
 import { createUpgrade, defenseParts } from '../client/js/ui/upgrade.js';
 import { ITEMS, CLASSES } from '../shared/data/index.js';
 import { deriveStats, armorReduction } from '../shared/formulas.js';
@@ -29,7 +29,12 @@ test('същият и равен предмет не получават стре
 });
 test('две неща никога не са едновременно по-добри едно от друго', () => {
   const by = {}; for (const i of Object.values(ITEMS)) if (i.slot) (by[i.slot] ||= []).push(i.id);
-  for (const cls of Object.keys(CLASSES)) for (const slot in by) for (const a of by[slot]) for (const b of by[slot]) if (a < b && canWear(hero(cls, 20), a) && canWear(hero(cls, 20), b)) assert.ok(!(isUpgrade(hero(cls, 20, { [slot]: a }), b) && isUpgrade(hero(cls, 20, { [slot]: b }), a)), `${cls}: ${a} / ${b}`);
+  const top = (list) => list.reduce((x, y) => (ITEMS[y].level + ITEMS[y].quality * 3 > ITEMS[x].level + ITEMS[x].quality * 3 ? y : x));
+  for (const cls of Object.keys(CLASSES)) for (const slot in by) {
+    const me = hero(cls, 20), ids = by[slot].filter((id) => canWear(me, id)), [at, twin] = slotsOf(slot); if (!ids.length) continue;
+    const best = twin && top(ids), worn = (id) => hero(cls, 20, twin ? { [at]: id, [twin]: best } : { [at]: id }); // при пръстени и талисмани второто място е заето от най-силния
+    for (const a of ids) for (const b of ids) if (a < b && a !== best && b !== best) assert.ok(!(isUpgrade(worn(a), b) && isUpgrade(worn(b), a)), `${cls}: ${a} / ${b}`);
+  }
 });
 test('оръжие: щетите и бързината се броят, не само показателите', () => {
   const w = (id, damage, speed) => ({ id, slot: 'weapon', level: 1, stats: { power: 5 }, weapon: { kind: 'sword', damage, speed, range: 3.2 } }), L = lab({ slow: w('slow', [10, 14], 2.4), hard: w('hard', [20, 28], 2.4), fast: w('fast', [10, 14], 1.8) });

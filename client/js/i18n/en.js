@@ -36,7 +36,7 @@ const ui = {
   'Гладко лице': 'Clean-shaven', 'Мустак': 'Moustache', 'Къса брада': 'Short beard', 'Дълга брада': 'Long beard',
   // ---------- имена на неща ----------
   'Гняв': 'Rage', 'Мана': 'Mana', 'Енергия': 'Energy', 'Съсредоточие': 'Focus',
-  'Оръжие': 'Weapon', 'Лява ръка': 'Off hand', 'Глава': 'Head', 'Гърди': 'Chest', 'Крака': 'Legs', 'Наметало': 'Cloak',
+  'Оръжие': 'Weapon', 'Лява ръка': 'Off hand', 'Глава': 'Head', 'Гърди': 'Chest', 'Крака': 'Legs', 'Наметало': 'Cloak', 'Врат': 'Neck', 'Рамене': 'Shoulders', 'Китки': 'Wrists', 'Ръце': 'Hands', 'Кръст': 'Waist', 'Стъпала': 'Feet', 'Пръстен': 'Ring', 'Талисман': 'Trinket', 'Пръстен {n}': 'Ring {n}', 'Талисман {n}': 'Trinket {n}', 'Сменя: {name}': 'Replaces: {name}',
   'Меч': 'Sword', 'Брадва': 'Axe', 'Боздуган': 'Mace', 'Кинжал': 'Dagger', 'Тояга': 'Staff', 'Лък': 'Bow', 'Голи ръце': 'Bare hands',
   'Снаряжение': 'Gear', 'Сечиво': 'Tool', 'Храна': 'Food', 'Отвара': 'Potion', 'Суровина': 'Material', 'Трофей': 'Trophy', 'Разни': 'Miscellaneous',
   'Брадва за сеч': 'Felling axe', 'Кирка': 'Pickaxe', 'Чук за строеж': 'Building hammer',

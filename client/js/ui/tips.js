@@ -1,17 +1,17 @@
 // Подсказки и карти на предмети, умения, аури и таланти.
-import { ABILITIES, AURAS, CLASSES, PROFESSIONS } from '../../shared/data/index.js';
-import { QUALITY } from '../../shared/constants.js';
+import { ITEMS, ABILITIES, AURAS, CLASSES, PROFESSIONS } from '../../shared/data/index.js';
+import { QUALITY, slotFor, slotsOf } from '../../shared/constants.js';
 import { h, ico } from './dom.js';
 import { item, SLOT, WEAPON, TYPE, TOOL, SCHOOL, SCHOOL_COLOR, statText, num, resOf, pick } from './names.js';
 import { spellIcon } from './spellart.js';
-import { better, quality } from './gear.js';
+import { better, quality, onModel } from './gear.js';
 import { T } from '../i18n/index.js';
 
 export const coins = (n) => h('span', { class: 'coins' }, ico('coin'), String(Math.round(n || 0)));
 const line = (t, cls) => h('p', { class: cls }, t);
 
 export function itemCard(id, { me, qty, price, compare = true, worn, hint = true } = {}) {
-  const d = item(id), q = QUALITY[d.quality || 0] || QUALITY[0], cur = me?.equipment?.[d.slot]?.item, old = compare && cur && cur !== id ? item(cur) : null, out = [];
+  const d = item(id), q = QUALITY[d.quality || 0] || QUALITY[0], cur = me?.equipment?.[slotFor(me.equipment, d, ITEMS)]?.item, old = compare && cur && cur !== id ? item(cur) : null, out = [];
   if (d.weapon) {
     const w = d.weapon, dps = (w.damage[0] + w.damage[1]) / 2 / w.speed;
     out.push(h('p', { class: 'row' }, h('b', null, T('{damage}–{damage2} щети', { damage: w.damage[0], damage2: w.damage[1] })), h('span', null, T('Бързина {speed} сек', { speed: num(w.speed) }))), line(T('{dps} щети в секунда{range}', { dps: num(dps), range: w.range > 4 ? T(', обхват {range} м', { range: w.range }) : '' }), 'dim'));
@@ -33,7 +33,8 @@ export function itemCard(id, { me, qty, price, compare = true, worn, hint = true
     d.level > 1 ? line(T('Изисква ниво {level}', { level: d.level }), badL ? 'bad' : 'dim') : null,
     d.desc ? line(d.desc, 'lore') : null,
     d.value || price != null ? h('p', { class: 'row' }, h('span', { class: 'dim' }, price != null ? T('Цена') : T('Стойност')), coins(price ?? d.value * (qty || 1))) : null,
-    compare && hint && better(me, id) ? line('▲ ' + T('По-добър от носения'), 'good') : null, hint && d.slot && me && !matchMedia('(pointer: coarse)').matches ? line(T('Ctrl + клик: виж го върху героя'), 'dim hintl') : null);
+    old && slotsOf(d.slot).length > 1 ? line(T('Сменя: {name}', { name: old.name }), 'dim') : null,
+    compare && hint && better(me, id) ? line('▲ ' + T('По-добър от носения'), 'good') : null, hint && onModel(d) && me && !matchMedia('(pointer: coarse)').matches ? line(T('Ctrl + клик: виж го върху героя'), 'dim hintl') : null);
   card._item = id; return card;
 }
 export function abilityCard(id, { me } = {}) {
