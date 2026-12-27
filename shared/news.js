@@ -3,6 +3,7 @@
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
   { v: '0.3.48', date: '2026-12-28',
+    changed: [['Картата е по-изчистена: избери поръка и виждаш само къде са враговете или мястото за нея, без номера', 'The map is cleaner: pick a quest and you see only where its enemies or place are, with no numbers']],
     fixed: [['Стрелката на героя върху малката карта се върти плавно и веднага, накъдето се обърнеш', 'Your arrow on the minimap now turns smoothly and at once, wherever you face']] },
   { v: '0.3.47', date: '2026-12-27',
     added: [['Настройка „Далечина на виждане“ в менюто, част „Картина“: тревата, дърветата и подробностите се виждат много по-надалеч', 'A "View distance" setting in the menu, under the picture settings: grass, trees and details can be seen much farther away']],

@@ -63,8 +63,9 @@ export default {
       g.save(); borderPath(g, P); g.clip(); g.fillStyle = 'rgba(96,92,62,.2)'; g.fillRect(0, 0, vw, vh); g.drawImage(fogArt(clear), x0, y0, mw, mh); g.restore();
       borderPath(g, P); g.lineJoin = 'round'; g.strokeStyle = 'rgba(24,14,6,.55)'; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#c9a45a'; g.lineWidth = 1.5; g.stroke();
       const show = (t) => !hide.has(t), on = (x, y, m = 30) => x > -m && y > -m && x < vw + m && y < vh + m, me = here(), [mx, my] = P(me.x, me.z), H = questHelp(), late = [], put = (s, x, y, r) => { block(x, y, r + 2); hits.push({ s, x, y, r }); };
-      // области на поръките: само за избраната или отблизо
-      for (const q of H) if (q.id === fq || (!fq && mid && show('quest'))) for (const s of q.spots) if (s.r) { const [x, y] = P(s.x, s.z); g.beginPath(); g.arc(x, y, Math.max(9, s.r * SCALE * z), 0, 7); g.fillStyle = `rgba(255,206,70,${s.main ? 0.2 : 0.1})`; g.fill(); g.lineWidth = 1.3; g.strokeStyle = `rgba(255,220,110,${s.main ? 0.85 : 0.4})`; g.stroke(); }
+      // областите са само за избраната поръка: къде живеят враговете ѝ или къде се събира търсеното
+      const Q = fq && H.find((q) => q.id === fq);
+      for (const s of Q?.spots || []) if (s.r) { const [x, y] = P(s.x, s.z); g.beginPath(); g.arc(x, y, Math.max(11, s.r * SCALE * z), 0, 7); g.fillStyle = `rgba(255,206,70,${s.main ? 0.34 : 0.22})`; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(24,14,6,.45)'; g.stroke(); g.lineWidth = s.main ? 2.4 : 1.6; g.strokeStyle = `rgba(255,224,120,${s.main ? 1 : 0.75})`; g.stroke(); }
       // знаци
       const bind = state.me?.bind, home = bind && P(bind.x, bind.z); let homeIn = false, signs = [];
       for (const type of ['city', 'boss', 'dungeon', 'place']) for (const s of SPOTS[type]) {
@@ -73,10 +74,11 @@ export default {
         const isHome = type === 'city' && bind?.city === s.id && home && Math.hypot(home[0] - x, home[1] - y) < 20; homeIn ||= isHome; const r = SIZE[type] * (s.p.start ? 1.2 : 1) * (small ? 0.9 : 1) * (near ? 1.15 : 1); signs.push({ s, x, y, r, kn, must, sign: isHome ? 'home' : type }); put(s, x, y, r);
       }
       if (home && !homeIn && on(...home)) { block(home[0], home[1], 18); late.push(() => drawSign(g, 'home', home[0], home[1], 16)); }
-      // номерата на поръките стоят до знака, ако мястото е заето
+      // точките на поръките стоят до знака, ако мястото е заето
       const badge = (x, y) => { for (const [dx, dy] of [[0, 0], [16, -14], [-16, -14], [16, 14], [-16, 14], [0, -24], [28, 0], [-28, 0], [0, 26], [38, -16]]) if (!hit(x + dx, y + dy, 21, 21)) return [x + dx, y + dy]; return [x, y - 24]; };
       if (state.me) block(mx, my, 24);
-      if (show('quest') || fq) for (const q of H) { if (!show('quest') && q.id !== fq) continue; const done = []; for (const s of q.spots.filter((o) => o.main || q.ready)) { let [x, y] = P(s.x, s.z); if (!on(x, y) || (!near && done.some((d) => Math.hypot(d[0] - x, d[1] - y) < 26))) continue; done.push([x, y]); [x, y] = badge(x, y); put(questOf(q), x, y, 20); late.push(() => number(q, x, y, fq && q.id !== fq)); } }
+      if (Q) { for (const s of Q.spots) if (!s.r) { const [x, y] = P(s.x, s.z); if (on(x, y)) { const free = !hit(x, y, 12, 12); put(questOf(Q), x, y, 19); late.push(() => goal(x, y, Q.ready, free)); } } }
+      else if (show('quest')) for (const q of H) { const s = q.spots[0]; if (!s) continue; let [x, y] = P(s.x, s.z); if (!on(x, y)) continue; [x, y] = badge(x, y); put(questOf(q), x, y, 12); late.push(() => dot(x, y, q.ready)); }
       const mk = getMark(); if (mk) { const [x, y] = P(mk.x, mk.z); if (on(x, y)) { const by = signs.some((o) => Math.hypot(o.x - x, o.y - y) < 16) ? y - 17 : y - 7; block(x + 3, by, 18, 20); late.push(() => drawSign(g, 'mark', x + 3, by, 18)); } }
       for (const [gx, gz] of state.me?.graves || []) { const gs = surfaceAt(gx, gz), [x, y] = P(gs.x, gs.z); if (!on(x, y)) continue; block(x, y, 18, 24); late.push(() => cross(x, y)); }
       const pals = []; for (const m of state.party || []) { if (m.id === state.me?.id || m.x == null) continue; const mp = surfaceAt(m.x, m.z), [x, y] = P(mp.x, mp.z); if (!on(x, y)) continue; block(x, y, 14); pals.push({ name: String(m.name), x, y }); }
@@ -94,7 +96,10 @@ export default {
       if (state.me) { g.save(); g.translate(mx, my); g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fillStyle = 'rgba(255,226,130,.25)'; g.fill(); g.rotate(Math.PI - state.pos.yaw); g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#2a1203'; g.stroke(); g.fillStyle = '#ffe26b'; g.fill(); g.restore(); }
       const o = hot && hits.find((q) => q.s.key === hot); if (o && o.s.key !== sel?.key) tip(o.s, o.x, o.y, o.r);
     }
-    function number(q, x, y, pale) { g.globalAlpha = pale ? 0.45 : 1; g.beginPath(); g.arc(x, y, 9.5, 0, 7); g.fillStyle = q.ready ? '#2f7d2a' : '#7a1518'; g.lineWidth = 5; g.strokeStyle = 'rgba(24,14,6,.9)'; g.stroke(); g.fill(); g.lineWidth = 1.8; g.strokeStyle = '#ffd23e'; g.stroke(); g.font = `15px ${HEAD}`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#fff6cf'; g.fillText(q.ready ? '?' : String(q.n), x, y + 1); g.globalAlpha = 1; }
+    /** Без избрана поръка: по една малка точка за всяка, без номера и без кръгове. */
+    function dot(x, y, ready) { g.beginPath(); g.arc(x, y, 5, 0, 7); g.lineWidth = 4; g.strokeStyle = 'rgba(24,14,6,.85)'; g.stroke(); g.fillStyle = ready ? '#7fd36a' : '#ffd23e'; g.fill(); }
+    /** Точна цел на избраната поръка (човек, вход): пръстен, а точка само ако мястото няма свой знак. */
+    function goal(x, y, ready, free) { const c = ready ? '#8fe07a' : '#ffe078'; g.beginPath(); g.arc(x, y, 19, 0, 7); g.lineWidth = 5; g.strokeStyle = 'rgba(24,14,6,.6)'; g.stroke(); g.lineWidth = 2.4; g.strokeStyle = c; g.stroke(); if (free) dot(x, y, ready); }
     function cross(x, y) { g.save(); g.lineCap = 'round'; for (const [w, c] of [[7, 'rgba(24,14,6,.9)'], [3.4, '#e9e2d2']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(x, y + 9); g.lineTo(x, y - 9); g.moveTo(x - 6, y - 3); g.lineTo(x + 6, y - 3); g.stroke(); } g.restore(); }
 
     // ---------- бележка за избраното място ----------
