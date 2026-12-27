@@ -1,10 +1,13 @@
 import { QUESTS, NPCS, CLASSES, TALENTS, ABILITIES, RACES } from '../../../shared/data/index.js';
-import { h, ico, fill, btn, store } from '../dom.js';
+import { h, ico, fill, btn, store, svgEl } from '../dom.js';
 import { slotEl, barIcon, barCard, wireBar } from '../slots.js';
 import { coins, itemCard, abilityCard } from '../tips.js';
-import { objective, item, pick, npcCity, num, resOf, statText } from '../names.js';
+import { talentCard, talentLines } from '../talent.js';
+import { mine, cooldownOf, giver, knows, abilitiesOf } from '../ability.js';
+import { objective, item, pick, npcCity, num, resOf } from '../names.js';
 import { itemSlot, nameEl, passives } from '../gear.js';
-import { HORO_BLESSING, DEFENSE_CAP, isShield } from '../../../shared/formulas.js';
+import { HORO_BLESSING, DEFENSE_CAP, TALENT_GATE, isShield } from '../../../shared/formulas.js';
+import { MAX_LEVEL } from '../../../shared/scale.js';
 import { T } from '../../i18n/index.js';
 import { keyName } from '../../core/keys.js';
 import { spellIcon } from '../spellart.js';
@@ -30,42 +33,56 @@ export const quests = {
   },
 };
 
-const perOf = (t, r) => Object.entries(t.perRank || {}).map(([k, v]) => statText(k, v * r)).join(', ');
+/** Едно място в дървото: реда и колоната ги казват данните, тук са само точките по ширината (в %). */
+const COLS = { 1: [50], 2: [29, 71], 3: [20, 50, 80] }, TIERS = 5;
 export const talents = {
   id: 'talents', title: T('Таланти'), icon: 'star', cls: 'w-tal',
   build(ctx) {
-    const { state, net } = ctx, el = h('div', { class: 'col' }), head = h('div', { class: 'talhead' }), sum = h('p', { class: 'talsum' }), body = h('div', { class: 'tals scroll' }), info = h('div', { class: 'talinfo' }); el.append(head, sum, body, info);
-    let sel = null, hov = null, was = null, flash = 0; // sel: избраният, hov: посоченият; панелът долу винаги казва какво прави
-    const of = () => Object.values(TALENTS).filter((t) => t.classId === state.me.classId), rk = (t) => state.me.talents?.[t.id] || 0;
+    const { state, net, tips } = ctx, free = h('b', { class: 'pts' }), word = h('span'), reset = btn(T('Забрави всички'), () => ctx.confirm(T('Да забравиш всички таланти? Точките ти се връщат.'), () => net.send({ t: 'resetTalents' }), T('Забрави')), 'small red');
+    const body = h('div', { class: 'tals scroll' }), el = h('div', { class: 'col' }, h('div', { class: 'talhead' }, h('p', null, free, word), reset), body);
+    let made = null, all = [], nodes = new Map(), trees = [], was = null;
+    const rk = (t) => state.me.talents?.[t.id] || 0, spentIn = (b) => all.reduce((n, t) => n + (t.branch === b ? rk(t) : 0), 0);
+    /** Защо талантът не може да се вземе сега; празно, ако може. */
     function why(t) {
-      const m = state.me, sp = of().filter((q) => q.branch === t.branch).reduce((n, q) => n + rk(q), 0);
-      return rk(t) >= t.maxRank ? T('Вдигнат докрай') : sp < 3 * t.tier ? T('Нужни са {tier} точки в този клон', { tier: 3 * t.tier }) : (t.level || 1) > m.level ? T('Нужно е ниво {level}', { level: t.level }) : !m.talentPoints ? T('Нямаш свободни точки') : '';
+      const m = state.me, need = TALENT_GATE * t.tier - spentIn(t.branch);
+      return rk(t) >= t.maxRank ? T('Вдигнат докрай') : need > 0 ? T('Още {n} {n:точка|точки} в този клон', { n: need }) : (t.level || 1) > m.level ? T('Нужно е ниво {level}', { level: t.level }) : !m.talentPoints ? T('Нямаш свободни точки') : '';
     }
     const learn = (t) => { if (why(t)) return ctx.sfx('error'); net.send({ t: 'talent', id: t.id }); ctx.sfx('talent'); };
-    function panel() {
-      const t = TALENTS[hov || sel]; const won = !!t && t.id === sel && performance.now() < flash; info.classList.toggle('raised', won);
-      if (!t) return fill(info, h('p', { class: 'dim' }, T('Посочи талант, за да видиш какво прави. Кликни го, за да го избереш, и натисни „Вдигни“.')));
-      const r = rk(t), w = why(t);
-      fill(info, h('span', { class: 'slot big full' }, ico(t.icon)), h('div', { class: 'ti' }, h('h4', null, t.name, h('small', { class: won ? 'won' : '' }, won ? T('Вдигнат! {rank} от {maxRank}', { rank: r, maxRank: t.maxRank }) : T('Степен {rank} от {maxRank}', { rank: r, maxRank: t.maxRank }))), h('p', null, t.desc)),
-        h('div', { class: 'tn' }, h('p', null, h('small', null, won ? T('Получи') : T('Сега')), h('b', { class: r ? 'good' : 'dim' }, r ? perOf(t, r) : T('нищо'))), r < t.maxRank ? h('p', null, h('small', null, T('След вдигане')), h('b', { class: 'warn' }, perOf(t, r + 1))) : null),
-        h('div', { class: 'ta' }, w ? h('small', { class: r >= t.maxRank ? 'good' : 'bad' }, w) : btn(T('Вдигни'), () => { sel = t.id; learn(t); }, 'gold', 'star')));
+    const card = (t) => { const w = why(t), r = rk(t); return talentCard(t, r, state.me, w ? h('p', { class: r >= t.maxRank ? 'good' : 'bad' }, w) : state.isTouch ? btn(T('Вдигни'), () => learn(t), 'gold', 'star') : h('p', { class: 'good' }, T('Щракни, за да го вдигнеш'))); };
+    function icon(t) {
+      const a = t.grants && pick(ABILITIES, t.grants), rank = h('b', { class: 'rk' }), n = h('button', { type: 'button', class: 'tal' + (a ? ' spell' : '') }, h('span', { class: 'slot full' }, a ? spellIcon(a) : ico(t.icon)), rank);
+      n._ownTap = true; tips.attach(n, () => card(t)); nodes.set(t.id, { t, n, rank });
+      n.addEventListener('click', (e) => { if (e.pointerType === 'touch' || state.isTouch) return tips.show(n, card(t), true); learn(t); }); return n;
+    }
+    /** Дървото се строи веднъж за клас; после само се преоцветява, за да не мига под мишката. */
+    function make(cls) {
+      made = cls.id; all = Object.values(TALENTS).filter((t) => t.classId === cls.id); nodes = new Map(); trees = [];
+      fill(body, [0, 1, 2].map((b) => {
+        const B = cls.branches?.[b] || {}, own = all.filter((t) => t.branch === b), at = {}, sum = h('b'), tiers = [], links = [];
+        for (let i = 0; i < TIERS; i++) { const row = own.filter((t) => t.tier === i); row.forEach((t, k) => { at[t.id] = [(COLS[row.length] || COLS[3])[k], (i + 0.5) * 100 / TIERS]; }); const gate = i ? h('span', { class: 'gate' }) : null; tiers.push({ i, gate, el: h('div', { class: 'tier' }, gate, row.map((t) => { const n = icon(t); n.style.left = at[t.id][0] + '%'; return n; })) }); }
+        // от таланта с умение към първия по-долу, който го продължава
+        for (const t of own.filter((k) => k.grants)) { const uses = (k) => [...(k.mods || []).flatMap((m) => m.abilities), ...(k.proc?.abilities || []), k.proc?.reset].includes(t.grants), q = own.find((k) => k.tier > t.tier && uses(k)); if (!q) continue; const [x, y] = at[t.id], [X, Y] = at[q.id], el = svgEl(`<svg class="tlink" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M${+x} ${+y}C${+x} ${(+y + +Y) / 2} ${+X} ${(+y + +Y) / 2} ${+X} ${+Y}"/></svg>`); links.push({ el, from: t }); }
+        trees.push({ b, sum, tiers, links });
+        return h('section', { class: 'branch', style: { '--cc': cls.color } }, h('header', null, ico(B.icon || 'star'), h('div', null, h('h4', null, B.name || ''), h('small', null, B.desc || '')), sum), h('div', { class: 'tree' }, links.map((l) => l.el), tiers.map((t) => t.el)));
+      }));
     }
     function render() {
-      const m = state.me; if (!m) return; const cls = pick(CLASSES, m.classId) || {}, all = of(), spent = [0, 1, 2].map((b) => all.filter((t) => t.branch === b).reduce((n, t) => n + rk(t), 0)), pts = m.talentPoints || 0;
-      if (was) { const up = all.find((t) => rk(t) > (was[t.id] || 0)); if (up) { sel = up.id; flash = performance.now() + 2200; setTimeout(panel, 2250); ctx.toast(T('{name} {rank}/{max}: {effect}', { name: up.name, rank: rk(up), max: up.maxRank, effect: perOf(up, rk(up)) }), 'info'); } } was = { ...m.talents };
-      if (sel && !all.some((t) => t.id === sel)) sel = null;
-      const total = {}; for (const t of all) for (const [k, v] of Object.entries(t.perRank || {})) if (rk(t)) total[k] = (total[k] || 0) + v * rk(t);
-      fill(head, h('p', null, pts ? h('b', { class: 'good' }, T('Свободни точки: {pts}', { pts })) : m.level < 3 ? T('Първата точка идва на ниво 3.') : T('Нямаш свободни точки. Точка идва на всеки две нива.')), spent.some(Boolean) ? btn(T('Забрави всички'), () => ctx.confirm(T('Да забравиш всички таланти? Точките ти се връщат.'), () => net.send({ t: 'resetTalents' }), T('Забрави')), 'small red') : null);
-      fill(sum, Object.keys(total).length ? [T('Всичко от таланти: '), h('b', { class: 'good' }, Object.entries(total).map(([k, v]) => statText(k, v)).join(', '))] : null); sum.hidden = !Object.keys(total).length;
-      fill(body, [0, 1, 2].map((b) => { const B = cls.branches?.[b] || {}; return h('section', { class: 'branch', style: { '--cc': cls.color } }, h('header', null, ico(B.icon || 'star'), h('h4', null, B.name || ''), h('small', null, B.desc || ''), h('b', null, spent[b])),
-        h('div', { class: 'tree' }, [0, 1, 2, 3].map((tier) => { const open = spent[b] >= 3 * tier; return h('div', { class: 'tier' + (open ? ' open' : '') }, all.filter((t) => t.branch === b && t.tier === tier).map((t) => {
-          const r = rk(t), can = !why(t), n = h('button', { class: 'tal' + (r ? ' has' : '') + (r >= t.maxRank ? ' max' : '') + (can ? ' can' : '') + (open ? '' : ' lock') + (sel === t.id ? ' sel' : '') + (sel === t.id && performance.now() < flash ? ' raised' : ''), 'aria-label': `${T('{name}, {n} от {maxRank}', { name: t.name, n: r, maxRank: t.maxRank })}. ${perOf(t, r || 1)}` },
-            h('span', { class: 'slot full' }, ico(t.icon), h('b', { class: 'rk' }, `${r}/${t.maxRank}`)), h('span', { class: 'nm' }, t.name), h('small', { class: 'ef' }, perOf(t, r || 1)));
-          n.addEventListener('pointerenter', () => { hov = t.id; panel(); }); n.addEventListener('pointerleave', () => { hov = null; panel(); }); n.addEventListener('focus', () => { hov = null; });
-          n.addEventListener('click', () => { if (sel === t.id && can) return learn(t); sel = t.id; for (const q of body.querySelectorAll('.tal.sel')) q.classList.remove('sel'); n.classList.add('sel'); panel(); }); return n; })); }))); }));
-      panel();
+      const m = state.me, cls = m && pick(CLASSES, m.classId); if (!cls) return; if (made !== m.classId) { made = was = null; make(cls); } const pts = m.talentPoints || 0;
+      free.textContent = pts; free.hidden = !pts; word.textContent = pts ? T('{n:свободна точка|свободни точки}', { n: pts }) : m.level < MAX_LEVEL ? T('Следващата точка идва на ниво {n}', { n: m.level + 1 }) : T('Нямаш свободни точки'); reset.hidden = !all.some(rk);
+      for (const { t, n, rank } of nodes.values()) {
+        const r = rk(t), can = !why(t), max = r >= t.maxRank; for (const [k, on] of [['has', r], ['max', max], ['can', can], ['lock', spentIn(t.branch) < TALENT_GATE * t.tier]]) n.classList.toggle(k, !!on);
+        rank.textContent = `${r}/${t.maxRank}`; n.setAttribute('aria-label', `${T('{name}, {n} от {maxRank}', { name: t.name, n: r, maxRank: t.maxRank })}. ${talentLines(t, Math.max(1, r)).join('. ')}`);
+        if (was && r > (was[t.id] || 0)) n.querySelector('.slot').animate?.([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.18)', filter: 'brightness(1.8)', offset: 0.3 }, { transform: 'scale(1)', filter: 'brightness(1)' }], 500);
+        if (was && (tips.owner === n || !state.isTouch && n.matches(':hover'))) tips.show(n, card(t), state.isTouch);
+      }
+      for (const { b, sum, tiers, links } of trees) {
+        const s = spentIn(b), next = tiers.find((t) => s < TALENT_GATE * t.i); sum.textContent = s; sum.classList.toggle('on', !!s);
+        for (const t of tiers) if (t.gate) { const on = t === next; t.gate.hidden = !on; if (on) t.gate.textContent = T('още {n} {n:точка|точки}', { n: TALENT_GATE * t.i - s }); }
+        for (const l of links) l.el.classList.toggle('on', !!rk(l.from));
+      }
+      was = { ...m.talents };
     }
-    return { el, open() { sel = hov = was = null; render(); }, refresh(k) { if (k.has('talents') || k.has('talentPoints') || k.has('level')) render(); } };
+    return { el, open() { was = null; render(); }, refresh(k) { if (k.has('talents') || k.has('talentPoints') || k.has('level')) render(); } };
   },
 };
 
@@ -73,7 +90,6 @@ export const spells = {
   id: 'spells', title: T('Умения'), icon: 'book', cls: 'w-spell',
   build(ctx) {
     const { state, tips, dnd } = ctx, list = h('div', { class: 'scroll spells' }), strip = h('div', { class: 'strip' }), tabs = h('div', { class: 'seg', role: 'group', 'aria-label': T('Умения') }), pass = h('div', { class: 'scroll passives' }); let picking = null, tab = 'act';
-    const ids = () => { const m = state.me, r = pick(RACES, m.race); return [...(pick(CLASSES, m.classId)?.abilities || []), ...(r?.abilityId ? [r.abilityId] : []), ...Object.keys(ABILITIES).filter((k) => ABILITIES[k].common)]; };
     /** Пасивните: истинските проценти на героя и от какво се събират. */
     function passive() {
       const m = state.me, c = pick(CLASSES, m.classId) || {}, r = pick(RACES, m.race) || {}, P = passives(m), pc = (v) => num(v * 100) + '%', shield = isShield(item(m.equipment?.offhand?.item)), horo = (m.auras || []).some((a) => a.aura === HORO_BLESSING); if (!P) return fill(pass);
@@ -88,13 +104,14 @@ export const spells = {
     function render() {
       const m = state.me; if (!m) return; const bar = m.bar || [], P = tab === 'pass';
       fill(tabs, [['act', T('Умения')], ['pass', T('Пасивни')]].map(([k, t]) => h('button', { type: 'button', class: k === tab ? 'on' : '', 'aria-pressed': String(k === tab), onclick: () => { tab = k; picking = null; render(); } }, t))); list.hidden = strip.hidden = P; pass.hidden = !P; if (P) return passive();
-      fill(list, ids().map((id) => {
-        const a = pick(ABILITIES, id); if (!a) return null; const known = (a.level || 1) <= m.level, on = bar.indexOf(id), ic = h('span', { class: 'slot big' + (known ? ' full' : '') }, spellIcon(a)); tips.attach(ic, () => abilityCard(id, { me: m }));
+      fill(list, abilitiesOf(m).map((id) => {
+        const a = mine(id, m); if (!a) return null; const known = knows(m, a), from = giver(id), cd = cooldownOf(a, m), on = bar.indexOf(id), ic = h('span', { class: 'slot big' + (known ? ' full' : '') }, spellIcon(a)); tips.attach(ic, () => abilityCard(id, { me: m }));
         if (known) dnd.source(ic, () => { tips.hide(); return { kind: 'ability', id, ghost: h('span', { class: 'slot full' }, barIcon(id)) }; });
-        return h('div', { class: 'spell' + (known ? '' : ' off') + (picking === id ? ' pick' : '') }, ic, h('div', { class: 'pb' }, h('div', { class: 'row' }, h('b', null, a.name), h('em', null, known ? (on >= 0 ? (keyName('bar' + on) ? T('клавиш {on}', { on: keyName('bar' + on) }) : T('в лентата')) : T('извън лентата')) : T('ниво {level}', { level: a.level }))), h('small', null, a.desc), h('small', { class: 'dim' }, [a.cost ? `${a.cost} ${resOf(m.classId).name.toLowerCase()}` : T('без разход'), a.castTime ? num(a.castTime) + T(' сек изричане') : T('мигновено'), a.cooldown ? num(a.cooldown) + T(' сек презареждане') : ''].filter(Boolean).join(' · '))), known ? h('button', { class: 'ib', 'aria-label': T('Сложи в лентата'), onclick: () => { picking = picking === id ? null : id; render(); } }, ico(picking === id ? 'check' : 'plus')) : ico('lock', null, 'faint'));
+        return h('div', { class: 'spell' + (known ? '' : ' off') + (picking === id ? ' pick' : '') }, ic, h('div', { class: 'pb' }, h('div', { class: 'row' }, h('b', null, a.name), h('em', null, known ? (on >= 0 ? (keyName('bar' + on) ? T('клавиш {on}', { on: keyName('bar' + on) }) : T('в лентата')) : T('извън лентата')) : from ? '' : T('ниво {level}', { level: a.level }))), !known && from ? h('small', { class: 'from' }, T('Дава се от талант „{name}“', { name: from.name })) : null, h('small', null, a.desc), h('small', { class: 'dim' }, [a.cost ? `${a.cost} ${resOf(m.classId).name.toLowerCase()}` : T('без разход'), a.castTime ? num(a.castTime) + T(' сек изричане') : T('мигновено'), cd ? num(cd) + T(' сек презареждане') : ''].filter(Boolean).join(' · '))), known ? h('button', { class: 'ib', 'aria-label': T('Сложи в лентата'), onclick: () => { picking = picking === id ? null : id; render(); } }, ico(picking === id ? 'check' : 'plus')) : ico('lock', null, 'faint'));
       }));
-      fill(strip, h('p', null, picking ? T('Избери клетка за умението') : T('Влачи умения тук или в долната лента')), h('div', { class: 'cells' + (picking ? ' glow' : '') }, Array.from({ length: 10 }, (_, i) => { const n = slotEl(null, { empty: T('Клетка {n}', { n: i + 1 }) }); if (bar[i]) { n.classList.add('full'); n.append(barIcon(bar[i])); } n.append(h('kbd', { 'data-key': 'bar' + i }, keyName('bar' + i))); n._ownTap = true; tips.attach(n, () => barCard(state.me.bar?.[i], state.me)); wireBar(ctx, n, i); n.addEventListener('click', () => { if (!picking) return; const b = ctx.bar(); b[i] = picking; picking = null; ctx.setBar(b); }); return n; })));
+      const cell = (i) => { const n = slotEl(null, { empty: T('Клетка {n}', { n: i + 1 }) }); if (bar[i]) { n.classList.add('full'); n.append(barIcon(bar[i])); } n.append(h('kbd', { 'data-key': 'bar' + i }, keyName('bar' + i))); n._ownTap = true; tips.attach(n, () => barCard(state.me.bar?.[i], state.me)); wireBar(ctx, n, i); n.addEventListener('click', () => { if (!picking) return; const b = ctx.bar(); b[i] = picking; picking = null; ctx.setBar(b); }); return n; };
+      fill(strip, h('p', null, picking ? T('Избери клетка за умението') : T('Влачи умения тук или в долната лента')), h('div', { class: 'cells' + (picking ? ' glow' : '') }, [0, 10].map((row) => h('div', null, Array.from({ length: 10 }, (_, k) => cell(row + k))))));
     }
-    return { el: h('div', { class: 'col' }, tabs, list, strip, pass), open() { picking = null; render(); }, refresh(k) { if (k.has('bar') || k.has('level') || tab === 'pass' && ['stats', 'equipment', 'talents', 'auras'].some((x) => k.has(x))) render(); } };
+    return { el: h('div', { class: 'col' }, tabs, list, strip, pass), open() { picking = null; render(); }, refresh(k) { if (k.has('bar') || k.has('level') || k.has('talents') || tab === 'pass' && ['stats', 'equipment', 'talents', 'auras'].some((x) => k.has(x))) render(); } };
   },
 };

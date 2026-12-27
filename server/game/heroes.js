@@ -1,12 +1,12 @@
 // Героите пътуват с играча: пълна снимка към собственика и приемане на донесени герои. Всичко донесено е враждебен вход и се сглобява наново, поле по поле.
 import { slotsOf, EQUIP_SLOTS, BASE_SLOTS, INV_SIZE, BAG_SLOTS, FOOD_SLOTS, MAX_LEVEL, PROF_MAX, START_CITY, POIS_, inBounds } from './refs.js';
-import { talentPointsAt, xpForLevel, profXpFor } from '../../shared/formulas.js';
-import { RACES, CLASSES, ITEMS, ABILITIES, AURAS, PROFESSIONS, QUESTS, TALENTS } from '../../shared/data/index.js';
+import { xpForLevel, profXpFor } from '../../shared/formulas.js';
+import { RACES, CLASSES, ITEMS, ABILITIES, AURAS, PROFESSIONS, QUESTS } from '../../shared/data/index.js';
 import { own, isInt, isNum, bucket, HEX_UID } from './util.js';
 import { bagSlots, stackOf } from './inventory.js';
 import { MAX_ACTIVE, questKeys, restoreQuests } from './quests.js';
-import { sanitizeLook, NAME_RE } from './accounts.js';
-import { stretchHero } from './migrate.js';
+import { sanitizeLook, cleanTalents, secondRow, BAR_SIZE, NAME_RE } from './accounts.js';
+import { stretchHero, TALENT_VER } from './migrate.js';
 import { CURVE } from '../../shared/scale.js';
 import { tx } from './text.js';
 
@@ -14,7 +14,7 @@ import { tx } from './text.js';
 export const MAX_HELD = 24;
 const PACK_MS = 20e3, GOLD_MAX = 1e6, REV_MAX = 1e9, GONE_MAX = 5000;
 // Какво пътува. Без id, акаунт и нищо от самия свят (гробове, дължими вързопи).
-const LASTING = ['name', 'race', 'classId', 'look', 'level', 'xp', 'gold', 'dead', 'baseSlots', 'bags', 'inventory', 'equipment', 'quests', 'talents', 'bar', 'home', 'seen', 'visited', 'discovered', 'profs', 'pvp', 'created'];
+const LASTING = ['name', 'race', 'classId', 'look', 'level', 'xp', 'gold', 'dead', 'baseSlots', 'bags', 'inventory', 'equipment', 'quests', 'talents', 'talentVer', 'bar', 'home', 'seen', 'visited', 'discovered', 'profs', 'pvp', 'created'];
 const PASSING = ['hp', 'res', 'gear', 'x', 'y', 'z', 'yaw', 'foods', 'cooldowns', 'auras']; // менят се непрекъснато: сами по себе си не са повод за нова снимка
 
 /** Снимка 2 носи нивото с 50 нагоре: свят отпреди четиридесетте нива я отказва, вместо да я приеме със старата мярка и после да я върне за второ разтягане. */
@@ -27,19 +27,6 @@ const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const get = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
 const clamp = (v, a, b) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(b, Math.max(a, Math.floor(v))) : a);
 const ids = (v, ok) => [...new Set(list(v, 500).filter((id) => typeof id === 'string' && ok(id)))];
-
-/** Точките по таланти: само докупими по правилата на играта. Един грешен ред връща всички точки за ново разпределяне. */
-function cleanTalents(raw, classId, level) {
-  const out = {}, all = Object.values(TALENTS).filter((t) => t.classId === classId && isInt(get(raw, t.id), 1, t.maxRank)).sort((a, b) => a.tier - b.tier);
-  let sum = 0;
-  for (const t of all) {
-    const below = all.reduce((n, q) => n + (q.branch === t.branch && q.tier < t.tier ? raw[q.id] : 0), 0);
-    sum += raw[t.id];
-    if ((t.level || 1) > level || below < 3 * t.tier || sum > talentPointsAt(level)) return {};
-    out[t.id] = raw[t.id];
-  }
-  return out;
-}
 
 /** Донесен герой → чист запис (във вида на записа на света, без id и акаунт) или null. extra: познати вещи, за които няма място. */
 export function cleanHero(raw, now, extra = []) {
@@ -69,8 +56,8 @@ export function cleanHero(raw, now, extra = []) {
   return {
     uid: r.uid, rev: r.rev, name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: r.race, classId: cls.id, scale: MAX_LEVEL, look: sanitizeLook(r.look, r.race), gear: isNum(r.gear) ? Math.max(0, Math.min(100, r.gear)) : 100, level,
     xp: level >= MAX_LEVEL ? 0 : clamp(r.xp, 0, xpForLevel(level) - 1), gold: clamp(r.gold, 0, GOLD_MAX), dead: r.dead === true, baseSlots, bags, inventory, equipment,
-    quests: { active, done }, talents: cleanTalents(obj(r.talents), cls.id, level),
-    bar: Array.from({ length: 10 }, (_, i) => { const b = list(r.bar, 10)[i]; return typeof b === 'string' && (own(ABILITIES, b) || b.startsWith('item:') && own(ITEMS, b.slice(5))) ? b : null; }),
+    quests: { active, done }, talents: r.talentVer === TALENT_VER ? cleanTalents(obj(r.talents), cls.id, level) : {}, talentVer: TALENT_VER,
+    bar: secondRow(r.bar, Array.from({ length: BAR_SIZE }, (_, i) => { const b = list(r.bar, BAR_SIZE)[i]; return typeof b === 'string' && (own(ABILITIES, b) || b.startsWith('item:') && own(ITEMS, b.slice(5))) ? b : null; }), { classId: cls.id, race: r.race, level }),
     home: own(POIS_, r.home)?.kind === 'city' ? r.home : START_CITY, seen: typeof r.seen === 'string' && /^[A-Za-z0-9+/=_-]{0,4096}$/.test(r.seen) ? r.seen : '',
     visited: ids(r.visited, (id) => own(POIS_, id)?.kind === 'city'), discovered: ids(r.discovered, (id) => own(POIS_, id)), profs, pvp: r.pvp === true, created: clamp(r.created, 0, now),
     hp: isNum(r.hp) ? r.hp : null, res: isNum(r.res) ? r.res : null, x: at ? r.x : null, y: at && isNum(r.y) ? r.y : null, z: at ? r.z : null, yaw: isNum(r.yaw) ? r.yaw : 0,

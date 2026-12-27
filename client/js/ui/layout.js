@@ -9,7 +9,7 @@ const small = () => innerWidth < 760 || innerHeight < 480;
 
 /**
  * items: [{id, name, icon, el, nom:[ш, в] (размер, докато е празен), px: 0|0.5|1 (неподвижна точка по ширина; без нея: страната на закотвяне),
- * py: 0|1 (расте надолу или нагоре), auto (ширината е по съдържанието), pad: колко стърчи вдясно, ghost(): как изглежда, докато го няма}]
+ * over: id на частта, която расте нагоре и не бива да я закрива; py: 0|1 (расте надолу или нагоре), auto (ширината е по съдържанието), pad: колко стърчи вдясно, ghost(): как изглежда, докато го няма}]
  * mode(on): HUD разделя или събира частите си; на малък екран и на тъч подредбата не важи.
  */
 export function createLayout(ctx, root, items, mode) {
@@ -26,7 +26,8 @@ export function createLayout(ctx, root, items, mode) {
     const c = conf[it.id], st = it.el.style;
     if (!c || !active) { if (it.set) { it.set = false; it.w = 0; for (const k of ['left', 'right', 'top', 'bottom', 'width', 'transform', 'transformOrigin']) st[k] = ''; it.el.classList.remove('at-l'); } return; }
     if (it.auto && !it.set) st.width = 'max-content'; it.set = true; const W = innerWidth, H = innerHeight, w = it.el.offsetWidth || it.nom[0], hh = it.el.offsetHeight || it.nom[1];
-    const s = Math.min(c.s, W / (w + (it.pad || 0)), H / hh), px = fx(it, c), py = it.py, X = lim(c.ax * W + c.x - px * w * s, 0, W - (w + (it.pad || 0)) * s) + px * w * s, Y = lim(c.ay * H + c.y - py * hh * s, 0, H - hh * s) + py * hh * s;
+    const s = Math.min(c.s, W / (w + (it.pad || 0)), H / hh), px = fx(it, c), py = it.py; let X = lim(c.ax * W + c.x - px * w * s, 0, W - (w + (it.pad || 0)) * s) + px * w * s, Y = lim(c.ay * H + c.y - py * hh * s, 0, H - hh * s) + py * hh * s;
+    if (it.over && !on) { const o = by.get(it.over).el.getBoundingClientRect(), l = X - px * w * s; if (Y > o.top && Y - hh * s < o.top && l < o.right && l + w * s > o.left) Y = o.top - 8; } // вторият ред на лентата е пораснал отдолу
     st.left = px === 1 ? 'auto' : r2(X) + 'px'; st.right = px === 1 ? r2(W - X) + 'px' : 'auto'; st.top = py ? 'auto' : r2(Y) + 'px'; st.bottom = py ? r2(H - Y) + 'px' : 'auto';
     st.transform = `${px === 0.5 ? 'translateX(-50%) ' : ''}${s === 1 ? '' : `scale(${r2(s)})`}`.trim() || 'none'; st.transformOrigin = `${px * 100}% ${py * 100}%`; it.el.classList.toggle('at-l', px === 0);
   }

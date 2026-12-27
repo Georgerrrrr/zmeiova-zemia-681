@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { T, LANG, LANGS, addRefs } from './i18n/index.js';
 import { isHigh, baseQuality, lowerQuality, weakGpu, viewOf, VIEWS } from './core/quality.js';
-import { actionOf, WINDOWS } from './core/keys.js';
+import { actionFor, WINDOWS } from './core/keys.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
 import { interp, dashAt } from './core/interp.js';
@@ -340,9 +340,9 @@ const input = createInput(canvas, {
   key(code, e) {
     if (state.phase !== 'game') return;
     if (code === 'Escape') { if (!ui.closeAll()) ui.toggle('menu'); return; }
-    if (code === 'F8') return ui.toggle('admin'); if (code === 'ShiftRight') code = 'ShiftLeft'; const does = actionOf(code) || code;
+    if (code === 'F8') return ui.toggle('admin'); if (code === 'ShiftRight') code = 'ShiftLeft'; const does = actionFor({ code, altKey: e?.altKey }) || code;
     if (WINDOWS.has(does)) return ui.toggle(does);
-    if (/^bar\d$/.test(does)) { const i = +does[3]; bus.emit('barKey', i); return cast(i); }
+    if (/^bar\d+$/.test(does)) { const i = +does.slice(3); bus.emit('barKey', i); return cast(i); }
     switch (does) {
       case 'Enter': ui.focusChat?.(); break;
       case 'next': tabTarget(e?.shiftKey); break;

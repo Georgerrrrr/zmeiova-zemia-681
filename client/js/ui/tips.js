@@ -1,9 +1,11 @@
 // Подсказки и карти на предмети, умения, аури и таланти.
-import { ITEMS, ABILITIES, AURAS, CLASSES, PROFESSIONS } from '../../shared/data/index.js';
+import { ITEMS, AURAS, CLASSES, PROFESSIONS } from '../../shared/data/index.js';
 import { QUALITY, slotFor, slotsOf } from '../../shared/constants.js';
 import { h, ico } from './dom.js';
 import { item, SLOT, WEAPON, TYPE, TOOL, SCHOOL, SCHOOL_COLOR, statText, num, resOf, pick } from './names.js';
 import { spellIcon } from './spellart.js';
+import { mine, cooldownOf, giver, knows } from './ability.js';
+import { talentMods } from '../../shared/formulas.js';
 import { better, quality, onModel } from './gear.js';
 import { T } from '../i18n/index.js';
 
@@ -37,20 +39,20 @@ export function itemCard(id, { me, qty, price, compare = true, worn, hint = true
     compare && hint && better(me, id) ? line('▲ ' + T('По-добър от носения'), 'good') : null, hint && onModel(d) && me && !matchMedia('(pointer: coarse)').matches ? line(T('Ctrl + клик: виж го върху героя'), 'dim hintl') : null);
   card._item = id; return card;
 }
-export function abilityCard(id, { me } = {}) {
-  const a = pick(ABILITIES, id); if (!a) return h('div', { class: 'card' }, h('h4', null, '?'));
-  const st = me?.stats, parts = [];
+export function abilityCard(id, { me, bare } = {}) {
+  const a = mine(id, me); if (!a) return h('div', { class: 'card' }, h('h4', null, '?'));
+  const st = me?.stats, parts = [], M = talentMods(me?.talents || {}, id);
   for (const e of a.effects || []) {
-    if (e.kind === 'damage' && st) { const b = (e.base || 0) + (e.power || 0) * st.power, w = e.weapon || 0, lo = b + w * (st.weapon?.damage?.[0] || 0), hi = b + w * (st.weapon?.damage?.[1] || 0); parts.push(h('p', null, T('Щети: '), h('b', { style: { color: SCHOOL_COLOR[a.school] } }, Math.round(lo) === Math.round(hi) ? Math.round(lo) : `${Math.round(lo)}–${Math.round(hi)}`), ` ${SCHOOL[a.school] || ''}`)); }
-    if (e.kind === 'heal' && st) parts.push(h('p', null, T('Лечение: '), h('b', { class: 'good' }, Math.round(((e.base || 0) + (e.power || 0) * st.power) * (st.healingDone || 1)))));
+    if (e.kind === 'damage' && st) { const k = 1 + M.damage, b = ((e.base || 0) + (e.power || 0) * st.power) * k, w = (e.weapon || 0) * k, lo = b + w * (st.weapon?.damage?.[0] || 0), hi = b + w * (st.weapon?.damage?.[1] || 0); parts.push(h('p', null, T('Щети: '), h('b', { style: { color: SCHOOL_COLOR[a.school] } }, Math.round(lo) === Math.round(hi) ? Math.round(lo) : `${Math.round(lo)}–${Math.round(hi)}`), ` ${SCHOOL[a.school] || ''}`)); }
+    if (e.kind === 'heal' && st) parts.push(h('p', null, T('Лечение: '), h('b', { class: 'good' }, Math.round(((e.base || 0) + (e.power || 0) * st.power) * (st.healingDone || 1) * (1 + M.heal)))));
     if (e.kind === 'aura') { const x = pick(AURAS, e.aura); if (x?.desc) parts.push(line(`${x.name}: ${x.desc}`, x.debuff ? 'warn' : 'good')); }
   }
-  const cd = a.cooldown * (st?.cooldown ?? 1), low = me && a.level > me.level;
+  const cd = cooldownOf(a, me), low = me && !knows(me, a), from = giver(id);
   return h('div', { class: 'card', style: { '--q': a.color || '#d8a93a' } },
-    h('header', null, h('span', { class: 'slot big' }, spellIcon(a)), h('div', null, h('h4', null, a.name), h('small', null, a.classId ? pick(CLASSES, a.classId)?.name : a.common ? T('За всеки герой') : T('Дар на рода')))),
-    h('p', { class: 'row' }, h('span', null, a.cost ? `${a.cost} ${resOf(me?.classId || a.classId).name.toLowerCase()}` : T('Без разход')), h('span', null, a.range > 0 && a.target !== 'self' ? T('{range} м', { range: a.range }) : T('Върху теб'))),
+    bare ? null : h('header', null, h('span', { class: 'slot big' }, spellIcon(a)), h('div', null, h('h4', null, a.name), h('small', null, a.classId ? pick(CLASSES, a.classId)?.name : a.common ? T('За всеки герой') : T('Дар на рода')))),
+    h('p', { class: 'row' }, h('span', null, a.cost ? `${a.cost} ${resOf(me?.classId || a.classId).name.toLowerCase()}` : T('Без разход')), h('span', null, a.range > 0 && a.target !== 'self' ? T('{range} м', { range: num(a.range) }) : T('Върху теб'))),
     h('p', { class: 'row' }, h('span', null, a.castTime ? T('{castTime} сек', { castTime: num(a.castTime) }) : T('Мигновено')), h('span', null, cd ? T('Презареждане {cd} сек', { cd: num(cd) }) : '')),
-    line(a.desc), parts, low ? line(T('Научаваш го на ниво {level}', { level: a.level }), 'bad') : null);
+    line(a.desc), parts, low && !bare ? line(from ? T('Дава се от талант „{name}“', { name: from.name }) : T('Научаваш го на ниво {level}', { level: a.level }), 'bad') : null);
 }
 export function auraCard(a, left) { const d = pick(AURAS, a.aura) || { name: a.aura }; return h('div', { class: 'card', style: { '--q': d.color || '#d8a93a' } }, h('h4', null, d.name + (a.stacks > 1 ? ` ×${a.stacks}` : '')), line(d.desc || ''), left ? line(T('Остава ') + left, 'dim') : null); }
 export const textCard = (title, text) => h('div', { class: 'card' }, h('h4', null, title), text ? line(text) : null);
@@ -76,10 +78,10 @@ export function createTips(root) {
     node.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') { clearTimeout(timer); if (owner === node) hide(); } });
     node.addEventListener('click', (e) => { if (e.pointerType === 'touch' && !node._ownTap) { const c = make(); if (c) show(node, c); } });
     node.addEventListener('focus', () => { if (node.matches(':focus-visible')) { const c = make(); if (c) show(node, c); } });
-    node.addEventListener('blur', () => { if (owner === node) hide(); });
+    node.addEventListener('blur', () => { if (owner === node && !node.matches(':hover')) hide(); });
     return node;
   }
-  return { attach, show, hide: () => hide(true), check() { if (owner && !owner.isConnected) hide(true); }, el };
+  return { attach, show, get owner() { return el.hidden ? null : owner; }, hide: () => hide(true), check() { if (owner && !owner.isConnected) hide(true); }, el };
 }
 /** Значката на рода до името: дарбата му се чете при посочване или докосване. */
 export const kinMark = (tips, r) => (r?.trait ? tips.attach(h('span', { class: 'kinm', tabindex: 0, 'aria-label': `${r.trait.name}. ${r.trait.desc}` }, ico(r.icon)), () => h('div', { class: 'card' }, h('h4', null, r.trait.name), r.trait.desc.split(/\.\s*/).filter(Boolean).map((t) => h('p', null, t)))) : null);

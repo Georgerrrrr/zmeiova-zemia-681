@@ -3,17 +3,17 @@ const E = (name, desc) => ({ name, desc });
 export default {
   CLASSES: {
     warrior: { ...E('Bagatur', "The Khan's heavy horseman, first in the line and last to retreat. Takes blows on the shield, gathers rage from every exchange, and gives it back in the name of Tangra. Blocks and parries on instinct, and far more often behind a shield."),
-      branches: [E('Shield of Pliska', 'Endure, and protect the warband.'), E('Saber of the Clan', 'Heavier and truer blows.'), E('The Horsetail Banner', 'Faith, stamina, and swift recovery.')] },
+      branches: [E('Shield of Pliska', 'Tank: endures, blocks, and protects the warband.'), E('Saber of the Clan', 'Damage: heavy critical blows and finishing strikes.'), E('The Horsetail Banner', 'Hybrid: damage with songs that heal and strengthen the warband.')] },
     berserker: { ...E('Kuker', 'The kukers are masked dancers who chase away winter and evil. Under this mask there is no one, only a winter on its way out: bells clanging, whirling through the horo dance, club in hand, wounds uncounted.'),
-      branches: [E('The Mask', 'Fury and crushing blows.'), E('The Bells', 'Speed and ceaseless motion.'), E('The Pelt', 'A thick hide against cold and iron.')] },
+      branches: [E('The Mask', 'Damage: rare, crushing blows to one target.'), E('The Bells', 'Damage: a fast horo amid many enemies.'), E('The Pelt', 'Tank: a thick hide, a roar, and healing from the fight.')] },
     mage: { ...E('Volhv', 'A Slavic sorcerer who reads the sky and speaks with fire, hail, and lightning. Fragile up close, fearsome from afar: slows the enemy with ice and finishes them before they arrive.'),
-      branches: [E('Living Fire', 'Power and devastation.'), E('White Winter', 'Protection and survival.'), E('Stairway to the Sky', 'Mana, quick spells, and insight.')] },
+      branches: [E('Living Fire', 'Damage: sets everything alight and burns over time.'), E('White Winter', 'Control: roots enemies from behind a thick shield of ice.'), E('Stairway to the Sky', 'Damage: instant lightning on the move.')] },
     ranger: { ...E('Archer', "A horn bow, a sinew string, and a falcon's eye. The archer keeps a distance, lays pit traps, and looses the Parthian shot that once broke whole legions."),
-      branches: [E("Falcon's Eye", 'Precision and deadly hits.'), E('Steppe Wind', 'Swift shooting and swift feet.'), E('Forest Hunter', 'Survival among beasts and brambles.')] },
+      branches: [E("Falcon's Eye", 'Damage: long aim and heavy shots from afar.'), E('Steppe Wind', 'Damage: volleys on the move against many enemies.'), E('Forest Hunter', 'Endurance: pits, poisons, and a cure for wounds.')] },
     priest: { ...E('Kolobar', 'A priest of Tangra and guardian of the people. Closes wounds with herbs, dew, and a ray of sunlight, and when needed, that same ray burns the unclean.'),
-      branches: [E('Midsummer Herbs', 'Stronger healing.'), E('Face of the Sun', 'Holy fire against the unclean.'), E('Covenant of the Clan', 'Endurance and wisdom.')] },
+      branches: [E('Midsummer Herbs', 'Healer: mends the warband with herbs and dew.'), E('Face of the Sun', 'Damage: sunfire that heals you too.'), E('Covenant of the Clan', 'Guardian: shields and strength for the warband.')] },
     rogue: { ...E('Scout', "The Khan's eyes and ears beyond the rampart. Slips into the enemy camp like a shadow, leaves poison in the wound, and is gone in the smoke before anyone raises the alarm. An enemy's blade often meets this one, and glances away."),
-      branches: [E('The Blade', 'Critical strikes and death from the shadows.'), E("The Serpent's Fang", 'Speed and poison.'), E('The Shadow', 'Escape and survival.')] },
+      branches: [E('The Blade', 'Damage: critical strikes and death from ambush.'), E("The Serpent's Fang", 'Damage: poisons and bleeding that pile up.'), E('The Shadow', 'Tank: parries blows, lures the enemy, and vanishes in smoke.')] },
   },
   RACES: {
     bulgar: { ...E('Bulgar', "A people of the steppe, who came with the horses, the yurts, and the horsetail banner of Khan Asparuh. Children of Tangra, born in the saddle, they turned Ongal into a home and a victory over the Romans into a state."),

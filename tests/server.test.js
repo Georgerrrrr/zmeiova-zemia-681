@@ -93,7 +93,7 @@ test('регистрация, вход, герои', () => {
   const c = client(); c.send({ t: 'auth', mode: 'login', user: 'крум', pass: 'друга1' }); assert.match(c.err(), /Грешно/);
   c.send({ t: 'enter', charId: ch.id }); assert.equal(world.players.size, 0);
   b.send({ t: 'enter', charId: ch.id }); assert.equal(world.players.size, 1);
-  const w = b.last('welcome'); assert.equal(w.you.inventory.length, BASE_SLOTS); assert.deepEqual(w.you.bags, [null, null, null, null, null]); assert.equal(w.you.bar.length, 10); assert.ok(w.you.bar[0]); assert.ok(w.you.stats.power > 0); assert.ok(inSafeZone(w.you.x, w.you.z));
+  const w = b.last('welcome'); assert.equal(w.you.inventory.length, BASE_SLOTS); assert.deepEqual(w.you.bags, [null, null, null, null, null]); assert.equal(w.you.bar.length, 20); assert.ok(w.you.bar[0]); assert.ok(w.you.stats.power > 0); assert.ok(inSafeZone(w.you.x, w.you.z));
   assert.ok(!JSON.stringify(b.log).includes('h:tayna1'));
   // вход от друго място изхвърля първия: един герой не може да е в света два пъти
   c.send({ t: 'auth', mode: 'token', token: tk }); assert.ok(b.closed); assert.equal(world.players.size, 0);

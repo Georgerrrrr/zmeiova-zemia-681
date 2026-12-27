@@ -133,7 +133,7 @@ export function buildAI(world, combat, deps) {
   }
   const valid = (mob, e) => combat.canAttack(mob, e) && !inSafeZone(e.x, e.z) && !combat.modsOf(e).stealth && dist2d(e, mob.spawn) < leashOf(mob) + 25 && (!mob.lair || mob.lair.holds(mob, e));
   const leashOf = (mob) => mob.leash || mob.def.leash || (mob.def.boss ? 45 : 40);
-  const roleK = (src) => (deps.CLASSES?.[src.classId]?.role === 'tank' ? 3 : 1);
+  const roleK = (src) => (deps.CLASSES?.[src.classId]?.role === 'tank' ? 1.3 : 1);
 
   function engage(mob, src, quiet) {
     if (mob.dead || mob.state === 'return' || mob.owner != null) return;

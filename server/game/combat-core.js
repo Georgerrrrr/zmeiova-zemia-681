@@ -2,7 +2,7 @@
 import { GCD_MS, STAMINA, DODGE, MELEE_RANGE } from '../../shared/constants.js';
 import { dist2d, clamp, angDiff, yawTo, bodyRadius, structureAt } from './combat-util.js';
 import { perk } from '../../shared/data/races.js';
-import { capDefense, isRangedWeapon, isShield, HORO_BLESSING, RANGED_MIN } from '../../shared/formulas.js';
+import { capDefense, isRangedWeapon, isShield, HORO_BLESSING, RANGED_MIN, talentMods, abilityFor } from '../../shared/formulas.js';
 import { walled } from './dungeon-nav.js';
 import { clearLine } from '../../shared/los.js';
 import { DUNGEON_X } from '../../shared/dungeons.js';
@@ -21,11 +21,12 @@ const ERR_MS = 700;                   // същата грешка не се п�
 const PARRY_MS = 250;                 // току-що вдигнат блок = пълно отбиване
 const AREA_CAP = 12;                  // най-много цели на едно площно умение
 const NO_MODS = Object.freeze({ damageDealt: 1, damageTaken: 1, speed: 1, attackSpeed: 1, healingDone: 1, armor: 0, crit: 0, power: 0, block: 0, parry: 0, stunned: false, rooted: false, stealth: false });
+const NO_TALENTS = Object.freeze({});
 const FRONT = 1.25;                   // рад от посоката на погледа: само отпред се блокира и отбива
 export const PASSIVE_BLOCK = 0.5, SHIELD_BLOCK = 0.7;   // част от удара, която пасивният блок спира
 
 export function buildCombat(world, deps) {
-  const { ABILITIES, AURAS, CLASSES, ITEMS, MOBS, PIECES, heightAt, isWalkable, inSafeZone, colliderAt, boulderAt, armorReduction, mobDamageAt } = deps;
+  const { ABILITIES, AURAS, CLASSES, ITEMS, MOBS, PIECES, TALENTS = NO_TALENTS, heightAt, isWalkable, inSafeZone, colliderAt, boulderAt, armorReduction, mobDamageAt } = deps;
   const rnd = () => (world.rng ? world.rng() : Math.random());
   const between = (a, b) => a + rnd() * (b - a);
   const pending = [];                 // {at, fn}: снаряди, телеграфи, замахвания
@@ -46,9 +47,77 @@ export function buildCombat(world, deps) {
     return false;
   }
 
+  // ---------- таланти ----------
+  /** Сметнатото от талантите на героя. Важи, докато p.talents е същият обект; world.recalc също го нулира (p._tal = null). */
+  function talOf(p) {
+    const from = p.talents || NO_TALENTS;
+    if (p._tal?.from === from) return p._tal;
+    const c = { from, any: false, mods: new Map(), abs: new Map(), procs: null, grants: new Set() };
+    for (const id in from) {
+      const t = TALENTS[id], rank = from[id]; if (!t || !(rank > 0)) continue;
+      if (t.mods) c.any = true;
+      if (t.grants) c.grants.add(t.grants);
+      if (t.proc) ((c.procs ||= {})[t.proc.on] ||= []).push({ id, q: t.proc, chance: t.proc.chance * rank });
+    }
+    return (p._tal = c);
+  }
+  /** Дяловете от таланти за умението, или null, ако няма. */
+  function tmOf(e, id) {
+    if (e.kind !== 'player') return null;
+    const c = talOf(e); if (!c.any) return null;
+    let m = c.mods.get(id); if (!m) c.mods.set(id, m = talentMods(c.from, id, TALENTS));
+    return m;
+  }
+  /** Умението, каквото е за този герой: крайни цена, презареждане и време. */
+  function abOf(e, id) {
+    const ab = ABILITIES[id];
+    if (!ab || e.kind !== 'player') return ab;
+    const c = talOf(e); if (!c.any) return ab;
+    let a = c.abs.get(id); if (!a) c.abs.set(id, a = abilityFor(ab, c.from, TALENTS));
+    return a;
+  }
+  const threatOf = (src, k = 1) => (src.kind === 'player' ? (src.stats.threat ?? 1) * k : 1);
+
+  let inProc = false;                 // ефектът на един талант не задейства друг
+  /** Таланти, които се задействат от случка. other: другият участник; ability: с какво (null = удар с оръжие). */
+  function proc(p, on, other, ability = null) {
+    if (inProc || p.kind !== 'player' || p.dead) return;
+    const list = talOf(p).procs?.[on]; if (!list) return;
+    const at = p._procAt ||= {};
+    for (const { id, q, chance } of list) {
+      if (at[id] > world.now) continue;
+      if (q.abilities && on !== 'hurt' && on !== 'block' && on !== 'parry' && !q.abilities.includes(ability)) continue;
+      const tgt = q.to === 'target' ? other : p, helps = tgt && !tgt.dead && canHelp(p, tgt);
+      const lands = q.aura && AURAS[q.aura] && tgt && !tgt.dead && (tgt === p || (AURAS[q.aura].debuff ? canAttack(p, tgt) : helps));
+      if (!lands && !q.res && !q.heal && !q.reset || !(rnd() < chance)) continue;
+      at[id] = world.now + Math.max(1000, q.icd || 0);
+      inProc = true;
+      try {
+        if (lands) addAura(p, tgt, q.aura);
+        if (q.res) gainRes(p, q.res);
+        if (q.heal) { const h = helps ? tgt : p; heal(p, h, h.maxHp * q.heal, null, { raw: true }); }
+        if (q.reset && p.cooldowns[q.reset]) { delete p.cooldowns[q.reset]; dirty(p, 'cooldowns'); }
+      } finally { inProc = false; }
+    }
+  }
+  /** Живот от нанесените щети. Дробното се трупа, за да не се губи при малки удари. */
+  function leech(p, dealt) {
+    const k = p.stats.leech; if (!(k > 0) || !(dealt > 0) || p.dead) return;
+    p._leech = Math.min(p.maxHp, (p._leech || 0) + dealt * k);
+    const n = Math.floor(p._leech); if (n < 1) return;
+    p._leech -= n; heal(p, p, n, null, { raw: true });
+  }
+
   // ---------- характеристики и аури ----------
+  /** Сметнатото се пази в e._mods, докато аурите не се променят. */
   function modsOf(e) {
     if (!e.auras?.length) return NO_MODS;
+    const c = e._mods;
+    if (c && c.auras === e.auras && c.n === e.auras.length) return c.m;
+    const m = sumMods(e); e._mods = { auras: e.auras, n: e.auras.length, m };
+    return m;
+  }
+  function sumMods(e) {
     const m = { ...NO_MODS };
     for (const a of e.auras) {
       const d = AURAS[a.aura]; if (!d) continue;
@@ -74,11 +143,12 @@ export function buildCombat(world, deps) {
 
   const changesStats = (id) => !!AURAS[id]?.add || id === HORO_BLESSING;
   /** opts.duration = секунди, замества тази от данните */
-  function addAura(src, tgt, auraId, opts) {
+  function addAura(src, tgt, auraId, opts) {   // opts.tm: дяловете от таланти за умението, което я слага; opts.threat: неговият множител
     const d = AURAS[auraId];
     if (!d || !tgt || tgt.dead || tgt.kind === 'npc' || tgt.state === 'return') return false;
     src = src || tgt;
-    let dur = (opts?.duration ?? d.duration) * 1000;
+    const tm = opts?.tm;
+    let dur = (opts?.duration ?? d.duration) * 1000 * (1 + (tm?.duration || 0));
     if (d.debuff && (d.stun || d.root)) {
       if (tgt.def?.boss) return false;                       // босовете не се вцепеняват
       if (tgt.def?.elite) dur *= 0.6;
@@ -99,25 +169,27 @@ export function buildCombat(world, deps) {
       a = { aura: auraId, until, stacks: 1, src: src.id, nextTick: d.tick ? world.now + d.tick.every * 1000 : 0 };
       tgt.auras.push(a);
     }
+    tgt._mods = null;
     const ms = modsOf(src), p = powerOf(src, ms);
-    if (d.absorb) a.absorb = Math.round((d.absorb.base || 0) + (d.absorb.power || 0) * p);
+    if (d.absorb) a.absorb = Math.round(((d.absorb.base || 0) + (d.absorb.power || 0) * p) * (1 + (tm?.absorb || 0)));
     if (d.tick) {                                            // силата се запомня при поставяне
       const st = statsOf(src);
       a.amount = d.tick.damage != null
-        ? (d.tick.damage + (d.tick.power || 0) * p) * ms.damageDealt * (st.damageDealt || 1)
-        : ((d.tick.heal || 0) + (d.tick.power || 0) * p) * ms.healingDone * (st.healingDone || 1);
+        ? (d.tick.damage + (d.tick.power || 0) * p) * ms.damageDealt * (st.damageDealt || 1) * (1 + (tm?.damage || 0))
+        : ((d.tick.heal || 0) + (d.tick.power || 0) * p) * ms.healingDone * (st.healingDone || 1) * (1 + (tm?.heal || 0));
+      a.threat = opts?.threat;
     }
     if (tgt.kind === 'mob') active.add(tgt);
     if (changesStats(auraId) && tgt.kind === 'player') world.recalc(tgt);
     if (d.stun) { cancelCast(tgt, src !== tgt ? src : null); if (tgt.blocking) setBlock(tgt, false); }
     auraEvent(tgt, a, true);
-    if (d.debuff && src !== tgt) { markCombat(src, tgt); if (tgt.kind === 'mob' && canAttack(src, tgt)) world.ai?.onDamaged(tgt, src, 1); }
+    if (d.debuff && src !== tgt) { markCombat(src, tgt); if (tgt.kind === 'mob' && canAttack(src, tgt)) world.ai?.onDamaged(tgt, src, threatOf(src, opts?.threat)); }
     return true;
   }
 
   function dropAura(tgt, i) {
     const a = tgt.auras[i], d = AURAS[a.aura];
-    tgt.auras.splice(i, 1);
+    tgt.auras.splice(i, 1); tgt._mods = null;
     if (!tgt.auras.some((x) => x.aura === a.aura)) auraEvent(tgt, a, false); else dirty(tgt, 'auras');
     if (changesStats(a.aura) && tgt.kind === 'player') world.recalc(tgt);
   }
@@ -137,12 +209,12 @@ export function buildCombat(world, deps) {
     for (let i = e.auras.length - 1; i >= 0; i--) {
       const a = e.auras[i]; if (!a) continue;
       const d = AURAS[a.aura];
-      if (!d) { e.auras.splice(i, 1); continue; }
+      if (!d) { e.auras.splice(i, 1); e._mods = null; continue; }
       if (d.tick && a.nextTick && world.now >= a.nextTick && a.nextTick <= a.until + 1) {
         a.nextTick += d.tick.every * 1000;
         const src = world.entities.get(a.src) || e, n = (a.amount || 0) * a.stacks;
-        if (d.tick.damage != null) dealDamage(src, e, n, { school: d.tick.school, ability: null, aura: a.aura, dot: true });
-        else heal(src, e, n, null, { raw: true, aura: a.aura });
+        if (d.tick.damage != null) dealDamage(src, e, n, { school: d.tick.school, ability: null, aura: a.aura, dot: true, threat: a.threat });
+        else heal(src, e, n, null, { raw: true, aura: a.aura, threat: a.threat });
         if (e.dead) return;
         if (e.auras[i] !== a) continue;
       }
@@ -200,7 +272,7 @@ export function buildCombat(world, deps) {
     h.combatUntil = tgt.combatUntil;
     if (!was) { h._wasCombat = true; dirty(h, 'combat'); }
   }
-  /** → {result, amount}. opts: school, ability, crit (true/false; иначе се хвърля), dot, noMods */
+  /** → {result, amount}. opts: school, ability, crit (true/false; иначе се хвърля), critAdd (добавка към шанса), threat (множител на умението), dot, noMods */
   function dealDamage(src, tgt, amount, opts = {}) {
     const none = { result: 'none', amount: 0 };
     if (!tgt || tgt.dead || tgt.god || !(amount > 0) || tgt.state === 'return') return none;
@@ -216,8 +288,8 @@ export function buildCombat(world, deps) {
     if (!dot && !opts.noMods) {
       const ms = modsOf(src);
       n *= ms.damageDealt * (st.damageDealt || 1);
-      crit = opts.crit ?? rnd() < (st.crit || 0) + ms.crit;
-      if (crit) n *= CRIT_MULT;
+      crit = opts.crit ?? rnd() < (st.crit || 0) + ms.crit + (opts.critAdd || 0);
+      if (crit) n *= CRIT_MULT + (st.critDamage || 0);
     }
     n *= mt.damageTaken * (tt.damageTaken || 1);
     if (school === 'fire' && tgt.race) n *= perk(tgt.race, 'fire');
@@ -259,16 +331,24 @@ export function buildCombat(world, deps) {
     if (tgt.escort) tgt._hurtAt = world.now;
     if (tgt.kind === 'player') { dismount(tgt); if (tgt.anim === 'sit') tgt.anim = 'idle'; }
     if (n > 0) breakStealth(tgt);
+    const lost = Math.min(tgt.hp, Math.max(0, n));
     tgt.hp = Math.max(0, tgt.hp - Math.max(0, n)); dirty(tgt, 'hp');
     if (tgt.kind === 'mob') {
       if (owner.kind === 'player') { const by = tgt.damagedBy || (tgt.damagedBy = new Map()); by.set(owner.id, (by.get(owner.id) || 0) + n); }
-      if (src !== tgt) world.ai?.onDamaged(tgt, src, n);
+      if (src !== tgt) world.ai?.onDamaged(tgt, src, n * threatOf(src, opts.threat));
     } else {
       if (n > 0 && CLASSES[tgt.classId]?.resource === 'rage' && src !== tgt) gainRes(tgt, clamp((n / tgt.maxHp) * 70, 1, 12));
       if (src !== tgt) world.ai?.onOwnerHurt?.(tgt, src);
     }
     if (tgt.hp <= 0 && tgt.kind === 'player' && world.duelSave?.(tgt, owner)) tgt.hp = 1;
     if (tgt.hp <= 0) kill(tgt, src);
+    if (src !== tgt) {
+      if (src.kind === 'player') leech(src, lost);
+      if (!dot) {
+        if (src.kind === 'player' && ev.result !== 'parry') { proc(src, 'hit', tgt, ability); if (crit) proc(src, 'crit', tgt, ability); if (tgt.dead) proc(src, 'kill', tgt, ability); }
+        if (tgt.kind === 'player') { if (ev.result === 'block' || ev.result === 'parry') proc(tgt, ev.result, src); if (lost > 0) proc(tgt, 'hurt', src); }
+      }
+    }
     return { result: ev.result, amount: Math.max(0, n) };
   }
 
@@ -279,13 +359,14 @@ export function buildCombat(world, deps) {
     if (!opts.raw) {
       const ms = modsOf(src), st = statsOf(src);
       n *= ms.healingDone * (st.healingDone || 1);
-      crit = opts.crit ?? rnd() < (st.crit || 0) + ms.crit;
-      if (crit) n *= CRIT_MULT;
+      crit = opts.crit ?? rnd() < (st.crit || 0) + ms.crit + (opts.critAdd || 0);
+      if (crit) n *= CRIT_MULT + (st.critDamage || 0);
     }
     const eff = Math.min(Math.round(n), tgt.maxHp - tgt.hp);
     if (eff > 0) { tgt.hp += eff; dirty(tgt, 'hp'); }
     if (eff > 0 || !opts.raw) emit({ k: 'heal', src: src.id, tgt: tgt.id, amount: Math.round(n), crit: crit || undefined, ability, ...(opts.aura ? { aura: opts.aura } : {}) }, tgt);
-    if (eff > 0 && tgt.combatUntil > world.now) { joinCombat(src, tgt); world.ai?.onHeal?.(src, tgt, eff); }
+    if (eff > 0 && tgt.combatUntil > world.now) { joinCombat(src, tgt); world.ai?.onHeal?.(src, tgt, eff * threatOf(src, opts.threat)); }
+    if (eff > 0 && ability && !opts.raw) proc(src, 'heal', tgt, ability);
     return eff;
   }
 
@@ -391,6 +472,7 @@ export function buildCombat(world, deps) {
   function knows(p, ab) {
     if (!ab || (p.level || 1) < (ab.level || 1)) return false;
     if (ab.common) return true;
+    if (ab.talent && !talOf(p).grants.has(ab.id)) return false;   // идва само с таланта си
     if (ab.classId) return ab.classId === p.classId;
     return ab.race != null && ab.race === p.race;
   }
@@ -400,7 +482,7 @@ export function buildCombat(world, deps) {
 
   const noRes = (p) => ({ rage: tx('Нямаш достатъчно гняв.'), mana: tx('Нямаш достатъчно мана.'), energy: tx('Нямаш достатъчно енергия.'), focus: tx('Нямаш достатъчно съсредоточие.') }[CLASSES[p.classId]?.resource] || tx('Нямаш достатъчно сили.'));
   function cast(p, abilityId, tgtId) {
-    const ab = ABILITIES[abilityId];
+    const raw = ABILITIES[abilityId], ab = raw && abOf(p, abilityId);
     if (!ab || p.dead || !knows(p, ab)) return false;
     const m = modsOf(p), no = (text, code) => fail(p, text, code, abilityId);
     if (m.stunned) return no(tx('Вцепенен си!'), 'stunned');
@@ -416,7 +498,7 @@ export function buildCombat(world, deps) {
     if (tgt && tgt !== p && modsOf(tgt).stealth && canAttack(p, tgt) && dist2d(p, tgt) > 5) return no(tx('Не виждаш целта.'), 'no_target');
     if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !canSee(p, tgt)) return no(tx('Не виждаш целта.'), 'no_target');
     if (m.rooted && ab.effects.some((f) => f.kind === 'charge' || f.kind === 'blink')) return no(tx('Прикован си към земята.'), 'rooted');
-    if (p.combatUntil > now && (ab.cooldown || 0) < 30 && ab.effects.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) return no(tx('Не можеш да се скриеш по време на бой.'), 'cant');
+    if (p.combatUntil > now && (raw.cooldown || 0) < 30 && ab.effects.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) return no(tx('Не можеш да се скриеш по време на бой.'), 'cant');
     if (p.combatUntil > now && ab.effects.some((f) => f.kind === 'home')) return no(tx('Не може по време на бой.'), 'cant');
     dismount(p);
     if (p.blocking) setBlock(p, false);
@@ -434,11 +516,12 @@ export function buildCombat(world, deps) {
     }
     pay(p, ab);
     execute(p, ab, tgt);
+    if (!ab.common) proc(p, 'cast', tgt, ab.id);
     return true;
   }
   function pay(p, ab) {
     if (ab.cost) gainRes(p, -ab.cost);
-    if (ab.cooldown) { p.cooldowns[ab.id] = world.now + ab.cooldown * 1000 * (p.stats.cooldown ?? 1); dirty(p, 'cooldowns'); }
+    if (ab.cooldown) { p.cooldowns[ab.id] = world.now + ab.cooldown * 1000 * (ab.common ? 1 : p.stats.cooldown ?? 1); dirty(p, 'cooldowns'); }
   }
   /** by: кой го е прекъснал (умение, зашеметяване, тласък); без него кастът е спрян от самия него. */
   function cancelCast(e, by) {
@@ -450,7 +533,7 @@ export function buildCombat(world, deps) {
     return true;
   }
   function finishCast(e) {
-    const c = e.cast, ab = ABILITIES[c.ability];
+    const c = e.cast, ab = abOf(e, c.ability);
     e.cast = null; dirty(e, 'cast');
     if (c.tele) return;                                      // телеграфът се изпълнява от опашката
     const tgt = ab.target === 'self' ? e : c.tgt != null ? world.entities.get(c.tgt) : null;
@@ -464,7 +547,9 @@ export function buildCombat(world, deps) {
       return;
     }
     if (e.kind === 'player') { if ((ab.cost || 0) > e.res) { emit({ k: 'castStop', src: e.id }, e); return void fail(e, noRes(e), 'no_mana', ab.id); } pay(e, ab); }
-    execute(e, ab, ab.target === 'ally' && (!tgt || !canHelp(e, tgt)) ? e : tgt);
+    const on = ab.target === 'ally' && (!tgt || !canHelp(e, tgt)) ? e : tgt;
+    execute(e, ab, on);
+    if (!ab.common) proc(e, 'cast', on, ab.id);
   }
 
   function execute(src, ab, tgt) {
@@ -508,8 +593,9 @@ export function buildCombat(world, deps) {
   function resolve(src, ab, tgt, point) { selfEffects(src, ab, tgt, point); targetEffects(src, ab, tgt, point); }
 
   function selfEffects(src, ab, tgt) {
+    const by = { tm: tmOf(src, ab.id), threat: ab.threat };
     for (const f of ab.effects) {
-      if (f.kind === 'aura' && (f.to === 'self' || ab.target === 'self' && !ab.area && !AURAS[f.aura]?.debuff)) addAura(src, src, f.aura);
+      if (f.kind === 'aura' && (f.to === 'self' || ab.target === 'self' && !ab.area && !AURAS[f.aura]?.debuff)) addAura(src, src, f.aura, by);
       else if (f.kind === 'resource') gainRes(src, f.amount);
       else if (f.kind === 'blink') { const p = slide(src, Math.sin(src.yaw), Math.cos(src.yaw), f.distance); moveTo(src, p.x, p.z); }
       else if (f.kind === 'summon') world.ai?.summonFor?.(src, f.mob, f.count || 1);
@@ -537,7 +623,8 @@ export function buildCombat(world, deps) {
       if (tgt !== src && canAttack(src, tgt)) { if (!ab.telegraph || dist2d(tgt, point) <= 3) foes.push(tgt); }
       else if (canHelp(src, tgt)) allies.push(tgt);
     }
-    const ms = modsOf(src), st = statsOf(src), pw = powerOf(src, ms);
+    const ms = modsOf(src), st = statsOf(src), pw = powerOf(src, ms), tm = tmOf(src, ab.id), by = { tm, threat: ab.threat };
+    const hit = { school: ab.school, ability: ab.id, critAdd: tm?.crit, threat: ab.threat }, care = { critAdd: tm?.crit, threat: ab.threat }, healOf = (f) => ((f.base || 0) + (f.power || 0) * pw) * (1 + (tm?.heal || 0));
     if (hostile) for (const e of foes) {
       if (e.kind === 'player' && e.dodgeUntil > world.now) { dealDamage(src, e, 1, { school: ab.school, ability: ab.id }); continue; }   // само събитието „избегна"
       for (const f of kind) {
@@ -545,8 +632,10 @@ export function buildCombat(world, deps) {
         if (f.kind === 'damage') {
           let n = (f.base || 0) + (f.power || 0) * pw;
           if (f.weapon) n += f.weapon * between(...st.weapon.damage);
-          if (dealDamage(src, e, n, { school: ab.school, ability: ab.id }).result === 'parry') break;   // отбит удар не носи и отрова, и тласък
-        } else if (f.kind === 'aura' && f.to !== 'self' && AURAS[f.aura]?.debuff !== false) addAura(src, e, f.aura);
+          if (f.below && e.hp < e.maxHp * f.below) n *= f.mult ?? 1;   // довършване
+          if (tm) n *= 1 + tm.damage;
+          if (dealDamage(src, e, n, hit).result === 'parry') break;   // отбит удар не носи и отрова, и тласък
+        } else if (f.kind === 'aura' && f.to !== 'self' && AURAS[f.aura]?.debuff !== false) addAura(src, e, f.aura, by);
         else if (f.kind === 'knockback') knockback(ab.area?.center === 'target' ? point : src, e, f.distance, src);
         else if (f.kind === 'taunt') { markCombat(src, e); if (e.kind === 'mob') world.ai?.onTaunt?.(e, src); }
         else if (f.kind === 'interrupt') interrupt(src, e);
@@ -554,11 +643,11 @@ export function buildCombat(world, deps) {
     }
     for (const e of allies) for (const f of kind) {
       if (e.dead) break;
-      if (f.kind === 'heal') heal(src, e, (f.base || 0) + (f.power || 0) * pw, ab.id);
-      else if (f.kind === 'aura' && f.to !== 'self' && !AURAS[f.aura]?.debuff && !(ab.target === 'self' && !ab.area)) addAura(src, e, f.aura);
+      if (f.kind === 'heal') heal(src, e, healOf(f), ab.id, care);
+      else if (f.kind === 'aura' && f.to !== 'self' && !AURAS[f.aura]?.debuff && !(ab.target === 'self' && !ab.area)) addAura(src, e, f.aura, by);
     }
     // удар с лечение за нападателя
-    if (ab.target === 'enemy' && !allies.length) for (const f of kind) if (f.kind === 'heal') heal(src, src, (f.base || 0) + (f.power || 0) * pw, ab.id);
+    if (ab.target === 'enemy' && !allies.length) for (const f of kind) if (f.kind === 'heal') heal(src, src, healOf(f), ab.id, care);
     if (hostile && foes.length) {
       if (!kind.some((f) => f.kind === 'aura' && f.to === 'self' && AURAS[f.aura]?.stealth)) breakStealth(src);
       if (src.kind === 'player' && !src.dead && ab.target === 'enemy' && tgt && canAttack(src, tgt) && !src.attacking && src.target === tgt.id) setAttack(src, true);   // избере ли друга цел, докато стрелата лети, тя си остава негова

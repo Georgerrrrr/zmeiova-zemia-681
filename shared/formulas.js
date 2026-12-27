@@ -15,8 +15,27 @@ export const mobXp = (mobXpBase, mobLevel, playerLevel) => {
 };
 /** Част от физическите щети, която бронята спира (0..0.7). */
 export const armorReduction = (armor, attackerLevel) => Math.min(0.7, armor / (armor + 60 + 22 * curve(attackerLevel)));
-/** Точка на всеки две нива, 19 на най-високото. */
-export const talentPointsAt = (level) => Math.max(0, Math.round(curve(level) - 1));
+/** По една точка на ниво след първото, 39 на най-високото. */
+export const talentPointsAt = (level) => Math.max(0, Math.floor(level) - 1);
+/** Ред t в клона иска t пъти толкова точки в същия клон. */
+export const TALENT_GATE = 5;
+const MOD_KEYS = ['damage', 'heal', 'crit', 'cost', 'cooldown', 'castTime', 'duration', 'absorb'];
+/** Сборът от талантите за едно умение като дялове: {damage: 0.1} е +10%. table: само за тестове. */
+export function talentMods(talents, abilityId, table = TALENTS) {
+  const out = { damage: 0, heal: 0, crit: 0, cost: 0, cooldown: 0, castTime: 0, duration: 0, absorb: 0 };
+  for (const id in talents || {}) {
+    const list = table[id]?.mods, rank = talents[id]; if (!list || !(rank > 0)) continue;
+    for (const m of list) if (m.abilities === 'all' || m.abilities?.includes(abilityId)) for (const k of MOD_KEYS) if (m[k]) out[k] += m[k] * rank;
+  }
+  for (const k of MOD_KEYS) out[k] = Math.max(-1, Math.round(out[k] * 1e6) / 1e6);
+  return out;
+}
+/** Копие на умението с крайните цена, презареждане и време за заклинание според талантите. Общите умения (пътят към дома) не се менят. */
+export function abilityFor(ability, talents, table = TALENTS) {
+  if (ability.common) return { ...ability };
+  const m = talentMods(talents, ability.id, table), by = (v, k) => Math.round((v || 0) * (1 + k) * 100) / 100;
+  return { ...ability, cost: Math.round(by(ability.cost, m.cost)), cooldown: by(ability.cooldown, m.cooldown), castTime: by(ability.castTime, m.castTime) };
+}
 export const mobHpAt = (def, level) => Math.round(def.hp * (1 + 0.12 * STEP * (level - def.level[0])));
 export const mobDamageAt = (def, level) => def.damage * (1 + 0.09 * STEP * (level - def.level[0]));
 
@@ -52,6 +71,7 @@ export function deriveStats(c) {
     maxStamina: STAMINA.base,
     hpRegen: 2 + 0.25 * L,           // за секунда извън бой
     speed: 1, damageDealt: 1, damageTaken: 1, healingDone: 1, cooldown: 1, attackSpeed: 1,
+    threat: 1, leech: 0, critDamage: 0,   // множител на заплахата, дял от щетите като живот, добавка към силата на критичния
     weapon: { damage: [2, 4], speed: 2, range: 3.2, kind: 'unarmed' },
   };
   const add = (st) => { for (const k in st || {}) {
@@ -76,7 +96,7 @@ export function deriveStats(c) {
   if ((c.auras || []).some((a) => a.aura === HORO_BLESSING)) for (const k of HORO_KEYS) s[k] *= HORO_MULT;
   s.block = capDefense(s.block); s.parry = capDefense(s.parry);
   s.maxHp = Math.round(s.maxHp); s.maxRes = Math.round(s.maxRes); s.maxStamina = Math.round(s.maxStamina);
-  s.cooldown = Math.max(0.5, s.cooldown); s.damageTaken = Math.max(0.3, s.damageTaken);
+  s.cooldown = Math.max(0.5, s.cooldown); s.damageTaken = Math.max(0.3, s.damageTaken); s.threat = Math.max(0, s.threat);
   return s;
 }
 /** Снаряжението е едно число за целия герой: 100 здраво, 0 износено. Чак на нула дава с 20% по-малко сила, броня и удар. */

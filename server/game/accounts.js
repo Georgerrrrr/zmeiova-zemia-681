@@ -12,6 +12,8 @@ import { TALENTS } from '../../shared/data/talents.js';
 import { own, isInt, isNum, bucket, r2, newUid } from './util.js';
 import { addItem, bagSlots, sanitizeInv } from './inventory.js';
 import { questKeys, restoreQuests } from './quests.js';
+import { TALENT_VER } from './migrate.js';
+import { talentPointsAt, TALENT_GATE } from '../../shared/formulas.js';
 import { tx } from './text.js';
 
 const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u;
@@ -21,9 +23,26 @@ const hex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
 const token = () => { const a = new Uint8Array(24); globalThis.crypto.getRandomValues(a); return [...a].map((b) => b.toString(16).padStart(2, '0')).join(''); };
 const startProfs = () => { const o = {}; for (const id in PROFESSIONS) if (PROFESSIONS[id].kind !== 'craft') o[id] = { level: 1, xp: 0 }; return o; };
 
-/** Умения, които героят има на нивото си (клас + раса). */
+/** Клетките на лентата: 0–9 първи ред, 10–19 втори. */
+export const BAR_SIZE = 20;
+
+/** Точките по таланти: само докупими по правилата на играта. Един грешен ред връща всички точки за ново разпределяне. */
+export function cleanTalents(raw, classId, level) {
+  const out = {}, get = (id) => (raw && Object.hasOwn(raw, id) ? raw[id] : undefined), all = Object.values(TALENTS).filter((t) => t.classId === classId && isInt(get(t.id), 1, t.maxRank)).sort((a, b) => a.tier - b.tier);
+  let sum = 0;
+  for (const t of all) {
+    const below = all.reduce((n, q) => n + (q.branch === t.branch && q.tier < t.tier ? raw[q.id] : 0), 0);
+    sum += raw[t.id];
+    if ((t.level || 1) > level || below < TALENT_GATE * t.tier || sum > talentPointsAt(level)) return {};
+    out[t.id] = raw[t.id];
+  }
+  return out;
+}
+
+/** Умения, които героят има на нивото си (клас + раса + дадените от таланти). */
 export const abilitiesOf = (c) => {
-  const out = (CLASSES[c.classId].abilities || []).filter((a) => own(ABILITIES, a));
+  const out = (CLASSES[c.classId].abilities || []).filter((a) => own(ABILITIES, a) && !ABILITIES[a].talent);
+  for (const t in c.talents || {}) { const g = own(TALENTS, t)?.grants, a = c.talents[t] > 0 && own(ABILITIES, g); if (a && a.classId === c.classId && !out.includes(g)) out.push(g); }
   const ra = RACES[c.race]?.abilityId;
   if (own(ABILITIES, ra)) out.push(ra);
   for (const id in ABILITIES) if (ABILITIES[id].common) out.push(id);
@@ -46,6 +65,13 @@ export function sanitizeLook(raw, race) {
   };
 }
 
+/** Стар запис с един ред: уменията, които героят вече владее, а ги няма на лентата, слизат във втория. */
+export function secondRow(raw, bar, c) {
+  if ((raw?.length || 0) > 10) return bar;
+  const free = abilitiesOf(c).filter((a) => !ABILITIES[a].common && knowsAbility(c, a) && !bar.includes(a));
+  return bar.map((b, i) => (b == null && i >= 10 ? free.shift() ?? null : b));
+}
+
 export function installAccounts(G) {
   const { world, storage } = G;
   const tokens = new Map();            // token → потребител (само в паметта)
@@ -66,7 +92,7 @@ export function installAccounts(G) {
     const c = {
       id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), gear: 100, scale: MAX_LEVEL, level: 1, xp: 0, gold: 10,
       hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
-      quests: { active: [], done: [] }, talents: {}, bar: new Array(10).fill(null), visited: [START_CITY], discovered: [START_CITY],
+      quests: { active: [], done: [] }, talents: {}, talentVer: TALENT_VER, bar: new Array(BAR_SIZE).fill(null), visited: [START_CITY], discovered: [START_CITY],
       profs: startProfs(), pvp: false, created: world.now,
     };
     abilitiesOf(c).filter((a) => knowsAbility(c, a) && !ABILITIES[a].common).slice(0, 9).forEach((a, i) => { c.bar[i] = a; });
@@ -76,13 +102,12 @@ export function installAccounts(G) {
 
   const SEEN = /^[A-Za-z0-9+/=_-]{0,4096}$/; // разкритата част от картата: пише я и я чете само клиентът
   G.on('seen', { state: 'game' }, (s, m) => { if (typeof m.d === 'string' && SEEN.test(m.d)) s.player.seen = m.d; });
-  /** Стар герой без дом: „Път към дома“ каца на последното свободно място в лентата. */
-  const withHome = (bar, c) => { if (c.home === undefined && !bar.includes('home')) { const i = bar.lastIndexOf(null); if (i >= 0) bar[i] = 'home'; } return bar; };
+  /** Стар герой без дом: „Път към дома“ каца на последното свободно място в първия ред, а ако е пълен, във втория. */
+  const withHome = (bar, c) => { if (c.home === undefined && !bar.includes('home')) { let i = bar.lastIndexOf(null, 9); if (i < 0) i = bar.indexOf(null); if (i >= 0) bar[i] = 'home'; } return bar; };
   /** Записан герой → чиста, проверена обвивка за E player. */
   function fromSave(c) {
-    const now = world.now, equipment = {}, talents = {}, profs = startProfs();
+    const now = world.now, equipment = {}, talents = c.talentVer === TALENT_VER ? cleanTalents(c.talents, c.classId, c.level) : {}, profs = startProfs();
     for (const s of EQUIP_SLOTS) { const it = own(ITEMS, c.equipment?.[s]?.item); equipment[s] = it && slotsOf(it.slot).includes(s) ? { item: it.id } : null; }
-    for (const id in c.talents || {}) { const t = own(TALENTS, id); if (t && t.classId === c.classId && isInt(c.talents[id], 1, t.maxRank)) talents[id] = c.talents[id]; }
     for (const id in c.profs || {}) if (own(PROFESSIONS, id) && isInt(c.profs[id]?.level, 0, PROF_MAX)) profs[id] = { level: c.profs[id].level, xp: Math.max(0, c.profs[id].xp | 0) };
     const cooldowns = {};
     for (const id in c.cooldowns || {}) if (isNum(c.cooldowns[id] / 1000)) cooldowns[id] = now + c.cooldowns[id];
@@ -96,7 +121,7 @@ export function installAccounts(G) {
       x: c.x, y: c.y, z: c.z, yaw: c.yaw || 0, baseSlots, bags, inventory, equipment, talents, profs, cooldowns,
       foods: (c.foods || []).filter((f) => own(ITEMS, f.item)?.food && f.left > 0).map((f) => ({ item: f.item, until: now + f.left })),
       quests: { active: restoreQuests(c.quests?.active), done: done.filter((id) => own(QUESTS, id)) }, oldDone: done.filter((id) => !own(QUESTS, id)),
-      bar: withHome(Array.from({ length: 10 }, (_, i) => c.bar?.[i] ?? null), c), home: own(POIS_, c.home)?.kind === 'city' ? c.home : START_CITY, seen: typeof c.seen === 'string' && SEEN.test(c.seen) ? c.seen : '',
+      bar: secondRow(c.bar, withHome(Array.from({ length: BAR_SIZE }, (_, i) => c.bar?.[i] ?? null), c), c), home: own(POIS_, c.home)?.kind === 'city' ? c.home : START_CITY, seen: typeof c.seen === 'string' && SEEN.test(c.seen) ? c.seen : '',
       visited: (c.visited || []).filter((id) => own(POIS_, id)), discovered: new Set((c.discovered || []).filter((id) => own(POIS_, id))), pvp: !!c.pvp,
       auras: (Array.isArray(c.auras) ? c.auras : []).filter((a) => keepsAura(a) && a.left > 0).map((a) => ({ aura: a.aura, until: now + Math.min(a.left, AURAS[a.aura].duration * 1000), stacks: isInt(a.stacks, 1, AURAS[a.aura].maxStacks || 1) ? a.stacks : 1, src: null, nextTick: 0 })),
       savedHp: c.hp, savedRes: c.res, wasDead: !!c.dead, created: c.created,
@@ -109,7 +134,7 @@ export function installAccounts(G) {
       id: p.charId, uid: p.uid, rev: p.rev, made: p.made, trueName: p.trueName, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, gear: r2(p.gear), scale: MAX_LEVEL, level: p.level, xp: p.xp, gold: p.gold,
       hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(at.x), y: r2(at.y), z: r2(at.z), yaw: r2(p.yaw), baseSlots: p.baseSlots, bags: p.bags, inventory: p.inventory, equipment: p.equipment,
       foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: { active: p.quests.active.map((q) => ({ id: q.id, progress: q.progress, keys: questKeys(q.id) })), done: [...p.quests.done, ...p.oldDone] },
-      auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar, home: p.home, seen: p.seen,
+      auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, talentVer: TALENT_VER, bar: p.bar, home: p.home, seen: p.seen,
       visited: p.visited, discovered: [...p.discovered], profs: p.profs, pvp: p.pvp, created: p.created,
     };
   };

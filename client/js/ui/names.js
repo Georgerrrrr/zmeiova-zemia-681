@@ -13,8 +13,8 @@ export const STATION_ICON = { workbench: 'workbench', forge: 'forge', cooking: '
 export const SCHOOL = { physical: T('физически'), fire: T('огън'), frost: T('лед'), holy: T('свещени'), nature: T('природни'), shadow: T('сенчести'), arcane: T('тайнствени') };
 export const SCHOOL_COLOR = { physical: '#e9dcc0', fire: '#ff9a4a', frost: '#8fd0ff', holy: '#ffe48a', nature: '#9ade6a', shadow: '#c08cff', arcane: '#e59bff' };
 export const ROLE = { tank: T('Защитник'), dps: T('Нападател'), healer: T('Лечител') };
-export const STAT = { hp: T('живот'), res: T('запас'), power: T('сила'), armor: T('броня'), crit: T('критичен удар'), stamina: T('издръжливост'), hpRegen: T('възстановяване'), speed: T('скорост'), damageDealt: T('нанесени щети'), damageTaken: T('понесени щети'), healingDone: T('лечение'), cooldown: T('презареждане'), attackSpeed: T('бързина на удара'), block: T('блок'), parry: T('париране') };
-const PCT = new Set(['crit', 'block', 'parry', 'speed', 'damageDealt', 'damageTaken', 'healingDone', 'cooldown', 'attackSpeed']);
+export const STAT = { hp: T('живот'), res: T('запас'), power: T('сила'), armor: T('броня'), crit: T('критичен удар'), stamina: T('издръжливост'), hpRegen: T('възстановяване'), speed: T('скорост'), damageDealt: T('нанесени щети'), damageTaken: T('понесени щети'), healingDone: T('лечение'), cooldown: T('презареждане'), attackSpeed: T('бързина на удара'), block: T('блок'), parry: T('париране'), threat: T('заплаха'), leech: T('от щетите ти връщат живот'), critDamage: T('сила на критичния удар') };
+const PCT = new Set(['crit', 'block', 'parry', 'speed', 'damageDealt', 'damageTaken', 'healingDone', 'cooldown', 'attackSpeed', 'threat', 'leech', 'critDamage']);
 export const num = (v) => { const r = Math.round(v * 10) / 10; return String(r).replace('.', LANG === 'bg' ? ',' : '.').replace('-', '−'); };
 export const statText = (k, v) => `${v > 0 ? '+' : ''}${num(PCT.has(k) ? v * 100 : v)}${PCT.has(k) ? '%' : ''} ${STAT[k] || k}`;
 

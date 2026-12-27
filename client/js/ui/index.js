@@ -30,9 +30,9 @@ export function createUI({ root, state, bus, net, actions }) {
   const small = () => innerWidth < 760 || innerHeight < 480;
   const ctx = { root, state, bus, net, actions, open: openW, toggle, close, closeAll, isOpen: (id) => open.has(id), confirm, askQty,
     toast: (t, k) => hud.toast(t, k), hudDirty: () => hud.dirtyTrack(), sfx(n) { try { actions.audio?.ui?.(n); } catch { /* без звук */ } },
-    bar: () => Array.from({ length: 10 }, (_, i) => state.me?.bar?.[i] ?? null),
+    bar: () => Array.from({ length: 20 }, (_, i) => state.me?.bar?.[i] ?? null),
     setBar(b) { state.me.bar = b; net.send({ t: 'setBar', bar: b }); mark(['bar']); },
-    toBar(id) { const b = ctx.bar(); if (b.includes(id)) return ctx.toast(T('Вече е в лентата.')); const i = b.lastIndexOf(null); if (i < 0) return ctx.toast(T('Лентата е пълна. Извлечи нещо навън.'), 'error'); b[i] = id; ctx.setBar(b); },
+    toBar(id) { const b = ctx.bar(); if (b.includes(id)) return ctx.toast(T('Вече е в лентата.')); const i = b.indexOf(null); if (i < 0) return ctx.toast(T('Лентата е пълна. Извлечи нещо навън.'), 'error'); b[i] = id; ctx.setBar(b); },
     useInv(i, st) { const d = item(st.item); if (d.type === 'bag') { net.send({ t: 'equipBag', inv: i }); ctx.sfx('bag_on'); } else if (d.slot) { net.send({ t: 'equip', inv: i }); ctx.sfx('equip'); } else if (st.item === 'saddle_horse') net.send({ t: 'mount', on: !state.me.mounted }); else if (d.type === 'food' || d.type === 'potion') actions.useItem(i); else if (d.type === 'tool') ctx.toast(T('Сечивото работи само, докато е в раницата.')); },
     dropItem(i, st) { confirm(T('Да хвърлиш {name}{qty}? Няма връщане.', { name: item(st.item).name, qty: st.qty > 1 ? ` ×${st.qty}` : '' }), () => net.send({ t: 'dropItem', inv: i, qty: st.qty }), T('Хвърли'), st.item); } };
   ctx.tips = createTips(root); ctx.dnd = createDnd(root); ctx.pmenu = createPlayerMenu(ctx, root); ctx.whisper = (n) => hud.chat.whisper(n); ctx.chatItem = (id) => hud.chat.item(id);

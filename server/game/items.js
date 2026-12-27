@@ -1,6 +1,6 @@
 // Раница, чанти, екипировка, храна и отвари, занаяти, таланти, търговци, пътуване, кон.
 import { slotFor, EQUIP_SLOTS, FOOD_SLOTS, STATION_RANGE, INTERACT_RANGE, PROF_MAX, MAIN_PROFS, MOUNT_CAST_MS, POIS_ } from './refs.js';
-import { talentPointsAt, profXpFor } from '../../shared/formulas.js';
+import { talentPointsAt, TALENT_GATE, profXpFor } from '../../shared/formulas.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { RECIPES } from '../../shared/data/recipes.js';
 import * as W from '../../shared/world.js';
@@ -11,7 +11,7 @@ import { CLASSES } from '../../shared/data/classes.js';
 import { TALENTS } from '../../shared/data/talents.js';
 import { own, isInt, within, dist2, randInt } from './util.js';
 import { addAll, addItem, bagSlots, cloneInv, countItem, exchange, moveSlot, resizeSection } from './inventory.js';
-import { knowsAbility } from './accounts.js';
+import { knowsAbility, BAR_SIZE } from './accounts.js';
 import { perk, buyCost } from '../../shared/data/races.js';
 import { repairCost, GEAR_LOW } from '../../shared/formulas.js';
 import { AURAS } from '../../shared/data/auras.js';
@@ -232,7 +232,7 @@ export function installItems(G) {
   });
 
   // --- таланти и лента
-  const branchPoints = (p, b) => Object.keys(p.talents).reduce((n, id) => n + (TALENTS[id].branch === b ? p.talents[id] : 0), 0);
+  const branchPoints = (p, b) => Object.keys(p.talents).reduce((n, id) => n + (TALENTS[id]?.branch === b ? p.talents[id] : 0), 0);
   G.talentPoints = (p) => talentPointsAt(p.level) - Object.values(p.talents).reduce((a, b) => a + b, 0);
   G.on('talent', { state: 'game' }, (s, m) => {
     const p = s.player, t = own(TALENTS, m.id);
@@ -240,19 +240,19 @@ export function installItems(G) {
     if (G.talentPoints(p) < 1) return s.error(tx('Нямаш свободни точки.'));
     if ((t.level || 1) > p.level) return s.error(tx('Нужно е ниво {level}.', { level: t.level }));
     if ((p.talents[t.id] || 0) >= t.maxRank) return s.error(tx('Талантът е на най-високо ниво.'));
-    if (branchPoints(p, t.branch) < 3 * t.tier) return s.error(tx('Нужни са {n} точки в този клон.', { n: 3 * t.tier }));
-    p.talents[t.id] = (p.talents[t.id] || 0) + 1;
-    world.recalc(p); world.dirty(p, 'talents', 'talentPoints');
+    if (branchPoints(p, t.branch) < TALENT_GATE * t.tier) return s.error(tx('Нужни са {n} точки в този клон.', { n: TALENT_GATE * t.tier }));
+    p.talents = { ...p.talents, [t.id]: (p.talents[t.id] || 0) + 1 };   // нов обект: по него combat познава, че сметките му са стари
+    G.syncAbilities(p); world.recalc(p); world.dirty(p, 'talents', 'talentPoints');
   });
   G.on('resetTalents', { state: 'game' }, (s) => {
     const p = s.player;
     if (p.combatUntil > world.now) return s.error(tx('Не може по време на бой.'));
-    p.talents = {}; world.recalc(p); world.dirty(p, 'talents', 'talentPoints');
+    p.talents = {}; G.syncAbilities(p); world.recalc(p); world.dirty(p, 'talents', 'talentPoints');
   });
   G.on('setBar', { state: 'game', dead: true }, (s, m) => {
     const p = s.player;
-    if (!Array.isArray(m.bar) || m.bar.length !== 10) return;
-    p.bar = m.bar.map((v) => (typeof v !== 'string' ? null : v.startsWith('item:') ? (G.itemOk(v.slice(5)) ? v : null) : knowsAbility(p, v) ? v : null));
+    if (!Array.isArray(m.bar) || m.bar.length !== 10 && m.bar.length !== BAR_SIZE) return;
+    p.bar = [...m.bar, ...p.bar.slice(m.bar.length)].map((v) => (typeof v !== 'string' ? null : v.startsWith('item:') ? (G.itemOk(v.slice(5)) ? v : null) : knowsAbility(p, v) ? v : null));
     world.dirty(p, 'bar');
   });
 

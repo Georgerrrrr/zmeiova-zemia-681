@@ -11,6 +11,9 @@ export function stretchHero(c) {
   c.level = stretch(old); c.xp = c.level >= MAX_LEVEL ? 0 : Math.floor(Math.min(0.99, Math.max(0, (Number(c.xp) || 0) / xpForLevel(old))) * xpForLevel(c.level));
   return true;
 }
+/** Версия на дървото с таланти. Запис с друга връща точките веднъж. */
+export const TALENT_VER = 2;
+export function freshTalents(chars) { let n = false; for (const c of chars) if (c.talentVer !== TALENT_VER) { c.talents = {}; c.talentVer = TALENT_VER; n = true; } return n; }
 export const stretchHeroes = (chars) => { let n = false; for (const c of chars) n = stretchHero(c) || n; return n; };
 
 /** От какво беше направена всяка част. Замразено: данните вече нямат строеж, а старите записи още чакат. */

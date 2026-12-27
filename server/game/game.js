@@ -23,7 +23,7 @@ import { installLoot } from './loot.js';
 import { installTrade } from './trade.js';
 import { installDuel } from './duel.js';
 import { installDive } from './dive.js';
-import { refundStructs, stampHeroes, stretchHeroes } from './migrate.js';
+import { refundStructs, stampHeroes, stretchHeroes, freshTalents } from './migrate.js';
 import { installHeroes } from './heroes.js';
 import { installSocial } from './social.js';
 import { cleanItems, merge } from './inventory.js';
@@ -72,7 +72,7 @@ export function createGame({ storage, now }) {
     on: (t, opts, fn) => handlers.set(t, { ...opts, fn }),
   };
   for (const a of data.accounts || []) G.accounts.set(a.key, a);
-  const grown = stretchHeroes(data.chars || []), stamped = stampHeroes(data.chars || [], storage.heroUid) || grown || (!!data.chars && !HEX_UID(data.worldId));
+  const grown = [stretchHeroes, freshTalents].map((f) => f(data.chars || [])).includes(true), stamped = stampHeroes(data.chars || [], storage.heroUid) || grown || (!!data.chars && !HEX_UID(data.worldId));
   for (const c of data.chars || []) { G.chars.set(c.id, c); G.names.set(c.name.toLowerCase(), c.id); }
 
   /** Връща клиента там, където е според сървъра, и чака потвърждение. */
@@ -88,12 +88,27 @@ export function createGame({ storage, now }) {
       const add = Object.hasOwn(AURAS, a.aura) && AURAS[a.aura].add;
       if (add) for (const k in add) if (typeof s[k] === 'number') s[k] += add[k] * (a.stacks || 1);
     }
+    p._tal = null; p._mods = null;         // сметките на боя от таланти и аури
     p.stats = s; p.maxHp = Math.max(1, s.maxHp); p.maxRes = s.maxRes; p.maxStamina = s.maxStamina;
     if (old && p.hp > p.maxHp) p.hp = p.maxHp;
     if (p.res > p.maxRes) p.res = p.maxRes;
     if (p.stamina > p.maxStamina) p.stamina = p.maxStamina;
     world.dirty(p, 'stats', 'hp', 'maxHp', 'res', 'maxRes', 'stamina', 'maxStamina');
   }
+  /** След ново ниво или промяна в талантите: новите умения сами кацат на лентата, забравените падат от нея. */
+  G.syncAbilities = (p) => {
+    for (const id of p.knew) if (!knowsAbility(p, id)) {
+      p.knew.delete(id); p.bar = p.bar.map((b) => (b === id ? null : b));
+      if (p._queued?.ability === id) p._queued = null;
+      if (p.cast?.ability === id) world.combat.cancelCast(p);
+      world.dirty(p, 'bar');
+    }
+    for (const id of abilitiesOf(p)) if (!p.knew.has(id) && knowsAbility(p, id)) {
+      p.knew.add(id); const free = p.bar.indexOf(null);
+      if (!p.bar.includes(id) && free >= 0) p.bar[free] = id;
+      world.dirty(p, 'bar'); world.toast(p, tx('Ново умение: {ability}', { ability: ['ABILITIES', id] }), 'level');
+    }
+  };
   function gainXp(p, n) {
     n = Math.round(n);
     if (!(n > 0) || p.level >= MAX_LEVEL) return;
@@ -104,11 +119,7 @@ export function createGame({ storage, now }) {
     if (!up) return;
     recalc(p);
     if (!p.dead) { p.hp = p.maxHp; p.stamina = p.maxStamina; if (!isRage(p)) p.res = p.maxRes; }
-    for (const id of abilitiesOf(p)) if (!p.knew.has(id) && knowsAbility(p, id)) { // новите умения сами кацат на лентата
-      p.knew.add(id); const free = p.bar.indexOf(null);
-      if (!p.bar.includes(id) && free >= 0) p.bar[free] = id;
-      world.toast(p, tx('Ново умение: {ability}', { ability: ['ABILITIES', id] }), 'level');
-    }
+    G.syncAbilities(p);
     p.questVer++;
     world.dirty(p, 'level', 'xpNext', 'talentPoints', 'bar');
     world.emit({ k: 'level', id: p.id, level: p.level }, p.x, p.z);

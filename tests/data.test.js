@@ -7,7 +7,7 @@ import * as DATA from '../shared/data/index.js';
 import { REGIONS, EQUIP_SLOTS, slotsOf, slotFor, MAX_LEVEL, PROF_MAX, DAY_MS, SPEED } from '../shared/constants.js';
 import { POIS, CITIES } from '../shared/geo.js';
 import * as WORLD from '../shared/world.js';
-import { deriveStats, armorReduction, mobDamageAt, mobHpAt, xpForLevel, mobXp, talentPointsAt, profXpFor } from '../shared/formulas.js';
+import { deriveStats, armorReduction, mobDamageAt, mobHpAt, xpForLevel, mobXp, talentPointsAt, talentMods, abilityFor, TALENT_GATE, profXpFor } from '../shared/formulas.js';
 import { buildCombat } from '../server/game/combat-core.js';
 import { buildAI } from '../server/game/ai-core.js';
 import { SELL_RATE } from '../server/game/items.js';
@@ -45,21 +45,47 @@ test('раси и класове', () => {
     assert.equal(r.stats, undefined); assert.ok(Object.keys(r.perk).length >= 2, r.id); for (const p in r.prof) has(PROFESSIONS, p, r.id);
   }
   for (const c of all(CLASSES)) {
-    assert.deepEqual(c.abilities.map((id) => ABILITIES[id]?.level), [1, 1, 5, 9, 15, 22, 28, 36], c.id);
-    assert.deepEqual(all(ABILITIES).filter((a) => a.classId === c.id).map((a) => a.id).sort(), [...c.abilities].sort(), `${c.id}: всяко умение е в лентата`);
+    assert.deepEqual(c.abilities.map((id) => ABILITIES[id]?.level), [1, 1, 5, 9, 12, 15, 18, 22, 28, 32, 36, 40], c.id);
+    const mine = all(ABILITIES).filter((a) => a.classId === c.id); assert.deepEqual(mine.filter((a) => !a.talent).map((a) => a.id).sort(), [...c.abilities].sort(), `${c.id}: всяко базово умение е в списъка`);
+    assert.equal(mine.filter((a) => a.talent).length, 3, c.id); assert.equal(new Set(mine.map((a) => a.icon)).size, 15, `${c.id}: повторена икона`);
     for (const id of c.abilities) assert.ok(ABILITIES[id].cost <= c.base.res, `${id}: твърде скъпо`);
     for (const [slot, id] of Object.entries(c.startEquip)) { has(ITEMS, id, c.id); assert.equal(ITEMS[id].slot, slot); wearable(c, ITEMS[id]); assert.ok(ITEMS[id].level <= 1); }
     for (const s of c.startItems) has(ITEMS, s.item, c.id);
     const own = all(TALENTS).filter((t) => t.classId === c.id);
-    assert.equal(own.length, 12); assert.equal(c.branches.length, 3);
-    for (let b = 0; b < 3; b++) for (let t = 0; t < 4; t++) {
-      const x = own.find((o) => o.branch === b && o.tier === t); assert.ok(x, `${c.id} ${b}/${t}`);
-      const below = own.filter((o) => o.branch === b && o.tier < t).reduce((n, o) => n + o.maxRank, 0); assert.ok(below >= 3 * t, x.id);
-      assert.ok(talentPointsAt(x.level) >= 3 * t + 1, `${x.id}: нивото не стига за точките`); for (const k in x.perRank) oneOf(k, STATS, x.id);
-    }
+    assert.equal(own.length, 24); assert.equal(c.branches.length, 3); for (const b of c.branches) assert.match(b.desc, /^[А-Я][а-я]+: /, `${c.id}: ролята на клона`);
+    for (let b = 0; b < 3; b++) branch(c, b, own.filter((t) => t.branch === b));
     for (let L = 1; L <= MAX_LEVEL; L += 4) for (const k of KINDS.filter((w) => c.weapons.includes(w))) assert.ok(all(ITEMS).some((i) => i.weapon?.kind === k && (!i.classes || i.classes.includes(c.id))), `${c.id}: няма ${k}`);
   }
 });
+/** Клон: 8 таланта, степени и редове по договора, връзка с уменията на класа. */
+function branch(c, b, list) {
+  assert.deepEqual(list.map((t) => t.id), [0, 1, 2, 3, 4, 5, 6, 7].map((n) => `t_${c.id}_${b}_${n}`)); assert.deepEqual(list.map((t) => t.maxRank), [5, 3, 5, 3, 3, 1, 3, 1]); assert.deepEqual(list.map((t) => t.tier), [0, 0, 1, 1, 2, 2, 3, 4]);
+  assert.equal(new Set(list.map((t) => t.icon)).size, 8, `${c.id} ${b}: повторена икона`);
+  assert.ok(list.filter((t) => !t.mods && !t.proc && !t.grants).length <= 3, `${c.id} ${b}: твърде много чисти числа`);
+  const own = (id, from) => { has(ABILITIES, id, from); assert.equal(ABILITIES[id].classId, c.id, `${from}: ${id} е на друг клас`); };
+  for (const t of list) {
+    assert.equal(t.level, [2, 7, 12, 17, 22][t.tier], t.id); assert.ok(talentPointsAt(t.level) >= TALENT_GATE * t.tier + 1, `${t.id}: нивото не стига за точките`); assert.ok(list.filter((o) => o.tier < t.tier).reduce((n, o) => n + o.maxRank, 0) >= TALENT_GATE * t.tier, t.id);
+    assert.ok(t.perRank || t.mods || t.proc || t.grants, t.id); assert.ok(t.lore && t.desc.startsWith(t.lore) && !/undefined|NaN|—/.test(t.desc), t.desc); for (const k in t.perRank || {}) oneOf(k, [...STATS, 'threat', 'leech', 'critDamage'], t.id);
+    for (const m of t.mods || []) {
+      if (m.abilities !== 'all') m.abilities.forEach((id) => own(id, t.id));
+      for (const k in m) if (k !== 'abilities') { oneOf(k, ['damage', 'heal', 'crit', 'cost', 'cooldown', 'castTime', 'duration', 'absorb'], t.id); assert.equal(m[k] < 0, ['cost', 'cooldown', 'castTime'].includes(k), `${t.id}.${k}: знак`); if (m.abilities !== 'all') for (const id of m.abilities) assert.ok(useful(ABILITIES[id], k), `${t.id}: ${k} не прави нищо за ${id}`); }
+    }
+    const p = t.proc; if (p) {
+      oneOf(p.on, ['hit', 'crit', 'block', 'parry', 'kill', 'hurt', 'heal', 'cast'], t.id); assert.ok(p.icd >= 1000 && p.chance > 0 && p.chance <= 1, t.id); assert.ok(p.aura || p.res || p.heal || p.reset, t.id); (p.abilities || []).forEach((id) => own(id, t.id));
+      for (const id of p.abilities || []) if (p.on === 'hit' || p.on === 'crit' || p.on === 'heal') assert.ok(ABILITIES[id].effects.some((f) => f.kind === (p.on === 'heal' ? 'heal' : 'damage')), `${t.id}: ${id} не пуска ${p.on}`);
+      if (p.aura) { has(AURAS, p.aura, t.id); oneOf(p.to, ['self', 'target'], t.id); } if (p.reset) { own(p.reset, t.id); assert.ok(ABILITIES[p.reset].cooldown > 0, t.id); }
+    }
+    assert.equal(!!t.grants, t.tier === 2 && t.maxRank === 1, t.id); if (t.grants) { own(t.grants, t.id); assert.equal(ABILITIES[t.grants].talent, true); assert.ok(ABILITIES[t.grants].level <= t.level, t.id); }
+  }
+  // целият клон: нищо не пада под разумното
+  const full = Object.fromEntries(list.map((t) => [t.id, t.maxRank]));
+  for (const a of all(ABILITIES)) if (a.classId === c.id) { const m = talentMods(full, a.id), x = abilityFor(a, full); assert.ok(m.cooldown >= -0.7, `${a.id}: презареждане ${m.cooldown}`); assert.ok(m.damage <= 0.6, `${a.id}: щети ${m.damage}`); assert.ok(x.cost >= 0 && x.castTime >= 0); }
+}
+/** Има ли полза този вид подсилване за умението. */
+function useful(a, k) {
+  const au = a.effects.filter((f) => f.kind === 'aura').map((f) => AURAS[f.aura]), kind = (x) => a.effects.some((f) => f.kind === x);
+  return { damage: kind('damage'), heal: kind('heal') || au.some((x) => x.tick?.heal != null), crit: kind('damage') || kind('heal'), cost: a.cost > 0, cooldown: a.cooldown > 0, castTime: a.castTime > 0, duration: au.length > 0, absorb: au.some((x) => x.absorb) }[k];
+}
 function wearable(c, it) { assert.ok(!it.classes || it.classes.includes(c.id), `${c.id} не може да носи ${it.id}`); if (it.weapon) oneOf(it.weapon.kind, c.weapons, it.id); }
 
 test('умения и аури', () => {
@@ -75,6 +101,7 @@ test('умения и аури', () => {
     }
   }
   for (const i of all(ITEMS)) if (i.potion?.aura) { has(AURAS, i.potion.aura, i.id); used.add(i.potion.aura); }
+  for (const t of all(TALENTS)) if (t.proc?.aura) used.add(t.proc.aura);
   used.add('horo_blessing'); assert.equal(AURAS.horo_blessing.duration, 1800); // дава се от хорото на сървъра
   for (const u of all(AURAS)) {
     assert.ok(used.has(u.id), `аура без източник: ${u.id}`); assert.ok(u.duration > 0 && u.maxStacks >= 1, u.id);
@@ -300,33 +327,33 @@ const lcg = (s) => () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 /** Местата, добавени в 0.3.44. Герой с old носи само старите шест. */
 const SMALL = new Set(['neck', 'shoulders', 'wrist', 'hands', 'waist', 'feet', 'ring', 'trinket']), JEWELS = ['neck', 'ring_a', 'ring_b', 'trinket_a', 'trinket_b'];
 /** Обикновен играч: общодостъпна екипировка за нивото, две ястия, талантите в бойния клон. */
-function outfit(classId, level, old = false) {
+function outfit(classId, level, old = false, order = classId === 'warrior' || classId === 'priest' ? [1, 0] : [0, 1]) {
   const c = CLASSES[classId], eq = Object.fromEntries(Object.entries(c.startEquip).map(([s, item]) => [s, { item }])), armor = { warrior: 'heavy', berserker: 'leather', ranger: 'leather', rogue: 'leather' }[classId] || 'cloth';
   const off = { warrior: 'shield', berserker: 'bells' }[classId] || 'amulet', kind = { berserker: 'axe', rogue: 'dagger' }[classId] || c.weapons[0];
   for (const it of all(ITEMS)) if (it.slot && !(old && SMALL.has(it.slot)) && it.quality <= 1 && it.tier && it.level <= level && [armor, off, kind, 'cape', ...JEWELS].includes(it.family)) { const at = slotFor(eq, it, ITEMS); if (it.level >= (ITEMS[eq[at]?.item]?.level || 0)) eq[at] = { item: it.id }; }
   const foods = all(ITEMS).filter((i) => i.food && i.level <= level && i.level < 18).sort((a, b) => b.food.hp - a.food.hp).slice(0, 2).map((i) => ({ item: i.id }));
-  const talents = {}; let pts = talentPointsAt(level); for (const b of classId === 'warrior' || classId === 'priest' ? [1, 0] : [0, 1]) for (const t of all(TALENTS)) if (t.classId === classId && t.branch === b) { const n = Math.min(pts, t.maxRank); if (n) { talents[t.id] = n; pts -= n; } }
+  const talents = {}; let pts = talentPointsAt(level); for (const b of order) for (const t of all(TALENTS)) if (t.classId === classId && t.branch === b) { const n = Math.min(pts, t.maxRank); if (n) { talents[t.id] = n; pts -= n; } }
   return { classId, race: 'slav', level, equipment: eq, foods, talents };
 }
-function duel(classId, level, mobId, seed, old = false) {
+function duel(classId, level, mobId, seed, old = false, order = undefined) {
   const deps = { ABILITIES, AURAS, MOBS, ITEMS, CLASSES, PIECES, TALENTS, POIS: {}, REGIONS, heightAt: () => 0, isWalkable: () => true, inSafeZone: () => false, regionAt: () => 'ludogorie', slopeAt: () => 0, armorReduction, mobDamageAt, mobHpAt };
   let n = 0; const w = { now: 0, entities: new Map(), players: new Map(), structures: new Map(), rng: lcg(seed), newId: () => ++n, add: (e) => w.entities.set(e.id, e), remove: (id) => w.entities.delete(id),
     nearby: (x, z, r, f) => [...w.entities.values()].filter((e) => Math.hypot(e.x - x, e.z - z) <= r && (!f || f(e))), emit() {}, emitAll() {}, send() {}, toast() {}, dirty() {}, place(p, x, y, z) { p.x = x; p.y = y; p.z = z; }, gainXp() {}, onMobKilled() {}, onPlayerDied() {},
     recalc(p) { const s = deriveStats(p); for (const a of p.auras) for (const k in AURAS[a.aura].add || {}) s[k] += AURAS[a.aura].add[k]; p.stats = s; p.maxHp = s.maxHp; p.maxRes = s.maxRes; p.maxStamina = s.maxStamina; }, damageStructure() {}, structuresNear: () => [], sameParty: () => false };
   w.now = DAY_MS / 2; if (MOBS[mobId].night) w.now = DAY_MS * 0.05;
   w.combat = buildCombat(w, deps); w.ai = buildAI(w, w.combat, deps);
-  const p = { id: w.newId(), kind: 'player', name: 'и', x: 0, y: 0, z: 0, yaw: 0, anim: 'idle', auras: [], cast: null, target: null, dead: false, combatUntil: 0, cooldowns: {}, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0, pvp: false, ...outfit(classId, level, old) };
+  const p = { id: w.newId(), kind: 'player', name: 'и', x: 0, y: 0, z: 0, yaw: 0, anim: 'idle', auras: [], cast: null, target: null, dead: false, combatUntil: 0, cooldowns: {}, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0, pvp: false, ...outfit(classId, level, old, order) };
   w.players.set(p.id, p); w.add(p); w.recalc(p); p.hp = p.maxHp; p.stamina = p.maxStamina; p.res = CLASSES[classId].resource === 'rage' ? 0 : p.maxRes;
   const ranged = ['mage', 'priest', 'ranger'].includes(classId), m = w.ai.summon(mobId, 0, ranged ? 22 : 12); m.level = level; m.maxHp = m.hp = mobHpAt(m.def, level);
   const dmg = mobDamageAt(m.def, level); m.stats.power = dmg; m.stats.weapon.damage = [dmg * 0.85, dmg * 1.15];
-  const cls = CLASSES[classId], start = w.now; let react = 0;
+  const cls = CLASSES[classId], start = w.now, kit = [...cls.abilities, ...Object.keys(p.talents).map((t) => TALENTS[t].grants).filter(Boolean)].map((id) => abilityFor(ABILITIES[id], p.talents)).sort((a, b) => a.level - b.level); let react = 0;
   while (!m.dead && !p.dead && w.now - start < 60000) {
     w.now += 50; const mods = w.combat.modsOf(p), d = Math.hypot(m.x - p.x, m.z - p.z); p.anim = 'idle'; p.yaw = Math.atan2(m.x - p.x, m.z - p.z);
     if (!p.attacking) w.combat.setAttack(p, true, m);
     if (!mods.stunned && !mods.rooted && !p.cast && d > (ranged ? 24 : 2.6)) { const s = SPEED.run * 0.05 * mods.speed; p.x += ((m.x - p.x) / d) * s; p.z += ((m.z - p.z) / d) * s; p.anim = 'run'; }
     if (!mods.stunned && !p.cast && w.now >= p.gcdUntil && w.now >= react) {
       react = w.now + 250; // човешка реакция
-      const use = cls.abilities.map((id) => ABILITIES[id]).filter((a) => a.level <= level && a.cost <= p.res && !(p.cooldowns[a.id] > w.now)).reverse();
+      const use = kit.filter((a) => a.level <= level && a.cost <= p.res && !(p.cooldowns[a.id] > w.now)).reverse();
       const hurt = p.hp / p.maxHp, pick = use.find((a) => {
         const f = a.effects, au = AURAS[f[0].aura];
         if (au?.stealth || f.some((e) => e.kind === 'taunt') || (f.some((e) => e.kind === 'charge') && d < 5)) return false;
@@ -357,6 +384,16 @@ for (const old of [false, true]) test(`баланс (${old ? 'само стар�
   for (const c in sum) {
     for (const r of sum[c]) { assert.ok(r.time >= 4 && r.time <= 17, `${c} ниво ${r.L}: ${r.time.toFixed(1)} сек`); assert.ok(r.left >= (old ? 0.5 : 0.58), `${c} ниво ${r.L}: остава ${Math.round(r.left * 100)}%`); assert.ok(r.wins >= 0.9, `${c} ниво ${r.L}: печели ${Math.round(r.wins * 100)}%`); }
   }
+});
+
+test('таланти: всеки от 18-те клона може да играе сам, танковите оцеляват най-дълго в класа си', () => {
+  const table = {}, foes = (L) => all(MOBS).filter((m) => m.behavior === 'hostile' && !m.dungeon && !m.boss && !m.elite && m.level[0] <= L && m.level[1] >= L);
+  for (const c in CLASSES) for (let b = 0; b < 3; b++) for (const L of [14, 24, 40]) {
+    const res = foes(L).flatMap((m) => [1, 2, 3].map((s) => duel(c, L, m.id, s * 31 + L, false, [b, (b + 1) % 3]))), wins = res.filter((r) => r.win).length / res.length, time = res.reduce((n, r) => n + r.time, 0) / res.length, left = res.reduce((n, r) => n + r.left, 0) / res.length;
+    (table[`${CLASSES[c].name} ${CLASSES[c].branches[b].name}`] ||= {})[L] = `${time.toFixed(0)}с ${Math.round(left * 100)}%`; assert.ok(wins >= 0.9 && time <= 20 && left >= 0.5, `${c} ${b} ниво ${L}: ${Math.round(wins * 100)}% победи, ${time.toFixed(1)} сек, ${Math.round(left * 100)}% живот`);
+  }
+  if (SHOW) console.table(table);
+  for (const [c, b] of [['warrior', 0], ['berserker', 2], ['rogue', 2]]) { const s = deriveStats(outfit(c, 40, false, [b, 1])), o = deriveStats(outfit(c, 40, false, [1, b === 0 ? 2 : 0])); assert.ok(Math.abs(s.threat - 3.5) < 0.05, `${c}: заплаха ${s.threat}`); assert.ok(o.threat === 1); assert.ok(s.maxHp / s.damageTaken > o.maxHp / o.damageTaken * 1.15, c); }
 });
 
 /** Силата е същата мярка като стрелката „по-добър от носения“: щети и издръжливост на целия герой, по ролята на класа. */
@@ -430,7 +467,7 @@ test('английски: localize слива на място, веднъж, и 
   const code = (lang) => `import * as D from './shared/data/index.js'; import { POIS, CITIES } from './shared/geo.js'; import { REGIONS } from './shared/constants.js'; import { localize } from './shared/data/localize.js';
     const item = D.ITEMS.wood; await localize('${lang}'); await localize('${lang}');
     console.log(JSON.stringify([item.name, D.CLASSES.warrior.branches[0].name, D.RACES.zmey.trait.name, CITIES[0].name, POIS.serdika.name, REGIONS.thrace.sub, D.CLASSES.warrior.branches.length, D.TALENTS.t_warrior_0_0.desc]));`;
-  assert.deepEqual(run(code('en')), ['Wood', 'Shield of Pliska', 'Fire in the Veins', 'Pliska', 'Serdica', 'Land of Romans and Roses', 3, 'The plates of your armor are stitched on twice. Per point: +14 armor.']);
+  assert.deepEqual(run(code('en')), ['Wood', 'Shield of Pliska', 'Fire in the Veins', 'Pliska', 'Serdica', 'Land of Romans and Roses', 3, 'The plates of your armor are stitched on twice. Per point: +18 armor, +12 health.']);
   assert.equal(run(code('bg'))[0], 'Дърво');
   await localize('bg'); assert.equal(ITEMS.wood.name, 'Дърво');
 });

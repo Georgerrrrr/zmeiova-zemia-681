@@ -32,7 +32,7 @@ export function installAdmin(G) {
       const heavy = EQUIP_SLOTS.filter((k) => (ITEMS[p.equipment[k]?.item]?.level || 1) > n);
       const off = heavy.map((k) => ({ item: p.equipment[k].item, qty: 1 })); for (const k of heavy) p.equipment[k] = null;
       if (off.length) G.give(p, off); // непобралото се чака в торба на земята
-      p.level = n; p.xp = 0; p.talents = {}; p.questVer++; G.invChanged(p);
+      p.level = n; p.xp = 0; p.talents = {}; G.syncAbilities(p); p.questVer++; G.invChanged(p);
       world.dirty(p, 'level', 'xp', 'xpNext', 'talents', 'talentPoints', 'equipment');
     }
     world.recalc(p); refill(p);
