@@ -64,10 +64,10 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     U.uSunDir.value.copy(D.sun); U.uLightDir.value.copy(D.sun).multiplyScalar(D.moon ? -1 : 1);
     U.uSkyTop.value.copy(D.top); U.uSkyHor.value.copy(D.hor); U.uGlow.value.copy(D.glow); U.uNight.value = D.night; U.uCloud.value = mood.cloud;
     const lum = D.hor.r * 0.3 + D.hor.g * 0.5 + D.hor.b * 0.2; U.uSkyHor.value.lerp(tc.copy(mood.tint).multiplyScalar(lum * 1.15), mood.k);
-    U.uFog.value.set(0.00098 / haze * D.fog * mood.fog, 1.25, 0.010, 0.94);
+    U.uFog.value.set(0.00062 / haze * D.fog * (0.6 + 0.4 * mood.fog), 1.4, 0.010, 0.86);
     { // дъното на долината: най-ниското наоколо; мъглата лежи върху него и се вдига след изгрев
       if (first || Math.hypot(focus.x - mx, focus.z - mz) > 24) { mx = focus.x; mz = focus.z; low = 1e9; for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283, r = 50 + (i % 3) * 70; low = Math.min(low, Math.max(0, heightAt(focus.x + Math.sin(a) * r, focus.z + Math.cos(a) * r))); } }
-      mood.base += (low - mood.base) * (first ? 1 : Math.min(1, dt * 0.3)); const dawn = THREE.MathUtils.smoothstep(f, 0.19, 0.26) * (1 - THREE.MathUtils.smoothstep(f, 0.3, 0.42)), eve = THREE.MathUtils.smoothstep(f, 0.72, 0.79) * (1 - THREE.MathUtils.smoothstep(f, 0.84, 0.95)), w = Math.max(dawn, eve * 0.55, 0.1); U.uMist.value.set(0.0075 * w * mood.mist, mood.base + 1.5, 0.16, 0); }
+      mood.base += (low - mood.base) * (first ? 1 : Math.min(1, dt * 0.3)); const dawn = THREE.MathUtils.smoothstep(f, 0.19, 0.26) * (1 - THREE.MathUtils.smoothstep(f, 0.3, 0.42)), eve = THREE.MathUtils.smoothstep(f, 0.72, 0.79) * (1 - THREE.MathUtils.smoothstep(f, 0.84, 0.95)), w = Math.max(dawn, eve * 0.55, 0.1); U.uMist.value.set(0.0032 * w * mood.mist, mood.base + 1.5, 0.16, 0); }
     U.uLightCol.value.copy(D.light).multiplyScalar(D.li / Math.PI); U.uSunCol.value.copy(D.light); U.uAmb.value.copy(D.hemi).multiplyScalar(D.hi / Math.PI);
     sun.color.copy(D.light); sun.intensity = D.li; hemi.color.copy(D.hemi); hemi.groundColor.copy(D.gnd); hemi.intensity = D.hi;
     cosy += ((innAt(focus.x, focus.z) ? 1 : 0) - cosy) * (first ? 1 : Math.min(1, dt * 4)); if (cosy > 0.01) { const k = cosy * (0.55 + 0.25 * D.night); hemi.color.lerp(tc.set('#ffd9ae'), k); hemi.groundColor.lerp(tc.set('#b9855a'), k); hemi.intensity += (2.3 - hemi.intensity) * cosy; } // в хана героите се огряват меко от стените

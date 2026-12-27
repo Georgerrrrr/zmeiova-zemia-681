@@ -200,12 +200,12 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   let grass = null; const tiles = new Map(), free = []; let per = 0;
   const cellId = Object.fromEntries(Object.keys(LEAF).map((k) => [k, LEAF[k]]));
   function mkGrass() {
-    if (grass) { scene.remove(grass); grass.geometry.dispose(); grass = null; } tiles.clear(); free.length = 0; if (!per) return;
+    if (grass) { scene.remove(grass); grass.geometry.dispose(); grass = null; } tiles.clear(); free.length = 0; U.uGrassR.value.z = 0; if (!per) return;
     const n = Math.ceil(Math.PI * (rad.grass + GT * 1.3) ** 2 / (GT * GT)) + 8, cap = n * per, g = new THREE.InstancedBufferGeometry(), P = [], N = [], T = [], I = [];
     for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + 0.3, c = Math.cos(a) * 0.7, s_ = Math.sin(a) * 0.7, b = P.length / 3; P.push(-c, -0.06, -s_, c, -0.06, s_, c * 1.1, 0.95, s_ * 1.1, -c * 1.1, 0.95, -s_ * 1.1); T.push(0, 0, 1, 0, 1, 1, 0, 1); N.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I);
     for (const a of ['iPos', 'iCol', 'iCell']) { const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(a, b); } g.instanceCount = cap; for (let i = n - 1; i >= 0; i--) free.push(i);
-    grass = new THREE.Mesh(g, grassMat); grass.frustumCulled = false; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass); grassMat.userData.rad ??= { value: new THREE.Vector2() }; grassMat.userData.rad.value.set(rad.grass * 0.72, rad.grass);
+    grass = new THREE.Mesh(g, grassMat); grass.frustumCulled = false; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass); grassMat.userData.rad ??= { value: new THREE.Vector2() }; grassMat.userData.rad.value.set(rad.grass * 0.55, rad.grass); U.uGrassR.value.set(rad.grass * 0.45, rad.grass * 0.95, 1, 0);
   }
   function fillTile(ti, tj, sl) {
     const A = grass.geometry.attributes, P = A.iPos.array, C = A.iCol.array, D = A.iCell.array, b = sl * per, x0 = ti * GT, z0 = tj * GT, R = rng((hash2(ti, tj, 4) * 4294967296) >>> 0), s0 = R(), s1 = R(), low = nodesNear(x0 + GT / 2, z0 + GT / 2, GT * 0.72 + 2.2).filter((q) => LOW[q.type]); let n = 0; // равномерно разпръскване: без струпвания и голи дупки

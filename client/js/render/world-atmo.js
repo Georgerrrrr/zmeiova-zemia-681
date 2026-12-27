@@ -23,6 +23,7 @@ export const U = {
   uNight: { value: 0 }, uWind: { value: 1 }, uCloud: { value: 0.45 }, uFocus: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() }, uSnow: { value: 0 },
   uSea: { value: new THREE.Vector4(0, 0, 0, 1) }, uSeaCol: { value: new THREE.Color(0.02, 0.2, 0.24) }, // под вода: 0/1, ниво на повърхността, сила на каустиката, гъстота; цвят на водата
   uInnA: { value: new THREE.Vector4(0, 0, 1, 0) }, uInnB: { value: new THREE.Vector4() }, uInnC: { value: new THREE.Vector4(3.2, 2, 0, 0) }, uInnP0: { value: new THREE.Vector3() }, uInnP1: { value: new THREE.Vector3() }, uInnP2: { value: new THREE.Vector3() }, // близкият хан: x, z, cos, sin | полуширини, под, героят вътре | стена, било | огнище, тезгях, трапеза
+  uGrassR: { value: new THREE.Vector4(1e6, 2e6, 0, 0) }, // къде свършва тревата: начало и край на прехода, сила; отвъд него земята поема цвета и шарката ѝ
   uMist: { value: new THREE.Vector4(0, 0, 0.12, 0) }, // мъгла в ниското: гъстота, ниво на долината, спад, движение
 };
 export const ATMO_GLSL = /* glsl */`
@@ -58,8 +59,8 @@ vec3 atmoFog(vec3 col, vec3 wp, vec3 cam){
   if (uMist.x > 0.0) { // пластове мъгла в долините, с аналитичен интеграл по височина
     float a = max((cam.y - uMist.y) * uMist.z, -1.0), b = max((wp.y - uMist.y) * uMist.z, -1.0), dh = b - a;
     float dens = abs(dh) > 0.01 ? (exp(-a) - exp(-b)) / dh : exp(-a);
-    float m = 1.0 - exp(-max(dist - 14.0, 0.0) * max(dens, 0.0) * uMist.x);
-    col = mix(col, mix(uSkyHor, fc, 0.6) * 1.04, min(m, 0.82));
+    float m = 1.0 - exp(-max(dist - 60.0, 0.0) * smoothstep(60.0, 260.0, dist) * max(dens, 0.0) * uMist.x);
+    col = mix(col, mix(uSkyHor, fc, 0.6) * 1.04, m * 0.5);
   }
   return col;
 }`;

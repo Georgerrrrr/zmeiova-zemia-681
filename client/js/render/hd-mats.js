@@ -76,6 +76,8 @@ Sur A = AT(0, 0.31); { float wd = smoothstep(0.42, 0.62, rg.r), wl = smoothstep(
 vec3 g1 = mix(A.c, rd(0, p.yx * 0.071 + 0.37, dx.yx * 0.071, dy.yx * 0.071).c, far * 0.6) * 4.9; g1 = mix(g1 * g1 * 0.62 + g1 * 0.2, g1 * 0.9, far); float lum = mix(dot(g1, vec3(0.333)), 1.0, far * 0.25);
 vec3 tint = vTint.rgb * vTint.rgb, dry = vec3(dot(tint, vec3(0.5, 0.45, 0.1))) * vec3(1.25, 1.08, 0.66); tint = mix(tint, dry, smoothstep(0.48, 0.78, nz.r * 0.6 + nf.g * 0.4) * 0.38);
 A.c = tint * g1 * (0.78 + nf.r * 0.42); A.n *= 0.9; float moist = 0.0;
+vec3 gF = A.c; float gk = 0.0;
+{ gk = uGrassR.z * smoothstep(uGrassR.x, uGrassR.y, dist) * step(vTint.a, 0.5); if (gk > 0.0) { float tu = texture2D(uNoise, p * 0.17).g * 0.55 + nz.g * 0.45; A.c *= mix(vec3(1.0), GRASS_K * mix(0.62, 1.38, smoothstep(0.3, 0.7, tu)), gk); gF = A.c; } } // отвъд тревата: нейният цвят и туфи, за да няма ръб
 float wF = clamp(vSplat.z * 1.35 - 0.12 + (nz.g - 0.5) * 0.7, 0.0, 1.0);
 { float wv = rg.g > 0.45 ? smoothstep(0.45, 0.66, rg.g) : smoothstep(0.45, 0.25, rg.g) * smoothstep(0.42, 0.56, nf.g * 0.6 + nz.b * 0.35), wf = wF * (1.0 - far * 0.25); vec4 t = vec4(vec3(0.8 + 0.4 * nz.r), 1.0); push(5.0, 0.23, wf, t); push(rg.g > 0.45 ? 15.0 : 14.0, rg.g > 0.45 ? 0.25 : 0.30, wf * wv, t); } // букова шума, борови игли
 float hy = vWPos.y + (nz.r - 0.5) * 24.0 + (nf.g - 0.5) * 34.0, stp = nW.y + (nz.r - 0.5) * 0.14 + (nz.a - 0.5) * 0.06, dry1 = 1.0 - clamp(vSplat.x * 1.6 + vSplat.y * 1.6, 0.0, 1.0);
@@ -86,6 +88,7 @@ float wS = smoothstep(0.3, 0.7, vSplat.y + (nz.g - 0.5) * 0.5) * (1.0 - smoothst
 float wM = smoothstep(0.06, 0.3, vSplat.y + (nz.a - 0.5) * 0.16) * smoothstep(0.95, 0.55, vSplat.y) * smoothstep(1.0, 2.2, vWPos.y) * (1.0 - smoothstep(5.0, 12.0, vWPos.y)); push(13.0, 0.24, wM, vec4(1.0)); // тиня край реките
 float wD = clamp((vSplat.x + (nz.a - 0.5) * 0.32 - 0.12) * 1.35, 0.0, 1.0); { vec4 t = vec4(vec3(0.86 + nz.r * 0.3 + nf.g * 0.2), 1.0); push(1.0, 0.27, wD, t); push(12.0, 0.24, wD * smoothstep(0.5, 0.72, rg.r), t); }
 for (int i = 0; i < 4; i++) { vec4 Q = i == 0 ? Q3 : i == 1 ? Q2 : i == 2 ? Q1 : Q0, t = i == 0 ? T3 : i == 1 ? T2 : i == 2 ? T1 : T0; if (Q.z > 0.01) { Sur q = AT(int(Q.x + 0.5), Q.y); q.c *= t.rgb; q.n *= t.w; A = mx(A, q, hw(A.h, q.h, Q.z)); } }
+if (gk > 0.0) A.c = mix(A.c, gF, gk * 0.6 * wF * (1.0 - max(wD, max(wS, max(wA, wC))))); // и в гората под дърветата има трева
 if (vSplat.w > 0.01) { Sur q = rd(pf, rt * p * ps, rt * dx * ps, rt * dy * ps); q.n = transpose(rt) * q.n;
   if (city) { float w = clamp(vSplat.w * 1.3 - 0.15 + (nz.r - 0.5) * 0.5, 0.0, 1.0); q.c *= vec3(1.03, 0.97, 0.88) * (0.82 + 0.35 * nz.g); q.n *= 1.15; A = mx(A, q, hw(A.h, q.h, w)); }
   else { float k = smoothstep(0.0, 0.3, vSplat.w); vec3 gc = A.c; A = mx(A, q, k * 0.85); A.c = mix(gc, vSplat.w > 0.8 ? q.c : mix(gc, q.c, 0.45), k); } }
@@ -123,14 +126,14 @@ gR = clamp(mix(A.r, 0.92, far * 0.6), 0.05, 1.0); gA = mix(A.a, 1.0, far * 0.6);
 /** Земя за високо/ултра. Геометрията, цветът по области и маските идват от world-terrain.js. */
 export function groundHD(T, noiseTex, quality) {
   const m = atmo(new THREE.MeshStandardMaterial({ color: 0xffffff }), (s) => {
-    bind(s, T, 'ground'); s.uniforms.uNoise = { value: noiseTex }; s.uniforms.uReg = { value: regionMap() }; s.uniforms.uMapB = { value: new THREE.Vector4(-WORLD_W / 2, -WORLD_D / 2, WORLD_W, WORLD_D) }; s.uniforms.uMorph = m.userData.morph;
+    bind(s, T, 'ground'); s.uniforms.uGrassR = U.uGrassR; s.uniforms.uNoise = { value: noiseTex }; s.uniforms.uReg = { value: regionMap() }; s.uniforms.uMapB = { value: new THREE.Vector4(-WORLD_W / 2, -WORLD_D / 2, WORLD_W, WORLD_D) }; s.uniforms.uMorph = m.userData.morph;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute float aMorph; attribute vec4 aTint; attribute vec4 aSplat; varying vec4 vTint; varying vec4 vSplat; varying vec3 vN; uniform vec3 uCam; uniform vec2 uMorph;`)
       .replace('#include <begin_vertex>', `vec3 transformed = position; { vec2 wp = (modelMatrix * vec4(position, 1.0)).xz; float r = uMorph.x * exp2(floor(aTint.a * 255.0 / 40.0 + 0.2));
         float k = clamp((distance(wp, uCam.xz) / r - 0.68) / 0.27, 0.0, 1.0); transformed.y = mix(position.y, aMorph, k); }
         vTint = aTint; { float L = floor(aTint.a * 255.0 / 40.0 + 0.2); vTint.a = (aTint.a * 255.0 - L * 40.0) / 15.0; } vSplat = aSplat; vN = normal;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;').replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(objectNormal, 0.0)).xyz);');
-    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', '#define GAIN 1.08\n#define KC\n' + COMMON(FALL.ground.length, 10, FALL.ground) + G_PARS).replace('#include <map_fragment>', G_MAP)
+    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', '#define GAIN 1.08\n#define KC\n#define GRASS_K vec3(0.62, 0.72, 0.5)\nuniform vec4 uGrassR;\n' + COMMON(FALL.ground.length, 10, FALL.ground) + G_PARS).replace('#include <map_fragment>', G_MAP)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(gNW), 0.0)).xyz);'));
   }, 'terrHD' + quality);
   m.userData.morph = { value: new THREE.Vector2(100, 0) }; m.defines = { ...m.defines, ...(quality === 'ultra' ? { ULTRA: 1 } : {}) }; return m;

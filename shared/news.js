@@ -4,7 +4,9 @@ export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Промене�
 export const NEWS = [
   { v: '0.3.47', date: '2026-12-27',
     added: [['Настройка „Далечина на виждане“ в менюто, част „Картина“: тревата, дърветата и подробностите се виждат много по-надалеч', 'A "View distance" setting in the menu, under the picture settings: grass, trees and details can be seen much farther away']],
-    changed: [['На „Ултра“ светът се вижда по-надалеч още от началото', 'On Ultra the world is drawn farther by default'],
+    changed: [['Светът се вижда до хоризонта: тревата прелива плавно в далечината, без видим кръг около героя', 'The world is visible to the horizon: grass blends smoothly into the distance with no visible circle around your hero'],
+      ['Мъглата в далечината и сутрин по ниското е много по-лека', 'The haze in the distance and the morning mist in the valleys are much lighter'],
+      ['На „Ултра“ светът се вижда по-надалеч още от началото', 'On Ultra the world is drawn farther by default'],
       ['Повечето врагове вече са сами: около три от всеки четири. Двойките и тройките са по-редки', 'Most enemies are now alone: about three in four. Pairs and groups of three are rarer'],
       ['Колкото по-рядък е един враг, толкова по-често пуска зелени и сини предмети. Водачите пускат най-добрата плячка извън босовете', 'The rarer an enemy, the more often it drops green and blue items. Leaders drop the best loot outside of bosses']] },
   { v: '0.3.46', date: '2026-12-27',
