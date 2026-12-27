@@ -12,7 +12,7 @@ const { ITEMS } = await import('../shared/data/items.js'), { RACES } = await imp
 const VIS = ['chest', 'legs', 'head', 'cape', 'offhand', 'weapon', 'neck', 'shoulders', 'wrist', 'hands', 'waist', 'feet'], worn = Object.values(ITEMS).filter((i) => VIS.includes(i.slot));
 const hero = (equip = {}, x = {}) => look.resolveLook({ kind: 'player', player: true, race: 'romei', classId: 'warrior', look: { ...RACES.romei.look.def, sex: 'm' }, equip, ...x });
 /** Отпечатък на самата форма и цветовете, а не на ключа. */
-const shape = (a) => { const g = make({ a }, 0.37).build(), h = createHash('md5'); for (const k of ['position', 'color', 'aMat']) if (g.attributes[k]) h.update(Buffer.from(g.attributes[k].array.buffer)); return h.digest('hex'); };
+const shape = (a) => { const g = make({ a }, 0.55).build(), h = createHash('md5'); for (const k of ['position', 'color', 'aMat']) if (g.attributes[k]) h.update(Buffer.from(g.attributes[k].array.buffer)); return h.digest('hex'); };
 
 test('всеки предмет за носене дава свой ключ и своя форма', () => {
   assert.ok(worn.length > 250, `предмети: ${worn.length}`); const keys = new Map([[hero().key, 'съблечен']]), forms = new Map([[shape(hero()), 'съблечен']]);

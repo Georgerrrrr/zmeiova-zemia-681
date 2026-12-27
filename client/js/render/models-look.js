@@ -1,14 +1,18 @@
 // Превръща раса + клас + пол + look + предмети в облик („outfit"), който models-human.js строи.
 import { L } from './models-mat.js';
 import { shade } from './models-geo.js';
+import { CHEST, LEGS, CAPE } from './models-wear.js';
+import { HEAD, COVER } from './models-wear-head.js';
+import { ARMS, SHEATH, SHIELDS, BELLS, AMULETS } from './models-wear-arms.js';
+import { MOTIF, RARE } from './models-wear-bits.js';
 
 const SKIN = { bulgar: '#cf9a6c', slav: '#f3cdae', thracian: '#b98254', romei: '#bd9a62', zmey: '#b08a5e', samodiva: '#dfe8e4' };
 const EYE = { bulgar: '#3a2412', slav: '#3f86d0', thracian: '#4c8a3a', romei: '#6a4420', zmey: '#ffb020', samodiva: '#5ae0e8' };
 const RACECOL = { bulgar: ['#6a2a1e', '#5a3a26', '#a81c1c'], slav: ['#2f6a3a', '#d8ceb8', '#c02a22'], thracian: ['#8a4a26', '#5a4a34', '#c87a24'], romei: ['#5a1f4a', '#6a5a48', '#6a2260'], zmey: ['#1f5a44', '#3a3a34', '#c04a1c'], samodiva: ['#6aa8a8', '#c8d8d8', '#8fc8c0'] };
 const LEGC = { bulgar: '#5a2218', slav: '#ded4bc', thracian: '#5c3444', romei: '#3a2a44', zmey: '#263a34', samodiva: '#a8ccce' }, BOOTC = { bulgar: '#6a2e1c', slav: '#6a4a2c', thracian: '#a8743a', romei: '#8a2a2c', zmey: '#26231f', samodiva: '#c8d4c8' };
 const LINEN = { bulgar: '#a04a32', slav: '#fdf9ec', thracian: '#dcb468', romei: '#6e2a5e', zmey: '#4a423a', samodiva: '#dcf6ee' };
-let ITEMS = {}, RACES = {}; const BG = new Map(); // обликът се познава по българското име, независимо от езика на играта
-export const setLookData = (items, races) => { ITEMS = items || {}; RACES = races || {}; for (const i of Object.values(ITEMS)) BG.set(i.id, i.name); };
+const TX = new Map(), SIM = new Map(); let ITEMS = {}, RACES = {}; const BG = new Map(); // обликът се познава по българското име, независимо от езика на играта
+export const setLookData = (items, races) => { ITEMS = items || {}; RACES = races || {}; for (const i of Object.values(ITEMS)) { BG.set(i.id, i.name); TX.set(i.id, (i.name + ' ' + (i.desc || '')).toLowerCase()); } SIM.clear(); };
 const has = (it, re) => it && re.test(((it.id || '') + ' ' + (BG.get(it.id) || it.name || '')).toLowerCase());
 const hash = (s) => { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
@@ -44,12 +48,40 @@ export function weaponSpec(it, classId, hasOff) {
   if (classId === 'rogue' && kind === 'dagger' && !hasOff) w.dual = true;
   return w;
 }
+// ---------- играчи ----------
+const OWN = { chest: CHEST, legs: LEGS, head: HEAD, cape: CAPE, weapon: ARMS, shield: SHIELDS, bell: BELLS, amulet: AMULETS }, HEADEP = { e_kk_mask: { kind: 'mask' }, e_hala_crown: { kind: 'crown' }, e_zmey_helm: { kind: 'crown' }, e_carica_wreath: { kind: 'crown' }, e_zmeitsa_hood: { kind: 'helm2' } };
+const CAPEP = { e_lamya_cape: { col: '#2f7a48', layer: L.scales, back: '#3f8a50', jag: 0.13, uvs: 1.6, len: 0.98 }, q_founder_cape: { col: '#a01420', back: '#5a0a12', fur: '#fbf6ea', hw: 0.235, trim: L.rug }, e_zmey_wings: {}, e_mornik_cape: { col: '#3a9aa6', layer: L.linen, back: '#0e3a48', jag: 0.045, uvs: 1, len: 1.05, hw: 0.225 } };
+const EPS = /^(e_strateg_seal|e_dromihet_ring|e_mornik_pearl|e_lamya_shield|e_zmey_bells|q_treaty_amulet|e_zmeitsa_bells|e_zmeitsa_shield)$/, GOWN = /^(cloth_chest_[134]|leather_chest_4|m_veil_robe|u_zmeitsa_robe|e_vampir_coat|cloth_legs_[45]|u_rosina_legs|u_mornik_legs|e_vampir_shroud)$/;
+/** Обликът на предмета: свой ред в таблицата или, за непознат, най-близкият по вид и качество, пребагрен в цвета му. */
+function own(it, tab) {
+  const w = { id: it.id, q: it.quality || 0, ...(it.quality >= 3 ? { col: it.color } : {}) }, T = OWN[tab]; if (T[it.id] || HEADEP[it.id] || CAPEP[it.id] || EPS.test(it.id)) return w; const k = tab + it.id;
+  if (!SIM.has(k)) { const f = (n) => Object.keys(T).filter((id) => { const i = ITEMS[id]; return i && (n > 2 || Math.min(2, i.quality || 0) === Math.min(2, w.q)) && (n > 1 || !it.armorClass || i.armorClass === it.armorClass) && (n > 3 || !it.weapon || i.weapon?.kind === it.weapon.kind); }); const A = [1, 2, 3, 4].map(f).find((a) => a.length) || Object.keys(T); SIM.set(k, A[hash(it.id) % A.length]); }
+  return { ...w, id: SIM.get(k), of: it.id, tint: it.color };
+}
+/** Мотиви от българското име и описание: какво да краси дребните части. */
+const WORDS = [['wolf', /вълч|вълк/], ['claw', /нокът|нокт|зъб|мечк|мечи|лап[аи]/], ['snake', /смок|усойни|зми[йия](?!сок)|гущер/], ['scale', /люсп|змей|дракон|ламя/], ['bell', /звън|хлопк|чан|кукер/], ['shell', /раковин|мид[аи]|морск|рак[ау ]|корал|прилив/], ['moon', /лун|сребърн|самодив/], ['sun', /слънц|слънч/], ['tamga', /тамг|тангра|дуло|аспарух|родов/], ['feather', /пер[оа]|сокол|орел|орлов|крил/], ['flower', /цвет|роз[аи]|билк|венец|венч|невен/], ['leaf', /лист|бръшлян|дъб|гор[ас]|корен/], ['flame', /огън|огнен|жар|въглен|пепел|нестинар/], ['bolt', /гръм|мълни|бур[яен]|перун|градушк|хала/], ['eye', /ок[оа]|очи|уроки/], ['coin', /жълтиц|монет|пендар|пар[аи] /], ['gem', /камък|камъ|скъпоц|рубин|кехлибар|стъкл|перл|злат/], ['nail', /шип|гвозде|желез|стоман/], ['knot', /възел|конец|връв|мартениц|плетен/]];
+/** Дребна част (наплечник, наръч, ръкавица, колан, обувка, накит). */
+const bit = (it) => { const x = TX.get(it.id) || '', m = it.quality >= 1 || it.slot === 'neck' ? WORDS.filter(([k, r]) => MOTIF[k] && r.test(x)).map(([k]) => k).slice(0, 2) : []; const h = hash(it.id); if (!m.length && it.quality >= 2) m.push(['gem', 'disc', 'sun', 'eye'][h % 4]); return { id: it.id, q: it.quality || 0, fam: it.armorClass || (/^(heavy|leather|cloth)/.exec(it.id) || [])[0] || (it.slot === 'neck' ? 'neck' : 'leather'), t: Math.min(5, Math.max(0, it.tier ?? Math.ceil((it.level || 1) / 4))), col: it.color || '#c8a060', h, m, x: /кожух|козин|вълч|меч[ие]|рунтав|вълн/.test(x) ? 'fur' : '', ...RARE[it.id] }; };
+/** Играчът е съблечен по основа: вижда се само това, което носи. Класът не дава дрехи. */
+function playerLook(s) {
+  const cls = s.classId || 'none', eq = s.equip || {}, it = (x) => ITEMS[eq[x]] || null, W = {};
+  const a = Object.assign(resolveLook({ ...s, player: false, equip: {} }), { head: null, hood: null, covers: null, fillet: false, headband: null, wreath: false, coins: false, coinsOn: false, temple: false, beads: false, pendari: false, marten: false, quiver: false, amulet: null, linen: undefined, cape: null, legs: {} });
+  for (const x of ['chest', 'legs', 'head', 'cape']) { const i = it(x); if (i && i.icon !== 'wings') W[x] = own(i, x); else if (i) W[x] = { id: i.id, q: i.quality || 0 }; } for (const x of ['neck', 'shoulders', 'wrist', 'hands', 'waist', 'feet']) { const i = it(x); if (i) W[x] = bit(i); }
+  if (W.head) { const id = W.head.id, h = HEADEP[id]; a.head = h ? { ...h, ep: id } : { kind: /^cloth_head_[12]$|carica_veil/.test(id) ? 'scarf' : 'wear', wear: 1 }; const c = h ? (h.kind === 'crown' ? 'top' : 'full') : COVER[id]; a.covers = c === 'hood' ? 'full' : c; if (c === 'hood') a.hood = '#3a3a34'; if (id === 'leather_head_4') { a.beard = 0; a.stubble = false; } /* лицето е забулено */ }
+  if (W.cape) { const id = W.cape.id, i = it('cape'); a.cape = CAPE[id] ? { id } : CAPEP[id] && id !== 'e_zmey_wings' ? { ...CAPEP[id], ep: id } : { wings: i.color || '#a82a1a', col: i.color || '#a82a1a', trim: L.scales, ep: id === 'e_zmey_wings' ? id : undefined }; }
+  const wp = it('weapon'), of = it('offhand'); a.weapon = weaponSpec(wp, cls, !!of); const arm = (w, i) => { if (!w || w.ep) return w; const o = own(i, 'weapon'); w.id = o.id; w.sc = SHEATH[o.id]; return w; }; if (a.weapon) { W.weapon = { q: wp.quality || 0, id: wp.id, tint: ARMS[wp.id] || a.weapon.ep ? undefined : wp.color }; arm(a.weapon, wp); } a.offhand = null;
+  if (of) { const q = of.quality || 0; if (of.weapon) { a.offhand = arm(weaponSpec(of, cls, true), of); W.offhand = { id: of.id, q }; } else if (of.icon === 'scroll') { a.offhand = { kind: 'scroll', q: 0, v: 0, ep: EPS.test(of.id) ? of.id : undefined }; W.offhand = { id: of.id, q }; } else { const kind = of.icon === 'bell' ? 'bell' : of.icon === 'shield' || SHIELDS[of.id] ? 'shield' : 'amulet', w = W.offhand = own(of, kind); if (kind === 'amulet') a.amulet = { e_strateg_seal: 'ep', e_dromihet_ring: 'epRing', e_mornik_pearl: 'epPearl' }[of.id] || w.id; else a.offhand = { kind, q, v: 0, col: of.color, ...(EPS.test(of.id) ? { ep: of.id } : { id: w.id }) }; } }
+  a.quiver = a.weapon?.kind === 'bow'; a.wear = W; a.torso = { style: GOWN.test(W.chest?.id || '') || GOWN.test(W.legs?.id || '') ? 'robe' : 'shirt' }; a.kind = a.weapon ? a.weapon.kind : 'unarmed'; a.twoHand = !!(a.weapon && (a.weapon.big || a.weapon.kind === 'spear' && !a.offhand));
+  a.key = JSON.stringify(['w1', a.race, a.f, a.skin, a.hairC, a.style, a.beard, a.stubble, a.eye, a.scaleC, a.age, a.lean, a.face, a.vamp, a.fs, a.ribbon, a.head, a.hood, a.covers, a.cape, a.weapon, a.offhand, a.amulet, W]); return a;
+}
 /**
+ * player: true значи играч: без него (NPC, хуманоидни мобове, минувачи) важи старият класов облик.
  * s: {race, classId, look:{hair,hairColor,skin,beard,sex}, equip:{slot:itemId}, npc?:role, over?:{...}}
  * → пълно описание за buildHuman + ключ за кеша.
  */
 const mixHex = (a, b, t) => '#' + [1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t).toString(16).padStart(2, '0')).join('');
 export function resolveLook(s) {
+  if (s.player) return playerLook(s);
   const race = RACECOL[s.race] ? s.race : 'bulgar', cls = s.classId || 'none', k = s.look || {}, eq = s.equip || {}, f = k.sex === 'f', RC = RACECOL[race], it = (x) => (x !== 'weapon' && x !== 'offhand' && /^start_/.test(eq[x] || '')) ? null : ITEMS[eq[x]] || null; const R = RACES[race];
   const a = { race, classId: cls, f, skin: k.skin || SKIN[race], hairC: k.hairColor || '#3a2618', style: [0, 1, 4, 2, 5, 3][(k.hair ?? 0) % 6], beard: f ? 0 : (k.beard ?? 0), eye: EYE[race], stubble: !f && !(k.beard > 0) && race !== 'samodiva', marten: true, linen: k.kid ? undefined : LINEN[race] };
   const poturi = { kind: 'poturi', col: { bulgar: '#4a3424', slav: '#d8ceb8', thracian: '#5a4632', romei: '#7a6a58', zmey: '#33403a', samodiva: '#b8c8cc' }[race], cord: '#2a1c14', shoe: '#6a4326' }; a.legs = poturi; a.torso = { style: 'shirt' };

@@ -4,6 +4,7 @@ import { mix, shade, smooth, lerp, rnd } from './models-geo.js';
 import { L } from './models-mat.js';
 import { strap } from './models-human.js';
 import { horn } from './models-sculpt.js';
+import { wearArm, wearBells, wearShield } from './models-wear-arms.js';
 import { weaponEpic, handEpic, shieldEpic, headEpic } from './models-epic.js';
 
 const ST = '#cfd6de';
@@ -14,6 +15,7 @@ function bowString(G, w, col = '#efe8d8', em = 0) {
 }
 /** Рисува оръжие в текущата матрица, дръжка в (0,0,0), острие към +z. w:{kind,col,q,v} */
 export function weapon(G, w) {
+  if (w.id && wearArm(G, w, (c, e) => bowString(G, w, c, e))) return;
   if (w.ep && weaponEpic(G, w, (c, e) => bowString(G, w, c, e))) return;
   const { kind, q = 0 } = w, v = w.v || 0, m = w.col || ST, gold = q >= 2 ? '#e0b040' : '#a8762c', glow = q >= 3 ? 0.30 + 0.15 * (q - 3) : 0; const lea = '#4a2c1a';
   const grip = (z0, z1, r = 0.015) => { G.set(lea, L.leather, 0.15); G.tube([[0, 0, z0], [0, 0, (z0 + z1) / 2], [0, 0, z1]], r, { n: 7, uv: [1, 4] }); };
@@ -50,11 +52,11 @@ export function weaponInHand(G, w, B, def) {
 }
 /** Щит (умбон, кожа, шарка) или второ оръжие в лявата ръка. */
 export function offhandInHand(G, o, B, def) {
-  G.push(def.bind('slotL')).bone(B.slotL); if (o.ep && handEpic(G, o)) { G.pop(); return; }
+  G.push(def.bind('slotL')).bone(B.slotL); if (o.ep && handEpic(G, o)) { G.pop(); return; } if (o.id && wearBells(G, o.id)) { G.pop(); return; }
   if (o.kind === 'bell') { G.set('#4a2c1a', L.leather, 0.1).tube([[0, 0, -0.05], [0, 0, 0.05]], 0.016, { n: 6 }); G.at(0, 0, 0.06, -Math.PI / 2, 0, 0); const k = 1.1 + (o.q || 0) * 0.08; G.set(mix('#b8842c', o.col, 0.35), L.metal, 0.9).loft([[0.0, 0.02], [0.02, 0.045], [0.07, 0.055], [0.12, 0.075], [0.13, 0.08]].map(([y, r]) => ({ c: [0, -y * k, 0], r: r * k, t: [0, -1, 0] })), { n: 12, two: true, cap0: true }); G.set('#3a2a20', L.metal, 0.5).ball([0, -0.13 * k, 0], 0.018, { n: 6, h: 4 }); G.pop(); G.pop(); return; }
   if (o.kind === 'scroll') { G.set('#e8d8b0', L.felt, 0).tube([[0, 0, -0.16], [0, 0, 0.16]], 0.028, { n: 8 }); G.set('#6a3a20', L.wood, 0.2).tube([[0, 0, -0.20], [0, 0, 0.20]], 0.012, { n: 6 }); G.set('#a01c1c', L.sash).torus([0, 0, 0], 0.03, 0.007, { ax: 'z', n: 8, m: 4 }); G.pop(); return; }
   if (o.kind !== 'shield') { weapon(G, o); G.pop(); return; }
-  const q = o.q || 0, c = o.col || '#a02020', R = o.r || 0.30; G.at(-0.03, 0.085, 0.01, 0, -Math.PI / 2, -0.06); if (o.ep) { shieldEpic(G, o.ep); G.pop(); G.pop(); return; } const big = o.v % 3 === 2; const def2 = (d) => 1; void def2;
+  const q = o.q || 0, c = o.col || '#a02020', R = o.r || 0.30; G.at(-0.03, 0.085, 0.01, 0, -Math.PI / 2, -0.06); if (o.ep) { shieldEpic(G, o.ep); G.pop(); G.pop(); return; } if (o.id && wearShield(G, o.id)) { G.pop(); G.pop(); return; } const big = o.v % 3 === 2; const def2 = (d) => 1; void def2;
   G.push(new THREE.Matrix4().makeScale(big ? 0.86 : 1, 1, big ? 1.22 : 1)); const prof = [[0, 0.075], [0.25, 0.070], [0.6, 0.045], [0.92, 0.010], [1, 0]]; const n = G.seg(24, 10); const paint = (a, r) => { const k = Math.floor((a / 6.2832) * 8 + 0.25) & 1; if (r > 0.88) return shade(c, 0.6); if (o.v % 2) return k ? c : mix(c, '#efe4c8', 0.85); const ring = Math.abs(r - 0.62) < 0.10; return ring ? '#e6c878' : c; };
   G.set(c, L.leather, 0.18); G.loft([...prof].reverse().map(([r, y]) => ({ c: [0, y, 0], r: Math.max(0.001, r * R), t: [0, 1, 0], cf: (a) => paint(a, r) })), { n0: n, front: [0, 0, 1], uv: [6, 2] }); G.set('#5a3d24', L.planks); G.loft([{ c: [0, 0.0, 0], r: R, t: [0, -1, 0] }, { c: [0, -0.012, 0], r: R * 0.98, t: [0, -1, 0] }, { c: [0, -0.012, 0], r: 0.001, t: [0, -1, 0] }], { n0: n, front: [0, 0, 1], uv: [1, 1] });
   const mt = q >= 2 ? '#d6a83a' : '#aab2ba'; G.set(mt, L.metal, 0.95); G.torus([0, 0.002, 0], R, 0.0125, { n: 24, m: 6 }); G.ball([0, 0.066, 0], [0.072, 0.052, 0.072], { n: 12, h: 6, t1: 1.6 }); G.torus([0, 0.068, 0], 0.074, 0.008, { n: 16, m: 5 }); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; G.ball([Math.sin(a) * R * 0.80, 0.030, Math.cos(a) * R * 0.80], [0.013, 0.010, 0.013], { n: 6, h: 3 }); }

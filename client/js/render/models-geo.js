@@ -229,6 +229,7 @@ export class Geo {
       for (let j = 0; j < 3; j++) { nn[k * 4 + j] = Math.round(Math.max(-1, Math.min(1, nr[k * 3 + j])) * 127); cc[k * 4 + j] = Math.round(Math.sqrt(Math.max(0, Math.min(1, this.c[k * 3 + j]))) * 255); }
       cc[k * 4 + 3] = this.m[k * 3] === 17 ? 255 - (255 - ao[k]) * 0.4 : ao[k]; mm[k * 4] = this.m[k * 3]; mm[k * 4 + 1] = Math.round(Math.min(1, this.m[k * 3 + 1]) * 255); mm[k * 4 + 2] = Math.round(Math.min(1, this.m[k * 3 + 2]) * 255); mm[k * 4 + 3] = this.cloth || 0;
     }
+    for (const [a, b, k] of this.marks || []) for (let v = a; v < b; v++) mm[v * 4 + 3] = (mm[v * 4 + 3] & 7) + k * 8; // отблясък на редките предмети (models-mat.js)
     g.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(cc, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(mm, 4, false));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.u), 2));
     if (skinned) {

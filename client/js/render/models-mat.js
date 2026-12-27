@@ -157,9 +157,9 @@ const FACE = [0, 1.688, 0.022].map((v) => v.toFixed(4)), EYE = [0.0312, 0.008]; 
 function patch(sh, ghost) {
   detailTexture(); Object.assign(sh.uniforms, uni); const hq = MQ > 0, HD = MQ > 1;
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-    attribute vec4 aMat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo; ${hq ? 'varying vec4 vBp;' : ''}`)
+    attribute vec4 aMat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo; ${hq ? 'varying vec4 vBp; varying float vSh;' : ''}`)
     .replace('#include <color_vertex>', `#include <color_vertex>
-    vColor.rgb *= vColor.rgb; vAo = vColor.a; vColor.a = 1.; vDuv = uv; vLay = aMat.x; vMt = vec3(aMat.y/255., aMat.z/255., 1.); vFx = vec4(0.); vTn = vec4(0.); ${hq ? 'vBp = vec4(position, aMat.w);' : ''}
+    vColor.rgb *= vColor.rgb; vAo = vColor.a; vColor.a = 1.; vDuv = uv; vLay = aMat.x; vMt = vec3(aMat.y/255., aMat.z/255., 1.); vFx = vec4(0.); vTn = vec4(0.); ${hq ? 'vSh = floor(aMat.w / 8.); vBp = vec4(position, aMat.w - vSh * 8.);' : ''}
     #ifdef USE_SKINNING
       { mat4 pm = getBoneMatrix(0.); vFx = pm[0]; vTn = pm[1]; vMt.z = pm[2].x; vMt.y *= pm[2].y; }
     #endif`);
@@ -174,7 +174,7 @@ function patch(sh, ghost) {
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
     uniform mediump sampler2DArray tDetail, tNorm; ${HD ? `uniform mediump sampler2DArray tHd, tHdN; uniform float uHd; const int hdIx[34] = int[34](${hdIx.join(',')});` : ''} uniform float uTime, uRim; uniform vec4 uGhost; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
     float bayer4(vec2 p){ ivec2 i=ivec2(p)&3; int k=i.x+i.y*4; float m[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[k]+.5)/16.; }
-    ${hq ? `varying vec4 vBp;
+    ${hq ? `varying vec4 vBp; varying float vSh;
     // гънки: свободен плат, който виси от раменете и пояса и се набира в лакътя и кръста
     float folds(vec3 p) {
       float ax = abs(p.x), a = atan(p.x, p.z), arm = smoothstep(.0, .03, ax - .165 - max(0., 1.30 - p.y) * .75) * step(.62, p.y);
@@ -239,6 +239,10 @@ function patch(sh, ghost) {
         if (skin) { float nl = dot(normal, directionalLights[0].direction); outgoingLight += diffuseColor.rgb * directionalLights[0].color * ${HD ? 'vec3(.026, .012, .008)' : 'vec3(.105, .026, .012)'} * smoothstep(-.45, .12, nl) * (1. - smoothstep(.12, .7, nl)) * vAo; }
         if (pelt) { vec3 hv = normalize(vd + directionalLights[0].direction); float s = dot(hv, normal); float s2 = max(dot(normalize(hv + upv * .35), normal), 0.); outgoingLight += ((diffuseColor.rgb * .16 + vec3(.012, .010, .009)) * pow(max(s, 0.), 18.) + (diffuseColor.rgb * .22 + vec3(.004, .003, .002)) * pow(s2, 6.)) * directionalLights[0].color * vAo * smoothstep(.3, 1., dt.g) * (soft ? .5 : 1.); outgoingLight += amb * (diffuseColor.rgb * .5 + .012) * pow(max(dot(normal, upv), 0.), 3.) * dt.g * vAo; }
       #endif
+      ${hq ? `if (vSh > .5) { // рядкото има лек метален отблясък; епичното свети в своя цвят, пулсира и по него пробягва светлина
+        float p = fract(vBp.y * .50 + vBp.x * .28 - uTime * .20), gt = exp(-pow((p - .5) * 17., 2.)); vec3 hue = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, .04));
+        if (vSh > 5.) { float pu = .62 + .38 * sin(uTime * 1.7 + vBp.y * 2.); hue = mix(hue, vec3(1., .86, .55), .30); outgoingLight += hue * (vMt.y * 1.1 * pu + (gt * (metal ? .60 : .22) + r3 * (metal ? .55 : .38) * pu) * (.7 + .3 * vAo) * vSh / 11.); }
+        else if (metal) outgoingLight += mix(hue, vec3(1.), .5) * gt * .10 * vAo; }` : ''}
       outgoingLight = mix(outgoingLight, vFx.rgb, vFx.a);
       #include <opaque_fragment>`);
 }

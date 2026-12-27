@@ -24,7 +24,7 @@ export function shapeBody(G, b, lr) {
     let tw = 0, cw = 0, l = 0, r = 0; for (let j = 0; j < 4; j++) { const w = sw[v * 4 + j]; if (!w) continue; const i = si[v * 4 + j]; if (i === aL || i === aL + 1) l += w; else if (i === aR || i === aR + 1) r += w; else if (torsoB.has(i)) tw += w; else if (capeB.has(i)) cw += w; }
     if (tw + cw + l + r < 0.02) continue; const o = v * 3, x = p[o], y = p[o + 1], z = p[o + 2]; let dx = 0, dy = 0, dz = 0;
     if (tw + cw > 0) { const g = 1 - smooth(1.40, 1.50, y), W = tw + cw;
-      if (v >= lr[0] && v < lr[1]) { const s = x > 0 ? 0.1 : -0.1, q = (b.leg - 1) * smooth(0.04, 0.16, y); dx += (x - s) * q * W; dz += (z + 0.005) * q * W; }
+      if (lr.own ? lr.own.some((q) => v >= q[0] && v < q[1]) : v >= lr[0] && v < lr[1]) { const s = x > 0 ? 0.1 : -0.1, q = (b.leg - 1) * smooth(0.04, 0.16, y); dx += (x - s) * q * W; dz += (z + 0.005) * q * W; }
       else { dx += x * (b.w - 1) * g * W; dz += z * (b.d - 1) * g * W; if (cw > 0) dz -= 0.12 * (b.d - 1) * cw * (1 - g); } }
     for (const [w, A] of [[l, ax[0]], [r, ax[1]]]) if (w > 0) { const ex = x - A.o[0], ey = y - A.o[1], ez = z - A.o[2], t = Math.max(0, ex * A.d[0] + ey * A.d[1] + ez * A.d[2]), q = (b.arm - 1) * w * (1 - 0.7 * smooth(0.82, 1.02, t / A.l)); dx += (ex - A.d[0] * t) * q; dy += (ey - A.d[1] * t) * q; dz += (ez - A.d[2] * t) * q; }
     p[o] = x + dx; p[o + 1] = y + dy; p[o + 2] = z + dz;
