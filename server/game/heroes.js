@@ -13,7 +13,7 @@ export const MAX_HELD = 24;
 const PACK_MS = 20e3, GOLD_MAX = 1e6, REV_MAX = 1e9, GONE_MAX = 5000;
 // Какво пътува. Без id, акаунт и нищо от самия свят (гробове, дължими вързопи).
 const LASTING = ['name', 'race', 'classId', 'look', 'level', 'xp', 'gold', 'dead', 'baseSlots', 'bags', 'inventory', 'equipment', 'quests', 'talents', 'bar', 'home', 'seen', 'visited', 'discovered', 'profs', 'pvp', 'created'];
-const PASSING = ['hp', 'res', 'x', 'y', 'z', 'yaw', 'foods', 'cooldowns', 'auras']; // менят се непрекъснато: сами по себе си не са повод за нова снимка
+const PASSING = ['hp', 'res', 'gear', 'x', 'y', 'z', 'yaw', 'foods', 'cooldowns', 'auras']; // менят се непрекъснато: сами по себе си не са повод за нова снимка
 
 export const packOf = (c) => { const o = { v: 1, uid: c.uid, rev: c.rev }; for (const k of [...LASTING, ...PASSING]) if (c[k] !== undefined) o[k] = c[k]; o.name = c.trueName || c.name; return o; };
 const sigOf = (c) => JSON.stringify(LASTING.map((k) => (k === 'name' ? c.trueName || c.name : c[k])));
@@ -62,7 +62,7 @@ export function cleanHero(raw, now, extra = []) {
   const active = restoreQuests(list(obj(r.quests).active, 60)).filter((q) => !done.includes(q.id)).slice(0, MAX_ACTIVE).map((q) => ({ id: q.id, progress: q.progress, keys: questKeys(q.id) }));
   const at = isNum(r.x) && isNum(r.z) && inBounds(r.x, r.z);
   return {
-    uid: r.uid, rev: r.rev, name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: r.race, classId: cls.id, look: sanitizeLook(r.look, r.race), level,
+    uid: r.uid, rev: r.rev, name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: r.race, classId: cls.id, look: sanitizeLook(r.look, r.race), gear: isNum(r.gear) ? Math.max(0, Math.min(100, r.gear)) : 100, level,
     xp: level >= MAX_LEVEL ? 0 : clamp(r.xp, 0, xpForLevel(level) - 1), gold: clamp(r.gold, 0, GOLD_MAX), dead: r.dead === true, baseSlots, bags, inventory, equipment,
     quests: { active, done }, talents: cleanTalents(obj(r.talents), cls.id, level),
     bar: Array.from({ length: 10 }, (_, i) => { const b = list(r.bar, 10)[i]; return typeof b === 'string' && (own(ABILITIES, b) || b.startsWith('item:') && own(ITEMS, b.slice(5))) ? b : null; }),

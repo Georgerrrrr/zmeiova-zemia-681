@@ -81,7 +81,7 @@ test('изтрит остава изтрит навсякъде', () => {
 test('много герои: донесените не се губят, излишните се казват', () => {
   const app = phone(), base = (() => { const A = world(), p = phone(), a = A.join(p, 'moyat').make('Крум').enter('Крум'); a.send({ t: 'leave' }); return [...p.heroes.values()][0]; })();
   for (let i = 0; i < MAX_HELD + 3; i++) { const uid = String(i).padStart(32, '0'); app.heroes.set(uid, { ...clone(base), uid }); }
-  const B = world(), b = B.join(app, 'moyat'); assert.equal(b.chars().length, MAX_HELD); assert.equal(new Set(b.chars().map((c) => c.name)).size, MAX_HELD); assert.match(b.last('error').msg, /: 3\./); for (const n of ['Аа', 'Бб', 'Вв', 'Гг', 'Дд']) b.make(n); assert.equal(b.chars().length, MAX_HELD + 5, 'донесените не пречат на новите'); assert.equal(b.chars().filter((c) => c.made).length, 5); b.make('Мара'); assert.match(b.last('error').msg, /най-много/);
+  const B = world(), b = B.join(app, 'moyat'); assert.equal(b.chars().length, MAX_HELD); assert.equal(new Set(b.chars().map((c) => c.name)).size, MAX_HELD); assert.match(b.last('error').msg, /: 3\./); for (const n of ['Аа', 'Бб', 'Вв', 'Гг', 'Дд', 'Ее', 'Жж', 'Зз', 'Ии', 'Йй']) b.make(n); assert.equal(b.chars().length, MAX_HELD + 10, 'донесените не пречат на новите'); assert.equal(b.chars().filter((c) => c.made).length, 10); b.make('Мара'); assert.match(b.last('error').msg, /най-много/);
 });
 
 test('подправена снимка: само познатото, в границите, без срив и без замърсяване', () => {

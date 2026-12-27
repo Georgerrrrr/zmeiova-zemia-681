@@ -3,6 +3,7 @@ import { STAMINA, INTERACT_RANGE, POIS_ } from './refs.js';
 import { heightAt, waterAt, RESOURCE_NODES, NODE_TYPES } from '../../shared/world.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { MOBS } from '../../shared/data/mobs.js';
+import { perk } from '../../shared/data/races.js';
 import { own, isInt, within, r2 } from './util.js';
 import { countItem, removeItem, addItem } from './inventory.js';
 import { tx } from './text.js';
@@ -47,6 +48,7 @@ export function installGather(G) {
     const items = G.rollLoot(nt.drops), xp = Math.ceil((nt.xp || 0) / 2);
     // опитна ръка: до +50% вероятност за още едно
     if (items.length && nt.prof && Math.random() < G.profLevel(p, nt.prof) * 0.005) items[0].qty++;
+    if (items.length && nt.prof === 'herbalism' && Math.random() < perk(p.race, 'extraHerb', 0)) items[0].qty++;
     G.give(p, items); world.send(p, { t: 'loot', items, gold: 0, xp });
     if (nt.prof) G.gainProf(p, nt.prof, nt.xp || 1);
     world.gainXp(p, xp);

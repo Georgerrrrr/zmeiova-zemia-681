@@ -18,6 +18,7 @@ import { heightAt, waterAt, colliderAt, boulderAt, regionAt, inSafeZone, ceiling
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
+import { perk } from '../shared/data/races.js';
 import { MOBS } from '../shared/data/mobs.js';
 import { NPCS } from '../shared/data/npcs.js';
 import { ITEMS } from '../shared/data/items.js';
@@ -93,6 +94,7 @@ function playerAsEnt() {
 function auraMods() {
   let speed = me().stats?.speed ?? 1, stop = false, root = false;
   for (const a of me().auras || []) { const d = AURAS[a.aura]; if (!d) continue; if (d.mods?.speed) speed *= d.mods.speed; stop ||= d.stun; root ||= d.root; }
+  const m = me(); speed *= m.mounted ? perk(m.race, 'mountSpeed') : !m.combat && K.isNight(srvNow()) ? perk(m.race, 'nightSpeed') : 1;
   return { speed, stop, root };
 }
 const myStamina = () => me().stamina ?? 100;

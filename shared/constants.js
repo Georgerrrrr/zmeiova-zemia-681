@@ -50,5 +50,6 @@ export const QUALITY = [
 export const dayFraction = (timeMs) => ((timeMs / DAY_MS) % 1 + 1) % 1;
 export const isNight = (timeMs) => { const f = dayFraction(timeMs); return f < 0.23 || f > 0.77; };
 export const MOUNT_CAST_MS = 1000;
+export const MAX_CHARS = 10;             // герои, които играчът може да създаде в един свят
 export const PROF_MAX = 100;             // макс. ниво на професия/умение
 export const MAIN_PROFS = 2;             // колко занаята (kind:'craft') може да учи герой; събирателските и готварството са за всички

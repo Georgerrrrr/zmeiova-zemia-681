@@ -203,7 +203,7 @@ test('групи и чат', () => {
 });
 
 test('търговия, пътуване, занаяти, таланти, кон, храна', () => {
-  const { client, run, world } = setup(), a = client().enter('igrach1', 'Кубрат'); a.empty(); a.p.gold = 0;
+  const { client, run, world } = setup(), a = client().enter('igrach1', 'Кубрат', 'warrior', 'thracian'); a.empty(); a.p.gold = 0;
   const v = Object.values(NPCS).find((n) => n.vendor?.length), e = a.npc(v.id), it = v.vendor[0];
   a.send({ t: 'vendor', npc: e.id, op: 'buy', item: it.item, qty: 1 }); assert.match(a.err(), /злато/);
   a.p.gold = 1000 + it.price * 3; for (const q of [-5, 0, 0.5, NaN, '1', 1e9]) a.send({ t: 'vendor', npc: e.id, op: 'buy', item: it.item, qty: q }); assert.equal(a.count(it.item), 0); assert.equal(a.p.gold, 1000 + it.price * 3);

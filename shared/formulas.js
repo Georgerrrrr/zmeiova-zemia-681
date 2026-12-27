@@ -2,7 +2,6 @@
 import { STAMINA } from './constants.js';
 import { CLASSES } from './data/classes.js';
 import { ITEMS } from './data/items.js';
-import { RACES } from './data/races.js';
 import { TALENTS } from './data/talents.js';
 
 /** XP нужен, за да се мине от level на level+1. */
@@ -42,14 +41,14 @@ export function deriveStats(c) {
   const cls = CLASSES[c.classId];
   const L = c.level - 1, innate = (k) => ((cls.base[k] ?? CLASS_DEFENSE[c.classId]?.[k] ?? 0) + (cls.perLevel[k] || 0) * L) * defenseGrowth(c.level);
   const s = {
-    maxHp: cls.base.hp + cls.perLevel.hp * L,
+    maxHp: cls.base.hp + 15 + cls.perLevel.hp * L,   // 15 живот и 1 възстановяване: общи за всички родове
     maxRes: cls.base.res + (cls.perLevel.res || 0) * L,
     power: cls.base.power + cls.perLevel.power * L,
     armor: cls.base.armor + cls.perLevel.armor * L,
     crit: cls.base.crit,             // 0..1
     block: innate('block'), parry: innate('parry'),   // 0..0.4, пасивен шанс срещу физически удар отпред
     maxStamina: STAMINA.base,
-    hpRegen: 1 + 0.25 * L,           // за секунда извън бой
+    hpRegen: 2 + 0.25 * L,           // за секунда извън бой
     speed: 1, damageDealt: 1, damageTaken: 1, healingDone: 1, cooldown: 1, attackSpeed: 1,
     weapon: { damage: [2, 4], speed: 2, range: 3.2, kind: 'unarmed' },
   };
@@ -57,12 +56,13 @@ export function deriveStats(c) {
     if (k === 'hp') s.maxHp += st[k]; else if (k === 'res') s.maxRes += st[k]; else if (k === 'stamina') s.maxStamina += st[k];
     else if (k in s && k !== 'weapon') s[k] += st[k];
   } };
-  add(RACES[c.race]?.stats);
+  const worn = c.gear <= 0 ? WORN_MULT : 1; // съвсем износено снаряжение
   for (const slot in c.equipment || {}) {
     const it = c.equipment[slot] && ITEMS[c.equipment[slot].item];
     if (!it) continue;
-    add(it.stats);
+    add(worn < 1 && it.stats ? { ...it.stats, power: (it.stats.power || 0) * worn, armor: (it.stats.armor || 0) * worn } : it.stats);
     if (slot === 'weapon' && it.weapon) s.weapon = isRangedWeapon(it.weapon) && !(it.weapon.range >= RANGED_MIN) ? { ...it.weapon, range: RANGED_MIN } : it.weapon;
+    if (slot === 'weapon' && it.weapon && worn < 1) s.weapon = { ...s.weapon, damage: s.weapon.damage.map((v) => Math.round(v * worn)) };
     if (slot === 'offhand' && isShield(it) && it.stats?.block == null) s.block += 0.03 + 0.006 * Math.min(20, it.level || 1);
   }
   for (const id in c.talents || {}) {
@@ -77,6 +77,11 @@ export function deriveStats(c) {
   s.cooldown = Math.max(0.5, s.cooldown); s.damageTaken = Math.max(0.3, s.damageTaken);
   return s;
 }
+/** Снаряжението е едно число за целия герой: 100 здраво, 0 износено. Чак на нула дава с 20% по-малко сила, броня и удар. */
+export const WORN_MULT = 0.8, GEAR_LOW = 25;
+export const repairCost = (gear, level) => Math.ceil((100 - Math.max(0, Math.min(100, gear))) / 100 * (4 + level * 3) - 1e-9);
+/** Щета от падане като дял от живота: до 8 м нищо, после по 5% на метър, най-много 90%. */
+export const fallHurt = (drop) => Math.min(0.9, Math.max(0, drop - 8) * 0.05);
 /** Опит за следващо ниво на професия. */
 export const profXpFor = (level) => Math.round(20 + level * 4 + level * level * 0.12);
 

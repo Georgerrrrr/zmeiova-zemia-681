@@ -3,7 +3,8 @@ import { actionOf, keyName, onKeys } from '../core/keys.js';
 import { questHelp } from '../core/questhelp.js';
 import { ABILITIES, AURAS, CLASSES, MOBS, NPCS, QUESTS } from '../../shared/data/index.js';
 import { REGIONS, GCD_MS, FOOD_SLOTS, dayFraction, isNight } from '../../shared/constants.js';
-import { xpForLevel } from '../../shared/formulas.js';
+import { xpForLevel, GEAR_LOW } from '../../shared/formulas.js';
+import { perk } from '../../shared/data/races.js';
 import { POIS, CITIES } from '../../shared/geo.js';
 import { h, ico, fill, bar, btn, setText, setClass, setVar, setShown, setAttr, fmtTime, store } from './dom.js';
 import { portrait, npcPortrait } from './portrait.js';
@@ -217,7 +218,7 @@ export function createHud(ctx) {
   }
   function deathR(m) { if (!!m.dead === dead) return; dead = !!m.dead; setShown(death, dead); near(state.near); if (dead) { const b = btn(T('Събуди се'), () => net.send({ t: 'respawn' }), 'gold big', 'sun'); fill(death, h('div', { class: 'dbox' }, h('span', { class: 'deco' }), h('h2', null, T('Падна в битка')), h('p', null, T('Тангра още не те вика. Вещите ти чакат в гроба, където падна.')), h('p', { class: 'dim' }, T('Ще се събудиш в най-близкото селище.')), b)); setTimeout(() => b.focus(), 600); ctx.closeAll(); } }
   // ---------- дъх под вода ----------
-  function airR(m) { const v = m.breath, on = v != null && v < 0.999 && !m.dead; setShown(air, on); if (!on) return; breath.set(v, 1, v <= 0.005 ? T('Давиш се! Изплувай!') : T('Дъх {n} сек', { n: Math.ceil(v * 40) })); setClass(air, 'low', v < 0.3); }
+  function airR(m) { const v = m.breath, on = v != null && v < 0.999 && !m.dead; setShown(air, on); if (!on) return; breath.set(v, 1, v <= 0.005 ? T('Давиш се! Изплувай!') : T('Дъх {n} сек', { n: Math.ceil(v * 40 * perk(m.race, 'breath')) })); setClass(air, 'low', v < 0.3); }
   // ---------- пътник за превеждане ----------
   function escortR(m) {
     for (const a of m.quests?.active || []) if (!a.ready && pick(QUESTS, a.id)?.objectives.some((o, i) => o.kind === 'escort' && !(a.progress?.[i] > 0))) { const e = escortOf(state, a.id), d = e ? Math.hypot(e.x - state.pos.x, e.z - state.pos.z) : 0, v = !e ? 'none' : d > 40 ? 'far' : `${Math.max(1, Math.round(e.hp / Math.max(1, e.maxHp) * 20) * 5)}`; if (esc.get(a.id) !== v) { if (v === 'far') toast(T('Изоставаш от пътника. Върни се назад!'), 'error'); esc.set(a.id, v); D.add('quests'); } }
@@ -228,7 +229,7 @@ export function createHud(ctx) {
     hp.set(m.hp, m.maxHp); res.set(m.res || 0, m.maxRes || 1); sta.set(m.stamina ?? 100, m.maxStamina || 100, ''); setClass(low, 'on', !m.dead && m.hp / m.maxHp < 0.3); combat(m.combat);
     if (has('level', 'look', 'classId', 'xp', 'xpNext', 'name')) { const s = m.name + m.classId + m.race; if (s !== look) { look = s; setText(pName, m.name); fill(pMed, portrait(m)); const pc = pick(CLASSES, m.classId); fill(pCls, ico(pc?.icon || 'person')); setVar(pCls, '--cc', pc?.color || ''); setVar(res.el, '--rc', resOf(m.classId).color); } setText(pLvl, m.level); const nx = m.xpNext || xpForLevel(m.level); setVar(xpF, '--v', Math.min(1, (m.xp || 0) / nx).toFixed(4)); setText(xpT, T('Опит {xp} / {nx}', { xp: Math.floor(m.xp || 0), nx })); }
     if (has('foods')) foodsR(m); if (has('quests', 'dungeon')) trackR(m);
-    if (has('combat', 'rested', 'pvp', 'mounted')) fill(flag, m.combat ? ico('swords', '#ff6a55') : m.rested ? ico('campfire', '#ffb35a') : null, m.pvp ? ico('skull', '#ff8a7a') : null, m.mounted ? ico('horse', '#e8c872') : null);
+    if (has('combat', 'rested', 'pvp', 'mounted', 'gear')) fill(flag, m.gear <= GEAR_LOW ? h('span', { title: T('Снаряжението ти се износва. Поправи го при търговец.') }, ico('anvil', m.gear > 0 ? '#ffb35a' : '#ff6a55')) : null, m.combat ? ico('swords', '#ff6a55') : m.rested ? ico('campfire', '#ffb35a') : null, m.pvp ? ico('skull', '#ff8a7a') : null, m.mounted ? ico('horse', '#e8c872') : null);
     if (has('inventory')) near(state.near); if (has('talentPoints')) { const b = micro.querySelector('[data-w=talents]'); setClass(b, 'glow', m.talentPoints > 0); }
     const dg = dungeonAt(state.pos.x, state.pos.z)?.d; if (dg && region !== dg.id) { region = dg.id; const en = LANG === 'en'; setText(reg, en ? dg.en : dg.name); announce(en ? dg.en : dg.name, en ? dg.loreEn : dg.lore, 'reg'); }
     if (!dg && m.region !== region) { region = m.region; const r = pick(REGIONS, region); setText(reg, r?.name || T('Незнайна земя')); if (r && !all) announce(r.name, T('{sub} · нива {level}–{level2}', { sub: r.sub, level: r.level[0], level2: r.level[1] }), 'reg'); }

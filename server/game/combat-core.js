@@ -1,6 +1,7 @@
 // Боен двигател: умения, аури, автоатака, ресурси, стамина, претъркулване, блок, смърт. Без node/DOM зависимости.
 import { GCD_MS, STAMINA, DODGE, MELEE_RANGE } from '../../shared/constants.js';
 import { dist2d, clamp, angDiff, yawTo, bodyRadius, structureAt } from './combat-util.js';
+import { perk } from '../../shared/data/races.js';
 import { capDefense, isRangedWeapon, isShield, HORO_BLESSING, RANGED_MIN } from '../../shared/formulas.js';
 import { walled } from './dungeon-nav.js';
 import { clearLine } from '../../shared/los.js';
@@ -86,7 +87,7 @@ export function buildCombat(world, deps) {
         const k = [1, 0.5, 0.25, 0][Math.min(3, dr.n)];
         dr.n++; dr.until = world.now + 15000;
         if (!k) return false;
-        dur *= k;
+        dur *= k * perk(tgt.race, 'stun');
       }
     }
     if (d.stealth) enterStealth(tgt);
@@ -219,6 +220,7 @@ export function buildCombat(world, deps) {
       if (crit) n *= CRIT_MULT;
     }
     n *= mt.damageTaken * (tt.damageTaken || 1);
+    if (school === 'fire' && tgt.race) n *= perk(tgt.race, 'fire');
     if (school === 'physical' && !opts.noMods && !dot) n *= 1 - armorReduction(Math.max(0, (tt.armor || 0) + mt.armor), src.level || 1);
     if (owner.kind === 'player' && tgt.kind === 'player' && owner !== tgt) n *= PVP_DAMAGE;
 
@@ -253,6 +255,7 @@ export function buildCombat(world, deps) {
     if (crit) ev.crit = true;
     emit(ev, tgt);
     if (src !== tgt) markCombat(src, tgt);
+    if (!dot && src !== tgt && !(owner.kind === 'player' && tgt.kind === 'player')) { if (tgt.kind === 'player') world.wear?.(tgt, 0.04); else if (src.kind === 'player') world.wear?.(src, 0.02); }
     if (tgt.escort) tgt._hurtAt = world.now;
     if (tgt.kind === 'player') { dismount(tgt); if (tgt.anim === 'sit') tgt.anim = 'idle'; }
     if (n > 0) breakStealth(tgt);

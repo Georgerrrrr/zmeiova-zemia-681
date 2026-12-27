@@ -12,6 +12,9 @@ import { TALENTS } from '../../shared/data/talents.js';
 import { own, isInt, within, dist2, randInt } from './util.js';
 import { addAll, addItem, bagSlots, cloneInv, countItem, exchange, moveSlot, resizeSection } from './inventory.js';
 import { knowsAbility } from './accounts.js';
+import { perk, buyCost } from '../../shared/data/races.js';
+import { repairCost, GEAR_LOW } from '../../shared/formulas.js';
+import { AURAS } from '../../shared/data/auras.js';
 import { tx } from './text.js';
 
 export const SELL_RATE = 1;              // част от value, която търговецът плаща (той продава на 2 × value)
@@ -124,10 +127,10 @@ export function installItems(G) {
     if (it.slot) return equip(s, m.inv);
     if (world.combat?.modsOf(p)?.stunned) return s.error(tx('Зашеметен си.'));
     if (it.food) {
-      const same = p.foods.find((f) => f.item === it.id);
+      const lasts = it.food.duration * 1000 * perk(p.race, 'food'), same = p.foods.find((f) => f.item === it.id);
       if (same && same.until - now > it.food.duration * 500) return s.error(tx('Още си сит от това.'));
       if (!same && p.foods.length >= FOOD_SLOTS) return s.error(tx('Не можеш да хапнеш повече.'));
-      if (same) same.until = now + it.food.duration * 1000; else p.foods.push({ item: it.id, until: now + it.food.duration * 1000 });
+      if (same) same.until = now + lasts; else p.foods.push({ item: it.id, until: now + lasts });
       consume(p, m.inv); world.recalc(p); world.dirty(p, 'foods');
     } else if (it.potion) {
       const key = 'item:' + it.id, po = it.potion;
@@ -137,7 +140,7 @@ export function installItems(G) {
       if (po.hp) { const n = Math.min(po.hp, p.maxHp - p.hp); p.hp += n; world.emit({ k: 'heal', src: p.id, tgt: p.id, amount: Math.round(n), ability: null }, p.x, p.z); }
       if (po.res) p.res = Math.min(p.maxRes, p.res + po.res);
       if (po.stamina) p.stamina = Math.min(p.maxStamina, p.stamina + po.stamina);
-      if (po.aura) world.combat?.addAura(p, p, po.aura);
+      if (po.aura) world.combat?.addAura(p, p, po.aura, it.id.startsWith('elixir_') ? { duration: AURAS[po.aura].duration * perk(p.race, 'food') } : undefined);
     } else s.error(tx('Това не се ползва така.'));
   });
 
@@ -174,10 +177,16 @@ export function installItems(G) {
     if (m.op === 'buy') {
       const v = e.def.vendor.find((x) => x.item === m.item), qty = m.qty ?? 1;
       if (!v || !G.itemOk(v.item) || !isInt(qty, 1, 100)) return s.error(tx('Не го продава.'));
-      const cost = v.price * qty;
+      const cost = buyCost(p.race, v.price, qty);
       if (p.gold < cost) return s.error(tx('Нямаш достатъчно злато.'));
       if (exchange(p.inventory, [], [{ item: v.item, qty }])) return s.error(tx('Раницата е пълна.'));
       p.gold -= cost; world.dirty(p, 'gold'); G.invChanged(p);
+    } else if (m.op === 'repair') {
+      const cost = repairCost(p.gear, p.level);
+      if (!cost) return s.error(tx('Снаряжението ти е здраво.'));
+      if (p.gold < cost) return s.error(tx('Нямаш достатъчно злато.'));
+      const worn = p.gear <= 0; p.gold -= cost; p.gear = 100; world.dirty(p, 'gold', 'gear'); if (worn) world.recalc(p);
+      world.toast(p, tx('Снаряжението ти е като ново.'), 'info');
     } else if (m.op === 'sell') {
       const st = slotAt(p, m.inv), qty = m.qty ?? st?.qty;
       if (!st || !isInt(qty, 1, st.qty)) return;
@@ -187,6 +196,14 @@ export function installItems(G) {
       p.gold += price * qty; world.dirty(p, 'gold'); G.invChanged(p);
     }
   });
+  /** Снаряжението се износва от удари и от смърт. */
+  world.wear = (p, n) => {
+    if (p.gear <= 0 || !EQUIP_SLOTS.some((k) => p.equipment[k])) return;
+    const was = p.gear; p.gear = Math.max(0, was - n * perk(p.race, 'wear'));
+    if (Math.ceil(was) !== Math.ceil(p.gear)) world.dirty(p, 'gear');
+    if (!p.gear) { world.recalc(p); world.toast(p, tx('Снаряжението ти се износи. Поправи го при търговец.'), 'error'); }
+    else if (was > GEAR_LOW && p.gear <= GEAR_LOW) world.toast(p, tx('Снаряжението ти се износва. Поправи го при търговец.'), 'info');
+  };
   G.travelList = (p, e) => p.visited.filter((c) => c !== e.def.city).map((to) => ({ to, cost: travelCost(POIS_[e.def.city], POIS_[to]) }));
   G.on('travel', { state: 'game' }, (s, m) => {
     const p = s.player, e = npcFor(s, m.npc, (d) => d.role === 'travel');
@@ -251,8 +268,8 @@ export function installItems(G) {
     if (p.level < MOUNT_LEVEL) return s.error(tx('Нужно е ниво {level}.', { level: MOUNT_LEVEL }));
     if (p.combatUntil > world.now || p.cast) return s.error(tx('Не може по време на бой.'));
     if (p.anim === 'swim' || p.anim === 'dive') return s.error(tx('Конят не иска във водата.'));
-    G.horoStop(p); p.mountAt = world.now + MOUNT_CAST_MS; p.mountPos = { x: p.x, z: p.z };
-    world.combat.setAttack(p, false); world.dirty(p, 'cast'); world.emit({ k: 'castStart', src: p.id, ability: 'mount', dur: MOUNT_CAST_MS, tgt: null }, p.x, p.z);
+    G.horoStop(p); const ms = p.mountMs = MOUNT_CAST_MS * perk(p.race, 'mountCast'); p.mountAt = world.now + ms; p.mountPos = { x: p.x, z: p.z };
+    world.combat.setAttack(p, false); world.dirty(p, 'cast'); world.emit({ k: 'castStart', src: p.id, ability: 'mount', dur: ms, tgt: null }, p.x, p.z);
   }
   G.on('mount', { state: 'game' }, (s, m) => mount(s, m.on === true));
   // --- прибрано оръжие: само вид; боят, ударът и заклинанието го вадят сами

@@ -1,7 +1,8 @@
 // Ядро на играта: свят, сесии, движение, снимки. Без node и DOM: върви и в браузъра (соло).
-import { BREATH_MS, MOUNT_CAST_MS, TICK_HZ, SNAP_HZ, VIEW_RADIUS, MAX_LEVEL, SPEED, STAMINA, DODGE, INTERACT_RANGE, POIS_, CITIES_ } from './refs.js';
+import { isNight, BREATH_MS, MOUNT_CAST_MS, TICK_HZ, SNAP_HZ, VIEW_RADIUS, MAX_LEVEL, SPEED, STAMINA, DODGE, INTERACT_RANGE, POIS_, CITIES_ } from './refs.js';
 import { heightAt, waterAt, inBounds, inSafeZone, isWalkable, regionAt, slopeAt, MAX_WALK_SLOPE } from '../../shared/world.js';
-import { deriveStats, xpForLevel, mobXp, partyXp } from '../../shared/formulas.js';
+import { deriveStats, xpForLevel, mobXp, partyXp, fallHurt } from '../../shared/formulas.js';
+import { perk } from '../../shared/data/races.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { NPCS } from '../../shared/data/npcs.js';
 import { CLASSES } from '../../shared/data/classes.js';
@@ -61,7 +62,7 @@ export function createGame({ storage, now }) {
     place(p, x, y, z, dash) {
       G.horoStop?.(p);
       p.x = x; p.y = y; p.z = z; grids.ents.put(p); G.dungeonSync?.(p);
-      p.budget = SYNC_RADIUS; p.lastMove = world.now; p.airAt = 0; resync(p, dash);
+      p.budget = SYNC_RADIUS; p.lastMove = world.now; p.airAt = 0; p.fallTop = null; resync(p, dash);
     },
     recalc, gainXp, onMobKilled, onPlayerDied,
   };
@@ -125,6 +126,7 @@ export function createGame({ storage, now }) {
       const xp = p.level >= MAX_LEVEL ? 0 : Math.round(mobXp(def.xp || 0, mob.level, p.level) * partyXp(list.filter((q) => world.sameParty(p, q)).length)); // опитът не се дели
       const gold = Math.round(randInt(def.gold?.[0] || 0, def.gold?.[1] || 0) * (def.boss ? 1 : 1 / n));
       const items = G.rollLoot(def.loot); // всеки хвърля за себе си: никой не краде плячка
+      const hide = items.find((q) => q.item === 'hide' || q.item === 'thick_hide'); if (hide && Math.random() < perk(p.race, 'extraHide', 0)) hide.qty++;
       G.leaveLoot(mob, p, items, gold); // чака в трупа
       if (xp) world.send(p, { t: 'loot', items: [], gold: 0, xp });
       G.questEvent(p, 'kill', mob.mob);
@@ -136,6 +138,7 @@ export function createGame({ storage, now }) {
     p.diedAt = world.now; p.sync = null; G.dismount(p); G.tradeStop(p); G.duelStop(p);
     world.dirty(p, 'dead', 'hp');
     if (killer?.kind === 'player' && killer !== p) return; // при двубой нищо не се губи
+    world.wear(p, 8);
     if (p.dungeon) return; // копието изчезва: под земята нищо не пада
     const items = [];
     p.inventory.forEach((s, i) => { if (s && DROPPED_TYPES.has(ITEMS[s.item].type) && !NEVER_DROPPED.has(s.item)) { items.push(s); p.inventory[i] = null; } });
@@ -167,12 +170,12 @@ export function createGame({ storage, now }) {
   const SELF = {
     id: (p) => p.id, charId: (p) => p.charId, name: (p) => p.name, race: (p) => p.race, classId: (p) => p.classId, look: (p) => p.look,
     mounted: (p) => p.mounted, sheathed: (p) => !!p.sheathed, visited: (p) => p.visited, discovered: (p) => [...p.discovered], profs: (p) => p.profs, region: (p) => p.region,
-    level: (p) => p.level, xp: (p) => p.xp, xpNext: (p) => xpForLevel(p.level), gold: (p) => p.gold,
+    gear: (p) => Math.ceil(p.gear), level: (p) => p.level, xp: (p) => p.xp, xpNext: (p) => xpForLevel(p.level), gold: (p) => p.gold,
     hp: (p) => Math.ceil(p.hp), maxHp: (p) => p.maxHp, res: (p) => Math.round(p.res), maxRes: (p) => p.maxRes, stamina: (p) => Math.round(p.stamina), maxStamina: (p) => p.maxStamina,
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
     inventory: (p) => p.inventory, bags: (p) => p.bags, baseSlots: (p) => p.baseSlots, breath: (p) => G.breathOf(p), equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, attacking: (p) => !!p.attacking, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
-    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - MOUNT_CAST_MS, end: p.mountAt } : netCast(p.cast)), bind: (p) => G.homeOf(p), seen: (p) => p.seen || '', ride: (p) => p.ride || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
+    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : netCast(p.cast)), bind: (p) => G.homeOf(p), seen: (p) => p.seen || '', ride: (p) => p.ride || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
   };
   const SELF_KEYS = Object.keys(SELF);
   const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
@@ -183,7 +186,7 @@ export function createGame({ storage, now }) {
     const p = {
       id: world.newId(), kind: 'player', ...rest, session: s, dirtyKeys: new Set(), known: new Map(), questVer: 1, evFrom: 0,
       anim: 'idle', auras: (rest.auras || []).map((a) => ({ ...a })), cast: null, target: null, dead: false, combatUntil: 0, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0,
-      mounted: false, mountAt: 0, rested: false, dungeon: null, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, trade: null, tradeAsk: null, breathLeft: BREATH_MS, riseBudget: 1, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
+      mounted: false, mountAt: 0, rested: false, dungeon: null, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, trade: null, tradeAsk: null, breathLeft: BREATH_MS * perk(rest.race, 'breath'), fallTop: null, riseBudget: 1, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
     };
     p.knew = new Set(abilitiesOf(p).filter((a) => knowsAbility(p, a)));
     p.bar = p.bar.map((b) => (typeof b === 'string' && (b.startsWith('item:') ? G.itemOk(b.slice(5)) : knowsAbility(p, b)) ? b : null));
@@ -244,7 +247,7 @@ export function createGame({ storage, now }) {
     const jumps = anim === 'jump' && p.anim !== 'jump' && t >= p.jumpUntil;
     if (jumps && p.stamina < STAMINA.jump * 0.5) anim = 'run';
     const mods = world.combat.modsOf(p), stuck = mods.stunned || mods.rooted;
-    const k = stuck ? 0 : (p.stats.speed || 1) * (mods.speed ?? 1) * 1.2, dt = Math.min(1, (t - p.lastMove) / 1000);
+    const k = stuck ? 0 : (p.stats.speed || 1) * (mods.speed ?? 1) * (p.mounted ? perk(p.race, 'mountSpeed') : isNight(t) ? perk(p.race, 'nightSpeed') : 1) * 1.2, dt = Math.min(1, (t - p.lastMove) / 1000);
     const under = G.isUnder(p) && G.isUnder(m); if (under) { anim = 'dive'; G.dismount(p); } else if (anim === 'dive') anim = 'swim';
     const run = under ? SPEED.swim * k * 1.15 : (p.mounted ? SPEED.mount : SPEED.run) * k, sprint = under ? run : SPEED.sprint * k;
     // над бягане се стига само срещу издръжливост: платен скок, време, таксувано от боя (sprintPaid), или каквото е останало
@@ -262,6 +265,10 @@ export function createGame({ storage, now }) {
       if (!p.airAt) { p.airAt = t; p.airY = y; }
       else if (t - p.airAt > 1500 && y > p.airY - 2) return world.place(p, m.x, floor, m.z); // виси във въздуха
     } else p.airAt = 0;
+    // падане: върхът е последната височина, от която тялото не е летяло надолу; слизане по стълби не се брои
+    const top = p.fallTop, air = y > floor + 1; let hurt = 0;
+    if (air) { if (top === null || y >= p.y - 5 * dt) p.fallTop = top === null ? Math.max(y, p.y) : y; }
+    else { p.fallTop = null; if (top !== null && water - ground < 1.2) hurt = fallHurt(top - y) * perk(p.race, 'fall'); }
     if (anim === 'jump' && jumps) { p.jumpUntil = t + JUMP_MS; p.stamina = Math.max(0, p.stamina - STAMINA.jump); world.dirty(p, 'stamina'); }
     else if (fast && !leap && d > run * dt) { // колкото е спринтирал, без това, което боят вече е взел
       const need = d / sprint * 1.2, short = Math.max(0, need - p.sprintPaid);
@@ -269,6 +276,7 @@ export function createGame({ storage, now }) {
       if (short) { p.stamina = Math.max(0, p.stamina - short * STAMINA.sprint); world.dirty(p, 'stamina'); }
     }
     p.x = m.x; p.y = y; p.z = m.z; p.yaw = wrapAngle(m.yaw); p.anim = anim; grids.ents.put(p);
+    if (hurt) world.combat.dealDamage(p, p, p.maxHp * hurt, { noMods: true, dot: true });
   });
 
   // ---------- бой: само предаване към combat ----------

@@ -1,5 +1,5 @@
 // Акаунти, герои и преобразуване герой ↔ запис.
-import { INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, START_CITY, POIS_, MAX_LEVEL, PROF_MAX } from './refs.js';
+import { MAX_CHARS, INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, START_CITY, POIS_, MAX_LEVEL, PROF_MAX } from './refs.js';
 import { RACES } from '../../shared/data/races.js';
 import { CLASSES } from '../../shared/data/classes.js';
 import { ITEMS } from '../../shared/data/items.js';
@@ -13,7 +13,6 @@ import { addItem, bagSlots, sanitizeInv } from './inventory.js';
 import { questKeys, restoreQuests } from './quests.js';
 import { tx } from './text.js';
 
-export const MAX_CHARS = 5;
 const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u;
 export const NAME_RE = /^[\p{Script=Cyrillic}]{2,16}$|^[A-Za-z]{2,16}$/u;
 const hex = (v) => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
@@ -63,7 +62,7 @@ export function installAccounts(G) {
     for (const { item, qty } of cls.startItems || []) addItem(inv, item, qty);
     const spot = G.findSpot(city.x, city.z);
     const c = {
-      id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), level: 1, xp: 0, gold: 10,
+      id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), gear: 100, level: 1, xp: 0, gold: 10,
       hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
       quests: { active: [], done: [] }, talents: {}, bar: new Array(10).fill(null), visited: [START_CITY], discovered: [START_CITY],
       profs: startProfs(), pvp: false, created: world.now,
@@ -91,7 +90,7 @@ export function installAccounts(G) {
     const inventory = sanitizeInv(c.inventory, bags.reduce((n, b) => n + (b ? bagSlots(b.item) : 0), baseSlots), spill);
     if (spill.length) G.refund(c.id, spill); // чанта или куп са се смалили в данните: излишното идва във вързоп
     return {
-      charId: c.id, uid: c.uid, rev: c.rev, made: c.made, trueName: c.trueName, user: c.user, name: c.name, race: c.race, classId: c.classId, look: c.look, level: Math.max(1, Math.min(MAX_LEVEL, c.level | 0)), xp: Math.max(0, c.xp | 0), gold: Math.max(0, Math.floor(c.gold) || 0),
+      charId: c.id, uid: c.uid, rev: c.rev, made: c.made, trueName: c.trueName, user: c.user, name: c.name, race: c.race, classId: c.classId, look: c.look, gear: isNum(c.gear) ? Math.max(0, Math.min(100, c.gear)) : 100, level: Math.max(1, Math.min(MAX_LEVEL, c.level | 0)), xp: Math.max(0, c.xp | 0), gold: Math.max(0, Math.floor(c.gold) || 0),
       x: c.x, y: c.y, z: c.z, yaw: c.yaw || 0, baseSlots, bags, inventory, equipment, talents, profs, cooldowns,
       foods: (c.foods || []).filter((f) => own(ITEMS, f.item)?.food && f.left > 0).map((f) => ({ item: f.item, until: now + f.left })),
       quests: { active: restoreQuests(c.quests?.active), done: done.filter((id) => own(QUESTS, id)) }, oldDone: done.filter((id) => !own(QUESTS, id)),
@@ -105,7 +104,7 @@ export function installAccounts(G) {
     const now = world.now, cooldowns = {}, at = p.ride ? G.rideEnd(p) : p.dungeon ? G.dungeonDoor(p) : p;
     for (const id in p.cooldowns) if (p.cooldowns[id] > now) cooldowns[id] = p.cooldowns[id] - now;
     return {
-      id: p.charId, uid: p.uid, rev: p.rev, made: p.made, trueName: p.trueName, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, level: p.level, xp: p.xp, gold: p.gold,
+      id: p.charId, uid: p.uid, rev: p.rev, made: p.made, trueName: p.trueName, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, gear: r2(p.gear), level: p.level, xp: p.xp, gold: p.gold,
       hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(at.x), y: r2(at.y), z: r2(at.z), yaw: r2(p.yaw), baseSlots: p.baseSlots, bags: p.bags, inventory: p.inventory, equipment: p.equipment,
       foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: { active: p.quests.active.map((q) => ({ id: q.id, progress: q.progress, keys: questKeys(q.id) })), done: [...p.quests.done, ...p.oldDone] },
       auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, bar: p.bar, home: p.home, seen: p.seen,

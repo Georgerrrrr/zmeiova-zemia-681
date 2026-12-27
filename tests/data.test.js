@@ -41,7 +41,7 @@ test('раси и класове', () => {
   assert.equal(all(RACES).length, 6); assert.equal(all(CLASSES).length, 6);
   for (const r of all(RACES)) {
     has(ABILITIES, r.abilityId, r.id); assert.equal(ABILITIES[r.abilityId].race, r.id); assert.equal(ABILITIES[r.abilityId].classId, null);
-    for (const k in r.stats) oneOf(k, STATS, r.id); for (const p in r.prof) has(PROFESSIONS, p, r.id);
+    assert.equal(r.stats, undefined); assert.ok(Object.keys(r.perk).length >= 2, r.id); for (const p in r.prof) has(PROFESSIONS, p, r.id);
   }
   for (const c of all(CLASSES)) {
     assert.deepEqual(c.abilities.map((id) => ABILITIES[id]?.level), [1, 1, 3, 5, 8, 11, 14, 18], c.id);

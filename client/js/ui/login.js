@@ -3,6 +3,7 @@ import { CLASSES, RACES, ABILITIES } from '../../shared/data/index.js';
 import { h, ico, fill, btn, langSwitch } from './dom.js';
 import { preview } from './preview.js';
 import { portrait } from './portrait.js';
+import { MAX_CHARS } from '../../shared/constants.js';
 import { abilityCard } from './tips.js';
 import { pick, ROLE, RES } from './names.js';
 import { newsOnce } from './news.js';
@@ -10,7 +11,7 @@ import { T, trMsg, LANG, LANGS } from '../i18n/index.js';
 import { canFullscreen, isFullscreen, onAppScreen, toggleFullscreen } from '../core/fullscreen.js';
 
 /** По едно кратко изречение: с какво е добър родът и как се играе класът. */
-const KIN = { bulgar: T('Издръжлив и точен. Добър за всеки бой.'), slav: T('Най-много живот и бързо възстановяване.'), thracian: T('Силен удар и малко повече живот.'), romei: T('Най-здрава броня, търпи много удари.'), zmey: T('Най-силният удар и малко броня.'), samodiva: T('По-бърза и лекува по-добре.') };
+const KIN = { bulgar: T('Конник: язди най-бързо от всички.'), slav: T('Знае билките и яде на воля.'), thracian: T('Трудно се спира и намира руда.'), romei: T('Пази парите и снаряжението си.'), zmey: T('Не се бои от огън и вода.'), samodiva: T('Лека в нощта и при падане.') };
 const CALL = { warrior: T('Бие се отблизо и пази другите със здрава броня.'), berserker: T('Бие се отблизо с тежки удари.'), mage: T('Прави магии отдалеч, но е крехък отблизо.'), ranger: T('Стреля отдалеч и залага капани.'), priest: T('Лекува себе си и другарите си.'), rogue: T('Промъква се невидим и удря бързо с отрова.') };
 let story = false, onCall = false;
 const HAIR = [T('Къса'), T('Дълга'), T('Чумбас'), T('На кон'), T('Разрошена'), T('С плитки')], BEARD = [T('Гладко лице'), T('Мустак'), T('Къса брада'), T('Дълга брада')];
@@ -57,7 +58,7 @@ export function createLogin(ctx) {
     function paint() {
       const c = L.find((x) => x.id === sel), k = pick(CLASSES, c.classId), r = pick(RACES, c.race);
       const born = L.filter((x) => x.made).length; // донесените от други светове не пречат
-      fill(list, L.map((x) => h('button', { class: 'cc' + (x.id === sel ? ' on' : ''), ondblclick: enter, onclick: () => { sel = x.id; paint(); } }, h('span', { class: 'medal' }, portrait(x)), h('span', { class: 'pb' }, h('b', null, x.name), h('small', null, T('{name}, ниво {level}', { name: pick(CLASSES, x.classId)?.name || '', level: x.level }))))), born < 5 ? h('button', { class: 'cc new', onclick: create }, h('span', { class: 'medal' }, ico('plus')), h('span', { class: 'pb' }, h('b', null, T('Нов герой')), h('small', null, T('още {n}', { n: 5 - born })))) : null);
+      fill(list, L.map((x) => h('button', { class: 'cc' + (x.id === sel ? ' on' : ''), ondblclick: enter, onclick: () => { sel = x.id; paint(); } }, h('span', { class: 'medal' }, portrait(x)), h('span', { class: 'pb' }, h('b', null, x.name), h('small', null, T('{name}, ниво {level}', { name: pick(CLASSES, x.classId)?.name || '', level: x.level }))))), born < MAX_CHARS ? h('button', { class: 'cc new', onclick: create }, h('span', { class: 'medal' }, ico('plus')), h('span', { class: 'pb' }, h('b', null, T('Нов герой')), h('small', null, T('още {n}', { n: MAX_CHARS - born })))) : null);
       fill(info, h('h2', { style: { color: k?.color } }, c.name), h('p', null, T('{name} · {name2} · ниво {level}', { name: r?.name || '', name2: k?.name || '', level: c.level })), msg, h('div', { class: 'acts end' }, btn(T('Влез в света'), enter, 'gold big', 'sun')), h('div', { class: 'acts end' }, btn(T('Изтрий'), () => ctx.confirm(T('Да изтриеш {name} завинаги?', { name: c.name }), () => actions.deleteChar(c.id), T('Изтрий')), 'small red', 'trash'), btn(T('Назад'), back, 'small', 'exit')));
       const eq = {}; for (const s in k?.startEquip || {}) eq[s] = k.startEquip[s]; pv.set({ classId: c.classId, race: c.race, look: c.look, equip: eq });
     }
@@ -82,7 +83,7 @@ export function createLogin(ctx) {
       fill(races, rk.map((k) => h('button', { class: 'pk' + (k === C.race ? ' on' : ''), 'aria-pressed': String(k === C.race), onclick: () => { onCall = false; if (k === C.race) return paint(); C.race = k; Object.assign(L, RACES[k].look.def); if (L.sex === 'f') Object.assign(L, { hair: RACES[k].look.fem, beard: 0 }); L.skin = RACES[k].look.skins[0]; L.hairColor = RACES[k].look.hairColors[0]; paint(); } }, h('span', { class: 'medal' }, h('i', { class: 'face', style: { backgroundPosition: `${rk.indexOf(k) * 20}% ${L.sex === 'f' ? 100 : 0}%` } })), h('span', null, RACES[k].name))));
       fill(classes, ck.map((k) => h('button', { class: 'pk' + (k === C.classId ? ' on' : ''), style: { '--cc': CLASSES[k].color }, 'aria-pressed': String(k === C.classId), onclick: () => { C.classId = k; onCall = true; msg.textContent = ''; paint(); } }, h('span', { class: 'medal cl' }, ico(CLASSES[k].icon)), h('span', null, CLASSES[k].name))));
       const ra = pick(ABILITIES, r.abilityId), slot = (d) => tips.attach(h('span', { class: 'slot full' }, ico(d.icon, d.color)), () => abilityCard(d.id));
-      const bon = (r.trait?.desc || '').replace(/\.$/, '').split(/,? (?:\p{L}+ )?(?=\+)/u), part = (t, ...x) => h('section', { class: 'part' }, h('h4', null, t), ...x);
+      const bon = (r.trait?.desc || '').split(/\.\s*/).filter(Boolean), part = (t, ...x) => h('section', { class: 'part' }, h('h4', null, t), ...x);
       const its = onCall && c ? [part(h('span', { style: { color: c.color } }, c.name), h('p', null, CALL[C.classId]), h('p', { class: 'rolel' }, h('span', { class: 'role r-' + c.role }, ROLE[c.role]), RES[c.resource].name), h('div', { class: 'abl' }, c.abilities.map((a) => { const d = pick(ABILITIES, a); return d ? slot(d) : null; }))), c.desc]
         : [part(r.name, h('p', null, KIN[C.race]), h('ul', { class: 'bons' }, bon.map((b) => h('li', null, b))), ra ? h('div', { class: 'abl' }, slot(ra), h('span', null, ra.name)) : null), r.desc];
       fill(cd, its[0], h('details', { class: 'story', open: story, ontoggle: (e) => { story = e.target.open; more(); } }, h('summary', null, T('История')), h('p', { class: 'lore' }, its[1])), c ? null : h('p', { class: 'hintc' }, T('Сега избери призвание.')));

@@ -344,3 +344,6 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 - `import map` не важи в Worker, затова `server/index.js` сменя `from 'three'` с пълния адрес в `client/js/render/models-*.js`. Файл, който работникът ползва, се казва `models-*.js` и не внася света.
 - Надписите: нов надпис качва само своята клетка от атласа. HD текстурите: най-много `budget` мс и `most` байта на кадър.
 - Динамичната острота се качва най-много веднъж на 8 сек и 3 минути не се връща до ниво, което не е смогнало: всяка смяна заделя картината наново.
+
+**Дарби на родовете (0.3.44):** `RACES[x].perk` вместо `stats`; четат се само с `perk(race,key,default=1)` от `shared/data/races.js`. Ключове: mountSpeed, mountCast, extraHide, food, extraHerb, stun, oreSight, price, wear, fire, breath, nightSpeed, fall. Цена на стока: `buyCost(race,price,qty)` и в клиента, и в сървъра.
+**Износване:** `SELF.gear` 0..100, едно число за героя; `world.wear(p,n)`; на 0 предметите дават x0.8 (`WORN_MULT`); `{t:'vendor',npc,op:'repair'}` при всеки търговец, `repairCost(gear,level)`. **Падане:** сървърът мери по `move`; `fallHurt(drop)`, без щета до 8 м и във вода. **Герои:** `MAX_CHARS` 10.
