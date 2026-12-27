@@ -16,6 +16,9 @@ export const setLookData = (items, races) => { ITEMS = items || {}; RACES = race
 const has = (it, re) => it && re.test(((it.id || '') + ' ' + (BG.get(it.id) || it.name || '')).toLowerCase());
 const hash = (s) => { let h = 7; for (const c of String(s || '')) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h; };
 
+/** Разбърква битовете: близки номера дават съвсем различни лица. */
+const mix = (h) => { h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); h = Math.imul(h ^ (h >>> 16), 0x45d9f3b); return (h ^ (h >>> 16)) >>> 0; };
+
 /** Стил на нагръдник по предмета. */
 function chestStyle(it, classId) {
   if (has(it, /kuker|кукер|козин|рунтав|shaggy/)) return 'kuker';
@@ -114,11 +117,11 @@ export function resolveLook(s) {
   if (!s.over && /^#[0-9a-f]{6}$/i.test(a.skin)) a.skin = mixHex(a.skin, SKIN[race], 0.2); /* старите герои също носят тена на рода */ if (race === 'zmey') a.scaleC = /^#[0-9a-f]{6}$/i.test(a.skin) ? mixHex(a.skin, '#1f7a5a', 0.62) : '#3f7a5a';
   if (s.over) { for (const x in s.over) a[x] = s.over[x]; }
   const own1 = !s.faceId && Number.isInteger(k.face); // избрано лице: зависи само от рода, номера и възрастта, не от цветовете, косата и брадата
-  { const fid = s.faceId || (own1 ? 'lice' + race + k.face : JSON.stringify([race, cls, k])), h = hash(fid + 'q'), u = (n) => ((h >>> n) & 15) / 15, gray = /^#(c8c4bc|b0a8a0|d8d|e8e8)/i.test(a.hairC); a.age = gray ? 0.8 + u(0) * 0.2 : (f ? 0.0 : 0.04) + u(0) ** 1.4 * (f ? 0.5 : 0.8); a.lean = u(4) * 0.75; if (own1) a.age = (f ? [0, 0.3, 0.8] : [0.05, 0.42, 0.9])[k.age | 0] ?? 0; a.face = [u(8) * 2 - 1, u(12) * 2 - 1, u(16) * 2 - 1, u(20) * 2 - 1];
+  { const fid = s.faceId || (own1 ? 'lice' + race + k.face : JSON.stringify([race, cls, k])), h = own1 ? mix(hash(fid + 'q')) : hash(fid + 'q'), u = (n) => ((h >>> n) & 15) / 15, gray = /^#(c8c4bc|b0a8a0|d8d|e8e8)/i.test(a.hairC); a.age = gray ? 0.8 + u(0) * 0.2 : (f ? 0.0 : 0.04) + u(0) ** 1.4 * (f ? 0.5 : 0.8); a.lean = u(4) * 0.75; if (own1) a.age = (f ? [0, 0.3, 0.8] : [0.05, 0.42, 0.9])[k.age | 0] ?? 0; a.face = [u(8) * 2 - 1, u(12) * 2 - 1, u(16) * 2 - 1, u(20) * 2 - 1];
     if (/vampir/.test(fid)) { a.age = 0.5; a.lean = 1; a.eye = '#ff2a14'; a.glowEye = true; a.skin = '#b8b4b0'; a.style = 1; a.vamp = true; } }
   if (f) { // женски накити и забрадки според род, възраст и занаят
     if (race !== 'samodiva' && race !== 'zmey') a.skin = mixHex(a.skin, '#ecd2be', 0.12);
-    const v = own1 ? hash('nakit' + race + k.face) : hash((s.faceId || '') + race + (k.hair ?? 0) + (k.hairColor || '') + (k.skin || '')), old = a.age > 0.6, own = !!(s.over && 'head' in s.over); a.fs = v % 3; a.headband = null; a.beads = a.beads && !(v & 1);
+    const v = own1 ? hash('nakit' + race + cls) : hash((s.faceId || '') + race + (k.hair ?? 0) + (k.hairColor || '') + (k.skin || '')), old = a.age > 0.6, own = !!(s.over && 'head' in s.over); a.fs = v % 3; a.headband = null; a.beads = a.beads && !(v & 1);
     if (!hd && !own && a.head && a.head.kind !== 'maskUp' && !(race === 'bulgar' && a.head.kind === 'kalpak' && (cls === 'ranger' || a.age <= 0.6))) a.head = null; if (a.head?.kind === 'kalpak' && race === 'bulgar' && !hd && !own) a.head = { ...a.head, low: 1, fur: '#6a4628', top: '#b0261c' }; if (!hd && cls === 'rogue' && !s.over) { a.hood = null; a.head = { kind: 'scarf', col: shade(a.torso.col, 1.3), tie: 1 }; }
     if (!hd && !own && !a.head && !a.hood) { if (old || cls === 'priest') a.head = { kind: 'scarf', col: cls === 'priest' ? '#f4eee0' : ['#efe6d2', '#8a2a22', '#e8dcc0'][v % 3], tie: 0, coins: cls === 'priest' }; else if (race === 'slav') a.wreath = true; else if (race === 'thracian') a.head = { kind: 'scarf', col: '#c86a1e', tie: 1, coins: true }; else if (race === 'romei') a.fillet = true; else if (race !== 'samodiva') a.coins = true; } if (a.head || a.hood) a.fillet = false;
     if (a.head && a.head.kind === 'scarf') a.head = { tie: (v >> 2) & 1, coins: a.age < 0.45 && !!(v & 2), ...a.head }; a.pendari = !/^ep/.test(a.amulet || '') && (cls === 'none' || cls === 'mage' || cls === 'priest'); if (a.pendari) { a.amulet = null; a.beads = false; } a.temple = race !== 'samodiva' && race !== 'zmey' && a.style !== 1 && a.style !== 5; a.coinsOn = a.coins; a.ribbon = ['#a81c1c', '#c98a1c', '#2f4a7a'][v % 3]; }

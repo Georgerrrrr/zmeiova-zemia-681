@@ -33,7 +33,7 @@ export function createUpdater({ app, shell, fetch, free, apply, onState }) {
       const r = await quickUpdate({ manifest: m, feed, game: shell.game, home: shell.home, fetch: ways, onProgress: tell });
       console.log(`[обновяване] ${shell.version} → ${version}: ${(r.bytes / 1e6).toFixed(1)} MB`); fails = 0;
       ready = { ...r, version }; await settle();
-    } catch (e) { console.error('[обновяване]', e); note(String(e?.stack || e).slice(0, 1500)); later(e); } finally { busy = false; }
+    } catch (e) { console.error('[обновяване]', e); note(String(e?.stack || e).slice(0, 1500)); if (m.engine !== shell.engine) { again = setTimeout(check, 60e3); again.unref?.(); } else later(e); } finally { busy = false; }
   }
   const ways = [fetch, globalThis.fetch];
   async function list() { let err; for (let n = 0; n < 4; n++) try { const r = await ways[n % 2](feed + 'igra.json', { cache: 'no-store', signal: AbortSignal.timeout(20e3) }); if (!r.ok) throw new Error('отговор ' + r.status); return await r.json(); } catch (e) { err = e; await new Promise((d) => setTimeout(d, 500 * (n + 1))); } throw err; }
@@ -45,7 +45,8 @@ export function createUpdater({ app, shell, fetch, free, apply, onState }) {
   }
   return {
     get state() { return last; }, check, settle,
-    tidy: () => tidy(shell.home, [shell.version, ...(busy || ready ? [version, version + '.part'] : [])]),
+    /** Недовършеното за по-нова версия остава: от него се продължава след ново пускане. */
+    tidy: () => tidy(shell.home, [shell.version, ...(busy || ready ? [version] : [])], (v) => shell.newer(v, shell.version)),
     /** Бутонът: „Опитай пак" при бързото или целият инсталатор. */
     async install(before) {
       if (last.quick) return check(); if (busy || !['found', 'failed'].includes(last.state)) return; busy = true;

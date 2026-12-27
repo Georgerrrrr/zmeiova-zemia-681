@@ -5,6 +5,7 @@ import { createGame } from '../server/game/game.js';
 import { MOBS, ITEMS, QUESTS } from '../shared/data/index.js';
 import { DUNGEONS, DUNGEON_LIST, SLOTS, dungeonAt, dungeonCollider, dungeonOrigin } from '../shared/dungeons.js';
 import { DUNGEON_GATES, heightAt, isWalkable } from '../shared/world.js';
+import * as WORLD from '../shared/world.js';
 import { addItem, countItem } from '../server/game/inventory.js';
 import { DUNGEON_SCALE } from '../shared/data/mobs.js';
 import { EMPTY_MS } from '../server/game/dungeon.js';
@@ -184,4 +185,9 @@ test('админ: до портала, вътре и пред всеки бос'
   }
   a.send({ t: 'admin', op: 'tpDungeon', id: '__proto__', in: true }); a.send({ t: 'admin', op: 'tpDungeon', id: 'krepost', in: true, boss: 1e9 }); run(300);
   assert.ok(DUNGEONS.krepost && a.p.dungeon.id === 'krepost'); a.send({ t: 'admin', op: 'tp', poi: 'pliska' }); assert.equal(a.p.dungeon, null);
+});
+
+test('порталите: стъпиш ли в тях, влизаш; пред тях и при събуждане вътре още не', () => {
+  for (const g of DUNGEON_GATES) { const at = (l) => WORLD.portalAt(g.x + Math.sin(g.yaw) * l, g.z + Math.cos(g.yaw) * l); assert.equal(at(-0.95), 'in:' + g.id); assert.equal(at(3), null, 'където те изкарва'); assert.equal(at(0.5), null); }
+  for (const d of DUNGEON_LIST) { const o = dungeonOrigin(d.id, 2); for (const k of ['exit', 'out2']) assert.equal(WORLD.portalAt(o.x + d[k].x, o.z + d[k].z), k); for (let a = 0; a < 6.3; a += 0.3) assert.equal(WORLD.portalAt(o.x + d.spawn.x + Math.sin(a) * 1.5, o.z + d.spawn.z + Math.cos(a) * 1.5), null, d.id); }
 });

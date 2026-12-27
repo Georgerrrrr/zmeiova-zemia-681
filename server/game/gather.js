@@ -74,6 +74,7 @@ export function installGather(G) {
   // Къде е паднал героят: само знак на картите, нищо не остава там. Изчезва, щом живият стигне до него, или след време.
   const fallen = new Map();
   G.markFall = (p) => { const at = p.dungeon ? G.dungeonOut(p) : p; fallen.set(p.charId, { x: at.x, z: at.z, until: world.now + FALL_MS }); world.dirty(p, 'graves'); };
+  G.fallsOut = () => [...fallen]; G.fallsIn = (l) => { for (const [id, f] of Array.isArray(l) ? l : []) if (G.chars.has(id) && Number.isFinite(f?.x) && Number.isFinite(f?.z) && f.until > world.now) fallen.set(id, { x: f.x, z: f.z, until: Math.min(f.until, world.now + FALL_MS) }); };
   G.fallTick = () => { for (const [id, f] of fallen) { const p = G.byChar.get(id), there = p && !p.dead && !p.dungeon && within(p, f, 8); if (there || f.until < world.now) { fallen.delete(id); ownerSees(id); } } };
   G.graveTick = () => { for (const e of world.entities.values()) if (e.kind === 'grave' && e.until < world.now) { world.remove(e.id); ownerSees(e.owner); } };
   G.openGrave = (s, e) => {

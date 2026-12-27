@@ -13,7 +13,7 @@ const gifts = (text) => (text ? text.split(' ').map((p) => { const [item, q = 1]
 /** weight: дял от XP за нивото; giver или 'giver>turnIn' */
 const Q = (id, level, name, who, requires, objectives, weight, items, text, done, main = false) => {
   const [giver, turnIn = giver] = who.split('>');
-  return { id, name, text, done, giver, turnIn, level, requires, objectives, main, rewards: { xp: Math.round(xpForLevel(level) * weight * 0.6 / 5) * 5, gold: Math.round((4 + curve(level) * 4) * (0.5 + weight)), items: gifts(items) } };
+  return { id, name, text, done, giver, turnIn, level, requires, objectives, main, rewards: { xp: Math.round(xpForLevel(level) * weight * 0.56 / 5) * 5, gold: Math.round((4 + curve(level) * 4) * (0.5 + weight)), items: gifts(items) } };
 };
 export const QUESTS = byId([
   // ===== Лудогорие =====

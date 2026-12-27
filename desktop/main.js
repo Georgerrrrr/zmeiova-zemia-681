@@ -253,7 +253,7 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
     const { REPORT_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
     reports = createReports({ dir: REPORTS, vault, receiver: receiverUrl(REPORT_URL), api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
-    showLauncher(); updater.check(); updater.tidy?.(); setInterval(() => { if (!gameWin) updater.check(); updater.settle(); }, 900e3).unref?.();
+    showLauncher(); Promise.resolve(updater.tidy?.()).catch(() => {}).then(() => updater.check()); /* първо чистенето: иначе двете пипат една папка */ setInterval(() => { if (!gameWin) updater.check(); updater.settle(); }, 900e3).unref?.();
   });
   app.on('activate', () => { if (!gameWin) showLauncher(); });
   app.on('window-all-closed', () => { if (!launcher && !gameWin) app.quit(); });
