@@ -373,3 +373,9 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 - **Запис:** `talentVer: 2`; без него талантите се нулират веднъж и точките се връщат. Пази се и в снимката на героя между световете (без ново `v`).
 - **Лента:** `bar` е 20 клетки (0–9 първи ред, 10–19 втори). Стар запис с 10 се допълва с null; `setBar` приема 10 (сменя само първия ред) или 20. `home` стои на 9.
 - **Собственост за тази задача:** combat-ai: `shared/formulas.js`, `server/game/**`, `tests/talents.test.js` + поправки в `tests/{combat,server,roaming}.test.js`. content-designer: `shared/data/{talents,abilities,auras,classes}.js`, `shared/data/en/{talents,abilities,classes}.js`, `tests/data.test.js`. ui-designer: `client/js/ui/**`, `client/css/ui.css`, `client/js/core/keys.js`, `client/js/core/input.js`, `client/js/main.js` (само лентата), `client/js/i18n/en.js`, `tests/{spellart,i18n}.test.js`.
+
+## 18. Приятели и пряка връзка
+- Услуга `cloud/priyateli-worker.js` (един Durable Object, безплатен план; качва я `.github/workflows/priyateli.yml`), адрес `FRIENDS_URL` в `shared/constants.js`. WebSocket `/ws`, JSON; `p`↔`p` е „жив ли си“.
+- Към нея: `hi {user,key}` (ключът е извлечен от паролата, `accounts.forFriends`), `add {name}`, `accept {id}`, `drop {id}`, `world {on,link?}`, `rtc {id,sid?,n,d}`. Оттам: `me {id,name}` (заето име става „Име#2“), `list {friends:[{id,name,on,host,link}],asks,sent}`, `ok {what}`, `no {code}`, `rtc {id,sid,n,d}`. Свят, линк и писма се виждат само между приели се приятели.
+- `desktop/friends.js`: връзката с услугата. `desktop/direct.js` + скритият `ui/direct.html`: WebRTC от компютър до компютър; при госта светът е на `http://127.0.0.1:2xxxx`, всяка TCP връзка е отделен канал и при домакина стига само до неговия сървър. Не стане ли за 15 секунди, влиза се през линка на Cloudflare. Приятелите виждат IP адреса си един на друг.
+- Проверки: `tools/ci/friends-check.mjs` (услугата), `tools/ci/direct-check.mjs` (две приложения).

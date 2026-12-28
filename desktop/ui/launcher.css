@@ -54,3 +54,8 @@ section,#news,#place{border:1px solid #2b8d78;border-radius:4px;background:#120e
 progress{accent-color:var(--glow)}#busy{background:#0a0808e0;color:#9ff5df}
 footer{padding:6px 0}footer button{background:#120e0de6}
 #place{width:min(600px,90vw);padding:20px 24px;color:var(--ink)}#place::backdrop{background:#050404c8}#place .row{justify-content:space-between;align-items:center;margin:0 0 8px}#place h2{margin:0}#placeDir{display:block;padding:9px 12px;border:1px solid var(--line);background:#0d0a09;font:15px/1.5 Consolas,"DejaVu Sans Mono",monospace;overflow-wrap:anywhere;user-select:all}#placeGo{width:100%;margin-top:14px;padding:12px}
+
+#friends{margin-top:18px;padding:14px 22px}#friends>.row{align-items:baseline;justify-content:space-between;margin:0}#friends h2{margin:0;font-size:22px}#friendsMe{user-select:text}#friendsList{margin:8px 0}#friendsList li{gap:12px;margin:0;padding:8px 0;border-top:1px solid #4a3b2c88}#friendsList li:first-child{border-top:0}
+#friendsList b{min-width:140px;overflow-wrap:anywhere}#friendsList b::before{content:"";display:inline-block;width:10px;height:10px;margin-right:10px;border-radius:50%;background:#5c5046}#friendsList .on b::before,#friendsList .host b::before{background:#8fe05a;box-shadow:0 0 8px #8fe05a}#friendsList .ask b::before{background:var(--gold)}#friendsList .off b{color:var(--dim)}#friendsList .host span{color:#9ff5df}
+#friendsList button{padding:6px 18px}#friendsList .drop{padding:4px 10px;background:none;border-color:transparent;color:var(--dim)}#friendsText:empty{display:none}#friendForm button{padding:8px 18px}
+.card{padding:12px 22px;margin-bottom:10px}.card b{font-size:21px}header{padding:10px 40px;margin-bottom:14px}header img{width:92px;height:92px}

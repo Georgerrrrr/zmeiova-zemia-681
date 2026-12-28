@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id), api = window.app681;
 const VIEWS = ['signin', 'home', 'join', 'hostSetup', 'hosting'];
-const show = (v) => { for (const k of VIEWS) $(k).hidden = k !== v; fail(''); };
+let people = null; // приятелите; виждат се на началния екран и докато сървърът работи
+const show = (v) => { for (const k of VIEWS) $(k).hidden = k !== v; fail(''); if (people) showFriends(people); else placeFriends(); };
+const placeFriends = () => { $('friends').hidden = !people || people.state === 'off' && !people.why || $('home').hidden && $('hosting').hidden; };
 function fail(msg) { $('error').textContent = msg; $('error').hidden = !msg; }
 async function run(text, call) {
   $('busyText').textContent = text; $('busy').hidden = !text; fail('');
@@ -30,7 +32,7 @@ const join = async (a) => { if (await run('Търся сървъра…', () => 
 async function refresh() {
   const i = await api.info();
   if (!i.ok) return fail(i.error);
-  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update); showNews(i.news);
+  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update); showNews(i.news); showFriends(i.friends);
   $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
   $('recentList').replaceChildren(...i.recent.map((a) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => join(a); return b; }));
   if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
@@ -41,6 +43,22 @@ async function refresh() {
 /** Покана от приятел: влиза направо, а без акаунт изчаква входа. */
 async function invite() { const r = await api.invited(); if (!r.ok) return; if (r.waiting) $('signNote').textContent = 'Приятел те кани в своя свят. Влез в акаунта си и отиваш направо там.'; if (r.address) { show('join'); $('address').value = r.address; join(r.address); } }
 api.onInvite(invite);
+/** Кой е онлайн и кой е пуснал свят: онези, при които може да се влезе, са най-отгоре. */
+function showFriends(s) {
+  people = s; placeFriends(); if (!s) return;
+  const B = (text, fn, cls = '') => { const b = document.createElement('button'); b.textContent = text; b.className = cls; b.onclick = () => fn(b); return b; };
+  const row = (name, note, cls, ...more) => { const li = document.createElement('li'), n = document.createElement('b'), t = document.createElement('span'); li.className = cls; n.textContent = name; t.textContent = note; li.append(n, t, ...more); return li; };
+  const drop = (f, what) => { const b = B('×', () => { if (b.dataset.sure) api.friendDrop(f.id); else { b.dataset.sure = '1'; b.textContent = what; setTimeout(() => { delete b.dataset.sure; b.textContent = '×'; }, 4000); } }, 'drop'); b.title = what; b.setAttribute('aria-label', `${what}: ${f.name}`); return b; };
+  const rank = (f) => (f.host ? 0 : f.on ? 1 : 2);
+  $('friendsMe').textContent = s.me ? `Твоето име: ${s.me.name}` : ''; $('friendForm').hidden = s.state === 'off';
+  $('friendsList').replaceChildren(
+    ...s.asks.map((f) => row(f.name, 'иска да сте приятели', 'ask', B('Приеми', () => api.friendAccept(f.id), 'gold'), B('Откажи', () => api.friendDrop(f.id)))),
+    ...[...s.friends].sort((a, b) => rank(a) - rank(b)).map((f) => row(f.name, f.host ? 'пуснал е свят' : f.on ? 'онлайн' : 'не е на линия', f.host ? 'host' : f.on ? 'on' : 'off', ...(f.host && !$('home').hidden ? [B('Влез', async () => { if (await run(`Свързвам те с ${f.name}…`, () => api.joinFriend(f.id))) refresh(); }, 'gold')] : []), drop(f, 'Махни'))),
+    ...s.sent.map((f) => row(f.name, 'още не е приел поканата', 'off', drop(f, 'Откажи поканата'))));
+  $('friendsText').textContent = s.state === 'connecting' ? 'Свързвам се със списъка…' : s.why || (s.friends.length || s.sent.length || s.asks.length ? '' : 'Напиши името, с което приятелят ти влиза в играта. Щом приеме, ще се виждате тук.');
+}
+api.onFriends(showFriends);
+$('friendForm').onsubmit = async (e) => { e.preventDefault(); const name = $('friendName').value.trim(); if (!name) return; const r = await run('', () => api.friendAdd(name)); if (r) { $('friendName').value = ''; $('friendsText').textContent = r.what === 'friend' ? 'Вече сте приятели.' : 'Поканата е пратена.'; } };
 let joining = false; // „Нов акаунт“
 function signMode(on) {
   joining = on; $('tabIn').setAttribute('aria-pressed', String(!on)); $('tabNew').setAttribute('aria-pressed', String(on)); $('signGo').textContent = on ? 'Създай акаунт' : 'Влез'; $('accPass').autocomplete = on ? 'new-password' : 'current-password'; fail('');

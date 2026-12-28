@@ -38,3 +38,15 @@ test('поканата от браузъра приема само линк на
   for (const a of ['zemia681://join/evil.com', 'zemia681://join/evil.com/.trycloudflare.com', 'zemia681://join/x@a.trycloudflare.com', 'zemia681://join/a.trycloudflare.com.evil.com', 'zemia681://join/a.trycloudflare.com/?x', 'https://a-b.trycloudflare.com', '']) assert.equal(inviteFrom([a]), null, a);
   assert.equal(inviteFrom(undefined), null);
 });
+test('пряката връзка: TCP през тръбата в двете посоки, прекъсната се вдига на същия порт', async () => {
+  const net = await import('node:net'), { createDirect } = await import('../desktop/direct.js'), open = new Set(), world = net.createServer((s) => { open.add(s); s.on('error', () => {}); s.on('data', (b) => s.write(b.toString().toUpperCase())); }); await new Promise((r) => world.listen(0, '127.0.0.1', r));
+  const on = [], side = [], lines = []; let deaf = false; // двата скрити прозореца, без истински WebRTC между тях
+  const pipe = (i) => ({ on: (f) => { on[i] = f; }, send: (cmd, o) => setImmediate(() => { const to = on[1 - i];
+    if (cmd === 'dial') { lines.push(o.n); on[i]('offer', { n: o.n, d: 'оферта' }); } else if (cmd === 'take') on[i]('answer', { n: o.n, d: 'отговор' }); else if (cmd === 'answered') on[i]('up', { n: o.n });
+    else if (cmd === 'channel') to('open', o); else if (cmd === 'close') to('close', o); else if (cmd === 'data') { to('data', o); on[i]('sent', { n: o.n, ch: o.ch, len: o.b.length }); } }) });
+  const mk = (i, port) => createDirect({ port: () => port, pipe: pipe(i), wait: 300, rtc: (m) => { if (!deaf) setImmediate(() => side[1 - i].letter({ id: i + 1, sid: 's' + i, n: m.n, d: m.d })); return true; } }); side.push(mk(0, 0), mk(1, world.address().port));
+  const origin = await side[0].join(2), port = +new URL(origin).port, ask = (t) => new Promise((ok, no) => { const s = net.connect(port, '127.0.0.1', () => s.write(t)); s.once('data', (b) => { ok(b.toString()); s.destroy(); }); s.once('error', no); s.once('close', () => no(new Error('затворена'))); });
+  assert.equal(await ask('abc'), 'ABC'); on[0]('down', { n: lines[0] }); await until(() => lines.length === 2); await new Promise((r) => setTimeout(r, 50)); assert.equal(await ask('def'), 'DEF', 'същият порт, нова връзка');
+  side[0].hangUp(); await assert.rejects(ask('x')); deaf = true; assert.equal(await side[0].join(2), null, 'без отговор: null, влиза се през линка');
+  for (const s of open) s.destroy(); world.close();
+});

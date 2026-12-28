@@ -12,6 +12,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { openTunnel } from './tunnel.js';
+import { createFriends } from './friends.js';
+import { createDirect } from './direct.js';
 import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin, noAnswer, INVITE, inviteFrom } from './net-util.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
@@ -26,6 +28,7 @@ const SAVES = path.join(DATA, 'save'), PREFS = path.join(DATA, 'prefs.json'), RE
 app.commandLine.appendSwitch('ignore-gpu-blocklist');
 app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('disable-component-update');
+app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns'); // приятели в една къща се намират и по домашния адрес
 
 let launcher = null, gameWin = null, gameGuest = false, quitting = false;
 const TUNNEL = path.join(app.isPackaged ? process.resourcesPath : path.join(DIR, 'bin', process.platform === 'win32' ? 'win' : 'linux'), process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
@@ -78,12 +81,13 @@ const tellCollects = () => { const p = server?.proc; if (p && reports) try { p.p
 function startTunnel(port) {
   tunnel?.stop();
   fs.rmSync(TUNNEL_LOG, { force: true });
-  tunnel = openTunnel({ bin: TUNNEL, port, log: TUNNEL_LOG, onState: (s) => { link = s; launcher?.webContents.send('link', s); tellLink(); } });
+  tunnel = openTunnel({ bin: TUNNEL, port, log: TUNNEL_LOG, onState: (s) => { link = s; launcher?.webContents.send('link', s); tellLink(); tellWorld(); } });
 }
 /** Линкът и в играта, но само в прозореца на домакина. */
 function tellLink() { const w = gameWin; if (w && !w.isDestroyed() && !gameGuest && server?.mode === 'host' && link) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('applink',{detail:${JSON.stringify({ state: link.state, url: link.url })}}))`).catch(() => {}); }
 function stopLocal(keepLink = false) {
   if (!keepLink) { tunnel?.stop(); tunnel = link = null; }
+  if (!keepLink) friends?.world(false);
   const srv = server;
   if (!srv) return Promise.resolve();
   srv.stopping = true;
@@ -94,6 +98,7 @@ function stopLocal(keepLink = false) {
   });
 }
 function serverDied() {
+  friends?.world(false);
   tunnel?.stop(); tunnel = link = null;
   const msg = 'Сървърът спря неочаквано. Героите са записани до последния автоматичен запис. Пусни го отново.';
   gameWin?.destroy();
@@ -118,6 +123,17 @@ async function reloadGame() {
 }
 /** Играта е затворена: включва сваленото, а нов лаунчер се пуска наново сам. */
 const idle = () => { if (!server) coolDown(); if (relaunch && !gameWin && !server) { app.relaunch(); app.quit(); return; } updater.settle(); updater.check(); };
+// Приятелите и пряката връзка с тях. Скритият прозорец се отваря чак при нужда.
+let friends = null, hidden = null, waiting = [];
+const tellWorld = () => friends?.world(server?.mode === 'host' && !!server.ready, link?.state === 'ready' ? link.url : null);
+const direct = createDirect({ port: () => (server?.mode === 'host' && server.ready ? server.port : 0), rtc: (o) => friends?.rtc(o), pipe: {
+  send(cmd, o) { if (!hidden) { if (cmd !== 'dial' && cmd !== 'take') return; openHidden(); } if (waiting) waiting.push([cmd, o]); else hidden.webContents.send('direct', cmd, o); },
+  on(fn) { ipcMain.on('direct', (e, cmd, o) => { if (!hidden || e.sender !== hidden.webContents) return; if (cmd === 'hello') { const w = waiting || []; waiting = null; for (const [c, x] of w) hidden.webContents.send('direct', c, x); } else fn(cmd, o); }); },
+} });
+function openHidden() {
+  waiting = []; const w = hidden = new BrowserWindow({ show: false, width: 200, height: 100, webPreferences: { ...webPreferences, backgroundThrottling: false, preload: path.join(DIR, 'direct-preload.cjs') } }); const at = pathToFileURL(path.join(DIR, 'ui', 'direct.html')).href;
+  lock(w, (u) => u === at); w.on('closed', () => { if (hidden === w) { hidden = null; waiting = []; } }); w.webContents.on('render-process-gone', () => w.destroy()); w.loadURL(at);
+}
 const webPreferences = { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false };
 
 /** Прозорецът остава на своя адрес; нови прозорци няма, а външни връзки отиват в браузъра. */
@@ -141,7 +157,7 @@ function showLauncher() {
     const r = dialog.showMessageBoxSync(launcher, { type: 'question', buttons: ['Остави го пуснат', 'Спри и излез'], defaultId: 0, cancelId: 0, title: 'Сървърът работи', message: 'Да спра ли сървъра?', detail: 'Приятелите ти ще бъдат изхвърлени от играта. Героите и светът се записват.' });
     if (r === 0) e.preventDefault();
   });
-  launcher.on('closed', () => { launcher = null; if (!gameWin) app.quit(); });
+  launcher.on('closed', () => { launcher = null; if (!gameWin) { hidden?.destroy(); app.quit(); } });
 }
 const SCREENS = ['full', 'free', 'window'];
 let assets = null; // подмяната на тежките файлове, докато сме на гости
@@ -188,7 +204,7 @@ async function openGame(origin, guest = false) {
     swap = null;
     mouse.stop();
     clearInterval(peeking); gameWin = null; if (keepHeroes === keep) keepHeroes = async () => {}; assets?.off(); assets = null;
-    if (quitting) return;
+    direct.hangUp(); if (quitting) return;
     if (server?.mode === 'solo') await stopLocal();
     showLauncher(); if (!relaunch) idle();
     for (const h of heroes.asks()) { // светът не може сам да изтрие герой отвсякъде
@@ -227,9 +243,12 @@ async function adopt() {
   const r = await dialog.showMessageBox(launcher, { type: 'question', buttons: ['Мои са', 'Не са мои'], defaultId: 0, cancelId: 1, title: 'Герои от предишни игри', message: left.length === 1 ? `Твой ли е ${left[0].name} (ниво ${shownLevel(left[0])})?` : 'Твои ли са тези герои?', detail: (left.length === 1 ? '' : left.map((h) => `${h.name} (ниво ${shownLevel(h)})`).join(', ') + '. ') + `Играни са на този компютър, преди да има акаунти. Ако са твои, ще са в акаунта ${a.user}.` });
   if (r.response === 0) heroStore.claim(who, left.map((h) => h.uid)); else { a.notMine = [...(a.notMine || []), ...left.map((h) => h.uid)].slice(-200); accounts.save(); }
 }
-handle('login', async (a) => { if (gameWin) throw new Error('Първо излез от играта.'); accounts.login(a && typeof a === 'object' ? a : {}); try { await adopt(); } catch (e) { console.error('[герои]', e.message); } }, true);
-handle('logout', () => { if (gameWin) throw new Error('Първо излез от играта.'); if (server) throw new Error('Първо спри сървъра.'); accounts.logout(); }, true);
-handle('info', async () => ({ account: accounts.current()?.user || null, lastUser: readPrefs().lastUser || accounts.home().accounts[0]?.user || '', known: played, canKeep: accounts.canRemember(), version: shellApp.version, news: await news(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo() }));
+handle('login', async (a) => { if (gameWin) throw new Error('Първо излез от играта.'); accounts.login(a && typeof a === 'object' ? a : {}); friends?.start(); try { await adopt(); } catch (e) { console.error('[герои]', e.message); } }, true);
+handle('logout', () => { if (gameWin) throw new Error('Първо излез от играта.'); if (server) throw new Error('Първо спри сървъра.'); accounts.logout(); friends?.stop(); }, true);
+handle('info', async () => ({ account: accounts.current()?.user || null, lastUser: readPrefs().lastUser || accounts.home().accounts[0]?.user || '', known: played, canKeep: accounts.canRemember(), version: shellApp.version, news: await news(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo(), friends: friends?.state }));
+handle('friendAdd', async (name) => { const r = await friends.add(String(name || '').trim().slice(0, 24)); if (r.error) throw new Error(r.error); return r; });
+handle('friendAccept', (id) => { friends.accept(Number(id)); });
+handle('friendDrop', (id) => { friends.drop(Number(id)); });
 handle('solo', async () => { signed(); const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
 handle('host', async (arg) => {
   signed();
@@ -237,14 +256,22 @@ handle('host', async (arg) => {
   if (!Number.isInteger(port) || port < 1024 || port > 65535) throw new Error('Портът трябва да е число между 1024 и 65535.');
   await startLocal('host', await freePort(port));
   writePrefs({ port });
-  startTunnel(server.port);
+  startTunnel(server.port); tellWorld();
   return { hosting: hostInfo() };
 }, true);
 handle('invited', () => { const address = accounts.current() ? invited : null, waiting = !!invited && !address; if (address) invited = null; return { address, waiting }; });
 handle('retryLink', () => { if (hostInfo()) tunnel?.retry(); });
 handle('stopHost', async () => { await keepHeroes(); gameWin?.destroy(); await stopLocal(); setTimeout(idle, 50); }, true);
 handle('enterHosted', async () => { if (!hostInfo()) throw new Error('Сървърът не работи.'); await openGame(`http://127.0.0.1:${server.port}`); }, true);
-handle('join', async (address) => {
+/** Влиза при приятел: първо направо от компютър до компютър, а ако двете мрежи не го позволяват, през неговия линк. */
+handle('joinFriend', async (id) => {
+  signed(); const f = friends.state.friends.find((x) => x.id === Number(id)); if (!f?.host) throw new Error('Приятелят ти още не е пуснал свят.');
+  const origin = await direct.join(f.id); if (origin) { try { await visit(origin); } catch (e) { direct.hangUp(); throw e; } return { way: 'direct' }; }
+  const link = friends.state.friends.find((x) => x.id === f.id)?.link; if (!link) throw new Error('Няма пряка връзка с приятеля ти, а линкът му още не е готов. Опитай пак след малко.');
+  await enterBy(link); return { way: 'link' };
+}, true);
+handle('join', (address) => enterBy(address), true);
+async function enterBy(address) {
   signed();
   const origin = serverOrigin(address);
   for (let n = origin.startsWith('https:') ? 3 : 1; ; ) try { // нов линк понякога тръгва след няколко секунди
@@ -252,12 +279,14 @@ handle('join', async (address) => {
     if (!r.ok) throw new Error(String(r.status));
     break;
   } catch (e) { if (!--n) throw new Error(noAnswer(origin), { cause: e }); await new Promise((r) => setTimeout(r, 2500)); }
+  await visit(origin);
+  if (!/trycloudflare\.com$|^http:\/\/(127\.|localhost)/.test(origin)) { const shown = origin.replace(/^http:\/\//, ''); writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) }); }
+}
+async function visit(origin) {
   await openGame(origin, true);
   // на гости при човека, който събира докладите: предаваме написаното в нашите светове
   const hand = () => reports.forward(origin).catch(() => {}); hand(); const t = setInterval(() => { if (gameWin) hand(); else clearInterval(t); }, 300e3);
-  const shown = origin.replace(/^http:\/\//, '');
-  if (!/trycloudflare\.com$|^(127\.|localhost)/.test(shown)) writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
-}, true);
+}
 const updater = createUpdater({ app, shell: shellApp, fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), free: () => !gameWin && !server && !busy, playing: () => !!gameWin, onState: (s) => { launcher?.webContents.send('update', s); tellUpdate(); if (s.state === 'waiting' && s.quick && server?.ready && gameWin && !gameGuest) warmUp(path.join(shellApp.home, s.version)); },
   /** Новите файлове са готови: следващото „Играй" тръгва с тях. Сменил ли се е и лаунчерът, пуска се наново за миг. */
   async apply({ dir, version, shell: fresh }) { GAME = shellApp.game = dir; shellApp.version = version; if (fresh) { app.relaunch(); app.quit(); } } });
@@ -301,6 +330,8 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
     const vault = createVault({ safeStorage, read: () => readPrefs().reports, write: (r) => writePrefs({ reports: r }) });
     const { REPORT_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
     reports = createReports({ dir: REPORTS, vault, receiver: receiverUrl(REPORT_URL), api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
+    const { FRIENDS_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
+    friends = createFriends({ url: process.env.Z681_FRIENDS || (app.isPackaged ? FRIENDS_URL : ''), me: () => accounts.forFriends(), onState: (s) => launcher?.webContents.send('friends', s), onRtc: (m) => direct.letter(m) }); friends.start(); powerMonitor.on('resume', () => setTimeout(() => friends.start(), 3000)); app.on('browser-window-focus', () => friends.wake());
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
     if (movable && !path.resolve(GAME).startsWith(path.resolve(shellApp.home))) try { settleHome({ home: shellApp.home, installed: INSTALLED }); } catch (e) { console.error('[папка]', e.message); }
     fs.rm(path.join(DATA, 'instalator'), { recursive: true, force: true }, () => {});

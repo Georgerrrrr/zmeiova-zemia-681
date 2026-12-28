@@ -28,9 +28,15 @@
 <main id="home" hidden>
   <div class="who"><span>Влязъл си като <b id="accName"></b></span><button id="logout">Смени акаунта</button></div>
   <button class="card" id="solo"><b>Играй сам</b><span>Светът е само твой и се пази на този компютър. Не иска интернет.</span></button>
-  <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Получаваш линк, пращаш го и те влизат от своя дом, с всеки интернет. Светът е същият като в „Играй сам“.</span></button>
+  <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Приятелите от списъка долу влизат с едно натискане, другите с линк. Светът е същият като в „Играй сам“.</span></button>
   <button class="card" id="joinOpen"><b>Влез в сървър</b><span>Приятел е пуснал сървър и ти е пратил линк.</span></button>
 </main>
+<section id="friends" hidden>
+  <div class="row"><h2>Приятели</h2><span class="note" id="friendsMe"></span></div>
+  <ul id="friendsList"></ul>
+  <form id="friendForm" class="row"><input id="friendName" placeholder="Име на приятел" aria-label="Име на приятел" maxlength="24" autocomplete="off" spellcheck="false"><button>Добави</button></form>
+  <p class="note" id="friendsText" role="status"></p>
+</section>
 <section id="join" hidden>
   <h2>Влез в сървър</h2>
   <form id="joinForm">

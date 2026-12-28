@@ -46,6 +46,8 @@ export function createAccounts({ dir, saves, safeStorage, prefs, write }) {
     },
     logout() { now = null; write({ session: undefined }); },
     /** Какво получава страницата на даден свят. own: домакинът сме ние и паролата вече е проверена срещу записа на този свят. */
+    /** Ключ за списъка с приятели: и той не издава паролата, нито ключа за някой свят. */
+    forFriends: () => now && { user: now.user, key: mac(now.master, 'priyateli') },
     forWorld: (id, mine) => (now && /^[0-9a-f]{32}$/.test(id) ? { user: now.user, key: mac(now.master, 'world:' + id), ...(mine && now.own ? { own: true } : {}) } : null),
   };
 }
