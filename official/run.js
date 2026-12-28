@@ -1,0 +1,20 @@
+// Самият сървър на играта върху базата. Пуска го start.js и го вдига пак, ако падне.
+import { startServer } from '../server/index.js';
+import { openDb } from './db.js';
+
+const env = process.env; let srv = null, db = null, stopping = false;
+async function stop(code) {
+  if (stopping) return; stopping = true;
+  for (let i = 0; ; i++) try { if (i) await db?.save(); else await srv?.close(); break; } catch (e) { // базата може да се върне след малко
+    console.error('Записът не успя:', e.message); if (i >= 5) { code = 1; break; } await new Promise((r) => setTimeout(r, 1500));
+  }
+  await db?.close(); console.log(code ? 'Спрян.' : 'Светът е записан.'); process.exit(code);
+}
+for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(0));
+process.on('uncaughtException', (e) => { console.error('Неочаквана грешка:', e); stop(1); });
+try {
+  db = await openDb(env.DATABASE_URL, { dir: env.SAVE_DIR, onLost: (e) => { console.error('Базата не отговаря, спирам, за да не се губи игра:', e.message); stop(1); } });
+  srv = await startServer({ port: +env.PORT, host: env.HOST, saveDir: env.SAVE_DIR, storage: db, saveMs: 10e3, official: true });
+  console.log(`Сървърът работи: http://localhost:${srv.port}`); process.send?.('ready');
+  setInterval(() => { const s = srv.stats(); console.log(`${new Date().toLocaleTimeString('bg')} играчи ${s.players}, такт ${s.p95.toFixed(1)} от 50 ms, памет ${Math.round(process.memoryUsage().rss / 1e6)} MB`); }, 300e3).unref();
+} catch (e) { console.error('Сървърът не тръгна:', e.message); await db?.close(); process.exit(e.code === 'LOCKED' ? 3 : 1); }

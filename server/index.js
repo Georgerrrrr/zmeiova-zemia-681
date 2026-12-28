@@ -105,13 +105,13 @@ export const lanAddresses = () => Object.values(os.networkInterfaces()).flat().f
 const gameVersion = () => { try { return String(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version); } catch { return ''; } };
 
 /** → {port, urls, stats(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
-export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects } = {}) {
+export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects, official = false, storage = null, saveMs = SAVE_MS } = {}) {
   const files = createStatic(); let report = null, game = null;
   const serve = async (req, res) => (game && req.url.split('?', 1)[0] === '/world' ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }), void res.end(JSON.stringify({ id: game.worldId }))) : report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
   const server = http.createServer((req, res) => { serve(req, res).catch((e) => { console.error('Заявка:', e.message); if (!res.headersSent) res.writeHead(500); res.end(); }); });
   // Първо портът, после светът: втори сървър върху същия запис не бива да тръгва.
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, () => { server.off('error', no); ok(); }); });
-  try { game = createGame({ storage: createStorage(path.resolve(saveDir)), now: Date.now }); } catch (e) { server.close(); throw e; }
+  try { game = createGame({ storage: storage || createStorage(path.resolve(saveDir)), now: Date.now, official }); await storage?.flush(); } catch (e) { server.close(); throw e; }
   report = createReports({ dir: path.join(path.resolve(saveDir), 'reports'), userOf: game.userOf, version, onReport, collects });
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG, perMessageDeflate: false }); // всеки Origin е добре: няма бисквитки, входът е с парола
@@ -124,7 +124,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
       if (ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > MAX_BUFFER) { console.log(`Връзка прекъсната: не смогва да приема (${game.world.players.size} играчи)`); return ws.terminate(); }
       ws.send(JSON.stringify(o));
-    }, { ip: clientIp(req), admin: isHost(req), close: () => ws.close(4000, 'bye') });
+    }, { ip: clientIp(req), admin: !official && isHost(req), close: () => ws.close(4000, 'bye') });
     ws.on('message', (raw, binary) => {
       ws.silent = 0;
       if (binary) return;
@@ -137,7 +137,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
   const times = new Float32Array(1200); let n = 0; // последната минута
   const tick = setInterval(() => { const t = performance.now(); game.tick(); times[n++ % times.length] = performance.now() - t; }, 1000 / TICK_HZ);
   const beat = setInterval(() => { for (const ws of wss.clients) { if (ws.silent >= 4) { console.log('Връзка прекъсната: мълчи над минута'); ws.terminate(); } else { ws.silent++; ws.ping(); } } }, 20e3); // лош интернет или задръстен компютър мълчи и по половин минута
-  const saver = setInterval(() => { Promise.resolve().then(() => game.save(true)).catch((e) => console.error('Записът не успя:', e.message)); }, SAVE_MS);
+  const saver = setInterval(() => { Promise.resolve().then(() => game.save(true)).catch((e) => console.error('Записът не успя:', e.message)); }, saveMs);
 
   const real = server.address().port, lan = host === '0.0.0.0' || host === '::' ? lanAddresses() : [];
   let closing = null;
@@ -151,7 +151,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
     close: () => (closing ||= (async () => {
       clearInterval(tick); clearInterval(beat); clearInterval(saver);
       game.closeAll();
-      let err = null; try { game.save(); } catch (e) { err = e; }
+      let err = null; try { await game.save(); } catch (e) { err = e; }
       for (const ws of wss.clients) ws.terminate();
       wss.close(); server.closeAllConnections?.();
       await new Promise((ok) => server.close(ok));

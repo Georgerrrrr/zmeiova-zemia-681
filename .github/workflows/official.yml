@@ -1,0 +1,32 @@
+# Официалният сървър на истински Windows: базата, и двойният клик върху official-server.bat в папка с кирилица.
+name: Официален сървър (Windows)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['official/**', 'official-server.bat', 'server/storage.js', '.github/workflows/official.yml']
+concurrency: { group: official, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Двоен клик, срив и пускане отново
+        shell: pwsh
+        run: |
+          $d = 'C:\Моята игра'; New-Item -ItemType Directory $d | Out-Null
+          robocopy . $d /E /XD .git hd voice /NFL /NDL /NJH /NJS | Out-Null
+          Set-Content no.txt 'N'
+          Start-Process cmd -ArgumentList '/c', "`"$d\official-server.bat`"" -RedirectStandardInput no.txt -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          function Up { for ($i = 0; $i -lt 120; $i++) { try { return (Invoke-RestMethod http://127.0.0.1:8681/world).id } catch { Start-Sleep 2 } }; return $null }
+          $a = Up; Write-Host "свят: $a"
+          Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -match 'run\.js' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          Start-Sleep 1; $b = Up; Write-Host "след срив: $b"
+          Get-Content out.txt, err.txt -Encoding utf8; Get-ChildItem "$d\save-official"
+          Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -match 'start\.js|run\.js' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          if (-not $a -or $a -ne $b) { exit 1 }; exit 0
+      - run: npm ci --omit=dev; npm --prefix official ci; npm --prefix official test
+        shell: pwsh

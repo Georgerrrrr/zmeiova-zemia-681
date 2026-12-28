@@ -1,0 +1,12 @@
+{
+  "name": "zmeiova-zemia-official",
+  "private": true,
+  "type": "module",
+  "description": "Официален сървър: база данни PostgreSQL. Отделно от играта, за да не влиза в приложението.",
+  "scripts": { "start": "node start.js", "test": "node --test db.test.js" },
+  "dependencies": { "pg": "8.23.1" },
+  "optionalDependencies": {
+    "@embedded-postgres/linux-x64": "18.7.0-beta.19",
+    "@embedded-postgres/windows-x64": "18.7.0-beta.19"
+  }
+}
