@@ -2,6 +2,14 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.53', date: '2026-12-28',
+    changed: [['Спринтът е по-бавен, а героят тръгва и спира по-меко', 'Sprinting is slower, and your hero starts and stops more smoothly'],
+      ['Поръката „Край огъня“ вече казва ясно, че дървата са от паднали клони. Брадва не ти трябва', 'The quest “By the Fire” now says clearly that the wood comes from fallen branches. You do not need an axe'],
+      ['Картата показва с надпис къде си паднал и колко далеч е', 'The map now labels the spot where you fell and how far away it is']],
+    fixed: [['Краката не се плъзгат по земята при тичане', 'Feet no longer slide on the ground when running'],
+      ['„Ултра“ не става по-размазана, докато играта още се зарежда', 'Ultra no longer turns blurry while the game is still loading'],
+      ['Тревата и листата в далечината блестят по-малко при движение', 'Distant grass and leaves shimmer less when you move'],
+      ['В нисък прозорец чатът не закрива дружината', 'In a short window the chat no longer covers your party']] },
   { v: '0.3.52', date: '2026-12-28',
     added: [['Нови таланти: по 24 за всеки клас, в три различни пътя. Един и същ клас може да е танк, лечител или да нанася щети според избора ти', 'New talents: 24 for each class, in three different paths. The same class can be a tank, a healer or a damage dealer, depending on your choices'],
       ['Точка за талант на всяко ниво. Точките на сегашните герои са върнати, за да ги разпределиш наново', 'A talent point at every level. Points of existing heroes are refunded so you can spend them again'],
