@@ -21,8 +21,9 @@ echo.
 echo In the launcher choose "join a server" and type: localhost:8681
 echo Stop the server with Ctrl+C and wait for it to save.
 echo.
-set LINK=
+if defined LINK goto run
 choice /C YN /M "Make an internet link for friends"
-if not errorlevel 2 set LINK=1
+if errorlevel 2 (set LINK=0) else (set LINK=1)
+:run
 node official\start.js
 pause

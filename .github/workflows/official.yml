@@ -7,26 +7,40 @@ on:
 concurrency: { group: official, cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
-  windows:
+  baza:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 6
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - name: Двоен клик, срив и пускане отново
+      - run: npm ci --omit=dev
+      - run: npm --prefix official ci
+      - run: npm --prefix official test
+      - if: failure()
+        shell: pwsh
+        run: Get-ChildItem $env:TEMP -Recurse -Include db.log, postgres.log -ErrorAction Ignore | ForEach-Object { $_.FullName; Get-Content $_ -Tail 40 }
+  dvoen-klik:
+    runs-on: windows-latest
+    timeout-minutes: 8
+    env: { LINK: '0' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Пускане, срив и пускане отново в папка с кирилица
         shell: pwsh
         run: |
           $d = 'C:\Моята игра'; New-Item -ItemType Directory $d | Out-Null
           robocopy . $d /E /XD .git hd voice /NFL /NDL /NJH /NJS | Out-Null
-          Set-Content no.txt 'N'
-          Start-Process cmd -ArgumentList '/c', "`"$d\official-server.bat`"" -RedirectStandardInput no.txt -RedirectStandardOutput out.txt -RedirectStandardError err.txt
-          function Up { for ($i = 0; $i -lt 120; $i++) { try { return (Invoke-RestMethod http://127.0.0.1:8681/world).id } catch { Start-Sleep 2 } }; return $null }
-          $a = Up; Write-Host "свят: $a"
-          Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -match 'run\.js' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
-          Start-Sleep 1; $b = Up; Write-Host "след срив: $b"
-          Get-Content out.txt, err.txt -Encoding utf8; Get-ChildItem "$d\save-official"
-          Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -match 'start\.js|run\.js' | ForEach-Object { Stop-Process -Id $_.ProcessId -Force }
+          Set-Content no.txt ''
+          Start-Process "$d\official-server.bat" -RedirectStandardInput no.txt -RedirectStandardOutput out.txt -RedirectStandardError err.txt
+          function Up($n) { for ($i = 0; $i -lt $n; $i++) { try { return (Invoke-RestMethod http://127.0.0.1:8681/world -TimeoutSec 3).id } catch { Start-Sleep 1 } }; return $null }
+          function Kill($re) { Get-CimInstance Win32_Process -Filter "Name='node.exe'" | Where-Object CommandLine -match $re | ForEach-Object { Stop-Process -Id $_.ProcessId -Force } }
+          $a = Up 50; Write-Host "свят: $a"; $b = $null
+          if ($a) { Kill 'run\.js'; Start-Sleep 1; $b = Up 15; Write-Host "след срив: $b" }
+          Get-Content out.txt, err.txt -Encoding utf8; Get-ChildItem "$d\save-official" -ErrorAction Ignore | Format-Table Name, Length
+          Get-Content "$d\save-official\db.log", "$d\save-official\postgres.log" -Tail 30 -ErrorAction Ignore
+          Get-CimInstance Win32_Process | Where-Object Name -in node.exe, cmd.exe, postgres.exe | ForEach-Object { $_.CommandLine }
+          Kill 'start\.js|run\.js'; Get-Process postgres -ErrorAction Ignore | Stop-Process -Force
           if (-not $a -or $a -ne $b) { exit 1 }; exit 0
-      - run: npm ci --omit=dev; npm --prefix official ci; npm --prefix official test
-        shell: pwsh
