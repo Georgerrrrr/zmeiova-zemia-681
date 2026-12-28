@@ -1,0 +1,28 @@
+# Обновяване по време на игра на истински Windows, с приятел през линка на Cloudflare. Нищо не публикува.
+name: Презареждане по време на игра (Windows)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tools/ci/reload-check.mjs', '.github/workflows/prezarezhdane.yml']
+concurrency: { group: prezarezhdane, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  proba:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm --prefix desktop ci
+      - run: node desktop/fetch-tunnel.mjs win
+      - run: cd desktop; npx electron-builder --win dir --publish never "-c.extraMetadata.version=0.3.90"
+      - run: npm install --no-save --no-package-lock playwright-core
+      - name: Проба с линк през Cloudflare
+        env: { LINK: '1', LIMIT: '600000' }
+        run: node tools/ci/reload-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: prezarezhdane, path: dist/ci/*, retention-days: 7, if-no-files-found: ignore }

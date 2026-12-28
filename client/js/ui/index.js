@@ -3,6 +3,7 @@ import { h, ico, btn, store } from './dom.js';
 import { createTips } from './tips.js';
 import { createDnd } from './dnd.js';
 import { createHud } from './hud.js';
+import { createAppUpdate } from './appupdate.js';
 import { createLogin } from './login.js';
 import { itemSlot } from './gear.js';
 import { item } from './names.js';
@@ -93,7 +94,7 @@ export function createUI({ root, state, bus, net, actions }) {
 
   // ---------- обновяване ----------
   function mark(keys) { for (const k of keys) pending.add(k); hud.dirty(keys); }
-  const front = createLogin(ctx), hud = createHud(ctx); ctx.layout = hud.layout; root.append(hud.el, layer, front.el, ctx.pmenu.el, ctx.tips.el);
+  const front = createLogin(ctx), hud = createHud(ctx); ctx.layout = hud.layout; root.append(hud.el, layer, front.el, createAppUpdate(ctx), ctx.pmenu.el, ctx.tips.el);
   bus.on('self', (k) => mark(Array.isArray(k) ? k : Object.keys(k || {}))); bus.on('phase', () => { modal?.(); for (const k of [...open]) close(k, true); });
   bus.on('msg:npc', (m) => openW('npc', m)); 
   // Плячка: списъкът идва след lootOpen и след всяко взимане; закъснял отговор за вече затворен труп не отваря прозореца пак.

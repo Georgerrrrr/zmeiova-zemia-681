@@ -106,7 +106,7 @@ const gameVersion = () => { try { return String(JSON.parse(fs.readFileSync(path.
 
 /** → {port, urls, stats(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
 export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects } = {}) {
-  const files = createStatic(); let report = null, game = null;
+  const files = createStatic(); let report = null, game = null, again = false; // again: сървърът тръгва пак веднага, играчите да се върнат сами
   const serve = async (req, res) => (game && req.url.split('?', 1)[0] === '/world' ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }), void res.end(JSON.stringify({ id: game.worldId }))) : report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
   const server = http.createServer((req, res) => { serve(req, res).catch((e) => { console.error('Заявка:', e.message); if (!res.headersSent) res.writeHead(500); res.end(); }); });
   // Първо портът, после светът: втори сървър върху същия запис не бива да тръгва.
@@ -124,7 +124,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
       if (ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > MAX_BUFFER) { console.log(`Връзка прекъсната: не смогва да приема (${game.world.players.size} играчи)`); return ws.terminate(); }
       ws.send(JSON.stringify(o));
-    }, { ip: clientIp(req), admin: isHost(req), close: () => ws.close(4000, 'bye') });
+    }, { ip: clientIp(req), admin: isHost(req), close: () => (again ? ws.close(1012, 'restart') : ws.close(4000, 'bye')) });
     ws.on('message', (raw, binary) => {
       ws.silent = 0;
       if (binary) return;
@@ -148,7 +148,8 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
       const a = Array.from(times.subarray(0, Math.min(n, times.length))).sort((x, y) => x - y), at = (q) => a[Math.min(a.length - 1, Math.floor(a.length * q))] || 0;
       return { ticks: n, avg: a.reduce((x, y) => x + y, 0) / (a.length || 1), p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1), players: game.world.players.size, entities: game.world.entities.size };
     },
-    close: () => (closing ||= (async () => {
+    close: (restart = false) => (closing ||= (async () => {
+      again = restart;
       clearInterval(tick); clearInterval(beat); clearInterval(saver);
       game.closeAll();
       let err = null; try { game.save(); } catch (e) { err = e; }

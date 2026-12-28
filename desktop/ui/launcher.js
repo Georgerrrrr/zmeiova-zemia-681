@@ -60,11 +60,12 @@ $('copyLink').onclick = async () => { if (await run('', () => api.copy($('link')
 $('retryLink').onclick = () => run('', api.retryLink);
 function showUpdate(s) {
   const st = s?.state, bar = $('updateBar');
-  $('update').hidden = !s || st === 'none'; $('updateGo').hidden = !['found', 'failed'].includes(st); if ($('update').hidden) return;
+  $('update').hidden = !s || st === 'none'; $('updateGo').hidden = !['found', 'failed', 'offer'].includes(st); if ($('update').hidden) return;
   $('updateGo').textContent = st === 'failed' ? 'Опитай пак' : 'Обнови'; bar.hidden = st !== 'loading'; bar.value = s.percent || 0;
   const load = `${s.percent || 0}%${s.mb ? ` от ${s.mb} MB` : ''}`;
   $('updateText').textContent = (s.quick ? {
-    loading: s.again ? `Свалям версия ${s.version}: ${load}. ${s.why || 'Връзката прекъсна за момент.'} Продължавам сам оттам, докъдето стигнах.` : `Свалям версия ${s.version}: ${load}. Можеш да играеш през това време.`, waiting: `Версия ${s.version} е свалена. Ще се включи, щом излезеш от играта и спреш сървъра.`,
+    offer: `Има нова версия ${s.version}. Натисни „Обнови“ тук или в играта и играй спокойно.`,
+    loading: s.again ? `Свалям версия ${s.version}: ${load}. ${s.why || 'Връзката прекъсна за момент.'} Продължавам сам оттам, докъдето стигнах.` : `Свалям версия ${s.version}: ${load}. Можеш да играеш през това време.`, waiting: `Версия ${s.version} е свалена. Натисни „Презареди“ в играта. Включва се и сама, щом излезеш и спреш сървъра.`,
     done: `Играта е обновена до версия ${s.version}.`, failed: `Обновяването прекъсна. ${s.why || ''} Играта работи със сегашната версия.`,
   } : {
     found: `Има голямо обновяване до версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия… ${load}`,

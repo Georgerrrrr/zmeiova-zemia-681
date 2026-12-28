@@ -7,7 +7,7 @@ import { createAccounts, giveAccount } from './accounts.js';
 import { canHold, clipNow, holdMouse } from './mouse.js';
 import { useLocalAssets } from './local-assets.js';
 import { createReports, createVault, apiFor, receiverUrl } from './reports.js';
-import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, safeStorage, session, shell, utilityProcess } from 'electron';
+import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, powerMonitor, safeStorage, session, shell, utilityProcess } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -30,6 +30,7 @@ app.commandLine.appendSwitch('disable-component-update');
 let launcher = null, gameWin = null, gameGuest = false, quitting = false;
 const TUNNEL = path.join(app.isPackaged ? process.resourcesPath : path.join(DIR, 'bin', process.platform === 'win32' ? 'win' : 'linux'), process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
 const TUNNEL_LOG = path.join(DATA, 'link.log');
+let relaunch = false; // свален е и нов лаунчер: пуска се наново чак след играта
 let tunnel = null, link = null; // link: {state, url}
 let server = null; // {proc, port, mode:'solo'|'host', stopping}
 const played = [PREFS, SAVES, path.join(DATA, 'heroes.json')].some((f) => fs.existsSync(f)); // преди това пускане; новият играч няма какво ново да чете
@@ -40,10 +41,16 @@ let keepHeroes = async () => {}; // последната снимка от от�
 const readPrefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } };
 const writePrefs = (p) => { try { fs.writeFileSync(PREFS, JSON.stringify({ ...readPrefs(), ...p })); return true; } catch (e) { console.error('[настройки]', e.message); return false; } };
 
-async function startLocal(mode, port) {
-  await stopLocal();
+/** Новият сървър зарежда кода си, докато още се играе: „Презареди“ не чака за това. */
+let warm = null; // {proc, key, entry}
+const forkServer = () => { const key = randomUUID(); return { key, proc: utilityProcess.fork(path.join(DIR, 'server-host.js'), [], { serviceName: '681-server', stdio: 'inherit', env: { ...process.env, ADMIN_KEY: key } }) }; };
+const coolDown = () => { const w = warm; warm = null; w?.proc.kill(); };
+function warmUp(dir) { const entry = path.join(dir, 'server', 'index.js'); if (warm?.entry === entry) return; coolDown(); const w = warm = { ...forkServer(), entry }; w.proc.once('exit', () => { if (warm === w) warm = null; }); w.proc.postMessage({ type: 'warm', entry }); }
+async function startLocal(mode, port, keepLink = false) {
+  await stopLocal(keepLink);
   fs.mkdirSync(SAVES, { recursive: true });
-  const key = randomUUID(), proc = utilityProcess.fork(path.join(DIR, 'server-host.js'), [], { serviceName: '681-server', stdio: 'inherit', env: { ...process.env, ADMIN_KEY: key } });
+  const entry = path.join(GAME, 'server', 'index.js'), ready = warm?.entry === entry ? warm : null; if (ready) warm = null; else coolDown();
+  const { proc, key } = ready || forkServer();
   const srv = { proc, port, mode, key, stopping: false };
   server = srv;
   await new Promise((ok, fail) => {
@@ -60,7 +67,7 @@ async function startLocal(mode, port) {
       if (srv.ready && !srv.stopping) serverDied();
       fail(new Error('Сървърът спря, преди да е готов.'));
     });
-    proc.postMessage({ type: 'start', entry: path.join(GAME, 'server', 'index.js'), port, saveDir: SAVES, version: shellApp.version, host: mode === 'host' ? '0.0.0.0' : '127.0.0.1' });
+    proc.postMessage({ type: 'start', entry, port, saveDir: SAVES, version: shellApp.version, host: mode === 'host' ? '0.0.0.0' : '127.0.0.1' });
   });
   tellCollects();
   return srv;
@@ -74,15 +81,15 @@ function startTunnel(port) {
 }
 /** Линкът и в играта, но само в прозореца на домакина. */
 function tellLink() { const w = gameWin; if (w && !w.isDestroyed() && !gameGuest && server?.mode === 'host' && link) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('applink',{detail:${JSON.stringify({ state: link.state, url: link.url })}}))`).catch(() => {}); }
-function stopLocal() {
-  tunnel?.stop(); tunnel = link = null;
+function stopLocal(keepLink = false) {
+  if (!keepLink) { tunnel?.stop(); tunnel = link = null; }
   const srv = server;
   if (!srv) return Promise.resolve();
   srv.stopping = true;
   return new Promise((ok) => {
     const timer = setTimeout(() => srv.proc.kill(), 8000); // време за последния запис
     srv.proc.once('exit', () => { clearTimeout(timer); if (server === srv) server = null; ok(); });
-    srv.proc.postMessage({ type: 'stop' });
+    srv.proc.postMessage({ type: 'stop', restart: keepLink });
   });
 }
 function serverDied() {
@@ -93,6 +100,23 @@ function serverDied() {
   launcher?.webContents.send('serverDied', msg);
 }
 
+/** Обновяването в самата игра: какво да пише в известието ѝ. */
+function tellUpdate() { const w = gameWin, s = updater.state; if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appupdate',{detail:${JSON.stringify({ ...s, role: gameGuest ? 'guest' : server?.mode === 'host' ? 'host' : 'solo' })}}))`).catch(() => {}); }
+let reloading = false, swap = null; // swap: сменя страницата в отворения прозорец; дава го openGame
+/** „Презареди“ в играта: записва героя, пуска новия сървър на същия порт (линкът за приятелите остава) и връща играча в същия герой. Прозорецът не се затваря. */
+async function reloadGame() {
+  if (reloading || busy || !gameWin || gameGuest || !server?.ready || !swap) return; reloading = busy = true;
+  const { mode, port } = server, win = gameWin, was = [GAME, shellApp.version], page = swap;
+  try {
+    const t0 = Date.now(), at = []; await page.leave(); at.push(Date.now() - t0); const r = updater.take(); if (r) { GAME = shellApp.game = r.dir; shellApp.version = r.version; relaunch ||= r.shell; }
+    try { await startLocal(mode, port, true); } catch (e) { // новата не тръгва: връщаме се към старата, играта не бива да остане затворена
+      if (!r) throw e; console.error('[презареждане]', e); [GAME, shellApp.version] = was; shellApp.game = GAME; fs.writeFileSync(path.join(shellApp.home, 'bad.json'), JSON.stringify({ version: r.version })); shellApp.bad = r.version; relaunch = false; await startLocal(mode, port, true);
+    }
+    at.push(Date.now() - t0); if (!win.isDestroyed()) await page.load(); at.push(Date.now() - t0); console.log(`[презареждане] записан ${at[0]} мс, сървърът ${at[1]} мс, страницата ${at[2]} мс`);
+  } catch (e) { console.error('[презареждане]', e); if (!win.isDestroyed()) win.destroy(); await stopLocal(); showLauncher(); launcher?.webContents.send('serverDied', 'Играта не можа да се презареди. Героите са записани. Пусни я отново.'); } finally { reloading = busy = false; tellUpdate(); }
+}
+/** Играта е затворена: включва сваленото, а нов лаунчер се пуска наново сам. */
+const idle = () => { if (!server) coolDown(); if (relaunch && !gameWin && !server) { app.relaunch(); app.quit(); return; } updater.settle(); updater.check(); };
 const webPreferences = { contextIsolation: true, nodeIntegration: false, sandbox: true, webSecurity: true, spellcheck: false };
 
 /** Прозорецът остава на своя адрес; нови прозорци няма, а външни връзки отиват в браузъра. */
@@ -137,8 +161,8 @@ async function openGame(origin, guest = false) {
   const tell = () => { if (!win.isDestroyed()) win.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appscreen',{detail:${JSON.stringify({ mode, hold: canHold })}}))`).catch(() => {}); };
   const setScreen = (m) => { if (m !== 'window') whole = m; mode = m; writePrefs({ screen: m, screenWhole: whole }); if (win.isFullScreen() !== (m !== 'window')) win.setFullScreen(m !== 'window'); mouse.check(); tell(); };
   let whole = readPrefs().screenWhole === 'free' ? 'free' : 'full';
-  win.webContents.on('did-finish-load', () => { tell(); tellLink(); }); win.on('enter-full-screen', mouse.check); win.on('leave-full-screen', mouse.check);
-  win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) return win.close(); const m = /#screen=(\w+)$/.exec(url)?.[1]; if (m === 'ask') tell(); else if (SCREENS.includes(m)) setScreen(m); }); // от менюто на играта
+  win.webContents.on('did-finish-load', () => { tell(); tellLink(); tellUpdate(); }); win.on('enter-full-screen', mouse.check); win.on('leave-full-screen', mouse.check);
+  win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) return win.close(); const up = /#update=(\w+)$/.exec(url)?.[1]; if (up) { if (up === 'start') updater.check(true); else if (up === 'reload') reloadGame(); tellUpdate(); return; } const m = /#screen=(\w+)$/.exec(url)?.[1]; if (m === 'ask') tell(); else if (SCREENS.includes(m)) setScreen(m); }); // от менюто на играта
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault()); // „Сигурен ли си" на страницата не бива да блокира затварянето
   win.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
@@ -153,16 +177,22 @@ async function openGame(origin, guest = false) {
   win.webContents.on('did-navigate', hand); win.webContents.on('dom-ready', hand);
   let kept = null; const keep = keepHeroes = () => (kept ||= Promise.race([inPage(LEAVE).catch(() => {}).then(look), new Promise((r) => setTimeout(r, 6000))])); // на бавна машина страницата отговаря след секунди
   win.on('close', (e) => { e.preventDefault(); keep().then(() => { if (!win.isDestroyed()) win.destroy(); }); });
+  swap = {
+    leave: () => Promise.race([inPage(`window.__game?.net.again()`).catch(() => {}).then(() => inPage(LEAVE)).catch(() => {}).then(look), new Promise((r) => setTimeout(r, 6000))]),
+    load: () => win.loadURL(`${origin}/?v=${shellApp.version}-${Date.now().toString(36)}#host=${server.key}`),
+  };
   win.on('closed', async () => {
+    swap = null;
     mouse.stop();
     clearInterval(peeking); gameWin = null; if (keepHeroes === keep) keepHeroes = async () => {}; assets?.off(); assets = null;
     if (quitting) return;
     if (server?.mode === 'solo') await stopLocal();
-    showLauncher(); updater.settle();
+    showLauncher(); if (!relaunch) idle();
     for (const h of heroes.asks()) { // светът не може сам да изтрие герой отвсякъде
       const o = { type: 'question', buttons: ['Запази го', 'Изтрий го отвсякъде'], defaultId: 0, cancelId: 0, title: 'Изтрит герой', message: `Изтри ли ${h.name} (ниво ${shownLevel(h)})?`, detail: `${guest ? 'В света на приятеля ти' : 'В твоя свят'} този герой е изтрит. Ако не си го изтрил ти, запази го: ще остане в другите светове.` };
       if ((await (launcher ? dialog.showMessageBox(launcher, o) : dialog.showMessageBox(o))).response === 1) heroes.drop([h.uid]); else heroes.keep(h.uid);
     }
+    if (relaunch) idle();
   });
   // само нашият прозорец знае ключа на домакина; гостите не могат да отворят админ панела
   try { await win.loadURL(origin + '/' + (!guest && server ? '#host=' + server.key : '')); } catch (e) { win.destroy(); throw new Error('Играта не можа да се зареди от този адрес.', { cause: e }); }
@@ -208,7 +238,7 @@ handle('host', async (arg) => {
   return { hosting: hostInfo() };
 }, true);
 handle('retryLink', () => { if (hostInfo()) tunnel?.retry(); });
-handle('stopHost', async () => { await keepHeroes(); gameWin?.destroy(); await stopLocal(); setTimeout(() => updater.settle(), 50); }, true);
+handle('stopHost', async () => { await keepHeroes(); gameWin?.destroy(); await stopLocal(); setTimeout(idle, 50); }, true);
 handle('enterHosted', async () => { if (!hostInfo()) throw new Error('Сървърът не работи.'); await openGame(`http://127.0.0.1:${server.port}`); }, true);
 handle('join', async (address) => {
   signed();
@@ -224,10 +254,10 @@ handle('join', async (address) => {
   const shown = origin.replace(/^http:\/\//, '');
   if (!/trycloudflare\.com$|^(127\.|localhost)/.test(shown)) writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) });
 }, true);
-const updater = createUpdater({ app, shell: shellApp, fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), free: () => !gameWin && !server && !busy, onState: (s) => launcher?.webContents.send('update', s),
+const updater = createUpdater({ app, shell: shellApp, fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), free: () => !gameWin && !server && !busy, playing: () => !!gameWin, onState: (s) => { launcher?.webContents.send('update', s); tellUpdate(); if (s.state === 'waiting' && s.quick && server?.ready && gameWin && !gameGuest) warmUp(path.join(shellApp.home, s.version)); },
   /** Новите файлове са готови: следващото „Играй" тръгва с тях. Сменил ли се е и лаунчерът, пуска се наново за миг. */
   async apply({ dir, version, shell: fresh }) { GAME = shellApp.game = dir; shellApp.version = version; if (fresh) { app.relaunch(); app.quit(); } } });
-handle('update', async () => { if (updater.state.quick) { updater.check(); return; } if (gameWin || server) throw new Error('Първо излез от играта и спри сървъра, после обнови.'); await updater.install(stopLocal); });
+handle('update', async () => { if (updater.state.quick) { updater.check(true); return; } if (gameWin || server) throw new Error('Първо излез от играта и спри сървъра, после обнови.'); await updater.install(stopLocal); });
 // Папката на играта: сменя се от началния екран. Сваля целия инсталатор и го пуска към новото място; той маха старото и пуска играта.
 const INSTALLED = path.dirname(process.execPath), movable = app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_DIR;
 handle('place', () => ({ movable, dir: INSTALLED }));
@@ -267,7 +297,8 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
     if (movable && !path.resolve(GAME).startsWith(path.resolve(shellApp.home))) try { settleHome({ home: shellApp.home, installed: INSTALLED }); } catch (e) { console.error('[папка]', e.message); }
     fs.rm(path.join(DATA, 'instalator'), { recursive: true, force: true }, () => {});
-    showLauncher(); Promise.resolve(updater.tidy?.()).catch(() => {}).then(() => updater.check()); /* първо чистенето: иначе двете пипат една папка */ setInterval(() => { if (!gameWin) updater.check(); updater.settle(); }, 900e3).unref?.();
+    showLauncher(); Promise.resolve(updater.tidy?.()).catch(() => {}).then(() => updater.check()); /* първо чистенето: иначе двете пипат една папка */ setInterval(() => { updater.check(); updater.settle(); }, 300e3).unref?.();
+    let asked = 0; const ask = () => { if (Date.now() - asked > 20e3) { asked = Date.now(); updater.check(); } }; app.on('browser-window-focus', ask); powerMonitor.on('resume', () => setTimeout(ask, 5000)); // и щом човекът погледне лаунчера или компютърът се събуди
   });
   app.on('activate', () => { if (!gameWin) showLauncher(); });
   app.on('window-all-closed', () => { if (!launcher && !gameWin) app.quit(); });

@@ -8,14 +8,15 @@ try { os.setPriority(0, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { 
 const parent = process.parentPort;
 let server = null, collects = false; // collects: това приложение качва докладите при създателя
 
-async function stop() {
-  try { await server?.close(); } catch (e) { console.error('[сървър] спиране:', e); }
+async function stop(restart) {
+  try { await server?.close(restart === true); } catch (e) { console.error('[сървър] спиране:', e); }
   process.exit(0);
 }
 
 parent.on('message', async ({ data }) => {
-  if (data.type === 'stop') return stop();
+  if (data.type === 'stop') return stop(data.restart);
   if (data.type === 'collects') { collects = data.on === true; return; }
+  if (data.type === 'warm') { import(pathToFileURL(data.entry).href).catch(() => {}); return; } // зарежда кода предварително; грешката излиза при 'start'
   if (data.type !== 'start' || server) return;
   try {
     const { startServer } = await import(pathToFileURL(data.entry).href);

@@ -5,6 +5,7 @@ export const NEWS = [
   { v: '0.3.53', date: '2026-12-28',
     added: [['Талантите се учат чак когато натиснеш „Потвърди“. Дотогава избираш и махаш точки свободно', 'Talents are learned only when you press “Confirm”. Until then you can add and remove points freely'],
       ['Героят и талантите стоят отворени един до друг, за да виждаш как се променят числата', 'The character and talents windows stay open side by side, so you can watch your stats change'],
+      ['Обновяване, докато играеш: появява се известие, натискаш „Обнови“, после „Презареди“ и си в същия герой с новата версия', 'Update while you play: a notice appears, you press “Update”, then “Reload”, and you are back on the same hero with the new version'],
       ['Скрийншот в доклада с Ctrl+V', 'Paste a screenshot into a report with Ctrl+V'],
       ['Нов вид на началния екран. Там с „Папка на играта“ я местиш в друга папка или на друг диск', 'A new look for the launcher, where the game folder button moves it to another folder or drive']],
     changed: [['Под дърветата вече няма висока трева: в сянката има ниска рядка трева, шума и пръст', 'No more tall grass under trees: the shade has short sparse grass, leaf litter and soil'],
