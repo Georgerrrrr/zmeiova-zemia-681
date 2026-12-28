@@ -1,6 +1,8 @@
 // 681: Земя на змейове. Приложение за компютър: сам, сървър за приятели или влизане в чужд сървър.
 import { randomUUID } from 'node:crypto';
-import { createUpdater } from './updater.js';
+import { createUpdater, FEED } from './updater.js';
+import { spawn } from 'node:child_process';
+import { checkPlace, getSetup, settleHome, targetIn } from './place.js';
 import { createHeroStore, give, LEAVE, peek, shownLevel } from './heroes.js';
 import { createAccounts, giveAccount } from './accounts.js';
 import { canHold, clipNow, holdMouse } from './mouse.js';
@@ -227,6 +229,17 @@ const updater = createUpdater({ app, shell: shellApp, fetch: (u, o) => net.fetch
   /** Новите файлове са готови: следващото „Играй" тръгва с тях. Сменил ли се е и лаунчерът, пуска се наново за миг. */
   async apply({ dir, version, shell: fresh }) { GAME = shellApp.game = dir; shellApp.version = version; if (fresh) { app.relaunch(); app.quit(); } } });
 handle('update', async () => { if (updater.state.quick) { updater.check(); return; } if (gameWin || server) throw new Error('Първо излез от играта и спри сървъра, после обнови.'); await updater.install(stopLocal); });
+// Папката на играта: сменя се от началния екран. Сваля целия инсталатор и го пуска към новото място; той маха старото и пуска играта.
+const INSTALLED = path.dirname(process.execPath), movable = app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_DIR;
+handle('place', () => ({ movable, dir: INSTALLED }));
+handle('movePlace', async () => {
+  if (!movable) throw new Error('Тук папката не се сменя.'); if (gameWin || server) throw new Error('Първо излез от играта и спри сървъра.');
+  const r = await dialog.showOpenDialog(launcher, { title: 'Къде да се премести играта?', buttonLabel: 'Премести тук', properties: ['openDirectory', 'createDirectory'], defaultPath: path.dirname(INSTALLED) }); if (r.canceled) return { canceled: true };
+  const to = targetIn(r.filePaths[0], INSTALLED); checkPlace(to, 1.6e9);
+  const setup = await getSetup({ feed: process.env.Z681_FEED || FEED, dir: path.join(DATA, 'instalator'), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onProgress: (p) => launcher?.webContents.send('move', p) });
+  await new Promise((ok, no) => { const p = spawn(setup, ['--updated', '--force-run', `/D=${to}`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true }); p.once('error', no); p.once('spawn', () => { p.unref(); ok(); }); }); // /D е последен и без кавички
+  setTimeout(() => app.quit(), 300); return { to };
+}, true);
 handle('paste', async () => ({ text: String(await clipboard.readText()).slice(0, 2000) }));
 handle('copy', async (text) => { await clipboard.writeText(String(text).slice(0, 200)); });
 let reports = null; // докладите от F2; тръгва след 'ready', защото шифроването го иска
@@ -253,6 +266,8 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
     const { REPORT_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
     reports = createReports({ dir: REPORTS, vault, receiver: receiverUrl(REPORT_URL), api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
+    if (movable && !path.resolve(GAME).startsWith(path.resolve(shellApp.home))) try { settleHome({ home: shellApp.home, installed: INSTALLED }); } catch (e) { console.error('[папка]', e.message); }
+    fs.rm(path.join(DATA, 'instalator'), { recursive: true, force: true }, () => {});
     showLauncher(); Promise.resolve(updater.tidy?.()).catch(() => {}).then(() => updater.check()); /* първо чистенето: иначе двете пипат една папка */ setInterval(() => { if (!gameWin) updater.check(); updater.settle(); }, 900e3).unref?.();
   });
   app.on('activate', () => { if (!gameWin) showLauncher(); });

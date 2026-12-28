@@ -99,6 +99,15 @@ $('repNew').onclick = () => window.open('https://github.com/settings/personal-ac
 $('repRun').onclick = async () => showReports(await run('', api.reportsRun));
 $('repOff').onclick = async () => { const r = await run('', api.reportsDisconnect); if (r) { showForm(false); showReports(r); } };
 $('repForm').onsubmit = async (e) => { e.preventDefault(); const key = $('repKey').value; $('repKey').value = ''; const r = await run('Проверявам хранилището…', () => api.reportsConnect($('repRepo').value, key)); if (r) { showForm(false); showReports(r); } };
+// Папката на играта: само за инсталираната на Windows
+api.place().then((p) => { $('placeOpen').hidden = !p.ok || !p.movable; $('placeDir').textContent = p.dir || ''; });
+$('placeOpen').onclick = () => $('place').showModal(); $('placeClose').onclick = () => $('place').close();
+$('placeGo').onclick = async () => {
+  const say = (t) => { $('placeText').textContent = t; }; $('placeGo').disabled = true; say('');
+  const r = await api.movePlace(); $('placeBar').hidden = true; $('placeGo').disabled = !!r.to;
+  say(!r.ok ? r.error : r.canceled ? '' : `Премествам в ${r.to}. Играта ще се затвори и ще се пусне сама след около минута.`);
+};
+api.onMove((p) => { $('placeBar').hidden = false; $('placeBar').value = p; $('placeText').textContent = `Свалям играта: ${p}%`; });
 api.onReports(showReports);
 $('updateGo').onclick = () => run('', api.update);
 api.onUpdate(showUpdate);

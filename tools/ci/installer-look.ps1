@@ -32,8 +32,8 @@ $w = Win $p; [W]::PostMessage([IntPtr]$w.Current.NativeWindowHandle, 0x10, [IntP
 $t = Get-Date; $p = Start-Process (Setup '0.3.99') -ArgumentList '--updated', '--force-run' -PassThru; Start-Sleep 1; Shot '6-obnoviavane'; Check ($p.WaitForExit(60000)) 'обновяването свършва само'
 Check ((& $reg) -eq $dir.FullName) 'остава в избраната папка'; Check (-not (Lnk)) 'още е без икона'
 
-# 3. Преместване от лаунчера: тихо, с /D
-$to = 'C:\Нова папка\' + $dir.Name; $p = Start-Process (Setup '0.3.99') -ArgumentList '--updated', '/S', '--force-run', "/D=$to" -PassThru; Check ($p.WaitForExit(60000)) 'преместването свършва'
+# 3. Преместване от лаунчера, с /D
+$to = 'C:\Нова папка\' + $dir.Name; $p = Start-Process (Setup '0.3.99') -ArgumentList '--updated', '--force-run', "/D=$to" -PassThru; Check ($p.WaitForExit(60000)) 'преместването свършва'
 Check (Test-Path "$to\ZemiaNaZmeiove.exe") 'играта е на новото място'; Check ((& $reg) -eq $to) "новата папка е запомнена: $(& $reg)"; Check (-not (Test-Path "$($dir.FullName)\ZemiaNaZmeiove.exe")) 'старата папка е празна'
 
 # 4. Премахване: чуждите файлове до играта остават

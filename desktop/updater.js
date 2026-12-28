@@ -4,7 +4,7 @@ import path from 'node:path';
 import { checkManifest, codeOf, quickUpdate, tidy, whyFailed } from './quick.js';
 
 /** Откъде идват новите версии: постоянното издание `windows` в публичното хранилище. Файловете ги качва .github/workflows/windows.yml след минала проверка. */
-const FEED = 'https://github.com/Georgerrrrr/zmeiova-zemia-681/releases/download/windows/';
+export const FEED = 'https://github.com/Georgerrrrr/zmeiova-zemia-681/releases/download/windows/';
 
 const mb = (n) => Math.max(1, Math.round(n / 1048576));
 

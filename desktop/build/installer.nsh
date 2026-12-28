@@ -42,7 +42,7 @@
 
 !macro customHeader
   !ifndef BUILD_UNINSTALLER
-    SetAutoClose true
+    AutoCloseWindow true
     !insertmacro GetParent
     !insertmacro GetFileName
     !insertmacro GetRoot
@@ -293,5 +293,6 @@
 !macro customUnInstall
   ${ifNot} ${isUpdated}
     RMDir /r "$APPDATA\Zemia681\igra"
+    RMDir /r "$INSTDIR-igra" ; изтеглените версии, когато играта е на друг диск (place.js)
   ${endIf}
 !macroend
