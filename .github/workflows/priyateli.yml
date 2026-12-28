@@ -31,4 +31,5 @@ jobs:
       - name: Проба на живо
         run: |
           for i in $(seq 1 30); do curl -sf https://priyateli-681.zmeiova-zemia.workers.dev/ && break; sleep 4; done
-          URL=wss://priyateli-681.zmeiova-zemia.workers.dev/ws node tools/ci/friends-check.mjs
+          # новата версия стига до всички сървъри на Cloudflare за секунди до минута
+          for i in 1 2 3 4; do sleep 15; URL=wss://priyateli-681.zmeiova-zemia.workers.dev/ws node tools/ci/friends-check.mjs && exit 0; done; exit 1
