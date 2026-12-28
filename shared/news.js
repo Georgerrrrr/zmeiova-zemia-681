@@ -2,7 +2,7 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
-  { v: '0.3.53', date: '2026-12-28',
+  { v: '0.3.54', date: '2026-12-28',
     added: [['Талантите се учат чак когато натиснеш „Потвърди“. Дотогава избираш и махаш точки свободно', 'Talents are learned only when you press “Confirm”. Until then you can add and remove points freely'],
       ['Героят и талантите стоят отворени един до друг, за да виждаш как се променят числата', 'The character and talents windows stay open side by side, so you can watch your stats change'],
       ['Обновяване, докато играеш: появява се известие, натискаш „Обнови“, после „Презареди“ и си в същия герой с новата версия', 'Update while you play: a notice appears, you press “Update”, then “Reload”, and you are back on the same hero with the new version'],
