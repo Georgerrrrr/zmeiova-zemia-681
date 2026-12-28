@@ -38,7 +38,8 @@ export function createUpdater({ app, shell, fetch, free, playing = () => false, 
     } catch (e) { console.error('[обновяване]', e); note(String(e?.stack || e).slice(0, 1500)); if (m.engine !== shell.engine) { again = setTimeout(check, 60e3); again.unref?.(); } else later(e); } finally { busy = false; }
   }
   const ways = [fetch, globalThis.fetch];
-  async function list() { let err; for (let n = 0; n < 4; n++) try { const r = await ways[n % 2](feed + 'igra.json', { cache: 'no-store', signal: AbortSignal.timeout(20e3) }); if (!r.ok) throw new Error('отговор ' + r.status); return await r.json(); } catch (e) { err = e; await new Promise((d) => setTimeout(d, 500 * (n + 1))); } throw err; }
+  let seen = null; // последният списък и етикетът му: непроменен списък (354 KB) не се тегли пак, отговорът е само „304“
+  async function list() { let err; for (let n = 0; n < 4; n++) try { const r = await ways[n % 2](feed + 'igra.json', { cache: 'no-store', signal: AbortSignal.timeout(20e3), headers: seen ? { 'If-None-Match': seen.tag } : {} }); if (r.status === 304 && seen) return seen.json; if (!r.ok) throw new Error('отговор ' + r.status); const json = await r.json(), tag = r.headers?.get?.('etag'); seen = tag ? { tag, json } : null; return json; } catch (e) { err = e; await new Promise((d) => setTimeout(d, 500 * (n + 1))); } throw err; }
   function note(t) { try { const f = path.join(shell.data, 'update.log'); if (fs.statSync(f, { throwIfNoEntry: false })?.size > 200e3) fs.rmSync(f); fs.appendFileSync(f, `${new Date().toISOString()} ${shell.version} → ${version} ${t}\n`); } catch { /* само за справка */ } }
   /** Пълен диск чака човека; всичко друго се опитва пак само, на 5, 10, 20… най-много 60 секунди. */
   function later(e) {

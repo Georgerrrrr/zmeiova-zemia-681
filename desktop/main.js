@@ -343,7 +343,7 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
     if (movable && !path.resolve(GAME).startsWith(path.resolve(shellApp.home))) try { settleHome({ home: shellApp.home, installed: INSTALLED }); } catch (e) { console.error('[папка]', e.message); }
     fs.rm(path.join(DATA, 'instalator'), { recursive: true, force: true }, () => {});
-    showLauncher(); Promise.resolve(updater.tidy?.()).catch(() => {}).then(() => updater.check()); /* първо чистенето: иначе двете пипат една папка */ setInterval(() => { updater.check(); updater.settle(); }, 300e3).unref?.();
+    showLauncher(); Promise.resolve(updater.tidy?.()).catch(() => {}).then(() => updater.check()); /* първо чистенето: иначе двете пипат една папка */ setInterval(() => { updater.check(); updater.settle(); }, 60e3).unref?.();
     let asked = 0; const ask = () => { if (Date.now() - asked > 20e3) { asked = Date.now(); updater.check(); } }; app.on('browser-window-focus', ask); powerMonitor.on('resume', () => setTimeout(ask, 5000)); // и щом човекът погледне лаунчера или компютърът се събуди
   });
   app.on('activate', () => { if (!gameWin) showLauncher(); });

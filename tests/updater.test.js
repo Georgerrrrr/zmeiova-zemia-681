@@ -55,3 +55,10 @@ test('поканата за приятел приема само кода на �
   for (const a of ['zemia681://friend/' + c, `zemia681://friend/${c}/`, ' https://priyateli-681.zmeiova-zemia.workers.dev/p/' + c]) assert.equal(friendFrom(['x.exe', a]), c);
   for (const a of ['zemia681://friend/' + c + 'x', 'zemia681://join/' + c, 'https://evil.com/p/' + c, c, '']) assert.equal(friendFrom([a]), '');
 });
+test('честата проверка е лека: непроменен списък не се тегли пак, а новата версия се вижда веднага', async () => {
+  const file = path.join(feed, 'igra.json'), was = fs.readFileSync(file, 'utf8'); let full = 0, light = 0;
+  const cached = async (u, o = {}) => { if (!u.endsWith('igra.json')) return fake(u, o); const b = fs.readFileSync(file, 'utf8'), tag = `"${createHash('md5').update(b).digest('hex')}"`; if (o.headers?.['If-None-Match'] === tag) { light++; return new Response(null, { status: 304 }); } full++; return new Response(b, { headers: { etag: tag } }); };
+  const { u } = make681({ fetch: cached, free: () => false, playing: () => true });
+  for (let i = 0; i < 5; i++) { await u.check(); assert.equal(u.state.version, '0.3.2'); } assert.deepEqual([full, light], [1, 4]);
+  try { fs.writeFileSync(file, was.replaceAll('0.3.2', '0.3.9')); await u.check(); assert.equal(u.state.version, '0.3.9'); assert.equal(full, 2); } finally { fs.writeFileSync(file, was); }
+});

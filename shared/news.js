@@ -2,10 +2,11 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
-  { v: '0.3.56', date: '2026-12-29',
+  { v: '0.3.57', date: '2026-12-29',
     changed: [['Нова трева: мека поляна от истински стръкове, която се полюшва от вятъра', 'New grass: soft meadows of real blades swaying in the wind'],
       ['Героят тръгва, завива и спира по-плавно', 'Your hero starts, turns and stops more smoothly'],
       ['Стрелката на голямата карта се движи и върти заедно с теб', 'The arrow on the big map moves and turns along with you'],
+      ['Новите версии се появяват в играта до минута, след като излязат', 'New versions show up in the game within a minute of release'],
       ['Пращаш колкото искаш доклади един след друг, без да чакаш', 'Send as many reports as you like, one after another, with no waiting']] },
   { v: '0.3.55', date: '2026-12-28',
     added: [['Приятели в началния екран: виждаш кой е онлайн, с кой герой играе и кой е пуснал свят', 'Friends in the launcher: see who is online, which hero they play and who is hosting a world'],
