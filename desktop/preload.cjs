@@ -21,6 +21,8 @@ contextBridge.exposeInMainWorld('app681', {
   reportsDisconnect: () => ipcRenderer.invoke('reportsDisconnect'),
   reportsRun: () => ipcRenderer.invoke('reportsRun'),
   onReports: (fn) => ipcRenderer.on('reports', (_e, s) => fn(s)),
+  invited: () => ipcRenderer.invoke('invited'),
+  onInvite: (fn) => ipcRenderer.on('invite', () => fn()),
   retryLink: () => ipcRenderer.invoke('retryLink'),
   newsSeen: (v) => ipcRenderer.invoke('newsSeen', v),
   update: () => ipcRenderer.invoke('update'),

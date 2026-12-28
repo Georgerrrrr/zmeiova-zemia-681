@@ -36,7 +36,11 @@ async function refresh() {
   if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
   if (!i.account) showSign(i); else { $('accName').textContent = i.account; if (i.hosting) showHosting(i.hosting); else if (VIEWS.every((k) => $(k).hidden) || !$('signin').hidden) show('home'); }
   const r = await api.reports(); if (r.ok) showReports(r);
+  invite();
 }
+/** Покана от приятел: влиза направо, а без акаунт изчаква входа. */
+async function invite() { const r = await api.invited(); if (!r.ok) return; if (r.waiting) $('signNote').textContent = 'Приятел те кани в своя свят. Влез в акаунта си и отиваш направо там.'; if (r.address) { show('join'); $('address').value = r.address; join(r.address); } }
+api.onInvite(invite);
 let joining = false; // „Нов акаунт“
 function signMode(on) {
   joining = on; $('tabIn').setAttribute('aria-pressed', String(!on)); $('tabNew').setAttribute('aria-pressed', String(on)); $('signGo').textContent = on ? 'Създай акаунт' : 'Влез'; $('accPass').autocomplete = on ? 'new-password' : 'current-password'; fail('');

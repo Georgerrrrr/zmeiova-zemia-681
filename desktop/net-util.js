@@ -18,6 +18,13 @@ export function serverOrigin(input) {
   return u.origin;
 }
 
+/** Покана с едно натискане: zemia681://join/<линк>. Идва отвън (браузър), затова се приемат само адреси на trycloudflare.com. → https адрес или null */
+export const INVITE = 'zemia681';
+export function inviteFrom(argv) {
+  for (const a of argv || []) { const m = /^zemia681:\/\/join\/([a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9-]+)*\.trycloudflare\.com)\/?$/i.exec(String(a).slice(0, 300)); if (m) return 'https://' + m[1].toLowerCase(); }
+  return null;
+}
+
 /** Защо няма отговор: по вида на адреса се вижда какво е объркано. */
 export function noAnswer(origin) {
   const h = new URL(origin).hostname.replace(/^\[|\]$/g, '');

@@ -12,7 +12,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { openTunnel } from './tunnel.js';
-import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin, noAnswer } from './net-util.js';
+import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin, noAnswer, INVITE, inviteFrom } from './net-util.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const shellApp = globalThis.z681; // от boot.js
@@ -30,6 +30,7 @@ app.commandLine.appendSwitch('disable-component-update');
 let launcher = null, gameWin = null, gameGuest = false, quitting = false;
 const TUNNEL = path.join(app.isPackaged ? process.resourcesPath : path.join(DIR, 'bin', process.platform === 'win32' ? 'win' : 'linux'), process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
 const TUNNEL_LOG = path.join(DATA, 'link.log');
+let invited = null; // поканата, която чака да се влезе
 let relaunch = false; // свален е и нов лаунчер: пуска се наново чак след играта
 let tunnel = null, link = null; // link: {state, url}
 let server = null; // {proc, port, mode:'solo'|'host', stopping}
@@ -239,6 +240,7 @@ handle('host', async (arg) => {
   startTunnel(server.port);
   return { hosting: hostInfo() };
 }, true);
+handle('invited', () => { const address = accounts.current() ? invited : null, waiting = !!invited && !address; if (address) invited = null; return { address, waiting }; });
 handle('retryLink', () => { if (hostInfo()) tunnel?.retry(); });
 handle('stopHost', async () => { await keepHeroes(); gameWin?.destroy(); await stopLocal(); setTimeout(idle, 50); }, true);
 handle('enterHosted', async () => { if (!hostInfo()) throw new Error('Сървърът не работи.'); await openGame(`http://127.0.0.1:${server.port}`); }, true);
@@ -283,7 +285,10 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
 
 // Две копия на приложението биха писали в един и същ запис.
 { // ключалката е взета в boot.js
-  app.on('second-instance', () => { const w = gameWin || launcher; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  // Линкът от приятел отваря страницата, а бутонът на нея вкарва направо тук (zemia681://join/…)
+  if (app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_DIR) app.setAsDefaultProtocolClient(INVITE);
+  invited = inviteFrom(process.argv);
+  app.on('second-instance', (_e, argv) => { const to = inviteFrom(argv); if (to && !gameWin) { invited = to; showLauncher(); launcher.webContents.send('invite'); } const w = gameWin || launcher; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
     session.defaultSession.setSpellCheckerEnabled(false); // иначе Chromium тегли речници

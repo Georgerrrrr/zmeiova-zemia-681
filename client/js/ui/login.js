@@ -40,8 +40,16 @@ export function createLogin(ctx) {
     if (auto) { auto = false; start(); }
   }
   addEventListener('appaccount', () => { if (view === 'login' && auto && !busy) login(); });
+  /** Отворен линк от приятел в браузър: с едно натискане същият свят в приложението (desktop/net-util.js inviteFrom). */
+  let door = true;
+  function appDoor() {
+    if (!door || ask || state.isTouch || window.__heroes || !/Windows/.test(navigator.userAgent) || /Electron/.test(navigator.userAgent) || !/^[a-z0-9.-]+\.trycloudflare\.com$/.test(location.host)) return null;
+    const more = h('button', { type: 'button', class: 'lnk', onclick: () => { door = false; login(); } }, T('Нямам играта, ще играя в браузъра'));
+    return h('div', { class: 'panel login appdoor' }, h('p', null, T('Приятел те кани в своя свят')), h('a', { class: 'btn gold big', href: 'zemia681://join/' + location.host }, h('span', null, T('Играй'))), more);
+  }
   function login() {
     const acct = window.__account; if (acct && !ask) return appLogin(acct.user);
+    const d = appDoor(); if (d) { view = 'login'; stopPv(); paintBar(); fill(el, langs, h('div', { class: 'loginw' }, logo(), d)); return; }
     view = 'login'; stopPv(); let mode = ask || ls('z681.user') ? 'login' : 'register'; const solo = state.solo;
     const user = h('input', { class: 'inp', name: 'username', autocomplete: 'username', maxLength: 20, required: true, value: acct?.user || ls('z681.user'), autocapitalize: 'off', spellcheck: false }), pass = h('input', { class: 'inp', type: 'password', name: 'password', maxLength: 100, required: true }), here = location.host, roam = !!window.__heroes, own = /^(localhost|127\.|\[::1\])/.test(here);
     const tabs = h('div', { class: 'seg' }), go = btn('', null, 'gold big'); go.type = 'submit';

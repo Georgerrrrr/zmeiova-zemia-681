@@ -32,3 +32,9 @@ test('при презареждане играчите получават „в�
     const got = new Promise((r) => ws.once('close', r)); await s.close(restart); assert.equal(await got, code);
   }
 });
+test('поканата от браузъра приема само линк на Cloudflare', async () => {
+  const { inviteFrom } = await import('../desktop/net-util.js');
+  assert.equal(inviteFrom(['C:\\игра.exe', '--x', 'zemia681://join/a-b-c.trycloudflare.com/']), 'https://a-b-c.trycloudflare.com');
+  for (const a of ['zemia681://join/evil.com', 'zemia681://join/evil.com/.trycloudflare.com', 'zemia681://join/x@a.trycloudflare.com', 'zemia681://join/a.trycloudflare.com.evil.com', 'zemia681://join/a.trycloudflare.com/?x', 'https://a-b.trycloudflare.com', '']) assert.equal(inviteFrom([a]), null, a);
+  assert.equal(inviteFrom(undefined), null);
+});
