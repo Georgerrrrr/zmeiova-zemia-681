@@ -4,9 +4,9 @@ const Q = (name, text, done) => ({ name, text, done });
 const CARRY = { q_dorostol: ['A bundle of arrows from Pliska'], q_odesos: ['The horn of the River Watch'], q_severi: ['Bread and salt from the Khan'], q_chronicle: ['The journal of One-Ear'], q_tribes: ['The oath of the Severi', 'The oath of the Severi'], q_treaty: [null, 'A copy of the treaty'], q_serdika: ['Ashes from the Throat'] };
 const out = { QUESTS: {
   // ===== Ludogorie =====
-  q_fire: Q('By the Fire',
+  q_fire: { ...Q('By the Fire',
     'New people arrive hungry and empty-handed. Go out past the rampart, pick raspberries from the bushes, and gather some fallen branches. The fire never asks where you are from.',
-    "There. You're no guest anymore, you're family. Take some bread, it's still warm."),
+    "There. You're no guest anymore, you're family. Take some bread, it's still warm."), objectives: [{}, { what: 'Wood from fallen branches' }] },
   q_meat: Q('Meat for the Warband',
     "Soldiers eat more than they talk. There are deer grazing in the meadows. Bring down four, and tread softly, because they run faster than a rumor. While you're gone, I'll find you an axe and a pickaxe. You won't fell an oak with your bare hands.",
     "The bowls will be full tonight. Here's the axe, and here's the pickaxe. They're crooked, but they cut."),

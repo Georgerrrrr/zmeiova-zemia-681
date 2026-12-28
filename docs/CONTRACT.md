@@ -99,7 +99,7 @@ MOB    {id,name,level:[a,b],hp,damage,attackSpeed(сек),range,speed,aggro(м; 
    // босове по POIS[*].boss: boss_karakondzhul(5) boss_lamya(9) boss_hala(12) boss_strateg(14) boss_vampir(17) boss_zmey(20); ~34 моба общо (~600 бройки): животни, разбойници, ромеи, авари, пирати и фолклорни същества по области. Дарът се събира в същата област
 NPC    {id,name,title,city:poiId,x,z (отместване от центъра му),yaw,role:'quest'|'vendor'|'trainer'|'travel'|'stable',trains?:[professionIds],race,look:{...като player},classId,vendor?:[{item,price}],greeting}
 QUEST  {id,name,text,done(текст при предаване),giver,turnIn,level,requires:[ids],
-        objectives:[{kind:'kill',mob,count}|{kind:'collect',item,count}|{kind:'craft',item,count}|{kind:'build',piece,count}|{kind:'visit',poi}|{kind:'talk',npc,carry?:'какво носиш'}],
+        objectives:[{kind:'kill',mob,count}|{kind:'collect',item,count,node?:видът място, към което води помощникът,what?:'надпис вместо името на предмета'}|{kind:'craft',item,count}|{kind:'build',piece,count}|{kind:'visit',poi}|{kind:'talk',npc,carry?:'какво носиш'}],
         rewards:{xp,gold,items:[{item,qty}]}}    // ~36 куеста: главна сага (Аспарух, договорът от 681, Седемте славянски племена, ромейският стратег, Змеят) + странични във всички области; първите учат на бране, крафт, строеж, кон
 TALENT {id,classId,branch:0|1|2,tier:0..3,name,desc,icon,maxRank,level,perRank:{ключове от deriveStats: hp,res,power,armor,crit,stamina,hpRegen,speed,damageDealt(+0.02),damageTaken(-0.02),healingDone,cooldown(-0.03),attackSpeed(+0.03)}}   // по 12 на клас: 3 клона × 4 реда; ред t иска 3*t точки в клона; CLASS.branches:[{name,desc,icon}×3]
 ```

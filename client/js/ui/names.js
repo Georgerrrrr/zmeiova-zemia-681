@@ -27,7 +27,7 @@ export const mobIcon = (def) => ({ boar: 'boar', deer: 'deer', stag: 'trophy_sta
 export function objective(o) {
   switch (o.kind) {
     case 'kill': return { text: own(MOBS, o.mob)?.name || o.mob, icon: 'swords', n: o.count || 1 };
-    case 'collect': return { text: item(o.item).name, icon: item(o.item).icon, n: o.count || 1 };
+    case 'collect': return { text: o.what || item(o.item).name, icon: item(o.item).icon, n: o.count || 1 };
     case 'visit': return { text: T('Стигни до: ') + poiName(o.poi), icon: 'road', n: 1 };
     case 'talk': return { text: o.carry ? T('Занеси на {name}: {what}', { name: own(NPCS, o.npc)?.name || o.npc, what: o.carry }) : T('Говори с ') + (own(NPCS, o.npc)?.name || o.npc), icon: 'talk', n: 1 };
     case 'escort': return { text: T('Преведи {name} до {poi}', { name: own(MOBS, o.mob)?.name || own(NPCS, o.npc)?.name || '', poi: poiName(o.to) }), icon: 'person', n: 1 };

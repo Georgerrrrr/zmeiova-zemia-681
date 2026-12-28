@@ -53,6 +53,7 @@ function spotsOf(o, qid) {
   let l = [];
   if (o.kind === 'kill') l = mobSpots([o.mob]);
   else if (o.kind === 'collect') {
+    if (o.node && world) return (nodes[o.node] ||= areasOf(new Set([o.node]))).map(([x, z, r]) => ({ x, z, r }));
     l = [...nodeAreas(o.item), ...mobSpots(dropsOf(o.item))];
     const raw = recipeOf(o.item)?.cost.map((c) => c.item).find((i) => nodeAreas(i).length || dropsOf(i).length);
     if (raw) return [...nodeAreas(raw), ...mobSpots(dropsOf(raw))].map(([x, z, r]) => ({ x, z, r, raw })); // изработва се: води към суровината
@@ -83,8 +84,8 @@ export function wantedMobs() { const s = new Set(); for (const a of state.me?.qu
 /** Видовете места за събиране, които някоя поръка търси сега: светът ги кара да светят. */
 let wn = new Set(), wnKey = '';
 export function wantedNodes() {
-  if (!world) return wn; const items = new Set();
-  for (const a of state.me?.quests?.active || []) if (!a.ready) QUESTS[a.id]?.objectives.forEach((o, i) => { if (o.kind === 'collect' && (a.progress?.[i] || 0) < (o.count || 1)) items.add(o.item); });
-  const k = [...items].join(); if (k === wnKey) return wn; wnKey = k;
-  return wn = new Set(Object.keys(world.NODE_TYPES).filter((t) => world.NODE_TYPES[t].drops.some((d) => items.has(d.item) && d.chance >= 0.2)));
+  if (!world) return wn; const items = new Set(), only = new Set();
+  for (const a of state.me?.quests?.active || []) if (!a.ready) QUESTS[a.id]?.objectives.forEach((o, i) => { if (o.kind === 'collect' && (a.progress?.[i] || 0) < (o.count || 1)) { if (o.node) only.add(o.node); else items.add(o.item); } });
+  const k = [...items].join() + '|' + [...only].join(); if (k === wnKey) return wn; wnKey = k;
+  return wn = new Set(Object.keys(world.NODE_TYPES).filter((t) => only.has(t) || world.NODE_TYPES[t].drops.some((d) => items.has(d.item) && d.chance >= 0.2)));
 }

@@ -9,6 +9,8 @@ const escort = (npc, mob, to, path, ...ambush) => ({ kind: 'escort', npc, mob, f
 const visit = (poi) => ({ kind: 'visit', poi }), talk = (npc) => ({ kind: 'talk', npc });
 /** Пренасяне: същото като разговор, но целта казва какво носиш. Не заема място в раницата и не се губи. */
 const carry = (npc, what) => ({ kind: 'talk', npc, carry: what });
+/** Събиране само от един вид място: целта казва какво се търси и помощникът свети и води само там (същият предмет от другаде пак се брои). */
+const pickUp = (item, count, node, what) => ({ kind: 'collect', item, count, node, what });
 const gifts = (text) => (text ? text.split(' ').map((p) => { const [item, q = 1] = p.split(':'); return { item, qty: +q }; }) : []);
 /** weight: дял от XP за нивото; giver или 'giver>turnIn' */
 const Q = (id, level, name, who, requires, objectives, weight, items, text, done, main = false) => {
@@ -20,7 +22,7 @@ export const QUESTS = byId([
   Q('q_gligani', 1, 'Глигани в нивата', 'boyana', [], [kill('gligan', 6)], 0.6, 'potion_heal_1:2',
     'Нови ръце, тъкмо навреме! Глигани ни ровят просото, а войниците още почиват след Онгъла. Излез извън вала и прогони шест от поляните наоколо. Първо пазим хляба, после говорим.',
     'Дребна битка, но хлябът е спасен. Повечето битки са такива. Сега ела до огъня.', true),
-  Q('q_fire', 1, 'Край огъня', 'boyana', ['q_gligani'], [collect('raspberry', 4), collect('wood', 6)], 0.45, 'bread:3',
+  Q('q_fire', 1, 'Край огъня', 'boyana', ['q_gligani'], [collect('raspberry', 4), pickUp('wood', 6, 'branch', 'Дърва от паднали клони')], 0.45, 'bread:3',
     'Новите хора идват гладни и с празни ръце. Излез извън вала, набери малини от храстите и събери паднали клони. Огънят не пита откъде си.',
     'Ето, вече не си гост, а домашен. Вземи питка, топла е.', true),
   Q('q_meat', 2, 'Месо за дружината', 'boyana', ['q_fire'], [kill('kosuta', 4)], 0.45, 'axe_flint pickaxe_flint',
