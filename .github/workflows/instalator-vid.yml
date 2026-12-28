@@ -1,0 +1,30 @@
+# Инсталаторът като човек: снимки на всеки екран, друга папка, без икона, после обновяване върху нея. Нищо не публикува.
+name: Вид на инсталатора (Windows)
+on:
+  workflow_dispatch:
+  push:
+    paths: ['desktop/build/**', 'desktop/electron-builder.yml', 'tools/ci/installer-look.ps1', '.github/workflows/instalator-vid.yml']
+concurrency: { group: instalator-vid, cancel-in-progress: true }
+permissions: { contents: read }
+jobs:
+  vid:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm --prefix desktop ci --ignore-scripts
+      - name: Малка проба вместо цялата игра
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory proba\resources | Out-Null; Copy-Item C:\Windows\System32\timeout.exe proba\ZemiaNaZmeiove.exe
+          fsutil file createnew proba\resources\x.bin 90000000 | Out-Null
+          cd desktop
+          foreach ($v in '0.3.98', '0.3.99') { npx electron-builder --win nsis --publish never --prepackaged ..\proba "-c.directories.output=../dist/$v" "-c.extraMetadata.version=$v" 2>&1 | Select-String -Pattern 'rror|warning:|building' | Select-Object -First 12 }
+      - run: ./tools/ci/installer-look.ps1
+        shell: pwsh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: vid, path: dist/vid/*, retention-days: 7, if-no-files-found: ignore }

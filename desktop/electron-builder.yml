@@ -35,8 +35,10 @@ win:
   executableName: ZemiaNaZmeiove
 nsis:
   include: build/installer.nsh
-  oneClick: true
+  oneClick: false # изгледът, папката и иконата: build/installer.nsh
   perMachine: false
+  allowElevation: false
+  warningsAsErrors: false # в NSIS липсват няколко български надписа за страница, която не показваме
   createDesktopShortcut: always
   shortcutName: 681 Земя на змейове
   installerLanguages: [bg_BG]
