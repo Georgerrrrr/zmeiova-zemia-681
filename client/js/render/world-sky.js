@@ -39,5 +39,5 @@ export function createSky({ scene, noiseTex }) {
       #include <colorspace_fragment>
     }` });
   m.defines = { STEPS: 4, DENS: '0.62' }; const mesh = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 20), m); mesh.frustumCulled = false; mesh.renderOrder = -10; mesh.name = 'sky'; scene.add(mesh);
-  return { mesh, setQuality: (q) => { const [n, d] = { low: [1, '0.95'], medium: [4, '0.62'], high: [8, '0.42'] }[q]; m.defines = { STEPS: n, DENS: d }; m.needsUpdate = true; } };
+  return { mesh, setQuality: (q) => { const [n, d] = { low: [1, '0.95'], medium: [4, '0.62'], high: [8, '0.42'], ultra: [18, '0.24'] }[q]; m.defines = { STEPS: n, DENS: d }; m.needsUpdate = true; } };
 }

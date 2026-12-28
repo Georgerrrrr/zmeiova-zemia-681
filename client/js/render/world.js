@@ -47,7 +47,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     q = nq; const b = baseQuality(q), [size, ext] = SHADOW[b]; sun.castShadow = size > 0; renderer.shadowMap.enabled = size > 0;
     if (size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; const c = sun.shadow.camera; c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = 420; c.updateProjectionMatrix(); }
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; cascades.setQuality(q);
-    const M = mats(q); terrain.setQuality(q); sky.setQuality(b); water.setQuality(b);
+    const M = mats(q); terrain.setQuality(q); sky.setQuality(q); water.setQuality(b);
     flora.setQuality(b, M); towns.setQuality(b, M); T.load(q);
     fx.setQuality(b); seabed.setQuality(b, M); beacons.setQuality(b); dungeons.setQuality(q); caustics = { low: 0, medium: 0.8, high: 1.15 }[b];
     scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
@@ -108,6 +108,6 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     /** Видовете възли или предмети за активните поръки: местата им светят над тревата. */
     setQuestNodes(set) { beacons.setWanted(set); },
     setNodeAlive(id, alive) { flora.setAlive(id, alive); beacons.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, pickNode(ray, max = 30) { return flora.pick(ray, max); },
-    setQuality, setView, sun, hemi, terrain, flora, towns, water, uniforms: U, textures: T,
+    setQuality, setView, sun, hemi, terrain, flora, towns, water, uniforms: U, textures: T, volume: () => (land.visible && U.uSea.value.x < 0.5 ? cascades.volume() : null), // обемна светлина само на „ултра“, навън и над водата
   };
 }

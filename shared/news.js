@@ -3,7 +3,9 @@
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
   { v: '0.3.59', date: '2026-12-29',
-    changed: [['Малката стрелка до мисията се върти плавно заедно с погледа ти', 'The small arrow next to a quest turns smoothly as you look around']] },
+    added: [['На „Ултра“ слънчевите лъчи минават истински между дърветата и къщите, а облаците са по-пухкави', 'On “Ultra” sunbeams truly pass between trees and houses, and clouds are fluffier']],
+    changed: [['Малката стрелка до мисията се върти плавно заедно с погледа ти', 'The small arrow next to a quest turns smoothly as you look around']],
+    fixed: [['На „Красива“ и „Ултра“ ръбовете на листата вече не светят', 'On “Beautiful” and “Ultra” the edges of leaves no longer glow']] },
   { v: '0.3.58', date: '2026-12-29',
     added: [['Музиката се сменя плавно според мястото: лагери, капища, могили, езера, ханове и подземия имат своя', 'Music changes smoothly with the place: camps, shrines, barrows, lakes, inns and dungeons each have their own']],
     changed: [['Щом поканиш приятел, ясно се вижда, че линкът е копиран', 'When you invite a friend it is now clear that the link was copied']] },
