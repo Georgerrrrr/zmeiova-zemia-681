@@ -25,11 +25,15 @@ const SIZE = { city: 17, boss: 15, dungeon: 16, place: 12 };
 export default {
   id: 'map', title: T('Карта на българските земи'), icon: 'map', cls: 'w-map',
   build(ctx) {
-    const SPOTS = spots(), { state } = ctx, here = () => surfaceAt(state.pos.x, state.pos.z), cv = h('canvas', { class: 'mapcv', 'aria-label': T('Карта') }), wrap = h('div', { class: 'mapwrap' }, cv), side = h('div', { class: 'mapside' }), body = h('div', { class: 'mapbody' }, wrap, side);
+    const SPOTS = spots(), { state } = ctx, here = () => surfaceAt(state.pos.x, state.pos.z), cv = h('canvas', { class: 'mapcv', 'aria-label': T('Карта') }), me_ = h('canvas', { width: 72, height: 72, class: 'map-me', 'aria-hidden': 'true' }), wrap = h('div', { class: 'mapwrap' }, cv, me_), side = h('div', { class: 'mapside' }), body = h('div', { class: 'mapbody' }, wrap, side);
     const g = cv.getContext('2d'); let art = null, z = 1, cx = 0, cy = 0, vw = 0, vh = 0, dpr = 1, dirty = true, sel = null, hits = [], hot = null, fq = null, clear = 1, t0 = 0;
     const hide = new Set(store.get('map.hide', [])); let tab = store.get('map.tab', 'quest');
     const visited = (s) => (state.me?.visited || []).includes(s.id), known = (s) => (s.type === 'city' && visited(s)) || isSeen(s.x, s.z) || !!state.me?.discovered?.includes?.(s.p.id);
     const minZ = () => Math.max(0.12, Math.min(vw / (BX[1] - BX[0]), vh / (BY[1] - BY[0]))), P = (x, zz) => [((x + GEO.width / 2) * SCALE - cx) * z + vw / 2, ((zz + GEO.depth / 2) * SCALE - cy) * z + vh / 2];
+    // Героят е отделно платно над картата: мести се и се върти всеки кадър, както на малката карта, а картата се прерисува само при нужда.
+    { const q = me_.getContext('2d'); q.scale(2, 2); q.translate(18, 18); q.beginPath(); q.arc(0, 0, 17, 0, 7); q.fillStyle = 'rgba(255,226,130,.25)'; q.fill(); q.beginPath(); q.moveTo(0, -13); q.lineTo(9, 10); q.lineTo(0, 5); q.lineTo(-9, 10); q.closePath(); q.lineJoin = 'round'; q.lineWidth = 4; q.strokeStyle = '#2a1203'; q.stroke(); q.fillStyle = '#ffe26b'; q.fill(); }
+    let was = '';
+    function arrow() { const p = here(), [x, y] = P(p.x, p.z), t = state.me ? `translate(${(x - 18).toFixed(1)}px,${(y - 18).toFixed(1)}px) rotate(${(Math.PI - state.pos.yaw).toFixed(4)}rad)` : ''; if (t !== was) { was = t; me_.hidden = !t; me_.style.transform = t; } }
     function clamp() { z = Math.max(minZ(), Math.min(5, z)); const hw = vw / 2 / z, hh = vh / 2 / z; const fit = (c, v, [a, b]) => (v * 2 >= b - a ? (a + b) / 2 : Math.max(a + v, Math.min(b - v, c))); cx = fit(cx, hw, BX); cy = fit(cy, hh, BY); }
     function center(x, zz, k) { cx = (x + GEO.width / 2) * SCALE; cy = (zz + GEO.depth / 2) * SCALE; if (k) z = k; clamp(); dirty = true; }
     function size() { const r = wrap.getBoundingClientRect(); if (!r.width) return; const far = vw && z <= minZ() * 1.02; vw = r.width; vh = r.height; dpr = Math.min(2, devicePixelRatio || 1); cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); if (far) z = 0; clamp(); dirty = true; }
@@ -98,7 +102,7 @@ export default {
       for (const o of [...signs].reverse()) if (o.must || !state.me || Math.hypot(o.x - mx, o.y - my) > 11) drawSign(g, o.sign, o.x, o.y, o.r, o.kn, o.must || o.s.key === hot);
       for (const f of late) f();
       for (const m of pals) { g.beginPath(); g.arc(m.x, m.y, 5.5, 0, 7); g.fillStyle = '#5ab0ff'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#0c1c2b'; g.stroke(); }
-      if (state.me) { g.save(); g.translate(mx, my); g.beginPath(); g.arc(0, 0, 17, 0, 7); g.fillStyle = 'rgba(255,226,130,.25)'; g.fill(); g.rotate(Math.PI - state.pos.yaw); g.beginPath(); g.moveTo(0, -13); g.lineTo(9, 10); g.lineTo(0, 5); g.lineTo(-9, 10); g.closePath(); g.lineJoin = 'round'; g.lineWidth = 4; g.strokeStyle = '#2a1203'; g.stroke(); g.fillStyle = '#ffe26b'; g.fill(); g.restore(); }
+      arrow();
       const o = hot && hits.find((q) => q.s.key === hot); if (o && o.s.key !== sel?.key) tip(o.s, o.x, o.y, o.r);
     }
     /** Без избрана поръка: по една малка точка за всяка, без номера и без кръгове. */
@@ -183,7 +187,7 @@ export default {
           last = t; const p = state.pos, one = 0.8 / (SCALE * z), who = (state.party || []).map((m) => (m.x == null ? '' : Math.round(m.x / one) + ',' + Math.round(m.z / one))).join(); let d = Math.abs(p.yaw - pw); if (d > Math.PI) d = Math.PI * 2 - d;
           if (Math.hypot(px - p.x, pz - p.z) > one || d > 0.08 || who !== pals) { px = p.x; pz = p.z; pw = p.yaw; pals = who; dirty = true; } if (listSig() !== shownSig) { list(); dirty = true; }
         }
-        if (dirty && vw) draw();
+        if (vw) { if (dirty) draw(); else arrow(); }
       },
     };
   },

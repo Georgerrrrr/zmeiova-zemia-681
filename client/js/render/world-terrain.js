@@ -85,7 +85,7 @@ function material(T, noiseTex, quality) {
       .replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(objectNormal, 0.0)).xyz);');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
       precision highp sampler2DArray; uniform sampler2DArray uG, uGN; uniform sampler2D uNoise; varying vec4 vTint; varying vec4 vSplat; varying vec3 vN;
-      #define GRASS_K vec3(0.62, 0.72, 0.5)
+      #define GRASS_K vec3(0.88, 0.90, 0.78)
       uniform vec4 uGrassR; vec3 gNW; float gSpec = 0.0, gLum;
       vec3 gt(vec2 u, float l, vec2 a, vec2 b){ return textureGrad(uG, vec3(u, l), a, b).rgb; }
       vec2 gn(vec2 u, float l, vec2 a, vec2 b){
@@ -107,7 +107,7 @@ function material(T, noiseTex, quality) {
       g1 *= 4.9; g1 = mix(g1 * g1 * 0.72 + g1 * 0.12, g1 * 0.9, far); /* по-тъмно между стръковете */ float lum = dot(g1, vec3(0.333)); lum = mix(lum, 1.0, far * 0.25);
       vec3 tint = vTint.rgb * vTint.rgb; vec3 dry = vec3(dot(tint, vec3(0.5, 0.45, 0.1))) * vec3(1.25, 1.08, 0.66); tint = mix(tint, dry, smoothstep(0.48, 0.78, nz.r * 0.6 + nf.g * 0.4) * 0.38); // сухи и свежи петна
       vec3 col = tint * g1 * (0.78 + nf.r * 0.42);
-      vec3 gF = col; float gk = 0.0; { gk = uGrassR.z * smoothstep(uGrassR.x, uGrassR.y, dist) * step(vTint.a, 0.5); if (gk > 0.0) { float tu = texture2D(uNoise, p * 0.17).g * 0.55 + nz.g * 0.45; col *= mix(vec3(1.0), GRASS_K * mix(0.62, 1.38, smoothstep(0.3, 0.7, tu)), gk); gF = col; } } // отвъд тревата: нейният цвят и туфи, за да няма ръб
+      vec3 gF = col; float gk = 0.0; { gk = uGrassR.z * smoothstep(uGrassR.x, uGrassR.y, dist) * step(vTint.a, 0.5); if (gk > 0.0) { float tu = texture2D(uNoise, p * 0.17).g * 0.55 + nz.g * 0.45; col *= mix(vec3(1.0), GRASS_K * mix(0.84, 1.16, smoothstep(0.3, 0.7, tu)), gk); gF = col; } } // отвъд тревата: нейният цвят и туфи, за да няма ръб
       float h = lum * 0.5;
       float wF = clamp(vSplat.z * 1.35 - 0.12 + (nz.g - 0.5) * 0.7, 0.0, 1.0);
       if (wF > 0.01) { vec3 f = gt(p * 0.23, 5.0, dx * 0.23, dy * 0.23); wF = hb(wF, 1.0 - h) * (1.0 - far * 0.45); col = mix(col, f * (0.8 + 0.4 * nz.r), wF); bump = mix(bump, gn(p * 0.23, 5.0, dx * 0.23, dy * 0.23), wF); }

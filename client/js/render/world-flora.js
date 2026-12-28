@@ -199,13 +199,16 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   }
 
   // ---- трева
+  /** 0 = ниска поляна, 1 = петно с висока трева (около една пета от поляните), с плавен преход. */
+  const lush = (x, z) => { const t = clamp((noise2(x / 38 + 11.3, z / 38 - 4.7) * 0.8 + noise2(x / 12, z / 12 + 31) * 0.2 - 0.13) / 0.2, 0, 1); return t * t * (3 - 2 * t); };
   let grass = null; const tiles = new Map(), free = []; let per = 0;
   const cellId = Object.fromEntries(Object.keys(LEAF).map((k) => [k, LEAF[k]]));
   function mkGrass() {
     if (grass) { scene.remove(grass); grass.geometry.dispose(); grass = null; } tiles.clear(); free.length = 0; U.uGrassR.value.z = 0; if (!per) return;
-    const n = Math.ceil(Math.PI * (rad.grass + GT * 1.3) ** 2 / (GT * GT)) + 8, cap = n * per, g = new THREE.InstancedBufferGeometry(), P = [], N = [], T = [], I = [];
-    for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + 0.3, c = Math.cos(a) * 0.7, s_ = Math.sin(a) * 0.7, b = P.length / 3; P.push(-c, -0.06, -s_, c, -0.06, s_, c * 1.1, 0.95, s_ * 1.1, -c * 1.1, 0.95, -s_ * 1.1); T.push(0, 0, 1, 0, 1, 1, 0, 1); N.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); }
-    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setIndex(I);
+    const n = Math.ceil(Math.PI * (rad.grass + GT * 1.3) ** 2 / (GT * GT)) + 8, cap = n * per, g = new THREE.InstancedBufferGeometry(), P = [], N = [], T = [], I = [], B = [];
+    for (let k = 0; k < 2; k++) { const a = k * Math.PI / 2 + 0.3, c = Math.cos(a) * 0.7, s_ = Math.sin(a) * 0.7, b = P.length / 3; P.push(-c, -0.14, -s_, c, -0.14, s_, c * 1.1, 0.95, s_ * 1.1, -c * 1.1, 0.95, -s_ * 1.1); T.push(0, 0, 1, 0, 1, 1, 0, 1); N.push(0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0); I.push(b, b + 1, b + 2, b, b + 2, b + 3); for (let q = 0; q < 4; q++) B.push(0, 0, 0, 0); }
+    { const R = rng(681), m = quality === 'high' ? 15 : 10; for (let i = 0; i < m; i++) { const a = i * 2.39996, r = 0.62 * Math.sqrt((i + 0.5) / m), x = Math.cos(a) * r + (R() - 0.5) * 0.16, z = Math.sin(a) * r + (R() - 0.5) * 0.16, t = [R() * TAU, 0.56 + R() * 0.5, 0.35 + R() * 0.55, 1 + i / m], b = P.length / 3; for (const [s, h] of [[-1, 0], [1, 0], [-1, 0.5], [1, 0.5], [0, 1]]) { P.push(x, h, z); N.push(0, 1, 0); T.push(s, h); B.push(...t); } I.push(b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 4); } } // туфа трева: истински извити стръкове; картите отгоре са за цветя, жито и папрат
+    g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 4)); g.setIndex(I);
     for (const a of ['iPos', 'iCol', 'iCell']) { const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(a, b); } g.instanceCount = cap; for (let i = n - 1; i >= 0; i--) free.push(i);
     grass = new THREE.Mesh(g, grassMat); grass.frustumCulled = false; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass); grassMat.userData.rad ??= { value: new THREE.Vector2() }; grassMat.userData.rad.value.set(rad.grass * 0.55, rad.grass); U.uGrassR.value.set(rad.grass * 0.45, rad.grass * 0.95, 1, 0);
   }
@@ -215,14 +218,16 @@ export function createFlora({ scene, renderer, atlas, quality }) {
       const x = x0 + (s0 + i * 0.7548777 + R() * 0.02) % 1 * GT, z = z0 + (s1 + i * 0.5698403 + R() * 0.02) % 1 * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = heightAt(x, z); if (y < 0.5 || y > 196 + u * 22 || waterAt(x, z) > y - 0.1) continue;
       if (innAt(x, z, -0.35)) continue; const g = groundAt(x, z, y); if (g.dirt > 0.3 + u * 0.3 || g.sand > 0.35 + u * 0.4) continue;
       const e = 1.1, dx = heightAt(x + e, z) - y, dz = heightAt(x, z + e) - y; if (dx * dx + dz * dz > 0.85) continue; if (y > 150) { const ny = 1 / Math.sqrt(1 + (dx * dx + dz * dz) / 1.21); if (y + (ny - 0.8) * 46 + dz / 1.1 * ny * 46 > 172 + u * 20) continue; } // върху снега няма трева
-      let kind, lo = 0.8, hi = 1.1; const r = regionIndexAt(x, z);
+      let kind, lo = 0.8, hi = 1.1, tall = 1, edge = 1; const r = regionIndexAt(x, z);
       if (g.f === 2) continue; if (g.f && (g.f !== 4 || u < 0.6)) { kind = FIELD[g.f]; if (g.f === 3 || g.f === 5) { if (Math.abs(((x * 0.39 + z * 0.92) / 1.5) % 1) > 0.45) continue; lo = 0.7; hi = 0.95; } }
-      else { const patch = noise2(x / 13, z / 13); if (patch < -0.55 + v * 0.2) continue; const F = FLOW[r]; let t = 0; for (const f of F) t += f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); let k = v * t; for (const f of F) { k -= f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); kind = f[0]; lo = f[2]; hi = f[3]; if (k <= 0) break; } if (g.forest > 0.5 && kind !== 'fern' && u < g.forest * 0.55) continue; }
+      else { const patch = noise2(x / 13, z / 13); if (patch < -0.55 + v * 0.2) continue; tall = lush(x, z); edge = 0.62 + 0.38 * clamp((patch + 0.4) / 0.3, 0, 1) * clamp(1 - g.dirt / 0.45, 0, 1); /* към голото и към пътя се снишава, без стена от стръкове */ const F = FLOW[r]; let t = 0; for (const f of F) t += f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); let k = v * t; for (const f of F) { k -= f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); kind = f[0]; lo = f[2]; hi = f[3]; if (k <= 0) break; } if (g.forest > 0.5 && kind !== 'fern' && u < g.forest * 0.55) continue; }
+      if (kind === 'tall' && tall < 0.5) { kind = 'grass'; lo = 0.5; hi = 0.85; }
+      const short = kind === 'grass' || kind === 'tall' ? (0.66 + 0.44 * tall) * edge : 1;
       let sh = 0; // засенчване 0..1, с накъсан край
       if (crowns.length) { let open = 1; const rag = noise2(x / 1.9, z / 1.9) * 0.16; for (const q of crowns) { const cr = CROWN[q.type] * q.scale, d = Math.hypot(x - q.x, z - q.z); if (d > cr * 1.3) continue; const t = clamp((1.12 + rag - d / cr) / 0.55, 0, 1); open *= 1 - t * t * (3 - 2 * t); if (d < 0.6 * q.scale + 0.2) open = 0; } sh = 1 - open; }
       if (sh > 0.05) { const h1 = hash2(i + ti * 131, tj * 977 + 13, 9), h2_ = hash2(i + tj * 197, ti * 613 + 7, 11); if (h1 < sh * 0.3) continue; if (kind !== 'grass' && kind !== 'fern' && h2_ < sh * 1.2) { kind = 'grass'; lo = 0.42; hi = 0.7; } }
-      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (g.city ? 0.62 : 1) * (lo + (hi - lo) * w) * (y > 112 ? 0.8 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5)) * (1 - sh * (kind === 'fern' ? 0.25 : 0.38));
-      const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; const sl = Math.sqrt(dx * dx + dz * dz) / e; if (y > 120 && sl > 0.42 && u > 0.3) continue; const al = tint ? clamp((y - 60) / 45, 0, 1) * clamp(1.25 - 1.7 * sl, 0.1, 1) : 0; /* по стръмното туфите са тесни: широките биха висели */ C[k + 3] = tint ? 0.12 + 0.36 * al : 1; if (al) { P[k + 3] *= 1 - 0.34 * al; for (let q = 0; q < 3; q++) C[k + q] *= 1 + al * 0.18; } /* високо: нисък широк чим с цвета на земята */ D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
+      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (g.city ? 0.62 : 1) * (lo + (hi - lo) * w) * (y > 112 ? 0.8 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5)) * short * (1 - sh * (kind === 'fern' ? 0.25 : 0.38));
+      const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; const sl = Math.sqrt(dx * dx + dz * dz) / e; if (y > 120 && sl > 0.42 && u > 0.3) continue; const al = tint ? clamp((y - 60) / 45, 0, 1) * clamp(1.25 - 1.7 * sl, 0.1, 1) : 0; /* по стръмното туфите са тесни: широките биха висели */ C[k + 3] = tint ? Math.min(0.48, Math.max(0.1 + 0.38 * al, (1.55 / Math.min(1, 0.72 + 0.28 * short) - 1) / 5.2)) : 1; /* ниските снопове остават широки, за да не се вижда пръст */ if (al) { P[k + 3] *= 1 - 0.34 * al; for (let q = 0; q < 3; q++) C[k + q] *= 1 + al * 0.18; } /* високо: нисък широк чим с цвета на земята */ if (tint) { D[k] = dx / e; D[k + 1] = dz / e; } /* стръковете стъпват по наклона */ else { D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; } n++;
     }
     if (low.length) for (let k = b * 4; k < (b + n) * 4; k += 4) for (const q of low) { const r = LOW[q.type] * q.scale, d2 = (P[k] - q.x) ** 2 + (P[k + 2] - q.z) ** 2; if (d2 < (r + 1.1) ** 2) { const t = Math.max(0, Math.sqrt(d2) - r) / 1.1; P[k + 3] *= 0.26 + 0.74 * t * t * (3 - 2 * t); } } // край предмета за събиране тревата е отъпкана
     for (let k = (b + n) * 4; k < (b + per) * 4; k += 4) P[k + 3] = 0;
@@ -242,10 +247,10 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   let view = 1;
   /** Далечината: тревата расте с целия множител, моделите с част от него, защото отвъд тях има плоски дървета. */
   function reach(qq) {
-    Object.assign(rad, { low: { tree: 46, small: 40, grass: 0, clutter: 34 }, medium: { tree: 72, small: 60, grass: 42, clutter: 62 }, high: { tree: 78, small: 80, grass: 54, clutter: 92 } }[qq]); const m = 1 + (view - 1) * 0.6; rad.tree *= m; rad.small *= m; rad.clutter *= m; rad.grass *= view;
+    Object.assign(rad, { low: { tree: 46, small: 40, grass: 0, clutter: 34 }, medium: { tree: 72, small: 60, grass: 36, clutter: 62 }, high: { tree: 78, small: 80, grass: 42, clutter: 92 } }[qq]); const m = 1 + (view - 1) * 0.6; rad.tree *= m; rad.small *= m; rad.clutter *= m; rad.grass *= view;
   }
   function setQuality(qq, mats) {
-    reach(qq); per = { low: 0, medium: 230, high: 430 }[qq];
+    reach(qq); per = { low: 0, medium: 180, high: 320 }[qq];
     ({ rock: rockMat, leaf: leafMat, grass: grassMat } = mats); quality = qq; ig.instanceCount = impCount(qq); for (const t in M) M[t].geometry.dispose(); GB.fine = qq !== 'low'; G = makeGeos(qq); for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32); if (texOk) bake();
     mkGrass(); dirty = true;
   }
