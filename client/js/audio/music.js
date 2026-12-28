@@ -1,13 +1,17 @@
-// Музикален плейър: реди откъси един след друг, прелива между темите, прави паузи, пуска записите за бос и заглавие.
+// Музикален плейър: реди откъси един след друг, прелива между темите, прави паузи, пуска записите. Няма ли запис (или не се зареди), свири синтезираната тема от composer.js.
 import { hashStr } from './dsp.js';
 import { BEAT } from '../../../shared/horo.js';
 import { HORO_SEC } from './horo.js';
+import { RECORDS } from './records.js';
 const REC = { title: 'long_road_ahead', boss: ['black_vortex', null, 'volatile_reaction'] }; // null = собствената генеративна тема
+const LEVEL = { combat: 0.8, town: 0.62, explore: 0.66 }, QUIET = /^(night|altar|tomb|lake|ruin|inn)$/; // записите са на −18 LUFS; тихите места са с ~1 dB по-долу
+const PLAYS = { combat: 1e9, town: 2, explore: 1 }; // изсвирвания подред, после тишина за природата
+const WAIT = { combat: 0.7, town: 6, explore: 6 }, RETRY = 60, RESUME = 240; // сек: чакане на записа преди резервата; нов опит след грешка; колко се помни докъде е стигнала темата
 const FADE = { combat: 0.5, boss: 0.6, horo: 0.8, town: 4, explore: 5 }, SLIP = 0.12; // толкова може да се размине хорото със стъпките, преди да се нагласи
 
 export function createMusic({ ctx, out, pool }) {
   const seed = (Math.random() * 1e9) | 0, idx = {}, live = new Set();
-  let want = 'title', cur = null, pending = null, tag = 0, restUntil = 0, played = 0, since = ctx.currentTime, wantAt = 0, beatNow = null, bossN = hashStr(String(seed)) % 3, spareCombat = null, spareBusy = false, fixedAt = 0;
+  let want = 'title', cur = null, pending = null, tag = 0, restUntil = 0, played = 0, since = ctx.currentTime, wantAt = 0, beatNow = null, bossN = hashStr(String(seed)) % 3, spare = null, spareBusy = false, loadingEl = null, lastFight = Math.random() < 0.5 ? 'combat' : 'combat2', fixedAt = 0;
 
   const kind = (t) => (t.startsWith('combat') ? 'combat' : t === 'boss' ? 'boss' : t === 'horo' ? 'horo' : t.startsWith('town') || t === 'inn' ? 'town' : t === 'title' ? 'title' : 'explore');
   const next = (t) => (idx[t] = (idx[t] ?? Math.floor(Math.random() * 3)) + 1);
@@ -16,10 +20,12 @@ export function createMusic({ ctx, out, pool }) {
     const t = ctx.currentTime; v.g.gain.cancelScheduledValues(t); v.g.gain.setValueAtTime(v.g.gain.value, t); v.g.gain.linearRampToValueAtTime(0, t + sec);
     if (v.src) { try { v.src.stop(t + sec + 0.05); } catch { drop(v); } } else setTimeout(() => drop(v), sec * 1000 + 80);
   }
+  /** Освобождава аудио елемент заедно с изтегленото. */
+  function free(el) { el.onended = el.onerror = el.oncanplay = null; el.pause(); el.removeAttribute('src'); el.load(); }
   function drop(v) {
     if (!live.delete(v)) return;
     if (v.src) { v.src.onended = null; v.src.disconnect(); v.src.buffer = null; }
-    if (v.el) { v.el.onended = v.el.onerror = null; v.el.pause(); v.node.disconnect(); v.el.removeAttribute('src'); v.el.load(); }
+    if (v.el) { clearTimeout(v.timer); if (v.next) free(v.next); v.node.disconnect(); free(v.el); }
     v.g.disconnect(); if (cur === v) cur = null;
   }
   /** Къде трябва да е хорото в миг t (сек от началото му), с отчетено закъснение на изхода. */
@@ -37,20 +43,42 @@ export function createMusic({ ctx, out, pool }) {
     g.gain.setValueAtTime(fadeIn ? 0 : 1, t); if (fadeIn) g.gain.linearRampToValueAtTime(1, t + fadeIn);
     const v = { theme, src, g, end: t + seg.body - off, zero: t - off, i }; src.onended = () => drop(v); src.start(t, off); live.add(v); return v;
   }
-  function startRec(theme, file) {
-    const el = new Audio(new URL(`../../assets/audio/music/${file}.mp3`, import.meta.url).href), g = ctx.createGain(), t = ctx.currentTime;
-    el.crossOrigin = 'anonymous'; el.loop = theme === 'boss'; el.preload = 'auto';
-    const node = ctx.createMediaElementSource(el); node.connect(g).connect(out); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.85, t + 0.8);
-    const v = { theme, el, node, g, end: Infinity }; live.add(v);
-    const bad = () => { drop(v); recDead.add(file); }; el.onerror = bad; el.onended = () => { drop(v); restUntil = ctx.currentTime + 4; titleDone = true; };
+  const recDead = new Map(); let titleDone = false; const places = new Map(); // файл → кога пак; тема → {at, t}
+  const alive = (file) => !(recDead.get(file) > ctx.currentTime), dead = (file) => recDead.set(file, ctx.currentTime + RETRY);
+  const recOf = (theme) => (theme in RECORDS && alive('z_' + theme) ? 'z_' + theme : null);
+  function element(file) { const el = new Audio(); el.crossOrigin = 'anonymous'; el.preload = 'auto'; el.src = new URL(`../../assets/audio/music/${file}.mp3`, import.meta.url).href; return el; }
+  function startRec(theme, file, { el = element(file), gain = 0.85, fadeIn = 0.8, body = 0, n = 1 } = {}) {
+    const g = ctx.createGain(), t = ctx.currentTime; el.loop = theme === 'boss'; el.oncanplay = null;
+    const node = ctx.createMediaElementSource(el); node.connect(g).connect(out); g.gain.setValueAtTime(fadeIn ? 0 : gain, t); if (fadeIn) g.gain.linearRampToValueAtTime(gain, t + fadeIn);
+    const v = { theme, el, node, g, end: Infinity, body, n, file, gain }; live.add(v);
+    const bad = () => { if (!live.has(v)) return; drop(v); dead(file); }; el.onerror = bad; el.onended = () => { const was = cur === v; drop(v); if (was) rest(theme); if (theme === 'title') titleDone = true; };
     el.play().catch(bad); return v;
   }
-  const recDead = new Set(); let titleDone = false;
+  function rest(theme) { const k = kind(theme); restUntil = ctx.currentTime + (k === 'title' ? 4 : k === 'town' ? 12 + Math.random() * 14 : k === 'explore' ? 22 + Math.random() * 20 : 0); played = 0; }
+  /** Записана тема: старата свири, докато новата е готова; тогава се преливат. Не дойде ли навреме, влиза синтезираната. */
+  function requestRec(theme, file) {
+    const my = ++tag, k = kind(theme), ready = spare?.el && spare.theme === theme ? spare : null, el = ready?.el || element(file); if (ready) spare = null;
+    pending = { theme }; loadingEl = el; const was = places.get(theme); let done = false;
+    const go = (ok) => {
+      if (done) return; done = true; clearTimeout(timer); if (loadingEl === el) loadingEl = null; el.oncanplay = el.onerror = null;
+      if (my !== tag) { free(el); return; } // междувременно е поискано друго
+      pending = null; if (!ok) { free(el); dead(file); request(theme, false); return; }
+      if (was && k !== 'combat' && ctx.currentTime - was.t < RESUME && was.at < RECORDS[theme] - 20) el.currentTime = was.at; // след кратък бой темата продължава оттам
+      places.delete(theme); const f = FADE[k] || 2.5; quiet(f); cur = startRec(theme, file, { el, gain: gainOf(theme), fadeIn: k === 'combat' ? 0.12 : f * 0.8, body: RECORDS[theme] });
+    };
+    const timer = setTimeout(() => go(false), WAIT[k] * 1000); el.onerror = () => go(false); if (el.readyState >= 3) go(true); else el.oncanplay = () => go(true);
+  }
+  const gainOf = (theme) => (LEVEL[kind(theme)] || LEVEL.explore) * (QUIET.test(theme) ? 0.9 : 1);
+  /** Следващо изсвирване: почва точно на края на последния такт, докато опашката на това заглъхва. */
+  function chainRec(v) {
+    const left = v.body - v.el.currentTime; if (left > 6 || v.timer || v.n >= (PLAYS[kind(v.theme)] || 1)) return;
+    v.next = element(v.file); v.timer = setTimeout(() => { const el = v.next; v.next = null; if (cur !== v || want !== v.theme || el.readyState < 2) { free(el); return; } cur = startRec(v.theme, v.file, { el, gain: v.gain, fadeIn: 0, body: v.body, n: v.n + 1 }); }, Math.max(0, left * 1000 - 15));
+  }
 
   async function request(theme, chain) {
     const my = ++tag; pending = { theme, chain };
     let seg = null; const hi = theme === 'horo' ? (chain && cur ? cur.i + 1 : horoIdx()) : 0;
-    if (kind(theme) === 'combat' && spareCombat?.theme === theme && !chain) { seg = spareCombat.seg; spareCombat = null; }
+    if (kind(theme) === 'combat' && spare?.seg && spare.theme === theme && !chain) { seg = spare.seg; spare = null; }
     else { const s = await pool.music(theme, theme === 'horo' ? hi : next(theme), seed); if (s) seg = toBuffer(s); }
     if (my !== tag) return; // междувременно е поискано друго
     pending = null;
@@ -62,10 +90,12 @@ export function createMusic({ ctx, out, pool }) {
   }
   function tick() {
     const t = ctx.currentTime;
-    if (!spareCombat && !spareBusy && !pending && cur && t - since > 8) { // винаги готов откъс за внезапен бой
-      spareBusy = true; const th = Math.random() < 0.5 ? 'combat' : 'combat2';
-      pool.music(th, next(th), seed).then((s) => { spareBusy = false; if (s) spareCombat = { theme: th, seg: toBuffer(s) }; });
+    if (!spare && !spareBusy && !pending && cur && t - since > 8) { // винаги готов откъс за внезапен бой
+      const th = lastFight === 'combat' ? 'combat2' : 'combat', file = recOf(th); lastFight = th;
+      if (file) { const el = element(file), mine = { theme: th, el }; el.onerror = () => { dead(file); free(el); if (spare === mine) spare = null; }; spare = mine; }
+      else { spareBusy = true; pool.music(th, next(th), seed).then((s) => { spareBusy = false; if (s) spare = { theme: th, seg: toBuffer(s) }; }); }
     }
+    if (cur?.el && cur.body && cur.theme === want) chainRec(cur);
     if (cur?.theme !== want && pending?.theme !== want && t >= wantAt) {
       if (cur || restUntil <= t || kind(want) === 'combat' || kind(want) === 'boss') { begin(); return; }
     }
@@ -78,10 +108,11 @@ export function createMusic({ ctx, out, pool }) {
     }
   }
   function begin() {
-    const k = kind(want); played = 0; tag++; pending = null; since = ctx.currentTime;
+    const k = kind(want); played = 0; tag++; pending = null; since = ctx.currentTime; if (loadingEl) { free(loadingEl); loadingEl = null; }
+    if (cur?.el && cur.body) places.set(cur.theme, { at: cur.el.currentTime, t: since });
     let file = null;
     if (k === 'boss') { file = REC.boss[bossN++ % REC.boss.length]; } else if (k === 'title' && !titleDone) file = REC.title;
-    if (file && !recDead.has(file)) { quiet(FADE[k] || 1.5); cur = startRec(want, file); } else request(want, false);
+    if (file && alive(file)) { quiet(FADE[k] || 1.5); cur = startRec(want, file); } else if (recOf(want)) requestRec(want, recOf(want)); else request(want, false);
   }
   return {
     tick,
@@ -89,12 +120,12 @@ export function createMusic({ ctx, out, pool }) {
     set(theme, delay = 0, beat = null) {
       if (beat) beatNow = beat;
       if (kind(theme) === 'combat' && kind(want) === 'combat') return;
-      if (kind(theme) === 'combat' && spareCombat) theme = spareCombat.theme;
+      if (kind(theme) === 'combat' && spare) theme = spare.theme;
       if (theme === want) return;
       want = theme; wantAt = ctx.currentTime + delay; restUntil = 0; /* ново място: музиката му започва и насред пауза */
     },
     /** Своя песен за хорото {url, gain} или null = нашата. */
     /** drift: с колко секунди музиката на хорото изостава от стъпките. */
-    info: () => ({ drift: cur?.theme === 'horo' && cur.src ? +(horoAt(ctx.currentTime) - (ctx.currentTime - cur.zero + cur.i * HORO_SEC)).toFixed(3) : 0, want, now: cur?.theme || null, rec: !!cur?.el, live: live.size, resting: restUntil > ctx.currentTime, pending: pending?.theme || null }),
+    info: () => ({ drift: cur?.theme === 'horo' && cur.src ? +(horoAt(ctx.currentTime) - (ctx.currentTime - cur.zero + cur.i * HORO_SEC)).toFixed(3) : 0, want, now: cur?.theme || null, rec: !!cur?.el, file: cur?.file || null, at: cur?.el ? +cur.el.currentTime.toFixed(2) : null, live: live.size, resting: restUntil > ctx.currentTime, pending: pending?.theme || null }),
   };
 }
