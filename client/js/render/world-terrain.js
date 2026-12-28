@@ -189,7 +189,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
       const s = 127 / Math.sqrt(1 + dx * dx + dz * dz); nor[k * 4] = -dx * s; nor[k * 4 + 1] = s; nor[k * 4 + 2] = -dz * s;
       const g = groundAt(x, z, y); // леко засенчване в падините
       let ao = clamp(1 - ((at(a - 1, b) + at(a + 1, b) + at(a, b - 1) + at(a, b + 1)) / 4 - y) / cell * 0.55, 0.66, 1.12);
-      if (shade.length) { let w = 0; for (const q of shade) { const d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < 16) w = Math.max(w, 1 - d / 16); } if (w) { ao *= 1 - w * 0.34; g.forest = Math.max(g.forest, w * 0.62); } }
+      if (shade.length) { let w = 0; for (const q of shade) { const r2 = (4.6 * q.scale) ** 2, d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < r2) w = Math.max(w, 1 - d / r2); } if (w) { ao *= 1 - w * 0.34; g.forest = Math.max(g.forest, Math.min(0.5, w * 0.7)); } }
       if (l < 2 && poiAt(x, z) && colliderAt(x, z, 1.6)) { ao *= colliderAt(x, z, 0.5) ? 0.55 : 0.74; g.dirt = Math.max(g.dirt, 0.42); }
       for (let q = 0; q < 3; q++) tint[k * 4 + q] = clamp(g.c[q] * ao * 255, 0, 255); tint[k * 4 + 3] = l * 40 + (g.city ? 15 : 0); if (g.city) g.field = g.pave;
       spl[k * 4] = g.dirt * 255; spl[k * 4 + 1] = g.sand * 255; spl[k * 4 + 2] = g.forest * 255; spl[k * 4 + 3] = g.field * 255;

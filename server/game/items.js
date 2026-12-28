@@ -234,14 +234,22 @@ export function installItems(G) {
   // --- таланти и лента
   const branchPoints = (p, b) => Object.keys(p.talents).reduce((n, id) => n + (TALENTS[id]?.branch === b ? p.talents[id] : 0), 0);
   G.talentPoints = (p) => talentPointsAt(p.level) - Object.values(p.talents).reduce((a, b) => a + b, 0);
-  G.on('talent', { state: 'game' }, (s, m) => {
-    const p = s.player, t = own(TALENTS, m.id);
-    if (!t || t.classId !== p.classId) return s.error(tx('Няма такъв талант.'));
-    if (G.talentPoints(p) < 1) return s.error(tx('Нямаш свободни точки.'));
-    if ((t.level || 1) > p.level) return s.error(tx('Нужно е ниво {level}.', { level: t.level }));
-    if ((p.talents[t.id] || 0) >= t.maxRank) return s.error(tx('Талантът е на най-високо ниво.'));
-    if (branchPoints(p, t.branch) < TALENT_GATE * t.tier) return s.error(tx('Нужни са {n} точки в този клон.', { n: TALENT_GATE * t.tier }));
+  /** Една точка в таланта; връща защо не може, или null. */
+  function learnTalent(p, id) {
+    const t = own(TALENTS, id);
+    if (!t || t.classId !== p.classId) return tx('Няма такъв талант.');
+    if (G.talentPoints(p) < 1) return tx('Нямаш свободни точки.');
+    if ((t.level || 1) > p.level) return tx('Нужно е ниво {level}.', { level: t.level });
+    if ((p.talents[t.id] || 0) >= t.maxRank) return tx('Талантът е на най-високо ниво.');
+    if (branchPoints(p, t.branch) < TALENT_GATE * t.tier) return tx('Нужни са {n} точки в този клон.', { n: TALENT_GATE * t.tier });
     p.talents = { ...p.talents, [t.id]: (p.talents[t.id] || 0) + 1 };   // нов обект: по него combat познава, че сметките му са стари
+    return null;
+  }
+  // ids: потвърденият избор, по една точка на място; или всичко, или нищо
+  G.on('talent', { state: 'game' }, (s, m) => {
+    const p = s.player, ids = Array.isArray(m.ids) ? m.ids.slice(0, 60) : [m.id], before = p.talents;
+    for (const id of ids) { const bad = learnTalent(p, id); if (bad) { p.talents = before; return s.error(bad); } }
+    if (p.talents === before) return;
     G.syncAbilities(p); world.recalc(p); world.dirty(p, 'talents', 'talentPoints');
   });
   G.on('resetTalents', { state: 'game' }, (s) => {

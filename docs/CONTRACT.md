@@ -123,7 +123,7 @@ chest {id,op:'put'|'take',slot,qty}
 altar {poi}                                   // призовава боса срещу дара
 quest {op:'accept'|'complete'|'abandon',id}   mobAreas {mobs:[mobId ≤24]}   // пита къде живеят, за помощника на картата
 vendor {npc,op:'buy'|'sell',item?|inv?,qty}
-travel {npc,to:cityId}   mount {on}   learnProf {npc,prof}   forgetProf {prof}   talent {id}   resetTalents {}   setBar {bar:[abilityId|'item:<id>'|null × 10 или 20]}   respawn {}
+travel {npc,to:cityId}   mount {on}   learnProf {npc,prof}   forgetProf {prof}   talent {id | ids:[по една точка на място, всичко или нищо]}   resetTalents {}   setBar {bar:[abilityId|'item:<id>'|null × 10 или 20]}   respawn {}
 admin {op,…}   // проба: само s.admin (домакинът по местен адрес или играта сам); виж server/game/admin.js; welcome носи admin:bool
 chat {ch:'say'|'world'|'party'|'whisper',text,to?}   emote {id:'wave'|'dance'|'cheer'|'bow'|'sit'}   // dance: 60 s право хоро; E player.horo = {x,z,r,a0,t0,slot,n,still,yaw,ver} или null, такт и места в shared/horo.js
 party {op:'invite'|'accept'|'decline'|'leave'|'kick',name?}   pvp {on}   ping {c}
@@ -297,6 +297,7 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 **Файлове:** character-artist държи и `render/ability-*.js`, `models-chariot.js`, `models-dungeon.js`, `models-epic2.js`; world-smith: `world-inn.js`, `world-dungeon.js`; audio-bard: `signals.js`, `spells.js`.
 
 ## 17. Обновяване на приложението
+`desktop/place.js`: папката на играта. „Премести“ сваля инсталатора и го пуска с `--updated --force-run /D=<папка>`; на друг диск `<данни>/igra` става връзка към `<папка>-igra`. Инсталаторът пази избора без икона в `NoDesktopIcon`.
 `desktop/boot.js` е единственото в app.asar; лаунчерът, сървърът и клиентът са в `resources/game` и се обновяват файл по файл (`desktop/quick.js`) в `<данни>/igra/<версия>` от `igra.json` + `igra-<версия>.pack` в изданието `windows`. Инсталираното и прекият път не се пипат. Прекъсне ли връзката, тегленето продължава от последния байт и опитва само, без бутон; грешките се пишат в `<данни>/update.log`. Пълен инсталатор се тегли само при смяна на `engine` (`desktop/manifest.cjs`: boot.js, Electron, electron-updater, cloudflared), затова не ги сменяй без нужда. Нов файл в `desktop/` се добавя във filter-а на `electron-builder.yml`.
 
 Екран и мишка (приложението): страницата иска режим с кратка смяна на адреса `#screen=full|free|window`, приложението отговаря със събитие `appscreen` {mode, hold}. Режимът се помни в prefs.json. На Windows `full` държи мишката в прозореца (desktop/mouse.js), докато играта е отпред.

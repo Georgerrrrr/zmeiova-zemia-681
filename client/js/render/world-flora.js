@@ -113,6 +113,8 @@ void main(){ vec4 t = texture2D(map, vU); float dist = distance(vW, cameraPositi
 const GT = 12; // м на плочка
 /** Радиус на ниската трева около нещата, които се взимат от земята. */
 const LOW = { flint: 1.1, branch: 1.2, mushroom: 0.9, herb_sage: 0.8, herb_edelweiss: 0.9, herb_rose: 0.9, bush_berry: 0.9, salt: 1, rock: 1.3, copper_vein: 1.3, iron_vein: 1.3, silver_vein: 1.3, obsidian_vein: 1.3 };
+/** Радиус на сянката на короната при мащаб 1. Под нея високото не расте: ниска рядка трева, шума и гола пръст край ствола. */
+const CROWN = { tree_oak: 4.9, tree_beech: 4.4, tree_birch: 2.7, tree_pine: 3.6, tree_spruce: 4.1, tree_dead: 0.9 };
 const FLOW = [ // по област: [вид, тежест, мин. размер, макс.]; 'grass'/'tall' се оцветяват като земята
   [['grass', 8, 0.5, 0.85], ['tall', 2, 0.7, 1.1], ['daisy', 0.7, 0.4, 0.55], ['poppy', 0.5, 0.5, 0.65], ['yellow', 0.6, 0.4, 0.55], ['blue', 0.4, 0.45, 0.6]],
   [['grass', 6, 0.45, 0.75], ['tall', 4, 0.7, 1.1], ['yellow', 0.6, 0.4, 0.5], ['heather', 0.3, 0.4, 0.5]],
@@ -208,7 +210,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
     grass = new THREE.Mesh(g, grassMat); grass.frustumCulled = false; grass.receiveShadow = true; grass.name = 'grass'; scene.add(grass); grassMat.userData.rad ??= { value: new THREE.Vector2() }; grassMat.userData.rad.value.set(rad.grass * 0.55, rad.grass); U.uGrassR.value.set(rad.grass * 0.45, rad.grass * 0.95, 1, 0);
   }
   function fillTile(ti, tj, sl) {
-    const A = grass.geometry.attributes, P = A.iPos.array, C = A.iCol.array, D = A.iCell.array, b = sl * per, x0 = ti * GT, z0 = tj * GT, R = rng((hash2(ti, tj, 4) * 4294967296) >>> 0), s0 = R(), s1 = R(), low = nodesNear(x0 + GT / 2, z0 + GT / 2, GT * 0.72 + 2.2).filter((q) => LOW[q.type]); let n = 0; // равномерно разпръскване: без струпвания и голи дупки
+    const A = grass.geometry.attributes, P = A.iPos.array, C = A.iCol.array, D = A.iCell.array, b = sl * per, x0 = ti * GT, z0 = tj * GT, R = rng((hash2(ti, tj, 4) * 4294967296) >>> 0), s0 = R(), s1 = R(), near_ = nodesNear(x0 + GT / 2, z0 + GT / 2, GT * 0.72 + 7), low = near_.filter((q) => LOW[q.type]), crowns = decorNear(x0 + GT / 2, z0 + GT / 2, GT * 0.72 + 7, near_.filter((q) => CROWN[q.type])); let n = 0; // равномерно разпръскване: без струпвания и голи дупки
     for (let i = 0; i < per; i++) {
       const x = x0 + (s0 + i * 0.7548777 + R() * 0.02) % 1 * GT, z = z0 + (s1 + i * 0.5698403 + R() * 0.02) % 1 * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = heightAt(x, z); if (y < 0.5 || y > 196 + u * 22 || waterAt(x, z) > y - 0.1) continue;
       if (innAt(x, z, -0.35)) continue; const g = groundAt(x, z, y); if (g.dirt > 0.3 + u * 0.3 || g.sand > 0.35 + u * 0.4) continue;
@@ -216,7 +218,10 @@ export function createFlora({ scene, renderer, atlas, quality }) {
       let kind, lo = 0.8, hi = 1.1; const r = regionIndexAt(x, z);
       if (g.f === 2) continue; if (g.f && (g.f !== 4 || u < 0.6)) { kind = FIELD[g.f]; if (g.f === 3 || g.f === 5) { if (Math.abs(((x * 0.39 + z * 0.92) / 1.5) % 1) > 0.45) continue; lo = 0.7; hi = 0.95; } }
       else { const patch = noise2(x / 13, z / 13); if (patch < -0.55 + v * 0.2) continue; const F = FLOW[r]; let t = 0; for (const f of F) t += f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); let k = v * t; for (const f of F) { k -= f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); kind = f[0]; lo = f[2]; hi = f[3]; if (k <= 0) break; } if (g.forest > 0.5 && kind !== 'fern' && u < g.forest * 0.55) continue; }
-      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (g.city ? 0.62 : 1) * (lo + (hi - lo) * w) * (y > 112 ? 0.8 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5));
+      let sh = 0; // засенчване 0..1, с накъсан край
+      if (crowns.length) { let open = 1; const rag = noise2(x / 1.9, z / 1.9) * 0.16; for (const q of crowns) { const cr = CROWN[q.type] * q.scale, d = Math.hypot(x - q.x, z - q.z); if (d > cr * 1.3) continue; const t = clamp((1.12 + rag - d / cr) / 0.55, 0, 1); open *= 1 - t * t * (3 - 2 * t); if (d < 0.6 * q.scale + 0.2) open = 0; } sh = 1 - open; }
+      if (sh > 0.05) { const h1 = hash2(i + ti * 131, tj * 977 + 13, 9), h2_ = hash2(i + tj * 197, ti * 613 + 7, 11); if (h1 < sh * 0.3) continue; if (kind !== 'grass' && kind !== 'fern' && h2_ < sh * 1.2) { kind = 'grass'; lo = 0.42; hi = 0.7; } }
+      const c = cellId[kind], tint = kind === 'grass' || kind === 'tall', k = (b + n) * 4; P[k] = x; P[k + 1] = y; P[k + 2] = z; P[k + 3] = (g.city ? 0.62 : 1) * (lo + (hi - lo) * w) * (y > 112 ? 0.8 : 1) * (0.58 + 0.42 * (noise2(x / 9, z / 9) * 0.5 + 0.5)) * (1 - sh * (kind === 'fern' ? 0.25 : 0.38));
       const j = 0.88 + u * 0.2; C[k] = g.c[0] * j; C[k + 1] = g.c[1] * j; C[k + 2] = g.c[2] * j; const sl = Math.sqrt(dx * dx + dz * dz) / e; if (y > 120 && sl > 0.42 && u > 0.3) continue; const al = tint ? clamp((y - 60) / 45, 0, 1) * clamp(1.25 - 1.7 * sl, 0.1, 1) : 0; /* по стръмното туфите са тесни: широките биха висели */ C[k + 3] = tint ? 0.12 + 0.36 * al : 1; if (al) { P[k + 3] *= 1 - 0.34 * al; for (let q = 0; q < 3; q++) C[k + q] *= 1 + al * 0.18; } /* високо: нисък широк чим с цвета на земята */ D[k] = c[0]; D[k + 1] = c[1]; D[k + 2] = c[2]; D[k + 3] = c[3]; n++;
     }
     if (low.length) for (let k = b * 4; k < (b + n) * 4; k += 4) for (const q of low) { const r = LOW[q.type] * q.scale, d2 = (P[k] - q.x) ** 2 + (P[k + 2] - q.z) ** 2; if (d2 < (r + 1.1) ** 2) { const t = Math.max(0, Math.sqrt(d2) - r) / 1.1; P[k + 3] *= 0.26 + 0.74 * t * t * (3 - 2 * t); } } // край предмета за събиране тревата е отъпкана

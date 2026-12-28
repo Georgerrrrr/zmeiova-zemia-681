@@ -3,10 +3,16 @@
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
   { v: '0.3.53', date: '2026-12-28',
-    changed: [['Спринтът е по-бавен, а героят тръгва и спира по-меко', 'Sprinting is slower, and your hero starts and stops more smoothly'],
+    added: [['Талантите се учат чак когато натиснеш „Потвърди“. Дотогава избираш и махаш точки свободно', 'Talents are learned only when you press “Confirm”. Until then you can add and remove points freely'],
+      ['Героят и талантите стоят отворени един до друг, за да виждаш как се променят числата', 'The character and talents windows stay open side by side, so you can watch your stats change'],
+      ['Скрийншот в доклада с Ctrl+V', 'Paste a screenshot into a report with Ctrl+V'],
+      ['Нов вид на началния екран. Там с „Папка на играта“ я местиш в друга папка или на друг диск', 'A new look for the launcher, where the game folder button moves it to another folder or drive']],
+    changed: [['Под дърветата вече няма висока трева: в сянката има ниска рядка трева, шума и пръст', 'No more tall grass under trees: the shade has short sparse grass, leaf litter and soil'],
+      ['Спринтът е по-бавен, а героят тръгва и спира по-меко', 'Sprinting is slower, and your hero starts and stops more smoothly'],
       ['Поръката „Край огъня“ вече казва ясно, че дървата са от паднали клони. Брадва не ти трябва', 'The quest “By the Fire” now says clearly that the wood comes from fallen branches. You do not need an axe'],
       ['Картата показва с надпис къде си паднал и колко далеч е', 'The map now labels the spot where you fell and how far away it is']],
-    fixed: [['Краката не се плъзгат по земята при тичане', 'Feet no longer slide on the ground when running'],
+    fixed: [['На „Високо“ и „Ултра“ вече не проблясва бяла светлина между дърветата, докато се движиш', 'On High and Ultra a white light no longer flashes between the trees as you move'],
+      ['Краката не се плъзгат по земята при тичане', 'Feet no longer slide on the ground when running'],
       ['„Ултра“ не става по-размазана, докато играта още се зарежда', 'Ultra no longer turns blurry while the game is still loading'],
       ['Тревата и листата в далечината блестят по-малко при движение', 'Distant grass and leaves shimmer less when you move'],
       ['В нисък прозорец чатът не закрива дружината', 'In a short window the chat no longer covers your party']] },

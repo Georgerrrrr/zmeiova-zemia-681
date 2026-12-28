@@ -221,6 +221,7 @@ test('търговия, пътуване, занаяти, таланти, кон
 
   a.p.level = 20; const ts = Object.values(TALENTS).filter((t) => t.classId === 'warrior'); a.send({ t: 'talent', id: ts.find((t) => t.tier === 3).id }); assert.deepEqual(a.p.talents, {});
   const t0 = ts.find((t) => t.tier === 0); for (let i = 0; i < 20; i++) a.send({ t: 'talent', id: t0.id }); assert.equal(a.p.talents[t0.id], t0.maxRank); a.send({ t: 'resetTalents' }); assert.deepEqual(a.p.talents, {});
+  a.send({ t: 'talent', ids: [t0.id, t0.id] }); assert.equal(a.p.talents[t0.id], 2); a.send({ t: 'talent', ids: [t0.id, ts.find((t) => t.tier === 4).id] }); assert.deepEqual(a.p.talents, { [t0.id]: 2 }, 'или целият избор, или нищо'); a.send({ t: 'talent', ids: [] }); a.send({ t: 'resetTalents' }); assert.deepEqual(a.p.talents, {});
 
   a.at(wild.x, wild.z).empty(); a.send({ t: 'mount', on: true }); assert.match(a.err(), /кон/); a.give('saddle_horse', 1); a.p.combatUntil = 0; a.send({ t: 'mount', on: true }); run(500); assert.ok(!a.p.mounted); run(1500); assert.ok(a.p.mounted); a.p.combatUntil = world.now + 3000; run(100); assert.ok(!a.p.mounted);
 
