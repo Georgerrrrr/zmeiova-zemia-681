@@ -1,6 +1,8 @@
 const $ = (id) => document.getElementById(id), api = window.app681;
 const VIEWS = ['signin', 'home', 'join', 'hostSetup', 'hosting'];
-const show = (v) => { for (const k of VIEWS) $(k).hidden = k !== v; fail(''); };
+let people = null; // приятелите; виждат се на началния екран и докато сървърът работи
+const show = (v) => { for (const k of VIEWS) $(k).hidden = k !== v; fail(''); if (people) showFriends(people); else placeFriends(); };
+const placeFriends = () => { $('friends').hidden = !people || people.state === 'off' && !people.why || $('home').hidden && $('hosting').hidden; };
 function fail(msg) { $('error').textContent = msg; $('error').hidden = !msg; }
 async function run(text, call) {
   $('busyText').textContent = text; $('busy').hidden = !text; fail('');
@@ -30,13 +32,37 @@ const join = async (a) => { if (await run('Търся сървъра…', () => 
 async function refresh() {
   const i = await api.info();
   if (!i.ok) return fail(i.error);
-  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update); showNews(i.news);
+  $('version').textContent = `Версия ${i.version}`; $('port').value = i.port; showUpdate(i.update); showNews(i.news); showFriends(i.friends);
   $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
   $('recentList').replaceChildren(...i.recent.map((a) => { const b = document.createElement('button'); b.textContent = a; b.onclick = () => join(a); return b; }));
   if (!$('address').value && i.recent[0]) $('address').value = i.recent[0];
   if (!i.account) showSign(i); else { $('accName').textContent = i.account; if (i.hosting) showHosting(i.hosting); else if (VIEWS.every((k) => $(k).hidden) || !$('signin').hidden) show('home'); }
   const r = await api.reports(); if (r.ok) showReports(r);
+  invite();
 }
+/** Покана от приятел: влиза направо, а без акаунт изчаква входа. */
+async function invite() { const r = await api.invited(); if (!r.ok) return; if (r.waiting) $('signNote').textContent = 'Приятел те кани в своя свят. Влез в акаунта си и отиваш направо там.'; if (r.address) { show('join'); $('address').value = r.address; join(r.address); } }
+api.onInvite(invite);
+/** Кой е онлайн и кой е пуснал свят: онези, при които може да се влезе, са най-отгоре. */
+function showFriends(s) {
+  people = s; placeFriends(); if (!s) return;
+  const B = (text, fn, cls = '') => { const b = document.createElement('button'); b.textContent = text; b.className = cls; b.onclick = () => fn(b); return b; };
+  const row = (name, note, cls, ...more) => { const li = document.createElement('li'), n = document.createElement('b'), t = document.createElement('span'); li.className = cls; n.textContent = name; t.textContent = note; li.append(n, t, ...more); return li; };
+  const drop = (f, what) => { const b = B('×', () => { if (b.dataset.sure) api.friendDrop(f.id); else { b.dataset.sure = '1'; b.textContent = what; setTimeout(() => { delete b.dataset.sure; b.textContent = '×'; }, 4000); } }, 'drop'); b.title = what; b.setAttribute('aria-label', `${what}: ${f.name}`); return b; };
+  const rank = (f) => (f.host ? 0 : f.on ? 1 : 2);
+  $('friendsMe').textContent = s.me ? `Твоето име: ${s.me.name}` : ''; $('friendForm').hidden = $('friendLink').hidden = s.state !== 'on';
+  $('friendsList').replaceChildren(
+    ...s.asks.map((f) => row(f.name, 'иска да сте приятели', 'ask', B('Приеми', () => api.friendAccept(f.id), 'gold'), B('Откажи', () => api.friendDrop(f.id)))),
+    ...[...s.friends].sort((a, b) => rank(a) - rank(b)).map((f) => row(f.name, [f.hero && `играе с ${f.hero.name}, ниво ${f.hero.level}`, f.host && 'пуснал е свят'].filter(Boolean).join(' · ') || (f.on ? 'онлайн' : 'не е на линия'), f.host ? 'host' : f.on ? 'on' : 'off', ...(f.host && !$('home').hidden ? [B('Влез', async () => { if (await run(`Свързвам те с ${f.name}…`, () => api.joinFriend(f.id))) refresh(); }, 'gold')] : []), drop(f, 'Махни'))),
+    ...s.sent.map((f) => row(f.name, 'още не е приел поканата', 'off', drop(f, 'Откажи поканата'))));
+  $('friendsText').textContent = s.state === 'connecting' ? 'Свързвам се със списъка…' : s.why || s.note || (s.friends.length || s.sent.length || s.asks.length ? '' : 'Натисни „Покани приятел“ и му прати линка. Щом натисне „Приеми“, ще се виждате тук.');
+}
+api.onFriends(showFriends);
+$('friendLink').onclick = async () => { if (await run('', () => api.friendLink())) copied(); };
+/** Потвърждението е на самия бутон, където човекът гледа, и в ярка лента точно под него. */
+let copiedAt = 0;
+function copied() { const b = $('friendLink'), n = $('friendCopied'); clearTimeout(copiedAt); b.classList.add('ok'); b.textContent = '✓ Линкът е копиран'; n.hidden = false; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); copiedAt = setTimeout(() => { b.classList.remove('ok'); b.textContent = 'Покани приятел'; n.hidden = true; }, 12000); }
+$('friendForm').onsubmit = async (e) => { e.preventDefault(); const name = $('friendName').value.trim(); if (!name) return; const r = await run('', () => api.friendAdd(name)); if (r) { $('friendName').value = ''; $('friendsText').textContent = r.what === 'friend' ? (r.name ? `Вече сте приятели с ${r.name}.` : 'Вече сте приятели.') : 'Поканата е пратена.'; } };
 let joining = false; // „Нов акаунт“
 function signMode(on) {
   joining = on; $('tabIn').setAttribute('aria-pressed', String(!on)); $('tabNew').setAttribute('aria-pressed', String(on)); $('signGo').textContent = on ? 'Създай акаунт' : 'Влез'; $('accPass').autocomplete = on ? 'new-password' : 'current-password'; fail('');
@@ -60,11 +86,12 @@ $('copyLink').onclick = async () => { if (await run('', () => api.copy($('link')
 $('retryLink').onclick = () => run('', api.retryLink);
 function showUpdate(s) {
   const st = s?.state, bar = $('updateBar');
-  $('update').hidden = !s || st === 'none'; $('updateGo').hidden = !['found', 'failed'].includes(st); if ($('update').hidden) return;
+  $('update').hidden = !s || st === 'none'; $('updateGo').hidden = !['found', 'failed', 'offer'].includes(st); if ($('update').hidden) return;
   $('updateGo').textContent = st === 'failed' ? 'Опитай пак' : 'Обнови'; bar.hidden = st !== 'loading'; bar.value = s.percent || 0;
   const load = `${s.percent || 0}%${s.mb ? ` от ${s.mb} MB` : ''}`;
   $('updateText').textContent = (s.quick ? {
-    loading: s.again ? `Свалям версия ${s.version}: ${load}. ${s.why || 'Връзката прекъсна за момент.'} Продължавам сам оттам, докъдето стигнах.` : `Свалям версия ${s.version}: ${load}. Можеш да играеш през това време.`, waiting: `Версия ${s.version} е свалена. Ще се включи, щом излезеш от играта и спреш сървъра.`,
+    offer: `Има нова версия ${s.version}. Натисни „Обнови“ тук или в играта и играй спокойно.`,
+    loading: s.again ? `Свалям версия ${s.version}: ${load}. ${s.why || 'Връзката прекъсна за момент.'} Продължавам сам оттам, докъдето стигнах.` : `Свалям версия ${s.version}: ${load}. Можеш да играеш през това време.`, waiting: `Версия ${s.version} е свалена. Натисни „Презареди“ в играта. Включва се и сама, щом излезеш и спреш сървъра.`,
     done: `Играта е обновена до версия ${s.version}.`, failed: `Обновяването прекъсна. ${s.why || ''} Играта работи със сегашната версия.`,
   } : {
     found: `Има голямо обновяване до версия ${s.version}. Героите ти се запазват.`, loading: `Тегля новата версия… ${load}`,
@@ -99,6 +126,15 @@ $('repNew').onclick = () => window.open('https://github.com/settings/personal-ac
 $('repRun').onclick = async () => showReports(await run('', api.reportsRun));
 $('repOff').onclick = async () => { const r = await run('', api.reportsDisconnect); if (r) { showForm(false); showReports(r); } };
 $('repForm').onsubmit = async (e) => { e.preventDefault(); const key = $('repKey').value; $('repKey').value = ''; const r = await run('Проверявам хранилището…', () => api.reportsConnect($('repRepo').value, key)); if (r) { showForm(false); showReports(r); } };
+// Папката на играта: само за инсталираната на Windows
+api.place().then((p) => { $('placeOpen').hidden = !p.ok || !p.movable; $('placeDir').textContent = p.dir || ''; });
+$('placeOpen').onclick = () => $('place').showModal(); $('placeClose').onclick = () => $('place').close();
+$('placeGo').onclick = async () => {
+  const say = (t) => { $('placeText').textContent = t; }; $('placeGo').disabled = true; say('');
+  const r = await api.movePlace(); $('placeBar').hidden = true; $('placeGo').disabled = !!r.to;
+  say(!r.ok ? r.error : r.canceled ? '' : `Премествам в ${r.to}. Играта ще се затвори и ще се пусне сама след около минута.`);
+};
+api.onMove((p) => { $('placeBar').hidden = false; $('placeBar').value = p; $('placeText').textContent = `Свалям играта: ${p}%`; });
 api.onReports(showReports);
 $('updateGo').onclick = () => run('', api.update);
 api.onUpdate(showUpdate);

@@ -5,7 +5,7 @@ export function createInput(canvas, h) {
   const keys = new Set(), move = { x: 0, y: 0 }, held = {};
   addEventListener('keydown', (e) => {
     if (h.typing()) { keys.clear(); if (e.code === 'Escape') h.key('Escape', e); return; }
-    if (['Tab', 'Space', 'F1', 'F2', 'F3', 'Slash', 'Quote', 'Backspace', 'AltLeft', 'AltRight'].includes(e.code) || actionFor(e) || (e.altKey && /^Digit/.test(e.code)) || (e.ctrlKey && !e.metaKey && /^(Key|Digit)/.test(e.code) && !/^Key[CVX]$/.test(e.code))) e.preventDefault();
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && /^Key[CVX]$/.test(e.code)) { /* копиране и поставяне: остават на браузъра, и когато V е бутон в играта */ } else if (['Tab', 'Space', 'F1', 'F2', 'F3', 'Slash', 'Quote', 'Backspace', 'AltLeft', 'AltRight'].includes(e.code) || actionFor(e) || (e.altKey && /^Digit/.test(e.code)) || (e.ctrlKey && !e.metaKey && /^(Key|Digit)/.test(e.code))) e.preventDefault();
     // Alt не се помни: всяко натискане носи своя altKey, затова след Alt+Tab нищо не остава задържано
     if (!e.repeat) h.key(e.code, e);
     keys.add(e.code);

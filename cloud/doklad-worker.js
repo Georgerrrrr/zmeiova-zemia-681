@@ -5,8 +5,8 @@
 
 const API = 'https://api.github.com';
 const MAX_BODY = 3 * 1024 * 1024, MAX_TEXT = 2000;
-const PER_IP = 10, WINDOW_MS = 600e3;  // от един адрес: 10 доклада на 10 минути (в паметта на работника, виж allow)
-const DAY_MAX = 300;                   // записи в хранилището за ден (доклад със снимка е два записа); брои ги самият GitHub
+const PER_IP = 100, WINDOW_MS = 600e3; // човек не стига дотук: спира само програма, която залива адреса (виж allow)
+const DAY_MAX = 3000;                  // записи в хранилището за ден (доклад със снимка е два записа); брои ги самият GitHub
 const PAUSES = [300, 1200];            // нов опит при затруднение в GitHub
 const ID_RE = /^\d{8}-\d{6}-[0-9a-f]{8}$/, REPO_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.+$)[\w.-]{1,100}$/;
 const INFO = ['version', 'time', 'name', 'race', 'classId', 'level', 'region', 'x', 'y', 'z', 'anim', 'quality', 'fps', 'ping', 'gpu', 'screen', 'lang', 'solo', 'quests', 'target', 'errors'];

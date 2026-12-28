@@ -4,16 +4,16 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { randomBytes } from 'node:crypto';
 
-export const MAX_BODY = 3 * 1024 * 1024, MAX_TEXT = 2000, PER_USER = 5, WINDOW_MS = 600e3, MAX_ON_DISK = 300;
+export const MAX_BODY = 3 * 1024 * 1024, MAX_TEXT = 2000, MAX_ON_DISK = 300;
 export const ID_RE = /^\d{8}-\d{6}-[0-9a-f]{8}$/;
-const FORWARD = Symbol('forward'), FORWARDS = 20;
+const FORWARD = Symbol('forward');
 const MAX_BUSY = 8, BODY_MS = 120e3; // 3 MB през бавен домашен интернет отнемат до минута
 const INFO = ['version', 'time', 'name', 'race', 'classId', 'level', 'region', 'x', 'y', 'z', 'anim', 'quality', 'fps', 'ping', 'gpu', 'screen', 'lang', 'solo', 'quests', 'target', 'errors'];
 const MSG = {
-  auth: 'Влез в играта, за да пратиш доклад.', rate: 'Прати вече няколко доклада. Опитай пак след малко.', busy: 'Предишният доклад още се праща.', full: 'При домакина има твърде много доклади.',
+  auth: 'Влез в играта, за да пратиш доклад.', busy: 'Предишният доклад още се праща.', full: 'При домакина има твърде много доклади.',
   big: 'Докладът е твърде голям.', bad: 'Докладът не е попълнен правилно.', shot: 'Снимката не е истински jpg.', fail: 'Докладът не можа да се запише.', method: 'Само POST.',
 };
-const STATUS = { auth: 401, rate: 429, busy: 429, full: 507, big: 413, bad: 400, shot: 400, fail: 500, method: 405 };
+const STATUS = { auth: 401, busy: 429, full: 507, big: 413, bad: 400, shot: 400, fail: 500, method: 405 };
 class Refuse extends Error { constructor(code) { super(code); this.code = code; } }
 
 // eslint-disable-next-line no-control-regex
@@ -63,8 +63,7 @@ function readBody(req, keep = true) {
  * collects(): домакинът качва докладите при създателя; тогава приема и чакащите доклади от чуждите светове на гостите (заглавие x-681-forward).
  */
 export function createReports({ dir, userOf, collects = () => false, version = '', now = Date.now, onReport }) {
-  const sent = new Map(), busy = new Set(); // акаунт → часове на приетите; акаунти с доклад в момента
-  const recent = (u) => { const t = now() - WINDOW_MS; for (const [k, a] of sent) { const b = a.filter((x) => x > t); if (b.length) sent.set(k, b); else sent.delete(k); } return sent.get(u) || []; };
+  const busy = new Set(); // акаунти с доклад в момента: по един наведнъж, иначе без ограничение на броя
   const names = async () => { try { return await fs.promises.readdir(dir); } catch (e) { if (e.code === 'ENOENT') return []; throw e; } };
   const count = async () => (await names()).filter((n) => ID_RE.test(n)).length;
   /** Пълна папка: маха най-стария вече качен доклад (носи файл „sent“); некачените не се пипат. */
@@ -87,19 +86,16 @@ export function createReports({ dir, userOf, collects = () => false, version = '
   }
 
   async function accept(req) {
-    const pass = req.headers['x-681-forward'] === '1' && collects() ? FORWARD : null; // без акаунт: общ лимит за всички гости
+    const pass = req.headers['x-681-forward'] === '1' && collects() ? FORWARD : null; // без акаунт: гостите вървят един по един
     const tk = req.headers['x-681-token'], user = pass || (typeof tk === 'string' && tk.length <= 100 ? userOf(tk) : null);
     if (!user) throw new Refuse('auth');
     if (busy.has(user) || busy.size >= MAX_BUSY) throw new Refuse('busy');
-    if (recent(user).length >= (pass ? FORWARDS : PER_USER)) throw new Refuse('rate');
     busy.add(user);
     try {
       if (Number(req.headers['content-length']) > MAX_BODY) throw new Refuse('big');
       if (await count() + busy.size > MAX_ON_DISK && !await makeRoom()) throw new Refuse('full');
       const raw = await readBody(req); if (!raw || !req.complete) return null;
-      const id = await save(parseReport(raw.toString('utf8')));
-      sent.set(user, [...recent(user), now()]);
-      return id;
+      return await save(parseReport(raw.toString('utf8')));
     } finally { busy.delete(user); }
   }
 

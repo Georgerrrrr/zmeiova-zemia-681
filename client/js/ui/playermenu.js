@@ -3,10 +3,15 @@ import { CLASSES } from '../../shared/data/index.js';
 import { PARTY_MAX } from '../../shared/constants.js';
 import { h, ico } from './dom.js';
 import { pick } from './names.js';
+import { tellApp } from './appupdate.js';
 import { T } from '../i18n/index.js';
 
 export function createPlayerMenu(ctx, root) {
   const { state, bus, net } = ctx, el = h('div', { class: 'pmenu', role: 'menu', hidden: true, onkeydown: key }); root.append(el); let back = null;
+  // Приятели в лаунчера: приложението дава код за един човек, а сървърът го предава на другия играч ('appfriends' от desktop/main.js)
+  let pals = false, asking = null;
+  addEventListener('appfriends', (e) => { const d = e.detail || {}; pals = !!d.on; if (d.code && asking) { net.send({ t: 'friend', id: asking, code: d.code }); asking = null; } if (d.say) ctx.toast(d.say, 'info'); });
+  bus.on('msg:friendAsk', (m) => { if (pals) ctx.ask(m.from, T(' иска да сте приятели.'), () => tellApp('friend=' + m.code)); else ctx.toast(T('{name} иска да сте приятели. Това става само в приложението, не в браузъра.', { name: m.from }), 'info'); });
   const items = () => [...el.querySelectorAll('button:not(:disabled)')];
   function key(e) { const l = items(), i = l.indexOf(document.activeElement); if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); e.stopPropagation(); l[(i + (e.key === 'ArrowDown' ? 1 : l.length - 1)) % l.length]?.focus(); } else if (e.key === 'Escape') { e.stopPropagation(); hide(); } }
   function hide() { if (el.hidden) return false; el.hidden = true; if (el.contains(document.activeElement)) back?.focus?.(); return true; }
@@ -25,6 +30,7 @@ export function createPlayerMenu(ctx, root) {
       it('trade', T('Търгувай'), () => net.send({ t: 'trade', op: 'ask', id }), why),
       it('eye', T('Огледай'), () => net.send({ t: 'inspect', id }), noSee),
       it('talk', T('Прошепни'), () => { ctx.closeAll(); ctx.whisper(name); }, off ? T('не е тук') : ''),
+      pals ? it('people', T('Добави приятел'), () => { asking = id; tellApp('friend=ask'); }, far) : '',
       m && lead ? it('exit', T('Изгони'), () => ctx.confirm(T('Да изгониш {name} от дружината?', { name }), () => net.send({ t: 'party', op: 'kick', name }), T('Изгони'))) : '');
     el.hidden = false; const w = el.offsetWidth, hh = el.offsetHeight; el.style.left = Math.max(6, Math.min(innerWidth - w - 6, x)) + 'px'; el.style.top = Math.max(6, Math.min(innerHeight - hh - 6, y)) + 'px'; ctx.tips.hide(); ctx.sfx('click');
   }

@@ -79,7 +79,7 @@ export function leafMaterial(atlas, quality, defines = {}) {
         varying float vFar;
       #endif
       #ifdef GRASS
-        attribute vec4 iPos, iCol, iCell; uniform vec3 uCam; uniform vec2 uRad;
+        attribute vec4 iPos, iCol, iCell, aB; varying float vBl; uniform vec3 uCam; uniform vec2 uRad;
       #else
         attribute vec4 aCol; attribute float aSway; attribute vec2 aInst;
       #endif`)
@@ -97,13 +97,17 @@ export function leafMaterial(atlas, quality, defines = {}) {
       #ifdef GRASS
         { float a = fract(iPos.x * 7.31 + iPos.z * 3.17) * 6.283, c = cos(a), sn = sin(a); float d = distance(iPos.xyz, uCam); float k = iPos.w * smoothstep(uRad.y, uRad.x, d);
           vec3 q = vec3(position.x * c + position.z * sn, position.y, position.z * c - position.x * sn) * k; if (iCol.a < 0.5) q.xz *= 1.0 + iCol.a * 5.2; // чим: ниски широки снопове, които се застъпват
+          float soft = step(iCol.a, 0.5), bl = step(0.5, aB.w), far = smoothstep(10.0, 40.0, d); vBl = bl;
+          if (bl != soft) q = vec3(0.0); // тревата е от стръкове, всичко друго от карти
+          else if (bl > 0.5) { float t = uv.y, h = aB.y * k, da = aB.x + a, cd = cos(da), sd = sin(da); vec2 ro = vec2(position.x * c + position.z * sn, position.z * c - position.x * sn);
+            q = vec3(ro.x, h * t * (1.0 - 0.22 * aB.z * t) - 0.04, ro.y); q.xz += vec2(-sd, cd) * aB.z * h * t * t + vec2(cd, sd) * uv.x * mix(0.021, 0.050, far) * (1.0 - 0.45 * t) * min(1.0, k * 4.0); q.y += dot(ro, iCell.xy); }
           float g = sin(uTime * 1.7 + iPos.x * 0.35 + iPos.z * 0.22) * 0.6 + sin(uTime * 3.9 + iPos.x * 1.3) * 0.25; q.xz += vec2(0.16, 0.10) * g * uWind * uv.y * uv.y * k;
           vec2 fd = iPos.xz - uFocusG.xz; float fl = length(fd); if (fl < 0.9) q.xz += normalize(fd + 1e-4) * (0.9 - fl) * 0.7 * uv.y; // героят приляга тревата
-          vQ = uv; transformed = q + iPos.xyz; float br = mix(1.25, 2.8, uv.y) * (0.82 + 0.36 * fract(a * 5.7));
+          vQ = uv; transformed = q + iPos.xyz; float br = mix(mix(1.25, 2.8, uv.y) * (0.82 + 0.36 * fract(a * 5.7)), mix(2.45, 2.95, uv.y) * (0.94 + 0.12 * fract(a * 5.7)), soft); // коренът е с цвета на земята, върхът е малко по-светъл: мека поляна, не отделни туфи
           #ifdef CALM
-            vFar = 0.85 * smoothstep(12.0, 42.0, d) * step(iCol.a, 0.5); br = mix(br, 2.05, vFar); // стрък, по-тесен от пиксел: светъл връх до тъмен корен би блещукал
+            vFar = mix(0.5, 0.92, smoothstep(6.0, 34.0, d)) * soft; br = mix(br, 2.6, smoothstep(12.0, 42.0, d) * 0.85 * soft); // стрък, по-тесен от пиксел: светъл връх до тъмен корен би блещукал
           #endif
-          vC = iCol.rgb * iCol.rgb * br; if (iCol.a > 0.5) vC = vec3(mix(0.55, 1.15, uv.y)); }
+          vC = iCol.rgb * iCol.rgb * br; if (bl > 0.5) vC = iCol.rgb * iCol.rgb * mix(vec3(1.12, 1.16, 0.62), vec3(1.0), far) * mix(mix(0.66, 0.82, far), mix(1.34, 1.02, far), uv.y) * (0.92 + 0.16 * fract(aB.w * 7.3 + a)); if (iCol.a > 0.5) vC = vec3(mix(0.55, 1.15, uv.y)); }
       #else
         transformed = position; vC = aCol.rgb * aCol.rgb * 2.0 * (vec3(0.86) + vec3(0.30, 0.24, 0.16) * aInst.y);
         #ifdef USE_INSTANCING
@@ -120,15 +124,18 @@ export function leafMaterial(atlas, quality, defines = {}) {
       #endif`).replace('uniform vec3 uCam; uniform vec2 uRad;', 'uniform vec3 uCam; uniform vec2 uRad; uniform vec3 uFocusG;');
     s.uniforms.uFocusG = U.uFocus; s.uniforms.uRad = m.userData.rad ??= { value: new THREE.Vector2(30, 40) };
     if (defines.GRASS !== undefined) s.vertexShader = s.vertexShader.replace('wpA = instanceMatrix * wpA;', '');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying vec2 vQ; uniform vec3 uLightDir, uLightCol;\n#if defined(CALM) && defined(GRASS)\nvarying float vFar;\n#endif\n' + BARK)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying vec2 vQ; uniform vec3 uLightDir, uLightCol;\n#ifdef GRASS\nvarying float vBl;\n#endif\n#if defined(CALM) && defined(GRASS)\nvarying float vFar;\n#endif\n' + BARK)
       .replace('#include <map_fragment>', `#include <map_fragment>
         #if defined(CALM) && defined(GRASS)
           diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vMapUv, 3.0).rgb, vFar);
         #endif
-        diffuseColor.rgb *= vC;`)
+        diffuseColor.rgb *= vC;
+        #ifdef GRASS
+          if (vBl > 0.5) diffuseColor = vec4(vC, 1.0);
+        #endif`)
       .replace('#include <alphatest_fragment>', /* glsl */`float cd = distance(vWPos, cameraPosition); diffuseColor.a *= 1.0 + min(cd, 60.0) * 0.012;
         #ifdef GRASS
-          { float bx = abs(vQ.x - 0.5) * 2.0; diffuseColor.a *= smoothstep(0.0, 0.16, vQ.y - bx * bx * 0.30 + 0.05); } // туфата е заоблена долу: без срязан ръб по земята
+          if (vBl < 0.5) { float bx = abs(vQ.x - 0.5) * 2.0; diffuseColor.a *= smoothstep(0.0, 0.16, vQ.y - bx * bx * 0.12 + 0.05); } // туфата е заоблена долу: без срязан ръб по земята
         #endif
         #if defined(CALM) && !defined(GRASS)
           if (vMapUv.x < BARK.x || vMapUv.x > BARK.z || vMapUv.y < BARK.y || vMapUv.y > BARK.w) diffuseColor.a *= smoothstep(0.06, 0.22, abs(dot(normalize(cross(dFdx(vWPos), dFdy(vWPos))), vWPos - cameraPosition)) / cd); // листна карта, гледана по ръба, не остава като трептяща черта

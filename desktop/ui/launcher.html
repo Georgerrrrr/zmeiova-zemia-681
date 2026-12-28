@@ -28,9 +28,17 @@
 <main id="home" hidden>
   <div class="who"><span>Влязъл си като <b id="accName"></b></span><button id="logout">Смени акаунта</button></div>
   <button class="card" id="solo"><b>Играй сам</b><span>Светът е само твой и се пази на този компютър. Не иска интернет.</span></button>
-  <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Получаваш линк, пращаш го и те влизат от своя дом, с всеки интернет. Светът е същият като в „Играй сам“.</span></button>
+  <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Приятелите от списъка долу влизат с едно натискане, другите с линк. Светът е същият като в „Играй сам“.</span></button>
   <button class="card" id="joinOpen"><b>Влез в сървър</b><span>Приятел е пуснал сървър и ти е пратил линк.</span></button>
 </main>
+<section id="friends" hidden>
+  <div class="row"><h2>Приятели</h2><button id="friendLink" class="gold">Покани приятел</button></div>
+  <p id="friendCopied" role="status" hidden><b>Прати го на приятеля си</b> (Ctrl+V в чата). Той натиска „Приеми“ и сте приятели.</p>
+  <ul id="friendsList"></ul>
+  <form id="friendForm" class="row"><input id="friendName" placeholder="Или напиши името му в играта" aria-label="Име на приятел" maxlength="120" autocomplete="off" spellcheck="false"><button>Добави</button></form>
+  <p class="note" id="friendsText" role="status"></p>
+  <p class="note" id="friendsMe"></p>
+</section>
 <section id="join" hidden>
   <h2>Влез в сървър</h2>
   <form id="joinForm">
@@ -82,7 +90,12 @@
     <div class="row"><button class="gold">Свържи</button><button type="button" id="repOff" hidden>Премахни ключа</button></div>
   </form>
 </section>
-<footer><span id="version"></span><span class="grow"></span><button id="newsOpen" hidden>Какво е ново</button><button id="saves">Папка със записите</button></footer>
+<footer><span id="version"></span><span class="grow"></span><button id="newsOpen" hidden>Какво е ново</button><button id="placeOpen" hidden>Папка на играта</button><button id="saves">Папка със записите</button></footer>
+<dialog id="place" aria-labelledby="placeTitle"><div class="row"><h2 id="placeTitle">Папка на играта</h2><button id="placeClose" aria-label="Затвори">✕</button></div>
+  <p class="note">Сега играта е тук:</p><code id="placeDir"></code>
+  <p class="note">Можеш да я преместиш в друга папка или на друг диск. Сваля се наново (около 500 MB), старата папка се изчиства и играта се пуска сама. Акаунтът, героите и световете ти не се пипат.</p>
+  <p id="placeText" role="status"></p><progress id="placeBar" max="100" value="0" hidden></progress>
+  <button class="gold" id="placeGo">Избери нова папка…</button></dialog>
 <dialog id="news" aria-labelledby="newsTitle"><div class="row"><h2 id="newsTitle">Какво е ново</h2><button id="newsClose" aria-label="Затвори">✕</button></div><div id="newsList" tabindex="0"></div></dialog>
 <div id="busy" hidden><p id="busyText"></p></div>
 <script src="launcher.js"></script>

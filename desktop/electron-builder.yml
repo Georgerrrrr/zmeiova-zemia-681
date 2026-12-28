@@ -9,7 +9,7 @@ extraResources:
   - { from: ../client, to: game/client }
   - { from: ../shared, to: game/shared }
   - { from: ../server, to: game/server }
-  - { from: ., to: game/desktop, filter: [main.js, server-host.js, net-util.js, tunnel.js, local-assets.js, reports.js, updater.js, quick.js, heroes.js, accounts.js, mouse.js, preload.cjs, 'ui/**'] }
+  - { from: ., to: game/desktop, filter: [main.js, server-host.js, net-util.js, tunnel.js, local-assets.js, reports.js, updater.js, quick.js, heroes.js, accounts.js, mouse.js, place.js, friends.js, direct.js, preload.cjs, direct-preload.cjs, 'ui/**'] }
   - { from: ../package.json, to: game/package.json }
   - { from: ../node_modules/three, to: game/node_modules/three, filter: [package.json, LICENSE, "build/**", "examples/jsm/**"] }
   - { from: ../node_modules/ws, to: game/node_modules/ws, filter: ["**/*"] }
@@ -35,8 +35,10 @@ win:
   executableName: ZemiaNaZmeiove
 nsis:
   include: build/installer.nsh
-  oneClick: true
+  oneClick: false # изгледът, папката и иконата: build/installer.nsh
   perMachine: false
+  allowElevation: false
+  warningsAsErrors: false # в NSIS липсват няколко български надписа за страница, която не показваме
   createDesktopShortcut: always
   shortcutName: 681 Земя на змейове
   installerLanguages: [bg_BG]

@@ -54,12 +54,16 @@ async function open(server) {
     ws.onclose = (ev) => {
       if (link?.ws !== ws) return;
       link = null;
-      // 4000: сървърът сам затваря (вход от друго място)
+      // 4000: сървърът сам затваря (вход от друго място, спрян свят); 1012: тръгва пак веднага
       if (state.phase !== 'login') { if (back.token && ev.code !== 4000) comeBack(); else lost(T('Връзката със сървъра прекъсна.')); }
     };
     link = { ws, send: (o) => { if (ws.readyState === 1) ws.send(JSON.stringify(o)); }, close: () => ws.close() };
   });
 }
+
+/** След презареждане на страницата (нова версия): връща се в същия герой, без да се избира. Важи три минути и само веднъж. */
+const AGAIN = 'z681.again';
+function takeAgain() { try { const a = JSON.parse(sessionStorage.getItem(AGAIN)); sessionStorage.removeItem(AGAIN); return a && Date.now() - a.at < 180000 ? a.id : null; } catch { return null; } }
 
 const deleting = new Set(); // героите, за които самият играч натисна „Изтрий“
 /** Приложението е дало героите на играча (window.__heroes): носим ги в този свят, преди да се покажат. Редът е на приложението: своите и най-старите първи. */
@@ -89,6 +93,7 @@ function reset() {
 export const net = {
   send(o) { if (o.t === 'enter') back.charId = o.charId; else if (o.t === 'deleteChar') deleting.add(o.charId); link?.send(o); },
   close() { back.until = 0; const l = link; link = null; l?.close(); },
+  again() { try { if (state.phase === 'game' && back.charId) sessionStorage.setItem(AGAIN, JSON.stringify({ id: back.charId, at: Date.now() })); } catch { /* ще се избере на ръка */ } },
   get connected() { return !!link; },
   /** Доклад (F2): същият сървър, от който играем, и жетонът от authOk; null без връзка или в соло. */
   get report() { return link?.ws && back.token ? { url: link.ws.url.replace(/^ws/, 'http').replace(/\/ws(\?.*)?$/, '/report'), token: back.token } : null; },
@@ -105,12 +110,12 @@ const applyEvent = {
 
 const apply = {
   authOk(m) {
-    state.chars = m.chars; back.token = m.token; back.until = 0; const id = back.enter; back.enter = null;
+    state.chars = m.chars; back.token = m.token; back.until = 0; const id = back.enter ?? takeAgain(); back.enter = null;
     if (id && m.chars.some((c) => c.id === id)) { net.send({ t: 'enter', charId: id }); bringHeroes(true); return; }
     const at = link; if (bringHeroes()) setTimeout(() => { if (link === at && state.phase === 'login') setPhase('chars'); }, 8000); else setPhase('chars'); // иначе ги показва отговорът 'chars'
   },
   /** Сървърът е пускан наново и вече не помни сесията. */
-  error(m) { if (m.code === 'auth' && back.until && state.phase !== 'login') { net.close(); back.token = null; lost(trMsg(m, 'msg')); } },
+  error(m) { if (m.code === 'auth' && back.until && state.phase !== 'login') { if (window.__account && !state.solo) { net.again(); location.reload(); return; } /* домакинът е пуснал нова версия: взимаме я и влизаме пак */ net.close(); back.token = null; lost(trMsg(m, 'msg')); } },
   chars(m) { state.chars = m.chars; if (state.phase === 'game') reset(); setPhase('chars'); },
   heroPack(m) { const h = m.hero; if (typeof h?.uid !== 'string') return; state.heroPacks[h.uid] = h; state.heroVer++; },
   heroGone(m) { for (const u of m.uids || []) { delete state.heroPacks[u]; if (!state.heroGone.includes(u)) state.heroGone.push(u); if (deleting.has(m.charId)) state.heroMine.push(u); } state.heroWorld = String(m.world || ''); state.heroVer++; },

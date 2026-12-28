@@ -13,6 +13,6 @@ for (let n = 1; n <= 5; n++) {
   // „непотвърден“, но отворен линк е бавен DNS на машината, не грешка на играта
   if (s.state !== 'ready' || opened !== true) { bad++; console.log(fs.readFileSync(log, 'utf8').split('\n').filter((l) => /играта|ERR|trycloudflare|Registered/.test(l)).join('\n')); }
   else console.log('   ' + (fs.readFileSync(log, 'utf8').match(/\[играта\] .*/g) || []).join('; '));
-  t.stop();
+  t.stop(); if (bad >= 2) { console.log('Два поредни отказа: Cloudflare има повреда, другите опити само бавят изданието.'); break; }
 }
 await srv.close(); process.exit(bad ? 1 : 0);

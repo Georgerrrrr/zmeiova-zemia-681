@@ -7,7 +7,7 @@ import path from 'node:path';
 import zlib from 'node:zlib';
 import pg from 'pg';
 import { createGame } from '../server/game/game.js';
-import { openDb, exportWorld, importWorld } from './db.js';
+import { openDb, exportWorld, importWorld, overview, heroHistory, restoreHero, STEPS } from './db.js';
 import { startLocal } from './pg-local.js';
 import { backup } from './start.js';
 
@@ -59,4 +59,26 @@ test('копие и внасяне: същият свят, пълна база �
   assert.deepEqual(await importWorld(url, d, { replace: true }), { accounts: 2, heroes: 1 }); assert.deepEqual(await exportWorld(url), d);
   const w = await world(); assert.equal(w.enter(w.join('krum', 'login'), 'Крум').gold, 42); await assert.rejects(importWorld(url, d, { replace: true }), /спри/); await w.db.close();
   for (let i = 0; i < 4; i++) await backup(url, dir, new Date(2e12 + i * 1e6), 3); assert.equal(fs.readdirSync(path.join(dir, 'backups')).length, 3);
+});
+
+test('история: стар свят се надгражда, изтрит герой се връща цял, другите не се пипат', async () => {
+  // база от първата версия: без стъпки и без история
+  await sql('DROP VIEW hero_items, hero_quests'); await sql('DROP TABLE hero_history, steps');
+  let w = await world(); assert.equal((await overview(url)).step, STEPS.length); const c = w.join('krum', 'login'), k = w.enter(c, 'Крум'); k.gold = 777; await w.g.save(true); k.gold = 5; await w.g.save(true);
+  const h1 = await heroHistory(url, 'крум'); assert.deepEqual(h1.map((r) => r.gold), ['777'], 'едно копие на час, не при всеки запис');
+  assert.ok((await sql("SELECT 1 FROM hero_items WHERE name = 'Крум' AND place = 'носи'")).length); await sql('SELECT * FROM hero_quests');
+  await assert.rejects(restoreHero(url, h1[0].n), /спри/); const other = w.join('boris', 'login'); other.send({ t: 'createChar', name: 'Нов', race: 'bulgar', classId: 'warrior', look: {} });
+  c.send({ t: 'leave' }); for (let i = 0; i < 20; i++) { clock.t += 1000; w.g.tick(); } c.send({ t: 'deleteChar', charId: c.chars().find((x) => x.name === 'Крум').id }); await w.g.save(); await w.db.close();
+  assert.equal((await sql("SELECT 1 FROM heroes WHERE name = 'Крум'")).length, 0); const l = await heroHistory(url, 'Крум'); assert.equal(l[0].gone, true); assert.equal(l[0].gold, '5');
+  const nov = (await sql("SELECT data::text AS d FROM heroes WHERE name = 'Нов'"))[0].d;
+  await restoreHero(url, l[0].n); w = await world(); assert.equal(w.enter(w.join('krum', 'login'), 'Крум').gold, 5); assert.equal((await sql("SELECT data::text AS d FROM heroes WHERE name = 'Нов'"))[0].d, nov); await w.g.save(); await w.db.close();
+  await restoreHero(url, l.at(-1).n); w = await world(); assert.equal(w.enter(w.join('krum', 'login'), 'Крум').gold, 777); await w.db.close(); await assert.rejects(restoreHero(url, 99999), /Няма/);
+  await sql('INSERT INTO steps (n) VALUES (99)'); await assert.rejects(openDb(url, { dir }), { code: 'NEWER' }); await sql('DELETE FROM steps WHERE n = 99');
+});
+
+test('голям свят: 2000 герои, записът на един променен е бърз', async () => {
+  const d = await exportWorld(url), h = d.chars[0], a = d.accounts[0]; d.accounts = []; d.chars = [];
+  for (let i = 1; i <= 2000; i++) { d.accounts.push({ ...a, key: 'u' + i, user: 'u' + i, chars: ['c' + i] }); d.chars.push({ ...h, id: 'c' + i, uid: i.toString(16).padStart(32, '0'), user: 'u' + i, name: 'Г' + i }); } d.nextChar = 2001; d.gone = [];
+  await importWorld(url, d, { replace: true }); const t0 = Date.now(), db = await openDb(url, { dir }), t1 = Date.now(), v = db.load(); v.chars[7].gold = 9; await db.save(v); const t2 = Date.now(); await db.close();
+  console.log(`# 2000 герои: отваряне ${t1 - t0} мс, запис ${t2 - t1} мс`); assert.ok(t1 - t0 < 15000 && t2 - t1 < 3000); assert.equal(Number((await sql("SELECT gold FROM heroes WHERE id = 'c8'"))[0].gold), 9);
 });

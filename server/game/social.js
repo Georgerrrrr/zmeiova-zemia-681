@@ -48,6 +48,13 @@ export function installSocial(G) {
     pt.sig = null; pushParty(pt);
   };
 
+  /** Покана за приятел в лаунчера: само предаваме кода на другия. Самият списък не е на сървъра на играта. */
+  G.on('friend', { state: 'game', dead: true }, (s, m) => {
+    const p = s.player, q = world.players.get(m.id); if (!q || q === p || typeof m.code !== 'string' || !/^[a-z2-7]{20}$/.test(m.code)) return;
+    if (p.friendAt > world.now) return s.error(tx('Изчакай малко, преди да поканиш пак.')); p.friendAt = world.now + 5000;
+    world.send(q, { t: 'friendAsk', from: p.name, code: m.code }); world.system(p, tx('Покани {name} за приятел.', { name: q.name }));
+  });
+
   G.on('party', { state: 'game', dead: true }, (s, m) => {
     const p = s.player, pt = partyOf(p);
     if (m.op === 'invite') {

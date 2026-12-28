@@ -8,3 +8,4 @@ desktop/bin/
 tools/ci/.local*
 tools/shaders/.local*
 save-official/
+cloud/.wrangler/

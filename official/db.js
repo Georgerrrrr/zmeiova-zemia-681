@@ -12,6 +12,30 @@ CREATE TABLE IF NOT EXISTS accounts (key text PRIMARY KEY, data json NOT NULL, u
 CREATE TABLE IF NOT EXISTS heroes (id text PRIMARY KEY, account text NOT NULL, name text NOT NULL, race text NOT NULL, class text NOT NULL, level int NOT NULL, gold bigint NOT NULL, data json NOT NULL, updated timestamptz NOT NULL DEFAULT now());
 CREATE INDEX IF NOT EXISTS heroes_account ON heroes (account);
 CREATE INDEX IF NOT EXISTS heroes_name ON heroes (lower(name));`;
+/** Стъпки на базата: само се добавят отдолу, пуснатите не се променят. Всяка минава веднъж и цяла. */
+export const STEPS = [
+  SCHEMA,
+  // История на героите: копие най-много веднъж на час и винаги преди изтриване. Връща се с baza.js. Гледките са само за четене.
+  `CREATE TABLE hero_history (n bigserial PRIMARY KEY, at timestamptz NOT NULL DEFAULT now(), uid text NOT NULL, hero text NOT NULL, account text NOT NULL, name text NOT NULL, level int NOT NULL, gold bigint NOT NULL, gone boolean NOT NULL DEFAULT false, data json NOT NULL);
+  CREATE INDEX hero_history_uid ON hero_history (uid, at);
+  CREATE INDEX hero_history_name ON hero_history (name);
+  CREATE INDEX hero_history_at ON hero_history (at);
+  CREATE VIEW hero_items AS
+    SELECT h.id AS hero, h.name, h.account, 'раница' AS place, i->>'item' AS item, coalesce((i->>'qty')::int, 1) AS qty FROM heroes h, json_array_elements(h.data->'inventory') i WHERE json_typeof(i) = 'object'
+    UNION ALL SELECT h.id, h.name, h.account, 'носи', e.value->>'item', coalesce((e.value->>'qty')::int, 1) FROM heroes h, json_each(h.data->'equipment') e WHERE json_typeof(e.value) = 'object';
+  CREATE VIEW hero_quests AS
+    SELECT h.id AS hero, h.name, q AS quest, true AS done FROM heroes h, json_array_elements_text(h.data->'quests'->'done') q
+    UNION ALL SELECT h.id, h.name, a->>'id', false FROM heroes h, json_array_elements(h.data->'quests'->'active') a;`,
+];
+const HISTORY_DAYS = 30;
+/** Довежда базата до последната стъпка. База от по-нова игра не се пипа. */
+async function upgrade(c) {
+  await c.query('CREATE TABLE IF NOT EXISTS steps (n int PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())');
+  const at = (await c.query('SELECT coalesce(max(n), 0)::int AS n FROM steps')).rows[0].n;
+  if (at > STEPS.length) throw Object.assign(new Error(`Базата е от по-нова версия на играта (${at}, а тази знае до ${STEPS.length}). Обнови сървъра.`), { code: 'NEWER' });
+  for (let n = at; n < STEPS.length; n++) await tx(c, '', async () => { await c.query(STEPS[n]); await c.query('INSERT INTO steps (n) VALUES ($1)', [n + 1]); });
+}
+const PAST = "INSERT INTO hero_history (uid, hero, account, name, level, gold, gone, data) SELECT coalesce(h.data->>'uid', h.id), h.id, h.account, h.name, h.level, h.gold, $2, h.data FROM heroes h WHERE h.id = ANY($1::text[])";
 const PRIVATE = new Set(['epoch', 'heroKey']); // служебни редове, не са част от света
 
 const connect = async (url) => { const c = new pg.Client({ connectionString: url, connectionTimeoutMillis: 8000, query_timeout: 30000, keepAlive: true }); c.on('error', () => {}); await c.connect(); return c; };
@@ -39,6 +63,7 @@ async function writeRows(c, old, rows) {
   let n = 0;
   for (const [t, key] of [['world', 'key'], ['accounts', 'key'], ['heroes', 'id']]) {
     const gone = lost(t), ch = diff(t); n += gone.length + ch.length;
+    if (gone.length && t === 'heroes') await c.query(PAST, [gone, true]);
     if (gone.length) await c.query(`DELETE FROM ${t} WHERE ${key} = ANY($1::text[])`, [gone]);
     if (!ch.length) continue;
     const p = [ch.map((r) => r[0]), ch.map((r) => r[1])];
@@ -47,6 +72,7 @@ async function writeRows(c, old, rows) {
     else await c.query(`INSERT INTO heroes (id, account, name, race, class, level, gold, data)
       SELECT k, d->>'user', d->>'name', d->>'race', d->>'classId', (d->>'level')::int, floor((d->>'gold')::numeric)::bigint, d FROM unnest($1::text[], $2::json[]) AS u(k, d)
       ON CONFLICT (id) DO UPDATE SET account = excluded.account, name = excluded.name, race = excluded.race, class = excluded.class, level = excluded.level, gold = excluded.gold, data = excluded.data, updated = now()`, p);
+    if (t === 'heroes') await c.query(PAST + " AND NOT EXISTS (SELECT 1 FROM hero_history x WHERE x.uid = coalesce(h.data->>'uid', h.id) AND NOT x.gone AND x.at > now() - interval '1 hour')", [p[0], false]);
   }
   return n;
 }
@@ -60,7 +86,7 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
     try {
       let got = false; for (let i = 0; i < 20 && !got; i++) { got = (await n.query('SELECT pg_try_advisory_lock($1) AS ok', [LOCK])).rows[0].ok; if (!got) await new Promise((r) => setTimeout(r, 250)); }
       if (!got) throw Object.assign(new Error('Друг сървър вече работи върху този свят.'), { code: 'LOCKED' });
-      await n.query(SCHEMA); const rows = await readRows(n), was = Number(rows.world.get('epoch') || 0);
+      await upgrade(n); await n.query(`DELETE FROM hero_history WHERE at < now() - interval '${HISTORY_DAYS} days'`); const rows = await readRows(n), was = Number(rows.world.get('epoch') || 0);
       if (epoch && was !== epoch) throw Object.assign(new Error('Докато нямаше връзка с базата, друг сървър е поел света.'), { code: 'TAKEN' });
       if (!epoch) { await n.query("INSERT INTO world VALUES ('epoch', $1::json) ON CONFLICT (key) DO UPDATE SET data = excluded.data", [String(was + 1)]); epoch = was + 1; }
       last = rows; c = n; n.on('end', () => { if (c === n) c = null; });
@@ -105,12 +131,46 @@ export async function importWorld(url, { heroKey, ...data }, { replace = false }
   const c = await connect(url);
   try {
     if (!(await c.query('SELECT pg_try_advisory_lock($1) AS ok', [LOCK])).rows[0].ok) throw new Error('Първо спри сървъра.');
-    await c.query(SCHEMA);
+    await upgrade(c);
     await tx(c, '', async () => {
       const old = await readRows(c); if (old.world.has('version') && !replace) throw new Error('В базата вече има свят. За да го замениш, добави --replace.');
       const rows = rowsOf(data); if (heroKey) rows.world.set('heroKey', JSON.stringify(heroKey));
       await writeRows(c, old, rows);
     });
     return { accounts: data.accounts.length, heroes: data.chars.length };
+  } finally { await c.end().catch(() => {}); }
+}
+
+/** Какво има в базата, с думи и числа. */
+export async function overview(url) {
+  const c = await connect(url), one = async (q) => (await c.query(q)).rows[0];
+  try {
+    await upgrade(c);
+    return { ...(await one(`SELECT (SELECT count(*)::int FROM accounts) AS accounts, (SELECT count(*)::int FROM heroes) AS heroes, (SELECT coalesce(sum(gold), 0)::bigint::text FROM heroes) AS gold, (SELECT count(*)::int FROM hero_history) AS history, pg_size_pretty(pg_database_size(current_database())) AS size, (SELECT max(n) FROM steps) AS step`)),
+      top: (await c.query('SELECT name, level, class, gold::text, updated FROM heroes ORDER BY level DESC, gold DESC LIMIT 10')).rows };
+  } finally { await c.end().catch(() => {}); }
+}
+/** Името се изправя тук: lower() в базата не познава кирилица. */
+export async function heroHistory(url, name) {
+  const c = await connect(url);
+  try { await upgrade(c); return (await c.query('SELECT n::int, at, name, level, gold::text, gone FROM hero_history WHERE name = $1 ORDER BY hero_history.n DESC LIMIT 60', [name[0].toUpperCase() + name.slice(1).toLowerCase()])).rows; } finally { await c.end().catch(() => {}); }
+}
+/** Връща един герой към копие от историята; другите не се пипат. Сегашното му състояние първо влиза в историята. Сървърът трябва да е спрян. */
+export async function restoreHero(url, n) {
+  const c = await connect(url);
+  try {
+    if (!(await c.query('SELECT pg_try_advisory_lock($1) AS ok', [LOCK])).rows[0].ok) throw new Error('Първо спри сървъра.');
+    await upgrade(c);
+    return await tx(c, '', async () => {
+      const was = (await c.query('SELECT data::text AS d FROM hero_history WHERE n = $1', [n])).rows[0]; if (!was) throw new Error('Няма такова копие.');
+      const hero = JSON.parse(was.d), old = await readRows(c), d = toWorld(old), acc = d?.accounts.find((a) => a.key === hero.user); if (!acc) throw new Error('Акаунтът на героя вече го няма.');
+      const at = d.chars.findIndex((h) => (h.uid ? h.uid === hero.uid : h.id === hero.id));
+      if (d.chars.some((h, i) => i !== at && h.name.toLowerCase() === hero.name.toLowerCase())) throw new Error(`Името „${hero.name}“ вече е на друг герой.`);
+      if (at >= 0) { hero.id = d.chars[at].id; await c.query(PAST, [[hero.id], false]); d.chars[at] = hero; } else {
+        if (d.chars.some((h) => h.id === hero.id)) hero.id = 'c' + d.nextChar++; // номерът вече е на друг
+        d.chars.push(hero); acc.chars.push(hero.id); d.gone = (d.gone || []).filter((g) => g[0] !== hero.uid);
+      }
+      await writeRows(c, old, rowsOf(d)); return { name: hero.name, level: hero.level, gold: hero.gold };
+    });
   } finally { await c.end().catch(() => {}); }
 }

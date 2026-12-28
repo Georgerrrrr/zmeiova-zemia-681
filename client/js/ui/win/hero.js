@@ -38,21 +38,27 @@ const COLS = { 1: [50], 2: [29, 71], 3: [20, 50, 80] }, TIERS = 5;
 export const talents = {
   id: 'talents', title: T('Таланти'), icon: 'star', cls: 'w-tal',
   build(ctx) {
-    const { state, net, tips } = ctx, free = h('b', { class: 'pts' }), word = h('span'), reset = btn(T('Забрави всички'), () => ctx.confirm(T('Да забравиш всички таланти? Точките ти се връщат.'), () => net.send({ t: 'resetTalents' }), T('Забрави')), 'small red');
-    const body = h('div', { class: 'tals scroll' }), el = h('div', { class: 'col' }, h('div', { class: 'talhead' }, h('p', null, free, word), reset), body);
+    const { state, net, tips } = ctx, free = h('b', { class: 'pts' }), word = h('span'), reset = btn(T('Забрави всички'), () => ctx.confirm(T('Да забравиш всички таланти? Точките ти се връщат.'), () => { plan = []; net.send({ t: 'resetTalents' }); render(); }, T('Забрави')), 'small red');
+    let plan = []; // избраното, но още непотвърдено: по един запис на точка, в реда на избиране
+    const confirm = btn(T('Потвърди'), () => { if (!plan.length) return; net.send({ t: 'talent', ids: plan }); plan = []; ctx.sfx('talent'); render(); }, 'gold', 'check'), undo = btn(T('Изчисти избора'), () => { plan = []; render(); }, 'small');
+    const body = h('div', { class: 'tals scroll' }), el = h('div', { class: 'col' }, h('div', { class: 'talhead' }, h('p', null, free, word), h('div', { class: 'talacts' }, undo, confirm, reset)), body);
     let made = null, all = [], nodes = new Map(), trees = [], was = null;
-    const rk = (t) => state.me.talents?.[t.id] || 0, spentIn = (b) => all.reduce((n, t) => n + (t.branch === b ? rk(t) : 0), 0);
+    const has = (t) => state.me.talents?.[t.id] || 0, planned = (t) => plan.reduce((n, id) => n + (id === t.id), 0), left = () => (state.me.talentPoints || 0) - plan.length;
+    const rk = (t) => has(t) + planned(t), spentIn = (b) => all.reduce((n, t) => n + (t.branch === b ? rk(t) : 0), 0);
     /** Защо талантът не може да се вземе сега; празно, ако може. */
     function why(t) {
       const m = state.me, need = TALENT_GATE * t.tier - spentIn(t.branch);
-      return rk(t) >= t.maxRank ? T('Вдигнат докрай') : need > 0 ? T('Още {n} {n:точка|точки} в този клон', { n: need }) : (t.level || 1) > m.level ? T('Нужно е ниво {level}', { level: t.level }) : !m.talentPoints ? T('Нямаш свободни точки') : '';
+      return rk(t) >= t.maxRank ? T('Вдигнат докрай') : need > 0 ? T('Още {n} {n:точка|точки} в този клон', { n: need }) : (t.level || 1) > m.level ? T('Нужно е ниво {level}', { level: t.level }) : left() < 1 ? T('Нямаш свободни точки') : '';
     }
-    const learn = (t) => { if (why(t)) return ctx.sfx('error'); net.send({ t: 'talent', id: t.id }); ctx.sfx('talent'); };
-    const card = (t) => { const w = why(t), r = rk(t); return talentCard(t, r, state.me, w ? h('p', { class: r >= t.maxRank ? 'good' : 'bad' }, w) : state.isTouch ? btn(T('Вдигни'), () => learn(t), 'gold', 'star') : h('p', { class: 'good' }, T('Щракни, за да го вдигнеш'))); };
+    const learn = (t) => { if (why(t)) return ctx.sfx('error'); plan.push(t.id); ctx.sfx('click'); render(); };
+    /** Маха една избрана точка; каквото вече не е позволено без нея, също пада. */
+    const unlearn = (t) => { const i = plan.lastIndexOf(t.id); if (i < 0) return; const old = plan; old.splice(i, 1); replan(old); ctx.sfx('click'); render(); };
+    function replan(ids) { plan = []; for (const id of ids) { const t = TALENTS[id]; if (t && t.classId === state.me.classId && !why(t)) plan.push(id); } }
+    const card = (t) => { const w = why(t), r = rk(t); return talentCard(t, r, state.me, w ? h('p', { class: r >= t.maxRank ? 'good' : 'bad' }, w) : state.isTouch ? btn(T('Вдигни'), () => learn(t), 'gold', 'star') : h('p', { class: 'good' }, T('Щракни, за да го избереш')), planned(t) ? state.isTouch ? btn(T('Махни'), () => unlearn(t), 'small') : h('p', { class: 'dim' }, T('Десен бутон: маха избраната точка')) : null); };
     function icon(t) {
       const a = t.grants && pick(ABILITIES, t.grants), rank = h('b', { class: 'rk' }), n = h('button', { type: 'button', class: 'tal' + (a ? ' spell' : '') }, h('span', { class: 'slot full' }, a ? spellIcon(a) : ico(t.icon)), rank);
       n._ownTap = true; tips.attach(n, () => card(t)); nodes.set(t.id, { t, n, rank });
-      n.addEventListener('click', (e) => { if (e.pointerType === 'touch' || state.isTouch) return tips.show(n, card(t), true); learn(t); }); return n;
+      n.addEventListener('click', (e) => { if (e.pointerType === 'touch' || state.isTouch) return tips.show(n, card(t), true); learn(t); }); n.addEventListener('contextmenu', (e) => { e.preventDefault(); if (!state.isTouch) unlearn(t); }); return n;
     }
     /** Дървото се строи веднъж за клас; после само се преоцветява, за да не мига под мишката. */
     function make(cls) {
@@ -67,12 +73,12 @@ export const talents = {
       }));
     }
     function render() {
-      const m = state.me, cls = m && pick(CLASSES, m.classId); if (!cls) return; if (made !== m.classId) { made = was = null; make(cls); } const pts = m.talentPoints || 0;
-      free.textContent = pts; free.hidden = !pts; word.textContent = pts ? T('{n:свободна точка|свободни точки}', { n: pts }) : m.level < MAX_LEVEL ? T('Следващата точка идва на ниво {n}', { n: m.level + 1 }) : T('Нямаш свободни точки'); reset.hidden = !all.some(rk);
+      const m = state.me, cls = m && pick(CLASSES, m.classId); if (!cls) return; if (made !== m.classId) { made = was = null; plan = []; make(cls); } if (plan.length > (m.talentPoints || 0)) replan(plan); const pts = left();
+      free.textContent = pts; free.hidden = !pts; word.textContent = pts ? T('{n:свободна точка|свободни точки}', { n: pts }) : m.level < MAX_LEVEL ? T('Следващата точка идва на ниво {n}', { n: m.level + 1 }) : T('Нямаш свободни точки'); if (plan.length) word.textContent += ' · ' + T('избрани: {n}', { n: plan.length }); confirm.hidden = undo.hidden = !plan.length; reset.hidden = !all.some(has);
       for (const { t, n, rank } of nodes.values()) {
-        const r = rk(t), can = !why(t), max = r >= t.maxRank; for (const [k, on] of [['has', r], ['max', max], ['can', can], ['lock', spentIn(t.branch) < TALENT_GATE * t.tier]]) n.classList.toggle(k, !!on);
+        const r = rk(t), can = !why(t), max = r >= t.maxRank; for (const [k, on] of [['has', r], ['plan', planned(t)], ['max', max], ['can', can], ['lock', spentIn(t.branch) < TALENT_GATE * t.tier]]) n.classList.toggle(k, !!on);
         rank.textContent = `${r}/${t.maxRank}`; n.setAttribute('aria-label', `${T('{name}, {n} от {maxRank}', { name: t.name, n: r, maxRank: t.maxRank })}. ${talentLines(t, Math.max(1, r)).join('. ')}`);
-        if (was && r > (was[t.id] || 0)) n.querySelector('.slot').animate?.([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.18)', filter: 'brightness(1.8)', offset: 0.3 }, { transform: 'scale(1)', filter: 'brightness(1)' }], 500);
+        if (was && has(t) > (was[t.id] || 0)) n.querySelector('.slot').animate?.([{ transform: 'scale(1)', filter: 'brightness(1)' }, { transform: 'scale(1.18)', filter: 'brightness(1.8)', offset: 0.3 }, { transform: 'scale(1)', filter: 'brightness(1)' }], 500);
         if (was && (tips.owner === n || !state.isTouch && n.matches(':hover'))) tips.show(n, card(t), state.isTouch);
       }
       for (const { b, sum, tiers, links } of trees) {
@@ -82,7 +88,7 @@ export const talents = {
       }
       was = { ...m.talents };
     }
-    return { el, open() { was = null; render(); }, refresh(k) { if (k.has('talents') || k.has('talentPoints') || k.has('level')) render(); } };
+    return { el, close() { plan = []; }, open() { was = null; render(); }, refresh(k) { if (k.has('talents') || k.has('talentPoints') || k.has('level')) render(); } };
   },
 };
 

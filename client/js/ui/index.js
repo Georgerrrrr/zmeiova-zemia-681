@@ -3,6 +3,7 @@ import { h, ico, btn, store } from './dom.js';
 import { createTips } from './tips.js';
 import { createDnd } from './dnd.js';
 import { createHud } from './hud.js';
+import { createAppUpdate } from './appupdate.js';
 import { createLogin } from './login.js';
 import { itemSlot } from './gear.js';
 import { item } from './names.js';
@@ -21,7 +22,7 @@ import map from './win/map.js';
 import { T } from '../i18n/index.js';
 
 const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, news, credits, map, admin, report, look, inspect].map((d) => [d.id, d]));
-const PAIR = new Set(['inventory>character', 'character>inventory', 'inventory>loot', 'loot>inventory', 'character>loot', 'loot>character', 'inspect>inventory', 'inventory>inspect']); // тези могат да стоят отворени заедно
+const PAIR = new Set(['inventory>character', 'character>inventory', 'inventory>loot', 'loot>inventory', 'character>loot', 'loot>character', 'inspect>inventory', 'inventory>inspect', 'talents>character', 'character>talents']); // тези могат да стоят отворени заедно
 
 export function createUI({ root, state, bus, net, actions }) {
   if (!document.querySelector('link[href*="css/ui.css"]')) document.head.append(h('link', { rel: 'stylesheet', href: new URL('../../css/ui.css', import.meta.url).href }));
@@ -68,9 +69,14 @@ export function createUI({ root, state, bus, net, actions }) {
     if (w.d.float) { if (w.at) return at(w, Math.min(w.at[0], innerWidth - w.el.offsetWidth - 4), Math.min(w.at[1], innerHeight - w.el.offsetHeight - 4)); const c = performance.now() - ptr.t < 1500, W = w.el.offsetWidth, H = w.el.offsetHeight; w.at = [Math.max(4, c ? ptr.x + 14 : innerWidth / 2 + 40), Math.max(4, c ? ptr.y - 60 : (innerHeight - H) / 2)]; return at(w, Math.min(w.at[0], innerWidth - W - 4), Math.min(w.at[1], innerHeight - H - 4)); } const p = store.get('pos.' + w.d.id, null), W = w.el.offsetWidth, H = w.el.offsetHeight, y = Math.max(8, Math.min(90, (innerHeight - H) / 2 - 20));
     if (p) return at(w, Math.min(p[0], innerWidth - W), Math.min(p[1], Math.max(0, innerHeight - H))); const mid = (innerWidth - W) / 2; at(w, w.d.side === 'left' ? Math.min(Math.max(20, Math.min(mid, innerWidth * 0.06)), Math.max(0, mid * 2 - 4)) : w.d.side === 'right' ? innerWidth - W - Math.max(20, innerWidth * 0.06) : mid, w.d.side ? Math.max(8, (innerHeight - H) / 2 - 20) : y);
   }
+  /** Герой и таланти се гледат заедно: ако се застъпват, застават един до друг. Собственото място на прозореца не се променя. */
+  function sideBySide() {
+    if (small() || !open.has('character') || !open.has('talents')) return; const a = wins.character, b = wins.talents, A = a.el.getBoundingClientRect(), B = b.el.getBoundingClientRect(); if (A.right <= B.left || B.right <= A.left) return;
+    const x = Math.max(4, (innerWidth - A.width - B.width - 8) / 2); at(a, x, A.top); at(b, Math.max(innerWidth - B.width - x, 4), B.top);
+  }
   function openW(id, o, swap) {
     if (!DEFS[id] || state.phase !== 'game' || id === 'menu' && hud.layout.busy || id === 'admin' && !state.admin) return; const w = wins[id] || make(id), d = w.d; if (swap) close('menu', true);
-    if (!open.has(id)) { w.at = null; for (const k of [...open]) if ((small() && !w.d.float) || !PAIR.has(id + '>' + k)) { if (d.over || DEFS[k].over && id !== 'menu') continue; close(k, true); } open.add(id); w.el.hidden = false; w.el.style.zIndex = ++z; root.classList.add('has-win'); w.api.open?.(o); place(w); w.el.classList.remove('in'); void w.el.offsetWidth; w.el.classList.add('in'); ctx.sfx(w.d.snd || 'open'); } else w.api.open?.(o);
+    if (!open.has(id)) { w.at = null; for (const k of [...open]) if ((small() && !w.d.float) || !PAIR.has(id + '>' + k)) { if (d.over || DEFS[k].over && id !== 'menu') continue; close(k, true); } open.add(id); w.el.hidden = false; w.el.style.zIndex = ++z; root.classList.add('has-win'); w.api.open?.(o); place(w); if (id === 'talents' || id === 'character') sideBySide(); w.el.classList.remove('in'); void w.el.offsetWidth; w.el.classList.add('in'); ctx.sfx(w.d.snd || 'open'); } else w.api.open?.(o);
   }
   function close(id, quiet) { if (!open.delete(id)) return; const w = wins[id]; ctx.tips.hide(); if (id === 'loot') shut = { id: w.api.id, t: performance.now() }; w.el.hidden = true; w.api.close?.(); root.classList.toggle('has-win', open.size > 0); if (w.el.contains(document.activeElement)) document.activeElement.blur(); if (!quiet && !w.d.snd) ctx.sfx('close'); }
   function toggle(id) { if (id === 'chat') return hud.chat.focus(); if (open.has(id)) close(id); else openW(id); }
@@ -88,7 +94,7 @@ export function createUI({ root, state, bus, net, actions }) {
 
   // ---------- обновяване ----------
   function mark(keys) { for (const k of keys) pending.add(k); hud.dirty(keys); }
-  const front = createLogin(ctx), hud = createHud(ctx); ctx.layout = hud.layout; root.append(hud.el, layer, front.el, ctx.pmenu.el, ctx.tips.el);
+  const front = createLogin(ctx), hud = createHud(ctx); ctx.layout = hud.layout; root.append(hud.el, layer, front.el, createAppUpdate(ctx), ctx.pmenu.el, ctx.tips.el);
   bus.on('self', (k) => mark(Array.isArray(k) ? k : Object.keys(k || {}))); bus.on('phase', () => { modal?.(); for (const k of [...open]) close(k, true); });
   bus.on('msg:npc', (m) => openW('npc', m)); 
   // Плячка: списъкът идва след lootOpen и след всяко взимане; закъснял отговор за вече затворен труп не отваря прозореца пак.

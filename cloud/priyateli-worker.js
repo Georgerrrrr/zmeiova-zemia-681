@@ -1,0 +1,126 @@
+// Приятелите в лаунчера на „681: Земя на змейове“: кой е онлайн, кой е пуснал свят и запознаване на два компютъра за пряка връзка.
+// Cloudflare Worker с един Durable Object (безплатният план стига). Качва се от .github/workflows/priyateli.yml. Тайни тук няма.
+// Играта не минава оттук: минават само имена, състояние и по едно писмо от двете страни при влизане (WebRTC).
+const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u, NAME_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}(#\d{1,2})?$/u, KEY_RE = /^[0-9a-f]{64}$/;
+const LINK_RE = /^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9-]+)*\.trycloudflare\.com$/;
+const MAX = { sockets: 3000, perIp: 20, perUser: 5, friends: 100, sent: 30, same: 20, newPerIp: 10, msg: 24000, perMin: 90 };
+const HERO_RE = /^[\p{L}\p{N} '_-]{1,24}$/u, CODE_RE = /^[a-z2-7]{20}$/, WEEK = 7 * 864e5, SOON = 10 * 60e3;
+const GET = 'https://github.com/Georgerrrrr/zmeiova-zemia-681/releases/latest';
+const page = (code) => `<!doctype html><html lang="bg"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta property="og:title" content="681: Земя на змейове"><meta property="og:description" content="Приятел те кани да играете заедно"><title>681: Земя на змейове</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:22px;background:#0b0908;color:#e9dcc3;font:20px Georgia,serif;text-align:center;padding:20px}h1{color:#e8b54a;margin:0}a.go{background:#5fe0c0;color:#06231c;padding:16px 54px;border-radius:4px;font-size:26px;font-weight:bold;text-decoration:none}a{color:#c9b48c}</style><h1>681: Земя на змейове</h1><div>Приятел те кани да играете заедно</div><a class="go" href="zemia681://friend/${code}">Приеми</a><a href="${GET}">Нямам играта, искам да я изтегля</a></html>`;
+const newCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map((b) => 'abcdefghijklmnopqrstuvwxyz234567'[b & 31]).join('');
+const STALE = 150e3, SWEEP = 120e3;
+const hex = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+export default {
+  async fetch(req, env) {
+    const at = new URL(req.url).pathname, code = at.startsWith('/p/') ? at.slice(3) : '';
+    if (CODE_RE.test(code)) return new Response(page(code), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer' } });
+    if (at !== '/ws') return new Response('681: услугата за приятели работи.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
+    if (req.headers.get('Upgrade') !== 'websocket') return new Response('Само WebSocket.', { status: 426 });
+    return env.ZALA.get(env.ZALA.idFromName('1')).fetch(req);
+  },
+};
+
+export class Zala {
+  constructor(state) {
+    this.state = state; this.sql = state.storage.sql; this.rate = new Map();
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, low TEXT NOT NULL UNIQUE, hash TEXT NOT NULL, made INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS links (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b)) WITHOUT ROWID; CREATE INDEX IF NOT EXISTS links_b ON links (b);
+      CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, user INTEGER NOT NULL, until INTEGER NOT NULL, left INTEGER NOT NULL) WITHOUT ROWID; CREATE INDEX IF NOT EXISTS codes_user ON codes (user);
+      CREATE TABLE IF NOT EXISTS regs (ip TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, day)) WITHOUT ROWID;`);
+    state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p', 'p')); // проверката „жив ли си“ не буди обекта и не се брои
+  }
+  q(sql, ...a) { return this.sql.exec(sql, ...a).toArray(); }
+  /** Живите връзки с техните данни. */
+  all() { return this.state.getWebSockets().filter((w) => w.readyState === 1).map((ws) => ({ ws, d: ws.deserializeAttachment() || {} })); }
+  send(ws, o) { try { ws.send(JSON.stringify(o)); } catch { /* току-що се е затворила */ } }
+
+  async fetch(req) {
+    const ip = (await hex('681|' + (req.headers.get('cf-connecting-ip') || '?').split(':').slice(0, 4).join(':'))).slice(0, 24), on = this.all();
+    if (on.length >= MAX.sockets || on.filter((x) => x.d.ip === ip).length >= MAX.perIp) return new Response('Твърде много връзки.', { status: 429 });
+    const [client, ws] = Object.values(new WebSocketPair()); this.state.acceptWebSocket(ws); ws.serializeAttachment({ ip, at: Date.now(), sid: crypto.randomUUID() });
+    if (!(await this.state.storage.getAlarm())) await this.state.storage.setAlarm(Date.now() + SWEEP);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async webSocketMessage(ws, raw) {
+    const d = ws.deserializeAttachment() || {}, now = Date.now(); let r = this.rate.get(d.sid); if (!r || now - r.at > 60e3) this.rate.set(d.sid, r = { at: now, n: 0 });
+    if (++r.n > MAX.perMin || typeof raw !== 'string' || raw.length > MAX.msg) { ws.close(1008, 'limit'); return this.gone(ws); }
+    let m; try { m = JSON.parse(raw); } catch { return; } if (!m || typeof m !== 'object') return;
+    if (m.t === 'hi') return d.u ? undefined : this.hi(ws, d, m);
+    if (!d.u) return this.send(ws, { t: 'no', code: 'hi' });
+    const id = Number.isSafeInteger(m.id) ? m.id : 0;
+    if (m.t === 'play') { const h = m.hero, hero = h && typeof h.name === 'string' && HERO_RE.test(h.name) ? { name: h.name, level: Number.isInteger(h.level) && h.level > 0 && h.level < 1000 ? h.level : 1 } : null; if (JSON.stringify(hero) !== JSON.stringify(d.hero || null)) { ws.serializeAttachment({ ...d, hero }); this.tellFriends(d.u); } return; }
+    if (m.t === 'code') this.code(ws, d, m.once === true); else if (m.t === 'use') this.use(ws, d, m);
+    else if (m.t === 'add') this.add(ws, d, m); else if (m.t === 'accept' && id) this.accept(ws, d, id); else if (m.t === 'drop' && id) this.drop(d, id);
+    else if (m.t === 'world') { ws.serializeAttachment({ ...d, host: m.on === true, link: m.on === true && LINK_RE.test(m.link || '') ? m.link : null }); this.tellFriends(d.u); } else if (m.t === 'rtc') this.rtc(ws, d, m, id);
+  }
+
+  /** Името е свободно за първия; следващият със същото име получава „Име#2“. Познава се по ключа, извлечен от паролата в приложението. */
+  async hi(ws, d, m) {
+    if (typeof m.user !== 'string' || !USER_RE.test(m.user) || typeof m.key !== 'string' || !KEY_RE.test(m.key)) return this.send(ws, { t: 'no', code: 'bad' });
+    const name = m.user.normalize('NFC'), hash = await hex('681-priyateli|' + m.key), names = Array.from({ length: MAX.same }, (_, i) => (i ? `${name}#${i + 1}` : name)); let me = null, free = null;
+    for (const n of names) { const x = this.q('SELECT id, name, hash FROM users WHERE low = ?', n.toLowerCase())[0]; if (!x) { free = n; break; } if (x.hash === hash) { me = x; break; } }
+    if (!me) {
+      const day = Math.floor(Date.now() / 864e5), n = this.q('SELECT n FROM regs WHERE ip = ? AND day = ?', d.ip, day)[0]?.n || 0; if (!free || n >= MAX.newPerIp) return this.send(ws, { t: 'no', code: 'full' });
+      this.q('INSERT INTO regs VALUES (?, ?, 1) ON CONFLICT (ip, day) DO UPDATE SET n = n + 1', d.ip, day); this.q('DELETE FROM regs WHERE day < ?', day);
+      me = this.q('INSERT INTO users (name, low, hash, made) VALUES (?, ?, ?, ?) RETURNING id, name', free, free.toLowerCase(), hash, Date.now())[0];
+    }
+    const mine = this.all().filter((x) => x.d.u === me.id).sort((a, b) => a.d.at - b.d.at); for (const x of mine.slice(0, Math.max(0, mine.length - MAX.perUser + 1))) x.ws.close(1008, 'many');
+    ws.serializeAttachment({ ...d, u: me.id, name: me.name, host: false, link: null, hero: null }); this.send(ws, { t: 'me', id: me.id, name: me.name }); this.tell(me.id); this.tellFriends(me.id);
+  }
+
+  friends(u) { return this.q('SELECT x.b AS id FROM links x JOIN links y ON y.a = x.b AND y.b = x.a WHERE x.a = ?', u).map((r) => r.id); }
+  isFriend(a, b) { return this.q('SELECT 1 FROM links WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', a, b, b, a).length === 2; }
+  view(u, on) {
+    const live = (id) => { const s = on.filter((x) => x.d.u === id), h = s.find((x) => x.d.host); return { on: s.length > 0, host: !!h, link: h?.d.link || null, hero: s.find((x) => x.d.hero)?.d.hero || null }; };
+    const out = this.q('SELECT u.id, u.name, y.a IS NOT NULL AS both FROM links x JOIN users u ON u.id = x.b LEFT JOIN links y ON y.a = x.b AND y.b = x.a WHERE x.a = ? ORDER BY u.low', u);
+    return { t: 'list', friends: out.filter((r) => r.both).map((r) => ({ id: r.id, name: r.name, ...live(r.id) })), sent: out.filter((r) => !r.both).map((r) => ({ id: r.id, name: r.name })),
+      asks: this.q('SELECT u.id, u.name FROM links x JOIN users u ON u.id = x.a LEFT JOIN links y ON y.a = x.b AND y.b = x.a WHERE x.b = ? AND y.a IS NULL ORDER BY u.low LIMIT 50', u) };
+  }
+  tell(...ids) { const on = this.all(); for (const id of new Set(ids)) { const to = on.filter((x) => x.d.u === id); if (to.length) { const v = this.view(id, on); for (const x of to) this.send(x.ws, v); } } }
+  tellFriends(u) { this.tell(...this.friends(u)); }
+
+  add(ws, d, m) {
+    const name = typeof m.name === 'string' ? m.name.trim().normalize('NFC') : ''; const x = NAME_RE.test(name) ? this.q('SELECT id FROM users WHERE low = ?', name.toLowerCase())[0] : null;
+    if (!x) return this.send(ws, { t: 'no', code: 'who' }); if (x.id === d.u) return this.send(ws, { t: 'no', code: 'self' });
+    const have = this.q('SELECT COUNT(*) AS n FROM links WHERE a = ?', d.u)[0].n, open = have - this.friends(d.u).length, asked = this.q('SELECT 1 FROM links WHERE a = ? AND b = ?', x.id, d.u).length;
+    if (have >= MAX.friends || (!asked && open >= MAX.sent)) return this.send(ws, { t: 'no', code: 'many' });
+    this.q('INSERT OR IGNORE INTO links VALUES (?, ?)', d.u, x.id); this.send(ws, { t: 'ok', what: asked ? 'friend' : 'sent' }); this.tell(d.u, x.id);
+  }
+  /** Код за покана: който го ползва, става приятел веднага, защото собственикът му сам го е дал. За линк: седмица и до 20 души; once (от играта): 10 минути и един човек. */
+  code(ws, d, once) {
+    const now = Date.now(), old = once ? null : this.q('SELECT code FROM codes WHERE user = ? AND left > 1 AND until > ?', d.u, now + WEEK / 2)[0]; let code = old?.code;
+    if (!code) { this.q('DELETE FROM codes WHERE user = ? AND until < ?', d.u, now); if (this.q('SELECT COUNT(*) AS n FROM codes WHERE user = ?', d.u)[0].n >= 20) return this.send(ws, { t: 'no', code: 'many' }); this.q('INSERT INTO codes VALUES (?, ?, ?, ?)', code = newCode(), d.u, now + (once ? SOON : WEEK), once ? 1 : 20); }
+    this.send(ws, { t: 'code', code, once });
+  }
+  use(ws, d, m) {
+    const c = typeof m.code === 'string' && CODE_RE.test(m.code) ? this.q('SELECT c.user AS id, u.name FROM codes c JOIN users u ON u.id = c.user WHERE c.code = ? AND c.until > ? AND c.left > 0', m.code, Date.now())[0] : null;
+    if (!c) return this.send(ws, { t: 'no', code: 'old' }); if (c.id === d.u) return this.send(ws, { t: 'no', code: 'self' });
+    if (!this.isFriend(d.u, c.id)) {
+      for (const u of [d.u, c.id]) if (this.q('SELECT COUNT(*) AS n FROM links WHERE a = ?', u)[0].n >= MAX.friends) return this.send(ws, { t: 'no', code: 'many' });
+      this.q('INSERT OR IGNORE INTO links VALUES (?, ?), (?, ?)', d.u, c.id, c.id, d.u); this.q('UPDATE codes SET left = left - 1 WHERE code = ?', m.code); this.tell(d.u, c.id);
+    }
+    this.send(ws, { t: 'ok', what: 'friend', name: c.name });
+  }
+  accept(ws, d, id) {
+    if (!this.q('SELECT 1 FROM links WHERE a = ? AND b = ?', id, d.u).length) return; if (this.q('SELECT COUNT(*) AS n FROM links WHERE a = ?', d.u)[0].n >= MAX.friends) return this.send(ws, { t: 'no', code: 'many' });
+    this.q('INSERT OR IGNORE INTO links VALUES (?, ?)', d.u, id); this.tell(d.u, id);
+  }
+  drop(d, id) { this.q('DELETE FROM links WHERE (a = ? AND b = ?) OR (a = ? AND b = ?)', d.u, id, id, d.u); this.tell(d.u, id); }
+  /** Писмо за пряка връзка: само между приятели. Първото отива при този, който е пуснал свят, отговорът при точния компютър. */
+  rtc(ws, d, m, id) {
+    if (typeof m.d !== 'string' || !this.isFriend(d.u, id)) return this.send(ws, { t: 'no', code: 'rtc', n: m.n });
+    const to = this.all().find((x) => x.d.u === id && (m.sid ? x.d.sid === m.sid : x.d.host)); if (!to) return this.send(ws, { t: 'no', code: 'rtc', n: m.n });
+    this.send(to.ws, { t: 'rtc', id: d.u, sid: d.sid, n: String(m.n || '').slice(0, 40), d: m.d });
+  }
+
+  gone(ws) { const d = ws.deserializeAttachment() || {}; this.rate.delete(d.sid); if (!d.u) return; ws.serializeAttachment({ ip: d.ip, sid: d.sid, at: d.at }); this.tellFriends(d.u); }
+  webSocketClose(ws) { try { ws.close(); } catch { /* вече е затворена */ } this.gone(ws); }
+  webSocketError(ws) { this.gone(ws); }
+  /** Заспал компютър не казва довиждане: който мълчи, вече не е онлайн. */
+  async alarm() {
+    const now = Date.now(); for (const { ws, d } of this.all()) if (now - Math.max(d.at, +this.state.getWebSocketAutoResponseTimestamp(ws) || 0) > STALE || (!d.u && now - d.at > 60e3)) { try { ws.close(1001, 'silent'); } catch { /* няма я */ } this.gone(ws); }
+    if (this.all().length) await this.state.storage.setAlarm(now + SWEEP);
+  }
+}

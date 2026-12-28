@@ -18,6 +18,13 @@ export function serverOrigin(input) {
   return u.origin;
 }
 
+/** Покана с едно натискане: zemia681://join/<линк>. Идва отвън (браузър), затова се приемат само адреси на trycloudflare.com. → https адрес или null */
+export const INVITE = 'zemia681';
+export function inviteFrom(argv) {
+  for (const a of argv || []) { const m = /^zemia681:\/\/join\/([a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9-]+)*\.trycloudflare\.com)\/?$/i.exec(String(a).slice(0, 300)); if (m) return 'https://' + m[1].toLowerCase(); }
+  return null;
+}
+
 /** Защо няма отговор: по вида на адреса се вижда какво е объркано. */
 export function noAnswer(origin) {
   const h = new URL(origin).hostname.replace(/^\[|\]$/g, '');
@@ -50,4 +57,10 @@ const canListen = (port, host) => new Promise((ok) => {
 export async function freePort(preferred = DEFAULT_PORT, tries = 20) {
   for (let p = preferred; p < preferred + tries && p < 65536; p++) if (await canListen(p, '0.0.0.0') && await canListen(p, '127.0.0.1')) return p;
   throw new Error(`Няма свободен порт между ${preferred} и ${preferred + tries - 1}. Затвори другия сървър и опитай пак.`);
+}
+
+/** Кодът от покана за приятел: zemia681://friend/<код> от браузъра или самият линк, поставен в полето. Иначе ''. */
+export function friendFrom(argv) {
+  for (const a of argv || []) { const m = /^(?:zemia681:\/\/friend|https:\/\/priyateli-681\.zmeiova-zemia\.workers\.dev\/p)\/([a-z2-7]{20})\/?$/.exec(String(a).trim()); if (m) return m[1]; }
+  return '';
 }

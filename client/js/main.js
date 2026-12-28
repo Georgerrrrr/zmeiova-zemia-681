@@ -175,7 +175,9 @@ function updatePlayer(dt) {
   if (dancing) { const q = horoPose(h, srvNow()), dx = q.x - body.x, dz = q.z - body.z, d = Math.hypot(dx, dz), v = Math.min(5, d / Math.max(dt, 0.004)); if (d > 1e-3) { vx = dx / d * v; vz = dz / d * v; } body.vx = vx; body.vz = vz; turnTo(d > 1.2 ? Math.atan2(dx, dz) : q.yaw, dt * 9); }
   // плавно ускорение
   const acc = !(body.grounded || body.swimming) ? 4 : dodge || dancing || body.swimming ? 14 : vx || vz ? 8 : 12; // тръгва меко (~0,37 сек до пълна скорост), спира малко по-бързо
-  body.vx = (body.vx || 0) + (vx - (body.vx || 0)) * Math.min(1, dt * acc); body.vz = (body.vz || 0) + (vz - (body.vz || 0)) * Math.min(1, dt * acc);
+  if (body.grounded && !dodge && !dancing && !body.swimming && !m.mounted) { // на крак: и самото ускорение расте плавно, затова няма рязък тласък при тръгване, завой и спиране
+    const w = vx || vz ? 16 : 21, e = Math.exp(-w * dt); for (const [v, a, to] of [['vx', 'ax', vx], ['vz', 'az', vz]]) { const d = (body[v] || 0) - to, q = ((body[a] || 0) + w * d) * dt; body[v] = to + (d + q) * e; body[a] = ((body[a] || 0) - w * q) * e; }
+  } else { body.ax = body.az = 0; body.vx = (body.vx || 0) + (vx - (body.vx || 0)) * Math.min(1, dt * acc); body.vz = (body.vz || 0) + (vz - (body.vz || 0)) * Math.min(1, dt * acc); }
   const ox = body.x, oz = body.z;
   step(body, body.vx, body.vz, dt);
   speedNow += (Math.hypot(body.x - ox, body.z - oz) / Math.max(dt, 1e-3) - speedNow) * Math.min(1, dt * 12);

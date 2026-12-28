@@ -1,5 +1,7 @@
 // Общи константи за клиент и сървър. Собственик: lead.
 /** Приемник на докладите от F2 (cloud/doklad-worker.js): 'https://….workers.dev/report'. Празно = няма приемник. Само адрес, НИКОГА ключ. */
+/** Списъкът с приятели в лаунчера (cloud/priyateli-worker.js). */
+export const FRIENDS_URL = 'wss://priyateli-681.zmeiova-zemia.workers.dev/ws';
 export const REPORT_URL = 'https://dokladi-681.zmeiova-zemia.workers.dev/report';
 export const WORLD_SEED = 1337;
 export const WORLD_W = 4800, WORLD_D = 3104; // м; x: -2400..2400 (запад→изток), z: -1552..1552 (СЕВЕР = -z)

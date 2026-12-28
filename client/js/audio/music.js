@@ -3,13 +3,13 @@ import { hashStr } from './dsp.js';
 import { BEAT } from '../../../shared/horo.js';
 import { HORO_SEC } from './horo.js';
 const REC = { title: 'long_road_ahead', boss: ['black_vortex', null, 'volatile_reaction'] }; // null = собствената генеративна тема
-const FADE = { combat: 0.5, boss: 0.6, horo: 0.8 }, SLIP = 0.12; // толкова може да се размине хорото със стъпките, преди да се нагласи
+const FADE = { combat: 0.5, boss: 0.6, horo: 0.8, town: 4, explore: 5 }, SLIP = 0.12; // толкова може да се размине хорото със стъпките, преди да се нагласи
 
 export function createMusic({ ctx, out, pool }) {
   const seed = (Math.random() * 1e9) | 0, idx = {}, live = new Set();
   let want = 'title', cur = null, pending = null, tag = 0, restUntil = 0, played = 0, since = ctx.currentTime, wantAt = 0, beatNow = null, bossN = hashStr(String(seed)) % 3, spareCombat = null, spareBusy = false, fixedAt = 0;
 
-  const kind = (t) => (t.startsWith('combat') ? 'combat' : t === 'boss' ? 'boss' : t === 'horo' ? 'horo' : t.startsWith('town') ? 'town' : t === 'title' ? 'title' : 'explore');
+  const kind = (t) => (t.startsWith('combat') ? 'combat' : t === 'boss' ? 'boss' : t === 'horo' ? 'horo' : t.startsWith('town') || t === 'inn' ? 'town' : t === 'title' ? 'title' : 'explore');
   const next = (t) => (idx[t] = (idx[t] ?? Math.floor(Math.random() * 3)) + 1);
   function toBuffer(s) { const b = ctx.createBuffer(2, s.L.length, s.sr); b.copyToChannel(s.L, 0); b.copyToChannel(s.R, 1); return { b, body: s.body }; }
   function fade(v, sec) {
@@ -57,7 +57,7 @@ export function createMusic({ ctx, out, pool }) {
     if (!seg) { restUntil = ctx.currentTime + 10; return; }
     if (chain && cur && cur.theme === theme) { cur.next = true; cur = startSeg(theme, seg, cur.end, 0, 0, hi); }
     else if (theme === 'horo') { const v = startHoro(seg, hi); if (!v) { request(theme, false); return; } for (const x of live) if (x !== v) fade(x, x.theme === 'horo' ? 0.25 : FADE.horo); cur = v; }
-    else { const f = FADE[kind(theme)] || 2.5; quiet(f); cur = startSeg(theme, seg, 0, Math.min(f, 1.5)); }
+    else { const f = FADE[kind(theme)] || 2.5; quiet(f); cur = startSeg(theme, seg, 0, f > 2 ? f * 0.7 : f); /* старата тема заглъхва, докато новата се надига */ }
     played++;
   }
   function tick() {
@@ -91,7 +91,7 @@ export function createMusic({ ctx, out, pool }) {
       if (kind(theme) === 'combat' && kind(want) === 'combat') return;
       if (kind(theme) === 'combat' && spareCombat) theme = spareCombat.theme;
       if (theme === want) return;
-      want = theme; wantAt = ctx.currentTime + delay; if (kind(theme) !== 'explore') restUntil = 0;
+      want = theme; wantAt = ctx.currentTime + delay; restUntil = 0; /* ново място: музиката му започва и насред пауза */
     },
     /** Своя песен за хорото {url, gain} или null = нашата. */
     /** drift: с колко секунди музиката на хорото изостава от стъпките. */

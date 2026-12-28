@@ -77,7 +77,7 @@ vec3 g1 = mix(A.c, rd(0, p.yx * 0.071 + 0.37, dx.yx * 0.071, dy.yx * 0.071).c, f
 vec3 tint = vTint.rgb * vTint.rgb, dry = vec3(dot(tint, vec3(0.5, 0.45, 0.1))) * vec3(1.25, 1.08, 0.66); tint = mix(tint, dry, smoothstep(0.48, 0.78, nz.r * 0.6 + nf.g * 0.4) * 0.38);
 A.c = tint * g1 * (0.78 + nf.r * 0.42); A.n *= 0.9; float moist = 0.0;
 vec3 gF = A.c; float gk = 0.0;
-{ gk = uGrassR.z * smoothstep(uGrassR.x, uGrassR.y, dist) * step(vTint.a, 0.5); if (gk > 0.0) { float tu = texture2D(uNoise, p * 0.17).g * 0.55 + nz.g * 0.45; A.c *= mix(vec3(1.0), GRASS_K * mix(0.62, 1.38, smoothstep(0.3, 0.7, tu)), gk); gF = A.c; } } // отвъд тревата: нейният цвят и туфи, за да няма ръб
+{ gk = uGrassR.z * smoothstep(uGrassR.x, uGrassR.y, dist) * step(vTint.a, 0.5); if (gk > 0.0) { float tu = texture2D(uNoise, p * 0.17).g * 0.55 + nz.g * 0.45; A.c *= mix(vec3(1.0), GRASS_K * mix(0.84, 1.16, smoothstep(0.3, 0.7, tu)), gk); gF = A.c; } } // отвъд тревата: нейният цвят и туфи, за да няма ръб
 float wF = clamp(vSplat.z * 1.35 - 0.12 + (nz.g - 0.5) * 0.7, 0.0, 1.0);
 { float wv = rg.g > 0.45 ? smoothstep(0.45, 0.66, rg.g) : smoothstep(0.45, 0.25, rg.g) * smoothstep(0.42, 0.56, nf.g * 0.6 + nz.b * 0.35), wf = wF * (1.0 - far * 0.25); vec4 t = vec4(vec3(0.8 + 0.4 * nz.r), 1.0); push(5.0, 0.23, wf, t); push(rg.g > 0.45 ? 15.0 : 14.0, rg.g > 0.45 ? 0.25 : 0.30, wf * wv, t); } // букова шума, борови игли
 float hy = vWPos.y + (nz.r - 0.5) * 24.0 + (nf.g - 0.5) * 34.0, stp = nW.y + (nz.r - 0.5) * 0.14 + (nz.a - 0.5) * 0.06, dry1 = 1.0 - clamp(vSplat.x * 1.6 + vSplat.y * 1.6, 0.0, 1.0);
@@ -133,7 +133,7 @@ export function groundHD(T, noiseTex, quality) {
         float k = clamp((distance(wp, uCam.xz) / r - 0.68) / 0.27, 0.0, 1.0); transformed.y = mix(position.y, aMorph, k); }
         vTint = aTint; { float L = floor(aTint.a * 255.0 / 40.0 + 0.2); vTint.a = (aTint.a * 255.0 - L * 40.0) / 15.0; } vSplat = aSplat; vN = normal;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;').replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(objectNormal, 0.0)).xyz);');
-    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', '#define GAIN 1.08\n#define KC\n#define GRASS_K vec3(0.62, 0.72, 0.5)\nuniform vec4 uGrassR;\n' + COMMON(FALL.ground.length, 10, FALL.ground) + G_PARS).replace('#include <map_fragment>', G_MAP)
+    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', '#define GAIN 1.08\n#define KC\n#define GRASS_K vec3(0.88, 0.90, 0.78)\nuniform vec4 uGrassR;\n' + COMMON(FALL.ground.length, 10, FALL.ground) + G_PARS).replace('#include <map_fragment>', G_MAP)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(gNW), 0.0)).xyz);'));
   }, 'terrHD' + quality);
   m.userData.morph = { value: new THREE.Vector2(100, 0) }; m.defines = { ...m.defines, ...(quality === 'ultra' ? { ULTRA: 1 } : {}) }; return m;

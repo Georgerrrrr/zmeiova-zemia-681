@@ -63,10 +63,16 @@ export const report = {
       text.placeholder = kind === 'bug' ? T('Какво се случи? Какво правеше точно преди това?') : T('Какво би направило играта по-хубава?');
     }
     async function choose(f) { const me = ++turn; say(''); try { const b = await shrink(f); if (me === turn && shown) { own = true; setShot(b); } } catch { if (me === turn && shown) { say(T('Тази картинка не може да се отвори. Избери jpg, png или webp.')); ctx.sfx('error'); } } }
+    /** Ctrl+V: картинка от клипборда (Win+Shift+S, Print Screen, копирана картинка) става снимка на доклада; текстът си се поставя както винаги. */
+    function paste(e) {
+      if (!shown || busy || !text.isConnected || !el.offsetParent) return;
+      const f = [...(e.clipboardData?.items || [])].find((i) => i.kind === 'file' && i.type.startsWith('image/'))?.getAsFile(); if (!f) return;
+      e.preventDefault(); e.stopPropagation(); choose(f).then(() => { if (own && shot) ctx.toast(T('Снимката е поставена.'), 'info'); });
+    }
     /** Светът се снима в същия миг, в който е натиснат F2: прозорците не са в картината. */
     async function shoot() { const me = ++turn; own = false; let p = null; try { p = actions.snapshot(); } catch { /* без снимка */ } setShot(null); try { let b = await p; if (b && b.size > MAX_JPG) b = await shrink(b); if (me === turn && shown && !own) setShot(b || null); } catch { /* без снимка */ } }
     function form() {
-      fill(el, seg, text, left, h('div', { class: 'rrow' }, pic, h('div', { class: 'col' }, h('label', { class: 'check' }, attach, T('Прикачи снимка')), btn(T('Избери друга картинка'), () => file.click(), 'small'), file)),
+      fill(el, seg, text, left, h('div', { class: 'rrow' }, pic, h('div', { class: 'col' }, h('label', { class: 'check' }, attach, T('Прикачи снимка')), btn(T('Избери друга картинка'), () => file.click(), 'small'), h('small', { class: 'dim' }, T('или направи скрийншот и натисни Ctrl+V тук')), file)),
         h('small', { class: 'dim' }, T('С доклада се пращат още: името, нивото и мястото на героя, поръките и целта му, версията, качеството и бързината на картината, видеокартата, езикът и последните грешки. Без пароли и адреси.')), said, h('div', { class: 'acts end' }, save, send));
       kinds(); count(); look();
     }
@@ -96,8 +102,8 @@ export const report = {
     }
     return {
       el, refresh() {},
-      open() { if (shown) return; shown = true; if (busy) return; try { info = actions.reportInfo(); } catch { info = {}; } shoot(); say(''); form(); text.focus(); },
-      close() { shown = false; if (!busy) { turn++; setShot(null); } },
+      open() { if (shown) return; shown = true; document.addEventListener('paste', paste, true); if (busy) return; try { info = actions.reportInfo(); } catch { info = {}; } shoot(); say(''); form(); text.focus(); },
+      close() { shown = false; document.removeEventListener('paste', paste, true); if (!busy) { turn++; setShot(null); } },
     };
   },
 };
