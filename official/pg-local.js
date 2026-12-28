@@ -8,12 +8,14 @@ import { createHash, randomBytes } from 'node:crypto';
 const win = process.platform === 'win32', PKG = `@embedded-postgres/${win ? 'windows' : process.platform}-${process.arch}`;
 export function binDir() { try { return path.join(path.dirname(createRequire(import.meta.url).resolve(PKG)), '..', 'native', 'bin'); } catch { return null; } }
 
-// PostgreSQL под Windows не тръгва от папка с кирилица и не пише в такава: тогава и програмата, и данните стоят в C:\\ProgramData\\Zemia681.
+// PostgreSQL под Windows не тръгва от папка с кирилица и не пише в такава: тогава и програмата, и данните стоят в C:\ProgramData\Zemia681.
 const plain = (p) => !win || /^[\x20-\x7e]+$/.test(p), SAFE = path.join(process.env.ProgramData || 'C:\\ProgramData', 'Zemia681'); let bins = null;
+/** Файл по файл: fs.cpSync на Node 22 под Windows спира цялата програма без съобщение при път с кирилица. */
+function copy(from, to) { fs.mkdirSync(to, { recursive: true }); for (const e of fs.readdirSync(from, { withFileTypes: true })) (e.isDirectory() ? copy : fs.copyFileSync)(path.join(from, e.name), path.join(to, e.name)); }
 function safeBins() {
   const from = path.join(binDir(), '..'); if (plain(from)) return binDir();
   const v = JSON.parse(fs.readFileSync(path.join(from, '..', 'package.json'), 'utf8')).version, to = path.join(SAFE, 'postgres-' + v);
-  if (!fs.existsSync(to)) { const tmp = `${to}.${process.pid}`; fs.cpSync(from, tmp, { recursive: true }); fs.renameSync(tmp, to); }
+  if (!fs.existsSync(to)) { const tmp = `${to}.${process.pid}`; copy(from, tmp); fs.renameSync(tmp, to); }
   return path.join(to, 'bin');
 }
 /** Къде е базата на този запис. Файлът db.path пътува с папката: преместена или преименувана, тя пак намира своя свят. */
