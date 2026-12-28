@@ -16,7 +16,7 @@ const guard = setTimeout(() => { console.error('НЕ МИНА: твърде дъ
 const start = async (h) => { await h.click('#hostOpen'); await h.click('#hostForm .gold'); await h.waitForSelector('#hosting:not([hidden])', { timeout: 90000 }); }, sees = (p, name, t = 60000) => p.waitForFunction((n) => [...__game.state.ents.values()].some((e) => e.name === n), name, { timeout: t });
 async function hostAlone() {
   const [a, h] = await open('Борис' + tag); step('домакинът е в списъка'); await h.waitForSelector('#friendsList .ask .gold', { timeout: 400000 }); await h.click('#friendsList .ask .gold'); await start(h); const w = gamePage(a); await h.click('#enter'); const p = await w; await play(p, 'Домакин'); step('пуснал е свят и е вътре');
-  await sees(p, 'Гостенин', 200000); step('гостът дойде от другия компютър'); await sleep(5000); await p.screenshot({ path: 'dist/ci/domakin.png' });
+  await sees(p, 'Гостенин', 200000); step('гостът дойде от другия компютър'); await sleep(40000); /* гостът мери връзката */ await p.screenshot({ path: 'dist/ci/domakin.png' });
   await p.evaluate(() => { history.replaceState(history.state, '', '#update=reload'); }); await sleep(3000); await p.waitForFunction(() => window.__game?.state.phase === 'game', null, { timeout: 90000 }); step('презаредих'); await sees(p, 'Гостенин', 90000); step('гостът се върна сам'); await sleep(15000);
 }
 async function guestAlone() {
