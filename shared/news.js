@@ -3,7 +3,10 @@
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
   { v: '0.3.56', date: '2026-12-29',
-    changed: [['Пращаш колкото искаш доклади един след друг, без да чакаш', 'Send as many reports as you like, one after another, with no waiting']] },
+    changed: [['Нова трева: мека поляна от истински стръкове, която се полюшва от вятъра', 'New grass: soft meadows of real blades swaying in the wind'],
+      ['Героят тръгва, завива и спира по-плавно', 'Your hero starts, turns and stops more smoothly'],
+      ['Стрелката на голямата карта се движи и върти заедно с теб', 'The arrow on the big map moves and turns along with you'],
+      ['Пращаш колкото искаш доклади един след друг, без да чакаш', 'Send as many reports as you like, one after another, with no waiting']] },
   { v: '0.3.55', date: '2026-12-28',
     added: [['Приятели в началния екран: виждаш кой е онлайн, с кой герой играе и кой е пуснал свят', 'Friends in the launcher: see who is online, which hero they play and who is hosting a world'],
       ['Добавяш приятел с „Покани приятел“ и линк, или направо в играта: десен бутон върху играча и „Добави приятел“', 'Add a friend with an invite link, or right in the game: right-click a player and choose “Add friend”'],
