@@ -29,8 +29,8 @@ test('инсталаторът се проверява и цял файл не �
 });
 test('изтеглените версии отиват до играта и се връщат, бележките остават', (t) => {
   const d = tmp(t), home = path.join(d, 'igra'), far = path.join(d, 'друг диск', 'игра-igra'); fs.mkdirSync(path.join(home, '0.3.52'), { recursive: true }); fs.writeFileSync(path.join(home, 'bad.json'), '{"version":"0.3.51"}');
-  assert.equal(moveHome(home, null, 'dir'), false); assert.ok(fs.existsSync(path.join(home, '0.3.52')));
-  assert.equal(moveHome(home, far, 'dir'), true); assert.equal(fs.realpathSync(home), fs.realpathSync(far)); assert.deepEqual(fs.readdirSync(far), ['bad.json']); assert.equal(moveHome(home, far, 'dir'), false);
+  assert.equal(moveHome(home, null), false); assert.ok(fs.existsSync(path.join(home, '0.3.52')));
+  assert.equal(moveHome(home, far), true); assert.equal(fs.realpathSync(home), fs.realpathSync(far)); assert.deepEqual(fs.readdirSync(far), ['bad.json']); assert.equal(moveHome(home, far), false);
   fs.mkdirSync(path.join(home, '0.3.55')); assert.ok(fs.existsSync(path.join(far, '0.3.55')));
-  assert.equal(moveHome(home, null, 'dir'), true); assert.equal(fs.lstatSync(home).isSymbolicLink(), false); assert.equal(fs.readFileSync(path.join(home, 'bad.json'), 'utf8'), '{"version":"0.3.51"}'); assert.ok(fs.existsSync(path.join(far, '0.3.55')), 'старото място не се пипа през връзката');
+  assert.equal(moveHome(home, null), true); assert.equal(fs.lstatSync(home).isSymbolicLink(), false); assert.equal(fs.readFileSync(path.join(home, 'bad.json'), 'utf8'), '{"version":"0.3.51"}'); assert.ok(fs.existsSync(path.join(far, '0.3.55')), 'старото място не се пипа през връзката');
 });

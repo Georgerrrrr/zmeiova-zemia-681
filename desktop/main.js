@@ -1,8 +1,7 @@
 // 681: Земя на змейове. Приложение за компютър: сам, сървър за приятели или влизане в чужд сървър.
 import { randomUUID } from 'node:crypto';
 import { createUpdater, FEED } from './updater.js';
-import { spawn } from 'node:child_process';
-import { checkPlace, getSetup, settleHome, targetIn } from './place.js';
+import { checkPlace, getSetup, runSetup, settleHome, targetIn } from './place.js';
 import { createHeroStore, give, LEAVE, peek, shownLevel } from './heroes.js';
 import { createAccounts, giveAccount } from './accounts.js';
 import { canHold, clipNow, holdMouse } from './mouse.js';
@@ -237,7 +236,7 @@ handle('movePlace', async () => {
   const r = await dialog.showOpenDialog(launcher, { title: 'Къде да се премести играта?', buttonLabel: 'Премести тук', properties: ['openDirectory', 'createDirectory'], defaultPath: path.dirname(INSTALLED) }); if (r.canceled) return { canceled: true };
   const to = targetIn(r.filePaths[0], INSTALLED); checkPlace(to, 1.6e9);
   const setup = await getSetup({ feed: process.env.Z681_FEED || FEED, dir: path.join(DATA, 'instalator'), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onProgress: (p) => launcher?.webContents.send('move', p) });
-  await new Promise((ok, no) => { const p = spawn(setup, ['--updated', '--force-run', `/D=${to}`], { detached: true, stdio: 'ignore', windowsVerbatimArguments: true }); p.once('error', no); p.once('spawn', () => { p.unref(); ok(); }); }); // /D е последен и без кавички
+  await runSetup(setup, to);
   setTimeout(() => app.quit(), 300); return { to };
 }, true);
 handle('paste', async () => ({ text: String(await clipboard.readText()).slice(0, 2000) }));

@@ -1,5 +1,6 @@
 // Къде стои играта на Windows: преместване от началния екран и мястото на изтеглените версии. Записите и героите не се пипат, те са в <данни>.
 import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -35,6 +36,11 @@ export async function getSetup({ feed, dir, fetch, onProgress = () => {} }) {
   if (got !== s.size || await sum(part) !== s.sha512) { fs.rmSync(part, { force: true }); throw new Error('Свалените файлове дойдоха повредени. Опитай пак.'); }
   fs.renameSync(part, out); return out;
 }
+/** Пуска инсталатора към новото място. /D трябва да е последен и без кавички, затова редът се подава дословно, а пътят до самия файл сам си слага кавичките. */
+export const runSetup = (setup, to) => new Promise((ok, no) => {
+  const p = spawn(setup, ['--updated', '--force-run', `/D=${to}`], { argv0: `"${setup}"`, windowsVerbatimArguments: true, detached: true, stdio: 'ignore' });
+  p.once('error', no); p.once('spawn', () => { p.unref(); ok(p); });
+});
 /** Играта е на друг диск → и изтеглените версии (<данни>/igra) отиват до нея, а на старото място остава връзка. Върне ли се на диска на данните, връзката си отива.
  *  Вика се само когато работим от инсталираната версия, не от изтеглена. → true, ако нещо е сменено */
 export function settleHome({ home, installed, link = 'junction' }) {

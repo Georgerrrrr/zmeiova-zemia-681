@@ -3,7 +3,7 @@ name: Вид на инсталатора (Windows)
 on:
   workflow_dispatch:
   push:
-    paths: ['desktop/build/**', 'desktop/electron-builder.yml', 'tools/ci/installer-look.ps1', '.github/workflows/instalator-vid.yml']
+    paths: ['desktop/build/**', 'desktop/electron-builder.yml', 'desktop/place.js', 'tools/ci/installer-look.ps1', '.github/workflows/instalator-vid.yml']
 concurrency: { group: instalator-vid, cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
@@ -15,6 +15,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - run: node --test tests/place.test.js
       - run: npm --prefix desktop ci --ignore-scripts
       - name: Малка проба вместо цялата игра
         shell: pwsh

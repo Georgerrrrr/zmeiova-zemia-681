@@ -16,6 +16,7 @@
   Var zNoIcon
   Var zBmpInstall
   Var zBmpPlay
+  Var zBmpChange
 !endif
 
 !macro zPlace ID X Y W H
@@ -52,12 +53,16 @@
       InitPluginsDir
       File "/oname=$PLUGINSDIR\banner.bmp" "${BUILD_RESOURCES_DIR}\banner.bmp"
       File "/oname=$PLUGINSDIR\b-install.bmp" "${BUILD_RESOURCES_DIR}\b-install.bmp"
+      File "/oname=$PLUGINSDIR\b-change.bmp" "${BUILD_RESOURCES_DIR}\b-change.bmp"
       File "/oname=$PLUGINSDIR\b-play.bmp" "${BUILD_RESOURCES_DIR}\b-play.bmp"
       CreateFont $zFont "Segoe UI" 10 400
       CreateFont $zFontSmall "Segoe UI" 9 400
       System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\banner.bmp", i 0, i 0, i 0, i 0x10) p .r1'
       System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\b-install.bmp", i 0, i 0, i 0, i 0x10) p .r2'
       System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\b-play.bmp", i 0, i 0, i 0, i 0x10) p .r3'
+      System::Call 'user32::LoadImageW(p 0, w "$PLUGINSDIR\b-change.bmp", i 0, i 0, i 0, i 0x10) p .r4'
+      StrCpy $zBmpChange $4
+      System::Call 'dwmapi::DwmSetWindowAttribute(p $HWNDPARENT, i 20, *i 1, i 4)' ; тъмна горна лента, където Windows я има
       StrCpy $zBmpInstall $2
       StrCpy $zBmpPlay $3
       ; прозорец с вътрешност 560 × 400, в средата на екрана
@@ -137,9 +142,10 @@
       Pop $zPath
       SetCtlColors $zPath ${Z_INK} 1B1412
       SendMessage $zPath ${WM_SETFONT} $zFont 1
-      nsDialogs::CreateControl BUTTON ${DEFAULT_STYLES}|${WS_TABSTOP} 0 414 27 106 28 "Промени…"
+      nsDialogs::CreateControl BUTTON ${DEFAULT_STYLES}|${WS_TABSTOP}|0x8080 0 414 27 106 28 "Промени…"
       Pop $0
-      SendMessage $0 ${WM_SETFONT} $zFont 1
+      System::Call 'uxtheme::SetWindowTheme(p r0, w " ", w " ")'
+      SendMessage $0 ${BM_SETIMAGE} 0 $zBmpChange
       ${NSD_OnClick} $0 zBrowse
       nsDialogs::CreateControl STATIC ${DEFAULT_STYLES} 0 40 60 480 18 ""
       Pop $zSpace
@@ -238,6 +244,10 @@
       nsDialogs::Create 1018
       Pop $0
       SetCtlColors $0 ${Z_INK} ${Z_BG}
+      GetDlgItem $0 $HWNDPARENT 2 ; готово е: и X затваря
+      EnableWindow $0 1
+      System::Call 'user32::GetSystemMenu(p $HWNDPARENT, i 0) p .r0'
+      System::Call 'user32::EnableMenuItem(p r0, i 0xF060, i 0)'
       nsDialogs::CreateControl STATIC ${DEFAULT_STYLES}|${SS_CENTER} 0 40 28 480 24 "Готово. Змейовете те чакат."
       Pop $0
       SetCtlColors $0 ${Z_INK} ${Z_BG}

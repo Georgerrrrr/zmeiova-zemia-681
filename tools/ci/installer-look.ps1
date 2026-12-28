@@ -15,7 +15,7 @@ function Named($p, $re) { $w = Win $p; if ($w) { foreach ($k in Kids $w) { if ($
 function Click($k) { [W]::PostMessage([IntPtr]$k.Current.NativeWindowHandle, 0xF5, [IntPtr]::Zero, [IntPtr]::Zero) | Out-Null }
 function Setup($v) { (Get-ChildItem "dist/$v/*-instalator.exe").FullName }
 function Lnk { Test-Path "$([Environment]::GetFolderPath('Desktop'))\681*.lnk" }
-$reg = { (Get-ChildItem HKCU:\Software | Get-ItemProperty -ErrorAction Ignore | Where-Object InstallLocation -match 'zmeiova').InstallLocation }
+$reg = { (Get-ChildItem HKCU:\Software | Get-ItemProperty -ErrorAction Ignore | Where-Object InstallLocation -match 'ZemiaNaZmeiove').InstallLocation }
 
 # 1. Нова инсталация в избрана папка с кирилица, без икона
 New-Item -ItemType Directory 'C:\Игри' | Out-Null; Set-Content 'C:\Игри\чуждо.txt' 'x'
@@ -35,7 +35,9 @@ $t = Get-Date; $p = Start-Process (Setup '0.3.99') -ArgumentList '--updated', '-
 Check ((& $reg) -eq $dir.FullName) 'остава в избраната папка'; Check (-not (Lnk)) 'още е без икона'
 
 # 3. Преместване от лаунчера, с /D
-$to = 'C:\Нова папка\' + $dir.Name; $p = Start-Process (Setup '0.3.99') -ArgumentList '--updated', '--force-run', "/D=$to" -PassThru; Check ($p.WaitForExit(60000)) 'преместването свършва'
+$to = 'C:\Нова папка\' + $dir.Name; New-Item -ItemType Directory 'C:\Данни на играч' | Out-Null; Copy-Item (Setup '0.3.99') 'C:\Данни на играч\setup.exe'
+node --input-type=module -e "import { runSetup } from './desktop/place.js'; await runSetup(process.argv[1], process.argv[2]);" 'C:\Данни на играч\setup.exe' $to
+$null = Until { -not (Get-Process setup -ErrorAction Ignore) } 'преместването' 60; Check $true 'преместването свършва'
 Check (Test-Path "$to\ZemiaNaZmeiove.exe") 'играта е на новото място'; Check ((& $reg) -eq $to) "новата папка е запомнена: $(& $reg)"; Check (-not (Test-Path "$($dir.FullName)\ZemiaNaZmeiove.exe")) 'старата папка е празна'
 
 # 4. Премахване: чуждите файлове до играта остават
