@@ -514,13 +514,13 @@ function setView() { world.setView(VIEWS[viewOf(S)]); }
 setView();
 function applyQuality(v) { S.quality = v; world.setQuality(v); setView(); ents.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; roof = 1; poor = calm = strain = 0; settle = now() + 15e3; setupComposer().then(resize); }
 /** Динамична резолюция и качество за слаби машини. */
-let settle = 0; // докато светът или новото качество се зареждат, бавните кадри не значат слаба машина и не свалят остротата
+let settle = 0, settled = ''; // докато светът или новото качество се зареждат, бавните кадри не значат слаба машина и не свалят остротата
 let strain = 0, calm = 0, poor = 0, roof = 1, roofT = 0; // всяка смяна на остротата заделя картината наново и сама спира кадъра: затова нагоре се качва рядко и не се връща там, където вече не е смогнало
 function adapt() {
   if (!S.dynamicRes || document.hidden) return;
   const lo = S.quality === 'low' ? 26 : 40, old = pixelScale;
   // Остротата вече е на дъното и пак насича: по-леко ниво, освен ако играчът сам е избрал качеството
-  if (state.phase !== 'game') settle = now() + 8e3;
+  if (state.phase !== settled) { settled = state.phase; settle = now() + 8e3; }
   if (now() < settle) { strain = poor = calm = 0; return; }
   strain = state.phase === 'game' && !S.qualityPicked && fps < lo - 8 && pixelScale <= 0.75 ? strain + 1 : 0;
   if (strain >= 4 && VIEWS[viewOf(S)] > 1) { strain = 0; S.view = 'mid'; saveSettings(); setView(); bus.emit('settings', 'view'); bus.emit('msg:toast', { t: 'toast', kind: 'info', text: T('Далечината на виждане намаля, за да върви играта плавно. Сменя се от менюто.') }); return; }
