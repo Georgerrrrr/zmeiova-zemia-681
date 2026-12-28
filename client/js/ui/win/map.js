@@ -47,11 +47,14 @@ export default {
     }
     /** Изкачаща бележка над посоченото място. */
     function tip(s, x, y, r) {
-      const a = s.name, b = s.type === 'quest' ? '' : [s.modern && s.modern !== s.name ? s.modern : '', T('ниво {level}', { level: s.level })].filter(Boolean).join(' · '); g.font = `16px ${HEAD}`; const w0 = g.measureText(a).width; g.font = `12px ${BODY}`; const w = Math.max(w0, b ? g.measureText(b).width : 0) + 22, hh = b ? 44 : 28, tx = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, x)), ty = y - r / 2 - hh / 2 - 7 < hh / 2 + 4 ? y + r / 2 + hh / 2 + 7 : y - r / 2 - hh / 2 - 7;
+      const a = s.name, b = s.type === 'fall' ? T('на {n} м от теб', { n: far(s) }) : s.type === 'quest' ? '' : [s.modern && s.modern !== s.name ? s.modern : '', T('ниво {level}', { level: s.level })].filter(Boolean).join(' · '); g.font = `16px ${HEAD}`; const w0 = g.measureText(a).width; g.font = `12px ${BODY}`; const w = Math.max(w0, b ? g.measureText(b).width : 0) + 22, hh = b ? 44 : 28, tx = Math.max(w / 2 + 4, Math.min(vw - w / 2 - 4, x)), ty = y - r / 2 - hh / 2 - 7 < hh / 2 + 4 ? y + r / 2 + hh / 2 + 7 : y - r / 2 - hh / 2 - 7;
       g.beginPath(); g.roundRect(tx - w / 2, ty - hh / 2, w, hh, 4); g.fillStyle = '#1a1009f2'; g.fill(); g.lineWidth = 1; g.strokeStyle = '#a87a30'; g.stroke(); g.textAlign = 'center'; g.fillStyle = '#ffe9a8'; g.font = `16px ${HEAD}`; g.fillText(a, tx, ty - (b ? 8 : -1)); if (b) { g.fillStyle = '#cdbb94'; g.font = `12px ${BODY}`; g.fillText(b, tx, ty + 12); }
     }
 
     // ---------- рисуване ----------
+    const far = (a) => Math.round(Math.hypot(a.x - here().x, a.z - here().z));
+    /** Къде е паднал героят. Третото число 1 значи торба, която го чака. */
+    const fallen = () => (state.me?.graves || []).map(([x, z, bag]) => { const at = surfaceAt(x, z), last = !bag; return { type: 'fall', key: 'fall:' + x + ',' + z, name: last ? T('Тук падна') : T('Тук те чака торба'), x: at.x, z: at.z, last }; });
     const questOf = (q) => ({ type: 'quest', key: 'q:' + q.id, id: q.id, name: QUESTS[q.id].name, q });
     function draw() {
       dirty = false; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.fillStyle = '#423a2d'; g.fillRect(0, 0, vw, vh); hits = []; placed = [];
@@ -80,11 +83,13 @@ export default {
       if (Q) { for (const s of Q.spots) if (!s.r) { const [x, y] = P(s.x, s.z); if (on(x, y)) { const free = !hit(x, y, 12, 12); put(questOf(Q), x, y, 19); late.push(() => goal(x, y, Q.ready, free)); } } }
       else if (show('quest')) for (const q of H) { const s = q.spots[0]; if (!s) continue; let [x, y] = P(s.x, s.z); if (!on(x, y)) continue; [x, y] = badge(x, y); put(questOf(q), x, y, 12); late.push(() => dot(x, y, q.ready)); }
       const mk = getMark(); if (mk) { const [x, y] = P(mk.x, mk.z); if (on(x, y)) { const by = signs.some((o) => Math.hypot(o.x - x, o.y - y) < 16) ? y - 17 : y - 7; block(x + 3, by, 18, 20); late.push(() => drawSign(g, 'mark', x + 3, by, 18)); } }
-      for (const [gx, gz] of state.me?.graves || []) { const gs = surfaceAt(gx, gz), [x, y] = P(gs.x, gs.z); if (!on(x, y)) continue; block(x, y, 18, 24); late.push(() => cross(x, y)); }
+      const falls = fallen().filter((s) => Math.hypot(s.x - me.x, s.z - me.z) > 6).map((s) => { const [x, y] = P(s.x, s.z); return { s, x, y }; }).filter((o) => on(o.x, o.y)); // в същото подземие знакът би стоял под стрелката
+      for (const { s, x, y } of falls) { put(s, x, y, 24); late.push(() => cross(x, y)); }
       const pals = []; for (const m of state.party || []) { if (m.id === state.me?.id || m.x == null) continue; const mp = surfaceAt(m.x, m.z), [x, y] = P(mp.x, mp.z); if (!on(x, y)) continue; block(x, y, 14); pals.push({ name: String(m.name), x, y }); }
       // надписи по важност: избраното, градовете, дружината, после останалото
       const names = signs.filter((o) => o.must || o.s.type === 'city' || (mid && o.s.type !== 'place') || near).sort((a, b) => b.must - a.must || (b.s.type === 'city') - (a.s.type === 'city') || b.kn - a.kn || (a.s.type === 'place') - (b.s.type === 'place') || a.s.level - b.s.level), size = small ? 13 : 15.5;
       for (const o of names.filter((q) => q.must || q.s.type === 'city')) label(o.s, o.x, o.y, o.r, o.s.p.start ? size + 1.5 : size, o.kn ? '#fff0c6' : '#d5c7a2', (near || o.must) && o.s.modern !== o.s.name ? o.s.modern : '', o.must);
+      for (const o of falls) label(o.s, o.x, o.y, 24, 14, '#fff6df', '', true);
       for (const m of pals) label(m, m.x, m.y, 14, 13.5, '#bfe0ff', '', true);
       if (mid) for (const a of AREA) { if (!isSeen(a.x, a.z)) continue; const [x, y] = P(a.x, a.z), r = REGIONS[a.id], px = Math.min(24, 13 + k * 2.4), s = T('нива {level}–{level2}', { level: r.level[0], level2: r.level[1] }); g.font = `${px}px ${HEAD}`; const w = g.measureText(r.name).width + r.name.length * px * 0.16; for (const [dx, dy] of [[0, 0], [0, 45], [0, -45], [90, 0], [-90, 0], [60, 80], [-60, -80]]) if (!hit(x + dx, y + dy + 7, w, px + 20)) { block(x + dx, y + dy + 7, w, px + 20); g.globalAlpha = 0.8; text(r.name, x + dx, y + dy, px, '#f4ead0', { ls: px * 0.16, halo: 'rgba(40,30,14,.45)' }); text(s, x + dx, y + dy + px * 0.5 + 9, 12, '#e6d8b4', { f: BODY, halo: 'rgba(40,30,14,.5)' }); g.globalAlpha = 1; break; } }
       for (const o of names.filter((q) => !q.must && q.s.type !== 'city')) label(o.s, o.x, o.y, o.r, 13.5, o.s.type === 'dungeon' ? '#e6d2fb' : o.s.type === 'boss' ? '#ffd0c4' : '#eadfc0', near && k > 3 && o.s.modern !== o.s.name ? o.s.modern : '');
@@ -115,8 +120,9 @@ export default {
       const m = Object.values(MOBS).filter((q) => q.poi?.includes(s.id)).map((q) => q.name); return [m.length ? T('Тук се въдят: {names}', { names: m.slice(0, 3).join(', ') }) : null];
     }
     function info() {
-      infoEl.hidden = !sel; if (!sel) return; const x = h('button', { class: 'ib', 'aria-label': T('Затвори'), onclick: () => select(null) }, h('b', null, '×')), far = (a) => Math.round(Math.hypot(a.x - here().x, a.z - here().z));
+      infoEl.hidden = !sel; if (!sel) return; const x = h('button', { class: 'ib', 'aria-label': T('Затвори'), onclick: () => select(null) }, h('b', null, '×'));
       if (sel.type === 'quest') { const q = questHelp().find((o) => o.id === sel.id); if (!q) return select(null); return fill(infoEl, h('header', null, h('h4', null, sel.name), x), h('p', null, questNote(q)), q.spots[0] ? h('small', null, T('на {n} м от теб', { n: far(q.spots[0]) })) : null); }
+      if (sel.type === 'fall') { const s = fallen().find((o) => o.key === sel.key); if (!s) return select(null); const d = SPOTS.dungeon.find((o) => Math.hypot(o.x - s.x, o.z - s.z) < 8); return fill(infoEl, h('header', null, h('h4', null, s.name), x), d ? h('p', null, T('До входа на подземието: {name}', { name: d.name })) : null, s.last ? h('p', null, T('Знакът изчезва, щом стигнеш дотук, или с времето.')) : null, h('small', null, T('на {n} м от теб', { n: far(s) }))); }
       const m = getMark(), on = m?.key === sel.key, s = sel, d = s.d, name = s.modern !== s.name ? T('{kind} · днес: {modern}', { kind: d ? T('Подземие') : KIND[s.p.kind], modern: s.modern }) : d ? T('Подземие') : KIND[s.p.kind];
       fill(infoEl, h('header', null, signEl(s.type), h('h4', null, s.name), x), h('small', null, name), h('p', { class: 'lv' }, d ? T('Нива {level}–{level2} · на {n} м от теб', { level: d.level[0], level2: d.level[1], n: far(s) }) : T('Ниво {level}+ · на {n} м от теб', { level: s.level, n: far(s) })), what(s).filter(Boolean).map((t) => h('p', null, t)), btn(on ? T('Махни отметката') : T('Отбележи'), () => { setMark(on ? null : { key: s.key, name: s.name, x: s.x, z: s.z }); dirty = true; info(); }, 'small'));
     }

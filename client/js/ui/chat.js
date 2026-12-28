@@ -31,6 +31,7 @@ export function createChat(ctx) {
     const row = h('p', { style: { color: c[1] } }, c[0] ? h('span', { class: 'ch' }, m.ch === 'whisper' ? (self ? T('До {to}: ', { to: m.to || to }) : T('Тайно от ')) : m.ch === 'say' ? '' : `[${c[0]}] `) : null, m.from && !(m.ch === 'whisper' && self) ? h('button', { class: 'who', onclick: () => { if (!self) whisper(m.from); } }, m.from) : null, m.from && !(m.ch === 'whisper' && self) ? ': ' : '', m.items ? [T('Получаваш: '), m.items.map((s, i) => [i ? ', ' : '', link(s.item), s.qty > 1 ? ` ×${s.qty}` : ''])] : m.from ? rich(String(m.text ?? '')) : m.t !== 'chat' ? String(m.text ?? '') : trMsg(m, 'text'));
     log.append(row); while (log.childElementCount > 120) log.firstElementChild.remove(); if (stick) log.scrollTop = 1e6; setClass(row, 'new', true); setTimeout(() => row.classList.remove('new'), 9000);
   }
+  new ResizeObserver(() => { if (!open) log.scrollTop = 1e6; }).observe(log); // скъси ли се, последният ред остава видим
   bus.on('msg:chat', add); set('say');
   return { el, add, whisper, item, focus() { setOpen(true); input.focus(); }, clear() { log.textContent = ''; }, get open() { return open; } };
 }

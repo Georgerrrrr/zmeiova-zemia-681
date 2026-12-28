@@ -49,7 +49,7 @@ export function legsCapture(P) {
 }
 /** Заключва опорните стъпала, прави крачки на място, нагажда краката към терена и ги свързва с таза. wl: тегло 0..1. */
 export function legsApply(o, g, P, dt, wl, ground, kid) {
-  const a = o.yawS, ca = C(a), sa = S(a), sc = o.M.scale, p = o.g.position, X = p.x + g.sx, Z = p.z + g.sz, mv = o.wMove, idle = mv < 0.45, enter = idle && !g.idle; g.idle = idle; const lk = kid || 1;
+  const a = o.yawS, ca = C(a), sa = S(a), sc = o.M.scale * P.k, p = o.g.position, X = p.x + g.sx, Z = p.z + g.sz, mv = o.wMove, idle = mv < 0.45, enter = idle && !g.idle; g.idle = idle; const lk = kid || 1;
   const ty = o.legYaw * mv, ct = C(ty), st = S(ty), ks = 1 + (g.k - 1) * mv; let use = false;
   let gh = 0; if (ground) { gh = ground(p.x, p.z) - p.y; use = Math.abs(gh) < 0.35; }
   let gp = 0, gr = 0; if (use) { const e = 0.28, f = ground(X + sa * e, Z + ca * e), r = ground(X + ca * e, Z - sa * e), m = p.y + gh; gp = clamp(-Math.atan((f - m) / e), -0.6, 0.6); gr = clamp(Math.atan((r - m) / e), -0.5, 0.5); } g.gp = damp(g.gp, gp, 14, dt); g.gr = damp(g.gr, gr, 14, dt);

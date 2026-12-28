@@ -174,7 +174,7 @@ function updatePlayer(dt) {
   const dancing = h && horoOff !== h.t0 && !m.dead && body.grounded;
   if (dancing) { const q = horoPose(h, srvNow()), dx = q.x - body.x, dz = q.z - body.z, d = Math.hypot(dx, dz), v = Math.min(5, d / Math.max(dt, 0.004)); if (d > 1e-3) { vx = dx / d * v; vz = dz / d * v; } body.vx = vx; body.vz = vz; turnTo(d > 1.2 ? Math.atan2(dx, dz) : q.yaw, dt * 9); }
   // плавно ускорение
-  const acc = body.grounded || body.swimming ? 14 : 4;
+  const acc = !(body.grounded || body.swimming) ? 4 : dodge || dancing || body.swimming ? 14 : vx || vz ? 8 : 12; // тръгва меко (~0,37 сек до пълна скорост), спира малко по-бързо
   body.vx = (body.vx || 0) + (vx - (body.vx || 0)) * Math.min(1, dt * acc); body.vz = (body.vz || 0) + (vz - (body.vz || 0)) * Math.min(1, dt * acc);
   const ox = body.x, oz = body.z;
   step(body, body.vx, body.vz, dt);
@@ -512,13 +512,16 @@ function frame(t) {
 }
 function setView() { world.setView(VIEWS[viewOf(S)]); }
 setView();
-function applyQuality(v) { S.quality = v; world.setQuality(v); setView(); ents.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; setupComposer().then(resize); }
+function applyQuality(v) { S.quality = v; world.setQuality(v); setView(); ents.setQuality?.(v); audio.setQuality?.(baseQuality(v)); pixelScale = 1; roof = 1; poor = calm = strain = 0; settle = now() + 15e3; setupComposer().then(resize); }
 /** Динамична резолюция и качество за слаби машини. */
+let settle = 0; // докато светът или новото качество се зареждат, бавните кадри не значат слаба машина и не свалят остротата
 let strain = 0, calm = 0, poor = 0, roof = 1, roofT = 0; // всяка смяна на остротата заделя картината наново и сама спира кадъра: затова нагоре се качва рядко и не се връща там, където вече не е смогнало
 function adapt() {
   if (!S.dynamicRes || document.hidden) return;
   const lo = S.quality === 'low' ? 26 : 40, old = pixelScale;
   // Остротата вече е на дъното и пак насича: по-леко ниво, освен ако играчът сам е избрал качеството
+  if (state.phase !== 'game') settle = now() + 8e3;
+  if (now() < settle) { strain = poor = calm = 0; return; }
   strain = state.phase === 'game' && !S.qualityPicked && fps < lo - 8 && pixelScale <= 0.75 ? strain + 1 : 0;
   if (strain >= 4 && VIEWS[viewOf(S)] > 1) { strain = 0; S.view = 'mid'; saveSettings(); setView(); bus.emit('settings', 'view'); bus.emit('msg:toast', { t: 'toast', kind: 'info', text: T('Далечината на виждане намаля, за да върви играта плавно. Сменя се от менюто.') }); return; }
   if (strain >= 4 && lowerQuality(S.quality)) { strain = 0; applyQuality(lowerQuality(S.quality)); saveSettings(); bus.emit('msg:toast', { t: 'toast', kind: 'info', text: T('Картината мина на по-леко качество, за да върви плавно. Сменя се от менюто.') }); return; }

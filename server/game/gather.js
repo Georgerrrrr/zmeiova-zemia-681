@@ -67,7 +67,7 @@ export function installGather(G) {
 
   // --- гробове и торби: предметите чакат собственика си
   const ownerSees = (owner) => { for (const p of world.players.values()) if (p.charId === owner) world.dirty(p, 'graves'); };
-  G.gravesOf = (p) => { const l = []; for (const e of world.entities.values()) if (e.kind === 'grave' && e.owner === p.charId) l.push([Math.round(e.x), Math.round(e.z)]); const f = fallen.get(p.charId); if (f) l.push([Math.round(f.x), Math.round(f.z)]); return l; };
+  G.gravesOf = (p) => { const l = []; for (const e of world.entities.values()) if (e.kind === 'grave' && e.owner === p.charId) l.push([Math.round(e.x), Math.round(e.z), 1]); const f = fallen.get(p.charId); if (f) l.push([Math.round(f.x), Math.round(f.z)]); return l; };
   const buryAt = ({ owner, name, items, x, y, z, until }) => world.add({ id: world.newId(), kind: 'grave', name: name.text, label: { k: name.k, v: name.v }, owner, items, x, y, z, yaw: 0, anim: 'idle', hp: 1, maxHp: 1, level: 1, auras: [], cast: null, target: null, dead: false, combatUntil: 0, until });
   G.spawnGrave = (g) => { const e = buryAt(g); ownerSees(g.owner); return e; };
   G.dropBag = (p, items, at, name, ms = BAG_MS) => G.spawnGrave({ owner: p.charId, name, items, x: at.x, y: Math.max(heightAt(at.x, at.z), waterAt(at.x, at.z) - 1), z: at.z, until: world.now + ms });
