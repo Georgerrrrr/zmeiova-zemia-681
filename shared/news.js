@@ -2,6 +2,8 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.59', date: '2026-12-29',
+    changed: [['Малката стрелка до мисията се върти плавно заедно с погледа ти', 'The small arrow next to a quest turns smoothly as you look around']] },
   { v: '0.3.58', date: '2026-12-29',
     added: [['Музиката се сменя плавно според мястото: лагери, капища, могили, езера, ханове и подземия имат своя', 'Music changes smoothly with the place: camps, shrines, barrows, lakes, inns and dungeons each have their own']],
     changed: [['Щом поканиш приятел, ясно се вижда, че линкът е копиран', 'When you invite a friend it is now clear that the link was copied']] },

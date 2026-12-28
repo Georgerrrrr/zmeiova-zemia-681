@@ -190,13 +190,18 @@ export function createHud(ctx) {
       arrows.set(a.id, { n, ar, ds }); return n;
     }));
   }
-  /** Стрелките сочат спрямо погледа: нагоре значи напред. */
+  /** На 120 мс: накъде сочи всяка стрелка и колко остава. */
   function arrowsR(t) {
     if (t < arT || !arrows.size) return; arT = t + 120; const H = questHelp();
     for (const [id, a] of arrows) {
-      const s = H.find((q) => q.id === id)?.spots[0]; setShown(a.ar, !!s); if (!s) { setText(a.ds, ''); continue; } const dx = s.x - state.pos.x, dz = s.z - state.pos.z, d = Math.hypot(dx, dz), here = d <= Math.max(6, s.r);
-      setText(a.ds, here ? T('тук') : T('{n} м', { n: Math.round(d) })); setClass(a.ar, 'here', here); a.ar.style.transform = here ? '' : `rotate(${((state.camYaw || 0) - Math.atan2(dx, dz)).toFixed(2)}rad)`;
+      const s = a.to = H.find((q) => q.id === id)?.spots[0]; setShown(a.ar, !!s); if (!s) { setText(a.ds, ''); continue; } const d = Math.hypot(s.x - state.pos.x, s.z - state.pos.z); a.here = d <= Math.max(6, s.r);
+      setText(a.ds, a.here ? T('тук') : T('{n} м', { n: Math.round(d) })); setClass(a.ar, 'here', a.here);
     }
+    aim();
+  }
+  /** Всеки кадър: стрелките сочат спрямо погледа, нагоре значи напред. */
+  function aim() {
+    for (const a of arrows.values()) { if (!a.to) continue; const r = a.here ? '' : `rotate(${((state.camYaw || 0) - Math.atan2(a.to.x - state.pos.x, a.to.z - state.pos.z)).toFixed(3)}rad)`; if (r !== a.was) a.ar.style.transform = a.was = r; }
   }
   function targetR() {
     const e = state.targetId === state.me?.id ? { ...state.me, kind: 'player' } : state.ents.get(state.targetId); setShown(tf, !!e); if (!e) { tSig = ''; return; }
@@ -246,5 +251,5 @@ export function createHud(ctx) {
       for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } explore(); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
     }
   }
-  return { el, layout, tick, spin: mini.turn, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); D.add('bar'); t2 = 0; } };
+  return { el, layout, tick, spin() { mini.turn(); aim(); }, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); D.add('bar'); t2 = 0; } };
 }
