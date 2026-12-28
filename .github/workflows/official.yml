@@ -19,7 +19,7 @@ jobs:
       - run: npm --prefix official test
       - if: failure()
         shell: pwsh
-        run: Get-ChildItem $env:TEMP -Recurse -Include db.log, postgres.log -ErrorAction Ignore | ForEach-Object { $_.FullName; Get-Content $_ -Tail 40 }
+        run: Get-ChildItem $env:TEMP, C:\ProgramData\Zemia681 -Recurse -Include db.log, postgres.log -ErrorAction Ignore | ForEach-Object { $_.FullName; Get-Content $_ -Tail 40 }
   dvoen-klik:
     runs-on: windows-latest
     timeout-minutes: 8
@@ -40,7 +40,7 @@ jobs:
           $a = Up 50; Write-Host "свят: $a"; $b = $null
           if ($a) { Kill 'run\.js'; Start-Sleep 1; $b = Up 15; Write-Host "след срив: $b" }
           Get-Content out.txt, err.txt -Encoding utf8; Get-ChildItem "$d\save-official" -ErrorAction Ignore | Format-Table Name, Length
-          Get-Content "$d\save-official\db.log", "$d\save-official\postgres.log" -Tail 30 -ErrorAction Ignore
+          Get-ChildItem C:\ProgramData\Zemia681 -Recurse -Include db.log, postgres.log -ErrorAction Ignore | Get-Content -Tail 30
           Get-CimInstance Win32_Process | Where-Object Name -in node.exe, cmd.exe, postgres.exe | ForEach-Object { $_.CommandLine }
-          Kill 'start\.js|run\.js'; Get-Process postgres -ErrorAction Ignore | Stop-Process -Force
+          Kill 'start\.js|run\.js'; Get-Process postgres -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore
           if (-not $a -or $a -ne $b) { exit 1 }; exit 0
