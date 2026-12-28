@@ -1,5 +1,5 @@
 // География: проекция, селища и места. Собственик: lead.
-// Реалната карта на България в мащаб 1:120; имената са от епохата (681 г.), modern = днешното име.
+// Реалната карта на България в мащаб 1:60; имената са от епохата (681 г.), modern = днешното име.
 import { GEO } from './geodata.js';
 export { GEO, BORDER, RIVERS } from './geodata.js';
 export const project = (lon, lat) => ({ x: (lon - GEO.lon0) * GEO.kx, z: -(lat - GEO.lat0) * GEO.kz });
@@ -7,6 +7,8 @@ export const unproject = (x, z) => ({ lon: GEO.lon0 + x / GEO.kx, lat: GEO.lat0 
 const P = (id, name, modern, kind, lon, lat, radius, extra) => [id, { id, name, modern, kind, ...project(lon, lat), radius, ...extra }];
 export const POIS = Object.fromEntries([
   // --- селища (безопасна зона = radius); style: bulgar (юрти, вал, дърво), slav (землянки, плетове), roman (камък, крепостни стени), port
+  P('ongal', 'Онгъл', 'край Рени', 'city', 28.48, 45.43, 70, { style: 'bulgar', level: 1 }),
+  P('noviodunum', 'Новиодунум', 'Исакча', 'landmark', 28.46, 45.262, 34, { level: 4 }),
   P('pliska', 'Плиска', 'Плиска', 'city', 27.12, 43.39, 70, { style: 'bulgar', level: 1, start: true }),
   P('odesos', 'Одесос', 'Варна', 'city', 27.87, 43.21, 55, { style: 'port', level: 9 }),
   P('dorostol', 'Доростол', 'Силистра', 'city', 27.22, 44.07, 45, { style: 'roman', level: 7 }),

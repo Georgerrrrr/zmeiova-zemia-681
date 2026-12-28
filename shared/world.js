@@ -46,7 +46,7 @@ const S = new Float32Array(N);         // игрови метри, обрабо�
 const SEA = new Uint8Array(N);         // 1 = Черно море
 {
   const b = atob(DEM_B64), H = new Float32Array(N);
-  for (let k = 0; k < N; k++) { const v = b.charCodeAt(k * 2) | (b.charCodeAt(k * 2 + 1) << 8); H[k] = v > 32767 ? v - 65536 : v; }
+  for (let k = 0; k < N; k++) { const v = b.charCodeAt(k * 2) | (b.charCodeAt(k * 2 + 1) << 8); H[k] = v > 32767 ? v - 65536 : v; if (H[k] === -4) SEA[k] = 1; } // -4: лагуна или лиман, на морското ниво
   // морето: запълване от източния край
   const st = [];
   for (let j = 0; j < NZ; j++) { const k = j * NX + NX - 1; if (H[k] <= 0.5) { SEA[k] = 1; st.push(k); } }
@@ -125,7 +125,7 @@ const smoothArr = (a, r) => a.map((_, i) => { let s = 0, n = 0; const q = Math.m
     if (!big) { // вливане: Дунав, друга река или морето
       const e = p[p.length - 1]; let bd = 95;
       for (const o of RIVER_PATHS) for (let i = 0; i < o.p.length; i++) { const d = Math.hypot(o.p[i][0] - e[0], o.p[i][1] - e[1]); if (d < bd) { bd = d; end = { x: o.p[i][0], z: o.p[i][1], w: o.w[i] }; } }
-      if (!end && r.id === 'kamchiya') { let x = e[0]; while (x < 2300 && !SEA[gi(x, e[1])]) x += 8; end = { x: x + 26, z: e[1], w: 0.02 }; }
+      if (!end && r.id === 'kamchiya') { let x = e[0]; while (x < -X0 - 100 && !SEA[gi(x, e[1])]) x += 8; end = { x: x + 26, z: e[1], w: 0.02 }; }
       if (end) p = p.concat([[end.x, end.z]]);
     }
     p = relax(resample(p, 6), big ? 3 : 2);
@@ -208,12 +208,13 @@ function applyRiver(y, x, z) {
 
 // ------------------------------------------------------------------ Граница и море
 const BND = new Float32Array(N);       // > 0 вътре
+const EAST_BANK = (28.24 - GEO.lon0) * GEO.kx; // оттам на изток земята е и от двете страни на Дунав
 const D_SEA = edt(SEA);                // разстояние от сушата до морето
 let D_COAST;                           // разстояние от морето до българския бряг
 {
   // Дунавската граница следва средата на реката
   const D = DANUBE.p, dd = (q) => { let b = 1e9, bi = 0; for (let i = 0; i < D.length; i++) { const d = (D[i][0] - q[0]) ** 2 + (D[i][1] - q[1]) ** 2; if (d < b) { b = d; bi = i; } } return [Math.sqrt(b), bi]; };
-  const n = BORDER.length, on = BORDER.map((q) => { const [d, i] = dd(q); return d < 50 && q[0] < 1300 ? i : -1; });
+  const n = BORDER.length, on = BORDER.map((q) => { const [d, i] = dd(q); return d < 50 && q[0] < EAST_BANK ? i : -1; });
   let lo = -1, hi = -1, loI = 1e9, hiI = -1;
   on.forEach((i, k) => { if (i < 0) return; if (i < loI) { loI = i; lo = k; } if (i > hiI) { hiI = i; hi = k; } });
   // махаме участъка lo..hi, който минава по реката
@@ -398,7 +399,7 @@ function applyRoad(y, x, z) {
   return e <= 0 ? RD.w : e >= b ? y : lerp(RD.w, y, smooth(0, b, e));
 }
 /** Точната (небакната) височина. */
-const raw = (x, z) => { const y = applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z); return x > 1200 && MOLES.length ? applyMoles(y, x, z) : y; };
+const raw = (x, z) => { const y = applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
 
 // ------------------------------------------------------------------ heightAt: 2 м решетка, бакната на плочки при нужда.
 // Мрежата на терена в рендера ползва същата решетка и същия диагонал: краката стъпват точно по нея.
@@ -433,7 +434,7 @@ export function waterAt(x, z) {
   if (x > DUNGEON_X) return -Infinity;
   if (RV.at(x, z) && RV.e < 0) return RV.w;
   const L = lakesNear(x, z); if (L) for (const l of L) if (lakeAt(l, x, z) < 1) return l.level;
-  if (x > 900 && (x > -X0 || SEA[gi(x, z)] || D_SEA[gi(x, z)] < 24) && heightAt(x, z) < 0.02) return 0;
+  if ((x > -X0 || SEA[gi(x, z)] || D_SEA[gi(x, z)] < 24) && heightAt(x, z) < 0.02) return 0;
   return -Infinity;
 }
 /** Посока на течението при (x,z) или null. */
@@ -656,6 +657,7 @@ export const NODE_TYPES = {
   fish_spot: T('Рибен пасаж', null, 0, 1, 0, 300, [['fish', 1, 2]], 10, 'fishing'),
 };
 export const RESOURCE_NODES = [];
+const COAST0 = (27.18 - GEO.lon0) * GEO.kx, COASTW = -X0 - 50 - COAST0; // ивицата с морския бряг
 const NC = 32, NW = Math.ceil(GEO.width / NC), NODE_GRID = Array.from({ length: NW * Math.ceil(GEO.depth / NC) }, () => null);
 const nodeCell = (x, z) => clamp(Math.floor((z - Z0) / NC), 0, Math.ceil(GEO.depth / NC) - 1) * NW + clamp(Math.floor((x - X0) / NC), 0, NW - 1);
 const demSlope = (x, z) => { const f = dem(x, z) > 24 ? natural : dem, dx = (f(x + 2.5, z) - f(x - 2.5, z)) / 5, dz = (f(x, z + 2.5) - f(x, z - 2.5)) / 5; return 1 - 1 / Math.sqrt(1 + dx * dx + dz * dz); };
@@ -733,7 +735,7 @@ export function forestAt(x, z) {
   // риба: море, реки, езера
   for (let n = 0, t = 0; n < 260 && t < 20000; t++) {
     let x, z; const q = R();
-    if (q < 0.45) { x = 1200 + R() * 1150; z = Z0 + 60 + R() * (GEO.depth - 120); const k = gi(x, z); if (!SEA[k] || D_COAST[k] < 9 || D_COAST[k] > 80) continue; }
+    if (q < 0.45) { x = COAST0 + R() * COASTW; z = Z0 + 60 + R() * (GEO.depth - 120); const k = gi(x, z); if (!SEA[k] || D_COAST[k] < 9 || D_COAST[k] > 80) continue; }
     else if (q < 0.9) { const s = RV.segs[(R() * RV.segs.length) | 0]; if (s.h0 < 3.4) continue; x = s.ax; z = s.az; if (s.dep > 3) { const p = s.r === RIVER_PATHS.indexOf(DANUBE) ? 7 : 0, l = Math.sqrt(s.l2); x -= s.dz / l * p; z += s.dx / l * p; } }
     else { const l = LAKES[(R() * LAKES.length) | 0]; x = l.x + (R() - 0.5) * l.rx; z = l.z + (R() - 0.5) * l.rz; }
     if (boundaryDist(x, z) < 1 || crowded(x, z, 14)) continue; const w = waterAt(x, z); if (w < -1e3 || w - heightOnce(x, z) < 0.35) continue;
@@ -747,7 +749,7 @@ export function forestAt(x, z) {
   DEEP = 1; TILES.fill(null);
   for (const [type, cnt] of [['flint', 34], ['salt', 40], ['reed', 46]]) for (let n = 0, t = 0; n < cnt && t < 9000; t++) {
     let x, z; const u = R(), a = R(), b = R();
-    if (u < 0.5 || type === 'salt') { x = 1200 + a * 1150; z = Z0 + 60 + b * (GEO.depth - 120); const k = gi(x, z); if (!SEA[k] || D_COAST[k] < 24 || D_COAST[k] > 120) continue; }
+    if (u < 0.5 || type === 'salt') { x = COAST0 + a * COASTW; z = Z0 + 60 + b * (GEO.depth - 120); const k = gi(x, z); if (!SEA[k] || D_COAST[k] < 24 || D_COAST[k] > 120) continue; }
     else if (u < 0.8) { const s = RV.segs[(a * RV.segs.length) | 0]; if (s.h0 < 3.4) continue; x = s.ax + (b - 0.5) * s.h0; z = s.az + (b - 0.5) * s.h0; if (RV.at(x, z) && s.dep > 3) { const l = Math.sqrt(s.l2), p = 6 * b; x -= s.dz / l * p; z += s.dx / l * p; } }
     else { const l = LAKES[(a * LAKES.length) | 0]; x = l.x + (b - 0.5) * l.rx; z = l.z + (R() - 0.5) * l.rz; }
     if (boundaryDist(x, z) < 4 || crowded(x, z, 6)) continue; const w = waterAt(x, z), d = w - heightOnce(x, z); if (!(w > -1e3 && d > 2.4 && d < 9)) continue;
