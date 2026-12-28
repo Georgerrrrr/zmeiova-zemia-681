@@ -2,6 +2,14 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.52', date: '2026-12-28',
+    added: [['Нови таланти: по 24 за всеки клас, в три различни пътя. Един и същ клас може да е танк, лечител или да нанася щети според избора ти', 'New talents: 24 for each class, in three different paths. The same class can be a tank, a healer or a damage dealer, depending on your choices'],
+      ['Точка за талант на всяко ниво. Точките на сегашните герои са върнати, за да ги разпределиш наново', 'A talent point at every level. Points of existing heroes are refunded so you can spend them again'],
+      ['12 умения за всеки клас вместо 8 и още едно във всеки път на талантите', '12 abilities for every class instead of 8, plus one more in each talent path'],
+      ['Втори лечител: Вълхвът може да лекува дружината с жива вода', 'A second healer: the Volhv can heal the party with living water'],
+      ['Втори ред на лентата с умения, с клавиши от Alt+1 до Alt+0', 'A second row on the ability bar, with keys Alt+1 to Alt+0']],
+    changed: [['Класовете са балансирани наново един спрямо друг', 'The classes are rebalanced against each other'],
+      ['Багатурът задържа враговете върху себе си главно с пътя на щита', 'The Bagatur holds enemies on himself mainly through the shield path']] },
   { v: '0.3.51', date: '2026-12-28',
     added: [['Най-високото ниво вече е 40. Сегашните герои запазват силата си, само числото расте: ниво 5 става 9, а ниво 20 става 40', 'The maximum level is now 40. Existing heroes keep their strength, only the number grows: level 5 becomes 9 and level 20 becomes 40'],
       ['31 нови поръки. От всеки град една поръка те води към следващия, а в края на всяка област те чака силен враг', '31 new quests. From every town a quest leads you to the next, and a strong enemy waits at the end of each region']],

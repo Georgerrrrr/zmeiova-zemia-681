@@ -25,7 +25,7 @@ export const CLASSES = byId([
       { name: 'Хлопките', desc: 'Щети: бързо хоро сред много врагове.', icon: 'bell' },
       { name: 'Кожухът', desc: 'Танк: дебела кожа, рев и лекуване от боя.', icon: 'hide' }] },
   { id: 'mage', name: 'Вълхв', role: 'dps', color: '#4d8fd6', icon: 'staff', resource: 'mana',
-    desc: 'Чете по небето и говори с огъня, града и мълнията. Крехък отблизо, страшен отдалеч: забавя врага с лед и го довършва, преди да е стигнал до него.',
+    desc: 'Чете по небето и говори с огъня, града и мълнията. Крехък отблизо, страшен отдалеч: забавя врага с лед и го довършва, преди да е стигнал до него. А който познава изворите, лекува с жива вода.',
     base: { hp: 88, res: 100, power: 13, armor: 5, crit: 0.05, block: 0, parry: 0.01 }, perLevel: { hp: 9, res: 12, power: 2.9, armor: 1.5 }, resRegen: 4,
     weapons: ['staff', 'dagger'],
     startEquip: { weapon: 'start_branch', head: 'start_cap', chest: 'start_gown', legs: 'start_pants', feet: 'start_shoes' },
@@ -33,7 +33,7 @@ export const CLASSES = byId([
     abilities: ['m_ember', 'm_icicle', 'm_icebark', 'm_thunder', 'm_springs', 'm_hail', 'm_gale', 'm_step', 'm_zmeyfire', 'm_smolder', 'm_perun', 'm_meteor'],
     branches: [
       { name: 'Живият огън', desc: 'Щети: подпалва всичко и гори във времето.', icon: 'flame' },
-      { name: 'Бялата зима', desc: 'Контрол: сковава враговете зад дебел леден щит.', icon: 'snowflake' },
+      { name: 'Живата вода', desc: 'Лечител: лекува дружината с вода, която се разлива, и бави враговете с лед.', icon: 'wave' },
       { name: 'Небесната стълба', desc: 'Щети: мигновени мълнии в движение.', icon: 'star' }] },
   { id: 'ranger', name: 'Стрелец', role: 'dps', color: '#5f9e45', icon: 'bow', resource: 'focus',
     desc: 'Рогов лък, тетива от жила и око на сокол. Стрелецът държи разстояние, залага ями и пуска партския изстрел, от който бяха разбити цели легиони.',

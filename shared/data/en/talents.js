@@ -19,8 +19,8 @@ const T = {
   mage: [[
     ['Dry Kindling', 'The fire catches more easily.'], ['Short Word', 'Fire dislikes long speeches.'], ['Roaring Flame', 'Everything burns, if you ask it properly.'], ['Glowing Ember', 'The spark finds the weak spot.'],
     ['Heat Beneath the Ash', 'It looks dead. It only looks that way.'], ["Firedancer's Embers", 'Bare feet pass over it. Iron does not.'], ['Light It and Leave', 'The blaze remembers who lit it.'], ["Zmey's Breath", 'Your grandmother may have met a zmey.']], [
-    ['Frosted Robe', 'The blade slips on the ice.'], ['Cold Blood', "You don't hurry, not even when you're bleeding."], ['Needles of Ice', 'They are small, but there are many.'], ['White Silence', 'The snow swallows the blows.'],
-    ['Thick Ice', 'Even horses can cross it.'], ['Shackles of Ice', 'Winter holds tight.'], ['No Way Back', 'The tracks end in the snowdrift.'], ['Heart of Winter', 'Winter is within you, and it is not leaving.']], [
+    ['Frosted Robe', 'The blade slips on the ice.'], ['Rapids', 'Fast water waits for no one.'], ['Full Pails', 'Not a drop is spilled on the way.'], ['White Silence', 'The snow swallows the blows.'],
+    ['Thick Ice', 'Even horses can cross it.'], ['Flood', 'Living water finds the wound on its own.'], ['Ice Breaking', 'The ice cracks and the river sets off.'], ['Dead Water', 'Dead water closes the wound, living water raises the man.']], [
     ['Star Counter', 'You know when the next one will fall.'], ['Deep Spring', 'You draw from it, and there is always more.'], ['Tailwind', 'Your staff leads the way on its own.'], ['Clear Sky', 'Thunder comes without clouds too.'],
     ['Gathered Cloud', 'First it grows dark.'], ["Perun's Sign", 'Six rays carved above a threshold.'], ['Thunder upon Thunder', 'One bolt shows the way to the next.'], ['The Seventh Heaven', 'Where words turn to thunder.']]],
   ranger: [[
