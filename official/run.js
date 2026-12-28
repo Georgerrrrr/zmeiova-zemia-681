@@ -15,6 +15,7 @@ process.on('uncaughtException', (e) => { console.error('Неочаквана г�
 try {
   db = await openDb(env.DATABASE_URL, { dir: env.SAVE_DIR, onLost: (e) => { console.error('Базата не отговаря, спирам, за да не се губи игра:', e.message); stop(1); } });
   srv = await startServer({ port: +env.PORT, host: env.HOST, saveDir: env.SAVE_DIR, storage: db, saveMs: 10e3, official: true });
+  await srv.save(); // новият свят е в базата веднага: номерът му не бива да се смени при ранен срив
   console.log(`Сървърът работи: http://localhost:${srv.port}`); process.send?.('ready');
   setInterval(() => { const s = srv.stats(); console.log(`${new Date().toLocaleTimeString('bg')} играчи ${s.players}, такт ${s.p95.toFixed(1)} от 50 ms, памет ${Math.round(process.memoryUsage().rss / 1e6)} MB`); }, 300e3).unref();
 } catch (e) { console.error('Сървърът не тръгна:', e.message); await db?.close(); process.exit(e.code === 'LOCKED' ? 3 : 1); }
