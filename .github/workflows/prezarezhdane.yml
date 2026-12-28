@@ -9,7 +9,7 @@ permissions: { contents: read }
 jobs:
   proba:
     runs-on: windows-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
     steps:
       - uses: actions/checkout@v4
@@ -21,7 +21,7 @@ jobs:
       - run: cd desktop; npx electron-builder --win dir --publish never "-c.extraMetadata.version=0.3.90"
       - run: npm install --no-save --no-package-lock playwright-core
       - name: Проба с линк през Cloudflare
-        env: { LINK: '1', LIMIT: '600000' }
+        env: { LINK: '1', FRIENDS: '3', LIMIT: '900000' }
         run: node tools/ci/reload-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
