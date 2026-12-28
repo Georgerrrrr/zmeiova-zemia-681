@@ -57,7 +57,7 @@ export function createMusic({ ctx, out, pool }) {
     if (!seg) { restUntil = ctx.currentTime + 10; return; }
     if (chain && cur && cur.theme === theme) { cur.next = true; cur = startSeg(theme, seg, cur.end, 0, 0, hi); }
     else if (theme === 'horo') { const v = startHoro(seg, hi); if (!v) { request(theme, false); return; } for (const x of live) if (x !== v) fade(x, x.theme === 'horo' ? 0.25 : FADE.horo); cur = v; }
-    else { const f = FADE[kind(theme)] || 2.5; quiet(f); cur = startSeg(theme, seg, 0, f > 2 ? f * 0.7 : f); // старата тема заглъхва, докато новата се надига }
+    else { const f = FADE[kind(theme)] || 2.5; quiet(f); cur = startSeg(theme, seg, 0, f > 2 ? f * 0.7 : f); /* старата тема заглъхва, докато новата се надига */ }
     played++;
   }
   function tick() {
@@ -91,7 +91,7 @@ export function createMusic({ ctx, out, pool }) {
       if (kind(theme) === 'combat' && kind(want) === 'combat') return;
       if (kind(theme) === 'combat' && spareCombat) theme = spareCombat.theme;
       if (theme === want) return;
-      want = theme; wantAt = ctx.currentTime + delay; restUntil = 0; // ново място: музиката му започва и насред пауза
+      want = theme; wantAt = ctx.currentTime + delay; restUntil = 0; /* ново място: музиката му започва и насред пауза */
     },
     /** Своя песен за хорото {url, gain} или null = нашата. */
     /** drift: с колко секунди музиката на хорото изостава от стъпките. */

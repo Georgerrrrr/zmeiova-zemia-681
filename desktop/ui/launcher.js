@@ -58,7 +58,10 @@ function showFriends(s) {
   $('friendsText').textContent = s.state === 'connecting' ? 'Свързвам се със списъка…' : s.why || s.note || (s.friends.length || s.sent.length || s.asks.length ? '' : 'Натисни „Покани приятел“ и му прати линка. Щом натисне „Приеми“, ще се виждате тук.');
 }
 api.onFriends(showFriends);
-$('friendLink').onclick = async () => { if (await run('', () => api.friendLink())) $('friendsText').textContent = 'Линкът е копиран. Прати го на приятеля си и той натиска „Приеми“.'; };
+$('friendLink').onclick = async () => { if (await run('', () => api.friendLink())) copied(); };
+/** Потвърждението е на самия бутон, където човекът гледа, и в ярка лента точно под него. */
+let copiedAt = 0;
+function copied() { const b = $('friendLink'), n = $('friendCopied'); clearTimeout(copiedAt); b.classList.add('ok'); b.textContent = '✓ Линкът е копиран'; n.hidden = false; n.classList.remove('pop'); void n.offsetWidth; n.classList.add('pop'); copiedAt = setTimeout(() => { b.classList.remove('ok'); b.textContent = 'Покани приятел'; n.hidden = true; }, 12000); }
 $('friendForm').onsubmit = async (e) => { e.preventDefault(); const name = $('friendName').value.trim(); if (!name) return; const r = await run('', () => api.friendAdd(name)); if (r) { $('friendName').value = ''; $('friendsText').textContent = r.what === 'friend' ? (r.name ? `Вече сте приятели с ${r.name}.` : 'Вече сте приятели.') : 'Поканата е пратена.'; } };
 let joining = false; // „Нов акаунт“
 function signMode(on) {

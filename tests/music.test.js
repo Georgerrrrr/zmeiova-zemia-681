@@ -26,3 +26,4 @@ for (const t of PLACE_THEMES) test(`музика: ${t} звучи без пра�
   const s = compose(t, 1, 681); let max = 0, e = 0; for (let i = 0; i < s.L.length; i++) { const v = s.L[i]; assert.ok(Number.isFinite(v)); max = Math.max(max, Math.abs(v), Math.abs(s.R[i])); e += v * v; }
   assert.ok(max < 1, `${max}`); const rms = Math.sqrt(e / s.L.length); assert.ok(rms > 0.02 && rms < 0.12, `${rms}`); assert.ok(s.body > 8 && s.body < 60, `${s.body}`);
 });
+test('музика: плейърът се зарежда', async () => { assert.equal(typeof (await import('../client/js/audio/music.js')).createMusic, 'function'); });
