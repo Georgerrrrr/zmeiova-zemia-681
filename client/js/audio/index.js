@@ -3,6 +3,7 @@
 import { createPool } from './pool.js';
 import { createMusic } from './music.js';
 import { createAmbience, nearestCity } from './ambience.js';
+import { placeMusic } from './place.js';
 import { createVoice } from './voice.js';
 import { createEvents } from './events.js';
 import { createSignals, SIG_GAP, REFUSE } from './signals.js';
@@ -128,6 +129,7 @@ export function createAudio() {
     [...(c.abilities || []).map((x) => 'ab_' + (x.id || x)), 'ab_race_' + me.race, 'cast_home', 'ab_home'].filter((x) => KNOWN.has(x)).reduce((p, x) => p.then(() => bank.get(x, 0)), Promise.resolve());
   }
 
+  let here = null; // мястото, чиято музика е избрана
   function ambience(a) {
     amb = a; if (!ctx) return; ambient.set(a); const now = ctx.currentTime;
     if (!a?.region) { music.set('title'); return; }
@@ -135,8 +137,8 @@ export function createAudio() {
     if (a.combat) { music.set('combat'); combatOff = now; return; }
     if (a.horo) { music.set('horo', 0, a.horo); return; } // функция: секунди от началото на хорото
     if (now - combatOff < 5) return; // кратко задържане след бой
-    const night = a.night ?? false, style = a.inTown ? nearestCity(L.x, L.z).city?.style || 'bulgar' : null;
-    music.set(style ? 'town_' + style : night ? 'night' : a.region, /^(combat|horo)/.test(music.info().want) || style ? 0 : 3.5);
+    here = placeMusic({ x: L.x, z: L.z, region: a.region, night: a.night, inTown: a.inTown }, here);
+    music.set(here.theme, /^(combat|horo|boss|title)/.test(music.info().want) ? 0 : here.delay);
   }
 
   // по-стари версии пазеха избрана от играча песен за хорото; вече свири само мелодията от играта
