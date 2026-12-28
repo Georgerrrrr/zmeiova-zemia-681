@@ -3,7 +3,7 @@ name: Презареждане по време на игра (Windows)
 on:
   workflow_dispatch:
   push:
-    paths: ['tools/ci/reload-check.mjs', '.github/workflows/prezarezhdane.yml']
+    paths: ['desktop/main.js', 'desktop/updater.js', 'desktop/server-host.js', 'tools/ci/reload-check.mjs', '.github/workflows/prezarezhdane.yml']
 concurrency: { group: prezarezhdane, cancel-in-progress: true }
 permissions: { contents: read }
 jobs:

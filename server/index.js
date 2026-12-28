@@ -105,6 +105,8 @@ export const lanAddresses = () => Object.values(os.networkInterfaces()).flat().f
 const gameVersion = () => { try { return String(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version); } catch { return ''; } };
 
 /** → {port, urls, stats(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
+/** Смята предварително скъпото (разполагането на враговете), без порт и без запис: после startServer в същия процес тръгва веднага. */
+export function warmUp() { createGame({ storage: { load: () => null, save() {} }, now: Date.now }); }
 export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects } = {}) {
   const files = createStatic(); let report = null, game = null, again = false; // again: сървърът тръгва пак веднага, играчите да се върнат сами
   const serve = async (req, res) => (game && req.url.split('?', 1)[0] === '/world' ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }), void res.end(JSON.stringify({ id: game.worldId }))) : report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));

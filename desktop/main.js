@@ -177,9 +177,11 @@ async function openGame(origin, guest = false) {
   win.webContents.on('did-navigate', hand); win.webContents.on('dom-ready', hand);
   let kept = null; const keep = keepHeroes = () => (kept ||= Promise.race([inPage(LEAVE).catch(() => {}).then(look), new Promise((r) => setTimeout(r, 6000))])); // на бавна машина страницата отговаря след секунди
   win.on('close', (e) => { e.preventDefault(); keep().then(() => { if (!win.isDestroyed()) win.destroy(); }); });
+  const page = () => win.loadURL(`${origin}/?v=${shellApp.version}-${Date.now().toString(36)}#host=${server.key}`);
   swap = {
-    leave: () => Promise.race([inPage(`window.__game?.net.again()`).catch(() => {}).then(() => inPage(LEAVE)).catch(() => {}).then(look), new Promise((r) => setTimeout(r, 6000))]),
-    load: () => win.loadURL(`${origin}/?v=${shellApp.version}-${Date.now().toString(36)}#host=${server.key}`),
+    leave: () => Promise.race([inPage(`window.__game?.net.again()`).catch(() => {}).then(() => inPage(LEAVE)).catch(() => {}).then(look).then(() => inPage('window.__game?.net.close()')).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]),
+    /** Старата страница не бива да се връща сама, докато зареждаме новата; прекъсне ли нещо зареждането, още един опит. */
+    load: async () => { for (let n = 0; ; n++) try { return await page(); } catch (e) { if (n || win.isDestroyed()) throw e; await new Promise((ok) => setTimeout(ok, 500)); } },
   };
   win.on('closed', async () => {
     swap = null;
