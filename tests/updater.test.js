@@ -50,3 +50,8 @@ test('пряката връзка: TCP през тръбата в двете п�
   side[0].hangUp(); await assert.rejects(ask('x')); deaf = true; assert.equal(await side[0].join(2), null, 'без отговор: null, влиза се през линка');
   for (const s of open) s.destroy(); world.close();
 });
+test('поканата за приятел приема само кода на услугата', async () => {
+  const { friendFrom } = await import('../desktop/net-util.js'), c = 'abcdefghij234567klmn';
+  for (const a of ['zemia681://friend/' + c, `zemia681://friend/${c}/`, ' https://priyateli-681.zmeiova-zemia.workers.dev/p/' + c]) assert.equal(friendFrom(['x.exe', a]), c);
+  for (const a of ['zemia681://friend/' + c + 'x', 'zemia681://join/' + c, 'https://evil.com/p/' + c, c, '']) assert.equal(friendFrom([a]), '');
+});

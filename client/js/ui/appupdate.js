@@ -3,7 +3,8 @@ import { h, fill, btn } from './dom.js';
 import { T } from '../i18n/index.js';
 
 /** Приложението чете адреса, както при екрана (core/fullscreen.js). */
-function ask(what) { const old = location.pathname + location.search + location.hash; if (/#(update|screen)=/.test(old)) return; history.replaceState(history.state, '', '#update=' + what); setTimeout(() => history.replaceState(history.state, '', old)); }
+const ask = (what) => tellApp('update=' + what);
+export function tellApp(what) { const old = location.pathname + location.search + location.hash; if (/#(update|screen|friend)=/.test(old)) return; history.replaceState(history.state, '', '#' + what); setTimeout(() => history.replaceState(history.state, '', old)); }
 
 export function createAppUpdate(ctx) {
   const el = h('aside', { class: 'appup', role: 'status', hidden: true }); let hid = '', s = null, going = false;

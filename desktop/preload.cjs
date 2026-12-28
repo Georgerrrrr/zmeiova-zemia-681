@@ -22,6 +22,7 @@ contextBridge.exposeInMainWorld('app681', {
   reportsRun: () => ipcRenderer.invoke('reportsRun'),
   onReports: (fn) => ipcRenderer.on('reports', (_e, s) => fn(s)),
   friendAdd: (name) => ipcRenderer.invoke('friendAdd', name),
+  friendLink: () => ipcRenderer.invoke('friendLink'),
   friendAccept: (id) => ipcRenderer.invoke('friendAccept', id),
   friendDrop: (id) => ipcRenderer.invoke('friendDrop', id),
   joinFriend: (id) => ipcRenderer.invoke('joinFriend', id),

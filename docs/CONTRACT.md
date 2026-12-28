@@ -126,6 +126,7 @@ vendor {npc,op:'buy'|'sell',item?|inv?,qty}
 travel {npc,to:cityId}   mount {on}   learnProf {npc,prof}   forgetProf {prof}   talent {id | ids:[по една точка на място, всичко или нищо]}   resetTalents {}   setBar {bar:[abilityId|'item:<id>'|null × 10 или 20]}   respawn {}
 admin {op,…}   // проба: само s.admin (домакинът по местен адрес или играта сам); виж server/game/admin.js; welcome носи admin:bool
 chat {ch:'say'|'world'|'party'|'whisper',text,to?}   emote {id:'wave'|'dance'|'cheer'|'bow'|'sit'}   // dance: 60 s право хоро; E player.horo = {x,z,r,a0,t0,slot,n,still,yaw,ver} или null, такт и места в shared/horo.js
+friend {id,code}   // код от лаунчера за друг играч → friendAsk {from,code}
 party {op:'invite'|'accept'|'decline'|'leave'|'kick',name?}   pvp {on}   ping {c}
 ```
 ### Сървър → клиент
@@ -376,6 +377,6 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 
 ## 18. Приятели и пряка връзка
 - Услуга `cloud/priyateli-worker.js` (един Durable Object, безплатен план; качва я `.github/workflows/priyateli.yml`), адрес `FRIENDS_URL` в `shared/constants.js`. WebSocket `/ws`, JSON; `p`↔`p` е „жив ли си“.
-- Към нея: `hi {user,key}` (ключът е извлечен от паролата, `accounts.forFriends`), `add {name}`, `accept {id}`, `drop {id}`, `world {on,link?}`, `rtc {id,sid?,n,d}`. Оттам: `me {id,name}` (заето име става „Име#2“), `list {friends:[{id,name,on,host,link}],asks,sent}`, `ok {what}`, `no {code}`, `rtc {id,sid,n,d}`. Свят, линк и писма се виждат само между приели се приятели.
+- Към нея: `hi {user,key}` (ключът е извлечен от паролата, `accounts.forFriends`), `add {name}`, `accept {id}`, `drop {id}`, `world {on,link?}`, `rtc {id,sid?,n,d}`, `play {hero:{name,level}|null}` (в списъка: `hero`), `code {once}` → `code {code,once}`, `use {code}` (приятели веднага; линкът `/p/<код>` отваря `zemia681://friend/<код>`). Играта говори с приложението с `#friend=ask|<код>` и събитието `appfriends {on,code?,say?}`. Оттам: `me {id,name}` (заето име става „Име#2“), `list {friends:[{id,name,on,host,link}],asks,sent}`, `ok {what}`, `no {code}`, `rtc {id,sid,n,d}`. Свят, линк и писма се виждат само между приели се приятели.
 - `desktop/friends.js`: връзката с услугата. `desktop/direct.js` + скритият `ui/direct.html`: WebRTC от компютър до компютър; при госта светът е на `http://127.0.0.1:2xxxx`, всяка TCP връзка е отделен канал и при домакина стига само до неговия сървър. Не стане ли за 15 секунди, влиза се през линка на Cloudflare. Приятелите виждат IP адреса си един на друг.
 - Проверки: `tools/ci/friends-check.mjs` (услугата), `tools/ci/direct-check.mjs` (две приложения).

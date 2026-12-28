@@ -58,3 +58,9 @@ export async function freePort(preferred = DEFAULT_PORT, tries = 20) {
   for (let p = preferred; p < preferred + tries && p < 65536; p++) if (await canListen(p, '0.0.0.0') && await canListen(p, '127.0.0.1')) return p;
   throw new Error(`Няма свободен порт между ${preferred} и ${preferred + tries - 1}. Затвори другия сървър и опитай пак.`);
 }
+
+/** Кодът от покана за приятел: zemia681://friend/<код> от браузъра или самият линк, поставен в полето. Иначе ''. */
+export function friendFrom(argv) {
+  for (const a of argv || []) { const m = /^(?:zemia681:\/\/friend|https:\/\/priyateli-681\.zmeiova-zemia\.workers\.dev\/p)\/([a-z2-7]{20})\/?$/.exec(String(a).trim()); if (m) return m[1]; }
+  return '';
+}

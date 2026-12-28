@@ -14,7 +14,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 import { openTunnel } from './tunnel.js';
 import { createFriends } from './friends.js';
 import { createDirect } from './direct.js';
-import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin, noAnswer, INVITE, inviteFrom } from './net-util.js';
+import { DEFAULT_PORT, freePort, lanAddresses, serverOrigin, noAnswer, INVITE, inviteFrom, friendFrom } from './net-util.js';
 
 const DIR = path.dirname(fileURLToPath(import.meta.url));
 const shellApp = globalThis.z681; // от boot.js
@@ -124,7 +124,14 @@ async function reloadGame() {
 /** Играта е затворена: включва сваленото, а нов лаунчер се пуска наново сам. */
 const idle = () => { if (!server) coolDown(); if (relaunch && !gameWin && !server) { app.relaunch(); app.quit(); return; } updater.settle(); updater.check(); };
 // Приятелите и пряката връзка с тях. Скритият прозорец се отваря чак при нужда.
+const FRIENDS_WEB = 'https://priyateli-681.zmeiova-zemia.workers.dev/p/';
+let pal = ''; // покана за приятел, с която е пусната играта
 let friends = null, hidden = null, waiting = [];
+/** Към играта: има списък с приятели (менюто върху играч) или код за покана, който страницата праща на другия играч. */
+const tellFriendly = (o = {}) => { const w = gameWin; if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appfriends',{detail:${JSON.stringify({ on: friends?.state.state === 'on', ...o })}}))`).catch(() => {}); };
+const askFriendly = async (what) => { if (!friends) return; if (what === 'ask') { const r = await friends.code(true); tellFriendly(r.code ? { code: r.code } : { say: r.error }); } else { const r = await friends.use(what); tellFriendly({ say: r.error || (r.name ? `Вече сте приятели с ${r.name}. Виждаш го в началния екран.` : '') }); } };
+/** С кой герой играе човекът: чете се от играта и се вижда само от приятелите му. */
+setInterval(async () => { const w = gameWin; let h = null; if (w && !w.isDestroyed()) { try { h = await w.webContents.executeJavaScript(`(()=>{const s=window.__game?.state;return s?.phase==='game'&&s.me?{name:String(s.me.name).slice(0,24),level:s.me.level|0}:null})()`); } catch { return; } } friends?.play(h); }, 5000).unref();
 const tellWorld = () => friends?.world(server?.mode === 'host' && !!server.ready, link?.state === 'ready' ? link.url : null);
 const direct = createDirect({ port: () => (server?.mode === 'host' && server.ready ? server.port : 0), rtc: (o) => friends?.rtc(o), pipe: {
   send(cmd, o) { if (!hidden) { if (cmd !== 'dial' && cmd !== 'take') return; openHidden(); } if (waiting) waiting.push([cmd, o]); else hidden.webContents.send('direct', cmd, o); },
@@ -178,8 +185,8 @@ async function openGame(origin, guest = false) {
   const tell = () => { if (!win.isDestroyed()) win.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appscreen',{detail:${JSON.stringify({ mode, hold: canHold })}}))`).catch(() => {}); };
   const setScreen = (m) => { if (m !== 'window') whole = m; mode = m; writePrefs({ screen: m, screenWhole: whole }); if (win.isFullScreen() !== (m !== 'window')) win.setFullScreen(m !== 'window'); mouse.check(); tell(); };
   let whole = readPrefs().screenWhole === 'free' ? 'free' : 'full';
-  win.webContents.on('did-finish-load', () => { tell(); tellLink(); tellUpdate(); }); win.on('enter-full-screen', mouse.check); win.on('leave-full-screen', mouse.check);
-  win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) return win.close(); const up = /#update=(\w+)$/.exec(url)?.[1]; if (up) { if (up === 'start') updater.check(true); else if (up === 'reload') reloadGame(); tellUpdate(); return; } const m = /#screen=(\w+)$/.exec(url)?.[1]; if (m === 'ask') tell(); else if (SCREENS.includes(m)) setScreen(m); }); // от менюто на играта
+  win.webContents.on('did-finish-load', () => { tell(); tellLink(); tellUpdate(); tellFriendly(); }); win.on('enter-full-screen', mouse.check); win.on('leave-full-screen', mouse.check);
+  win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) return win.close(); const pal = /#friend=(ask|[a-z2-7]{20})$/.exec(url)?.[1]; if (pal) { askFriendly(pal); return; } const up = /#update=(\w+)$/.exec(url)?.[1]; if (up) { if (up === 'start') updater.check(true); else if (up === 'reload') reloadGame(); tellUpdate(); return; } const m = /#screen=(\w+)$/.exec(url)?.[1]; if (m === 'ask') tell(); else if (SCREENS.includes(m)) setScreen(m); }); // от менюто на играта
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault()); // „Сигурен ли си" на страницата не бива да блокира затварянето
   win.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
@@ -246,7 +253,8 @@ async function adopt() {
 handle('login', async (a) => { if (gameWin) throw new Error('Първо излез от играта.'); accounts.login(a && typeof a === 'object' ? a : {}); friends?.start(); try { await adopt(); } catch (e) { console.error('[герои]', e.message); } }, true);
 handle('logout', () => { if (gameWin) throw new Error('Първо излез от играта.'); if (server) throw new Error('Първо спри сървъра.'); accounts.logout(); friends?.stop(); }, true);
 handle('info', async () => ({ account: accounts.current()?.user || null, lastUser: readPrefs().lastUser || accounts.home().accounts[0]?.user || '', known: played, canKeep: accounts.canRemember(), version: shellApp.version, news: await news(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, hosting: hostInfo(), friends: friends?.state }));
-handle('friendAdd', async (name) => { const r = await friends.add(String(name || '').trim().slice(0, 24)); if (r.error) throw new Error(r.error); return r; });
+handle('friendAdd', async (name) => { const code = friendFrom([name]), r = code ? await friends.use(code) : await friends.add(String(name || '').trim().slice(0, 24)); if (r.error) throw new Error(r.error); return r; });
+handle('friendLink', async () => { const r = await friends.code(); if (r.error) throw new Error(r.error); const url = FRIENDS_WEB + r.code; clipboard.writeText(url); return url; });
 handle('friendAccept', (id) => { friends.accept(Number(id)); });
 handle('friendDrop', (id) => { friends.drop(Number(id)); });
 handle('solo', async () => { signed(); const s = await startLocal('solo', await freePort()); await openGame(`http://127.0.0.1:${s.port}`); }, true);
@@ -316,8 +324,8 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
 { // ключалката е взета в boot.js
   // Линкът от приятел отваря страницата, а бутонът на нея вкарва направо тук (zemia681://join/…)
   if (app.isPackaged && process.platform === 'win32' && !process.env.PORTABLE_EXECUTABLE_DIR) app.setAsDefaultProtocolClient(INVITE);
-  invited = inviteFrom(process.argv);
-  app.on('second-instance', (_e, argv) => { const to = inviteFrom(argv); if (to && !gameWin) { invited = to; showLauncher(); launcher.webContents.send('invite'); } const w = gameWin || launcher; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
+  invited = inviteFrom(process.argv); pal = friendFrom(process.argv);
+  app.on('second-instance', (_e, argv) => { const code = friendFrom(argv); if (code) { if (friends) askFriendly(code); else pal = code; } const to = inviteFrom(argv); if (to && !gameWin) { invited = to; showLauncher(); launcher.webContents.send('invite'); } const w = gameWin || launcher; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
     session.defaultSession.setSpellCheckerEnabled(false); // иначе Chromium тегли речници
@@ -331,7 +339,7 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
     const { REPORT_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
     reports = createReports({ dir: REPORTS, vault, receiver: receiverUrl(REPORT_URL), api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
     const { FRIENDS_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
-    friends = createFriends({ url: process.env.Z681_FRIENDS || (app.isPackaged ? FRIENDS_URL : ''), me: () => accounts.forFriends(), onState: (s) => launcher?.webContents.send('friends', s), onRtc: (m) => direct.letter(m) }); friends.start(); powerMonitor.on('resume', () => setTimeout(() => friends.start(), 3000)); app.on('browser-window-focus', () => friends.wake());
+    friends = createFriends({ url: process.env.Z681_FRIENDS || (app.isPackaged ? FRIENDS_URL : ''), me: () => accounts.forFriends(), onState: (s) => { launcher?.webContents.send('friends', s); tellFriendly(); }, onRtc: (m) => direct.letter(m) }); if (pal) friends.use(pal); friends.start(); powerMonitor.on('resume', () => setTimeout(() => friends.start(), 3000)); app.on('browser-window-focus', () => friends.wake());
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
     if (movable && !path.resolve(GAME).startsWith(path.resolve(shellApp.home))) try { settleHome({ home: shellApp.home, installed: INSTALLED }); } catch (e) { console.error('[папка]', e.message); }
     fs.rm(path.join(DATA, 'instalator'), { recursive: true, force: true }, () => {});

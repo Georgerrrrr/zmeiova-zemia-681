@@ -3,7 +3,8 @@
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
   { v: '0.3.55', date: '2026-12-28',
-    added: [['Приятели в началния екран: добавяш ги по име и виждаш кой е онлайн и кой е пуснал свят', 'Friends in the launcher: add them by name and see who is online and who is hosting a world'],
+    added: [['Приятели в началния екран: виждаш кой е онлайн, с кой герой играе и кой е пуснал свят', 'Friends in the launcher: see who is online, which hero they play and who is hosting a world'],
+      ['Добавяш приятел с „Покани приятел“ и линк, или направо в играта: десен бутон върху играча и „Добави приятел“', 'Add a friend with an invite link, or right in the game: right-click a player and choose “Add friend”'],
       ['Влизаш при приятел с „Влез“, без да ти праща линк. Играта се свързва направо с неговия компютър, когато интернетът ви го позволява', 'Join a friend with one button, no link needed. The game connects straight to their computer when your networks allow it'],
       ['Отвориш ли линк от приятел в браузъра, „Играй“ те вкарва право в играта', 'When you open a link from a friend in the browser, “Play” takes you straight into the game']] },
   { v: '0.3.54', date: '2026-12-28',

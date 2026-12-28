@@ -32,10 +32,11 @@
   <button class="card" id="joinOpen"><b>Влез в сървър</b><span>Приятел е пуснал сървър и ти е пратил линк.</span></button>
 </main>
 <section id="friends" hidden>
-  <div class="row"><h2>Приятели</h2><span class="note" id="friendsMe"></span></div>
+  <div class="row"><h2>Приятели</h2><button id="friendLink" class="gold">Покани приятел</button></div>
   <ul id="friendsList"></ul>
-  <form id="friendForm" class="row"><input id="friendName" placeholder="Име на приятел" aria-label="Име на приятел" maxlength="24" autocomplete="off" spellcheck="false"><button>Добави</button></form>
+  <form id="friendForm" class="row"><input id="friendName" placeholder="Или напиши името му в играта" aria-label="Име на приятел" maxlength="120" autocomplete="off" spellcheck="false"><button>Добави</button></form>
   <p class="note" id="friendsText" role="status"></p>
+  <p class="note" id="friendsMe"></p>
 </section>
 <section id="join" hidden>
   <h2>Влез в сървър</h2>
