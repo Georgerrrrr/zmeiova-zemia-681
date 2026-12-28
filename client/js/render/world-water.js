@@ -1,15 +1,15 @@
 // Вода: Черно море с прибой и пяна, реки по течението, езера. Един шейдър, без отражателни проходи.
 import * as THREE from 'three';
-import { heightAt, heightRaw, waterAt, RIVER_PATHS, LAKES } from '../../shared/world.js';
+import { heightAt, heightRaw, seaDist, waterAt, RIVER_PATHS, LAKES } from '../../shared/world.js';
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { noise2, clamp } from '../../shared/noise.js';
 import { U, ATMO_GLSL } from './world-atmo.js';
 
-const SX0 = 1150, SZ0 = -WORLD_D / 2, SW = 2600 - SX0, SD = WORLD_D; // областта на морската карта на дълбочините
+const SX0 = 1950, SZ0 = -WORLD_D / 2, SW = WORLD_W / 2 + 200 - SX0, SD = WORLD_D; // областта на морската карта на дълбочините
 /** Карта на релефа около брега, 5 м на пиксел: дълбочина и прибой. */
 function shoreMap() {
-  const w = Math.round(SW / 5), h = Math.round(SD / 5), d = new Uint8Array(w * h * 4);
-  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k += 4) { const x = SX0 + (i + 0.5) / w * SW, z = SZ0 + (j + 0.5) / h * SD; const y = x > WORLD_W / 2 - 4 ? -20 : heightRaw(x, z); d[k] = clamp((y + 3) / 4 * 255, 0, 255); d[k + 1] = clamp((y + 24) / 28 * 255, 0, 255); d[k + 3] = 255; }
+  const w = Math.round(SW / 7), h = Math.round(SD / 7), d = new Uint8Array(w * h * 4);
+  for (let j = 0, k = 0; j < h; j++) for (let i = 0; i < w; i++, k += 4) { const x = SX0 + (i + 0.5) / w * SW, z = SZ0 + (j + 0.5) / h * SD; const y = x > WORLD_W / 2 - 4 ? -20 : seaDist(x, z) > 48 ? 9 : heightRaw(x, z); d[k] = clamp((y + 3) / 4 * 255, 0, 255); d[k + 1] = clamp((y + 24) / 28 * 255, 0, 255); d[k + 3] = 255; }
   const t = new THREE.DataTexture(d, w, h); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;
 }
 const VERT = /* glsl */`
