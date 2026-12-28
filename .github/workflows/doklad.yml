@@ -1,0 +1,27 @@
+# Качва приемника на доклади (cloud/doklad-worker.js). Ключът му и REPO остават в Cloudflare (keep_vars). Не отговаря ли здраво след качването, връща предишния.
+name: Приемник на доклади (Cloudflare)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/bez-limit]
+    paths: ['cloud/doklad*', '.github/workflows/doklad.yml']
+permissions: { contents: read }
+concurrency: { group: doklad }
+jobs:
+  kachvane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env: { WRANGLER_SEND_METRICS: 'false', CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}', AT: 'https://dokladi-681.zmeiova-zemia.workers.dev/report' }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci && node --test tests/reports.test.js
+      - run: npm install --no-save --no-package-lock --prefix /tmp/w wrangler@4.177.0
+      - name: Здрав ли е преди
+        run: curl -s "$AT" | tee /tmp/predi; grep -q '"ok":true' /tmp/predi
+      - name: Качване и проверка
+        run: |
+          cd cloud; W=/tmp/w/node_modules/.bin/wrangler; $W deploy -c doklad.toml
+          sleep 75; for i in 1 2 3; do curl -s "$AT" | tee /tmp/sled; grep -q '"ok":true' /tmp/sled && exit 0; sleep 30; done
+          echo "::error::Новият приемник не отговаря здраво, връщам предишния"; $W rollback -c doklad.toml --name dokladi-681 -y -m "не отговаря"; exit 1

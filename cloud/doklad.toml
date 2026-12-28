@@ -1,0 +1,5 @@
+name = "dokladi-681"
+main = "doklad-worker.js"
+compatibility_date = "2026-06-01"
+workers_dev = true
+keep_vars = true

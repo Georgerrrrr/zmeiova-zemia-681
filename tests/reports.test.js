@@ -53,14 +53,13 @@ test('доклад: пътища и номера от клиента не се �
   assert.match(r.id, ID_RE); assert.deepEqual(ls(dir), [r.id]); assert.deepEqual(ls(path.dirname(dir)), ['reports']); assert.equal({}.a, undefined); assert.equal({}.z, undefined);
   assert.equal(JSON.parse(fs.readFileSync(path.join(dir, r.id, 'report.json'))).info.id, undefined);
 });
-test('доклад: 5 на 10 минути за акаунт, жетон и метод', async (t) => {
+test('доклад: колкото иска човекът, жетон и метод', async (t) => {
   const { dir, post, clock, url } = await inbox(t);
-  for (let i = 0; i < 5; i++) assert.equal((await post(good({ shot: null }))).status, 200);
-  const r = await post(good()); assert.equal(r.status, 429); assert.equal(r.code, 'rate');
+  for (let i = 0; i < 40; i++) assert.equal((await post(good({ shot: null }))).status, 200);
   assert.equal((await post(good(), 'b')).status, 200, 'другият акаунт не страда');
   clock.t += 601e3; assert.equal((await post(good())).status, 200);
   for (const k of ['', 'чужд'.length + 'x', 'A', 'z'.repeat(500)]) assert.equal((await post(good(), k)).code, 'auth');
-  assert.equal((await fetch(url, { method: 'PUT' })).status, 405); assert.deepEqual(await (await fetch(url)).json(), { ok: true, collects: false }); assert.equal(ls(dir).length, 7);
+  assert.equal((await fetch(url, { method: 'PUT' })).status, 405); assert.deepEqual(await (await fetch(url)).json(), { ok: true, collects: false }); assert.equal(ls(dir).length, 42);
   const o = await fetch(url, { method: 'OPTIONS' }); assert.equal(o.status, 204); assert.match(o.headers.get('access-control-allow-headers'), /x-681-token/);
 });
 test('доклад: до 300 на диска', async (t) => {
@@ -199,7 +198,7 @@ test('предаване: докладът от чужд свят стига д�
   assert.equal(await u.up.forward(origin), 0, 'домакин без ключ не приема'); assert.ok(!u.sent(id)); assert.equal((await fetch(box.url, { method: 'POST', headers: { 'x-681-forward': '1' }, body: '{}' })).status, 401);
   on = true; assert.deepEqual(await Promise.all([u.up.forward(origin), u.up.forward(origin)]), [1, 1]); assert.ok(u.sent(id));
   const got = ls(box.dir).filter((n) => ID_RE.test(n)); assert.equal(got.length, 1); assert.ok(fs.readFileSync(path.join(box.dir, got[0], 'shot.jpg')).equals(JPG)); assert.equal(await u.up.forward(origin), 0);
-  let last; for (let i = 0; i < 21; i++) last = await fetch(box.url, { method: 'POST', headers: { 'x-681-forward': '1' }, body: JSON.stringify(good({ shot: null })) }); assert.equal(last.status, 429);
+  let last; for (let i = 0; i < 21; i++) last = await fetch(box.url, { method: 'POST', headers: { 'x-681-forward': '1' }, body: JSON.stringify(good({ shot: null })) }); assert.equal(last.status, 200, 'гостите пращат колкото искат');
   const mine = uploader(t, g), k = mine.add(3); assert.equal(await mine.up.forward(origin), 0, 'със свой ключ не минава през чужд'); assert.ok(!mine.sent(k));
 });
 
@@ -256,11 +255,11 @@ test('приемник: отказва същото като сървъра и �
 });
 test('приемник: лимит по адрес, дневен таван и допълнителен лимит на Cloudflare', async (t) => {
   const g = await fakeGitHub(t), b = await receiver(t, g), one = () => b.post(good({ shot: null }));
-  b.ip = '2001:db8:1:2::5'; for (let i = 0; i < 10; i++) assert.equal((await one()).status, 200);
+  b.ip = '2001:db8:1:2::5'; for (let i = 0; i < 100; i++) assert.equal((await one()).status, 200);
   b.ip = '2001:db8:1:2:9:9:9:9'; const n = g.log.length, r = await one(); assert.deepEqual([r.status, r.code], [429, 'rate']); assert.ok(Number(r.wait) > 0); assert.equal(g.log.length, n);
   b.ip = '2001:db8:1:3::5'; assert.equal((await one()).status, 200, 'съседът не страда');
   const now = Date.now; t.after(() => { Date.now = now; }); Date.now = () => now() + 601e3; b.ip = '2001:db8:1:2::5'; assert.equal((await one()).status, 200); Date.now = now;
-  b.env.DAY_MAX = '12'; b.ip = '10.5.0.1'; const d = await one(); assert.deepEqual([d.status, d.code], [429, 'day']); assert.equal(g.commits, 12); delete b.env.DAY_MAX;
+  b.env.DAY_MAX = '102'; b.ip = '10.5.0.1'; const d = await one(); assert.deepEqual([d.status, d.code], [429, 'day']); assert.equal(g.commits, 102); delete b.env.DAY_MAX;
   let key; b.env.RATE = { limit: async (o) => { key = o.key; return { success: false }; } }; b.ip = '10.5.0.2'; assert.equal((await one()).code, 'rate'); assert.match(key, /^[0-9a-f]{24}$/);
 });
 test('приемник: публично хранилище, грешен ключ и липсваща настройка се казват ясно и без ключа', async (t) => {
