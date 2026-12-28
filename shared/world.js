@@ -192,14 +192,19 @@ function rasterize(paths, reach) {
   return R;
 }
 const RV = rasterize(RIVER_PATHS, 64);
-const fords = []; // {x,z} пресичания на пътища
+const fords = []; // {x,z,R?} пресичания на пътища; R = широк брод през цялата река
+{ // бродът при Новиодунум (Исакча, по-късно Облучица): единственото място, където Дунав се гази
+  const c = POIS.noviodunum; let b = null, bd = 1e9; DANUBE.p.forEach((q, i) => { const d = Math.hypot(q[0] - c.x, q[1] - c.z); if (d < bd) { bd = d; b = i; } });
+  fords.push({ x: DANUBE.p[b][0], z: DANUBE.p[b][1], w: DANUBE.w[b], hw: DANUBE.hw[b], R: 34 });
+}
+const onFord = (x, z) => fords.some((f) => f.R && (x - f.x) ** 2 + (z - f.z) ** 2 < (f.R - 8) ** 2);
 let DEEP = 0; // вировете за гмуркане се включват чак след разпръскването на ресурсите: така старите id не се местят
 function applyRiver(y, x, z) {
   if (!RV.at(x, z)) return y;
   const { d, hw, w, e } = RV; let dep = RV.dep;
   if (d < hw) {
-    let pool = 0; if (DEEP && hw > 3.4) { pool = 1; for (const f of fords) pool = Math.min(pool, smooth(16, 34, Math.sqrt((x - f.x) ** 2 + (z - f.z) ** 2))); pool *= dep > 3 ? 2.2 : 2.7 * smooth(0.02, 0.34, noise2(x / 44 + 9, z / 44)); const e2 = 1 - (d / hw) ** 2; pool *= e2 * e2; }
-    for (const f of fords) { const q = (x - f.x) ** 2 + (z - f.z) ** 2; if (q < 144) dep = lerp(Math.min(dep, 0.3), dep, smooth(4, 12, Math.sqrt(q))); }
+    let pool = 0; if (DEEP && hw > 3.4) { pool = 1; for (const f of fords) pool = Math.min(pool, smooth(f.R || 16, (f.R || 16) + 18, Math.sqrt((x - f.x) ** 2 + (z - f.z) ** 2))); pool *= dep > 3 ? 2.2 : 2.7 * smooth(0.02, 0.34, noise2(x / 44 + 9, z / 44)); const e2 = 1 - (d / hw) ** 2; pool *= e2 * e2; }
+    for (const f of fords) { const q = (x - f.x) ** 2 + (z - f.z) ** 2, R = f.R || 12; if (q < R * R) dep = lerp(Math.min(dep, 0.3), dep, smooth(f.R ? R * 0.68 : 4, R, Math.sqrt(q))); }
     const q = d / hw; return w + 0.3 - (dep + 0.3) * (1 - q * q) * (1 + 0.25 * (1 - q * q)) - pool;
   }
   const bank = w + 0.3 + Math.min(e, 6) * 0.07, b = clamp(Math.abs(y - bank) * 1.35, 9, 58);
@@ -247,7 +252,7 @@ export const seaDist = (x, z) => x > DUNGEON_X ? 999 : bil(D_SEA, x, z);
 export const isSea = (x, z) => x > DUNGEON_X ? false : x > -X0 || SEA[gi(x, z)] === 1;
 
 // ------------------------------------------------------------------ Области
-const KEYS = ['ludogorie', 'coast', 'danube', 'balkan', 'thrace', 'strandzha', 'rhodope', 'rila', 'sea'];
+const KEYS = ['ludogorie', 'coast', 'danube', 'balkan', 'thrace', 'strandzha', 'rhodope', 'rila', 'sea', 'ongal'];
 const REG = new Uint8Array(N);
 const poly1 = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (v <= p[i][0]) return lerp(p[i - 1][1], p[i][1], (v - p[i - 1][0]) / (p[i][0] - p[i - 1][0])); return p[p.length - 1][1]; };
 {
@@ -260,7 +265,8 @@ const poly1 = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < 
     if (SEA[k]) { REG[k] = 8; continue; }
     const x = x0 + noise2(x0 / 90, z0 / 90) * 26, z = z0 + noise2(x0 / 90 + 40, z0 / 90) * 26, lon = GEO.lon0 + x / GEO.kx, lat = GEO.lat0 - z / GEO.kz;
     let r;
-    if (lon > 26.75 && lat < 42.49) r = 5;
+    if (lon > 27.95 && lat > 45.02) r = 9;
+    else if (lon > 26.75 && lat < 42.49) r = 5;
     else if (D_SEA[k] < 250 + noise2(x0 / 60, z0 / 60) * 30 && lat > 42.4) r = 1;
     else if (lat > poly1(north, lon)) r = lon < 26.2 ? 2 : 0;
     else if (lat > poly1(south, lon)) r = 3;
@@ -339,7 +345,7 @@ function applyLakes(y, x, z) {
 }
 
 // ------------------------------------------------------------------ Пътища (A* по релефа; пренасят и проходимостта до върховете)
-const LINKS = [['pliska', 'altar_madara'], ['altar_madara', 'pobiti_kamani'], ['pobiti_kamani', 'odesos'], ['pliska', 'camp_razboinici'], ['pliska', 'dorostol'], ['pliska', 'barrow_sveshtari'], ['barrow_sveshtari', 'prista'], ['dorostol', 'srebarna'],
+const LINKS = [['ongal', 'noviodunum'], ['noviodunum', 'dorostol'], ['pliska', 'altar_madara'], ['altar_madara', 'pobiti_kamani'], ['pobiti_kamani', 'odesos'], ['pliska', 'camp_razboinici'], ['pliska', 'dorostol'], ['pliska', 'barrow_sveshtari'], ['barrow_sveshtari', 'prista'], ['dorostol', 'srebarna'],
   ['odesos', 'camp_pirati'], ['camp_pirati', 'altar_kaliakra'], ['odesos', 'mesemvria'], ['mesemvria', 'deultum'], ['deultum', 'beglik_tash'], ['beglik_tash', 'camp_nestinari'], ['deultum', 'camp_romei_south'], ['camp_romei_south', 'beroe'],
   ['camp_razboinici', 'zikideva'], ['zikideva', 'prista'], ['zikideva', 'storgozia'], ['zikideva', 'barrow_kazanlak'], ['barrow_kazanlak', 'beroe'], ['barrow_kazanlak', 'altar_botev'], ['beroe', 'philipopol'], ['philipopol', 'altar_trajan'], ['altar_trajan', 'serdika'],
   ['storgozia', 'camp_avar'], ['camp_avar', 'bononia'], ['bononia', 'belogradchik'], ['storgozia', 'serdika'], ['serdika', 'vitosha'], ['serdika', 'pautalia'], ['pautalia', 'rila_lakes'], ['rila_lakes', 'altar_musala'], ['pautalia', 'vihren'], ['philipopol', 'altar_dyavolsko'], ['philipopol', 'perperikon']];
@@ -349,7 +355,7 @@ export const ROADS = [];
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = X0 + i * C, z = Z0 + j * C, k = j * W + i, b = gi(x, z);
     hh[k] = natural(x, z); pen[k] = BND[b] < 14 || SEA[b] ? 1e6 : D_SEA[b] < 14 ? 3 : 0;
-    const e = RV.dist[b]; if (e < 3) pen[k] += RV.near[b] >= 0 && RV.segs[RV.near[b]].r === RIVER_PATHS.indexOf(DANUBE) ? 1e6 : 5; else if (e < 14) pen[k] += 0.7;
+    const e = RV.dist[b]; if (e < 3) pen[k] += RV.near[b] >= 0 && RV.segs[RV.near[b]].r === RIVER_PATHS.indexOf(DANUBE) && !onFord(x, z) ? 1e6 : 5; else if (e < 14) pen[k] += 0.7;
     const L = lakesNear(x, z); if (L) for (const l of L) if (lakeAt(l, x, z) < 1.35) pen[k] += 30;
   }
   const g = new Float32Array(n), from = new Int32Array(n), stamp = new Int32Array(n), done = new Int32Array(n);
@@ -662,7 +668,7 @@ const NC = 32, NW = Math.ceil(GEO.width / NC), NODE_GRID = Array.from({ length: 
 const nodeCell = (x, z) => clamp(Math.floor((z - Z0) / NC), 0, Math.ceil(GEO.depth / NC) - 1) * NW + clamp(Math.floor((x - X0) / NC), 0, NW - 1);
 const demSlope = (x, z) => { const f = dem(x, z) > 24 ? natural : dem, dx = (f(x + 2.5, z) - f(x - 2.5, z)) / 5, dz = (f(x, z + 2.5) - f(x, z - 2.5)) / 5; return 1 - 1 / Math.sqrt(1 + dx * dx + dz * dz); };
 /** Гъстота на гората 0..1: ползват я дърветата, шубракът и цветът на терена. */
-const FOREST_BASE = [0.04, -0.12, -0.24, 0.17, -0.27, 0.22, 0.2, 0.13, -9];
+const FOREST_BASE = [0.04, -0.12, -0.24, 0.17, -0.27, 0.22, 0.2, 0.13, -9, -0.2];
 export function forestAt(x, z) {
   const r = REG[gi(x, z)]; if (r === 8) return 0;
   const n = fbm(x / 130 + 3, z / 130 - 7, 3) + noise2(x / 34, z / 34) * 0.22, y = dem(x, z);
@@ -687,9 +693,9 @@ export function forestAt(x, z) {
   const TREES = [
     [['tree_oak', 5], ['tree_beech', 2], ['tree_birch', 2.5]], [['tree_oak', 4], ['tree_pine', 3], ['tree_birch', 1]], [['tree_oak', 4], ['tree_birch', 4], ['tree_dead', 0.5]],
     [['tree_beech', 7], ['tree_birch', 1], ['tree_spruce', 1]], [['tree_oak', 6], ['tree_birch', 1], ['tree_dead', 0.6]], [['tree_oak', 8], ['tree_beech', 2], ['tree_dead', 0.4]],
-    [['tree_pine', 6], ['tree_spruce', 3], ['tree_beech', 1]], [['tree_spruce', 6], ['tree_pine', 3], ['tree_beech', 0.6]]];
+    [['tree_pine', 6], ['tree_spruce', 3], ['tree_beech', 1]], [['tree_spruce', 6], ['tree_pine', 3], ['tree_beech', 0.6]], [], [['tree_oak', 3], ['tree_birch', 5], ['tree_dead', 0.5]]];
   const pickTree = (r, x, z, y) => {
-    const L = TREES[r]; if ((r === 3 || r >= 6) && y > 88) return R() < 0.9 ? 'tree_spruce' : R() < 0.5 ? 'tree_pine' : 'tree_dead';
+    const L = TREES[r]; if ((r === 3 || r === 6 || r === 7) && y > 88) return R() < 0.9 ? 'tree_spruce' : R() < 0.5 ? 'tree_pine' : 'tree_dead';
     if (r === 7 && y < 32) return R() < 0.5 ? 'tree_beech' : R() < 0.6 ? 'tree_oak' : 'tree_birch';
     let s = 0; const w = L.map(([, q], i) => { const v = q * (0.35 + 1.3 * smooth(-0.3, 0.3, noise2(x / 70 + i * 19, z / 70))); s += v; return v; });
     let v = R() * s; for (let i = 0; i < L.length; i++) if ((v -= w[i]) <= 0) return L[i][0]; return L[0][0];

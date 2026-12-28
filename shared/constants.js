@@ -43,6 +43,7 @@ export function slotFor(equipment, it, ITEMS, want) {
 }
 // Области (зони). Нивата са ориентир за мобове/ресурси.
 export const REGIONS = {
+  ongal:     { name: 'Онгъл', sub: 'Първият стан, лето 680', level: [1, 5], color: '#8fb05a' },
   ludogorie: { name: 'Лудогорие', sub: 'Земята на Аспарух', level: [1, 9], color: '#6fae4a' },
   coast:     { name: 'Черноморие', sub: 'Понтийският бряг', level: [8, 17], color: '#e0c878' },
   danube:    { name: 'Дунавска равнина', sub: 'Долна Мизия', level: [11, 22], color: '#b6b04a' },

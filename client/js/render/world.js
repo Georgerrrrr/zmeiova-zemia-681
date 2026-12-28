@@ -21,7 +21,7 @@ import { createDungeons, makeLand, maskGrass } from './world-dungeon.js';
 
 // настроение на областите: [множител на мъглата, облачност, оттенък на мъглата, сила на оттенъка, утринна мъгла в ниското]
 const MOOD = {
-  ludogorie: [1, 0.42, '#cfe0c8', 0.05, 0.7], coast: [0.9, 0.34, '#cfe6f0', 0.1, 0.35], danube: [1.15, 0.46, '#ece2bc', 0.1, 1], balkan: [1.15, 0.56, '#bccfda', 0.12, 1], thrace: [0.95, 0.3, '#f2dcb4', 0.14, 0.55],
+  ongal: [1.1, 0.4, '#dfe6d2', 0.12, 0.85], ludogorie: [1, 0.42, '#cfe0c8', 0.05, 0.7], coast: [0.9, 0.34, '#cfe6f0', 0.1, 0.35], danube: [1.15, 0.46, '#ece2bc', 0.1, 1], balkan: [1.15, 0.56, '#bccfda', 0.12, 1], thrace: [0.95, 0.3, '#f2dcb4', 0.14, 0.55],
   strandzha: [1.5, 0.56, '#b8d0b8', 0.2, 1.25], rhodope: [1.3, 0.58, '#b8c8d8', 0.18, 1.2], rila: [0.95, 0.46, '#cfdeee', 0.14, 0.9], sea: [0.85, 0.34, '#cfe6f0', 0.08, 0.2] };
 const SHADOW = { low: [0, 0], medium: [1536, 50], high: [2048, 66] };
 
