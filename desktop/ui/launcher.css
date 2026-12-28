@@ -35,3 +35,22 @@ footer{gap:10px}footer .grow{flex:1}
 
 #signin{max-width:480px;margin:0 auto}.tabs{display:flex;gap:8px;margin-bottom:16px}.tabs button{flex:1}.tabs [aria-pressed=true]{border-color:var(--gold);color:var(--gold);background:#42190f}#signForm{display:grid;gap:6px}#signForm input:not([type=checkbox]){width:100%;margin-bottom:8px}.keep{display:flex;align-items:center;gap:10px;margin:2px 0 10px}.keep input{flex:none;min-width:0;width:18px;height:18px;margin:0;accent-color:var(--gold)}
 .who{display:flex;align-items:center;gap:12px;margin:0 0 14px;color:var(--dim)}.who span{flex:1}.who b{color:var(--gold)}.who button{padding:5px 12px;font-size:14px}
+
+/* Изглед „нощен печат“: същите тъмни знаци и тюркоазен блясък като инсталатора (tools/installer-art.cjs) */
+:root{--glow:#38d9b4;--line:#4a3b2c;--dim:#c4b395}
+body{background:radial-gradient(620px 520px at 50% 40%,#0a0808f0 45%,#0a080866),linear-gradient(transparent 55%,#0a0808),url(runes.webp) 50% 0/1600px auto #0a0808;background-attachment:fixed}
+body::before{height:3px;background:linear-gradient(90deg,transparent,var(--glow),transparent);box-shadow:0 0 18px var(--glow)}
+header{position:relative;justify-content:center;gap:22px;padding:16px 40px;margin-bottom:20px}
+header img{width:112px;height:112px;filter:drop-shadow(0 0 16px #38d9b488)}
+header::before,header::after{content:"";position:absolute;inset:0 auto 0 0;width:26px;border:3px solid var(--glow);border-right:0;filter:drop-shadow(0 0 8px var(--glow));-webkit-mask:linear-gradient(#000 38%,transparent 0 62%,#000 0)}
+header::after{inset:0 0 0 auto;transform:scaleX(-1)}
+h1{font-size:40px;font-weight:900;letter-spacing:.5px;background:linear-gradient(#fff3c4 15%,#f0c04c 48%,#c07a20 58%,#ffd97a 92%);-webkit-background-clip:text;color:transparent;text-shadow:none;filter:drop-shadow(0 2px 0 #3a1206) drop-shadow(0 0 12px #e0592a66)}
+button,input{background:#17110f;border-radius:3px}button:hover{border-color:var(--glow);background:#12231f}input{background:#0d0a09}
+:focus-visible{outline-color:var(--glow)}
+.gold,.gold:hover{border-color:#d6fff4;color:#06231c;background:linear-gradient(#6ff0d2,#2fc7a3);box-shadow:0 0 16px #38d9b455}.gold:hover{background:linear-gradient(#92ffe6,#3fdcb7);box-shadow:0 0 24px #38d9b499}.gold:disabled{opacity:.55;box-shadow:none}
+.card{border-width:1px;border-left:4px solid var(--gold);background:linear-gradient(90deg,#241612f5,#120e0df5)}.card:hover{border-color:var(--glow);background:linear-gradient(90deg,#14302a,#120e0d);box-shadow:0 0 22px #38d9b433}
+section,#news,#place{border:1px solid #2b8d78;border-radius:4px;background:#120e0df5;box-shadow:0 0 26px #38d9b41f}
+.tabs [aria-pressed=true]{border-color:var(--glow);color:#9ff5df;background:#12302a}
+progress{accent-color:var(--glow)}#busy{background:#0a0808e0;color:#9ff5df}
+footer{padding:6px 0}footer button{background:#120e0de6}
+#place{width:min(600px,90vw);padding:20px 24px;color:var(--ink)}#place::backdrop{background:#050404c8}#place .row{justify-content:space-between;align-items:center;margin:0 0 8px}#place h2{margin:0}#placeDir{display:block;padding:9px 12px;border:1px solid var(--line);background:#0d0a09;font:15px/1.5 Consolas,"DejaVu Sans Mono",monospace;overflow-wrap:anywhere;user-select:all}#placeGo{width:100%;margin-top:14px;padding:12px}

@@ -115,8 +115,7 @@
       ${EndIf}
     FunctionEnd
     Function zShowSpace
-      SectionGetSize ${INSTALL_SECTION_ID} $1
-      IntOp $1 $1 / 1024
+      IntOp $1 ${ESTIMATED_SIZE} / 1024
       StrCpy $0 $INSTDIR 3
       ${DriveSpace} "$0" "/D=F /S=M" $2
       StrCpy $3 $0 2

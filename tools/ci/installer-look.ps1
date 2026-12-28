@@ -6,7 +6,9 @@ New-Item -ItemType Directory -Force dist/vid | Out-Null
 $A = [Windows.Automation.AutomationElement]; $all = [Windows.Automation.Condition]::TrueCondition
 function Check($ok, $t) { if ($ok) { Write-Host "OK $t" } else { Write-Host "НЕ МИНА: $t"; $script:bad++ } }
 function Until($f, $t, $s = 40) { for ($i = 0; $i -lt $s * 5; $i++) { $r = & $f; if ($r) { return $r }; Start-Sleep -Milliseconds 200 }; Shot "greshka"; throw "НЕ МИНА навреме: $t" }
-function Shot($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($m); $g.CopyFromScreen(0, 0, 0, 0, $m.Size); $m.Save((Join-Path $PWD "dist/vid/$n.png")) }
+function Shot($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($m); $g.CopyFromScreen(0, 0, 0, 0, $m.Size); $m.Save((Join-Path $PWD "dist/vid/$n.png"))
+  # и в дневника, изрязано около средата
+  $w = [Math]::Min(720, $b.Width); $h = [Math]::Min(560, $b.Height); $k = $m.Clone((New-Object Drawing.Rectangle ([int](($b.Width - $w) / 2)), ([int](($b.Height - $h) / 2)), $w, $h), $m.PixelFormat); $o = New-Object IO.MemoryStream; $k.Save($o, [Drawing.Imaging.ImageFormat]::Png); $t = [Convert]::ToBase64String($o.ToArray()); for ($i = 0; $i -lt $t.Length; $i += 8000) { Write-Host "SNIMKA $n $($t.Substring($i, [Math]::Min(8000, $t.Length - $i)))" } }
 function Win($p) { $p.Refresh(); foreach ($w in $A::RootElement.FindAll('Children', $all)) { if ($w.Current.ProcessId -eq $p.Id -and $w.Current.ClassName -eq '#32770') { return $w } } }
 function Kids($w) { $w.FindAll('Descendants', $all) }
 function Named($p, $re) { $w = Win $p; if ($w) { foreach ($k in Kids $w) { if ($k.Current.Name -match $re -and -not $k.Current.IsOffscreen) { return $k } } } }
