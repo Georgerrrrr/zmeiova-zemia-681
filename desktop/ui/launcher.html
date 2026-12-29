@@ -92,6 +92,7 @@
   <ul class="opts">
     <li id="placeRow" hidden><span>Папка на играта<small id="placeShort"></small></span><button class="line" id="placeOpen">Премести</button></li>
     <li><span>Папка със записите<small>Героите и светът ти са там</small></span><button class="line" id="saves">Отвори</button></li>
+    <li id="palsRow"><span>Списък с приятели<small id="palsNote"></small></span><button class="line" id="palsOpen">Изтрий</button></li>
   </ul>
   <details id="expert">
     <summary>За напреднали</summary>
@@ -107,6 +108,13 @@
   <p class="note">Можеш да я преместиш в друга папка или на друг диск. Сваля се наново (около 500 MB), старата папка се изчиства и играта се пуска сама. Акаунтът, героите и световете ти не се пипат.</p>
   <p id="placeText" role="status"></p><progress id="placeBar" max="100" value="0" hidden></progress>
   <button class="gold" id="placeGo">Избери нова папка…</button>
+</dialog>
+<dialog id="pals" aria-labelledby="palsTitle">
+  <div class="head"><h2 id="palsTitle">Изтриване от списъка с приятели</h2><button data-close aria-label="Затвори">×</button></div>
+  <p>Изтриват се името ти в списъка, всичките ти приятели и поканите ти. Приятелите ти вече няма да те виждат. Няма връщане.</p>
+  <p class="note">Акаунтът, героите и световете ти остават. Името се пази за теб една година: ако се върнеш, започваш със същото име, но без приятели. Друг не може да го вземе през това време.</p>
+  <p class="note" id="palsText" role="alert"></p>
+  <div class="row"><button class="gold" data-close autofocus>Откажи</button><button class="line" id="palsGo">Изтрий завинаги</button></div>
 </dialog>
 <dialog id="leave" aria-labelledby="leaveTitle">
   <h2 id="leaveTitle">Да спра ли света за всички?</h2>

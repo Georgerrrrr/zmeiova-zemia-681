@@ -3,3 +3,7 @@ main = "doklad-worker.js"
 compatibility_date = "2026-06-01"
 workers_dev = true
 keep_vars = true
+
+# Веднъж на час: трие докладите над 90 дни от частното хранилище (scheduled в doklad-worker.js).
+[triggers]
+crons = ["23 * * * *"]

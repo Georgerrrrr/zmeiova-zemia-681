@@ -148,8 +148,8 @@ export function installAccounts(G) {
   const wrong = new Map(), WAIT = tx('Твърде много грешни опити за този акаунт. Изчакай минута и пробвай пак.');
   const held = (s, key) => { const w = wrong.get(key); return !!w && w.until > world.now && !accounts.get(key)?.seenFrom?.has(s.ip); };
   const miss = (key) => { if (wrong.size > 5000) for (const [k, v] of wrong) if (v.until < world.now - 36e5) wrong.delete(k); const w = wrong.get(key) || { n: 0, until: 0 }; if (w.until && world.now - w.until > 36e5) w.n = 0; w.n++; w.until = w.n >= 10 ? world.now + Math.min(60e3, 5e3 * 2 ** Math.min(4, w.n - 10)) : world.now; wrong.set(key, w); };
-  function login(s, acc) {
-    wrong.delete(acc.key); if (!acc.seenFrom) Object.defineProperty(acc, 'seenFrom', { value: new Set() }); /* само в паметта, не се записва */ acc.seenFrom.add(s.ip); if (acc.seenFrom.size > 8) acc.seenFrom.delete(acc.seenFrom.values().next().value);
+  function login(s, acc, proved = true) { // proved: доказал е паролата или ключа; жетонът само продължава сесия и не нулира грешните опити
+    if (proved) wrong.delete(acc.key); if (!acc.seenFrom) Object.defineProperty(acc, 'seenFrom', { value: new Set() }); /* само в паметта, не се записва */ acc.seenFrom.add(s.ip); if (acc.seenFrom.size > 8) acc.seenFrom.delete(acc.seenFrom.values().next().value);
     const old = online.get(acc.key);
     if (old && old !== s) { old.error(tx('Влязоха в акаунта ти от друго място.'), 'replaced'); old.drop(); }
     s.account = acc; online.set(acc.key, s);
@@ -171,7 +171,7 @@ export function installAccounts(G) {
     if (m.mode === 'token') { s.ownerKey = typeof m.owner === 'string' && /^[0-9a-f]{64}$/.test(m.owner) ? m.owner : null;
       const acc = typeof m.token === 'string' && accounts.get(tokens.get(m.token));
       if (!acc) return s.error(tx('Сесията е изтекла. Влез отново.'), 'auth');
-      tokens.delete(m.token); return login(s, acc);
+      tokens.delete(m.token); return login(s, acc, false);
     }
     s.ownerKey = typeof m.owner === 'string' && /^[0-9a-f]{64}$/.test(m.owner) ? m.owner : null; // вторият ключ на собственика, само от неговия компютър
     // Вход от приложението: ключ за точно този свят вместо парола. Стар акаунт с парола се свързва веднъж: сам в света на домакина, другаде след паролата му.
@@ -219,16 +219,17 @@ export function installAccounts(G) {
     let b = failed.get(s.ip); if (!b) failed.set(s.ip, b = bucket(1, 15));
     if (!b(world.now)) return s.error(tx('Твърде много опити. Изчакай малко и пробвай пак.'), 'rate');
     if (isOwner(acc)) return s.error(tx('Това е акаунтът на собственика и не се трие оттук.'), 'erase');
-    if (wrong.get(acc.key)?.until > world.now) return s.error(WAIT, 'rate'); // тук и познатият адрес чака: отворена чужда игра не е вход
+    const mine = 'del|' + acc.key; // отделен брояч: презареждане на отворена чужда игра влиза пак, но не дава нови опити
+    if (wrong.get(acc.key)?.until > world.now || wrong.get(mine)?.until > world.now) return s.error(WAIT, 'rate'); // тук и познатият адрес чака: отворена чужда игра не е вход
     const app = typeof m.app === 'string' && /^[0-9a-f]{64}$/.test(m.app) ? m.app : null, pass = typeof m.pass === 'string' && m.pass.length >= 4 && m.pass.length <= 100 ? m.pass : null;
-    if (!(app && acc.app ? storage.verify(app, acc.app) : pass && acc.pass ? storage.verify(pass, acc.pass) : false)) { miss(acc.key); return s.error(tx('Паролата не е вярна. Нищо не е изтрито.'), 'erase'); }
+    if (!(app && acc.app ? storage.verify(app, acc.app) : pass && acc.pass ? storage.verify(pass, acc.pass) : false)) { miss(acc.key); miss(mine); return s.error(tx('Паролата не е вярна. Нищо не е изтрито.'), 'erase'); }
     if (s.player) G.leaveWorld(s);
     const uids = [];
     for (const id of [...acc.chars]) {
       const live = G.byChar.get(id); if (live) G.removePlayer(live); // останал в света заради бой
       const c = chars.get(id); if (!c) continue; uids.push(c.uid); G.partyForget(id); G.dropHero(c); G.goneHeroes.delete(c.uid);
     }
-    accounts.delete(acc.key); wrong.delete(acc.key); for (const [k, v] of tokens) if (v === acc.key) tokens.delete(k);
+    accounts.delete(acc.key); wrong.delete(acc.key); wrong.delete(mine); for (const [k, v] of tokens) if (v === acc.key) tokens.delete(k);
     G.logout(s); storage.forget?.({ key: acc.key, created: acc.created });
     const bye = (late) => { s.send({ t: 'accountGone', ...(late ? { late: true } : {}) }); s.drop(); }; // late: базата се бави; изтриването чака следващия запис
     Promise.resolve().then(() => G.save(true)).then(() => bye(false), (e) => { console.error('Изтриването още не е записано:', e.message); bye(true); });
