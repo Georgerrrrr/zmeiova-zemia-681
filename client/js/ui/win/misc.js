@@ -9,6 +9,7 @@ import { pick } from '../names.js';
 import { ICON_AUTHORS } from '../icons.js';
 import { copyInvite, invite as friendLink, onInvite, retryInvite } from '../../core/invite.js';
 import { newsBody } from '../news.js';
+import { accountForm } from '../account.js';
 import { appScreen, onAppScreen, setAppScreen, canFullscreen, isFullscreen, toggleFullscreen, wasKicked } from '../../core/fullscreen.js';
 import { T, LANG, LANGS } from '../../i18n/index.js';
 
@@ -74,15 +75,7 @@ export const menu = {
           h('h5', null, T('Други'))]),
         row(T('Как се играе'), null, btn(T('Помощ'), () => ctx.open('help', null, true), 'small'))],
       lang: () => [...LANGS.map(([k, name]) => { const b = h('button', { type: 'button', class: 'srow lng' + (k === LANG ? ' on' : ''), lang: k, 'aria-pressed': String(k === LANG), onclick: () => { if (k !== LANG) ctx.confirm(state.solo ? T('Играта ще се зареди наново. Героят ти е записан.') : T('Играта ще се зареди наново и ще трябва пак да влезеш. Героят ти е записан.'), () => actions.setLang(k), T('Смени езика')); } }, h('span', { class: 'sl' }, name), h('i', { class: 'dot' })); return b; }), h('p', { class: 'snote' }, T('При смяна играта се зарежда наново.'))],
-      account: () => {
-        const pass = h('input', { class: 'inp', type: 'password', maxLength: 100, autocomplete: 'current-password', 'aria-label': T('Парола') }), note = h('p', { class: 'snote', role: 'alert' });
-        const ask = () => { const p = pass.value; if (p.length < 4) { note.textContent = T('Напиши паролата си.'); pass.focus(); return; } note.textContent = '';
-          ctx.confirm(T('Да изтриеш ли завинаги акаунта си и всичките си герои в официалния свят? Няма връщане.'), async () => { pass.value = ''; try { await actions.eraseAccount(p); } catch { ctx.toast(T('Няма връзка със сървъра. Нищо не е изтрито.'), 'error'); } }, T('Изтрий завинаги')); };
-        const go = btn(T('Изтрий акаунта'), null, 'red', 'trash'); go.type = 'submit';
-        return [h('h5', null, T('Изтриване на акаунта')), h('p', { class: 'snote' }, T('Изтриват се акаунтът ти в официалния свят, всичките му герои, вещите и златото им. Героите в другите ти светове остават.')),
-          h('p', { class: 'snote' }, T('Старите данни стоят в резервните копия на сървъра до 30 дни, докато той работи. Изтритият акаунт не се връща от тях.')),
-          h('form', { onsubmit: (e) => { e.preventDefault(); ask(); } }, row(T('Парола'), T('Същата, с която влизаш.'), pass, 'label'), note, h('div', { class: 'acts end' }, go))];
-      },
+      account: () => accountForm(ctx),
     };
 
     /** Връща само този раздел, както е бил в началото. */

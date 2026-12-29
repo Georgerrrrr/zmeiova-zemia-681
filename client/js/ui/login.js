@@ -10,6 +10,7 @@ import { lookEditor, bestLook, thumb, BARE } from './look-edit.js';
 import { abilityCard } from './tips.js';
 import { pick, ROLE, RES } from './names.js';
 import { newsOnce } from './news.js';
+import { accountForm } from './account.js';
 import { T, trMsg, LANG, LANGS } from '../i18n/index.js';
 import { canFullscreen, isFullscreen, onAppScreen, toggleFullscreen } from '../core/fullscreen.js';
 
@@ -27,8 +28,9 @@ export function createLogin(ctx) {
   const inApp = navigator.userAgent.includes('Electron'), pickBox = (label, list, cur, fn) => { const s = h('select', { class: 'inp', 'aria-label': label, onchange: () => fn(s.value) }, list.map(([k, t]) => h('option', { value: k }, t))); s.value = cur; return s; };
   const gfx = pickBox(T('Графика'), [['low', T('Бърза')], ['medium', T('Средна')], ['high', T('Красива')], ['ultra', T('Ултра')]].map(([k, t]) => [k, T('Графика: {name}', { name: t })]), state.settings.quality, (k) => actions.setSetting('quality', k));
   const full = btn('', () => toggleFullscreen(), 'small'), quit = btn(T('Изход'), () => (inApp ? actions.exit() : back()), 'small');
-  const langs = state.isTouch ? langSwitch((l) => actions.setLang(l)) : h('div', { class: 'topbar' }, gfx, pickBox(T('Език'), LANGS, LANG, (l) => actions.setLang(l)), canFullscreen() ? full : null, quit);
-  const paintBar = () => { gfx.value = state.settings.quality; fill(full, h('span', null, isFullscreen() ? T('Излез от цял екран') : T('Цял екран'))); quit.hidden = !inApp && view === 'login'; }; // в браузър от входа няма накъде да се излезе
+  const acct = btn(T('Акаунт'), () => { msg.textContent = ''; ctx.sheet(T('Акаунт'), accountForm(ctx, (t) => { msg.textContent = t; })); }, 'small', 'person'); // само в официалния свят, след входа
+  const langs = state.isTouch ? h('div', { class: 'langs2' }, acct, langSwitch((l) => actions.setLang(l))) : h('div', { class: 'topbar' }, acct, gfx, pickBox(T('Език'), LANGS, LANG, (l) => actions.setLang(l)), canFullscreen() ? full : null, quit);
+  const paintBar = () => { gfx.value = state.settings.quality; fill(full, h('span', null, isFullscreen() ? T('Излез от цял екран') : T('Цял екран'))); quit.hidden = !inApp && view === 'login'; acct.hidden = !state.official || view === 'login'; }; // в браузър от входа няма накъде да се излезе
   bus.on('settings', paintBar); onAppScreen(paintBar); document.addEventListener('fullscreenchange', paintBar);
   let watch = null; const stopPv = () => { watch?.disconnect(); watch = null; pv?.dispose(); pv = null; actions.menuShot?.(false); };
   /** Сцената е зад целия екран; тук казваме колко от нея закриват панелите, за да стои героят в свободното място. */
