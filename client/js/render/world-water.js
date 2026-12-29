@@ -92,6 +92,12 @@ void main(){
       sky = mix(sky, uSkyHor * 0.42 * vec3(0.75, 0.95, 0.7), smoothstep(0.30, 0.04, R.y + (nn.r - 0.5) * 0.1) * 0.6); sky *= 1.0 - steep * 0.62; // по склона се оглеждат бреговете, не небето
     #endif
   }
+  #ifdef FINE
+  { // отдалеч водата не е равна лента: ветрецът я набръчква на тъмни и светли ивици
+    float k = smoothstep(50.0, 260.0, dist), w = texture2D(uNoise, vP.xz * vec2(0.0052, 0.0075) + vec2(t * 0.0012, t * 0.0007)).g * 0.62 + texture2D(uNoise, vP.xz * vec2(0.021, 0.031) - vec2(t * 0.0021, 0.0)).r * 0.38, r = smoothstep(0.40, 0.62, w);
+    sky = mix(sky, sky * mix(0.72, 1.12, r), k); fres = mix(fres, fres * mix(1.0, 0.72, r), k * 0.8);
+  }
+  #endif
   if (uReflP.x > 0.5 && abs(vP.y - uReflP.y) < 0.35) { vec4 q4 = uReflM * vec4(vP.x, uReflP.y, vP.z, 1.0); vec2 uv = q4.xy / q4.w + N.xz * vec2(0.05, 0.09); vec4 rf = texture2D(uRefl, clamp(uv, 0.002, 0.998)); sky = mix(sky, rf.rgb, rf.a * 0.95); }
   vec3 light = uLightCol * max(uLightDir.y, 0.05) + uAmb;
   vec3 body = mix(shal, deep, 1.0 - exp(-depth * 0.85)) * light * 0.8;
@@ -151,7 +157,7 @@ export function createWater({ scene, view = scene, noiseTex, renderer }) {
   /** Височината на най-близката гладка вода пред камерата, или null. */
   function level(cam) { cam.getWorldDirection(dir); const l = Math.hypot(dir.x, dir.z) || 1; for (const d of [4, 10, 18, 30, 46, 70, 100]) { const w = waterAt(cam.position.x + dir.x / l * d, cam.position.z + dir.z / l * d); if (w > -1e3) return w; } return null; }
   return {
-    setQuality(q) { on = q === 'high'; if (on && !rt) { rt = new THREE.WebGLRenderTarget(640, 360, { type: THREE.HalfFloatType }); refl.uRefl.value = rt.texture; } else if (!on && rt) { rt.dispose(); rt = null; refl.uRefl.value = null; } refl.uReflP.value.x = 0; },
+    setQuality(q) { on = q === 'high'; for (const m of [ms, mr]) if (!!m.defines.FINE !== on) { if (on) m.defines.FINE = 1; else delete m.defines.FINE; m.needsUpdate = true; } if (on && !rt) { rt = new THREE.WebGLRenderTarget(640, 360, { type: THREE.HalfFloatType }); refl.uRefl.value = rt.texture; } else if (!on && rt) { rt.dispose(); rt = null; refl.uRefl.value = null; } refl.uReflP.value.x = 0; },
     update(camera) {
       sea.visible = camera.position.x > 250; if (!on) return; const y = level(camera); refl.uReflP.value.set(y === null ? 0 : 1, y ?? 0, 0, 0); if (y === null || camera.position.y < y + 0.05) { refl.uReflP.value.x = 0; return; }
       mc.fov = camera.fov; mc.aspect = camera.aspect; mc.near = 0.3; mc.far = 900; mc.updateProjectionMatrix(); mc.position.copy(camera.position); mc.position.y = 2 * y - mc.position.y; camera.getWorldDirection(dir); tgt.copy(mc.position).add(dir.setY(-dir.y)); mc.up.set(0, 1, 0); mc.lookAt(tgt); mc.updateMatrixWorld();

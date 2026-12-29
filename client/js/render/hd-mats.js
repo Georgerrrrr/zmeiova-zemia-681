@@ -17,6 +17,15 @@ function regionMap() {
   regTex = new THREE.DataTexture(Uint8Array.from(a, (v) => v * 255), w, h); regTex.magFilter = regTex.minFilter = THREE.LinearFilter; regTex.needsUpdate = true; return regTex;
 }
 
+/** Едри петна по земята: сухо, свежо и светлина на десетки метри. Същата сметка за тревата прави macro() в world-terrain.js, затова стръковете и пръстта под тях са от един цвят. */
+export const MACRO = /* glsl */`
+vec3 macro(vec3 t, vec2 z, vec2 f){ // z, f: ситният и едрият прочит на шума
+  float l = dot(t, vec3(0.3, 0.6, 0.1)), k = z.x * 0.45 + f.y * 0.55; t = mix(t, l * vec3(1.34, 1.04, 0.44), smoothstep(0.49, 0.63, k) * 0.42); t = mix(t, l * vec3(0.70, 1.06, 0.42), smoothstep(0.51, 0.39, k) * 0.55);
+  return t * max(0.84 + (f.x - 0.5) * 0.9 + (z.y - 0.5) * 0.7, 0.45);
+}`;
+/** Средна светлост на слоевете: спрямо нея се притиска контрастът, за да не искри земята на точки. */
+const LUM = [0.195, 0.115, 0.198, 0.351, 0.819, 0.071, 0.098, 0.187, 0.206, 0.091, 0.199, 0.158, 0.187, 0.047, 0.068, 0.081, 0.187, 0.105, 0.148, 0.182], EASE = [0, 0.42, 0, 0.2, 0, 0.45, 0.3, 0, 0.12, 0.3, 0, 0, 0.35, 0.3, 0.5, 0.45, 0, 0, 0, 0.1];
+
 /** Общото: четене на слой (обикновен ↔ HD), преливане по височина и светлина от небето. */
 const COMMON = (n, base, fall) => /* glsl */`
 precision highp sampler2DArray; uniform sampler2DArray uG, uGN, uHC, uHM; uniform float uHas[${n}]; uniform vec3 uLightDir, uLightCol, uAmb;
@@ -45,16 +54,19 @@ const LIGHT = (s) => s
 const bind = (s, T, k) => { const h = T.hd.uniforms[k]; Object.assign(s.uniforms, { uG: { value: T[k] }, uGN: { value: T[k + 'N'] }, uHC: h.c, uHM: h.m, uHas: h.has, uLightDir: U.uLightDir, uLightCol: U.uLightCol, uAmb: U.uAmb }); };
 
 // ---------- земя
-const G_PARS = /* glsl */`uniform sampler2D uNoise, uReg; uniform vec4 uMapB; varying vec4 vTint; varying vec4 vSplat; varying vec3 vN; vec3 gNW; float gR = 0.9, gM = 0.0, gA = 1.0;
+const G_PARS = /* glsl */`uniform sampler2D uNoise, uReg; uniform vec4 uMapB; varying vec4 vTint; varying vec4 vSplat; varying vec3 vN; vec3 gNW; float gR = 0.9, gM = 0.0, gA = 1.0; bool gOne = false;
+${MACRO}
+const float LUM[20] = float[20](${LUM.map((v) => v.toFixed(3)).join(', ')}), EASE[20] = float[20](${EASE.map((v) => v.toFixed(2)).join(', ')});
 /** Без видимо повторение: два отместени прочита, избрани от едър шум и прелети по височина. */
 Sur st(int l, vec2 u, vec2 a, vec2 b){
+  if (gOne) return rd(l, u, a, b); // надалеч слоят е почти равен цвят: един прочит стига
   float k = texture2D(uNoise, u * 0.043 + float(l) * 0.17).g * 9.0, i = floor(k), f = k - i, i0 = f > 0.8 ? i + 1.0 : i; Sur p = rd(l, u + sin(vec2(3.0, 7.0) * i0) * 0.5, a, b);
   if (f > 0.2 && f <= 0.8) { Sur q = rd(l, u + sin(vec2(3.0, 7.0) * (i + 1.0)) * 0.5, a, b); p = mx(p, q, smoothstep(0.2, 0.8, f + (q.h - p.h) * 0.3)); }
   return p;
 }
 // Опашка за горните слоеве: пазят се четирите най-горни. Така шейдърът има четири места за четене вместо едно за всеки материал: по-евтино и бързо се подготвя през Direct3D.
 vec4 Q0 = vec4(0.0), Q1 = vec4(0.0), Q2 = vec4(0.0), Q3 = vec4(0.0), T0 = vec4(1.0), T1 = vec4(1.0), T2 = vec4(1.0), T3 = vec4(1.0);
-void push(float l, float sc, float w, vec4 t){ float on = step(0.01, w); Q3 = mix(Q3, Q2, on); T3 = mix(T3, T2, on); Q2 = mix(Q2, Q1, on); T2 = mix(T2, T1, on); Q1 = mix(Q1, Q0, on); T1 = mix(T1, T0, on); Q0 = mix(Q0, vec4(l, sc, w, 0.0), on); T0 = mix(T0, t, on); }
+void push(float l, float sc, float w, vec4 t){ float on = step(0.01, w); if (w > 0.985) Q0.z = Q1.z = Q2.z = Q3.z = 0.0; /* закритото отдолу не се чете */ Q3 = mix(Q3, Q2, on); T3 = mix(T3, T2, on); Q2 = mix(Q2, Q1, on); T2 = mix(T2, T1, on); Q1 = mix(Q1, Q0, on); T1 = mix(T1, T0, on); Q0 = mix(Q0, vec4(l, sc, w, 0.0), on); T0 = mix(T0, t, on); }
 #ifdef ULTRA
 vec2 plx(int l, vec2 p, float sc, float dep, vec2 dx, vec2 dy, vec3 V){ // релеф с дълбочина: лъчът върви през картата на височините, винаги 10 стъпки
   vec2 o = -V.xz / max(V.y, 0.3) * dep, a = dx * sc, b = dy * sc; float t = 0.0, h0 = 1.0, h = 1.0, live = 1.0;
@@ -71,14 +83,17 @@ vec2 r1 = vec2(0.92, -0.39); mat2 rt = city ? mat2(1.0) : mat2(r1.x, r1.y, -r1.y
 { float k = (1.0 - smoothstep(9.0, 18.0, dist)) * (city ? smoothstep(0.3, 0.6, vSplat.w) : smoothstep(0.8, 1.0, vSplat.w)) * step(0.8, nW.y) * step(1.0, uHas[pf]); if (k > 0.01) { vec3 v2 = Vv; v2.xz = rt * Vv.xz; p += transpose(rt) * plx(pf, rt * p, ps, (city ? 0.055 : 0.16) * k, rt * dx, rt * dy, v2); } }
 #endif
 #define AT(l, s) st(l, p * s, dx * s, dy * s)
-Sur A = AT(0, 0.31); { float wd = smoothstep(0.42, 0.62, rg.r), wl = smoothstep(0.45, 0.65, rg.b) * (1.0 - wd), w = wd > 0.01 ? wd * 0.85 : wl * 0.8; // степна трева, ливада
+gOne = dist > 170.0; dx *= 1.2; dy *= 1.2; // малко по-меко от точното: зърното не се чете като пиксели
+float wear = city ? vSplat.z : smoothstep(0.62, 0.98, vSplat.x), leafy = city ? 0.0 : vSplat.z, wD0 = clamp((vSplat.x + (nz.a - 0.5) * 0.30 + (nz.g - 0.5) * 0.24 - 0.12) * 1.35, 0.0, 1.0); bool bare = wD0 > 0.985 && vWPos.y < 60.0;
+vec3 tint = macro(vTint.rgb * vTint.rgb, nz.rg, nf.rg); Sur A = Sur(tint, vec2(0.0), 0.9, 0.5, 1.0); float lum = 1.0;
+if (!bare) { A = AT(0, 0.31); { float wd = smoothstep(0.42, 0.62, rg.r), wl = smoothstep(0.45, 0.65, rg.b) * (1.0 - wd), w = wd > 0.01 ? wd * 0.7 : wl * 0.7; // степна трева, ливада
   if (w > 0.01) { int l = wd > 0.01 ? 11 : 10; float sc = wd > 0.01 ? 0.27 : 0.22; Sur q = AT(l, sc); A = mx(A, q, hw(A.h, q.h, w)); } }
-vec3 g1 = mix(A.c, rd(0, p.yx * 0.071 + 0.37, dx.yx * 0.071, dy.yx * 0.071).c, far * 0.6) * 4.9; g1 = mix(g1 * g1 * 0.62 + g1 * 0.2, g1 * 0.9, far); float lum = mix(dot(g1, vec3(0.333)), 1.0, far * 0.25);
-vec3 tint = vTint.rgb * vTint.rgb, dry = vec3(dot(tint, vec3(0.5, 0.45, 0.1))) * vec3(1.25, 1.08, 0.66); tint = mix(tint, dry, smoothstep(0.48, 0.78, nz.r * 0.6 + nf.g * 0.4) * 0.38);
-A.c = tint * g1 * (0.78 + nf.r * 0.42); A.n *= 0.9; float moist = 0.0;
+vec3 g1 = A.c; if (far > 0.0) g1 = mix(g1, rd(0, p.yx * 0.071 + 0.37, dx.yx * 0.071, dy.yx * 0.071).c, far * 0.6); g1 *= 5.0; lum = dot(g1, vec3(0.333)); g1 *= pow(max(lum, 0.05), mix(-0.16, -0.12, far)); // меко: разликата между стръковете се свива, цветът остава
+A.c = tint * g1 * mix(1.0, 0.70, uGrassR.z * (1.0 - smoothstep(uGrassR.x, uGrassR.y, dist)) * (1.0 - wD0)); /* между стръковете е сянка */ A.n *= 0.5; } float moist = 0.0;
+A.c *= 1.0 + smoothstep(90.0, 320.0, dist) * ((nz.g - 0.5) * 0.7 + (nz.a - 0.5) * 0.5); // далечното не е равна боя
 vec3 gF = A.c; float gk = 0.0;
-{ gk = uGrassR.z * smoothstep(uGrassR.x, uGrassR.y, dist) * step(vTint.a, 0.5); if (gk > 0.0) { float tu = texture2D(uNoise, p * 0.17).g * 0.55 + nz.g * 0.45; A.c *= mix(vec3(1.0), GRASS_K * mix(0.84, 1.16, smoothstep(0.3, 0.7, tu)), gk); gF = A.c; } } // отвъд тревата: нейният цвят и туфи, за да няма ръб
-float wF = clamp(vSplat.z * 1.35 - 0.12 + (nz.g - 0.5) * 0.7, 0.0, 1.0);
+{ gk = uGrassR.z * smoothstep(uGrassR.x, uGrassR.y, dist) * step(vTint.a, 0.5); if (gk > 0.0) { float tu = texture2D(uNoise, p * 0.17).g * 0.55 + nz.g * 0.45; A.c *= mix(1.0, GRASS_K * mix(0.74, 1.24, smoothstep(0.3, 0.7, tu)), gk); gF = A.c; } } // отвъд тревата: нейният цвят и туфи, за да няма ръб
+float wF = clamp(leafy * 1.25 - 0.22 + (nz.g - 0.5) * 0.9 + (nz.a - 0.5) * 0.5, 0.0, 1.0);
 { float wv = rg.g > 0.45 ? smoothstep(0.45, 0.66, rg.g) : smoothstep(0.45, 0.25, rg.g) * smoothstep(0.42, 0.56, nf.g * 0.6 + nz.b * 0.35), wf = wF * (1.0 - far * 0.25); vec4 t = vec4(vec3(0.8 + 0.4 * nz.r), 1.0); push(5.0, 0.23, wf, t); push(rg.g > 0.45 ? 15.0 : 14.0, rg.g > 0.45 ? 0.25 : 0.30, wf * wv, t); } // букова шума, борови игли
 float hy = vWPos.y + (nz.r - 0.5) * 24.0 + (nf.g - 0.5) * 34.0, stp = nW.y + (nz.r - 0.5) * 0.14 + (nz.a - 0.5) * 0.06, dry1 = 1.0 - clamp(vSplat.x * 1.6 + vSplat.y * 1.6, 0.0, 1.0);
 float wA = smoothstep(78.0, 128.0, hy) * smoothstep(0.98, 0.9, nW.y + (nf.r - 0.5) * 0.12) * dry1; wA = max(wA, smoothstep(128.0, 165.0, hy) * smoothstep(0.42, 0.62, nz.g) * dry1) * 0.92; push(9.0, 0.085, wA, vec4(mix(vec3(1.0), vTint.rgb * 2.4, 0.4), 1.2));
@@ -86,17 +101,20 @@ float wC = smoothstep(0.88, 0.8, stp) * smoothstep(0.62, 0.76, stp) * smoothstep
 float riv = smoothstep(0.05, 0.5, vSplat.y) * smoothstep(1.0, 2.2, vWPos.y), bed = riv * smoothstep(4.0, 12.0, vWPos.y); wC = max(wC, bed); push(bed > 0.01 ? 19.0 : 8.0, bed > 0.01 ? 0.26 : 0.17, wC, vec4(vec3(bed > 0.01 ? 0.9 : 1.0), 1.2));
 float wS = smoothstep(0.3, 0.7, vSplat.y + (nz.g - 0.5) * 0.5) * (1.0 - smoothstep(4.0, 10.0, vWPos.y)); push(3.0, 0.2, wS, vec4(1.0));
 float wM = smoothstep(0.06, 0.3, vSplat.y + (nz.a - 0.5) * 0.16) * smoothstep(0.95, 0.55, vSplat.y) * smoothstep(1.0, 2.2, vWPos.y) * (1.0 - smoothstep(5.0, 12.0, vWPos.y)); push(13.0, 0.24, wM, vec4(1.0)); // тиня край реките
-float wD = clamp((vSplat.x + (nz.a - 0.5) * 0.32 - 0.12) * 1.35, 0.0, 1.0); { vec4 t = vec4(vec3(0.86 + nz.r * 0.3 + nf.g * 0.2), 1.0); push(1.0, 0.27, wD, t); push(12.0, 0.24, wD * smoothstep(0.5, 0.72, rg.r), t); }
-for (int i = 0; i < 4; i++) { vec4 Q = i == 0 ? Q3 : i == 1 ? Q2 : i == 2 ? Q1 : Q0, t = i == 0 ? T3 : i == 1 ? T2 : i == 2 ? T1 : T0; if (Q.z > 0.01) { Sur q = AT(int(Q.x + 0.5), Q.y); q.c *= t.rgb; q.n *= t.w; A = mx(A, q, hw(A.h, q.h, Q.z)); } }
+float wD = wD0, rim = smoothstep(0.03, 0.3, wD) * (1.0 - smoothstep(0.4, 0.85, wD)); { vec4 t = vec4(vec3(0.80 + nz.r * 0.28 + nf.g * 0.24) * vec3(1.02, 1.0, 1.0), 0.8); push(1.0, 0.27, wD, t); push(12.0, 0.24, wD * smoothstep(0.5, 0.72, rg.r), t); }
+for (int i = 0; i < 4; i++) { vec4 Q = i == 0 ? Q3 : i == 1 ? Q2 : i == 2 ? Q1 : Q0, t = i == 0 ? T3 : i == 1 ? T2 : i == 2 ? T1 : T0; if (Q.z > 0.01) { int l = int(Q.x + 0.5); Sur q = AT(l, Q.y); q.c *= t.rgb * pow(max(dot(q.c, vec3(0.333)) / LUM[l], 0.05), -EASE[l]); q.n *= t.w; A = mx(A, q, hw(A.h, q.h, Q.z)); } }
+A.c *= 1.0 - 0.20 * rim; // влажна пръст по ръба на тревата
+{ float k = wear * wD * (1.0 - far * 0.35); if (k > 0.01) { float l = dot(A.c, vec3(0.3, 0.6, 0.1)); k *= mix(0.88, smoothstep(0.86, 0.42, A.h), 0.55); A.c = mix(A.c, mix(0.135, l, 0.42) * (0.86 + 0.28 * nz.g) * vec3(1.36, 1.0, 0.60), k * 0.85); A.n *= 1.0 - 0.6 * k; A.a = mix(A.a, 1.0, k * 0.6); } } // утъпкано: прах пълни ниското, по-едрите камъчета остават
 if (gk > 0.0) A.c = mix(A.c, gF, gk * 0.6 * wF * (1.0 - max(wD, max(wS, max(wA, wC))))); // и в гората под дърветата има трева
 if (vSplat.w > 0.01) { Sur q = rd(pf, rt * p * ps, rt * dx * ps, rt * dy * ps); q.n = transpose(rt) * q.n;
   if (city) { float w = clamp(vSplat.w * 1.3 - 0.15 + (nz.r - 0.5) * 0.5, 0.0, 1.0); q.c *= vec3(1.03, 0.97, 0.88) * (0.82 + 0.35 * nz.g); q.n *= 1.15; A = mx(A, q, hw(A.h, q.h, w)); }
   else { float k = smoothstep(0.0, 0.3, vSplat.w); vec3 gc = A.c; A = mx(A, q, k * 0.85); A.c = mix(gc, vSplat.w > 0.8 ? q.c : mix(gc, q.c, 0.45), k); } }
-gNW = nW + vec3(A.n.x, 0.0, A.n.y) * nearK * 0.95;
+float wR0 = 1.0 - smoothstep(0.7, 0.82, stp); gNW = nW + vec3(A.n.x, 0.0, A.n.y) * nearK * 0.95;
 #ifdef ULTRA
-{ float k = (1.0 - smoothstep(3.0, 11.0, dist)) * uHas[1]; if (k > 0.0) { vec4 d = textureGrad(uHM, vec3(p * 1.73, 1.0), dx * 1.73, dy * 1.73); gNW.xz += (d.rg * 2.0 - 1.0) * 0.4 * k; A.c *= 1.0 + (d.a - 0.45) * 0.3 * k; } } // зърно отблизо
+{ float k = (1.0 - smoothstep(3.0, 11.0, dist)) * uHas[1] * wD * (1.0 - wear * 0.6); if (k > 0.01) { vec4 d = textureGrad(uHM, vec3(p * 1.73, 1.0), dx * 1.73, dy * 1.73); gNW.xz += (d.rg * 2.0 - 1.0) * 0.26 * k; A.c *= 1.0 + (d.a - 0.45) * 0.2 * k; } } // зърно отблизо, само по пръстта: в тревата беше шум
 #endif
-float wood = vSplat.z * smoothstep(30.0, 60.0, vWPos.y); if (wood > 0.01) A.c = mix(A.c, vec3(0.040, 0.062, 0.026) * (0.55 + 1.1 * nf.g), wood * smoothstep(90.0, 260.0, dist) * 0.72); // като в world-terrain.js: отдалеч склонът се слива в гора
+gNW.xz += (vec2(nz.r, nf.r) - 0.5) * vec2(nz.g, nf.g) * 0.55 * smoothstep(60.0, 260.0, dist) * (1.0 - wR0); // едри гънки: далечните поляни не са равна боя
+float wood = leafy * smoothstep(30.0, 60.0, vWPos.y); if (wood > 0.01) A.c = mix(A.c, vec3(0.040, 0.062, 0.026) * (0.55 + 1.1 * nf.g), wood * smoothstep(90.0, 260.0, dist) * 0.72); // като в world-terrain.js: отдалеч склонът се слива в гора
 float wR = 1.0 - smoothstep(0.7 - wood * 0.17, 0.82 - wood * 0.17, stp);
 if (wR > 0.01) {
   vec3 an = abs(nW); int mn = an.x < an.y ? (an.x < an.z ? 0 : 2) : (an.y < an.z ? 1 : 2); Sur R = Sur(vec3(0.0), vec2(0.0), 0.0, 0.0, 0.0); vec3 rn = vec3(0.0); float W = 0.0; // двете най-важни от трите проекции: нищо не се разтяга, а се чете с една трета по-малко
@@ -121,7 +139,7 @@ float wN = smoothstep(182.0, 226.0, vWPos.y + (nz.r - 0.5) * 40.0 + (nz.a - 0.5)
 if (wN > 0.01) { Sur q = AT(4, 0.13); q.c *= 0.88; float t = mix(wN, hw(A.h, q.h, wN), 0.5); A = mx(A, q, t); gNW = mix(gNW, nW + vec3(q.n.x, 0.0, q.n.y) * 0.8, t); }
 if (vWPos.y < 0.12) A.c *= mix(1.0, 0.6, smoothstep(0.12, -0.35, vWPos.y));
 float cl = smoothstep(0.5, 0.72, texture2D(uNoise, vWPos.xz * 0.0011 + vec2(uTime * 0.0016, uTime * 0.0007)).r) * (1.0 - uNight);
-gR = clamp(mix(A.r, 0.92, far * 0.6), 0.05, 1.0); gA = mix(A.a, 1.0, far * 0.6); A.c = max(mix(vec3(dot(A.c, vec3(0.3, 0.55, 0.15))), A.c, 1.14), 0.0); diffuseColor.rgb = A.c * (1.0 - 0.38 * cl);`;
+gR = clamp(mix(A.r, 0.92, far * 0.6), 0.05, 1.0); gA = mix(A.a, 1.0, far * 0.6); A.c = max(mix(vec3(dot(A.c, vec3(0.3, 0.55, 0.15))), A.c, 1.08 - 0.28 * uNight), 0.0); diffuseColor.rgb = A.c * (1.0 - 0.38 * cl);`;
 
 /** Земя за високо/ултра. Геометрията, цветът по области и маските идват от world-terrain.js. */
 export function groundHD(T, noiseTex, quality) {
@@ -133,7 +151,7 @@ export function groundHD(T, noiseTex, quality) {
         float k = clamp((distance(wp, uCam.xz) / r - 0.68) / 0.27, 0.0, 1.0); transformed.y = mix(position.y, aMorph, k); }
         vTint = aTint; { float L = floor(aTint.a * 255.0 / 40.0 + 0.2); vTint.a = (aTint.a * 255.0 - L * 40.0) / 15.0; } vSplat = aSplat; vN = normal;`)
       .replace('#include <beginnormal_vertex>', 'vec3 objectNormal = normal;').replace('#include <defaultnormal_vertex>', 'vec3 transformedNormal = normalize((viewMatrix * vec4(objectNormal, 0.0)).xyz);');
-    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', '#define GAIN 1.08\n#define KC\n#define GRASS_K vec3(0.88, 0.90, 0.78)\nuniform vec4 uGrassR;\n' + COMMON(FALL.ground.length, 10, FALL.ground) + G_PARS).replace('#include <map_fragment>', G_MAP)
+    s.fragmentShader = LIGHT(s.fragmentShader.replace('#include <dithering_pars_fragment>', '#define GAIN 1.08\n#define KC\n#define GRASS_K 0.94\nuniform vec4 uGrassR;\n' + COMMON(FALL.ground.length, 10, FALL.ground) + G_PARS).replace('#include <map_fragment>', G_MAP)
       .replace('#include <normal_fragment_maps>', 'normal = normalize((viewMatrix * vec4(normalize(gNW), 0.0)).xyz);'));
   }, 'terrHD' + quality);
   m.userData.morph = { value: new THREE.Vector2(100, 0) }; m.defines = { ...m.defines, ...(quality === 'ultra' ? { ULTRA: 1 } : {}) }; return m;
