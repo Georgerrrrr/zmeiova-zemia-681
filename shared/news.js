@@ -2,6 +2,11 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.71', date: '2026-12-30',
+    added: [['Можеш да изтриеш акаунта си от официалния свят: „Акаунт“ при избора на герой или в настройките', 'You can delete your account from the official world: “Account” at hero selection or in the settings'],
+      ['Можеш да изтриеш името и приятелите си от списъка с приятели: начален екран, Настройки', 'You can delete your name and friends from the friends list: start screen, Settings']],
+    changed: [['Докладите от F2 се пазят най-много 90 дни', 'F2 reports are kept for 90 days at most'],
+      ['Летенето на собственика следва камерата: гледаш нагоре и се издигаш, гледаш надолу и слизаш, а иначе летиш направо', 'The owner’s flight follows the camera: look up to climb, look down to descend, otherwise you fly level']] },
   { v: '0.3.70', date: '2026-12-30',
     added: [['Собственикът на света може да пусне пробни играчи от админ панела и да види как се държи светът с повече хора', 'The owner of a world can bring in test players from the admin panel to see how the world copes with more people'],
       ['Прозорецът на официалния сървър показва веднага кой влиза и кой излиза', 'The official server window shows at once who joins and who leaves']] },

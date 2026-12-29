@@ -135,13 +135,13 @@ function followTo() {
   return following ? { dx, dz, far: d > 9 } : null;
 }
 /** Летене на админ: напред е натам, накъдето гледа камерата; интервал нагоре, X или Ctrl надолу, Shift по-бързо. */
-const air = { x: 0, y: 0, z: 0 };
+const air = { x: 0, y: 0, z: 0 }, REST = 0.28; // REST: обичайният лек наклон на камерата надолу; с него се лети направо
 function runFly(dt) {
   const m = me(), typing = ui.isTyping(), a = typing ? { x: 0, y: 0, turn: 0 } : input.axis(), p = state.pos; dash = dodge = null; setAutoRun(false);
   if (a.turn) cam.yaw -= a.turn * 2 * dt; heading = cam.yaw;
-  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), cp = Math.cos(cam.pitch), low = Math.max(0, body.y - heightAt(body.x, body.z)), v = (!typing && (input.on('sprint') || input.held.sprint) ? 3 : 1) * Math.min(K.FLY_SPEED * 0.3, 14 + low * 0.25); // ниско е по-бавно, за да се разглежда
+  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), tilt = cam.pitch - REST, look = Math.sign(tilt) * Math.max(0, Math.abs(tilt) - 0.08), cp = Math.cos(look), low = Math.max(0, body.y - heightAt(body.x, body.z)), v = (!typing && (input.on('sprint') || input.held.sprint) ? 3 : 1) * Math.min(K.FLY_SPEED * 0.3, 14 + low * 0.25); // ниско е по-бавно, за да се разглежда
   const up = typing ? 0 : input.on('jump') ? 1 : input.on('down') || input.down('ControlLeft') || input.down('ControlRight') ? -1 : 0, f = Math.min(1, dt * 5);
-  air.x += ((s * cp * a.y - c * a.x) * v - air.x) * f; air.z += ((c * cp * a.y + s * a.x) * v - air.z) * f; air.y += ((-Math.sin(cam.pitch) * a.y + up) * v - air.y) * f;
+  air.x += ((s * cp * a.y - c * a.x) * v - air.x) * f; air.z += ((c * cp * a.y + s * a.x) * v - air.z) * f; air.y += ((-Math.sin(look) * a.y + up) * v - air.y) * f;
   const nx = body.x + air.x * dt, nz = body.z + air.z * dt; if (inBounds(nx, nz)) { body.x = nx; body.z = nz; } else air.x = air.z = 0;
   body.y = Math.min(K.FLY_TOP, Math.max(Math.max(heightAt(body.x, body.z), waterAt(body.x, body.z)) + 0.4, body.y + air.y * dt)); Object.assign(body, { vx: 0, vz: 0, vy: 0, ax: 0, az: 0, grounded: false, swimming: false, under: false, lift: 0 });
   Object.assign(p, { x: body.x, y: body.y, z: body.z }); turnTo(cam.yaw, dt * 10); speedNow = 0; strafe = 0; anim = 'idle'; ents.setTransform(m.id, p.x, p.y, p.z, p.yaw, anim, 0, 0);
