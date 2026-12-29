@@ -2,6 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.70', date: '2026-12-30',
+    added: [['Собственикът на света може да пусне пробни играчи от админ панела и да види как се държи светът с повече хора', 'The owner of a world can bring in test players from the admin panel to see how the world copes with more people'],
+      ['Прозорецът на официалния сървър показва веднага кой влиза и кой излиза', 'The official server window shows at once who joins and who leaves']] },
   { v: '0.3.69', date: '2026-12-30',
     added: [['Стотици нови случайни имена за герой, различни за всеки род', 'Hundreds of new random hero names, different for each kin'],
       ['Собственикът на света може да лети от админ панела', 'The owner of a world can fly from the admin panel']],
