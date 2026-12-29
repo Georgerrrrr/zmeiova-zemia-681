@@ -5,10 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import WebSocket from 'ws';
 import { createGame } from '../server/game/game.js';
 import { createStorage } from '../server/storage.js';
-import { startServer, resolveStatic } from '../server/index.js';
+import { startServer, resolveStatic, pagePolicy } from '../server/index.js';
 import { addItem, countItem, exchange, moveSlot } from '../server/game/inventory.js';
 import { ITEMS, RECIPES, NPCS, QUESTS, MOBS, PROFESSIONS, TALENTS, CLASSES, ABILITIES, AURAS } from '../shared/data/index.js';
 import { POIS, RESOURCE_NODES, NODE_TYPES, heightAt, isWalkable, inSafeZone, inBounds, slopeAt } from '../shared/world.js';
@@ -351,6 +352,10 @@ test('истински сървър: статика, ws, записване пр
   try {
     const js = await get('/shared/constants.js', { 'accept-encoding': 'gzip' }); assert.equal(js.code, 200); assert.match(js.h['content-type'], /javascript/); assert.equal(js.h['content-encoding'], 'gzip'); assert.equal(js.h['access-control-allow-origin'], '*');
     assert.equal((await get('/shared/constants.js', { 'if-none-match': js.h.etag })).code, 304); assert.equal((await get('/vendor/three/build/three.module.js')).code, 200); assert.equal((await get('/../package.json')).code, 404); assert.equal((await get('/save/world.json')).code, 404); assert.equal((await get('/shared')).code, 404);
+    const home = await get('/'), csp = home.h['content-security-policy'], inline = [...home.body.toString('utf8').matchAll(/<(script|style)(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/\1>/g)]; assert.equal(inline.length, 3);
+    for (const [, , code] of inline) assert.ok(csp.includes(`'sha256-${createHash('sha256').update(code).digest('base64')}'`), 'вграденото в страницата е позволено по отпечатък');
+    assert.doesNotMatch(csp, /unsafe|\*|https?:|wss?:/); assert.match(csp, /default-src 'none'.*frame-ancestors 'none'/); assert.equal(pagePolicy('<script>a</script>').split("'sha256-").length, 2);
+    assert.equal(home.h['referrer-policy'], 'no-referrer'); assert.equal(home.h['x-frame-options'], 'DENY'); assert.equal((await get('/', { 'if-none-match': home.h.etag })).h['content-security-policy'], csp); assert.equal(js.h['content-security-policy'], pagePolicy()); assert.equal(js.h['x-content-type-options'], 'nosniff');
     await assert.rejects(startServer({ port: srv.port, saveDir: dir, host: '127.0.0.1' }), { code: 'EADDRINUSE' });
     const ws = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`, { origin: 'app://runheim' }), got = [], wait = (t) => new Promise((ok, no) => { const at = Date.now(), i = setInterval(() => { const m = got.find((x) => x.t === t); if (m) { clearInterval(i); ok(m); } else if (Date.now() - at > 5000) { clearInterval(i); no(new Error('няма ' + t)); } }, 10); });
     ws.on('message', (d) => got.push(JSON.parse(d))); await new Promise((ok) => ws.on('open', ok)); const send = (m) => ws.send(JSON.stringify(m)); ws.send('{лошо'); ws.send(Buffer.from([1, 2]));

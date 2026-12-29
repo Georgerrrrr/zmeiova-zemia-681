@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
@@ -58,11 +59,20 @@ export function resolveStatic(url) {
   return f.startsWith(dir + path.sep) ? f : null;
 }
 
+/** Правилата за страницата (CSP): само свои файлове и връзка само към своя сървър. Вграденото в index.html минава по отпечатък, който се смята от самия файл.
+ *  data:/blob: в снимките: екранът за зареждане на приложението (insertCSS), курсорите и снимката към доклада. Приложението вкарва своето (executeJavaScript, insertCSS) отвън и не му трябва изключение. */
+export function pagePolicy(html = '') {
+  const sums = (tag) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, 'gi'))].map((m) => ` 'sha256-${createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`).join('');
+  return `default-src 'none'; script-src 'self'${sums('script')}; style-src 'self'${sums('style')}; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+}
+const SAFE = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' };
+
 function createStatic() {
+  const rules = new Map(), strict = pagePolicy(); // rules: страница → {tag, csp}
   const zipped = new Map(); // файл → {tag, body}
   const bare = /[\\/]client[\\/]js[\\/]render[\\/]models-[\w-]+\.js$/, THREE_URL = "from '/vendor/three/build/three.module.js'"; // models-worker.js ги зарежда в Worker, където import map не важи
   return async (req, res) => {
-    const head = { 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' };
+    const head = { ...SAFE, 'Content-Security-Policy': strict, 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' };
     const end = (code, h, body) => { res.writeHead(code, { ...head, ...h }); res.end(req.method === 'HEAD' ? undefined : body); };
     const text = (code, msg, h) => end(code, { 'Content-Type': 'text/plain; charset=utf-8', ...h }, msg);
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(405, 'Само GET.', { Allow: 'GET, HEAD' });
@@ -75,6 +85,7 @@ function createStatic() {
     const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': CODE.has(ext) ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=86400' };
     const isText = TEXT.has(ext);
     if (isText) h.Vary = 'Accept-Encoding';
+    if (ext === 'html') { let r = rules.get(file); if (r?.tag !== tag) rules.set(file, r = { tag, csp: pagePolicy(await fs.promises.readFile(file, 'utf8')) }); h['Content-Security-Policy'] = r.csp; } // и при 304
     if (req.headers['if-none-match'] === tag) return end(304, h);
     if (isText && st.size > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
       let z = zipped.get(file);
