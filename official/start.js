@@ -1,0 +1,55 @@
+// Официален сървър: база данни, играта, резервни копия и по желание линк за приятели. `node official/start.js`
+// PORT (8681), HOST (127.0.0.1 = само оттук и през линка), SAVE_DIR (save-official), LINK=1 (линк за приятели),
+// DATABASE_URL (нает сървър; празно = собствена база в папката на записа), DB_PORT (5681).
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import { fork } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { exportWorld } from './db.js';
+import { startLocal } from './pg-local.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const EVERY_MS = 6 * 3600e3, KEEP = 28, QUICK_MS = 60e3, TRIES = 5; // копие на 6 часа, седмица назад
+
+/** Целият свят в един файл: backups/<време>.json.gz; пази последните keep. Връща се с import.js. → файлът или null */
+export async function backup(url, dir, at = new Date(), keep = KEEP) {
+  const d = await exportWorld(url); if (!d) return null;
+  const all = path.join(dir, 'backups'), to = path.join(all, at.toISOString().slice(0, 19).replace(/:/g, '-') + '.json.gz');
+  fs.mkdirSync(all, { recursive: true }); fs.writeFileSync(to + '.part', zlib.gzipSync(JSON.stringify(d)), { mode: 0o600 }); fs.renameSync(to + '.part', to);
+  const old = fs.readdirSync(all).filter((n) => /^\d{4}-\d\d-\d\dT[\d-]{8}\.json\.gz$/.test(n)).sort();
+  for (const n of old.slice(0, Math.max(0, old.length - keep))) fs.rmSync(path.join(all, n));
+  return to;
+}
+
+async function main() {
+  const env = process.env, dir = path.resolve(env.SAVE_DIR || path.join(ROOT, 'save-official')), port = env.PORT || '8681';
+  let child = null, stopping = false, quick = 0, tunnel = null, news = null;
+  console.log(`Официален свят. Папка: ${dir}\nПускам базата данни...`);
+  const local = env.DATABASE_URL ? null : await startLocal(dir, +(env.DB_PORT || 5681)), url = env.DATABASE_URL || local.url;
+  const copy = () => backup(url, dir).then((f) => f && console.log(`Резервно копие: ${f}`), (e) => console.error('Резервното копие не успя:', e.message));
+  const end = async (code) => { await news?.stop(); tunnel?.stop(); if (code === 0) await copy(); if (code === 0 || local?.started) await local?.stop(); process.exit(code); };
+  const run = () => {
+    const from = Date.now(); child = fork(path.join(ROOT, 'official', 'run.js'), [], { env: { ...env, DATABASE_URL: url, SAVE_DIR: dir, PORT: port, HOST: env.HOST || '127.0.0.1' }, stdio: 'inherit' });
+    child.on('exit', (code) => {
+      child = null; if (stopping || code === 0) return end(code ?? 1);
+      if (code === 3) return end(3); // светът вече се пази от друг прозорец
+      quick = Date.now() - from < QUICK_MS ? quick + 1 : 1;
+      if (quick >= TRIES) { console.error(`Сървърът не може да тръгне след ${TRIES} опита. Виж грешката по-горе.`); return end(1); }
+      console.error(`Сървърът спря неочаквано. Пускам го пак след ${2 * quick} сек.`); setTimeout(() => (stopping ? end(1) : run()), 2000 * quick);
+    });
+  };
+  // При Ctrl+C конзолата вика и двата процеса; при спиране от системата сигналът идва само тук и се предава.
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { stopping = true; if (child && process.platform !== 'win32') child.kill(s); });
+  await copy(); setInterval(copy, EVERY_MS); run();
+  if (env.LINK === '1') {
+    const { openTunnel } = await import('../desktop/tunnel.js'), { createAnnouncer } = await import('./objava.js'), bin = path.join(ROOT, 'desktop', 'bin', process.platform === 'win32' ? 'win/cloudflared.exe' : 'linux/cloudflared');
+    const open = () => { if (!stopping) tunnel = openTunnel({ bin, port: +port, log: path.join(dir, 'link.log'), onState: (s) => {
+      console.log(s.state === 'ready' ? `\n  ЛИНК ЗА ПРИЯТЕЛИ: ${s.url}\n` : s.state === 'failed' ? 'Линкът не стана. Играта на този компютър работи. Опитвам пак след минута.' : 'Правя линк за приятели...');
+      if (s.state === 'ready') news.set(s.url); else news.set(null);
+      if (s.state === 'failed') setTimeout(() => tunnel?.retry(), 60e3);
+    } }); };
+    news = createAnnouncer({ dir, ...(env.OFFICIAL_URL ? { where: env.OFFICIAL_URL } : {}), onDead: () => { tunnel?.stop(); open(); } }); open();
+  }
+}
+if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e.message); process.exit(1); });

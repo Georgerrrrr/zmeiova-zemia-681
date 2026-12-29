@@ -2,6 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.64', date: '2026-12-29',
+    added: [['Бутон „Официален свят“ в началния екран: един общ свят за всички, а героите се пазят на сървъра', 'An “Official world” button on the home screen: one shared world for everyone, with heroes kept on the server']],
+    changed: [['Нови имена на герои: Теофил, Ратимир, Кубан и боила Тарбан', 'New names for characters: Theophilus, Ratimir, Kuban and Boila Tarban'], ['Нови записи на гласовете за 144 реплики', 'New voice recordings for 144 lines']] },
   { v: '0.3.63', date: '2026-12-29',
     added: [['91 нови предмета за нива 7, 15, 23 и 32 като награда по избор от поръките', '91 new items for levels 7, 15, 23 and 32 as quest rewards you choose from']],
     changed: [['Шестте големи страшилища се нагаждат по броя играчи: вече могат да се победят и сам, а с приятели стават по-силни', 'The six great monsters adapt to the number of players: you can now beat them alone, and they grow stronger when friends join']] },

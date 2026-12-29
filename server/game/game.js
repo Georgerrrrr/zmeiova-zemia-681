@@ -37,7 +37,8 @@ const LINGER_MS = 8000;                // излезе ли по време на
 const REFUND_MS = 365 * 24 * 3600e3;   // вързопът със старите вещи чака една година
 const SYNC_RADIUS = 3, SYNC_MS = 1000; // след телепорт чакаме клиента да потвърди мястото
 
-export function createGame({ storage, now }) {
+/** official: официален свят. Героите живеят само тук: донесени от играча не се приемат и снимки не се пращат. */
+export function createGame({ storage, now, official = false }) {
   const data = storage.load() || {};
   const grids = { ents: new Grid(32) };
   const handlers = new Map(), sessions = new Set();
@@ -68,7 +69,7 @@ export function createGame({ storage, now }) {
 
   const NOBODY = { send() {}, error() {} }; // сесия на герой, чийто играч си е тръгнал
   const G = {
-    world, storage, grids, npcByDef: new Map(), byChar: new Map(), refunds: new Map(),
+    world, storage, grids, official, npcByDef: new Map(), byChar: new Map(), refunds: new Map(),
     accounts: new Map(), chars: new Map(), names: new Map(), meta: { nextChar: data.nextChar || 1, worldId: HEX_UID(data.worldId) ? data.worldId : newUid() }, // worldId: по него приложението помни какво е отговорил играчът за този свят
     on: (t, opts, fn) => handlers.set(t, { ...opts, fn }),
   };

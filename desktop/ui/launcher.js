@@ -72,6 +72,9 @@ function showSign(i) { show('signin'); $('keepRow').hidden = !i.canKeep; if (!$(
 $('tabIn').onclick = () => signMode(false); $('tabNew').onclick = () => signMode(true);
 $('signForm').onsubmit = async (e) => { e.preventDefault(); const r = await run('Влизаш…', () => api.login({ mode: joining ? 'register' : 'login', user: $('accUser').value, pass: $('accPass').value, keep: $('accKeep').checked })); if (!r) return $('accPass').select(); $('accPass').value = ''; show('home'); refresh(); };
 $('logout').onclick = async () => { if (await run('', api.logout)) refresh(); };
+const tellOfficial = async () => { const r = await api.official(); $('officialText').textContent = r.ok && r.on ? 'Пуснат е. Един общ свят за всички, героите се пазят на сървъра.' : 'В момента не е пуснат. Героите там се пазят на сървъра и те чакат.'; $('official').classList.toggle('off', !(r.ok && r.on)); };
+$('official').onclick = async () => { if (!(await run('Търся официалния свят…', api.joinOfficial))) tellOfficial(); };
+tellOfficial(); setInterval(() => { if (!document.hidden && !$('home').hidden) tellOfficial(); }, 60e3);
 $('solo').onclick = () => run('Светът се събужда…', api.solo);
 $('hostOpen').onclick = () => { show('hostSetup'); $('port').focus(); };
 $('joinOpen').onclick = () => { show('join'); $('address').focus(); };

@@ -130,6 +130,7 @@ export function installHeroes(G, gone = []) {
   G.heroStale = (s, id) => { const c = liveOrSaved(id), rev = c && s.stale.get(c.uid); return rev !== undefined && rev > c.rev; };
   const isLocal = (s) => s.admin || s.ip === 'local' || /^(::ffff:)?127\.|^::1$/.test(s.ip);
   G.on('heroBring', { state: 'account' }, (s, m) => {
+    if (G.official) { s.brought = true; return; } // файлът е у играча и може да е пипан: нищо от него не важи тук
     if (ipFlood.size > 5000) ipFlood.clear();
     let b = ipFlood.get(s.ip); if (!b) ipFlood.set(s.ip, b = bucket(1, 120));
     const r = isLocal(s) || b(world.now) ? bring(s, m.hero) : 'wait', { uid, rev } = obj(m.hero);
@@ -141,6 +142,11 @@ export function installHeroes(G, gone = []) {
   /** Краят на донесеното; gone: изтрити от собственика другаде. Оттук нататък сесията получава снимки. */
   G.on('heroSync', { state: 'any', dead: true }, (s, m) => {
     if (!s.account || world.now - (s.syncAt ?? -1e9) < 1000) return;
+    if (G.official) { // изтрито другаде не трие и тукашното
+      s.syncAt = world.now; if (s.player) return; G.sendChars(s);
+      if (s.brought && !s.told) { s.told = true; s.error(tx('В официалния свят героите се създават и се пазят тук. Другите ти герои остават в твоите светове.')); }
+      return;
+    }
     const again = s.roams; s.syncAt = world.now; s.roams = true;
     if (!s.player) for (const u of list(m.gone, 500)) {
       const c = HEX_UID(u) && chars.get(byUid.get(u)); if (c && c.user === s.account.key && !G.byChar.has(c.id)) G.dropHero(c);

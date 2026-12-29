@@ -8,13 +8,14 @@ const HERO_RE = /^[\p{L}\p{N} '_-]{1,24}$/u, CODE_RE = /^[a-z2-7]{20}$/, WEEK = 
 const GET = 'https://github.com/Georgerrrrr/zmeiova-zemia-681/releases/latest';
 const page = (code) => `<!doctype html><html lang="bg"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta property="og:title" content="681: Земя на змейове"><meta property="og:description" content="Приятел те кани да играете заедно"><title>681: Земя на змейове</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:22px;background:#0b0908;color:#e9dcc3;font:20px Georgia,serif;text-align:center;padding:20px}h1{color:#e8b54a;margin:0}a.go{background:#5fe0c0;color:#06231c;padding:16px 54px;border-radius:4px;font-size:26px;font-weight:bold;text-decoration:none}a{color:#c9b48c}</style><h1>681: Земя на змейове</h1><div>Приятел те кани да играете заедно</div><a class="go" href="zemia681://friend/${code}">Приеми</a><a href="${GET}">Нямам играта, искам да я изтегля</a></html>`;
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map((b) => 'abcdefghijklmnopqrstuvwxyz234567'[b & 31]).join('');
-const STALE = 150e3, SWEEP = 120e3;
+const OFFICIAL_MS = 10 * 60e3, STALE = 150e3, SWEEP = 120e3;
 const hex = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 export default {
   async fetch(req, env) {
     const at = new URL(req.url).pathname, code = at.startsWith('/p/') ? at.slice(3) : '';
     if (CODE_RE.test(code)) return new Response(page(code), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer' } });
+    if (at === '/official') return env.ZALA.get(env.ZALA.idFromName('1')).fetch(req);
     if (at !== '/ws') return new Response('681: услугата за приятели работи.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Само WebSocket.', { status: 426 });
     return env.ZALA.get(env.ZALA.idFromName('1')).fetch(req);
@@ -22,12 +23,13 @@ export default {
 };
 
 export class Zala {
-  constructor(state) {
-    this.state = state; this.sql = state.storage.sql; this.rate = new Map();
+  constructor(state, env) {
+    this.state = state; this.officialKey = env?.OFFICIAL_KEY || ''; this.sql = state.storage.sql; this.rate = new Map();
     this.sql.exec(`CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, low TEXT NOT NULL UNIQUE, hash TEXT NOT NULL, made INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS links (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b)) WITHOUT ROWID; CREATE INDEX IF NOT EXISTS links_b ON links (b);
       CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, user INTEGER NOT NULL, until INTEGER NOT NULL, left INTEGER NOT NULL) WITHOUT ROWID; CREATE INDEX IF NOT EXISTS codes_user ON codes (user);
-      CREATE TABLE IF NOT EXISTS regs (ip TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, day)) WITHOUT ROWID;`);
+      CREATE TABLE IF NOT EXISTS regs (ip TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, day)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS official (one INTEGER PRIMARY KEY CHECK (one = 1), url TEXT, at INTEGER NOT NULL);`);
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p', 'p')); // проверката „жив ли си“ не буди обекта и не се брои
   }
   q(sql, ...a) { return this.sql.exec(sql, ...a).toArray(); }
@@ -35,7 +37,23 @@ export class Zala {
   all() { return this.state.getWebSockets().filter((w) => w.readyState === 1).map((ws) => ({ ws, d: ws.deserializeAttachment() || {} })); }
   send(ws, o) { try { ws.send(JSON.stringify(o)); } catch { /* току-що се е затворила */ } }
 
+  /** Къде е официалният свят сега. Обявява го само сървърът с частта от ключа, отговаряща на OFFICIAL_KEY; замълчи ли, вече не е пуснат. */
+  async official(req) {
+    const say = (o, status = 200) => Response.json(o, { status, headers: { 'Cache-Control': 'no-store' } }), now = Date.now(), was = this.q('SELECT url, at FROM official')[0];
+    if (req.method === 'GET') return say({ url: was?.url && now - was.at < OFFICIAL_MS ? was.url : null });
+    if (req.method !== 'POST' || +(req.headers.get('Content-Length') || 1e9) > 1000) return say({ error: 'bad' }, 400);
+    let m; try { m = await req.json(); } catch { return say({ error: 'bad' }, 400); }
+    const un = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
+    if (!m || !(m.url === null || (typeof m.url === 'string' && LINK_RE.test(m.url))) || !Number.isSafeInteger(m.at) || typeof m.sig !== 'string' || !/^[0-9a-f]{128}$/.test(m.sig)) return say({ error: 'bad' }, 400);
+    if (!KEY_RE.test(this.officialKey)) return say({ error: 'key' }, 403);
+    const key = await crypto.subtle.importKey('raw', un(this.officialKey), 'Ed25519', false, ['verify']);
+    if (!(await crypto.subtle.verify('Ed25519', key, un(m.sig), new TextEncoder().encode(`681-official|${m.url || '-'}|${m.at}`)))) return say({ error: 'key' }, 403);
+    if (Math.abs(now - m.at) > OFFICIAL_MS || m.at <= (this.q('SELECT at FROM official')[0]?.at || 0)) return say({ error: 'old' }, 409); // старо писмо не може да се прати пак
+    this.q('INSERT INTO official VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET url = excluded.url, at = excluded.at', m.url, m.at); return say({ ok: true });
+  }
+
   async fetch(req) {
+    if (new URL(req.url).pathname === '/official') return this.official(req);
     const ip = (await hex('681|' + (req.headers.get('cf-connecting-ip') || '?').split(':').slice(0, 4).join(':'))).slice(0, 24), on = this.all();
     if (on.length >= MAX.sockets || on.filter((x) => x.d.ip === ip).length >= MAX.perIp) return new Response('Твърде много връзки.', { status: 429 });
     const [client, ws] = Object.values(new WebSocketPair()); this.state.acceptWebSocket(ws); ws.serializeAttachment({ ip, at: Date.now(), sid: crypto.randomUUID() });
