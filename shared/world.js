@@ -6,6 +6,7 @@ import { POIS } from './geo.js';
 import { rng, hash2, noise2, fbm, ridged, clamp, lerp, smooth } from './noise.js';
 export { POIS, CITIES, START_CITY } from './geo.js';
 export { BORDER, RIVERS } from './geodata.js';
+import { exitsFor, WALLS, OWN_SIZES, TOWN_PLANS } from './towns.js';
 import { DUNGEON_X, DUNGEON_LIST, dungeonAt, dungeonCollider, roomAt } from './dungeons.js';
 
 const { nx: NX, nz: NZ, cell: CELL } = GEO, N = NX * NZ;
@@ -403,12 +404,74 @@ export const ROADS = [];
 export const FORDS = fords;
 const RD = rasterize(ROADS, 26);
 /** Метри до ръба на най-близкия път (отрицателно = върху пътя); 99 ако е далеч. */
-export const roadDist = (x, z) => (x < DUNGEON_X && RD.at(x, z) ? RD.e : 99);
+export const roadDist = (x, z) => { if (x >= DUNGEON_X) return 99; const e = RD.at(x, z) ? RD.e : 99; return byPath(x, z) ? Math.min(e, PATH.e) : e; };
 function applyRoad(y, x, z) {
-  if (y < 0.4 || !RD.at(x, z)) return y;
-  const e = RD.e, b = clamp(Math.abs(y - RD.w) * 1.5, 4, 24);
-  return e <= 0 ? RD.w : e >= b ? y : lerp(RD.w, y, smooth(0, b, e));
+  if (y < 0.4) return y;
+  let e = RD.at(x, z) ? RD.e : 1e9, w = RD.w; if (byPath(x, z) && PATH.e < e) { e = PATH.e; w = PATH.w; } if (e > 1e8) return y;
+  const b = clamp(Math.abs(y - w) * 1.5, 4, 24);
+  return e <= 0 ? w : e >= b ? y : lerp(w, y, smooth(0, b, e));
 }
+
+// ------------------------------------------------------------------ Изходи: порта има там, където път пресича стената; ако не стигат за големината, се отваря още една и от нея тръгва пътека до най-близкия път
+/** Пътеки от портите и улички в градовете: {city, p, w, hw}. Отделно са от ROADS, за да не местят ресурсите и конската поща. */
+export const PATHS = [];
+const PATH = { e: 99, w: 0 }, PATH_HASH = new Map();
+const byPath = (x, z) => {
+  const L = PATH_HASH.get(Math.floor(x / 32) * 4096 + Math.floor(z / 32)); if (!L) return false; PATH.e = 1e9;
+  for (const s of L) { const dx = s[2] - s[0], dz = s[3] - s[1], t = clamp(((x - s[0]) * dx + (z - s[1]) * dz) / (dx * dx + dz * dz || 1e-6), 0, 1), e = Math.sqrt((x - s[0] - dx * t) ** 2 + (z - s[1] - dz * t) ** 2) - s[6]; if (e < PATH.e) { PATH.e = e; PATH.w = s[4] + (s[5] - s[4]) * t; } }
+  return PATH.e < 26;
+};
+function addPath(city, p, w, hw) {
+  PATHS.push({ city, p, w, hw });
+  for (let i = 1; i < p.length; i++) { const a = p[i - 1], b = p[i], s = [a[0], a[1], b[0], b[1], w[i - 1], w[i], hw], R = 26 + hw; for (let u = Math.floor((Math.min(a[0], b[0]) - R) / 32); u <= Math.floor((Math.max(a[0], b[0]) + R) / 32); u++) for (let v = Math.floor((Math.min(a[1], b[1]) - R) / 32); v <= Math.floor((Math.max(a[1], b[1]) + R) / 32); v++) { const k = u * 4096 + v; if (!PATH_HASH.has(k)) PATH_HASH.set(k, []); PATH_HASH.get(k).push(s); } }
+}
+const turn = (a, b) => Math.abs(((a - b + Math.PI * 5) % (2 * Math.PI)) - Math.PI); // ъгъл между две посоки
+/** Пътеките излизат от всички изходи наведнъж: вълна от пътищата наоколо по суха и полегата земя. → (x, z) → {len, p} или null. */
+function pathsAround(c, keep) {
+  const C = 4, n = Math.ceil((c.radius + 175) / C), S = 2 * n + 1, cost = new Float32Array(S * S).fill(Infinity), from = new Int32Array(S * S).fill(-1), h = new Float32Array(S * S), bad = new Uint8Array(S * S), done = new Uint8Array(S * S), open = new Set();
+  const at = (k) => [c.x + (k % S - n) * C, c.z + (((k / S) | 0) - n) * C];
+  for (let k = 0; k < S * S; k++) {
+    const [x, z] = at(k), d = Math.hypot(x - c.x, z - c.z), L = lakesNear(x, z); h[k] = applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z);
+    if (d < keep || !inBounds(x, z) || isSea(x, z) || seaDist(x, z) < 8 || h[k] < 0.6 || RV.at(x, z) && RV.e < 4 || L?.some((l) => lakeAt(l, x, z) < 1.2)) bad[k] = 1;
+    for (const q of padsAt(x, z) || []) if (q !== c && Math.hypot(x - q.x, z - q.z) < q.radius) bad[k] = 1;
+    if (!bad[k] && RD.at(x, z) && RD.e < 0) { cost[k] = 0; open.add(k); }
+  }
+  while (open.size) {
+    let k = -1, m = Infinity; for (const o of open) if (cost[o] < m) { m = cost[o]; k = o; } open.delete(k); done[k] = 1; const i = k % S, j = (k / S) | 0;
+    for (let v = -1; v < 2; v++) for (let u = -1; u < 2; u++) { if (!u && !v || i + u < 0 || i + u >= S || j + v < 0 || j + v >= S) continue; const q = k + v * S + u; if (bad[q] || done[q]) continue; const l = C * Math.hypot(u, v), s = Math.abs(h[q] - h[k]) / l; if (s > 0.42) continue; const g = m + l * (1 + s * 8); if (g < cost[q]) { cost[q] = g; from[q] = k; open.add(q); } }
+  }
+  return (x, z) => { let k = (Math.round((z - c.z) / C) + n) * S + Math.round((x - c.x) / C) + n; if (cost[k] === Infinity) return null; const len = cost[k], p = []; for (; k >= 0; k = from[k]) p.push(at(k)); return { len, p }; };
+}
+for (const c of POI_LIST) if (c.kind === 'city') {
+  const Rw = c.radius - 5, own = TOWN_PLANS[c.id], gates = [];
+  for (const r of ROADS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], da = Math.hypot(a[0] - c.x, a[1] - c.z) - Rw, db = Math.hypot(b[0] - c.x, b[1] - c.z) - Rw; if (da * db < 0) { let t = da / (da - db), g = 0; for (let k = 0; k < 4; k++) { const x = a[0] + (b[0] - a[0]) * t - c.x, z = a[1] + (b[1] - a[1]) * t - c.z, L = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) || 1; t = clamp(t - (Math.sqrt(x * x + z * z) - Rw) / L * (db > da ? 1 : -1), 0, 1); g = Math.atan2(x, z); } const m = gates.findIndex((q) => turn(q, g) < 11 / Rw); if (m < 0) gates.push(g); else gates[m] = Math.atan2(Math.sin(gates[m]) + Math.sin(g), Math.cos(gates[m]) + Math.cos(g)); } }
+  // посока към морето
+  let sea = null; if (c.style === 'port') { let sx = 0, sz = 0; for (let a = 0; a < 72; a++) for (const e of [15, 35, 55, 80]) { const x = Math.sin(a * Math.PI / 36), z = Math.cos(a * Math.PI / 36); if (isSea(c.x + x * (c.radius + e), c.z + z * (c.radius + e))) { sx += x; sz += z; } } sea = Math.atan2(sx, sz); }
+  const want = exitsFor(c.radius);
+  if (gates.length < want) {
+    const way = pathsAround(c, c.radius + 5), wish = (own?.exits || []).map((d) => d * Math.PI / 180);
+    while (gates.length < want) { // далеч от другите порти и от морето, с къса пътека; пожеланата посока печели
+      let best = null, bv = -Infinity;
+      for (let i = 0; i < 72; i++) {
+        const a = i * Math.PI / 36, gap = Math.min(3, ...gates.map((q) => turn(q, a))); if (gap < 0.66 || sea !== null && turn(a, sea) < 1.05) continue;
+        const o = [c.x + Math.sin(a) * (c.radius + 9), c.z + Math.cos(a) * (c.radius + 9)], f = way(...o); if (!f) continue;
+        const v = Math.min(gap, 1.9) * 60 - f.len * 0.45 + (wish.some((w) => turn(w, a) < 0.05) ? 500 : 0); if (v > bv) { bv = v; best = { a, f }; }
+      }
+      if (!best) break; const { a, f } = best, ray = (r) => [c.x + Math.sin(a) * r, c.z + Math.cos(a) * r]; gates.push(a);
+      const p = relax(resample([ray(0), ray(c.radius * 0.5), ray(c.radius), ray(c.radius + 7), ...f.p.slice(1)], 5), 2), join = p[p.length - 1]; RD.at(join[0], join[1]); const jw = RD.w; // в края стъпва точно върху пътя
+      let w = smoothArr(p.map((q) => applyPads(applyRiver(applyRoad(natural(q[0], q[1]), q[0], q[1]), q[0], q[1]), q[0], q[1])), 3); const D = [0]; for (let i = 1; i < p.length; i++) D.push(D[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+      w = w.map((y, i) => { const e = Math.hypot(p[i][0] - c.x, p[i][1] - c.z) - c.radius - 2, b = D[D.length - 1] - D[i]; return e <= 0 ? c.pad : clamp(clamp(y, c.pad - e * 0.42, c.pad + e * 0.42), jw - b * 0.42, jw + b * 0.42); });
+      addPath(c.id, p, w, 1.7);
+    }
+  }
+  for (const l of own?.lanes || []) addPath(c.id, l.map(([x, z]) => [c.x + x, c.z + z]), l.map(() => c.pad), 1.1);
+  gates.sort((a, b) => a - b); c.gates = gates; c.seaDir = sea;
+}
+/** Валът на Онгъла: g = голямата порта на пътя, x = малката порта на изток, далеч от мястото на щурма. */
+const VAL = { g: POIS.ongal_val.x, x: 0 };
+{ const p = POIS.ongal_val; let bd = 1e9; for (let x = p.x - 40; x < p.x + 40; x += 0.5) { const d = RD.at(x, p.z) ? RD.e : 99; if (d < bd) { bd = d; VAL.g = x; } } VAL.x = VAL.g + 9.2 + 9 * 7;
+  const X = VAL.x, r = ROADS.find((q) => q.from === 'ongal_val').p, near = r.reduce((a, q) => (q[1] > p.z + 16 && Math.hypot(q[0] - X, q[1] - p.z - 16) < Math.hypot(a[0] - X, a[1] - p.z - 16) ? q : a), r[r.length - 1]); // отвън до пътя за стражницата, отвътре до пътя за стана
+  const line = relax(resample([[VAL.g, p.z - 34], [VAL.g + 30, p.z - 26], [X - 12, p.z - 20], [X, p.z - 12], [X, p.z + 12], near], 4), 2); addPath('ongal_val', line, smoothArr(line.map((q) => applyPads(applyRiver(applyRoad(natural(q[0], q[1]), q[0], q[1]), q[0], q[1]), q[0], q[1])), 4), 1.4); }
 /** Точната (небакната) височина. */
 const raw = (x, z) => { const y = applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
 
@@ -498,28 +561,45 @@ const LUMPS = {
     roman: { wall: 'stone', big: ['basilica', 'baths', 'forge', 'insula'], homes: ['domus', 'insula', 'insula', 'domus'], n: 13, props: ['crates', 'barrels', 'cart', 'woodpile'], np: 13, plaza: 13 },
     port: { wall: 'stone', big: ['basilica', 'warehouse', 'forge', 'warehouse'], homes: ['insula', 'fisher', 'domus', 'fisher'], n: 13, props: ['crates', 'barrels', 'crates', 'drying', 'cart'], np: 18, plaza: 13 },
   };
+  /** Град със собствен план: всяко нещо стои на мястото си, ако е свободно, иначе най-близо до него; каквото не се побира, отпада. */
+  function ownTown(c, own, { R, plaza, Rw, sea }) {
+    const G = PI / 180, laid = [], inside = (q, x, z, m) => { if (q.round) return (x - q.x) ** 2 + (z - q.z) ** 2 < (q.w / 2 + m) ** 2; const co = Math.cos(q.rot), si = Math.sin(q.rot), dx = x - q.x, dz = z - q.z; return Math.abs(dx * co - dz * si) < q.w / 2 + m && Math.abs(dx * si + dz * co) < q.d / 2 + m; };
+    for (const p of TOWN_LAYOUT) if (p.poi === c.id) laid.push(p);
+    /** Стъпката на сградата през метър: суха, вън от пътя и уличките, между площада и стената, и не върху друга. */
+    const clear = (x, z, rot, w, d, round, gap) => {
+      const co = Math.cos(rot), si = Math.sin(rot), nx = Math.ceil(w / 1.2), nz = Math.ceil(d / 1.2);
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = (i / nx - 0.5) * w, v = (j / nz - 0.5) * d; if (round && u * u + v * v > w * w / 4 + 0.1) continue; const X = x + u * co + v * si, Z = z - u * si + v * co, r = Math.hypot(X - c.x, Z - c.z); if (r < plaza || r > Rw - 0.4 || roadDist(X, Z) < 0.35 || heightOnce(X, Z) < 0.7 || laid.some((q) => inside(q, X, Z, gap))) return false; }
+      return !laid.some((q) => Math.hypot(q.x - x, q.z - z) < 0.8);
+    };
+    const set = (t, x, z, rot, o) => { const [w, d, h, round] = o.w ? [o.w, o.d, o.h, o.round] : B[t] || OWN_SIZES[t], { force, ...q } = o; const p = add(c, t, x, z, rot, w, d, h, { v: R(), ...(round ? { round, r: w / 2 * 0.95 } : {}), ...q }); laid.push(p); return p; };
+    const k = { plaza, sea: sea === null ? null : sea / G, at: (a, r) => [Math.sin(a * G) * r, Math.cos(a * G) * r],
+      putAt(t, x, z, rot, o = {}) { x += c.x; z += c.z; const [w, d, , round] = o.w ? [o.w, o.d, 0, o.round] : B[t] || OWN_SIZES[t]; return clear(x, z, rot * G, w, d, round, 0.3) ? set(t, x, z, rot * G, o) : null; },
+      put(t, a, r, { rot, ...o } = {}) {
+        const [w, d, h, round] = B[t] || OWN_SIZES[t], gap = h > 3 ? 1.5 : 0.8;
+        for (let n = 0; n < 40; n++) { const s = (n + 1) >> 1, e = a + (n & 1 ? s : -s) * 0.8, q = r + (n > 20 ? (n % 3 - 1) * 1.5 : 0), x = c.x + Math.sin(e * G) * q, z = c.z + Math.cos(e * G) * q, ro = rot === undefined ? Math.atan2(c.x - x, c.z - z) : (rot + e - a) * G; if (o.force || clear(x, z, ro, w, d, round, gap)) return set(t, x, z, ro, o); }
+        return null;
+      },
+      mark(t, a, r, w, h, o) { for (let i = 0; i < 24; i++) { const g = (a + i * 15 * (i & 1 ? 1 : -1)) * G, x = c.x + Math.sin(g) * r, z = c.z + Math.cos(g) * r; if (roadDist(x, z) > w / 2 + 0.4 && heightOnce(x, z) > 0.7 && !laid.some((q) => inside(q, x, z, w / 2))) return set(t, x, z, g + PI, { w, d: w, h, round: 1, r: w / 2, ...o }); } } };
+    own.build(k);
+  }
   for (const c of POI_LIST) if (c.kind === 'city') {
-    const R = rng(hash2(Math.round(c.x), Math.round(c.z), 77) * 1e9), plan = { ...PLAN[c.style], plaza: c.radius * 0.265 + 4 }, Rw = c.radius - 5, taken = [];
-    let gates = [];
-    for (const r of ROADS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], da = Math.hypot(a[0] - c.x, a[1] - c.z) - Rw, db = Math.hypot(b[0] - c.x, b[1] - c.z) - Rw; if (da * db < 0) { let t = da / (da - db), g = 0; for (let k = 0; k < 4; k++) { const x = a[0] + (b[0] - a[0]) * t - c.x, z = a[1] + (b[1] - a[1]) * t - c.z, L = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) || 1; t = clamp(t - (Math.sqrt(x * x + z * z) - Rw) / L * (db > da ? 1 : -1), 0, 1); g = Math.atan2(x, z); } const m = gates.findIndex((q) => near(q, g) < 11 / Rw); if (m < 0) gates.push(g); else gates[m] = Math.atan2(Math.sin(gates[m]) + Math.sin(g), Math.cos(gates[m]) + Math.cos(g)); } }
-    // посока към морето
-    let sea = null; if (c.style === 'port') { let sx = 0, sz = 0; for (let a = 0; a < 72; a++) for (const e of [15, 35, 55, 80]) { const x = Math.sin(a * PI / 36), z = Math.cos(a * PI / 36); if (isSea(c.x + x * (c.radius + e), c.z + z * (c.radius + e))) { sx += x; sz += z; } } sea = Math.atan2(sx, sz); }
-    if (gates.length < 2) { const g = (gates[0] ?? 0) + PI; if (sea === null || near(g, sea) > 0.9) gates.push(g); }
-    gates.sort((a, b) => a - b); c.gates = gates; c.seaDir = sea;
+    const own = TOWN_PLANS[c.id], R = rng(hash2(Math.round(c.x), Math.round(c.z), 77) * 1e9), plan = { ...PLAN[c.style], plaza: c.radius * 0.265 + 4 }, Rw = c.radius - 5, taken = [], { gates, seaDir: sea } = c;
+    if (own?.wall) plan.wall = own.wall;
     // крепостен пръстен
-    const gw = plan.wall === 'stone' ? 5.2 : 4.4, L = plan.wall === 'stone' ? 13 : 9, H = plan.wall === 'stone' ? 6.2 : plan.wall === 'palisade' ? 4.2 : 1.7, D = plan.wall === 'stone' ? 2.2 : plan.wall === 'palisade' ? 0.9 : 0.4;
+    const [L, H, D, gw, door] = WALLS[plan.wall];
     const gx = (a, r = Rw) => [c.x + Math.sin(a) * r, c.z + Math.cos(a) * r];
     const seg = (a0, a1) => {
       const n = Math.max(1, Math.round((a1 - a0) * Rw / L));
       for (let i = 0; i < n; i++) {
         const u = a0 + (a1 - a0) * i / n, v = a0 + (a1 - a0) * (i + 1) / n, p = gx(u), q = gx(v), mx = (p[0] + q[0]) / 2, mz = (p[1] + q[1]) / 2;
-        const open = sea !== null && near((u + v) / 2, sea) < 0.85;
+        const o = own?.open, open = o ? (((u + v) / 2 * 180 / PI - o[0]) % 360 + 360) % 360 < o[1] - o[0] : sea !== null && near((u + v) / 2, sea) < 0.85;
         if (!open) add(c, plan.wall, mx, mz, Math.atan2(-(q[1] - p[1]), q[0] - p[0]), Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.3, D, H, { v: R() });
         if (plan.wall === 'stone' && !open && (i > 0) && (n < 4 || i % 2 === 0)) add(c, 'tower', p[0], p[1], u, 5, 5, 9.5, { round: 1, r: 2.6, v: R() });
-        if (plan.wall === 'palisade' && !open && i > 0 && i % 5 === 0) add(c, 'watchtower', ...gx(u, Rw - 3.4), u, 3.6, 3.6, 9, { v: R() });
+        if ((plan.wall === 'palisade' && i % 5 === 0 || plan.wall === 'rampart' && (i === 1 || i === n - 1)) && !open && i > 0) add(c, 'watchtower', ...gx(u, Rw - (plan.wall === 'rampart' ? 5 : 3.4)), u, 3.6, 3.6, 9, { v: R() });
       }
     };
-    gates.forEach((g, i) => { const nx = i + 1 < gates.length ? gates[i + 1] : gates[0] + 2 * PI, e = (gw + 0.3) / Rw; seg(g + e, nx - e); add(c, 'gate_' + plan.wall, ...gx(g), g, gw * 2, D + 1.2, H + 3.4, { boxes: [[-gw + 0.2, 0, 2.6, 3], [gw - 0.2, 0, 2.6, 3]], v: R() }); });
+    gates.forEach((g, i) => { const nx = i + 1 < gates.length ? gates[i + 1] : gates[0] + 2 * PI, e = (gw + 0.3) / Rw; seg(g + e, nx - e); add(c, 'gate_' + door, ...gx(g), g, gw * 2, Math.min(D, 2.2) + 1.2, WALLS[door][1] + 3.4, { boxes: [[-gw + 0.2, 0, 2.6, 3], [gw - 0.2, 0, 2.6, 3]], v: R() }); });
+    if (own) ownTown(c, own, { R, plaza: plan.plaza, Rw: Rw - D / 2, sea });
     // сгради
     const fits = (x, z, r, gap = 1.6) => { const d = Math.hypot(x - c.x, z - c.z); if (d + r > Rw - 2.2 || d - r < plan.plaza) return false; if (roadDist(x, z) < r + 0.6) return false; for (const t of taken) if (Math.hypot(x - t.x, z - t.z) < r + t.r + gap) return false; return !(heightOnce(x, z) < 0.7); };
     const place = (t, tries, prefer) => {
@@ -531,6 +611,7 @@ const LUMPS = {
         taken.push({ x, z, r }); return add(c, t, x, z, rot, w, d, h, { v: R(), ...(round ? { round, r: w / 2 * 0.95 } : {}) });
       }
     };
+    if (!own) {
     plan.big.forEach((t, i) => place(t, 160, t === 'warehouse' && sea !== null ? sea : i === 0 ? PI : undefined));
     for (let i = 0; i < 4; i++) place('stall', 60, i * 1.6);
     place('well', 60, 1);
@@ -542,12 +623,13 @@ const LUMPS = {
     else if (c.style === 'slav') { mark('campfire', 0.6, 5.5, 2, 1.2); mark('idol', PI, 6, 1.4, 5); mark('horsetail', 1.8, plan.plaza - 1, 0.5, 6); }
     else { mark('statue', PI, 6, 2.4, 6); for (let i = 0; i < 14; i++) mark('column', i * PI / 7 + 0.2, plan.plaza - 0.8, 1, 5.4); for (const g of gates) mark('horsetail', g + 0.35, plan.plaza - 1.6, 0.5, 6); }
     for (let i = 0; i < 6; i++) mark('brazier', i * PI / 3 + 0.1, plan.plaza - 1.2, 0.8, 1.6);
+    }
     // пристан: каменен вълнолом (вдигнат терен) + дървен кей, кораби, фар
     if (sea !== null) {
       const ux = Math.sin(sea), uz = Math.cos(sea); let s = c.radius * 0.6; while (s < 260 && raw(c.x + ux * s, c.z + uz * s) > 0.25) s += 1;
       const s0 = s - 9, len = 52; MOLES.push({ x0: c.x + ux * s0, z0: c.z + uz * s0, ux, uz, len, hw: 3, y: 1.15 });
       const pt = (al, ac) => [c.x + ux * (s0 + al) + uz * ac, c.z + uz * (s0 + al) - ux * ac];
-      add(c, 'pier', ...pt(len / 2, 0), sea, 6.4, len, 1.2, { solid: 0 }); add(c, 'lighthouse', ...pt(len + 1.2, 0), sea, 4.6, 4.6, 13, { round: 1, r: 2.3 });
+      add(c, 'pier', ...pt(len / 2, 0), sea, 6.4, len, 1.2, { solid: 0 }); if (own?.mole === 'beacon') add(c, 'brazier', ...pt(len + 1.2, 0), sea, 0.8, 0.8, 1.6, { round: 1, r: 0.4, v: 0.5 }); else add(c, 'lighthouse', ...pt(len + 1.2, 0), sea, 4.6, 4.6, 13, { round: 1, r: 2.3 });
       add(c, 'ship', ...pt(27, 8.6), sea, 5, 17, 9, { v: 0.2, boxes: [[0, 0, 4.4, 15]] }); add(c, 'ship', ...pt(38, -8.8), sea + PI, 5, 17, 9, { v: 0.7, boxes: [[0, 0, 4.4, 15]] }); add(c, 'boat', ...pt(16, -5.2), sea + 0.2, 2, 5, 1, { v: 0.5 }); add(c, 'boat', ...pt(13, 5.4), sea - 0.3, 2, 5, 1, { v: 0.1 });
       add(c, 'crates', ...pt(12, -2), sea, 1.8, 1.6, 1.6, { v: 0.4 }); add(c, 'barrels', ...pt(30, 2.1), sea, 1.6, 1.6, 1.4, { round: 1, v: 0.6 });
     }
@@ -604,13 +686,14 @@ const LUMPS = {
     if (p.kind === 'altar') off(p, 'altar', 0, -5, 0, 3, 2, 1.5, { boss: p.boss });
     switch (p.id) {
       case 'ongal_val': { // палисада през целия провлак между двете езера; портата е на пътя
-        let g = p.x, bd = 1e9; for (let x = p.x - 40; x < p.x + 40; x += 0.5) { const d = roadDist(x, p.z); if (d < bd) { bd = d; g = x; } }
+        const g = VAL.g, gate = (x) => add(p, 'gate_palisade', x, p.z, 0, 8.8, 2.1, 7.6, { boxes: [[-4.2, 0, 2.6, 3], [4.2, 0, 2.6, 3]], v: 0.4 });
         for (const s of [-1, 1]) for (let k = 0, x = g + s * 9.2; k < 30; k++, x += s * 9) {
           if (isSea(x + s * 4, p.z) && isSea(x - s * 4, p.z)) break;
+          if (Math.abs(x - VAL.x) < 1) { gate(x); continue; } // малката порта: валът също има два изхода
           add(p, 'palisade', x, p.z, 0, 9.3, 0.9, 4.4, { v: hash2(k, s + 2, 5) }); add(p, 'stakes', x, p.z + 6.5, 0, 7, 1, 1.8);
           if (k % 4 === 1) add(p, 'watchtower', x, p.z - 3.6, 0, 3.6, 3.6, 9, { v: hash2(k, s + 2, 6) });
         }
-        add(p, 'gate_palisade', g, p.z, 0, 8.8, 2.1, 7.6, { boxes: [[-4.2, 0, 2.6, 3], [4.2, 0, 2.6, 3]], v: 0.4 });
+        gate(g);
         off(p, 'woodpile', g - p.x - 11, -9, 0.2, 3, 1.6, 1.5); off(p, 'cart', g - p.x + 11, -10, 0.7, 2.2, 3.6, 1.6); off(p, 'campfire', g - p.x - 9, -15, 0, 2, 2, 1.2, RND);
         for (const s of [-1, 1]) off(p, 'horsetail', g - p.x + s * 6.5, -3, 0, 0.5, 0.5, 7, RND); break;
       }
@@ -798,6 +881,11 @@ export function forestAt(x, z) {
   }
   // Онгъл: каквото искат поръките, расте до хората, които го искат
   near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_zasada, [['tree_oak', 16, 19, 46], ['tree_birch', 12, 19, 50]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]);
+  // каквото е паднало върху пътека от порта, отстъпва встрани; номерата остават същите
+  for (const n of RESOURCE_NODES) if (byPath(n.x, n.z) && PATH.e < 1.2) for (let k = 0; k < 96; k++) {
+    const a = k * 2.4, r = 2 + k * 0.12, x = n.x + Math.sin(a) * r, z = n.z + Math.cos(a) * r; if (!free(x, z) || roadDist(x, z) < 1.4 || crowded(x, z, 2)) continue;
+    const o = NODE_GRID[nodeCell(n.x, n.z)]; o.splice(o.indexOf(n), 1); n.x = x; n.z = z; n.y = heightOnce(x, z); (NODE_GRID[nodeCell(x, z)] ??= []).push(n); break;
+  }
 }
 export function nodesNear(x, z, r) {
   const o = [], r2 = r * r, i0 = Math.max(0, Math.floor((x - r - X0) / NC)), i1 = Math.min(NW - 1, Math.floor((x + r - X0) / NC)), j0 = Math.max(0, Math.floor((z - r - Z0) / NC)), j1 = Math.min(Math.ceil(GEO.depth / NC) - 1, Math.floor((z + r - Z0) / NC));
