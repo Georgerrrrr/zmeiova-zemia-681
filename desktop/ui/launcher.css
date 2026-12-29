@@ -75,3 +75,4 @@ details{border-top:1px solid #ffffff17;padding-top:12px}summary{cursor:pointer;c
 @media (max-width:800px){main{grid-template-columns:minmax(0,1fr);padding-top:clamp(14px,5vh,40px)}#friends{grid-column:1}#friendsList{max-height:none}#left{max-width:none}#slideText{display:none}.modes span{padding-inline:6px}}
 @media (max-height:560px){header>img{width:48px;height:48px}.emblem{width:112px;height:112px;margin-bottom:12px}.emblem img{width:84px;height:84px}#wakeTip{margin-top:12px}.panel{padding:14px 16px}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}.waking #gledki{transform:none}#sparks{display:none}}
+#pals p{margin-bottom:10px}#pals p:empty{display:none}

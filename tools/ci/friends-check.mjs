@@ -6,6 +6,8 @@ const open = async (user, key) => {
   const c = { ws, got, send: (o) => ws.send(JSON.stringify(o)), wait: async (f, what) => { for (let n = 0; n < 80; n++) { const m = got.findLast(f); if (m) return m; await sleep(50); } throw new Error('не дойде: ' + what); }, list: (f, what) => c.wait((m) => m.t === 'list' && f(m), what) };
   if (user) { c.send({ t: 'hi', user, key }); c.me = await c.wait((m) => m.t === 'me', 'me'); } return c;
 };
+// първо най-новото и само с едно ново име: ако още отговаря старата версия, пробата спира тук и не изяжда дневните 10 нови имена на адрес
+const z = await open('Зоя' + tag, K('d')); z.send({ t: 'erase', sure: true }); await z.wait((m) => m.code === 'key', 'новата версия');
 const a = await open('Ана' + tag, K('a')), b = await open('Борис' + tag, K('b'));
 b.send({ t: 'world', on: true, link: 'https://a-b.trycloudflare.com' });
 a.send({ t: 'add', name: 'Няма' + tag }); await a.wait((m) => m.code === 'who', 'непознат'); a.send({ t: 'add', name: a.me.name }); await a.wait((m) => m.code === 'self', 'себе си');
@@ -23,7 +25,7 @@ const html = await (await fetch(URL_.replace(/^ws/, 'http').replace(/ws$/, 'p/' 
 a.send({ t: 'code', once: true }); const one = (await a.wait((m) => m.t === 'code' && m.once, 'код от играта')).code; assert.notEqual(one, link); b2.send({ t: 'use', code: one }); await b2.list((m) => m.friends.length === 1, 'приятел от играта'); c.send({ t: 'use', code: one }); await c.wait((m) => m.code === 'old', 'кодът от играта е за един'); a.send({ t: 'use', code: link }); await a.wait((m) => m.t === 'no' && m.code === 'self', 'своя код');
 const bad = await open(); bad.send({ t: 'add', name: 'x' }); await bad.wait((m) => m.code === 'hi', 'без вход'); bad.send({ t: 'hi', user: '<b>', key: K('a') }); await bad.wait((m) => m.code === 'bad', 'лошо име'); bad.ws.send('x'.repeat(30000)); for (let n = 0; n < 40 && bad.ws.readyState < 2; n++) await sleep(50); assert.ok(bad.ws.readyState >= 2, 'огромното съобщение затваря');
 // изтриване: само със своя ключ; името остава запазено за същия човек, връща се само по изрично желание
-const z = await open('Зоя' + tag, K('d')), y = await open('Яна' + tag, K('f')), z2 = await open('Зоя' + tag, K('d')); z.send({ t: 'code' }); const zc = (await z.wait((m) => m.t === 'code', 'код')).code; y.send({ t: 'use', code: zc }); await y.list((m) => m.friends.length === 1, 'приятели преди изтриване');
+const y = await open('Яна' + tag, K('f')), z2 = await open('Зоя' + tag, K('d')); z.send({ t: 'code' }); const zc = (await z.wait((m) => m.t === 'code', 'код')).code; y.send({ t: 'use', code: zc }); await y.list((m) => m.friends.length === 1, 'приятели преди изтриване');
 for (const m of [{ sure: true }, { sure: true, key: K('f') }, { key: K('d') }, { sure: true, key: { x: 1 } }]) { z.got.length = 0; z.send({ t: 'erase', ...m }); await z.wait((q) => q.code === 'key', 'отказ'); } assert.equal(y.got.findLast((m) => m.t === 'list').friends.length, 1);
 z.send({ t: 'erase', sure: true, key: K('d'), id: y.me.id, user: y.me.name }); await z.wait((m) => m.t === 'ok' && m.what === 'erased', 'изтрит'); await y.list((m) => !m.friends.length && !m.asks.length && !m.sent.length, 'няма го и при приятеля'); await z2.wait((m) => m.code === 'gone', 'другият му компютър излиза');
 y.got.length = 0; y.send({ t: 'use', code: zc }); await y.wait((m) => m.code === 'old', 'поканата не важи'); y.send({ t: 'add', name: 'Зоя' + tag }); await y.wait((m) => m.code === 'who', 'няма такъв');
