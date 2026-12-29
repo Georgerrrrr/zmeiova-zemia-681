@@ -83,7 +83,7 @@ export function questHelp() {
 const DIR = [T('на юг'), T('на югоизток'), T('на изток'), T('на североизток'), T('на север'), T('на северозапад'), T('на запад'), T('на югозапад')];
 /** Мястото с думи: „край Плиска“ или „на изток от Плиска, на 400 м“. Север е към по-малкото z. */
 export function placeText(x, z) {
-  let b = null, bd = 1e9; for (const id in POIS) { const p = POIS[id], d = Math.max(0, Math.hypot(p.x - x, p.z - z) - (p.radius || 0)) * (p.kind === 'city' ? 0.75 : 1); if (d < bd) { bd = d; b = p; } } if (!b) return ''; const name = b.kind === 'city' ? b.name : `„${b.name}“`; // извън градовете имената са с член: в кавички не се огъват
+  let b = null, bd = 1e9; for (const id in POIS) { const p = POIS[id], d = Math.max(0, Math.hypot(p.x - x, p.z - z) - (p.radius || 0)) * (p.kind === 'city' ? 0.75 : 1); if (d < bd) { bd = d; b = p; } } if (!b) return ''; const name = b.kind === 'city' ? (b.name === 'Онгъл' ? 'Онгъла' : b.name) : `„${b.name}“`; // извън градовете имената са с член: в кавички не се огъват
   const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < (b.radius || 20) + 40) return T('край {name}', { name });
   return T('{dir} от {name}, на около {n} м', { dir: DIR[Math.round(Math.atan2(dx, dz) / (Math.PI / 4) + 8) % 8], name, n: Math.round(d / 50) * 50 });
 }
