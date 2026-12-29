@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
-import { importWorld } from './db.js';
+import { importWorld, readErased } from './db.js';
 import { startLocal } from './pg-local.js';
 import { backup } from './start.js';
 
@@ -16,7 +16,7 @@ try {
   if (!d.heroKey && fs.existsSync(key)) d.heroKey = fs.readFileSync(key, 'utf8').trim();
   local = process.env.DATABASE_URL ? null : await startLocal(dir, +(process.env.DB_PORT || 5681)); const url = process.env.DATABASE_URL || local.url;
   if (replace) await backup(url, dir); // каквото се заменя, остава и в копие
-  const n = await importWorld(url, d, { replace }); console.log(`Внесени: ${n.accounts} акаунта, ${n.heroes} герои.`);
+  const n = await importWorld(url, d, { replace, erased: [dir, path.dirname(file), path.join(path.dirname(file), '..')].flatMap(readErased) }); console.log(`Внесени: ${n.accounts} акаунта, ${n.heroes} герои.${n.skipped ? ` Изтрити от самите играчи и затова невърнати: ${n.skipped}.` : ''}`);
 } catch (e) { console.error(e.message); code = 1; }
 if (local?.started) await local.stop(); // иначе я ползва работещ сървър
 process.exit(code);

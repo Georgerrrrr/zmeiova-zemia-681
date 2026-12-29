@@ -12,15 +12,16 @@ import { startLocal } from './pg-local.js';
 import { clean, look, markBad, versionOf } from './obnova.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const EVERY_MS = 6 * 3600e3, KEEP = 28, QUICK_MS = 60e3, TRIES = 5, LOOK_MS = +(process.env.Z681_LOOK_MS || 5 * 60e3), AGAIN = 75; // копие на 6 часа, седмица назад
+const EVERY_MS = 6 * 3600e3, KEEP = 28, KEEP_MS = 30 * 864e5, QUICK_MS = 60e3, TRIES = 5, LOOK_MS = +(process.env.Z681_LOOK_MS || 5 * 60e3), AGAIN = 75; // копие на 6 часа, седмица назад
 
-/** Целият свят в един файл: backups/<време>.json.gz; пази последните keep. Връща се с import.js. → файлът или null */
+/** Целият свят в един файл: backups/<време>.json.gz; пази последните keep, но не по-стари от 30 дни (изтрит акаунт не остава в тях завинаги). Връща се с import.js. → файлът или null */
 export async function backup(url, dir, at = new Date(), keep = KEEP) {
   const d = await exportWorld(url); if (!d) return null;
   const all = path.join(dir, 'backups'), to = path.join(all, at.toISOString().slice(0, 19).replace(/:/g, '-') + '.json.gz');
   fs.mkdirSync(all, { recursive: true }); fs.writeFileSync(to + '.part', zlib.gzipSync(JSON.stringify(d)), { mode: 0o600 }); fs.renameSync(to + '.part', to);
   const old = fs.readdirSync(all).filter((n) => /^\d{4}-\d\d-\d\dT[\d-]{8}\.json\.gz$/.test(n)).sort();
-  for (const n of old.slice(0, Math.max(0, old.length - keep))) fs.rmSync(path.join(all, n));
+  const edge = new Date(at - KEEP_MS).toISOString().slice(0, 19).replace(/:/g, '-');
+  for (const [i, n] of old.entries()) if (i < old.length - keep || n < edge) fs.rmSync(path.join(all, n)); // новото копие вече е на диска
   return to;
 }
 
