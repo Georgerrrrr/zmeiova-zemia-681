@@ -47,7 +47,7 @@ export default { NPCS: {
   kozhuhar_kubiar: N('Kubiar', 'Master of Bows and Bridles', 'A bow takes one year to make. And one fool to break.'),
   vodach_dorostol: guide('Kubrata', "Climb up while the horse is in a good mood."),
   // ===== Sexaginta Prista =====
-  knyaz_slavun: N('Slavun', 'Prince of the Severi', 'The Khan left us our land and gave us his word. We shall see which weighs more.'),
+  knyaz_slavun: N('Ratimir', 'Prince of the Severi', 'The Khan left us our land and gave us his word. We shall see which weighs more.'),
   bilyarka_vida: N('Vida', 'Herbalist', "Don't step on that. Well, it does heal best once it's been stepped on."),
   targovets_kalist: N('Callistus', 'River Merchant', "It came from Rome by way of three fires. That's why it's cheap."),
   vodach_prista: guide('Boril', 'The caravan leaves the moment you are aboard.'),
@@ -68,7 +68,7 @@ export default { NPCS: {
   targovka_elena: N('Elena', 'Merchant', 'Come on up the hill, there is nothing nice at the bottom.'),
   vodach_zikideva: guide('Zhivko', 'The road is steep, but the horse knows it.'),
   // ===== Mesemvria =====
-  letopisets_teofan: N('Theophanes', 'Chronicler', 'I am writing that a new people has come from beyond the Danube. Help me write it truthfully.'),
+  letopisets_teofan: N('Theophilus', 'Chronicler', 'I am writing that a new people has come from beyond the Danube. Help me write it truthfully.'),
   alhimik_evdokia: N('Eudokia', 'Alchemist', "Don't breathe in too deeply. Actually, don't breathe in."),
   targovets_fotii: N('Photius', 'Sea Trader', "It's legal. Nearly all of it."),
   vodach_mesemvria: guide('Kalina', 'The road by the sea is the prettiest. And the windiest.'),
@@ -89,7 +89,7 @@ export default { NPCS: {
   targovets_lav: N('Leo', 'Wholesaler', 'On the seven hills everything is for sale. Except the hills.'),
   vodach_philipopol: guide('Epiphanius', 'Serdica, Beroe, Ongal? Name it.'),
   // ===== Serdica =====
-  kavhan_mavar: N('Kavhan Mavar', "The Khan's Right Hand", 'I speak in the name of the Khan. And he does not like to wait.'),
+  kavhan_mavar: N('Boila Tarban', "The Khan's Right Hand", 'I speak in the name of the Khan. And he does not like to wait.'),
   zmeyova_nevesta: N('Marena', "The Zmey's Bride", 'For nine years I lived in the nest. I do not hate him. But he has to be stopped.'),
   lechitel_urban: N('Urban', 'Healer at the Hot Springs', 'Warm water, a clean bandage, and fewer heroics.'),
   targovets_serd: N('Dentur', 'Forum Merchant', 'Buy two, and the third still costs money.'),
