@@ -259,7 +259,7 @@ function patch(sh, ghost) {
     bool kosa = vLay > 39.5; float bl = kosa ? ${L.strand}. : vLay < 30.5 ? vLay : vLay < 31.5 ? ${L.linen}. : vLay < 32.5 ? ${L.leather}. : ${L.wool}.; ${HD ? `
     // Щом HD слоят е напълно на екрана, обикновеният не се чете; лицето чете своите карти вместо плочката
     bool skin = vLay == ${L.skin}., eyeB = vEye.w > .5; vec2 uvT = vDuv, gx = dFdx(vDuv), gy = dFdy(vDuv), fx = gx, fy = gy; vec3 bx = dFdx(vBp.xyz), by = dFdy(vBp.xyz); vec4 fA = vec4(.5, .5, 1., .5), fB = vec4(.5); vec3 fC = vec3(.73); float fw = 0., pw = 0.;
-    if (vPart.x > 1.5 && vPart.x < 2.5 && skin) { float q = 1. / max(1e-4, dot(vBp.xz, vBp.xz)); uvT = vec2(atan(vBp.x, vBp.z) * .095, vBp.y) * 5.9; gx = vec2((vBp.z * bx.x - vBp.x * bx.z) * q * .095, bx.y) * 5.9; gy = vec2((vBp.z * by.x - vBp.x * by.z) * q * .095, by.y) * 5.9; } // торсът продължава плочката на врата
+    if (vPart.x > 1.5 && vPart.x < 2.5 && skin) { float q = 1. / max(1e-4, dot(vBp.xz, vBp.xz)); uvT = vec2(atan(vBp.x, vBp.z) * .10790, vBp.y) * 5.9; gx = vec2((vBp.z * bx.x - vBp.x * bx.z) * q * .10790, bx.y) * 5.9; gy = vec2((vBp.z * by.x - vBp.x * by.z) * q * .10790, by.y) * 5.9; } // торсът продължава плочката на врата
     if (skin && vFace.x > .5) {
       fw = uFace * (1. - smoothstep(.47, .53, abs(vDuv.x))) * smoothstep(-.61, -.55, vDuv.y) * (1. - smoothstep(.42, .475, vDuv.y));
       if (fw > 0.) { vec2 w = (vDuv + vec2(.55, .62)) / 1.1; fA = textureGrad(tFaceA, w, gx / 1.1, gy / 1.1); }
@@ -267,7 +267,7 @@ function patch(sh, ghost) {
       if (pw > 0.) { vec2 w = (vDuv + 1.15) / vec2(2.3, 1.75), wx = gx / vec2(2.3, 1.75), wy = gy / vec2(2.3, 1.75); float sx = vBp.w > 1.5 ? 0. : 3., ag = saturate(vFace.y) * 2., l0 = min(1., floor(ag)), lf = ag - l0;
         if (lf < .98) { fC = textureGrad(tFaceC, vec3(w, sx + l0), wx, wy).rgb; fB = textureGrad(tFaceN, vec3(w, sx + l0), wx, wy); } if (lf > .02) { vec3 w1 = vec3(w, sx + l0 + 1.); float m = lf < .98 ? lf : 1.; fC = mix(fC, textureGrad(tFaceC, w1, wx, wy).rgb, m); fB = mix(fB, textureGrad(tFaceN, w1, wx, wy), m); }
         vec3 pc = pow(fC, vec3(2.2)) * 2.; pc.gb = min(pc.gb, pc.rr * vec2(1.02, 1.)); /* снимките имат студени петна по носа и слепоочията: кожата не е по-синя от себе си */ pc = mix(vec3(dot(pc, vec3(.34, .5, .16))), pc, mix(.62, 1.15, saturate(fA.a * 2. - 1.) * fw)); diffuseColor.rgb *= mix(vec3(1.), pc, pw); }
-      float q = 1. / max(1e-4, dot(vBp.xz, vBp.xz)); uvT = vec2(atan(vBp.x, vBp.z) * .095, vBp.y) * 5.9; gx = vec2((vBp.z * bx.x - vBp.x * bx.z) * q * .095, bx.y) * 5.9; gy = vec2((vBp.z * by.x - vBp.x * by.z) * q * .095, by.y) * 5.9;
+      float q = 1. / max(1e-4, dot(vBp.xz, vBp.xz)); uvT = vec2(atan(vBp.x, vBp.z) * .10790, vBp.y) * 5.9; gx = vec2((vBp.z * bx.x - vBp.x * bx.z) * q * .10790, bx.y) * 5.9; gy = vec2((vBp.z * by.x - vBp.x * by.z) * q * .10790, by.y) * 5.9;
     }
     int hx = kosa ? -1 : hdIx[int(vLay + .5)]; float hw = hx < 0 ? 0. : uHd * (1. - smoothstep(24., 40., vViewPosition.z)); vec4 dt = vec4(1.); bool tile = !eyeB && fw < 1.;
     if (tile) { if (hw < 1.) dt = textureGrad(tDetail, vec3(uvT, bl), gx, gy); if (hw > 0.) dt.rgb = mix(dt.rgb, textureGrad(tHd, vec3(uvT, float(hx)), gx, gy).rgb, hw); } dt.rgb = mix(dt.rgb, vec3(.96, .94, .93), fw); float tat = vLay == ${L.shev3}. && abs(vMt.x - .0314) < .003 ? 1. : 0.;

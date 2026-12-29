@@ -39,6 +39,8 @@ export const torsoW = (x, y) => {
   const ar = smooth(0.125, 0.225, Math.abs(x)) * smooth(1.27, 1.36, y) * 0.72; if (ar > 0.01) { w[2][1] *= 1 - ar; w[0] = [x > 0 ? B.uarmL : B.uarmR, ar]; }
   return w;
 };
+/** Голият торс: в основата на врата върви с главата, колкото и самият врат, та да не се разминат при завъртане и при родове с по-дълъг врат. */
+export const napeW = (x, y) => { const w = torsoW(x, y); if (y < 1.47) return w; const nk = smooth(1.470, 1.560, y) * 0.92, ar = smooth(0.125, 0.225, Math.abs(x)) * 0.72 * (1 - nk); return [[B.head, nk], [B.chest, (1 - nk) * (1 - ar)], [x > 0 ? B.uarmL : B.uarmR, ar * (1 - nk)], [B.spine, 0]]; };
 export const skirtW = (x, y, z) => { // пола: предница/задница следят по-напредналия крак
   const d = smooth(0.96, 0.78, y); if (d <= 0) return torsoW(x, y);
   const a = Math.atan2(x, z), side = Math.abs(Math.sin(a)), f = Math.cos(a); const s = smooth(0.35, 0.95, side), kn = smooth(0.56, 0.42, y) * 0.7;
@@ -83,7 +85,7 @@ export function band(G, f, y, h, d, uvn = 6, bulge = 0, w) {
 /** Подгъв на пола: лента в полата на височина y1. */
 export function hem(G, f, yTop, y1, d, flare, h, uvn, o = {}) {
   const folds = o.folds ?? 0.05, fn = o.fn || 9; const ring = (y, v) => { const t = (y - y1) / (yTop - y1), [rx, rz, cz] = body(f, Math.max(0.86, y)), e = (1 - t) * flare + (o.lift ?? 0.004); return { c: [0, y, cz + (1 - t) * 0.01], rx: rx + d + e, rz: rz + d + e * 1.05, t: [0, 1, 0], v, m: (a) => 1 + folds * (1 - t) * Math.sin(a * fn + 1) }; };
-  G.bone(skirtW).loft([ring(y1, 0), ring(y1 + h, 1)], { n: o.n || 26, front: [0, 0, 1], uv: [uvn, 1] });
+  G.bone(skirtW).loft([ring(y1, 0), ring(y1 + h, 1)], { n: o.n || (G.q > 1.2 ? 40 : 26), front: [0, 0, 1], uv: [uvn, 1] });
 }
 
 // ---- ръце ----
@@ -96,7 +98,7 @@ export function sleeve(G, s, list, o = {}) {
   const top = kid ? 0 : 1, rk = (t) => 1 - (0.20 - 0.10 * smooth(0, 0.3, t)) * (1 - smooth(0.12, 0.55, t)) * top; // рамото е ниско и се влива във врата, без „буфан"
   G.loft(list.map(([t, r, col, layer]) => ({ c: armPt(s, t, t < 0.5 ? [0, -0.022 * Math.max(0, 0.15 - t) / 0.5 - top * (0.026 * (1 - smooth(-0.05, 0.5, t)) + 0.05 * Math.max(0, -t - 0.12)), 0] : undefined), rx: r * rk(t), rz: r * (o.fz || 1) * (1 - (1 - rk(t)) * 0.6), m: o.mus ? (a) => o.mus(a, t) : o.wr ? (a) => 1 + o.wr * 0.045 * Math.sin(a * 3 + t * 23) * smooth(0.25, 0.6, t) : null, w: armW(s, t), col, layer })), { n: 12, front: [0, 0, 1], uv: o.uv || [2, 1], vlen: true, ...o });
 }
-const TATC = lin('#1d4a94');
+const TATC = lin('#1c2636');
 let handUV = null; // x, z и страна на всеки връх от дланта (tools/skin/body.py)
 const handU = () => handUV ||= new Uint16Array(Uint8Array.from(atob(HANDUV), (c) => c.charCodeAt(0)).buffer);
 function hand(G, s, skin, k, glove, grip = true) {
@@ -389,7 +391,7 @@ export function buildHuman(a, q = 1) {
   if (a.fillet) { G.bone(B.head).set('#d8a83a', L.metal, 1); const n = q > 0.9 ? 25 : q > 0.6 ? 13 : 9, ring = (e, dy) => Array.from({ length: n }, (_, i) => { const an = lerp(-Math.PI, Math.PI, i / (n - 1)), p = onHead(a, an, lerp(1.06, 1.30, smooth(1.0, 2.6, Math.abs(an))), e); p[1] += dy; return p; }); G.loft(ring(0.0150, 0).map((c) => ({ c, rx: 0.0045, rz: 0.0125 })), { n: q > 0.6 ? 6 : 4, front: [0, 1, 0] }); G.set('#f4ecdc', L.plain, 0.9, 0.08); if (q > 0.6) for (const dy of q > 0.9 ? [0.0145, -0.0145] : [0.0145]) for (const p of ring(0.0165, dy)) G.ball(p, 0.0042, { n: 5, h: 3 }); G.set('#7a1f6a', L.plain, 1, 0.25).ball(onHead(a, 0, 1.06, 0.019), [0.0105, 0.012, 0.006], { n: 8, h: 5 }); }
   if (a.headband) { G.set('#ffffff', a.headband).bone(B.head); const y = HC[1] + 0.05; const N = G.seg(26, 12), v0 = G.p.length / 3, i0 = G.i.length, rr = (ph, dy) => { let th = 1.15; for (let k = 0; k < 4; k++) th = Math.acos(Math.max(-1, Math.min(1, (0.05 + dy) / skullR(a, ph, th)))); return skullR(a, ph, th) * Math.sin(th); }; const ex = a.covers ? 0.010 : 0.019; [[-0.017, -0.006], [-0.014, 0], [0.014, 0], [0.017, -0.006]].forEach(([dy, e], k) => { for (let j = 0; j <= N; j++) { const ph = j / N * Math.PI * 2, r = rr(ph, dy * 0.5) + ex + e; G.vert(HC[0] + Math.sin(ph) * r, y + dy, HC[2] + Math.cos(ph) * r, j / N * 5, [0, 0.03, 0.97, 1][k]); } }); for (let k = 0; k < 3; k++) for (let j = 0; j < N; j++) { const v = v0 + k * (N + 1) + j; G.quad(v, v + 1, v + N + 2, v + N + 1); } G.finish(v0, i0); }
   if (a.yoke) yoke(G, B); if (a.quiver) stowed(G, 'quiver', B, a); own(W?.weapon, () => { if (a.weapon) weaponInHand(G, a.weapon, B, humanDef); }); own(W?.offhand, () => { if (a.offhand) offhandInHand(G, a.offhand, B, humanDef); });
-  if (K && a.hs && !kid) { neckFit(G, hd, K.top, (y, t) => { const [rx, rz, cz] = body(f, y), m = bust(f, y)(t), e = (y > 1.475 ? 0.6 : 1) * 0.003; return [Math.sin(t) * (rx + e) * m, cz + Math.cos(t) * (rz + e) * m]; }); if (K.top) renorm(G, ...K.top, 1.46, 1.60); renorm(G, ...hd, 1.40, 1.545); } // основата на врата
+  if (K && a.hs && !kid) { neckFit(G, hd, K.top, (y, t) => { const [rx, rz, cz] = body(f, y), m = bust(f, y)(t), e = (y > 1.475 ? 0.6 : 1) * 0.003; return [Math.sin(t) * (rx + e) * m, cz + Math.cos(t) * (rz + e) * m]; }, 0, bd?.head); if (K.top) renorm(G, ...K.top, 1.46, 1.60); renorm(G, ...hd, 1.40, 1.545); } // основата на врата
   if (q > 0.7 && K?.bare) weld(G, [hd, ...K.bare]); // после: кожата на врата, раменете и торса се слива
   if (bd) shapeBody(G, bd, lr); settle(G, hd); scabbards(G, a, B, humanDef); /* след телосложението: иначе ножницата се изкривява спрямо острието */ a.hs = null; cur = null; kid = false; return G;
 }
