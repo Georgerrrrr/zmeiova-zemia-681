@@ -39,7 +39,8 @@ export function genes({ f, race, type = null, h = 0, traits = null, age = 0, amt
   if (type !== null) add(TYPES[type % TYPES.length], 1.1 * amt); else { add(TYPES[h % TYPES.length], 0.75 * amt); add(TYPES[(h >>> 5) % TYPES.length], 0.45 * amt); }
   const J = ['noseH', 'noseW', 'tip', 'eyeS', 'eyeX', 'lipU', 'lipL', 'lipW', 'cheekB', 'jaw', 'chinH', 'browY', 'mouthY', 'earS']; if (h) J.forEach((k, i) => { g[k] = (g[k] || 0) + 0.22 * amt * bump(h, i + 1); });
   for (const k in g) g[k] *= (f ? SOFT : MASC)[k] ?? 1; if (!f) add({ oval: 0.35 });
-  if (race === 'bulgar') add({ [f ? 'steppeF' : 'steppeM']: 0.42 }); else if (race === 'thracian') add({ [f ? 'southF' : 'southM']: 0.12 });
+  if (race === 'bulgar') { add({ [f ? 'steppeF' : 'steppeM']: f ? 0.34 : 0.42 }); if (f) { g.cheekB = (g.cheekB || 0) * 0.45 - 0.22; g.faceW = (g.faceW || 0) - 0.12; } } // при жените скулите са само загатнати
+  else if (race === 'thracian') add({ [f ? 'southF' : 'southM']: 0.12 });
   if (traits) traits.forEach((v, i) => { if (v && TRAITS[i]) add(TRAITS[i](v / 3), f && i === 2 ? 0.7 : 1); });
   for (const k in g) g[k] = Math.max(-1.35, Math.min(1.35, g[k]));
   if (age > 0) { const o = smooth(0.2, 1, age); add({ bag: 0.9 * o, laugh: 1.1 * o, cheekV: -0.45 * o, lipU: -0.45 * o, lipL: -0.3 * o, earS: 0.35 * o, lobe: 0.5 * o, tip: -0.18 * o, smile: -0.3 * o, neckD: 0.45 * o, aged: 0.9 * o }); if (f) add({ oldF: 0.62 * o }); }

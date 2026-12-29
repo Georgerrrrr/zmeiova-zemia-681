@@ -89,7 +89,7 @@ function fillLayer(k, g, data, nd, hb, usePhoto = true) {
 const arr = (d, srgb) => { const t = new THREE.DataArrayTexture(d, S, S, LAYERS); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = srgb ? 4 : 2; t.needsUpdate = true; return t; };
 let MQ = 1; // 0 ниско: без релеф; 1 средно; 2 високо
 const NONE = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 128]), 1, 1, 1); NONE.needsUpdate = true;
-export const uni = { uTime: { value: 0 }, uRim: { value: 1 }, uGhost: { value: new THREE.Vector4(0, 0, 0, 0) }, tDetail: { value: null }, tNorm: { value: NONE }, tHd: { value: NONE }, tHdN: { value: NONE }, tHair: { value: NONE }, uHd: { value: 0 }, tFaceA: { value: null }, tFaceC: { value: NONE }, tFaceN: { value: NONE }, tBrow: { value: null }, uFace: { value: 0 }, tBody: { value: NONE }, uBody: { value: 0 } };
+export const uni = { uTime: { value: 0 }, uRim: { value: 1 }, uGhost: { value: new THREE.Vector4(0, 0, 0, 0) }, tDetail: { value: null }, tNorm: { value: NONE }, tHd: { value: NONE }, tHdN: { value: NONE }, tHair: { value: NONE }, uHd: { value: 0 }, tFaceA: { value: null }, tFaceC: { value: NONE }, tFaceN: { value: NONE }, tBrow: { value: null }, tEye: { value: null }, uFace: { value: 0 }, tBody: { value: NONE }, uBody: { value: 0 } };
 export function detailTexture() {
   if (tex) return tex; S = MQ ? 512 : 256;
   const data = new Uint8Array(S * S * 4 * LAYERS), nd = MQ ? new Uint8Array(S * S * 4 * LAYERS) : null, cv = document.createElement('canvas'), hb = new Float32Array(S * S); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });
@@ -122,11 +122,16 @@ async function hairTex() {
   for (const e of L) { const c = await sure(new Blob([e.t], { type: 'image/webp' })); if (hairS !== S) return; if (!c) continue; g.clearRect(0, 0, S, S); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, S, S); const d = g.getImageData(0, 0, S, S).data; let o = e.i * S * S * 2; for (let y = S - 1; y >= 0; y--) for (let x = 0; x < S; x++) { const q = (y * S + x) * 4; D[o++] = d[q]; D[o++] = d[q + 1]; } }
   const t = new THREE.DataArrayTexture(D, S, S, L.length); t.format = THREE.RGFormat; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; uni.tHair.value = t; hairT?.dispose(); hairT = t;
 }
-export const hairLoaded = () => Promise.all([kosiLoaded().then(hairTex), browLoaded()]);
+export const hairLoaded = () => Promise.all([kosiLoaded().then(hairTex), browLoaded(), eyeLoaded()]);
 // ---------- кожата на лицето: пори, устни и бръчки в разгъвката на главата (tools/skin/bake.py). Една и съща картинка служи и на прегледа, и на играта ----------
 const FLAT = new THREE.DataTexture(new Uint8Array([128, 128, 255, 128]), 1, 1); FLAT.needsUpdate = true; uni.tFaceA.value = FLAT; let fl = 0;
 /** Веждите (tools/lica/vezhdi.py): осем вида от истински косъмчета; шейдърът ги рисува в самата кожа. */
 const BARE = new THREE.DataTexture(new Uint8Array([0]), 1, 1, THREE.RedFormat); BARE.needsUpdate = true; uni.tBrow.value = BARE; let bw = null;
+/** Ирисът и жилките (tools/lica/oko.py): ляво дискът на ириса, дясно бялото. Докато дойдат, окото е равно. */
+const DULL = new THREE.DataTexture(new Uint8Array([128, 0, 90, 255]), 1, 1); DULL.needsUpdate = true; uni.tEye.value = DULL; let ew = null;
+const eyeLoaded = () => ew || (ew = fetch(new URL('../../assets/hd/eye.webp', import.meta.url)).then((r) => { if (!r.ok) throw new Error('eye ' + r.status); return r.blob(); }).then(async (b) => {
+  const c = await sure(b); if (!c) throw new Error('празна картинка'); const t = new THREE.DataTexture(new Uint8Array(c.getContext('2d').getImageData(0, 0, c.width, c.height).data.buffer), c.width, c.height); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; uni.tEye.value = t; return true;
+}).catch((e) => { console.warn('Очите остават обикновени', e.message); return false; }));
 export const browLoaded = () => bw || (bw = fetch(new URL('../../assets/hd/brow.webp', import.meta.url)).then((r) => { if (!r.ok) throw new Error('brow ' + r.status); return r.blob(); }).then(async (b) => {
   const c = await sure(b); if (!c) throw new Error('празна картинка'); const q = c.getContext('2d').getImageData(0, 0, c.width, c.height).data, d = new Uint8Array(c.width * c.height); for (let i = 0; i < d.length; i++) d[i] = 255 - q[i * 4];
   const t = new THREE.DataTexture(d, c.width, c.height, THREE.RedFormat); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; uni.tBrow.value = t; return true;
@@ -224,7 +229,7 @@ function patch(sh, ghost) {
     vColor.rgb *= vColor.rgb; vAo = vColor.a; vColor.a = 1.; vDuv = uv; vLay = aMat.x; vMt = vec3(aMat.y/255., aMat.z/255., 1.); vTat = 0.; vFx = vec4(0.); vTn = vec4(0.); ${hq ? 'vSh = floor(aMat.w / 8.); vBp = vec4(position, aMat.w - vSh * 8.);' : ''}
     ${HD ? 'vFace = vec2(0.); vEye = vec4(0.);' : ''} if (aMat.x == 17. && vMt.x > .48) { ${HD ? 'vFace = vec2(1., vMt.x * 2. - 1.);' : ''} vMt.x = .13; vTat = aMat.z; vMt.y = 0.; } // лице: в светенето са татуировката, видът и цветът на веждите (faceCode)
     ${HD ? 'vPart = vec2(0.);' : ''} if (aMat.y < 122.5) ${PARTV.replace('PTAT', L.shev3 + '.').replace('PSET', HD ? 'vPart = aMat.z > 5.5 ? vec2(5., (aMat.z - 6.) / 15.) : vec2(aMat.z - 1., 0.);' : '')}
-    if (aMat.x > 33.5 && aMat.x < 39.5) { vLay = 0.; ${HD ? 'if (aMat.x < 34.5) { vec2 lo = mod(aMat.yz, 16.), hi = floor(aMat.yz / 16.); vEye = vec4(vec3(hi.x, lo.x, hi.y) / 15., lo.y + 1.); vEye.rgb *= vEye.rgb; }' : ''} if (aMat.x < 34.5) vMt.xy = vec2(1., 0.); }
+    if (aMat.x > 33.5 && aMat.x < 39.5) { vLay = 0.; ${HD ? 'if (aMat.x < 34.5) { vec2 lo = mod(aMat.yz, 16.), hi = floor(aMat.yz / 16.); vEye = vec4(vec3(hi.x, lo.x, hi.y) / 15., lo.y + 1.); vEye.rgb *= vEye.rgb; vPart = vec2(floor(aMat.w / 16.), mod(aMat.w, 16.)) * .5; }' : ''} if (aMat.x < 34.5) { ${hq ? 'vSh = 0.; vBp.w = 0.;' : ''} } if (aMat.x < 34.5) vMt.xy = vec2(1., 0.); }
     #ifdef USE_SKINNING
       { mat4 pm = getBoneMatrix(0.); vFx = pm[0]; vTn = pm[1]; vMt.z = pm[2].x; vMt.y *= pm[2].y; }
     #endif`);
@@ -238,7 +243,7 @@ function patch(sh, ghost) {
     transformed.z += cpw;`).replace('#include <common>', 'uniform float uTime;\n#include <common>');
   if (HD) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'if (aMat.x > 34.5 && aMat.x < 39.5) transformed *= 0.;\n#include <project_vertex>');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform mediump sampler2DArray tDetail, tNorm, tHair; uniform mediump sampler2D tBrow; ${HD ? `uniform mediump sampler2DArray tHd, tHdN; uniform float uHd, uFace; uniform sampler2D tFaceA; uniform mediump sampler2DArray tFaceC, tFaceN; varying vec2 vFace; flat varying vec4 vEye; const int hdIx[34] = int[34](${hdIx.join(',')});` : ''} uniform float uTime, uRim; uniform vec4 uGhost; flat varying float vTat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
+    uniform mediump sampler2DArray tDetail, tNorm, tHair; uniform mediump sampler2D tBrow, tEye; ${HD ? `uniform mediump sampler2DArray tHd, tHdN; uniform float uHd, uFace; uniform sampler2D tFaceA; uniform mediump sampler2DArray tFaceC, tFaceN; varying vec2 vFace; flat varying vec4 vEye; const int hdIx[34] = int[34](${hdIx.join(',')});` : ''} uniform float uTime, uRim; uniform vec4 uGhost; flat varying float vTat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
     // татуировките по лицето на траките, в мярката на разгъвката: метри около носа
     float bar(vec2 p, vec2 h, float w) { vec2 d = abs(p) - h; return 1. - smoothstep(-w, w, max(d.x, d.y)); }
     float tatto(vec2 u) {
@@ -285,7 +290,7 @@ function patch(sh, ghost) {
     if (bl == ${L.strand}. && !kosa || vLay == ${L.hair}.) { bool cd = bl == ${L.strand}.; vec2 st = strands(vDuv, cd ? 96. : 44.); dt.rgb = vec3(.62 * mix(1., st.x * st.x, cd ? .85 : .6)); dt.a = cd ? smoothstep(st.y, st.y - .16, vDuv.y) * smoothstep(.0, .02, vDuv.y) : 1.; }
     int fcd = int(vTat + .5); float bra = 0.; if (fcd > 0 && fcd < 240 && abs(vDuv.x) < .36 && vDuv.y > .05 && vDuv.y < .30) { // веждите: растат от кожата, корените са размити
       float sd = vDuv.x < 0. ? -1. : 1.; int kd = (fcd >> 1) & 7; vec2 bu = vec2(abs(vDuv.x) / .36 * (1. + .018 * sd), (.30 - vDuv.y) / .25 + .010 * sd + (.5 - abs(vDuv.x) / .36) * (kd > 3 ? .15 : .05)); bu = (bu + vec2(float(kd & 3), float(kd >> 2))) / vec2(4., 2.); float b0 = texture(tBrow, bu).r, b1 = texture(tBrow, bu, 3.).r; bra = clamp(b0 * 1.05, 0., 1.);
-      vec3 bc = browCol(fcd >> 4); diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * .45 + bc * .4, b1 * .55); diffuseColor.rgb = mix(diffuseColor.rgb, bc / max(dt.rgb, vec3(.2)), bra * .90); }
+      vec3 bc = browCol(fcd >> 4); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.33))) * vec3(.56, .44, .36) + bc * .3, b1 * .50); diffuseColor.rgb = mix(diffuseColor.rgb, bc / max(dt.rgb, vec3(.2)), bra * .90); }
     if ((fcd & 1) > 0) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .060, .16) + diffuseColor.rgb * .10, .86 * tatto(vDuv));
     if (card && dt.a < .16 + .40 * bayer4(gl_FragCoord.xy)) discard; bool soft = vLay == ${L.fur}. || vLay == ${L.fleece}. || vLay == ${L.furc}.;
     diffuseColor.rgb *= dt.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, vTn.rgb * (.25 + dot(diffuseColor.rgb, vec3(.6))), vTn.a);
@@ -305,18 +310,27 @@ ${HD ? `
           vec2 sl = (fA.xy * 2. - 1.) * .55 * mix(mix(.62, .95, man) + .30 * age, .80, lip) * 1.5 * fw + (fB.xy * 2. - 1.) * 1.1 * pw; normal = normalize(normal + (T * sl.x + B * sl.y) * faceDirection * fade);
           float x = .1 * tan(vDuv.x / .55), ax = abs(x), y = vDuv.y * .2; // набола брада: косъмчета в порите, изчезват, щом станат по-малки от точка
           if (man > .5 && fw > 0.) { float bz = smoothstep(.034, .056, -(y + (ax - .05) * .5)) * smoothstep(.046, .051, -(y - max(0., ax - .022) * 1.2)) * smoothstep(-.160, -.120, y) * (1. - lip); if (bz > 0.) { vec2 c = vec2(x, y) * 1250. + vec2(sin(y * 900.) * .5, sin(x * 700.) * .5), i = floor(c); vec2 o = vec2(hs1(dot(i, vec2(1., 57.))), hs1(dot(i, vec2(113., 1.)) + 5.)) * .8 + .1; float on = step(.38, hs1(dot(i, vec2(31., 17.)) + 9.)), px = length(fwidth(vBp.xyz)) * 1250., dot_ = on * (1. - smoothstep(.08, .36, length((c - i - o) * vec2(1.4, .7)))); diffuseColor.rgb *= 1. - bz * vec3(.80, .92, .96) * mix(.40 * dot_ + .05, .13, smoothstep(.35, 1.1, px)); } } }
+        if (pw > 0. && vDuv.y > .055 && vDuv.y < .12) { float x = .1 * tan(abs(vDuv.x) / .55), t = (x - .0325) / .0135, yt = .0163 - .0052 * t * t + .0012 * t, d = (vDuv.y * .2 - yt + .0006) / .00080, wn = 1. - smoothstep(.72, 1.12, abs(t)); // гънката на горния клепач
+          float g0 = exp(-d * d) * wn, g1 = exp(-d * d * .10) * wn; diffuseColor.rgb *= 1. - vec3(.34, .42, .44) * g0 * .62 - vec3(.10, .14, .15) * g1; vec3 Bq = a * fx.y + b * fy.y; Bq *= inversesqrt(max(dot(Bq, Bq), 1e-20)); normal = normalize(normal + Bq * faceDirection * clamp(d, -1.6, 1.6) * exp(-d * d * .45) * .20 * wn * fade); }
         rg = mix(mix(.52, .55, 1. - man), .33, oil); rg = mix(rg, .32, lip); vec3 fn = fwidth(normal); rg = clamp(sqrt(rg * rg + min(.10, dot(fn, fn) * .5)), .2, 1.);
         gNs = normalize(mix(N0, normal, .25)); gR = rg; gF = mix(.040, .046, lip); }
       if (eyeB) { // око: ирисът е под роговицата, затова се мести спрямо погледа; тъмен пръстен, нишки, сянка от горния клепач
+        // p е ъгълът върху ябълката в радиани; vPart: колко милиметра има до горния и до долния клепач
         vec3 T = a * fx.x + b * fy.x, B = a * fx.y + b * fy.y; T *= inversesqrt(max(dot(T, T), 1e-20)) * faceDirection; B *= inversesqrt(max(dot(B, B), 1e-20)) * faceDirection; vec3 vv = normalize(vViewPosition);
-        gK = 2; vec2 p = vDuv, vt = vec2(dot(vv, T), dot(vv, B)); float r = length(p), cor = 1. - smoothstep(.34, .47, r), k = vEye.w - 1., rd = length(p), aa = length(vec2(fx.x, fy.x)) + 1e-4; vec2 q = p - vt * .115 * cor; float ri = length(q), an = atan(q.y, q.x);
-        float fi = ringN(an, ri * 7. + 3., 64.), f2 = ringN(an + ri * .8, ri * 16., 150.), pr = k == 1. ? length(q * vec2(4.6, 1.02)) - .30 : ri - .138 - .004 * sin(an * 9.), pup = 1. - smoothstep(-.012 - aa, .016 + aa, pr);
-        float rp = ri < .138 ? ri * .775 : .107 + (ri - .138) * 1.33; vec3 ph = textureGrad(tFaceC, vec3(.5 + q * (rp / max(ri, 1e-3)) * .5, 6.), fx * .5, fy * .5).rgb; float pl = dot(ph, vec3(.333)); float el = dot(vEye.rgb, vec3(.3, .55, .15)); vec3 eb = mix(vec3(el), vEye.rgb, k > 0. ? .85 : .22); eb *= k > 0. ? .8 : clamp(el * .55, .026, .115) / max(el, .01); vec3 ic = eb * mix(.55 + .95 * fi * fi + .5 * f2 * f2, .34 + 3.2 * pl * pl + .5 * f2, uFace);
-        float co = exp(-pow((ri - .185 - .025 * fi) / .035, 2.)); ic = mix(ic, (eb * 1.1 + vec3(.075, .042, .014)) * (.6 + .7 * f2), co * .5); ic *= mix(1., .30, smoothstep(.27, .39, ri)) * mix(.6, 1., smoothstep(.13, .20, ri)); ic = mix(ic, vec3(.004), pup);
-        float ed = 1. - smoothstep(.335 - aa, .415 + aa, r), nas = -p.x * sign(vBp.x), side = max(smoothstep(.62, 1.1, abs(p.x)), smoothstep(.62, .80, nas)), vn = ringN(an, r * 9., 46.); vec3 sc = mix(vec3(.58, .53, .485), vec3(.46, .21, .17), side * .8); sc = mix(sc, pow(textureGrad(tFaceC, vec3(.5 + p * .47, 6.), fx * .47, fy * .47).rgb, vec3(2.2)) * vec3(1.02, .98, .95), uFace * .8 * smoothstep(.44, .50, r)); sc *= 1. - (1. - uFace) * vec3(.02, .16, .16) * smoothstep(.62, .95, vn) * smoothstep(.45, .9, r); sc *= mix(vec3(.72, .74, .78), vec3(1.), smoothstep(.40, .56, r));
-        gIr = ed; diffuseColor.rgb = mix(sc, ic, ed); gNs = normal; gNi = normalize(normal + (T * q.x + B * q.y) * .9 * ed); cav = mix(.16, 1., 1. - smoothstep(.0, .50, p.y)) * mix(.62, 1., smoothstep(-.80, -.30, p.y)); // клепачите засенчват отгоре и малко отдолу
+        gK = 2; const float RI = .372; vec2 p = vDuv, vt = vec2(dot(vv, T), dot(vv, B)); float r = length(p), k = vEye.w - 1., cor = 1. - smoothstep(RI - .02, RI + .10, r), aa = length(vec2(fx.x, fy.x)) + 1e-4;
+        vec2 q = p - vt * .10 * (1. - smoothstep(.10, RI, r)); float ri = length(q) / RI, pu = k == 1. ? .30 : .325, wob = .008 * sin(atan(q.y, q.x) * 5. + 1.); // зеницата е около 3,7 мм
+        float ps = k == 1. ? length(q * vec2(5.2, 1.05)) / RI - .72 + .30 : ri, rt = ri < pu ? .30 * ri / pu : .30 + .70 * (ri - pu) / (1. - pu); vec2 dirq = q / max(length(q), 1e-4), uvI = vec2(.25, .5) + dirq * rt * .47 * vec2(.5, 1.), kI = vec2(.5, 1.) * .47 / RI;
+        vec3 tx = textureGrad(tEye, uvI, fx * kI, fy * kI).rgb; vec2 dh = vec2(1. / 1024., 1. / 512.) * 1.5; float hx1 = textureGrad(tEye, uvI + vec2(dh.x, 0.), fx * kI, fy * kI).b, hy1 = textureGrad(tEye, uvI + vec2(0., dh.y), fx * kI, fy * kI).b;
+        float el = dot(vEye.rgb, vec3(.3, .55, .15)); vec3 eb = mix(vec3(el), vEye.rgb, k > 0. ? .85 : .21); eb *= k > 0. ? .8 : clamp(el * .62, .030, .135) / max(el, .01); // избраният цвят, приглушен като истински
+        float fbr = tx.r * 2.; vec3 ic = eb * (.10 + .95 * fbr * fbr * .9 + .12 * fbr); vec3 am = mix(vec3(.150, .078, .026), eb * vec3(1.5, 1.05, .7), smoothstep(.09, .03, el)); if (k > 0.) am = eb * 1.6; ic = mix(ic, am * (.25 + 1.15 * fbr * fbr * .8), tx.g * (k > 0. ? .5 : .62));
+        ic *= mix(1., .16, smoothstep(.76, 1.02, ri + .03 * (tx.b - .4))); ic = mix(vec3(.0025), ic, smoothstep(pu - .02 - aa * 2., pu + .035 + aa * 2., ps + wob));
+        float ed = 1. - smoothstep(RI - .030 - aa, RI + .034 + aa, r + .010 * (tx.b - .4)), nas = -p.x * sign(vBp.x), side = max(smoothstep(.55, 1.05, abs(p.x)), smoothstep(.55, .86, nas)); // нос: към слъзното месце
+        vec3 sv = textureGrad(tEye, vec2(.75, .5) + p / 2.5 * vec2(.5, 1.), fx * vec2(.2, .4), fy * vec2(.2, .4)).rgb; vec3 sc = mix(vec3(.60, .55, .50), vec3(.56, .49, .40), .7 * (sv.g - .3)); sc = mix(sc, vec3(.52, .27, .215), side * .62); sc = mix(sc, vec3(.44, .40, .43), sv.b * .28);
+        sc = mix(sc, vec3(.43, .095, .070), sv.r * (.50 + .40 * side)); sc *= mix(vec3(.62, .64, .70), vec3(1.), smoothstep(RI, RI + .13, r)); // лимбусът сивее към ириса
+        float up = vPart.x, lw = vPart.y, sh = mix(.20, 1., smoothstep(-.2, 3.4, up)) * mix(.55, 1., smoothstep(-.2, 1.6, lw)) * mix(1., .62, smoothstep(.70, 1.15, abs(p.x))); // клепачите и миглите засенчват окото
+        gIr = ed; diffuseColor.rgb = mix(sc, ic, ed); gNs = normal; vec3 fbN = (T * (tx.b - hx1) + B * (tx.b - hy1)) * 3.2; gNi = normalize(normal - (T * q.x + B * q.y) * 1.15 + fbN); cav = sh; // ирисът е плитка купа: светва отсреща на светлината
         if (k > 0.) totalEmissiveRadiance += ic * ed * (k == 1. ? 1.0 : k == 2. ? .75 : 1.5);
-        normal = normalize(normal + (T * p.x + B * p.y) * .55 * cor); gR = .235; gF = .034; rg = .2; }
+        normal = normalize(normal + (T * p.x + B * p.y) * .52 * cor + (T * (sv.g - .5) + B * (sv.b - .2)) * .02 * (1. - cor)); gR = mix(.20, .135, cor); gF = .034; rg = .15; }
 ` : `
     float rg = .6; { vec4 nt = texture(tNorm, vec3(vDuv, bl)); if (kosa) nt = vec4(.5, .5, .5, .55 + dt.g * .5); rg = nt.b; cav = mix(.72, 1.06, nt.a);
       vec2 nx = nt.xy * 2. - 1.; float fade = 1. - smoothstep(9., 34., vViewPosition.z);
@@ -348,15 +362,19 @@ ${HD ? `
       float sm = metal ? clamp(1.15 - rg * 1.35, .08, .95) : clamp(gl * .85 + (1. - rg) * .35 - .12, 0., .95);
       BlinnPhongMaterial material; material.diffuseColor = diffuseColor.rgb * (metal ? .62 : 1.) * mix(1., cav, .8);
       material.specularColor = metal ? diffuseColor.rgb * (.35 + .75 * gl) : vec3(.035 + .16 * gl * gl) * cav * (soft ? .2 : 1.); material.specularShininess = exp2(1.5 + 6. * sm); material.specularStrength = 1.;${HD ? `
-      if (gK > 0) { material.diffuseColor = diffuseColor.rgb * (gK == 1 ? mix(vec3(1.), pow(vec3(saturate(cav)), vec3(.80, 1.04, 1.12)), .85) : vec3(1.)); material.specularStrength = gK == 1 ? cav * cav : 1.; }` : ''}`)
+      if (gK > 0) { material.diffuseColor = diffuseColor.rgb * (gK == 1 ? mix(vec3(1.), pow(vec3(saturate(cav)), vec3(.88, 1.02, 1.07)), .85) : vec3(1.)); material.specularStrength = gK == 1 ? cav * cav : 1.; }` : ''}`)
     .replace('#include <opaque_fragment>', `
       vec3 vd = normalize(vViewPosition); float nv = 1. - saturate(dot(normal, vd)), ao = vAo * cav, r3 = nv * nv * nv;
       vec3 amb = reflectedLight.indirectDiffuse; vec3 upv = (viewMatrix * vec4(0., 1., 0., 0.)).xyz;
       outgoingLight = reflectedLight.directDiffuse * mix(.62, 1., vAo) + reflectedLight.directSpecular * vAo + totalEmissiveRadiance + amb * 1.5 * ao;${HD ? `
       if (gK > 0) { // кожа и очи: топло засенчване в гънките, отражение от небето според мазнината, без бяла пудра по края
         float f5 = pow(nv, 5.), u = dot(reflect(-vd, normal), upv); vec3 sk = amb / max(diffuseColor.rgb, vec3(.02)) * .8; vec3 ev = mix(sk * .30, sk * 1.15, smoothstep(-.35 - gR * .5, .35 + gR * .5, u));
-        if (gK == 1) { vec3 ac = pow(vec3(saturate(vAo * cav)), vec3(.82, 1.02, 1.08)); outgoingLight = reflectedLight.directDiffuse * mix(vec3(.72, .60, .56), vec3(1.), vAo) + reflectedLight.directSpecular * vAo + totalEmissiveRadiance + amb * 1.42 * ac + ev * ac * (gF + .30 * f5 * (1. - gR * .6)) * mix(1.4, .6, gR); }
-        else { vec3 R = reflect(-vd, normal); vec2 bxr = (R.xy - vec2(-.25, .34)) / vec2(.13, .17); float win = (1. - smoothstep(.75, 1.05, max(abs(bxr.x), abs(bxr.y)))) * step(0., R.z) * gIr; outgoingLight = (reflectedLight.directDiffuse + amb * 1.25) * cav + totalEmissiveRadiance + reflectedLight.directSpecular * smoothstep(.15, .5, cav) + ev * (gF + .55 * f5) * cav + sk * win * 1.1 * smoothstep(.3, .8, cav); }
+        if (gK == 1) { vec3 ac = pow(vec3(saturate(vAo * cav)), vec3(.90, 1.02, 1.05)); outgoingLight = reflectedLight.directDiffuse * mix(vec3(.72, .64, .61), vec3(1.), vAo) + reflectedLight.directSpecular * vAo + totalEmissiveRadiance + amb * 1.42 * ac + ev * ac * (gF + .30 * f5 * (1. - gR * .6)) * mix(1.4, .6, gR); }
+        else { vec3 R = reflect(-vd, normal); float vis = smoothstep(.22, .62, cav), vh = smoothstep(.1, 1., vPart.x) * smoothstep(-.1, .5, vPart.y), win = 0.;
+          #if NUM_DIR_LIGHTS > 0
+            win = smoothstep(.976, .999, dot(R, normalize(directionalLights[0].direction + vec3(-.05, -.24, .28)))) * dot(directionalLights[0].color, vec3(.333)); // отблясък от роговицата: има го и когато носът засенчва окото
+          #endif
+          float up2 = dot(R, upv), sky2 = smoothstep(.02, .55, up2) * (1. - .55 * smoothstep(.62, .95, up2)); outgoingLight = (reflectedLight.directDiffuse + amb * 1.35) * cav + totalEmissiveRadiance + min(reflectedLight.directSpecular, vec3(2.2)) * vh * mix(.22, 1., gIr) + sk * (.030 + .45 * f5 + .055 * sky2) * mix(1., 1.6, gIr) * vis + win * win * .55 * gIr * vh; }
       } else` : ''}
       outgoingLight += (amb * 1.1 + dot(amb, vec3(.35)) * vec3(.9,1.,1.12)) * r3 * uRim * (.35 + .55 * ao) * (kosa || vLay == ${L.strand}. || vLay == ${L.hair}. ? .16 : soft ? .45 : 1.);
       #if NUM_HEMI_LIGHTS > 0
