@@ -121,7 +121,8 @@ const FLOW = [ // по област: [вид, тежест, мин. размер
   [['grass', 5, 0.5, 0.85], ['tall', 5, 0.8, 1.25], ['poppy', 1.2, 0.5, 0.7], ['blue', 0.4, 0.45, 0.6], ['yellow', 0.4, 0.45, 0.6]],
   [['grass', 8, 0.5, 0.85], ['fern', 1.2, 0.7, 1.2], ['blue', 0.5, 0.4, 0.55], ['daisy', 0.6, 0.4, 0.5]],
   [['grass', 5, 0.45, 0.8], ['tall', 4, 0.7, 1.15], ['poppy', 0.7, 0.5, 0.65], ['sage', 0.7, 0.45, 0.6], ['lavender', 0.35, 0.5, 0.7]],
-  [['grass', 6, 0.5, 0.85], ['fern', 2.6, 0.8, 1.4], ['heather', 0.6, 0.45, 0.6]], [['grass', 7, 0.5, 0.8], ['fern', 1.4, 0.7, 1.2], ['heather', 0.8, 0.45, 0.6], ['blue', 0.4, 0.4, 0.5]], [['grass', 8, 0.4, 0.7], ['heather', 0.8, 0.4, 0.55], ['yellow', 0.6, 0.4, 0.5], ['daisy', 0.6, 0.35, 0.5]], [['grass', 1, 0.4, 0.6]]];
+  [['grass', 6, 0.5, 0.85], ['fern', 2.6, 0.8, 1.4], ['heather', 0.6, 0.45, 0.6]], [['grass', 7, 0.5, 0.8], ['fern', 1.4, 0.7, 1.2], ['heather', 0.8, 0.45, 0.6], ['blue', 0.4, 0.4, 0.5]], [['grass', 8, 0.4, 0.7], ['heather', 0.8, 0.4, 0.55], ['yellow', 0.6, 0.4, 0.5], ['daisy', 0.6, 0.35, 0.5]], [['grass', 1, 0.4, 0.6]],
+  [['grass', 6, 0.5, 0.9], ['tall', 5, 0.8, 1.3], ['poppy', 1.1, 0.5, 0.7], ['daisy', 0.7, 0.4, 0.55], ['yellow', 0.5, 0.4, 0.55], ['blue', 0.6, 0.45, 0.6]]];
 const FIELD = { 1: 'wheat', 3: 'lavender', 4: 'poppy', 5: 'rose' };
 
 /** Моделите: на ниско с толкова карти, колкото и преди; на средно и високо с по-плътни корони. */
@@ -146,7 +147,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
 
   // ---- декоративни дървета там, където не се стига: извън границата и по урвите
   const decor = [], DC = 32, dgrid = new Map();
-  { const R = rng(77), kinds = [0, 0, 0, 1, 0, 0, 3, 4];
+  { const R = rng(77), kinds = [0, 0, 0, 1, 0, 0, 3, 4, 0, 0];
     for (let z = -WORLD_D / 2 + 20; z < WORLD_D / 2 - 20; z += 9.5) for (let x = -WORLD_W / 2 + 20; x < WORLD_W / 2 - 20; x += 9.5) {
       const px = x + R() * 8.5, pz = z + R() * 8.5, u = R(), v = R(), s = R(); if (isSea(px, pz)) continue; const b = boundaryDist(px, pz); if (b < -520 || b > 0 && b < 4) continue;
       const f = forestAt(px, pz); if (u > (b < 0 ? f * 0.27 + 0.01 : f * 0.62)) continue; const y = heightRaw(px, pz); if (y > 150) continue;

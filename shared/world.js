@@ -548,7 +548,7 @@ const LUMPS = {
   // ------ станции: в свободната южна дъга на площада (NPC стоят по останалите 270°), без случайни числа, за да не местят нищо друго
   const ST = { forge: [2.9, 1.7, 1.5], workbench: [2.3, 1.1, 1.6], cooking: [1.7, 1.7, 1.5, 1], cauldron: [1.6, 1.6, 1.7, 1], loom: [1.9, 1, 1.9] };
   for (const c of POI_LIST) if (c.kind === 'city') {
-    const rn = Math.min(16, c.radius * 0.26), near2 = COLLIDERS.filter((q) => (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 2500), done = [], fns = c.start ? ['workbench', 'loom', 'forge', 'cauldron', 'cooking'] : ['workbench', 'forge', 'cooking'];
+    const rn = Math.min(16, c.radius * 0.26), near2 = COLLIDERS.filter((q) => (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 2500), done = [], fns = c.start || c.id === 'pliska' ? ['workbench', 'loom', 'forge', 'cauldron', 'cooking'] : ['workbench', 'forge', 'cooking'];
     const hits = (x, z, r) => near2.some((q) => { if (q.r !== undefined) return Math.hypot(x - q.x, z - q.z) < q.r + r; const co = Math.cos(q.rot), si = Math.sin(q.rot), dx = x - q.x, dz = z - q.z; return Math.abs(dx * co - dz * si) < q.w / 2 + r && Math.abs(dx * si + dz * co) < q.d / 2 + r; });
     fns.forEach((fn, i) => {
       const [w, d, h, round] = ST[fn], rs = Math.hypot(w, d) / 2 * (round ? 0.71 : 0.92), want = (i / (fns.length - 1) - 0.5) * 0.98; let best = null, bv = 1e9;
@@ -766,10 +766,11 @@ export function forestAt(x, z) {
     if (boundaryDist(x, z) < 1 || crowded(x, z, 14)) continue; const w = waterAt(x, z); if (w < -1e3 || w - heightOnce(x, z) < 0.35) continue;
     add('fish_spot', x, z, 0.8 + R() * 0.5, w); n++;
   }
-  // първите минути около Плиска: достатъчно клони, кремък, камък, мед и плодове
-  const P0 = POIS.pliska;
-  for (const [type, cnt, r0, r1] of [['branch', 34, 80, 190], ['flint', 20, 80, 200], ['rock', 16, 90, 240], ['copper_vein', 9, 130, 280], ['bush_berry', 16, 80, 220], ['mushroom', 10, 90, 230], ['herb_sage', 12, 80, 220], ['tree_oak', 30, 84, 170], ['tree_birch', 24, 84, 180]])
-    for (let n = 0, t = 0; n < cnt && t < 900; t++) { const a = R() * 2 - 1, b = R() * 2 - 1, q = Math.sqrt(a * a + b * b); if (q > 1 || q * r1 < r0) continue; const x = P0.x + a * r1, z = P0.z + b * r1; if (!free(x, z) || demSlope(x, z) > 0.3 || crowded(x, z, 3.5)) continue; add(type, x, z, 0.85 + R() * 0.4); n++; }
+  // първите минути около Плиска и Онгъла: достатъчно клони, кремък, камък, мед и плодове
+  const FIRST = [['branch', 34, 80, 190], ['flint', 20, 80, 200], ['rock', 16, 90, 240], ['copper_vein', 9, 130, 280], ['bush_berry', 16, 80, 220], ['mushroom', 10, 90, 230], ['herb_sage', 12, 80, 220], ['tree_oak', 30, 84, 170], ['tree_birch', 24, 84, 180]];
+  const V0 = POIS.ongal_val, O0 = POIS.ongal, near = (P0, list) => { for (const [type, cnt, r0, r1] of list)
+    for (let n = 0, t = 0; n < cnt && t < 900; t++) { const a = R() * 2 - 1, b = R() * 2 - 1, q = Math.sqrt(a * a + b * b); if (q > 1 || q * r1 < r0) continue; const x = P0.x + a * r1, z = P0.z + b * r1; if (!free(x, z) || demSlope(x, z) > 0.3 || crowded(x, z, 3.5)) continue; add(type, x, z, 0.85 + R() * 0.4); n++; } };
+  near(POIS.pliska, FIRST); near(O0, FIRST); near(V0, [['branch', 22, 12, 85]]);
   // Вировете се отварят чак сега; находките по дъното са последни, за да не местят старите id.
   DEEP = 1; TILES.fill(null);
   for (const [type, cnt] of [['flint', 34], ['salt', 40], ['reed', 46]]) for (let n = 0, t = 0; n < cnt && t < 9000; t++) {
