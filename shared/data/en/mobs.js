@@ -1,6 +1,6 @@
 // English names of creatures. Folklore names stay as they are.
 const names = {
-  ongal_kosuta: 'Liman Doe', ongal_gligan: 'Liman Boar', ongal_valk: 'Reed Wolf', ongal_smok: 'Marsh Serpent', ongal_razuznavach: 'Roman Scout', ongal_stratiot: 'Stratiot of Constantine', ongal_kentarh: 'Kentarch Marian', putnik_irna: 'Irna with the Bundle',
+  ongal_kosuta: 'Liman Doe', ongal_gligan: 'Liman Boar', ongal_valk: 'Reed Wolf', ongal_smok: 'Marsh Serpent', ongal_razuznavach: 'Roman Scout', ongal_stratiot: 'Stratiot of Constantine', ongal_kentarh: 'Kentarch Marian', ongal_orel: 'Liman Eagle', ongal_elen: 'Antlered Stag', ongal_edinak: 'Lone Wolf', ongal_sekach: 'Danube Tusker', ongal_podpalvach: 'Roman Firesetter', ongal_konnik: 'Unhorsed Rider', ongal_dezertyor: 'Roman Deserter', putnik_malka: 'Malka with the Basket', putnik_irna: 'Irna with the Bundle',
   kosuta: 'Doe', gligan: 'Young Boar', valk: 'Gray Wolf', stopan: 'Stopan, the House Serpent', nava: 'Nava', karakondzhulche: 'Karakondzhul Imp', razboinik: 'Bandit', voivoda_dragul: 'Voivode Dragul',
   rak: 'Rock Crab', morski_orel: 'Sea Eagle', vodnik: 'Vodnik', pirat: 'Pontic Pirate', kapitan_kosta: 'Captain One-Ear',
   div_kon: 'Wild Steppe Horse', stepen_valk: 'Steppe Wolf', blatnik: 'Blatnik', getski_mrtvets: 'Getic Dead', getski_tsar: 'The Sleepless King', avarin: 'Avar Warrior', avarski_kapkan: 'Kapkhan Bayandur',

@@ -2,7 +2,7 @@
 import { kill, collect, visit, carry, Q } from './kit.js';
 
 export default [
-  Q('q_severi', 12, 'Клетвата на северите', 'boila_telets>knyaz_slavun', ['q_dorostol'], [carry('knyaz_slavun', 'Хляб и сол от хана')], 0.25, '',
+  Q('q_severi', 13, 'Клетвата на северите', 'boila_telets>knyaz_slavun', ['q_dorostol'], [carry('knyaz_slavun', 'Хляб и сол от хана')], 0.25, '',
     'Княз Ратимир води северите. Те бяха тук преди нас. Ако са с нас, проходите са наши. Ако не са, нямаме нищо. Занеси му хляб и сол от хана и влез в Приста с открито лице.',
     'Без броня на лицето и без лъжа на езика. Добро начало. Седни.', true),
   Q('q_swamp', 13, 'Гласове от блатото', 'knyaz_slavun', ['q_severi'], [kill('blatnik', 8), collect('slime', 5)], 0.55, 'q_scout_cape',
@@ -29,7 +29,7 @@ export default [
   Q('q_giants', 22, 'Каменните великани', 'tribun_marcel', [], [visit('belogradchik'), kill('kamenen_velikan', 3)], 0.55, 'stone_heart:1 potion_heal_2:3',
     'На юг скалите приличат на хора. Някои от тях са. Трийсет години ги гледам от стената и все си мислех, че вятърът ги мести. Не е вятърът.',
     'Значи не съм луд. Благодаря. Ти не знаеш какво е трийсет години да се чудиш.'),
-  Q('q_free_horses', 12, 'Коне без господар', 'knyaz_slavun', ['q_severi'], [kill('div_kon', 6), collect('hide', 6)], 0.5, 'potion_heal_2:2',
+  Q('q_free_horses', 13, 'Коне без господар', 'knyaz_slavun', ['q_severi'], [kill('div_kon', 6), collect('hide', 6)], 0.5, 'potion_heal_2:2',
     'Дивите табуни тъпчат нивите ни край Приста. Не ми е драго, но зимата е дълга, а децата са много. Вземи шест от старите жребци. Нищо няма да отиде на вятъра.',
     'Конят дава и след като падне. Помним го с добро.'),
   Q('q_vida', 13, 'Мехлем от тиня', 'bilyarka_vida', ['q_severi'], [collect('reed', 10), collect('slime', 4)], 0.45, 'potion_heal_2:4 potion_res_1:3',

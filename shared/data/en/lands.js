@@ -2,7 +2,7 @@
 const L = (name, ruler, history, invented) => ({ name, ruler, history, ...(invented ? { invented } : {}) });
 export default {
   LANDS: {
-    ongal: L('Ongal', 'Khan Asparuh', 'The camp among rivers and marshes and the campaign of Constantine IV are described by Theophanes and Nikephoros. The exact place is disputed.', 'The people of the camp, the assaults and the families led across.'),
+    ongal: L('Ongal', 'Khan Asparuh', 'The camp among rivers and marshes and the campaign of Constantine IV are described by Theophanes and Nikephoros. The exact place is disputed.', 'The people of the camp, the herds, the fishermen by the liman, the assaults, Kentarch Marian and the families led across.'),
     pliska: L('Pliska and Dobrudzha', 'Khan Asparuh', 'The Bulgars cross the Danube, and in 681 the empire makes peace and pays tribute.', 'The karakondzhul under Madara, the bandits and the people of Pliska.'),
     tribes: L('The Seven Tribes', 'Khan Asparuh', 'Theophanes writes of the seven Slavic tribes and of the Severi. How far west the land reached is disputed.', 'The oaths, the envoys and the creatures of the mountain.'),
     zagore: L('Zagore', 'Khan Tervel', 'Justinian II cedes the region to Tervel for the help in regaining his throne. Its extent is disputed.', 'The present quests here: they are still from the time of Asparuh.'),
@@ -15,6 +15,9 @@ export default {
   },
   HISTORY: {
     q_on_wall: { text: 'The stronghold among marshes and rivers is described by Theophanes. Ohsun and the repair are invented.' },
+    q_on_feathers: { text: 'Theophanes and Nikephoros write that Kubrat told his sons not to part. The bundle of arrows is a legend, also told of the Scythian king Skilurus.' },
+    q_on_bread: { text: 'The sources speak of an alliance with the Slavs after the crossing of the Danube. These fishermen and the cup are invented.' },
+    q_on_horn: { text: 'Bows of wood, horn and sinew are known from steppe burials. Ohsun and the quest are invented.' },
     q_on_ships: { text: 'Constantine IV moves against Ongal by land and by water: so write Theophanes and Nikephoros.' },
     q_on_siege: { text: 'In the sources the Romans stand before the stronghold and dare not attack. The assaults here are invented.' },
     q_on_emperor: { text: 'The emperor leaves for Mesemvria because of his ailing feet, and the army decides he is fleeing: so writes Theophanes.' },

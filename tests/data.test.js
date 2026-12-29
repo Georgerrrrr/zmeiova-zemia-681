@@ -212,7 +212,7 @@ test('NPC: всяко селище има търговец, учител, вод
   for (const c of CITIES) {
     const here = all(NPCS).filter((n) => n.city === c.id);
     for (const role of ['quest', 'vendor', 'trainer', 'travel']) assert.ok(here.some((n) => n.role === role), `${c.id}: няма ${role}`);
-    for (const n of here) assert.ok(Math.hypot(n.x, n.z) < c.radius * 0.8 || n.id === 'ohsun', n.id); // Охсун строи вала
+    for (const n of here) assert.ok(Math.hypot(n.x, n.z) < c.radius * 0.8 || ['ohsun', 'turdan'].includes(n.id), n.id); // двамата са на вала
     for (const a of here) for (const b of here) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2, `${a.id} и ${b.id} са един върху друг`);
   }
   for (const n of all(NPCS)) { has(POIS, n.city, n.id); has(RACES, n.race, n.id); has(CLASSES, n.classId, n.id); for (const p of n.trains || []) assert.equal(PROFESSIONS[p]?.kind, 'craft', n.id); assert.ok(n.role !== 'vendor' || n.vendor?.length); assert.ok(n.voice.pitch >= 0.7 && n.voice.pitch <= 1.3 && n.voice.rate >= 0.8 && n.voice.rate <= 1.15, n.id); assert.equal(n.voice.sex, n.look.sex); }
@@ -453,8 +453,9 @@ test('водачите в главната история са по силите
 });
 
 test('посоките в поръките отговарят на картата', () => {
-  const DEG = { север: 0, североизток: 45, изток: 90, югоизток: 135, юг: 180, югозапад: 225, запад: 270, северозапад: 315 }, at = (a) => (NPCS[a] ? POIS[NPCS[a].city] : POIS[a]);
-  const table = [['q_madara', 'юг', 'pliska', 'altar_madara'], ['q_bandits', 'югозапад', 'pliska', 'camp_razboinici'], ['q_dorostol', 'север', 'pliska', 'dorostol'], ['q_fish', 'запад', 'dorostol', 'srebarna'], ['q_e_kalinka', 'запад', 'dorostol', 'srebarna'], ['q_odesos', 'югоизток', 'dorostol', 'odesos'],
+  const DEG = { север: 0, североизток: 45, изток: 90, югоизток: 135, юг: 180, югозапад: 225, запад: 270, северозапад: 315 }, at = (a) => (NPCS[a] ? (NPCS[a].city === 'ongal' ? { x: POIS.ongal.x + NPCS[a].x, z: POIS.ongal.z + NPCS[a].z } : POIS[NPCS[a].city]) : POIS[a]);
+  const table = [['q_on_bridle', 'северозапад', 'ongal', 'ongal_pasishte'], ['q_on_mound', 'запад', 'ongal_pasishte', 'ongal_mogila'], ['q_on_bread', 'североизток', 'ongal', 'ongal_ribari'], ['q_on_ships', 'изток', 'ongal_val', 'ongal_vishka'], ['q_on_reeds', 'югозапад', 'turdan', 'ongal_trastika'], ['q_on_riders', 'запад', 'ongal_brod', 'ongal_zasada'], ['q_on_deserters', 'югоизток', 'ongal_brod', 'ongal_oboz'],
+    ['q_madara', 'юг', 'pliska', 'altar_madara'], ['q_bandits', 'югозапад', 'pliska', 'camp_razboinici'], ['q_dorostol', 'север', 'pliska', 'dorostol'], ['q_fish', 'запад', 'dorostol', 'srebarna'], ['q_e_kalinka', 'запад', 'dorostol', 'srebarna'], ['q_odesos', 'югоизток', 'dorostol', 'odesos'],
     ['q_pirates', 'североизток', 'odesos', 'camp_pirati'], ['q_e_prokopii', 'югозапад', 'mesemvria', 'deultum'], ['q_getae', 'югозапад', 'dorostol', 'barrow_sveshtari'], ['q_avars', 'запад', 'storgozia', 'camp_avar'], ['q_kapkan', 'запад', 'storgozia', 'camp_avar'], ['q_to_zikideva', 'изток', 'storgozia', 'zikideva'],
     ['q_to_bononia', 'запад', 'zikideva', 'bononia'], ['q_giants', 'юг', 'bononia', 'belogradchik'], ['q_stratioti', 'изток', 'beroe', 'camp_romei_south'], ['q_kabile', 'изток', 'beroe', 'camp_romei_south'], ['q_strateg', 'запад', 'beroe', 'altar_trajan'], ['q_to_deultum', 'изток', 'beroe', 'deultum'],
     ['q_e_ruzha', 'югоизток', 'deultum', 'beglik_tash'], ['q_black_hearth', 'югоизток', 'deultum', 'camp_nestinari'], ['q_to_philipopol', 'запад', 'deultum', 'philipopol']];
@@ -463,7 +464,7 @@ test('посоките в поръките отговарят на картат�
     const [p, q] = [at(a), at(b)], deg = Math.atan2(q.x - p.x, p.z - q.z) * 180 / Math.PI, off = Math.abs(((deg - DEG[dir]) % 360 + 540) % 360 - 180); assert.ok(off <= 25, `${id}: ${dir}, а е на ${Math.round((deg + 360) % 360)}°`);
   }
   // нова посока в текст влиза и тук ("идва от запад" не е указание)
-  const known = new Set([...table.map((r) => r[0]), 'q_zmeitsa', 'q_serdika', 'q_treaty']); for (const q of all(QUESTS)) if (!q.id.startsWith('q_on_') && /(север|юг|изток|запад)(?!и)/i.test(q.text)) assert.ok(known.has(q.id), `${q.id}: непроверена посока`);
+  const known = new Set([...table.map((r) => r[0]), 'q_on_wall', 'q_on_horn', 'q_on_emperor', 'q_on_danube', 'q_zmeitsa', 'q_serdika', 'q_treaty']); for (const q of all(QUESTS)) if (/(север|юг|изток|запад)(?!и)/i.test(q.text)) assert.ok(known.has(q.id), `${q.id}: непроверена посока`);
 });
 
 test('говорът в поръките е без днешни и турски думи и без християнски празници', () => {
