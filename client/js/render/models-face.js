@@ -28,6 +28,8 @@ export const TRAITS = [
   (v) => ({ eyeS: 0.8 * v, eyeH: 0.4 * v }), (v) => ({ slant: 1.1 * v, inner: -0.6 * v, foldA: 0.6 * v }), (v) => ({ lipU: v, lipL: v, lipW: 0.35 * v }), (v) => ({ browY: 0.4 * v, browA: 0.4 * v }), (v) => ({ earS: 0.7 * v, earW: 0.5 * v }),
 ];
 const SOFT = { square: 0.35, jaw: 0.4, chinW: 0.4, chinP: 0.4, chinH: 0.6, cleft: 0.25, progn: 0.4, browZ: 0.15, deep: 0.5, noseW: 0.65, noseV: 0.5, noseH: 0.7, hump: 0.6, bridge: 0.5, bag: 0.4, rect: 0.6, cheekV: 0.7, fat: 0.7, neckD: 0.4, faceW: 0.7, noseD: 0.7, laugh: 0.4, earS: 0.6, lipU: 0.65, lipL: 0.55, cupid: 0.7 };
+/** Мъжете: без кутия за челюст и скули, които стърчат от контура; характерът остава в носа, очите, веждите и устата. */
+const MASC = { square: 0.3, jaw: 0.35, chinW: 0.35, rect: 0.5, cheekB: 0.55, cheekV: 0.6, cheekI: 0.6, chinH: 0.6, diam: 0.6, faceW: 0.6, fat: 0.6, cleft: 0.5, tri: 0.6, noseW: 0.75, noseV: 0.6, tip: 0.8, progn: 0.6 };
 const FULL = new Set(['earS', 'earW', 'earP', 'lobe', 'neckD']);
 const bump = (h, n) => (((Math.imul(h ^ (n * 0x9e3779b1), 0x45d9f3b) >>> 13) & 255) / 255) * 2 - 1;
 
@@ -36,8 +38,8 @@ export function genes({ f, race, type = null, h = 0, traits = null, age = 0, amt
   const g = {}, add = (o, k = 1) => { for (const x in o) g[x] = (g[x] || 0) + o[x] * k; };
   if (type !== null) add(TYPES[type % TYPES.length], 1.1 * amt); else { add(TYPES[h % TYPES.length], 0.75 * amt); add(TYPES[(h >>> 5) % TYPES.length], 0.45 * amt); }
   const J = ['noseH', 'noseW', 'tip', 'eyeS', 'eyeX', 'lipU', 'lipL', 'lipW', 'cheekB', 'jaw', 'chinH', 'browY', 'mouthY', 'earS']; if (h) J.forEach((k, i) => { g[k] = (g[k] || 0) + 0.22 * amt * bump(h, i + 1); });
-  if (f) for (const k in g) g[k] *= SOFT[k] ?? 1;
-  if (race === 'bulgar') add({ [f ? 'steppeF' : 'steppeM']: 0.55 }); else if (race === 'thracian') add({ [f ? 'southF' : 'southM']: 0.12 });
+  for (const k in g) g[k] *= (f ? SOFT : MASC)[k] ?? 1; if (!f) add({ oval: 0.35 });
+  if (race === 'bulgar') add({ [f ? 'steppeF' : 'steppeM']: 0.42 }); else if (race === 'thracian') add({ [f ? 'southF' : 'southM']: 0.12 });
   if (traits) traits.forEach((v, i) => { if (v && TRAITS[i]) add(TRAITS[i](v / 3), f && i === 2 ? 0.7 : 1); });
   for (const k in g) g[k] = Math.max(-1.35, Math.min(1.35, g[k]));
   if (age > 0) { const o = smooth(0.2, 1, age); add({ bag: 0.9 * o, laugh: 1.1 * o, cheekV: -0.45 * o, lipU: -0.45 * o, lipL: -0.3 * o, earS: 0.35 * o, lobe: 0.5 * o, tip: -0.18 * o, smile: -0.3 * o, neckD: 0.45 * o, aged: 0.9 * o }); if (f) add({ oldF: 0.62 * o }); }

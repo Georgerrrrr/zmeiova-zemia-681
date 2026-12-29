@@ -366,7 +366,7 @@ export function createCharacterPreview(canvas, { hd = false, stage = false } = {
   const light = (to, c, k, x, y, z) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); to.add(l); return l; };
   if (stage) for (const to of [s, sb]) { // мек ключ отпред и отгоре, хладно допълване отсреща, залезът по ръба; броят светлини е един и същ, за да е общ и шейдърът
     to.add(new THREE.HemisphereLight('#b9c4e6', '#7a5238', 0.80)); light(to, '#ffe4c6', 2.35, -1.9, 1.9, 2.5); light(to, '#b9caf2', 0.60, 2.6, 0.7, 2.2); light(to, '#ff9a55', to === s ? 3.4 : 1.8, 2.2, 1.5, -2.8);
-  } else { s.add(new THREE.HemisphereLight('#dfe8ff', '#6a5238', 1.12)); light(s, '#ffe9cc', 2.15, 2.4, 2.6, 2.6); light(s, '#9cc0ff', 1.9, -2.5, 2.5, -3); }
+  } else { s.add(new THREE.HemisphereLight('#dfe8ff', '#6a5238', 1.12)); light(s, '#ffe9cc', 2.15, 2.4, 2.6, 2.6); light(s, '#9cc0ff', 1.9, -1.8, 1.7, -3.7); /* почти право отзад: без сенки иначе свети през главата върху носа */ }
   if (hd) hdOwner(r);
   let yaw = 0.35, o = null, raf = 0, last = performance.now(), gone = false, want = null, flying = false, zoom = 0, near = 0, set3 = null, lost = false;
   const mk = () => ({ id: 'pv', e: {}, t: 0, seed: 1.3, sp: 0, anim: 'idle', yawS: 0, moveYaw: 0, yawRate: 0, accel: 0, vy: 0, phase: 0, idleRate: 1, wSwim: 0, wSit: 0, wRide: 0, wAir: 0, wMove: 0, wCombat: 0, wBlock: 0, wCast: 0, legYaw: 0, airT: 9, landT: 9, deadT: 0, combatT: 0, exert: 0.12, breath: 0, lean: 0, pitch: 0, look: 0, lookYaw: 0, lookP: 0, lookPitch: 0, cx: 0, cv: 0, cy: 0, sv: 0, blink: 1.5, act: null, cast: null });

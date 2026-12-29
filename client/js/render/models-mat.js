@@ -201,10 +201,10 @@ const SKINL = /* glsl */`
 function patch(sh, ghost) {
   detailTexture(); Object.assign(sh.uniforms, uni); const hq = MQ > 0, HD = rich();
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-    attribute vec4 aMat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo; ${hq ? 'varying vec4 vBp; varying float vSh;' : ''} ${HD ? 'varying vec2 vFace; flat varying vec4 vEye;' : ''}`)
+    attribute vec4 aMat; flat varying float vTat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo; ${hq ? 'varying vec4 vBp; varying float vSh;' : ''} ${HD ? 'varying vec2 vFace; flat varying vec4 vEye;' : ''}`)
     .replace('#include <color_vertex>', `#include <color_vertex>
-    vColor.rgb *= vColor.rgb; vAo = vColor.a; vColor.a = 1.; vDuv = uv; vLay = aMat.x; vMt = vec3(aMat.y/255., aMat.z/255., 1.); vFx = vec4(0.); vTn = vec4(0.); ${hq ? 'vSh = floor(aMat.w / 8.); vBp = vec4(position, aMat.w - vSh * 8.);' : ''}
-    ${HD ? 'vFace = vec2(0.); vEye = vec4(0.);' : ''} if (aMat.x == 17. && vMt.x > .48) { ${HD ? 'vFace = vec2(1., vMt.x * 2. - 1.);' : ''} vMt.x = .13; } // лице
+    vColor.rgb *= vColor.rgb; vAo = vColor.a; vColor.a = 1.; vDuv = uv; vLay = aMat.x; vMt = vec3(aMat.y/255., aMat.z/255., 1.); vTat = 0.; vFx = vec4(0.); vTn = vec4(0.); ${hq ? 'vSh = floor(aMat.w / 8.); vBp = vec4(position, aMat.w - vSh * 8.);' : ''}
+    ${HD ? 'vFace = vec2(0.); vEye = vec4(0.);' : ''} if (aMat.x == 17. && vMt.x > .48) { ${HD ? 'vFace = vec2(1., vMt.x * 2. - 1.);' : ''} vMt.x = .13; vTat = aMat.z == 1. ? 1. : 0.; if (vTat > 0.) vMt.y = 0.; } // лице
     if (aMat.x > 33.5 && aMat.x < 39.5) { vLay = 0.; ${HD ? 'if (aMat.x < 34.5) { vec2 lo = mod(aMat.yz, 16.), hi = floor(aMat.yz / 16.); vEye = vec4(vec3(hi.x, lo.x, hi.y) / 15., lo.y + 1.); vEye.rgb *= vEye.rgb; }' : ''} if (aMat.x < 34.5) vMt.xy = vec2(1., 0.); }
     #ifdef USE_SKINNING
       { mat4 pm = getBoneMatrix(0.); vFx = pm[0]; vTn = pm[1]; vMt.z = pm[2].x; vMt.y *= pm[2].y; }
@@ -219,7 +219,16 @@ function patch(sh, ghost) {
     transformed.z += cpw;`).replace('#include <common>', 'uniform float uTime;\n#include <common>');
   if (HD) sh.vertexShader = sh.vertexShader.replace('#include <project_vertex>', 'if (aMat.x > 34.5 && aMat.x < 39.5) transformed *= 0.;\n#include <project_vertex>');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform mediump sampler2DArray tDetail, tNorm, tHair; ${HD ? `uniform mediump sampler2DArray tHd, tHdN; uniform float uHd, uFace; uniform sampler2D tFaceA; uniform mediump sampler2DArray tFaceC, tFaceN; varying vec2 vFace; flat varying vec4 vEye; const int hdIx[34] = int[34](${hdIx.join(',')});` : ''} uniform float uTime, uRim; uniform vec4 uGhost; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
+    uniform mediump sampler2DArray tDetail, tNorm, tHair; ${HD ? `uniform mediump sampler2DArray tHd, tHdN; uniform float uHd, uFace; uniform sampler2D tFaceA; uniform mediump sampler2DArray tFaceC, tFaceN; varying vec2 vFace; flat varying vec4 vEye; const int hdIx[34] = int[34](${hdIx.join(',')});` : ''} uniform float uTime, uRim; uniform vec4 uGhost; flat varying float vTat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
+    // татуировките по лицето на траките, в мярката на разгъвката: метри около носа
+    float bar(vec2 p, vec2 h, float w) { vec2 d = abs(p) - h; return 1. - smoothstep(-w, w, max(d.x, d.y)); }
+    float tatto(vec2 u) {
+      float an = abs(u.x) / .55, ax = .1 * tan(min(an, 1.4)), y = u.y * .2, w = max(.0005, fwidth(y)), t = 0.; vec2 p = vec2(ax, y);
+      t = max(t, bar(p - vec2(0., .049), vec2(.0032, .015), w)); t = max(t, bar(p - vec2(.034, .0475), vec2(.018, .0026), w)); t = max(t, bar(p - vec2(.031, .0555), vec2(.012, .0020), w));
+      t = max(t, bar(p - vec2(.0, -.097), vec2(.0028, .015), w)); t = max(t, bar(p - vec2(.034, -.033), vec2(.0026, .016), w)); t = max(t, bar(p - vec2(.0415, -.036), vec2(.0015, .011), w));
+      for (int i = 0; i < 2; i++) t = max(t, bar(vec2(an - (.93 - float(i) * .15), (y + .040) * 10.), vec2(.030, .27), w * 10.));
+      t = max(t, max(bar(vec2(0., y + .150), vec2(1., .0036), w), bar(vec2(0., y + .170), vec2(1., .0036), w))); t = max(t, bar(vec2(abs(fract(an * 4.5) - .5) - .25 + (y + .160) * 22., y + .160), vec2(.10, .0075), w)); return t;
+    }
     float bayer4(vec2 p){ ivec2 i=ivec2(p)&3; int k=i.x+i.y*4; float m[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[k]+.5)/16.; }
     ${HD ? SKIN : ''} ${hq ? `varying vec4 vBp; varying float vSh;
     // гънки: свободен плат, който виси от раменете и пояса и се набира в лакътя и кръста
@@ -243,12 +252,13 @@ function patch(sh, ghost) {
       pw = uFace * (1. - smoothstep(.95, 1.1, abs(vDuv.x))); // снимката: два съседни слоя по възраст, ако героят е между тях
       if (pw > 0.) { vec2 w = (vDuv + 1.15) / vec2(2.3, 1.75), wx = gx / vec2(2.3, 1.75), wy = gy / vec2(2.3, 1.75); float sx = vBp.w > 1.5 ? 0. : 3., ag = saturate(vFace.y) * 2., l0 = min(1., floor(ag)), lf = ag - l0;
         if (lf < .98) { fC = textureGrad(tFaceC, vec3(w, sx + l0), wx, wy).rgb; fB = textureGrad(tFaceN, vec3(w, sx + l0), wx, wy); } if (lf > .02) { vec3 w1 = vec3(w, sx + l0 + 1.); float m = lf < .98 ? lf : 1.; fC = mix(fC, textureGrad(tFaceC, w1, wx, wy).rgb, m); fB = mix(fB, textureGrad(tFaceN, w1, wx, wy), m); }
-        vec3 pc = pow(fC, vec3(2.2)) * 2.; pc = mix(vec3(dot(pc, vec3(.34, .5, .16))), pc, mix(.62, 1.15, saturate(fA.a * 2. - 1.) * fw)); diffuseColor.rgb *= mix(vec3(1.), pc, pw); }
+        vec3 pc = pow(fC, vec3(2.2)) * 2.; pc.gb = min(pc.gb, pc.rr * vec2(1.02, 1.)); /* снимките имат студени петна по носа и слепоочията: кожата не е по-синя от себе си */ pc = mix(vec3(dot(pc, vec3(.34, .5, .16))), pc, mix(.62, 1.15, saturate(fA.a * 2. - 1.) * fw)); diffuseColor.rgb *= mix(vec3(1.), pc, pw); }
       float q = 1. / max(1e-4, dot(vBp.xz, vBp.xz)); uvT = vec2(atan(vBp.x, vBp.z) * .095, vBp.y) * 5.9; gx = vec2((vBp.z * bx.x - vBp.x * bx.z) * q * .095, bx.y) * 5.9; gy = vec2((vBp.z * by.x - vBp.x * by.z) * q * .095, by.y) * 5.9;
     }
     int hx = kosa ? -1 : hdIx[int(vLay + .5)]; float hw = hx < 0 ? 0. : uHd * (1. - smoothstep(24., 40., vViewPosition.z)); vec4 dt = vec4(1.); bool tile = !eyeB && fw < 1.;
     if (tile) { if (hw < 1.) dt = textureGrad(tDetail, vec3(uvT, bl), gx, gy); if (hw > 0.) dt.rgb = mix(dt.rgb, textureGrad(tHd, vec3(uvT, float(hx)), gx, gy).rgb, hw); } dt.rgb = mix(dt.rgb, vec3(.96, .94, .93), fw); float tat = vLay == ${L.shev3}. && abs(vMt.x - .0314) < .003 ? 1. : 0.;
     if (tat > 0.) { skin = true; dt.rgb = mix(vec3(.96, .94, .93), vec3(.11, .17, .32), .86 * (1. - smoothstep(.22, .62, dot(dt.rgb, vec3(.333))))); } if (skin) diffuseColor.rgb *= vec3(.97, .925, .88);` : 'vec4 dt = texture(tDetail, vec3(vDuv, bl));'} if (kosa) { vec2 kt = texture(tHair, vec3(vDuv, vLay - 40.)).rg; if (vLay == 46.) kt.r *= .62 + .62 * texture(tDetail, vec3(vDuv * vec2(5., 1.7), ${L.strand}.)).r; dt = vec4(vec3(1.35 * kt.r * kt.r + .10 * kt.r), kt.g); } bool card = kosa || vLay > ${CARD}.0 - .5 && vLay < ${CARD}.0 + 1.5;
+    if (vTat > .5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.018, .060, .16) + diffuseColor.rgb * .10, .86 * tatto(vDuv));
     if (card && dt.a < .16 + .40 * bayer4(gl_FragCoord.xy)) discard; bool soft = vLay == ${L.fur}. || vLay == ${L.fleece}. || vLay == ${L.furc}.;
     diffuseColor.rgb *= dt.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, vTn.rgb * (.25 + dot(diffuseColor.rgb, vec3(.6))), vTn.a);
     bool metal = vLay == ${L.mail}. || vLay == ${L.lamellar}. || vLay == ${L.metal}.; ${HD ? '' : `bool skin = vLay == ${L.skin}.;`}
