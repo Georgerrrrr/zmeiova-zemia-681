@@ -4,6 +4,7 @@ import { shade } from './models-geo.js';
 import { CHEST, LEGS, CAPE } from './models-wear.js';
 import { HEAD, COVER } from './models-wear-head.js';
 import { ARMS, SHEATH, SHIELDS, BELLS, AMULETS } from './models-wear-arms.js';
+import { realSkin, realHair } from './models-face.js';
 import { MOTIF, RARE } from './models-wear-bits.js';
 
 const SKIN = { bulgar: '#cf9a6c', slav: '#f3cdae', thracian: '#b98254', romei: '#bd9a62', zmey: '#b08a5e', samodiva: '#dfe8e4' };
@@ -127,6 +128,7 @@ export function resolveLook(s) {
     if (a.head && a.head.kind === 'scarf') a.head = { tie: (v >> 2) & 1, coins: a.age < 0.45 && !!(v & 2), ...a.head }; a.pendari = !/^ep/.test(a.amulet || '') && (cls === 'none' || cls === 'mage' || cls === 'priest'); if (a.pendari) { a.amulet = null; a.beads = false; } a.temple = race !== 'samodiva' && race !== 'zmey' && a.style !== 1 && a.style !== 5; a.coinsOn = a.coins; a.ribbon = ['#a81c1c', '#c98a1c', '#2f4a7a'][v % 3]; }
   if (a.kid) { a.age = 0; a.lean = 0; a.stubble = false; a.beard = 0; a.ear = 0; a.temple = a.coins = a.coinsOn = a.pendari = false; a.beads = false; if (!f) a.style = 0; }
   if (a.head) a.covers = /^(mask|helm|helm2|roman|alopekis)$/.test(a.head.kind) ? 'full' : 'top'; if (a.hood) { a.covers = 'full'; } if (a.head && a.headband) a.headband = null; if (a.head || a.hood || a.kid) a.fillet = false; if (a.kid) a.linen = undefined;
+  if (!a.vamp && !a.glowEye) { a.skin = realSkin(a.skin, race); a.hairC = realHair(a.hairC, race); }
   a.kind = a.weapon ? a.weapon.kind : 'unarmed'; a.twoHand = !!(a.weapon && (a.weapon.big || a.weapon.kind === 'spear' && !a.offhand)); a.key = JSON.stringify(['r3', a.fillet, a.scaleC, a.fs, a.pendari, a.coins, a.temple, a.wreath, a.ribbon, a.brow, a.age, a.lean, a.gn, a.build, a.mark, a.ear, a.glowEye, a.race, a.f, a.skin, a.hairC, a.style, a.beard, a.eye, a.linen, a.torso, a.legs, a.head, a.hood, a.cape, a.weapon, a.offhand, a.quiver, a.amulet, a.beads, a.headband, a.covers, a.marten, a.yoke, a.kid]);
   return a;
 }

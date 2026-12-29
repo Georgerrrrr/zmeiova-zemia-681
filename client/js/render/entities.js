@@ -6,6 +6,7 @@ import { RACES } from '../../../shared/data/races.js';
 import { MOBS } from '../../../shared/data/mobs.js';
 import { NPCS } from '../../../shared/data/npcs.js';
 import { ABILITIES } from '../../../shared/data/abilities.js';
+import './world-atmo.js'; // тоналната крива на играта важи и в прегледа
 import { bodyMaterial, uni, L, matsLoaded, hairLoaded, setMatQuality, matHealth, drawPreview, hdOwner, hdRestore } from './models-mat.js';
 import { Geo, lerp, smooth } from './models-geo.js';
 import { makeSkinned, clips, clipsLoaded, addClip, applyAcc } from './models-rig.js';
@@ -148,8 +149,10 @@ function humanExtras(o, P, dt, dead) {
   P.setE(B.hair1, clamp(o.cx * 0.55 + S(t * 6 + 1) * fl * 0.6, -0.1, 0.8), 0, o.cy * 0.5 + S(t * 2.3) * 0.02); P.setE(B.hair2, clamp(o.cx * 0.35 + S(t * 6 - 0.4) * fl, -0.15, 0.6), 0, o.cy * 0.4);
   if (!dead) stand(o, P);
   if (o.M.a?.race === 'zmey') tailPose(o, P, dt, dead, fs, ss);
-  o.blink -= dt; let e = 0; if (dead) e = 1; else if (o.blink < 0.14) { e = S(clamp(1 - o.blink / 0.14, 0, 1) * Math.PI); if (o.blink <= 0) o.blink = 1.8 + ((S(o.t * 91.7) + 1) * 2.1); } P.setE(B.lids, e * LID() - (o.M.a?.f || o.M.child ? 0 : 0.10 * (1 - e)), 0, 0); if (!dead) { o.sac = (o.sac || 0) - dt; if (o.sac <= 0) { o.sac = 0.5 + 1.6 * Math.abs(S(o.t * 37.1)); o.sx = 0.13 * S(o.t * 71.3); o.sy = 0.05 * S(o.t * 53.9); } const ey = clamp((o.lookYaw - o.look) * 0.9 + o.sx * (o.combatT > 0 ? 0.3 : 1), -0.42, 0.42), ex = clamp((o.lookPitch - o.lookP) * 0.9 + o.sy, -0.25, 0.25); o.ex = damp(o.ex || 0, ex, 28, dt); o.ey = damp(o.ey || 0, ey, 28, dt); P.setE(B.eyeL, o.ex, o.ey, 0); P.setE(B.eyeR, o.ex, o.ey, 0); }
+  o.blink -= dt; let e = 0; if (dead) e = 1; else if (o.blink < 0.14) { e = S(clamp(1 - o.blink / 0.14, 0, 1) * Math.PI); if (o.blink <= 0) o.blink = 1.8 + ((S(o.t * 91.7) + 1) * 2.1); } const lp = P.body?.lid; P.setE(B.lids, e * (lp ? lp[3] : LID()), 0, 0); if (lp) about(P, B.lids, 0, lp[1], lp[2]); if (!dead) { o.sac = (o.sac || 0) - dt; if (o.sac <= 0) { o.sac = 0.5 + 1.6 * Math.abs(S(o.t * 37.1)); o.sx = 0.13 * S(o.t * 71.3); o.sy = 0.05 * S(o.t * 53.9); } const ey = clamp((o.lookYaw - o.look) * 0.9 + o.sx * (o.combatT > 0 ? 0.3 : 1), -0.42, 0.42), ex = clamp((o.lookPitch - o.lookP) * 0.9 + o.sy, -0.25, 0.25); o.ex = damp(o.ex || 0, ex, 28, dt); o.ey = damp(o.ey || 0, ey, 28, dt); P.setE(B.eyeL, o.ex, o.ey, 0); P.setE(B.eyeR, o.ex, o.ey, 0); if (lp) { about(P, B.eyeL, lp[0], lp[1], lp[2]); about(P, B.eyeR, -lp[0], lp[1], lp[2]); } }
 }
+/** Костта се върти около точка, отместена с (x, y, z) от ставата ѝ: очите на различните лица не са на едно място. */
+function about(P, i, x, y, z) { const q = P.q, a = i * 4, X = q[a], Y = q[a + 1], Z = q[a + 2], W = q[a + 3], u = 2 * (Y * z - Z * y), v = 2 * (Z * x - X * z), w = 2 * (X * y - Y * x), t = i * 3; P.t[t] = P.rest[t] - W * u - (Y * w - Z * v); P.t[t + 1] = P.rest[t + 1] - W * v - (Z * u - X * w); P.t[t + 2] = P.rest[t + 2] - W * w - (X * v - Y * u); }
 function bipedExtras(o, P) { const B = P.def.ix, t = o.t; P.setE(B.jaw, 0.10 + 0.05 * S(t * 1.6) + (o.act && o.act.atk ? 0.45 * S(clamp(o.act.t / o.act.c.dur, 0, 1) * Math.PI) : 0) + (o.cast ? 0.4 : 0), 0, 0); P.setE(B.tl1, 0.1, S(t * 2) * 0.2, 0); P.setE(B.tl2, 0.1, S(t * 2 - 0.8) * 0.3, 0); }
 function wraithExtras(o, P, dt) { const B = P.def.ix, t = o.t, sp = Math.min(1, o.sp / 5); P.t[1] = 0.95 + (o.deadT ? 0 : 0.16 + 0.07 * S(t * 1.7)); P.t[0] = 0; P.t[2] = 0; P.setE(0, 0.12 + sp * 0.3, S(t * 0.7) * 0.06, S(t * 1.1) * 0.05); for (let i = 0; i < 3; i++) P.setE(B['w' + (i + 1)], 0.10 + sp * 0.28 + 0.16 * S(t * 2.4 - i), 0.45 * S(t * 1.5 - i * 0.6), 0.16 * C(t * 2.0 - i)); void dt; if (o.deadT) P.t[1] = Math.max(0.2, 1.0 - o.deadT); }
 /** Резерва без записани клипове. */
@@ -353,7 +356,7 @@ function blobShadows(scene) {
 
 const topOf = (g) => { if (!g.boundingBox) g.computeBoundingBox(); return Math.min(3.2, g.boundingBox.max.y); };
 /** Кадри за медальоните: височина на погледа, видими метри, ъгъл на главата. */
-const SHOTS = { bust: { y: 1.69, m: 0.48, yaw: 0.32 }, face: { y: 1.645, m: 0.275, yaw: 0.22 }, hair: { y: 1.635, m: 0.42, yaw: 0.62 }, beard: { y: 1.60, m: 0.31, yaw: 0.35 }, ear: { y: 1.605, m: 0.15, yaw: 1.15 }, race: { y: 1.655, m: 0.42, yaw: 0.32 }, body: { y: 0.93, m: 2.06, yaw: 0.3 } };
+const SHOTS = { bust: { y: 1.69, m: 0.48, yaw: 0.32 }, face: { y: 1.645, m: 0.275, yaw: 0.22 }, hair: { y: 1.635, m: 0.42, yaw: 0.62 }, beard: { y: 1.60, m: 0.31, yaw: 0.35 }, ear: { y: 1.605, m: 0.15, yaw: 1.15 }, eyes: { y: 1.655, m: 0.21, yaw: 0 }, race: { y: 1.655, m: 0.42, yaw: 0.32 }, body: { y: 0.93, m: 2.06, yaw: 0.3 } };
 /** Къде гледа камерата: height е дял от ръста, m видимите метри между панелите, yaw накъде се обръща героят. */
 const FOCUS = { body: { m: 0, yaw: 0.35 }, face: { y: 1.642, m: 0.42, yaw: 0.2 }, hair: { y: 1.63, m: 0.55, yaw: 0.6 }, beard: { y: 1.60, m: 0.45, yaw: 0.32 }, ear: { y: 1.62, m: 0.32, yaw: 0.95 } };
 /**
@@ -361,12 +364,15 @@ const FOCUS = { body: { m: 0, yaw: 0.35 }, face: { y: 1.642, m: 0.42, yaw: 0.2 }
  * Без stage платното е прозрачно, а камерата е постоянна: така работят малките прегледи в игровите прозорци.
  */
 export function createCharacterPreview(canvas, { hd = false, stage = false } = {}) {
-  const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' }); r.toneMapping = stage ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping; r.toneMappingExposure = stage ? 1.45 : 1.1; r.setPixelRatio(Math.min(stage ? 2 : 1.5, devicePixelRatio || 1));
+  const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' }); r.toneMapping = THREE.CustomToneMapping; r.toneMappingExposure = stage ? 1.45 : 1.38; r.shadowMap.enabled = hd; r.setPixelRatio(Math.min(stage ? 2 : 1.5, devicePixelRatio || 1));
   const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(27, 1, 0.1, 80), sb = stage ? new THREE.Scene() : s;
   const light = (to, c, k, x, y, z) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); to.add(l); return l; };
+  /** Ключовата светлина хвърля сянка само в кадъра: под брадичката, от носа, от косата върху челото. */
+  const keys = [], key = (l) => { keys.push(l); l.userData.d = l.position.clone().normalize().multiplyScalar(4); l.parent.add(l.target); if (!hd) return; l.castShadow = true; const S = l.shadow; S.mapSize.set(1536, 1536); S.radius = 3.2; S.camera.near = 0.5; S.camera.far = 8; };
+  const aimKey = (y, half) => { for (const l of keys) { l.target.position.set(0, y, 0); l.position.copy(l.userData.d); l.position.y += y; const S = l.shadow, c = S.camera; if (c.right !== half) { c.left = c.bottom = -half; c.right = c.top = half; c.updateProjectionMatrix(); } S.bias = -0.0002 - half * 0.0003; S.normalBias = half * 0.0032; } };
   if (stage) for (const to of [s, sb]) { // мек ключ отпред и отгоре, хладно допълване отсреща, залезът по ръба; броят светлини е един и същ, за да е общ и шейдърът
-    to.add(new THREE.HemisphereLight('#b9c4e6', '#7a5238', 0.80)); light(to, '#ffe4c6', 2.35, -1.9, 1.9, 2.5); light(to, '#b9caf2', 0.60, 2.6, 0.7, 2.2); light(to, '#ff9a55', to === s ? 3.4 : 1.8, 2.2, 1.5, -2.8);
-  } else { s.add(new THREE.HemisphereLight('#dfe8ff', '#6a5238', 1.12)); light(s, '#ffe9cc', 2.15, 2.4, 2.6, 2.6); light(s, '#9cc0ff', 1.9, -1.8, 1.7, -3.7); /* почти право отзад: без сенки иначе свети през главата върху носа */ }
+    to.add(new THREE.HemisphereLight('#b9c4e6', '#7a5238', 0.80)); key(light(to, '#ffe2c4', 3.0, -2.0, 2.0, 2.2)); light(to, '#b9caf2', 0.45, 2.6, 0.5, 2.2); light(to, '#ff9a55', to === s ? 3.4 : 1.8, 2.2, 1.5, -2.8);
+  } else { s.add(new THREE.HemisphereLight('#dcdcde', '#7a5c44', 0.66)); key(light(s, '#ffe8d0', 2.9, 1.9, 2.1, 2.4)); light(s, '#dcdce4', 0.55, -2.6, 0.6, 2.2); light(s, '#ffd9b0', 1.7, -1.9, 1.7, -3.2); /* почти право отзад: без сенки иначе свети през главата върху носа */ }
   if (hd) hdOwner(r);
   let yaw = 0.35, o = null, raf = 0, last = performance.now(), gone = false, want = null, flying = false, zoom = 0, near = 0, set3 = null, lost = false;
   const mk = () => ({ id: 'pv', e: {}, t: 0, seed: 1.3, sp: 0, anim: 'idle', yawS: 0, moveYaw: 0, yawRate: 0, accel: 0, vy: 0, phase: 0, idleRate: 1, wSwim: 0, wSit: 0, wRide: 0, wAir: 0, wMove: 0, wCombat: 0, wBlock: 0, wCast: 0, legYaw: 0, airT: 9, landT: 9, deadT: 0, combatT: 0, exert: 0.12, breath: 0, lean: 0, pitch: 0, look: 0, lookYaw: 0, lookP: 0, lookPitch: 0, cx: 0, cv: 0, cy: 0, sv: 0, blink: 1.5, act: null, cast: null });
@@ -378,7 +384,7 @@ export function createCharacterPreview(canvas, { hd = false, stage = false } = {
     if (!want || flying) return; const a = lookOf(want), k = a.key + '|pv' + PQ; if (o?.key === a.key) { want = null; return; }
     if (!cache.has(k) && order(k, { a }, PQ, () => { flying = false; })) { flying = true; return; }
     want = null; const g = geoOf(k, () => makeModel({ a }, PQ)); g.refs++;
-    if (!o) { o = mk(); o.h = makeSkinned(g.geo, humanDef, bodyMaterial, 2, 1); s.add(o.h.mesh); } else { o.gref.refs--; o.h.mesh.geometry = g.geo; }
+    if (!o) { o = mk(); o.h = makeSkinned(g.geo, humanDef, bodyMaterial, 2, 1); o.h.mesh.castShadow = o.h.mesh.receiveShadow = hd; s.add(o.h.mesh); } else { o.gref.refs--; o.h.mesh.geometry = g.geo; }
     o.gref = g; o.key = a.key; o.M = { type: 'human', a, scale: 1 }; o.top = topOf(g.geo); canvas.dataset.model = strHash(a.key); for (const f of ready) f(a);
   }
   const ready = new Set();
@@ -409,7 +415,7 @@ export function createCharacterPreview(canvas, { hd = false, stage = false } = {
     if (stage) stageCam(w, h, dt); else plainCam(dt); if (turnTo != null) { yaw = damp(yaw, turnTo, 4.5, dt); if (Math.abs(yaw - turnTo) < 0.004) turnTo = null; }
     o.lookYaw = clamp(-angd(yaw) * 0.6, -0.5, 0.5); o.lookPitch = 0; animateHuman(o, dt); o.h.pose.solve(); o.h.flush(); o.h.mesh.rotation.y = yaw;
     try { bust(); } catch (e) { busts.shift(); console.warn('Лице', e.message); } set3?.update(t / 1000, near, cam, h * pr);
-    const ut = uni.uTime.value; uni.uTime.value = t / 1000; drawPreview(r, () => r.render(s, cam)); uni.uTime.value = ut;
+    const ut = uni.uTime.value; uni.uTime.value = t / 1000; aimKey(lerp(1.0, 1.62 * o.h.mesh.scale.y, near), lerp(1.35, 0.34, near)); drawPreview(r, () => r.render(s, cam)); uni.uTime.value = ut;
   }
   // ---------- лица за медальоните: по едно на кадър, със същия рендър, преди същинската картина ----------
   const busts = [], camB = new THREE.PerspectiveCamera(20, 1, 0.1, 10);
@@ -417,10 +423,10 @@ export function createCharacterPreview(canvas, { hd = false, stage = false } = {
     const j = busts[0]; if (!j || want || flying) return; const pq = j.p.q || 0.9, a = lookOf(j.p), k = a.key + '|pv' + pq; // героят на сцената е с предимство
     if (!cache.has(k) && order(k, { a }, pq, () => {})) { const n = busts[1]; if (n) { const b = lookOf(n.p), q = n.p.q || 0.9; order(b.key + '|pv' + q, { a: b }, q, () => {}); } return; } busts.shift();
     const gr = geoOf(k, () => makeModel({ a }, pq)), b = mk(), S1 = SHOTS[j.p.view] || SHOTS.bust; gr.refs++;
-    b.h = makeSkinned(gr.geo, humanDef, bodyMaterial, 2, 1); b.M = { type: 'human', a, scale: 1 }; animateHuman(b, 0.02); b.h.pose.solve(); b.h.flush(); b.h.mesh.rotation.y = S1 === SHOTS.ear && !a.f ? -S1.yaw : S1.yaw; /* мъжката обица е една, на другото ухо */ sb.add(b.h.mesh); const hid = !stage && o.h.mesh; if (hid) hid.visible = false;
+    b.h = makeSkinned(gr.geo, humanDef, bodyMaterial, 2, 1); b.M = { type: 'human', a, scale: 1 }; animateHuman(b, 0.02); b.h.pose.solve(); b.h.flush(); b.h.mesh.rotation.y = j.p.yaw ?? (S1 === SHOTS.ear && !a.f ? -S1.yaw : S1.yaw); b.h.mesh.castShadow = b.h.mesh.receiveShadow = hd; /* мъжката обица е една, на другото ухо */ sb.add(b.h.mesh); const hid = !stage && o.h.mesh; if (hid) hid.visible = false;
     try {
-      b.h.pose.sync?.(); const y = S1.y * b.h.mesh.scale.y, d = S1.m * 2.836, n = Math.min(j.cv.width, canvas.width, canvas.height), pr = r.getPixelRatio(); camB.position.set(S1.x || 0, y + 0.02, d); camB.lookAt(S1.x || 0, y, 0); if (j.p.full) { camB.position.set(0, 1.5, 7.2); camB.lookAt(0, 1.08, 0); }
-      r.setViewport(0, 0, n / pr, n / pr); drawPreview(r, () => r.render(sb, camB)); const g = j.cv.getContext('2d'); g.clearRect(0, 0, j.cv.width, j.cv.height); g.drawImage(canvas, 0, canvas.height - n, n, n, 0, 0, j.cv.width, j.cv.height);
+      b.h.pose.sync?.(); const y = S1 === SHOTS.eyes ? b.h.pose.w[humanDef.ix.eyeL * 16 + 13] * b.h.mesh.scale.y : S1.y * b.h.mesh.scale.y, d = S1.m * 2.836, n = Math.min(j.cv.width, canvas.width, canvas.height), pr = r.getPixelRatio(); camB.position.set(S1.x || 0, y + 0.02, d); camB.lookAt(S1.x || 0, y, 0); if (S1 === SHOTS.eyes) { camB.zoom = 2.6; camB.position.z = d * 2.6; } else camB.zoom = 1; camB.updateProjectionMatrix(); if (j.p.full) { camB.position.set(0, 1.5, 7.2); camB.lookAt(0, 1.08, 0); }
+      r.setViewport(0, 0, n / pr, n / pr); aimKey(j.p.full ? 1.0 : S1.y * b.h.mesh.scale.y, j.p.full ? 1.35 : Math.max(0.24, S1.m * 0.62)); drawPreview(r, () => r.render(sb, camB)); const g = j.cv.getContext('2d'); g.clearRect(0, 0, j.cv.width, j.cv.height); g.drawImage(canvas, 0, canvas.height - n, n, n, 0, 0, j.cv.width, j.cv.height);
       r.setViewport(0, 0, canvas.width / pr, canvas.height / pr);
     } finally { sb.remove(b.h.mesh); b.h.dispose(); gr.refs--; if (hid) hid.visible = true; if (gr.refs <= 0 && stage) { gr.geo.dispose(); cache.delete(k); } } // картинката остава, моделът ѝ не трябва повече
     j.done?.();

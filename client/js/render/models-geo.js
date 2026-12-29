@@ -229,6 +229,7 @@ export class Geo {
       for (let j = 0; j < 3; j++) { nn[k * 4 + j] = Math.round(Math.max(-1, Math.min(1, nr[k * 3 + j])) * 127); cc[k * 4 + j] = Math.round(Math.sqrt(Math.max(0, Math.min(1, this.c[k * 3 + j]))) * 255); }
       cc[k * 4 + 3] = this.m[k * 3] === 17 ? 255 - (255 - ao[k]) * 0.4 : ao[k]; mm[k * 4] = this.m[k * 3]; mm[k * 4 + 1] = Math.round(Math.min(1, this.m[k * 3 + 1]) * 255); mm[k * 4 + 2] = Math.round(Math.min(1, this.m[k * 3 + 2]) * 255); mm[k * 4 + 3] = this.cloth || 0;
     }
+    for (const [v, b] of this.lidB || []) mm[v * 4 + 3] = b; // окото: разстоянието до двата клепача
     for (const [a, b, k] of this.marks || []) for (let v = a; v < b; v++) mm[v * 4 + 3] = (mm[v * 4 + 3] & 7) + k * 8; // отблясък на редките предмети (models-mat.js)
     g.setAttribute('normal', new THREE.BufferAttribute(nn, 4, true)); g.setAttribute('color', new THREE.BufferAttribute(cc, 4, true)); g.setAttribute('aMat', new THREE.BufferAttribute(mm, 4, false));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.u), 2));
@@ -238,7 +239,7 @@ export class Geo {
       g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4, true));
     }
     g.setIndex(N > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1));
-    if (this.body) g.userData.body = this.body; // ръст и стави за скелета
+    if (this.body || this.lidP) g.userData.body = this.lidP ? { k: 1, s: [], t: [], ...this.body, lid: this.lidP } : this.body; // ръст и стави за скелета
     return g;
   }
 }

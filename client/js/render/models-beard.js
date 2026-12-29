@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { shade, smooth, lerp, rnd, mix } from './models-geo.js';
 import { L } from './models-mat.js';
-import { ribbon } from './models-groom.js';
+import { ribbon, wisp } from './models-groom.js';
 
 /** m мустак (дължина), len брада при брадичката, side по бузите, top горна граница, chin само около устата, braid плитки. */
 const STYLE = [null, { m: 0.062 }, { m: 0.040, len: 0.042, side: 0.020 }, { m: 0.056, len: 0.215, side: 0.060 }, { m: 0.036, len: 0.075, side: 0.02, chin: 1 }, { m: 0.046, len: 0.115, side: 0.042 }, { m: 0.056, len: 0.085, side: 0.034, braid: 1 }, { m: 0.062, len: 0, side: 0.034, cheeks: 1 }];
@@ -10,17 +10,17 @@ export function beard(G, a, { B, HC, onHead, torsoW }) {
   const S = STYLE[a.beard | 0]; if (!S || a.f || a.kid) return; const lo = G.q < 0.45, hi = G.q > 0.75, ux = G.q > 1.2, R = rnd(77), c = a.hairC, W0 = a.hs?.warp || (() => [0, 0, 0]), fz = (x, y) => (a.hs ? a.hs.front(x, y) : 0.098), tone = (k = 1) => shade(c, k * (0.86 + R() * 0.20)), big = a.race === 'slav' ? 1.2 : 1;
   const W = (x, y) => { const t = smooth(HC[1] - 0.13, HC[1] - 0.30, y) * 0.8; return [[B.head, 1 - t], [B.chest, t]]; }; G.bone(B.head).set(c, L.strand, 0.30);
   { // мустак: от браздата под носа навън, краищата падат
-    const n = lo ? 3 : ux ? 26 : hi ? 16 : 8, w = W0(0.012, -0.050, 0.10); for (const s of [1, -1]) for (let i = 0; i < n; i++) {
+    const n = lo ? 3 : ux ? 64 : hi ? 16 : 8, w = W0(0.012, -0.050, 0.10); for (const s of [1, -1]) for (let i = 0; i < n; i++) {
       const u = (i + 0.5) / n, x0 = 0.0015 + 0.026 * u, y0 = -0.0475 - 0.005 * u - 0.004 * R(), l = S.m * (a.race === 'bulgar' && a.beard === 1 ? 1.45 : 1) * (1 - 0.35 * u) * (0.85 + 0.3 * R()), pts = []; for (let k = 0; k <= 5; k++) { const t = k / 5, x = x0 + l * (0.74 * t), y = y0 + w[1] - l * (0.16 * t + 0.62 * t * t), ax = Math.min(x, 0.050); pts.push([HC[0] + s * x, HC[1] + y, HC[2] + fz(s * ax, Math.max(y, -0.095)) + 0.0015 + 0.0085 * Math.sin(Math.min(1, t * 1.25) * 2.7) - Math.max(0, x - 0.05) * 0.9]); }
-      ribbon(G, HC, pts, lo ? 0.022 : ux ? 0.0085 : 0.013, tone(0.95), B.head, R, { tw: 0.3, root: 0.8 }); } }
+      ribbon(G, HC, pts, lo ? 0.022 : ux ? 0.0050 : 0.013, tone(0.95), B.head, R, { rs: 24, tw: 0.3, root: 0.8 }); if (ux) { G.layer = L.plain; for (let q = 0; q < 2; q++) wisp(G, HC, pts.map((p, k) => p.map((v, j) => v + (R() - 0.5) * 0.0009 * (1 + k) + (j === 2 ? 0.0004 : 0))), 0.00018, tone(0.9), B.head); G.layer = L.strand; } } }
   if (!S.len && !S.side) return;
-  const top = (ap) => (S.chin ? 2.10 : lerp(1.60, 2.04, smooth(1.22, 0.50, ap))), n = Math.round((lo ? 26 : ux ? 330 : hi ? 200 : 84) * (S.chin ? 0.45 : 1)), K = lo ? 2 : ux ? 6 : 4, wm = W0(0, -0.0625, 0.10), my = -0.0625 + wm[1];
+  const top = (ap) => (S.chin ? 2.10 : lerp(1.60, 2.04, smooth(1.22, 0.50, ap))), n = Math.round((lo ? 26 : ux ? 640 : hi ? 200 : 84) * (S.chin ? 0.45 : 1)), K = lo ? 2 : ux ? 6 : 4, wm = W0(0, -0.0625, 0.10), my = -0.0625 + wm[1];
   for (let i = 0; i < n; i++) {
     const u = ((i * 0.618034) % 1) * 2 - 1, ph = u * (S.chin ? 0.40 : 1.36), ap = Math.abs(ph), rim = i % 3 === 0, t0 = top(ap), t1 = S.cheeks ? 2.32 : 2.52, th = rim ? t0 + 0.05 * R() : lerp(t0, t1, ((i * 0.7549) % 1) ** 0.85); if (S.cheeks && ap < 0.62) continue;
     const p0 = onHead(a, ph, th, 0.0005), x = p0[0] - HC[0], y = p0[1] - HC[1]; if (Math.abs(x) < 0.034 && y > my - 0.017 - 0.004 * R() && p0[2] > HC[2] + 0.04) continue; if (y < -0.150) continue; if (Math.abs(x) < 0.050 && y > -0.128 && y < -0.02) p0[2] = Math.max(p0[2], HC[2] + fz(x, y) + 0.0006);
     const mid = smooth(0.95, 0.10, ap), l = (S.side + (S.len || 0) * big * mid ** 1.6 * smooth(t0 - 0.1, t0 + 0.40, th)) * (0.72 + 0.42 * R()), pts = [p0]; let p = p0, d = [Math.sin(ph) * 0.55, -0.35, Math.cos(ph) * 0.62], jt = R() * 6.28;
     for (let k = 1; k <= K; k++) { const t = k / K, st = l / K; d = [d[0] * 0.62 - (p[0] - HC[0]) * (S.braid || a.beard === 3 ? 3.2 : 1.2) * t, d[1] - 0.62, d[2] * 0.62 + 0.02]; const q = Math.hypot(...d); d = d.map((v) => v / q); p = [p[0] + d[0] * st + 0.0016 * Math.sin(jt + k * 1.7), p[1] + d[1] * st, p[2] + d[2] * st]; const h = p[1] - HC[1], qx = p[0] - HC[0]; if (h > -0.122 && Math.abs(qx) < 0.048 && k < 4) p[2] = Math.max(p[2], HC[2] + fz(qx, h) + 0.003); if (h < -0.13) p[2] = Math.max(p[2], HC[2] + lerp(0.066, 0.108, smooth(-0.13, -0.26, h)) * mid + 0.012 * R()); pts.push(p); }
-    ribbon(G, HC, pts, (lo ? 0.050 : ux ? 0.016 : hi ? 0.021 : 0.034) * (rim ? 0.6 : 1), tone(0.86 + 0.18 * mid), W, R, { root: rim ? 1 : 0.7, tw: 0.8, rs: rim ? 2.5 : 4.5 });
+    ribbon(G, HC, pts, (lo ? 0.050 : ux ? 0.0105 : hi ? 0.021 : 0.034) * (rim ? 0.6 : 1), tone(0.86 + 0.18 * mid), W, R, { root: rim ? 1 : 0.7, tw: 0.8, rs: 24 }); if (ux) for (let q = 0; q < 2; q++) { const e = pts.map((_, k) => { const t = k / K; return [0, 1, 2].map((j) => pts[k][j] + (j === 1 ? -0.004 * t : 0) + (R() - 0.5) * (0.0035 + 0.006 * t)); }); G.layer = L.plain; wisp(G, HC, e, 0.00020, tone(0.80 + 0.3 * mid), W); G.layer = L.strand; }
   }
   if (S.braid && !lo) for (const s of [-1, 0, 1]) { // три плитки с метални халки
     const y0 = -0.150, pts = [[HC[0] + s * 0.020, HC[1] + y0, HC[2] + 0.086 - Math.abs(s) * 0.006], [HC[0] + s * 0.026, HC[1] + y0 - 0.06, HC[2] + 0.106], [HC[0] + s * 0.028, HC[1] + y0 - (s ? 0.115 : 0.150), HC[2] + 0.118]], cv = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q))), m = hi ? 26 : 12; G.bone(W);
