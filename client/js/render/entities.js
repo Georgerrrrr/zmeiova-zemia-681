@@ -55,7 +55,8 @@ function modelOf(e) {
     const d = MOBS[e.mob] || {}, m = { shape: 'wolf', color: '#777', color2: '#aaa', scale: 1, ...(d.model || {}), id: e.mob };
     if (m.shape === 'humanoid' || m.shape === 'samodiva' || e.mob === 'd_udavnik') { const a = resolveLook({ ...mobLook(e.mob, m), faceId: e.mob }); return { type: 'human', a, key: a.key, scale: m.scale, glow: e.mob === 'rosina' ? 0.10 : e.mob === 'd_boss_carica' ? 0.035 : m.shape === 'samodiva' ? 0.16 : 0, h: m.kid ? 1.78 : 1.95, r: 1.5, child: !!m.kid }; }
     const bp = BIPEDS[m.shape]; if (bp) return { type: 'biped', b: bp, m, key: 'b:' + e.mob, scale: m.scale, h: bp.h, r: bp.r, float: m.shape === 'wraith', weapon: m.weapon };
-    const b = SPECIAL[e.mob] || BEASTS[m.shape] || BEASTS.wolf; return { type: 'beast', b, m, key: 'q:' + e.mob, scale: m.scale, h: b.h, r: b.r, fly: b.fly };
+    const herd = m.herd ? strHash(e.id) % HORSES.length : -1; if (m.herd) [m.color, m.color2] = HORSES[herd]; // стадото е пъстро
+    const b = SPECIAL[e.mob] || BEASTS[m.shape] || BEASTS.wolf; return { type: 'beast', b, m, key: 'q:' + e.mob + (herd < 0 ? '' : herd), scale: m.scale, h: b.h, r: b.r, fly: b.fly };
   }
   if (e.kind === 'npc') { const d = NPCS[e.npc] || {}, o = npcLook(e.npc, d); const a = resolveLook({ race: d.race, look: d.look, ...o, bareHead: true, faceId: e.npc }); return { type: 'human', a, key: a.key, scale: 1, h: 1.95, r: 1.5 }; }
   if (e.kind === 'life') { const a = resolveLook(e); return { type: 'human', a, key: a.key, scale: e.scale || 1, h: 1.95, r: 1.5, child: e.child }; }
@@ -382,10 +383,11 @@ export function createCharacterPreview(canvas, { hd = false, stage = false, qual
   const PQ = low ? 0.72 : !hd ? 0.9 : mid ? 1 : 1.35;
   /** Един модел в строеж наведнъж: докато се дърпа плъзгач, междинните заявки отпадат, а героят върви след ръката. */
   function step() {
-    if (!want || flying) return; const a = lookOf(want), k = a.key + '|pv' + PQ; if (o?.key === a.key) { want = null; return; }
+    if (!want || flying) return; const a = lookOf(want), k = a.key + '|pv' + PQ; if (o?.key === a.key) { o.h.mesh.visible = !want.empty; want = null; return; }
     if (!cache.has(k) && order(k, { a }, PQ, () => { flying = false; })) { flying = true; return; }
-    want = null; const g = geoOf(k, () => makeModel({ a }, PQ)); g.refs++;
+    const seen = !want.empty; want = null; const g = geoOf(k, () => makeModel({ a }, PQ)); g.refs++;
     if (!o) { o = mk(); o.h = makeSkinned(g.geo, humanDef, bodyMaterial, 2, 1); o.h.mesh.castShadow = o.h.mesh.receiveShadow = hd; s.add(o.h.mesh); } else { o.gref.refs--; o.h.mesh.geometry = g.geo; }
+    o.h.mesh.visible = seen;
     o.gref = g; o.key = a.key; o.M = { type: 'human', a, scale: 1 }; o.top = topOf(g.geo); canvas.dataset.model = strHash(a.key); for (const f of ready) f(a);
   }
   const ready = new Set();
@@ -440,6 +442,7 @@ export function createCharacterPreview(canvas, { hd = false, stage = false, qual
     bust(p, cv, done) { const i = busts.findIndex((j) => j.cv === cv); if (i >= 0) busts.splice(i, 1); busts.push({ p, cv, done }); },
     /** Отказва чакащите картинки: избраното се е сменило или разделът е затворен. */
     drop() { busts.length = 0; },
+    /** empty: сцената стои без герой, докато играчът избере. */
     set(p) { want = { ...p }; },
     /** Камерата отива на 'body', 'face', 'hair', 'beard' или 'ear' и обръща героя, както се вижда най-добре. */
     focus(name) { const F = FOCUS[name]; if (!F || !stage) return; goal.name = name; goal.m = F.m; yaw = angd(yaw); turnTo = name === 'ear' && (want?.look || o?.M.a && { sex: o.M.a.f ? 'f' : 'm' })?.sex !== 'f' ? -F.yaw : F.yaw; },

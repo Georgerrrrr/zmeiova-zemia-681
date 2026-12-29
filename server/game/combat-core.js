@@ -229,6 +229,7 @@ export function buildCombat(world, deps) {
     if (b.state === 'return' || a.ride || b.ride) return false; // конската поща никой не я спира
     if (b.escort) return a.kind === 'mob' && a.owner == null;   // пътникът: само враговете го нападат
     if (a.escort) return b.kind === 'mob' && b.owner == null;
+    if (a.def?.behavior === 'escort' || b.def?.behavior === 'escort') return false; // домашно животно: не се бие и не го бият
     if (a.owner != null || b.owner != null) {                // призованите се броят като стопанина си
       const oa = a.owner != null ? ownerOf(a) : a, ob = b.owner != null ? ownerOf(b) : b;
       if (!oa || !ob || oa === ob) return false;
@@ -275,7 +276,7 @@ export function buildCombat(world, deps) {
   /** → {result, amount}. opts: school, ability, crit (true/false; иначе се хвърля), critAdd (добавка към шанса), threat (множител на умението), dot, noMods */
   function dealDamage(src, tgt, amount, opts = {}) {
     const none = { result: 'none', amount: 0 };
-    if (!tgt || tgt.dead || tgt.god || !(amount > 0) || tgt.state === 'return') return none;
+    if (!tgt || tgt.dead || tgt.god || tgt.fly || !(amount > 0) || tgt.state === 'return') return none;
     const { school = 'physical', ability = null, dot = false } = opts;
     src = src || tgt;
     const owner = ownerOf(src) || src;

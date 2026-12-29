@@ -22,6 +22,7 @@ export const INTERACT_RANGE = 4.5;
 export const BUILD_RANGE = 12;
 export const STATION_RANGE = 12;         // колко близо трябва да е станцията
 export const SPEED = { walk: 2.4, run: 5, sprint: 6.5, swim: 2.8, back: 3.2, mount: 10 }; // м/с
+export const FLY_SPEED = 130, FLY_TOP = 900; // летене на админ: м/с и най-голяма височина
 export const STAMINA = { base: 100, regen: 14, sprint: 9, jump: 8, dodge: 22, gather: 4, block: 12 };
 export const DODGE = { ms: 550, iframesMs: 400, distance: 5 };
 export const PICK_MS = 1400;             // толкова трае брането с ръце
