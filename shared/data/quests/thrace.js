@@ -1,11 +1,11 @@
 // Поръки: Тракия. Редът в файла е редът на историята в тази област.
-import { kill, collect, escort, visit, talk, carry, Q } from './kit.js';
+import { kill, collect, escort, visit, talk, carry, Q, inLand } from './kit.js';
 import { PATHS } from '../paths.js';
 
 export default [
-  Q('q_treaty', 24, 'Договорът', 'asparuh>bagatur_onglal', ['q_hala', 'q_lamya', 'q_kk_boss'], [talk('letopisets_teofan'), carry('bagatur_onglal', 'Препис от договора')], 0.4, 'honey_porridge:4',
+  inLand('zagore', Q('q_treaty', 24, 'Договорът', 'asparuh>bagatur_onglal', ['q_hala', 'q_lamya', 'q_kk_boss'], [talk('letopisets_teofan'), carry('bagatur_onglal', 'Препис от договора')], 0.4, 'honey_porridge:4',
     'Константин подписа. Империята ще ни плаща данък и ни признава. Мини през Месемврия, да чуеш от Теофил точните думи, и ги занеси на Онгъл в Берое. На юг мирът още не го знае.',
-    'Данък? На нас? Ха! Хубаво, но ромеите край Кабиле явно не са го чели.', true),
+    'Данък? На нас? Ха! Хубаво, но ромеите край Кабиле явно не са го чели.', true)),
   Q('q_jackals', 23, 'Градина без ограда', 'tsarkinya_zia', [], [kill('chakal', 10), collect('rose', 4)], 0.5, 'rose_honey:3',
     'Чакалите ровят могилите за кости. Прогони ги, а от розите, които растат по хълмовете, ми донеси малко. Мъртвите обичат да мирише хубаво.',
     'Тихо е на хълма. Усещаш ли розата? Това е тяхното „благодаря“.'),

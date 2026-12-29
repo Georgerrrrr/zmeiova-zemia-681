@@ -4,7 +4,8 @@ import { MOBS, QUESTS } from '../../shared/data/index.js';
 import { perk } from '../../shared/data/races.js';
 import { h, ico, store } from './dom.js';
 import { iconPath } from './icons.js';
-import { mapArt, riverPaths, borderPath, toMap, SCALE, isSeen } from './mapart.js';
+import { mapArt, riverPaths, toMap, SCALE, isSeen } from './mapart.js';
+import { lit, landBorder } from './maplands.js';
 import { getMark, setMark, drawSign } from './mapsigns.js';
 import { T } from '../i18n/index.js';
 import { questHelp, wantedMobs } from '../core/questhelp.js';
@@ -42,7 +43,7 @@ export function createMinimap(ctx) {
       g.fillStyle = '#4a3726'; for (const q of dg.d.pillars) dot(...P(ox + q.x, oz + q.z), q.r * k, '#4a3726');
       dot(...P(ox + dg.d.exit.x, oz + dg.d.exit.z), 9, '#8fd0ff', '#0b2036');
     } else if (art) { const [mx, my] = toMap(p.x - R, p.z - R), w = R * 2 * SCALE; g.imageSmoothingQuality = 'medium'; g.drawImage(art, mx, my, w, w, 0, 0, S * 2, S * 2); }
-    if (!dg) { g.strokeStyle = '#4b8fb0'; riverPaths(g, P, k, 3); g.strokeStyle = '#a3232a'; g.lineWidth = 4; g.setLineDash([12, 8]); borderPath(g, P); g.stroke(); g.setLineDash([]); }
+    if (!dg) { g.strokeStyle = '#4b8fb0'; riverPaths(g, P, k, 3); g.setLineDash([12, 8]); landBorder(g, P, lit(), [[4, '#a3232a']]); g.setLineDash([]); }
     const known = (id, q) => isSeen(q.x, q.z) || !!me?.visited?.includes(id) || !!me?.discovered?.includes?.(id); // неразкритото не издава и малката карта
     for (const id in POIS) { const q = POIS[id]; if (!known(id, q) || Math.abs(q.x - p.x) > R + q.radius || Math.abs(q.z - p.z) > R + q.radius) continue; const [x, y] = P(q.x, q.z); g.beginPath(); g.arc(x, y, q.radius * k, 0, TAU); g.fillStyle = q.kind === 'city' ? 'rgba(255,226,150,.25)' : 'rgba(160,30,30,.22)'; g.fill(); g.lineWidth = 3; g.strokeStyle = q.kind === 'city' ? 'rgba(255,226,150,.8)' : 'rgba(200,60,50,.7)'; g.stroke(); if (q.kind !== 'city') hits.push([x, y, 14, q.name]); if (q.kind !== 'city') glyph(q.kind === 'altar' ? 'skull' : 'star', x, y, 26, '#ffd9a0'); }
     if (world?.nodesNear && R < 200) {

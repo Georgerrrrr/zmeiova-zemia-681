@@ -9,6 +9,7 @@ export const SIGNS = {
   dungeon: { d: 'M-9 9.5V-.5A9 9 0 0 1 9-.5V9.5ZM-4.4 9.5H4.4V0A4.4 4.4 0 0 0-4.4 0Z', c: '#c79af0', off: '#a493b5' },
   place: { d: 'M0-7.5L7.5 0L0 7.5L-7.5 0Z', c: '#d9c9a0', off: '#a69a7c' },
   quest: { d: 'M0-9.5A9.5 9.5 0 1 1 0 9.5A9.5 9.5 0 1 1 0-9.5ZM-1.6-5.5V2H1.6V-5.5ZM-1.7 3.4V6.4H1.7V3.4Z', c: '#ffd23e', off: '#ffd23e' },
+  land: { d: 'M-7-10H-4.5V-9H9L5.500-4L9 1H-4.500V10H-7Z', c: '#e8bf62', off: '#a69a7c' },
   mark: { d: 'M-5-10H-2.6V-9L8-5L-2.6-.6V10H-5Z', c: '#8fe8dc', off: '#8fe8dc' },
 };
 const paths = {};

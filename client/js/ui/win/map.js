@@ -7,6 +7,8 @@ import { MOBS, NPCS, QUESTS, ITEMS } from '../../../shared/data/index.js';
 import { h, ico, fill, btn, store } from '../dom.js';
 import { drawSign, signEl, eyeEl, listEl, getMark, setMark } from '../mapsigns.js';
 import { mapArt, fogArt, takeFresh, borderPath, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO, BORDER } from '../mapart.js';
+import { won, next, ahead, yearText, eraText, centerOf, drawLands } from '../maplands.js';
+import { OPEN_LANDS } from '../../../shared/lands.js';
 import { T, LANG } from '../../i18n/index.js';
 import { questHelp } from '../../core/questhelp.js';
 
@@ -19,6 +21,7 @@ const spots = () => ({
   boss: all.filter((p) => p.kind === 'altar').map(spot('boss')).sort(byLevel),
   dungeon: DUNGEON_GATES.map((q) => { const d = DUNGEONS[q.id], at = POIS[d.at]; return { type: 'dungeon', key: 'd:' + q.id, id: q.id, name: LANG === 'en' ? d.en : d.name, modern: at.modern, level: d.level[0], x: q.x, z: q.z, d, p: at }; }).sort(byLevel),
   place: all.filter((p) => !['city', 'altar'].includes(p.kind)).map(spot('place')).sort(byLevel),
+  land: OPEN_LANDS.map((l) => ({ type: 'land', key: 'l:' + l.id, id: l.id, name: l.name, level: l.levels[0], ...centerOf(l.id), l })),
 });
 const range = (i, half) => { const v = BORDER.map((p) => (p[i] + half) * SCALE); return [Math.min(...v) - 22, Math.max(...v) + 22]; }, BX = range(0, GEO.width / 2), BY = range(1, GEO.depth / 2); // докъдето се движи картата
 const SIZE = { city: 17, boss: 15, dungeon: 16, place: 12 };
@@ -63,13 +66,14 @@ export default {
     function draw() {
       dirty = false; g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.fillStyle = '#423a2d'; g.fillRect(0, 0, vw, vh); hits = []; placed = [];
       if (!art) { text(T('Писарят разгръща картата…'), vw / 2, vh / 2, 20, '#f3e3b8'); return; }
+      block(vw / 2, 22, 190, 34); // надписът с годината
       const [x0, y0] = P(-GEO.width / 2, -GEO.depth / 2), mw = MW * z, mh = MH * z, k = z / minZ(), mid = k > 1.35, near = k > 2, small = vw < 520;
       // краищата на картината се разтеглят до рамката: няма празни ивици
       if (x0 > 0) g.drawImage(art, 0, 0, 1, MH, 0, y0, x0 + 1, mh); if (x0 + mw < vw) g.drawImage(art, MW - 1, 0, 1, MH, x0 + mw - 1, y0, vw - x0 - mw + 1, mh); if (y0 > 0) g.drawImage(art, 0, 0, MW, 1, x0, 0, mw, y0 + 1); if (y0 + mh < vh) g.drawImage(art, 0, MH - 1, MW, 1, x0, y0 + mh - 1, mw, vh - y0 - mh + 1);
       g.drawImage(art, x0, y0, mw, mh); if (mid) { g.strokeStyle = '#5a8a9a'; riverPaths(g, P, SCALE * z * 0.8, 1); }
       g.save(); borderPath(g, P); g.clip(); g.fillStyle = 'rgba(96,92,62,.2)'; g.fillRect(0, 0, vw, vh); g.drawImage(fogArt(clear), x0, y0, mw, mh); g.restore();
-      borderPath(g, P); g.lineJoin = 'round'; g.strokeStyle = 'rgba(24,14,6,.55)'; g.lineWidth = 4; g.stroke(); g.strokeStyle = '#c9a45a'; g.lineWidth = 1.5; g.stroke();
-      const show = (t) => !hide.has(t), on = (x, y, m = 30) => x > -m && y > -m && x < vw + m && y < vh + m, me = here(), [mx, my] = P(me.x, me.z), H = questHelp(), late = [], put = (s, x, y, r) => { block(x, y, r + 2); hits.push({ s, x, y, r }); };
+      const show = (t) => !hide.has(t); if (show('land')) drawLands(g, P);
+      const on = (x, y, m = 30) => x > -m && y > -m && x < vw + m && y < vh + m, me = here(), [mx, my] = P(me.x, me.z), H = questHelp(), late = [], put = (s, x, y, r) => { block(x, y, r + 2); hits.push({ s, x, y, r }); };
       // областите са само за избраната поръка: къде живеят враговете ѝ или къде се събира търсеното
       const Q = fq && H.find((q) => q.id === fq);
       for (const s of Q?.spots || []) if (s.r) { const [x, y] = P(s.x, s.z); g.beginPath(); g.arc(x, y, Math.max(11, s.r * SCALE * z), 0, 7); g.fillStyle = `rgba(255,206,70,${s.main ? 0.34 : 0.22})`; g.fill(); g.lineWidth = 4; g.strokeStyle = 'rgba(24,14,6,.45)'; g.stroke(); g.lineWidth = s.main ? 2.4 : 1.6; g.strokeStyle = `rgba(255,224,120,${s.main ? 1 : 0.75})`; g.stroke(); }
@@ -93,6 +97,7 @@ export default {
       // надписи по важност: избраното, градовете, дружината, после останалото
       const names = signs.filter((o) => o.must || o.s.type === 'city' || (mid && o.s.type !== 'place') || near).sort((a, b) => b.must - a.must || (b.s.type === 'city') - (a.s.type === 'city') || b.kn - a.kn || (a.s.type === 'place') - (b.s.type === 'place') || a.s.level - b.s.level), size = small ? 13 : 15.5;
       for (const o of names.filter((q) => q.must || q.s.type === 'city')) label(o.s, o.x, o.y, o.r, o.s.p.start ? size + 1.5 : size, o.kn ? '#fff0c6' : '#d5c7a2', (near || o.must) && o.s.modern !== o.s.name ? o.s.modern : '', o.must);
+      const red = show('land') && ahead(); if (red) { const c = centerOf(red.id), [x, y] = P(c.x, c.z), px = small ? 13 : 16; g.font = `${px}px ${HEAD}`; const w = g.measureText(red.name).width + 10; for (const dy of [0, 34, -34, 64, -64]) if (!hit(x, y + dy, w, px * 2)) { block(x, y + dy, w, px * 2); text(red.name, x, y + dy - px * 0.45, px, '#ffb59c'); text(yearText(red), x, y + dy + px * 0.6, 12, '#e8a48e', { f: BODY }); break; } }
       for (const o of falls) label(o.s, o.x, o.y, 24, 14, '#fff6df', '', true);
       for (const m of pals) label(m, m.x, m.y, 14, 13.5, '#bfe0ff', '', true);
       if (mid) for (const a of AREA) { if (!isSeen(a.x, a.z)) continue; const [x, y] = P(a.x, a.z), r = REGIONS[a.id], px = Math.min(24, 13 + k * 2.4), s = T('нива {level}–{level2}', { level: r.level[0], level2: r.level[1] }); g.font = `${px}px ${HEAD}`; const w = g.measureText(r.name).width + r.name.length * px * 0.16; for (const [dx, dy] of [[0, 0], [0, 45], [0, -45], [90, 0], [-90, 0], [60, 80], [-60, -80]]) if (!hit(x + dx, y + dy + 7, w, px + 20)) { block(x + dx, y + dy + 7, w, px + 20); g.globalAlpha = 0.8; text(r.name, x + dx, y + dy, px, '#f4ead0', { ls: px * 0.16, halo: 'rgba(40,30,14,.45)' }); text(s, x + dx, y + dy + px * 0.5 + 9, 12, '#e6d8b4', { f: BODY, halo: 'rgba(40,30,14,.5)' }); g.globalAlpha = 1; break; } }
@@ -112,7 +117,7 @@ export default {
     function cross(x, y) { g.save(); g.lineCap = 'round'; for (const [w, c] of [[7, 'rgba(24,14,6,.9)'], [3.4, '#e9e2d2']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.moveTo(x, y + 9); g.lineTo(x, y - 9); g.moveTo(x - 6, y - 3); g.lineTo(x + 6, y - 3); g.stroke(); } g.restore(); }
 
     // ---------- бележка за избраното място ----------
-    const infoEl = h('div', { class: 'mapinfo', hidden: true }); wrap.append(infoEl);
+    const infoEl = h('div', { class: 'mapinfo', hidden: true }); wrap.append(infoEl); const era = h('div', { class: 'mapera' }); wrap.append(era);
     const KIND = { city: T('Селище'), altar: T('Свърталище на страшилище'), barrow: T('Могила'), camp: T('Вражи стан'), ruin: T('Руини'), landmark: T('Забележително място') };
     const ROLE = [['quest', T('поръки')], ['vendor', T('търговци')], ['trainer', T('учители')], ['inn', T('странноприемница')], ['travel', T('превоз')], ['stable', T('коне')]];
     const questNote = (q) => { const d = QUESTS[q.id], s = q.spots[0]; return q.ready ? T('Върни се при {name}{name2}', { name: NPCS[d.turnIn]?.name || '', name2: '' }) : s ? (s.raw ? T('Изработва се от: {item}', { item: ITEMS[s.raw].name }) : s.night ? T('Само нощем') : T('Осветено на картата')) : T('Попитай хората в селищата'); };
@@ -127,6 +132,7 @@ export default {
       infoEl.hidden = !sel; if (!sel) return; const x = h('button', { class: 'ib', 'aria-label': T('Затвори'), onclick: () => select(null) }, h('b', null, '×'));
       if (sel.type === 'quest') { const q = questHelp().find((o) => o.id === sel.id); if (!q) return select(null); return fill(infoEl, h('header', null, h('h4', null, sel.name), x), h('p', null, questNote(q)), q.spots[0] ? h('small', null, T('на {n} м от теб', { n: far(q.spots[0]) })) : null); }
       if (sel.type === 'fall') { const s = fallen().find((o) => o.key === sel.key); if (!s) return select(null); const d = SPOTS.dungeon.find((o) => Math.hypot(o.x - s.x, o.z - s.z) < 8); return fill(infoEl, h('header', null, h('h4', null, s.name), x), d ? h('p', null, T('До входа на подземието: {name}', { name: d.name })) : null, s.last ? h('p', null, T('Знакът изчезва, щом стигнеш дотук, или с времето.')) : null, h('small', null, T('на {n} м от теб', { n: far(s) }))); }
+      if (sel.type === 'land') { const l = sel.l, mine = won().includes(l.id), q = QUESTS[l.win[0]]; return fill(infoEl, h('header', null, signEl('land'), h('h4', null, l.name), x), h('small', null, yearText(l) + ' · ' + l.ruler), h('p', { class: 'lv' }, T('Нива {level}–{level2}', { level: l.levels[0], level2: l.levels[1] })), mine ? null : h('p', null, T('Печели се с поръката „{name}“', { name: q.name })), h('p', null, T('По изворите: {text}', { text: l.history })), l.invented ? h('small', null, T('Измислено: {text}', { text: l.invented })) : null); }
       const m = getMark(), on = m?.key === sel.key, s = sel, d = s.d, name = s.modern !== s.name ? T('{kind} · днес: {modern}', { kind: d ? T('Подземие') : KIND[s.p.kind], modern: s.modern }) : d ? T('Подземие') : KIND[s.p.kind];
       fill(infoEl, h('header', null, signEl(s.type), h('h4', null, s.name), x), h('small', null, name), h('p', { class: 'lv' }, d ? T('Нива {level}–{level2} · на {n} м от теб', { level: d.level[0], level2: d.level[1], n: far(s) }) : T('Ниво {level}+ · на {n} м от теб', { level: s.level, n: far(s) })), what(s).filter(Boolean).map((t) => h('p', null, t)), btn(on ? T('Махни отметката') : T('Отбележи'), () => { setMark(on ? null : { key: s.key, name: s.name, x: s.x, z: s.z }); dirty = true; info(); }, 'small'));
     }
@@ -157,12 +163,16 @@ export default {
     wrap.append(h('div', { class: 'mapbtns' }, h('button', { class: 'ib', onclick: zb(1.4), 'aria-label': T('Приближи') }, ico('plus')), h('button', { class: 'ib', onclick: zb(1 / 1.4), 'aria-label': T('Отдалечи') }, h('b', null, '–')), h('button', { class: 'ib', onclick: () => center(here().x, here().z, Math.max(z, minZ() * 1.6)), title: T('Покажи ме'), 'aria-label': T('Покажи ме') }, ico('target'))), h('div', { class: 'mapbtns r' }, flip));
 
     // ---------- списък: легенда, филтри и места на едно ----------
-    const GROUPS = [['quest', T('Поръки')], ['city', T('Градове')], ['boss', T('Страшилища')], ['dungeon', T('Подземия')], ['place', T('Забележителности')]];
+    const GROUPS = [['quest', T('Поръки')], ['land', T('Земи')], ['city', T('Градове')], ['boss', T('Страшилища')], ['dungeon', T('Подземия')], ['place', T('Забележителности')]];
     let shownSig = '';
     const questRow = (q) => { const s = q.spots[0]; return h('button', { class: 'maprow' + (q.id === fq ? ' on' : ''), 'aria-pressed': String(q.id === fq), onclick: () => (q.id === fq ? select(null) : focus(q.id)) }, h('i', { class: 'qn' + (q.ready ? ' rd' : '') }, q.ready ? '?' : '!'), h('span', null, QUESTS[q.id].name, h('small', null, questNote(q))), s ? h('em', null, T('{n} м', { n: Math.round(s.d) })) : null); };
     const spotRow = (s) => h('button', { class: 'maprow one' + (known(s) ? '' : ' unk') + (s.key === sel?.key ? ' on' : ''), onclick: () => go(s) }, h('span', null, s.name, s.modern !== s.name ? h('small', null, s.modern) : null), h('em', { title: T('Ниво {level}', { level: s.level }) }, s.level));
     function rows(t) {
       if (t === 'quest') { const H = questHelp(); return H.length ? H.map(questRow) : [h('p', { class: 'dim' }, T('Нямаш поръки. Потърси хора със знак „!“ над главата.'))]; }
+      if (t === 'land') { // спечелените и следващата; останалите нямат имена
+        const mine = won(), n = next(), L = SPOTS.land.filter((s) => mine.includes(s.id) || s.id === n?.id), far_ = SPOTS.land.length - L.length;
+        return [...L.map((s) => h('button', { class: 'maprow' + (s.key === sel?.key ? ' on' : ''), onclick: () => go(s) }, h('span', null, s.name, h('small', null, mine.includes(s.id) ? yearText(s.l) + ' · ' + s.l.ruler : T('За спечелване') + ' · ' + yearText(s.l))), h('em', null, s.level))), far_ ? h('p', { class: 'dim' }, T('Още тъмни земи: {n}', { n: far_ })) : null];
+      }
       const L = SPOTS[t].filter(known), n = SPOTS[t].length - L.length; return [...L.map(spotRow), n ? h('p', { class: 'dim' }, T('Под мъглата: още {n}', { n })) : null];
     }
     const listSig = () => questHelp().map((q) => [q.id, q.ready, q.spots[0]?.raw, Math.round((q.spots[0]?.d || 0) / 10)]).join('|');
@@ -175,11 +185,11 @@ export default {
     return {
       el: body,
       open(o) {
-        sel = null; fq = null; hot = null; fold(innerWidth < 760 || store.get('map.bare', false)); size(); z = innerWidth < 620 ? vh / MH : 0; center(here().x, here().z); select(null); if (o?.quest) focus(o.quest);
+        sel = null; fq = null; hot = null; era.textContent = eraText(); fold(innerWidth < 760 || store.get('map.bare', false)); size(); z = innerWidth < 620 ? vh / MH : 0; center(here().x, here().z); select(null); if (o?.quest) focus(o.quest);
         const fresh = takeFresh(); clear = fresh ? 0 : 1; t0 = 0; mapArt().then((a) => { art = a; dirty = true; }); document.fonts?.load?.('16px Madara').then(() => { dirty = true; });
       },
       close() { hot = null; clear = 1; },
-      refresh(k) { if (['visited', 'discovered', 'quests', 'graves', 'bind'].some((q) => k.has(q))) { list(); if (sel) info(); dirty = true; } },
+      refresh(k) { if (['visited', 'discovered', 'quests', 'lands', 'graves', 'bind'].some((q) => k.has(q))) { era.textContent = eraText(); list(); if (sel) info(); dirty = true; } },
       tick() {
         const t = performance.now();
         if (clear < 1 && art) { t0 ||= t + 250; clear = matchMedia('(prefers-reduced-motion:reduce)').matches ? 1 : Math.max(0, Math.min(1, (t - t0) / 1700)); dirty = true; } // мъглата над новото се разсейва

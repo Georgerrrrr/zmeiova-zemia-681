@@ -2,6 +2,8 @@
 // Част 1: интерфейс. Част 2: шаблони на сървъра. Пълнотата я пази tests/i18n.test.js.
 // {n:one|many} избира формата според числото.
 const ui = {
+  // земите и границата на героя (client/js/ui/maplands.js)
+  'Нива {level}–{level2}': 'Levels {level}–{level2}',   'около {year} г.': 'around {year}', '{year} г.': '{year}', 'Земи': 'Lands', 'За спечелване': 'To be won', 'Още тъмни земи: {n}': 'More dark lands: {n}', 'Печели се с поръката „{name}“': 'Won with the quest "{name}"', 'По изворите: {text}': 'By the sources: {text}', 'Измислено: {text}': 'Invented: {text}', 'Измислена случка': 'An invented story', 'Тази земя още не е твоя. Враговете тук са от ниво {n} нагоре.': 'This land is not yours yet. The enemies here are level {n} and up.',
   'Тичай сам напред': 'Auto run',
   'Тичаш сам напред. Напред или назад спира.': 'You run on your own. Forward or back stops it.',
   'Спря да тичаш сам.': 'Auto run is off.',
@@ -315,6 +317,7 @@ const ui = {
 };
 
 const server = {
+  'Спечелена земя: {land}, {year} г.': 'Land won: {land}, {year}',
   'Подземието е прочистено! Порталът в дъното е отворен.': 'The dungeon is cleared! The portal at the far end is open.', 'Порталът не те пуска. Върни се на ниво {level}.': 'The portal will not let you in. Come back at level {level}.',
   'Подземието е пълно с други дружини. Опитай пак след малко.': 'The dungeon is full of other parties. Try again in a little while.', 'Това подземие вече е прочистено. Враговете се връщат, след като стои празно {n} минути.': 'This dungeon is already cleared. The enemies return once it has stood empty for {n} minutes.',
   'Внимавай: враговете тук са за нива {level}–{level2}.': 'Beware: the enemies here are for levels {level}–{level2}.', 'Твърде далеч си от изхода.': 'You are too far from the exit.', 'Конят не иска под земята.': 'The horse refuses to go underground.',

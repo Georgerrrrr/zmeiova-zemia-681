@@ -3,6 +3,7 @@ import { codeOf, keyName, onKeys } from '../core/keys.js';
 import { questHelp, progressOf } from '../core/questhelp.js';
 import { needsOf } from '../core/questneeds.js';
 import { ABILITIES, AURAS, CLASSES, MOBS, NPCS, QUESTS } from '../../shared/data/index.js';
+import { landAt, isRisky } from '../../shared/lands.js';
 import { REGIONS, GCD_MS, FOOD_SLOTS, isNight } from '../../shared/constants.js';
 import { xpForLevel, GEAR_LOW } from '../../shared/formulas.js';
 import { perk } from '../../shared/data/races.js';
@@ -181,6 +182,9 @@ export function createHud(ctx) {
   function lands() { const v = state.me?.visited || []; if (v.length >= CITIES.length) return revealAll(); for (const id of [...v, ...(state.me?.discovered || [])]) if (POIS[id]) reveal(POIS[id].x, POIS[id].z); }
   bus.on('self', (k) => { if (state.phase === 'game' && (Array.isArray(k) ? k : Object.keys(k || {})).some((q) => q === 'visited' || q === 'discovered')) lands(); });
   function explore() { const n = reveal(state.pos.x, state.pos.z); if (n) toast(T('Нови земи: {name}, открити {n} от {of}', { name: REGIONS[n.region].name, n: n.n, of: n.of }), 'info'); }
+  // неспечелената земя не спира героя: предупреждава го веднъж за всяка, ако враговете ѝ са над нивото му
+  const warned = new Set();
+  function risk(m) { const l = m.dungeon || m.ride ? null : landAt(state.pos.x, state.pos.z), k = m.charId + (l?.id || ''); if (isRisky(l, m.lands || [], m.level) && !warned.has(k)) { warned.add(k); toast(T('Тази земя още не е твоя. Враговете тук са от ниво {n} нагоре.', { n: l.levels[0] }), 'info'); } }
   function foodsR(m) { const f = (m.foods || []).filter((x) => x.until > now()); fill(foods, Array.from({ length: FOOD_SLOTS }, (_, i) => { const x = f[i], n = h('span', { class: 'food' + (x ? '' : ' empty') }, x ? itemIcon(x.item) : ico('stew'), x ? h('small', { 'data-u': x.until }, fmtTime(x.until - now())) : null); tips.attach(n, () => x ? itemCard(x.item, { me: m }) : textCard(T('Празен стомах'), T('Изяж нещо, за да вдигнеш живота и издръжливостта си.'))); return n; })); }
   const arrows = new Map(), esc = new Map(); let known = null, arT = 0;
   function trackR(m) {
@@ -285,7 +289,7 @@ export function createHud(ctx) {
     const t = performance.now(); arrowsR(t); if (t > t2) {
       needR(m);
       t2 = t + 1000; const n = now(), night = isNight(n); if (night !== clkN) { clkN = night; fill(clkI, ico(night ? 'moon' : 'sun', night ? '#bcd3ff' : '#ffd23e')); } const lt = new Date(); setText(clkT, `${String(lt.getHours()).padStart(2, '0')}:${String(lt.getMinutes()).padStart(2, '0')}`); clock.title = night ? T('Часът при теб. В света сега е нощ.') : T('Часът при теб. В света сега е ден.'); const fps = store.get('fps', false); setShown(net_, fps); if (fps) setText(net_, T('{fps} кадъра · {ping} мс', { fps: state.fps ?? '–', ping: state.ping || 0 }));
-      for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } explore(); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
+      for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } explore(); risk(m); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
     }
   }
   return { el, layout, tick, popClose: () => !!popId && (pop(null), true), spin() { mini.turn(); aim(); }, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); D.add('bar'); t2 = 0; } };

@@ -7,6 +7,7 @@ import { mine, cooldownOf, giver, knows, abilitiesOf } from '../ability.js';
 import { objective, item, pick, npcCity, num, resOf } from '../names.js';
 import { itemSlot, nameEl, passives } from '../gear.js';
 import { HORO_BLESSING, DEFENSE_CAP, TALENT_GATE, isShield } from '../../../shared/formulas.js';
+import { landOfQuest, questOrder, sourceOf } from '../../../shared/lands.js';
 import { MAX_LEVEL } from '../../../shared/scale.js';
 import { T } from '../../i18n/index.js';
 import { keyName } from '../../core/keys.js';
@@ -30,11 +31,11 @@ export const quests = {
   build(ctx) {
     const { state, net } = ctx; let sel = null; const list = h('div', { class: 'scroll rows' }), det = h('div', { class: 'detail parch' });
     function render() {
-      const act = state.me?.quests?.active || [], done = state.me?.quests?.done || []; if (!act.some((a) => a.id === sel) && !done.includes(sel)) sel = act[0]?.id ?? null;
+      const act = [...(state.me?.quests?.active || [])].sort((a, b) => questOrder[a.id] - questOrder[b.id]), done = state.me?.quests?.done || []; if (!act.some((a) => a.id === sel) && !done.includes(sel)) sel = act[0]?.id ?? null;
       const row = (id, a) => { const q = pick(QUESTS, id); return q && h('button', { class: 'rowb' + (id === sel ? ' on' : '') + (a ? '' : ' off'), onclick: () => { sel = id; render(); } }, a ? h('i', { class: 'mark' + (a.ready ? ' rd' : '') }, a.ready ? '?' : '!') : ico('check', null, 'okmark'), h('span', { class: 'nm' }, q.name), h('em', null, q.level)); };
       fill(list, h('h4', { class: 'grp' }, T('Текущи · {n}', { n: act.length })), act.length ? act.map((a) => row(a.id, a)) : h('p', { class: 'empty' }, T('Нямаш поръки. Потърси хора със знак „!“ над главата.')), done.length ? [h('h4', { class: 'grp' }, T('Изпълнени · {n}', { n: done.length })), [...done].reverse().map((id) => row(id))] : null);
       const q = pick(QUESTS, sel), a = act.find((x) => x.id === sel); if (!q) { fill(det, h('p', { class: 'empty' }, T('Тук ще се пише твоята сага.'))); return; } const c = npcCity(q.turnIn);
-      fill(det, h('h4', { class: 'big' }, q.name), h('p', { class: 'lore' }, a ? q.text : q.done), a ? objectives(q, a) : null, a ? h('p', { class: a.ready ? 'good' : 'dim' }, `${a.ready ? T('Готово! Върни се при') : T('Предай на')} ${pick(NPCS, q.turnIn)?.name || ''}${c ? `, ${c.name}` : ''}.`) : null, a ? rewards(ctx, q) : null,
+      fill(det, h('h4', { class: 'big' }, q.name), h('p', { class: 'lore' }, a ? q.text : q.done), h('small', { class: 'dim' }, [landOfQuest(q)?.name, sourceOf(sel) ? T('По изворите: {text}', { text: sourceOf(sel) }) : T('Измислена случка')].filter(Boolean).join(' · ')), a ? objectives(q, a) : null, a ? h('p', { class: a.ready ? 'good' : 'dim' }, `${a.ready ? T('Готово! Върни се при') : T('Предай на')} ${pick(NPCS, q.turnIn)?.name || ''}${c ? `, ${c.name}` : ''}.`) : null, a ? rewards(ctx, q) : null,
         a ? h('div', { class: 'acts' }, btn(isTracked(sel) ? T('Скрий от екрана') : T('Следи на екрана'), () => { const u = store.get('untrack', []); store.set('untrack', u.includes(sel) ? u.filter((x) => x !== sel) : [...u, sel]); ctx.hudDirty(); render(); }, 'small', 'eye'), btn(T('Покажи на картата'), () => ctx.open('map', { quest: sel }), 'small gold', 'map'), btn(T('Откажи се'), () => ctx.confirm(T('Да се откажеш от „{name}“?', { name: q.name }), () => net.send({ t: 'quest', op: 'abandon', id: q.id }), T('Откажи се')), 'small red')) : null);
     }
     return { el: h('div', { class: 'split' }, list, det), open(o) { if (o?.id) sel = o.id; render(); }, refresh(k) { if (k.has('quests') || k.has('needs') || k.has('equipment') || k.has('level')) render(); } };

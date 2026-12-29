@@ -9,6 +9,8 @@ export { RECIPES } from './recipes.js';
 export { MOBS } from './mobs.js';
 export { NPCS } from './npcs.js';
 export { QUESTS } from './quests.js';
+export { LANDS } from './lands.js';
+export { HISTORY } from './history.js';
 export { PIECES } from './pieces.js';
 export { TALENTS } from './talents.js';
 export { VOICE } from './voice.js';

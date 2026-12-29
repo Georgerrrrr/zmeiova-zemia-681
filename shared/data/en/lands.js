@@ -1,0 +1,28 @@
+// English names and notes of the lands (shared/data/lands.js) and of what the sources say about the quests (shared/data/history.js).
+const L = (name, ruler, history, invented) => ({ name, ruler, history, ...(invented ? { invented } : {}) });
+export default {
+  LANDS: {
+    ongal: L('Ongal', 'Khan Asparuh', 'The camp among rivers and marshes and the campaign of Constantine IV are described by Theophanes and Nikephoros. The exact place is disputed.', 'The people of the camp, the assaults and the families led across.'),
+    pliska: L('Pliska and Dobrudzha', 'Khan Asparuh', 'The Bulgars cross the Danube, and in 681 the empire makes peace and pays tribute.', 'The karakondzhul under Madara, the bandits and the people of Pliska.'),
+    tribes: L('The Seven Tribes', 'Khan Asparuh', 'Theophanes writes of the seven Slavic tribes and of the Severi. How far west the land reached is disputed.', 'The oaths, the envoys and the creatures of the mountain.'),
+    zagore: L('Zagore', 'Khan Tervel', 'Justinian II cedes the region to Tervel for the help in regaining his throne. Its extent is disputed.', 'The present quests here: they are still from the time of Asparuh.'),
+    sredets: L('Sredets', 'Khan Krum', 'In 809 Krum takes Serdica. Its Slavic name Sredets is from later.', 'The zmey, the ice halas and the present quests.'),
+    mesemvria: L('Mesemvria and Debelt', 'Khan Krum', 'In 812 Krum takes Debelt and Mesemvria.', 'The black nestinari, the zmeitsas and the present quests.'),
+    otvad_dunav: L('Beyond the Danube', 'Khan Krum', 'How far the lands north of the Danube reached is disputed.'),
+    plovdiv: L('Plovdiv and the Rhodopes', 'Prince Boris', 'By the middle of the 9th century the city and the Rhodopes are Bulgarian. The year is approximate.', 'The vampires, the priest and the present quests.'),
+    ohrid: L('Ohrid and Macedonia', 'Prince Boris', 'The conversion begins in 864. Clement reaches the lands around Ohrid after 886.'),
+    aheloy: L('Acheloos and the Three Seas', 'Tsar Simeon', 'The battle of Acheloos is from 917. How far the state reached towards the seas is disputed.'),
+  },
+  HISTORY: {
+    q_on_wall: 'The stronghold among marshes and rivers is described by Theophanes. Ohsun and the repair are invented.',
+    q_on_ships: 'Constantine IV moves against Ongal by land and by water: so write Theophanes and Nikephoros.',
+    q_on_siege: 'In the sources the Romans stand before the stronghold and dare not attack. The assaults here are invented.',
+    q_on_emperor: 'The emperor leaves for Mesemvria because of his ailing feet, and the army decides he is fleeing: so writes Theophanes.',
+    q_on_danube: 'The pursuit across the Danube is in the sources. Irna and the families are invented.',
+    q_severi: 'The Severi are mentioned by Theophanes. The prince and the oath are invented.',
+    q_tribes: 'The seven Slavic tribes are in Theophanes. The oaths here are invented.',
+    q_avars: 'The land of the Avars as the western edge is in Theophanes. The camp is invented.',
+    q_treaty: 'The peace of 681 and the tribute are in the sources. The copy and its journey are invented.',
+    q_681: 'The peace of 681 is the recognition of the new state. The meeting with the khan is invented.',
+  },
+};

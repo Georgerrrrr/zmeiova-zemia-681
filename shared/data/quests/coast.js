@@ -1,5 +1,5 @@
 // Поръки: Черноморие. Редът в файла е редът на историята в тази област.
-import { kill, collect, escort, visit, carry, Q } from './kit.js';
+import { kill, collect, escort, visit, carry, Q, inLand } from './kit.js';
 import { PATHS } from '../paths.js';
 
 export default [
@@ -34,9 +34,9 @@ export default [
   Q('q_getae', 15, 'Спящите в могилата', 'targovets_maksim', ['q_chronicle'], [visit('barrow_sveshtari'), kill('getski_mrtvets', 8)], 0.55, 'potion_res_2:3 navi_dust:4',
     'На югозапад от Доростол има гетска гробница с каменни моми, които държат тавана. Мъртвите в нея са се раздвижили. Успокой ги и ми опиши какво видя.',
     'Каменни моми… протегнати ръце… Пиши, Теофиле, пиши!'),
-  Q('q_lamya', 17, 'Трите гърла', 'letopisets_teofan', ['q_chronicle'], [kill('boss_lamya', 1)], 0.7, 'gift_lamya:2 potion_heal_2:4',
+  inLand('pliska', Q('q_lamya', 17, 'Трите гърла', 'letopisets_teofan', ['q_chronicle'], [kill('boss_lamya', 1)], 0.7, 'gift_lamya:2 potion_heal_2:4',
     'При нос Тиризис ламя затиска изворите и иска по мома за глътка вода. Остави на олтара пет черни перли от водниците и тя ще излезе. Не стой пред главите ѝ, нито до опашката.',
-    'Водата тече! Ще пиша, че е било чудо. Ти ще знаеш, че е било работа.', true),
+    'Водата тече! Ще пиша, че е било чудо. Ти ще знаеш, че е било работа.', true)),
   Q('q_crabs', 9, 'Щипки по солниците', 'solar_velko', [], [kill('rak', 8), collect('crab_shell', 4)], 0.5, 'potion_heal_1:4',
     'Раците излязоха на солниците и режат въжетата, все едно им плащат. Махни осем и ми остави черупките: стрити, те белят солта.',
     'Тихо стана. Чак сега чувам колко е шумно морето.'),

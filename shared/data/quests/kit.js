@@ -17,6 +17,8 @@ export const Q = (id, level, name, who, requires, objectives, weight, items, tex
   const [giver, turnIn = giver] = who.split('>');
   return { id, name, text, done, giver, turnIn, level, requires, objectives, main, rewards: { xp: Math.round(xpForLevel(level) * weight * 0.56 / 5) * 5, gold: Math.round((4 + curve(level) * 4) * (0.5 + weight)), items: gifts(items) } };
 };
+/** Поръка, която по историята е към друга земя, а не към тази на даващия (id от data/lands.js). */
+export const inLand = (land, q) => Object.assign(q, { land });
 /** Отбрана на място срещу вълни: waves = [[[моб, брой], …], …], dir = откъде идват (0 = юг). Напредъкът е брой отбити вълни. */
 export const defend = (poi, dir, ...waves) => ({ kind: 'defend', poi, dir, waves, count: waves.length });
 /** Награда по избор: един от два предмета за класа. extra: { ride: град } = след предаването конете те водят дотам. */
