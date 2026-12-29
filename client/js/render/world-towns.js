@@ -52,14 +52,14 @@ const B = {
     for (const s of [1, -1]) for (const k of [1, -1]) { g.push(s * (w / 2 + 1.2), wh + h * 0.42, 0, 0, 0, s * -0.7); g.mat('logs', '#a8382a').box(0.22, 1.7, 0.3, 0, -0.2, k * 0.25, { t: 0.4 }); g.pop(); } // конски глави
     g.mat('planks', '#b8865a', 0, 0.35); g.push(0, wh + h * 0.2, d * 0.16); g.box(5, 2.4, d * 0.55, 0, 0, 0, { bottom: true }); strip(g, 5, 0.6, 1.7, d * 0.275 + 0.03); g.mat('planks', '#96603a', 0, 0.35).gable(5, 2.4, d * 0.6, 2.4, 0.5); g.mat('logs', '#c89a6a').gableEnds(5, 2.4, d * 0.55, 2.4); win(g, 0, 0.7, d * 0.275 + 0.02, 0, 1.1, 0.9); g.pop();
     door(g, 0, d / 2 - 2.36, 2.2, 2.9); for (const x of [-0.37, -0.2, 0.2, 0.37]) win(g, x * w, 1.5, d / 2 - 2.38, 0, 0.9, 1.1); for (const s of [1, -1]) for (const z of [-0.3, 0.05]) win(g, s * w / 2, 1.5, z * d, s * PI / 2, 0.9, 1.1); g.pop();
-    g.mat('ashlar', '#cfc6b4', 0, 0.3); for (let i = 0; i < 4; i++) g.box(5 - i * 0.2, 0.8 - i * 0.2, 0.5, 0, 0, d / 2 + 2.2 - i * 0.45 - 0.2);
+    g.mat('ashlar', '#cfc6b4', 0, 0.3); for (let i = 0; i < 4; i++) if (i) g.box(5, 0.8 - i * 0.2, 0.5, 0, 0, d / 2 + 0.27 + i * 0.45);
     for (const s of [1, -1]) { post(g.mat('logs', '#7a5434'), s * 4.2, d / 2 + 1.7, 6.5, 0.1); flag(g, s * 4.2, 6.3, d / 2 + 1.7, s > 0 ? 0 : PI, 2.2, 1.5, s > 0 ? RED : GOLD); fire(p, g, s * 3, 1.35, d / 2 + 1.5, 0.6); g.mat('marble', '#5a5048').cyl(0.16, 0.38, 1.2, 8, s * 3, 0, d / 2 + 1.5); }
   },
   temple(g, p) { // храм на Тангра: квадрат в квадрат
-    const w = p.w, h = p.h; g.mat('ashlar', '#e6decc', 0, 0.22).box(w, 0.8, w, 0, -0.2, 0); g.box(w * 0.86, 0.5, w * 0.86, 0, 0.6, 0); g.push(0, 1.1, 0);
+    const w = p.w, h = p.h; g.mat('ashlar', '#e6decc', 0, 0.22).box(w, 0.75, w, 0, -0.2, 0); g.box(w * 0.86, 0.56, w * 0.86, 0, 0.54, 0); g.push(0, 1.1, 0);
     for (let i = 0; i < 4; i++) for (const t of [-0.5, -0.17, 0.17]) { g.push(0, 0, 0, i * PI / 2); g.mat('logs', '#b8754a', 0, 0.4).cyl(0.26, 0.22, 3.1, 8, t * w * 0.78, 0, w * 0.39, { uv: 1 }); g.mat('planks', GOLD).box(0.6, 0.2, 0.6, t * w * 0.78, 3, w * 0.39); g.pop(); }
     g.mat('ashlar', '#efe6d2', 0, 0.25).box(w * 0.5, 3.4, w * 0.5, 0, 0, 0); for (let i = 0; i < 4; i++) strip(g, w * 0.5, 0.6, 2.7, w * 0.25 + 0.02, i * PI / 2); g.mat('planks', '#9a6038', 0, 0.35).hip(w * 0.8, 1.7, w * 0.8, 3.2, 0.7); g.mat('ashlar', '#efe6d2', 0, 0.3).box(w * 0.4, 1.9, w * 0.4, 0, 4, 0); for (let i = 0; i < 4; i++) { g.push(0, 0, 0, i * PI / 2); win(g, 0, 4.7, w * 0.2 + 0.02, 0, 1, 0.8); g.pop(); } g.mat('planks', '#8a5230', 0, 0.35).hip(w * 0.4, 2.2, w * 0.4, 5.9, 0.7);
-    door(g, 0, w * 0.25 + 0.03, 1.5, 2.3); yi(g, 0, 8, 0, 1.1); g.pop(); g.mat('ashlar', '#d8d0c0', 0, 0.3); for (let i = 0; i < 3; i++) g.box(3.4, 0.9 - i * 0.3, 0.5, 0, 0, w / 2 + 1 - i * 0.42);
+    door(g, 0, w * 0.25 + 0.03, 1.5, 2.3); yi(g, 0, 8, 0, 1.1); g.pop(); g.mat('ashlar', '#d8d0c0', 0, 0.3); g.box(3.4, 0.82, 0.5, 0, 0, w * 0.43 + 0.22).box(3.4, 0.27, 0.5, 0, 0, w / 2 + 0.22);
   },
   longhouse(g, p, R) { hall(g, p, { wall: 'logs', wc: '#e0bc92', roof: 'thatch', rc: '#ffffff', wh: 0.38, base: 0.35, band: p.v > 0.4, horns: true }); },
   loghouse(g, p) { hall(g, p, { wall: 'logs', wc: p.v < 0.5 ? '#d8b088' : '#c89e78', roof: p.v < 0.6 ? 'thatch' : 'planks', rc: p.v < 0.6 ? '#fff4dc' : '#b08a62', wh: 0.42, base: 0.4, chimney: true, horns: p.v > 0.5, porch: p.v < 0.5 }); },

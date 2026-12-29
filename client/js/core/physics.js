@@ -7,7 +7,7 @@ import { state } from './state.js';
 const CELL = 16, grid = new Map(), key = (x, z) => Math.floor(x / CELL) * 100003 + Math.floor(z / CELL);
 for (const c of townColliders()) {
   const e = c.r ?? Math.hypot(c.w, c.d) / 2;
-  c.base = heightAt(c.x, c.z); c.cos = Math.cos(c.rot || 0); c.sin = Math.sin(c.rot || 0);
+  c.base ??= heightAt(c.x, c.z); c.cos = Math.cos(c.rot || 0); c.sin = Math.sin(c.rot || 0);
   for (let x = Math.floor((c.x - e - 1) / CELL); x <= Math.floor((c.x + e + 1) / CELL); x++)
     for (let z = Math.floor((c.z - e - 1) / CELL); z <= Math.floor((c.z + e + 1) / CELL); z++) {
       const k = x * 100003 + z; if (!grid.has(k)) grid.set(k, []); grid.get(k).push(c);

@@ -803,6 +803,24 @@ export function boulderAt(x, z, r = 0, down = null) { const a = BG.get(Math.floo
 export function inSafeZone(x, z) { if (x > DUNGEON_X) return false; const L = padsAt(x, z); if (L) for (const p of L) if (p.kind === 'city' && (x - p.x) ** 2 + (z - p.z) ** 2 <= p.radius * p.radius) return true; return false; }
 /** Най-близкото място до (x,z) в радиуса му, или null. */
 export function poiAt(x, z) { if (x > DUNGEON_X) return null; const L = padsAt(x, z); if (L) for (const p of L) if ((x - p.x) ** 2 + (z - p.z) ** 2 <= p.radius * p.radius) return p; return null; }
+/** Сгради с веранда, колонада, навес или подиум навсякъде по света: твърди са само стените и стълбовете, а по каменния под и стъпалата се ходи (deck). Местни координати [x, z, w, d, h] или [x, z, r, 0, h] за стълб; твърдото е преди пода, за да пази видимостта. */
+const hut = (w, d, h) => [[0, 0, w, d, h], [1.5, d / 2 + 1.6, 0.12, 0, 2.6], [-1.5, d / 2 + 1.6, 0.12, 0, 2.6], [0, d / 2 + 0.95, 3.4, 1.7, 0.22, 1]], row = (xs, w, z, r, h) => xs.map((k) => [k * w, z, r, 0, h]);
+const PORCH = {
+  domus: (w, d, h) => [[0, -1, w, d - 2, h], ...row([-0.45, -0.15, 0.15, 0.45], w, d / 2 - 0.45, 0.22, h * 0.56), [0, 0, w + 0.4, d + 0.4, 0.25, 1]],
+  baths: (w, d, h) => [[0, -1, w, d - 2, h], ...row([-0.42, -0.21, 0, 0.21, 0.42], w, d / 2 - 0.4, 0.24, h * 0.42), [0, 0, w + 0.8, d + 0.8, 0.35, 1]],
+  basilica: (w, d, h) => [[0, -0.5, w, d - 3, h], [0, -d / 2 + 0.9, w * 0.21, 0, h * 0.5], ...row([-0.46, -0.28, -0.1, 0.1, 0.28, 0.46], w, d / 2 + 0.1, 0.28, h * 0.36), [0, 0, w + 1, d + 1, 0.4, 1]],
+  forge: (w, d, h) => [[0, -d * 0.4, w * 0.88, 0.4, h * 0.6], [-w * 0.22, -d * 0.22, 2.2, 1.9, h], ...[-0.45, 0.45].flatMap((x) => [-0.42, 0.42].map((z) => [x * w, z * d, 0.2, 0, h * 0.6])), [w * 0.14, 0.5, 0.45, 0, 1.1], [w * 0.3, -d * 0.3, 1.5, 0.6, 1.6], [w * 0.38, d * 0.1, 0.42, 0, 1], [w * 0.36, d * 0.35, 0.45, 0, 0.8], [0, 0, w + 0.3, d + 0.3, 0.22, 1]],
+  loghouse: (w, d, h, v) => (v < 0.5 ? hut(w, d, h) : [[0, 0, w, d, h]]), fisher: hut,
+  altar: () => [[0, 0, 2.8, 1.8, 1.5], [2.7, 0.6, 0.42, 0, 1], [-2.7, 0.6, 0.42, 0, 1], [0, 0, 3.5, 2.5, 0.55, 1], [0, 0, 4.2, 3.2, 0.25, 1]],
+  throne: (w, d, h) => [[0, -d / 2 + 0.2, w * 0.6, 1, h], [1.5, 0, 0.7, 2, 2.7], [-1.5, 0, 0.7, 2, 2.7], [0, -0.3, w * 0.6, d, 1.6, 1], [0, 0, w, d + 2, 0.8, 1]],
+  palace: (w, d, h) => [[0, -1.2, w, d - 2.4, h], ...[-0.5, -0.25, 0, 0.25, 0.5].map((k) => [k * w, d / 2 - 0.25, 0.28, 0, h * 0.5]), [0, 0, w + 1, d + 1, 0.8, 1], ...[0.6, 0.4, 0.2].map((y, i) => [0, d / 2 + 0.72 + i * 0.45, 5, 0.5, y, 1])],
+  temple: (w, d, h) => [[0, 0, w * 0.5, w * 0.5, h], ...[0, 1, 2, 3].flatMap((i) => [-0.39, -0.13, 0.13].map((t) => { const c = [1, 0, -1, 0][i], s = [0, 1, 0, -1][i]; return [t * w * c + 0.39 * w * s, -t * w * s + 0.39 * w * c, 0.28, 0, 4.2]; })), [0, 0, w * 0.86, w * 0.86, 1.08, 1], [0, 0, w, w, 0.54, 1], [0, w * 0.43 + 0.22, 3.4, 0.5, 0.81, 1], [0, w / 2 + 0.22, 3.4, 0.5, 0.27, 1]],
+};
+for (const p of TOWN_LAYOUT) if (PORCH[p.t]) {
+  const i = COLLIDERS.findIndex((c) => c.x === p.x && c.z === p.z && c.w === p.w && c.d === p.d); if (i < 0) continue;
+  const co = Math.cos(p.rot), si = Math.sin(p.rot), base = heightAt(p.x, p.z);
+  COLLIDERS.splice(i, 1, ...PORCH[p.t](p.w, p.d, p.h, p.v).map(([lx, lz, a, b, h, deck]) => ({ x: p.x + lx * co + lz * si, z: p.z - lx * si + lz * co, ...(b ? { w: a, d: b, rot: p.rot } : { r: a }), h, base, ...(deck ? { deck: 1 } : {}) })));
+}
 const CG = new Map(), CC = 16;
 for (const c of COLLIDERS) {
   const r = c.r ?? Math.sqrt(c.w * c.w + c.d * c.d) / 2;
