@@ -4,7 +4,8 @@ export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Промене�
 export const NEWS = [
   { v: '0.3.66', date: '2026-12-29',
     added: [['Нови лица за героите: 16 различни за мъже и жени, възраст, която се вижда, и плъзгачи за чертите', 'New hero faces: 16 different ones for men and women, visible age and sliders for the features'], ['По дванайсет прически за мъже и жени, нови бради, обици, белези и цвят на очите', 'Twelve hairstyles each for men and women, new beards, earrings, marks and eye colours'], ['Качваш се на верандите и минаваш между колоните на сградите във всички градове', 'Climb onto porches and walk between the columns of buildings in every town']],
-    changed: [['Слънцето вече не заслепява', 'The sun no longer blinds you']] },
+    changed: [['Слънцето вече не заслепява', 'The sun no longer blinds you'],
+      ['Далечните планини са по-красиви: била, гори и сняг по върховете', 'Distant mountains look better: ridges, forests and snowy peaks']] },
   { v: '0.3.65', date: '2026-12-29',
     added: [['Официалният сървър се обновява сам: играчите се предупреждават минута по-рано и се връщат сами', 'The official server updates itself: players are warned one minute ahead and return by themselves']] },
   { v: '0.3.64', date: '2026-12-29',

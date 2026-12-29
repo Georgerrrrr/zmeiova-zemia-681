@@ -13,7 +13,7 @@ const STEP = 26, ROWS = 44;
 /** Планинско било: гребени на все по-дребни октави, като дребното стои само по високото, а долините остават гладки. 0..1 */
 function ridge(x, z, s) {
   const wx = fbm(x / 700 + s, z / 700, 2) * 190, wz = fbm(x / 700, z / 700 + s, 2) * 190; let f = 1 / 640, a = 0.52, h = 0, w = 1;
-  for (let o = 0; o < 5; o++) { let n = 1 - Math.abs(fbm((x + wx) * f + s * 7 + o * 13, (z + wz) * f - o * 5, 1)) * 2; n = Math.max(0, n); n *= n * w; h += n * a; w = Math.min(1, n * 1.9); f *= 2.13; a *= 0.50; } return h;
+  for (let o = 0; o < 5; o++) { let n = 1 - Math.abs(fbm((x + wx) * f + s * 7 + o * 13, (z + wz) * f - o * 5, 1)) * 2; n = Math.max(0, n); n = n ** 1.5 * w; h += n * a; w = Math.min(1, n * 1.9); f *= 2.13; a *= 0.50; } return h;
 }
 
 export function createRange({ scene, noiseTex }) {
@@ -23,7 +23,7 @@ export function createRange({ scene, noiseTex }) {
     const base = pos.length / 3, N = L.length;
     for (let i = 0; i < N; i++) { const p = L[Math.max(0, i - 16)], q = L[Math.min(N - 1, i + 16)], l = Math.hypot(q[0] - p[0], q[1] - p[1]), nx = -(q[1] - p[1]) / l, nz = (q[0] - p[0]) / l, end = Math.min(1, i / 20, (N - 1 - i) / 20);
       for (let j = 0; j < ROWS; j++) { const t = j / (ROWS - 1) * 2 - 1, x = L[i][0] + nx * t * w / 2, z = L[i][1] + nz * t * w / 2, env = Math.pow(Math.max(0, 1 - Math.abs(t) ** 1.9), 0.95), core = 1 - Math.abs(t);
-        const h = ridge(x, z, seed), peak = 0.80 + 0.42 * fbm(L[i][0] / 520 + seed, L[i][1] / 520, 2); pos.push(x, -24 + (L[i][2] + 24) * end * env * (0.20 + 0.34 * core * peak + 0.95 * h * (0.45 + 0.55 * core) * peak), z); } }
+        const h = ridge(x, z, seed), peak = 0.80 + 0.42 * fbm(L[i][0] / 520 + seed, L[i][1] / 520, 2); pos.push(x, -24 + (L[i][2] + 24) * end * env * Math.min(1.12, 0.16 + 0.50 * core * peak + 0.60 * h * (0.55 + 0.45 * core) * peak), z); } }
     for (let i = 0; i < N - 1; i++) for (let j = 0; j < ROWS - 1; j++) { const a = base + i * ROWS + j, b = a + ROWS; idx.push(a, b, a + 1, a + 1, b, b + 1); }
   }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
@@ -39,8 +39,8 @@ export function createRange({ scene, noiseTex }) {
       float steep = 1.0 - n0.y, y = vP.y + (a.r - 0.5) * 90.0 + (b.r - 0.5) * 46.0;
       vec3 forest = mix(vec3(0.020, 0.040, 0.020), vec3(0.040, 0.062, 0.026), b.g) * (0.75 + 0.5 * e.r), meadow = mix(vec3(0.085, 0.105, 0.045), vec3(0.130, 0.120, 0.062), a.g);
       vec3 rock = mix(vec3(0.150, 0.145, 0.145), vec3(0.265, 0.245, 0.225), b.b) * (0.72 + 0.56 * e.g);
-      vec3 c = mix(forest, meadow, smoothstep(135.0, 205.0, y)); c = mix(c, rock, max(smoothstep(0.34, 0.55, steep + (b.r - 0.5) * 0.25) * smoothstep(60.0, 150.0, y), smoothstep(215.0, 300.0, y)));
-      float snow = smoothstep(255.0, 345.0, y - n.z * 38.0) * smoothstep(0.74, 0.50, steep + (e.r - 0.5) * 0.18 * fine); // северните склонове го пазят по-ниско, стръмните скали го изтърсват
+      vec3 c = mix(forest, meadow, smoothstep(135.0, 205.0, y)); c = mix(c, rock, max(smoothstep(0.30, 0.48, steep + (b.r - 0.5) * 0.25) * smoothstep(60.0, 150.0, y), smoothstep(215.0, 300.0, y)));
+      float snow = smoothstep(300.0, 430.0, y - n.z * 60.0) * smoothstep(0.52, 0.34, steep + (b.g - 0.5) * 0.30 + (e.r - 0.5) * 0.22 * fine); // северните склонове го пазят по-ниско, стръмните скали го изтърсват
       c = mix(c, vec3(0.80, 0.85, 0.93), snow);
       float nl = dot(n, uLightDir), sun = max(nl, 0.0) * smoothstep(-0.10, 0.25, dot(n0, uLightDir)); vec3 l = uLightCol * sun * 1.12 + uAmb * mix(vec3(0.80, 0.92, 1.12), vec3(1.0), 0.5 + 0.5 * n.y) * (0.55 + 0.45 * n.y);
       l += uLightCol * snow * 0.10 * smoothstep(-0.4, 0.3, nl); c *= mix(0.72, 1.0, smoothstep(-24.0, 60.0, vP.y)); // снегът пропуска светлина; подножието е в сянка
