@@ -14,7 +14,7 @@ function split(k, S) {
   let r = fine.get(k); if (r) return r; const P = S.p[0], I = S.ix, id = new Map(), rep = new Uint16Array(S.n), E = [], M = new Map(), ix = []; for (let i = 0; i < S.n; i++) { const q = P[i * 3] + ',' + P[i * 3 + 1] + ',' + P[i * 3 + 2]; let v = id.get(q); if (v === undefined) id.set(q, v = i); rep[i] = v; }
   const mid = (a, b) => { const q = a < b ? a * 65536 + b : b * 65536 + a; let v = M.get(q); if (v === undefined) { v = S.n + E.length; E.push([a, b]); M.set(q, v); } return v; };
   for (let t = 0; t < I.length; t += 3) { const a = I[t], b = I[t + 1], c = I[t + 2], x = mid(a, b), y = mid(b, c), z = mid(c, a); ix.push(a, x, z, x, b, y, z, y, c, x, y, z); }
-  const uv = new Uint16Array((S.n + E.length) * 2); uv.set(S.uv); E.forEach(([a, b], j) => { for (const q of [0, 1]) uv[(S.n + j) * 2 + q] = (S.uv[a * 2 + q] + S.uv[b * 2 + q]) / 2; }); r = { rep, E, ix, uv }; fine.set(k, r); return r;
+  const uv = new Uint16Array((S.n + E.length) * 2); uv.set(S.uv); E.forEach(([a, b], j) => { for (const q of [0, 1]) uv[(S.n + j) * 2 + q] = (S.uv[a * 2 + q] + S.uv[b * 2 + q]) / 2; });  r = { rep, E, ix, uv }; fine.set(k, r); return r;
 }
 /** Нормали, общи за съвпадащите върхове: съседните кичури нямат ръб помежду си. */
 function normals(p, n, I, rep) {
