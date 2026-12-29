@@ -7,7 +7,7 @@
 ## Какво остава на твоя компютър
 - Името на акаунта, героите, твоите светове и настройките. Паролата не се пази: има само разбъркан отпечатък, по който тя се проверява. Избереш ли да те помни, ключът за вход се пази шифрован от системата.
 - Докладите, пратени от твоя свят (най-много 300).
-- Стоят, докато не ги изтриеш. Героите се трият в играта. При версията, свалена от GitHub, премахването на играта от Windows не изтрива тези файлове: изтрий сам папката `%APPDATA%\Zemia681`, а ако си преместил играта на друг диск, и папката там. При версията от Microsoft Store Windows може да я изтрие заедно с играта.
+- Стоят, докато не ги изтриеш. Героите се трият в играта. При версията, свалена от GitHub, премахването на играта от Windows не изтрива тези файлове: изтрий сам папката `%APPDATA%\Zemia681`. При версията от Microsoft Store Windows може да я изтрие заедно с играта.
 
 ## Когато играеш в свят на приятел
 Светът е на неговия компютър. Той получава името на акаунта, данните за вход, героите ти и съобщенията ти в чата и може да види IP адреса ти. Пази името, отпечатък на паролата или на ключа за вход и героите, докато не изтрие света си. От приложението паролата ти не се праща, освен ако в този свят имаш по-стар акаунт с парола: тогава я въвеждаш веднъж. От браузър паролата се праща. Затова ползвай парола, която нямаш другаде, и влизай при хора, на които вярваш.
@@ -58,7 +58,7 @@
 ## What stays on your computer
 - Your account name, heroes, your own worlds and settings. Your password is not stored: there is only a scrambled fingerprint used to check it. If you choose to be remembered, the sign-in key is stored encrypted by your system.
 - Reports sent from your world (300 at most).
-- They stay until you delete them. Heroes are deleted in the game. With the version downloaded from GitHub, removing the game from Windows does not delete these files: delete the folder `%APPDATA%\Zemia681` yourself, and if you moved the game to another drive, the folder there too. With the Microsoft Store version, Windows may delete it together with the game.
+- They stay until you delete them. Heroes are deleted in the game. With the version downloaded from GitHub, removing the game from Windows does not delete these files: delete the folder `%APPDATA%\Zemia681` yourself. With the Microsoft Store version, Windows may delete it together with the game.
 
 ## When you play in a friend's world
 The world is on your friend's computer. It receives your account name, sign-in data, heroes and chat messages, and can see your IP address. It keeps the name, a fingerprint of your password or sign-in key, and your heroes until your friend deletes the world. The app does not send your password, unless you have an older account with a password in that world: then you enter it once. A browser does send the password. So use a password you have nowhere else, and join people you trust.

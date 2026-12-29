@@ -195,7 +195,7 @@ export function installAccounts(G) {
     const acc = accounts.get(key);
     if (m.mode === 'register') {
       if (acc) return s.error(tx('Този акаунт вече съществува.'), 'auth');
-      const weak = weakPass(m.pass, user); if (weak) return s.error(weak === 'short' ? tx('Паролата трябва да е поне 8 знака.') : tx('Тази парола се отгатва лесно. Избери друга, например три случайни думи.'), 'auth');
+      const weak = storage.local ? null : weakPass(m.pass, user); if (weak) return s.error(weak === 'short' ? tx('Паролата трябва да е поне 8 знака.') : tx('Тази парола се отгатва лесно. Избери друга, например три случайни думи.'), 'auth');
       if (crowded(s)) return s.error(tx('От този адрес днес са направени твърде много акаунти. Опитай пак утре.'), 'rate');
       const a = { key, user, pass: storage.hash(m.pass), chars: [], created: world.now };
       accounts.set(key, bind(a)); return login(s, a);
