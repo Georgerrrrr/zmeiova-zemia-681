@@ -1,7 +1,8 @@
 // Конска поща: маршрут по истинските пътища между два града. Чисти функции: сървърът и клиентът смятат едно и също.
+import { SPEED } from './constants.js';
 import { ROADS, POIS, heightAt, waterAt } from './world.js';
 
-export const RIDE_SPEED = 18, RIDE_FAST = 27; // м/с: почти два пъти по-бързо от собствен кон; дългите пътища се вземат в галоп
+export const RIDE_SPEED = SPEED.mount * 3; // м/с: три пъти по-бързо от собствен кон, навсякъде еднакво
 const EASE = 2.2;                    // секунди тръгване и спиране
 let graph = null; const lines = new Map();
 function edges() {
@@ -23,7 +24,7 @@ export function rideRoute(r) {
   let a = 0, bd = Infinity; for (let i = 0; i < line.length && Math.hypot(line[i][0] - A.x, line[i][1] - A.z) < A.radius * 0.5; i++) { const d = Math.hypot(line[i][0] - r.x, line[i][1] - r.z); if (d < bd) { bd = d; a = i; } }
   let b = line.length - 1; while (b > a + 2 && Math.hypot(line[b - 1][0] - B.x, line[b - 1][1] - B.z) < 7) b--;
   const p = [[r.x, r.z]], len = [0]; for (let i = a; i <= b; i++) { const q = line[i], o = p[p.length - 1], d = Math.hypot(q[0] - o[0], q[1] - o[1]); if (d < 0.5) continue; p.push(q); len.push(len[len.length - 1] + d); }
-  const total = len[len.length - 1], ms = Math.round((total / Math.min(RIDE_FAST, Math.max(RIDE_SPEED, total / 320)) + EASE) * 1000); return { p, len, total, ms };
+  const total = len[len.length - 1], ms = Math.round((total / RIDE_SPEED + EASE) * 1000); return { p, len, total, ms };
 }
 const at = (R, s) => { let lo = 0, hi = R.len.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (R.len[m] <= s) lo = m; else hi = m; } const k = Math.min(1, Math.max(0, (s - R.len[lo]) / Math.max(1e-6, R.len[hi] - R.len[lo]))); return [R.p[lo][0] + (R.p[hi][0] - R.p[lo][0]) * k, R.p[lo][1] + (R.p[hi][1] - R.p[lo][1]) * k]; };
 /** Къде е ездачът ms след тръгването. */

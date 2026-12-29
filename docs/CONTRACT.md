@@ -146,7 +146,7 @@ loot {items:[{item,qty}],gold,xp}   toast {text,kind:'info'|'quest'|'level'|'bos
 ```
 SELF {id,charId,name,race,classId,mounted,visited:[cityIds],profs:{profId:{level,xp}},region,look,level,xp,xpNext,gold,hp,maxHp,res,maxRes,stamina,maxStamina,stats(от deriveStats),x,y,z,dead,combat:bool,rested:bool,
      blessAt: кога хорото дава сила (0, ако не играе). ABILITY.minRange: най-малко разстояние до целта (w_charge, b_leap). Клиентът има и цели 'life:N' (минувачи): те са само на екрана, към сървъра не се пращат.
-     offersOf: в един град най-много 3 поръки заедно с взетите оттам, главната е първа. Конска поща: 18 до 27 м/с.
+     offersOf: в един град най-много 3 поръки заедно с взетите оттам, главната е първа. Конска поща: 30 м/с, три пъти скоростта на собствения кон.
       inventory:[40×null|{item,qty}],equipment:{slot:null|{item}},foods:[{item,until}],cooldowns:{abilityId|'item:<id>':until},gcdUntil,
       quests:{active:[{id,progress:[n…],ready:bool}],done:[ids]},talents:{id:rank},talentPoints,bar:[10],auras:[{aura,until,stacks}],cast:null|{ability,start,end},bind:null|{x,y,z},graves:[[x,z]…] (къде е паднал героят, до 30 мин; [x,z,1] = чакаща торба),pvp,target}
 ENT  {id,kind:'player'|'mob'|'npc'|'grave',name,x,y,z,yaw,anim(+'dead'),hp,maxHp,level,auras,cast,target,

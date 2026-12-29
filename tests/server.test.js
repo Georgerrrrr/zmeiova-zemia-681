@@ -603,7 +603,7 @@ test('странноприемници: стопанинът прави дом, 
 });
 
 test('конска поща: вози по пътя между всички градове, никой не я закача, слиза в града', async () => {
-  const { CITIES, heightAt, isSea } = await import('../shared/world.js'), { rideRoute, ridePose } = await import('../shared/ride.js');
+  const { CITIES, heightAt, isSea } = await import('../shared/world.js'), { rideRoute, ridePose, RIDE_SPEED } = await import('../shared/ride.js'); assert.equal(RIDE_SPEED, SPEED.mount * 3);
   for (const x of CITIES) for (const y of CITIES) if (x !== y) { const R = rideRoute({ from: x.id, to: y.id, x: x.x + 10, z: x.z, t0: 0 }); assert.ok(R && R.total > 300 && R.ms < 480e3, `${x.id} → ${y.id}`); }
   { const R = rideRoute({ from: 'pliska', to: 'serdika', x: CITIES[0].x + 10, z: CITIES[0].z, t0: 0 }); let o = ridePose(R, 0); for (let t = 50; t <= R.ms; t += 50) { const q = ridePose(R, t), d = Math.hypot(q.x - o.x, q.z - o.z); assert.ok(d < 2.9, 'без скокове'); assert.ok(Math.abs(q.y - o.y) < 3, 'без пропадане'); o = q; } }
   const { run, client, game, storage, world } = setup(), a = client().enter('pytnik1', 'Пътник'); a.p.visited.push('odesos'); a.p.gold = 500;

@@ -2,6 +2,8 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.62', date: '2026-12-29',
+    changed: [['Конската поща вози три пъти по-бързо от собствения ти кон', 'The horse post carries you three times faster than your own horse']] },
   { v: '0.3.61', date: '2026-12-29',
     added: [['Посочиш ли нещо с мишката, виждаш какво е, а за врагове и суровини от поръка и колко ти остават', 'Point at anything to see what it is, and for quest enemies and materials how many are left'],
       ['Клик върху поръка вдясно я прави главна и показва накратко какво да правиш и къде', 'Click a quest on the right to make it the main one and see briefly what to do and where'],
