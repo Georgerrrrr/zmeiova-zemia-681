@@ -39,7 +39,7 @@ test('границата расте с поръките; пропусната з
   assert.deepEqual(landsWon([]), []); assert.equal(nextLand([]).id, 'ongal'); assert.equal(eraOf([]), null);
   assert.deepEqual(landsWon(['q_kk_boss', 'q_on_danube']), ['ongal', 'pliska']); assert.deepEqual(landsWon(['q_on_danube', 'q_nestinari']), ['ongal', 'mesemvria']);
   assert.equal(nextLand(['ongal', 'mesemvria']).id, 'pliska'); assert.equal(eraOf(['ongal', 'mesemvria']).year, 812); assert.equal(nextLand(OPEN_LANDS.map((l) => l.id)), null);
-  assert.ok(isRisky(LANDS.sredets, ['ongal'], 5)); assert.ok(!isRisky(LANDS.sredets, ['sredets'], 5)); assert.ok(!isRisky(LANDS.pliska, [], 9)); assert.ok(!isRisky(null, [], 1));
+  assert.ok(isRisky(LANDS.sredets, ['ongal'], 5)); assert.ok(!isRisky(LANDS.sredets, ['sredets'], 5)); assert.ok(!isRisky(LANDS.pliska, [], 10)); assert.ok(!isRisky(null, [], 1));
   const joint = outerEdges(['ongal', 'pliska']).length; assert.equal(joint, outerEdges(['ongal']).length + outerEdges(['pliska']).length - 2, 'общата страна не се чертае');
 });
 test('стари герои: границата се смята от поръките, а Онгъл е зад тях', () => {

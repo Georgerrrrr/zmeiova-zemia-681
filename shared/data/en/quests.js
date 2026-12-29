@@ -41,7 +41,7 @@ const out = { QUESTS: {
     'The fishermen heard oars. Last night I heard them too. East of the gate we keep a watchtower above the Danube, but since morning nobody has waved to me from it. Go, stand on the bank and count the masts for me. If you meet men in Roman cloaks, they are counting too. Us.',
     'Seven in this bend alone? Then it is true. Emperor Constantine has come himself, with an army by land and a fleet by river. Well. At least we no longer have to guess. Sit, drink some water, and then go to Turdan, on the rampart. He already smells smoke.'),
   q_on_reeds: Q('Fire in the Reeds',
-    'Smell that. It is not our smoke. The Romans cannot get through the reeds, so they burn them. Once they are gone, the water will let them past the rampart. There are six of them to the west of here, along the shore of the lake. Reach them before the wind turns.',
+    'Smell that. It is not our smoke. The Romans cannot get through the reeds, so they burn them. Once they are gone, the water will let them past the rampart. There are six of them to the southwest of here, along the shore of the lake. Reach them before the wind turns.',
     'The wind turned, but there is nothing left to burn. Good work. The bad part is that now they know that we know. The Khan calls you to the fire. Tomorrow they will come through the gate.'),
   q_on_horn: Q('Horn for Bows',
     'A good bow is wood, horn and sinew, glued together and left to wait a whole winter. The winter is behind me, but I am out of horn. The antlered stags graze to the south, beyond the ford, and up through the forest. Three horns and four bones. And see that they are not cracked.',
