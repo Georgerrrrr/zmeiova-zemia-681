@@ -9,6 +9,7 @@ import { createStorage } from '../server/storage.js';
 import { startServer } from '../server/index.js';
 import { createAccounts } from '../desktop/accounts.js';
 import { createHeroStore } from '../desktop/heroes.js';
+import { worldKey } from '../client/js/core/accountkey.js';
 
 const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'z681-acc-'));
 const safeStorage = { isEncryptionAvailable: () => true, getSelectedStorageBackend: () => 'gnome_libsecret', encryptString: (s) => Buffer.from(s).map((b) => b ^ 7), decryptString: (b) => Buffer.from(b).map((x) => x ^ 7).toString() };
@@ -65,4 +66,8 @@ test('лесните пароли не стават, а налучкването
   for (let i = 0; i < 10; i++) assert.equal(go('x' + i, app('b')), 'link'); assert.equal(go('x99', app('b')), 'rate', 'друг адрес също чака'); assert.equal(go('dom', app('a')), 'ok', 'собственикът влиза от своя адрес');
   for (let i = 0; i < 40; i++) { go('y' + i, app('b')); } let tries = 0; for (let i = 0; i < 60; i++) if (go('z' + i, app('b')) === 'link') tries++; assert.ok(tries <= 3, 'най-много опит в минута: ' + tries);
   t += 61e3; assert.equal(go('nov', app('a')), 'ok', 'от нов адрес след минута');
+});
+
+test('паролата, питана отново в играта, дава същия ключ за света като приложението', () => {
+  const w = 'c'.repeat(32); for (const [user, pass] of [['Asen', 'tri-dumi-tuk1'], ['Звезда_9', 'дълга парола на кирилица, над шейсет и четири байта']]) { const a = app(); a.login({ mode: 'register', user, pass }); assert.equal(worldKey(a.current().user, pass, w), a.forWorld(w).key); assert.notEqual(worldKey(user, pass + '1', w), a.forWorld(w).key); }
 });
