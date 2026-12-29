@@ -9,7 +9,7 @@ const HAIR = {
   f: [T('Кок'), T('Дълга'), T('Венец от плитка'), T('Плитка назад'), T('Разрошена'), T('Две плитки'), T('До брадичката'), T('С бретон'), T('Плитка през рамо'), T('Полувдигната'), T('Висока опашка'), T('Къдрава')],
 };
 const BEARD = [T('Гладко лице'), T('Мустак'), T('Къса'), T('Дълга'), T('Козя'), T('Пълна'), T('Сплетена'), T('Бакенбарди')];
-const EAR = { f: [T('Без обици'), T('Халки'), T('Капки'), T('Лунници'), T('Гроздовидни'), T('Трикатни'), T('Жълтици'), T('Перли')], m: [T('Без обица'), T('Халка'), T('Капка'), T('Лунница'), T('Гроздовидна'), T('Трикатна'), T('Жълтици'), T('Перла')] };
+const EAR = { f: [T('Без обици'), T('Халки'), T('Капки'), T('Лунници'), T('Гроздове'), T('Трикатни'), T('Жълтици'), T('Перли')], m: [T('Без обица'), T('Халка'), T('Капка'), T('Лунница'), T('Грозд'), T('Трикатна'), T('Жълтици'), T('Перла')] };
 const MARK = [T('Знак на рода'), T('Чисто лице'), T('Белег на веждата'), T('Белег на бузата'), T('Лунички'), T('Бенка'), T('Бойни краски'), T('Вълчи резки')];
 const BUILD = { m: [T('Обичаен'), T('Жилав'), T('Плещест'), T('Едър')], f: [T('Обичайна'), T('Жилава'), T('Плещеста'), T('Едра')] };
 const AGE = { m: [T('Млад'), T('Зрял'), T('Възрастен')], f: [T('Млада'), T('Зряла'), T('Възрастна')] };
@@ -59,10 +59,10 @@ const shots = new Map(), PX = () => Math.round(76 * Math.min(2, Math.max(1.5, de
 const keep = (k, cv) => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); shots.set(k, c); if (shots.size > 160) shots.delete(shots.keys().next().value); };
 export const BARE = { chest: 'start_robe', legs: 'start_pants', feet: 'start_shoes' };
 /** Картинка в копче. show(p) я иска; вече рисуваното излиза веднага, старата остава, докато дойде новата. */
-export function thumb(pv) {
-  const cv = h('canvas', { width: PX(), height: PX(), 'aria-hidden': 'true' }), el = h('span', { class: 'thumb wait' }, cv); let has = '', job = null;
+export function thumb(pv, k0 = 1) {
+  const n = Math.round(PX() * k0), cv = h('canvas', { width: n, height: n, 'aria-hidden': 'true' }), el = h('span', { class: 'thumb wait' }, cv); let has = '', job = null;
   return { el, show(p) {
-    const k = JSON.stringify(p); if (k === has) return; const hit = shots.get(k), put = (c) => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(c, 0, 0, cv.width, cv.height); has = k; el.classList.remove('wait'); };
+    const k = JSON.stringify(p) + n; if (k === has) return; const hit = shots.get(k), put = (c) => { const g = cv.getContext('2d'); g.clearRect(0, 0, cv.width, cv.height); g.drawImage(c, 0, 0, cv.width, cv.height); has = k; el.classList.remove('wait'); };
     if (hit) { shots.delete(k); shots.set(k, hit); put(hit); return; }
     if (!job) { job = document.createElement('canvas'); job.width = job.height = cv.width; } const mine = job; pv.bust(p, mine, () => { keep(k, mine); put(mine); });
   } };
@@ -85,7 +85,7 @@ export function lookEditor({ C, pv, apply }) {
   // всяка част е { el, sync(L) }: копчетата се правят веднъж, после само се отбелязват
   const head = (t, now) => h('h4', { class: 'lh' }, t, now);
   function tiles(title, key, n, names, aim, shot, cls = '') {
-    const now = h('em'), T1 = Array.from({ length: n }, (_, i) => { const t = thumb(pv), label = names ? names[i] : T('Лице {n}', { n: i + 1 }); return { t, b: h('button', { type: 'button', class: 'tile', 'data-k': key, 'data-v': i, 'aria-label': label, title: label, onclick: () => set(key, i, aim) }, t.el, names ? h('span', null, label) : null) }; });
+    const now = h('em'), T1 = Array.from({ length: n }, (_, i) => { const t = thumb(pv, cls ? 1.4 : 1), label = names ? names[i] : T('Лице {n}', { n: i + 1 }); return { t, b: h('button', { type: 'button', class: 'tile', 'data-k': key, 'data-v': i, 'aria-label': label, title: label, onclick: () => set(key, i, aim) }, t.el, names ? h('span', null, label) : null) }; });
     return { el: h('section', null, title ? head(title, now) : null, h('div', { class: 'tiles ' + cls }, T1.map((x) => x.b))), sync(L) { T1.forEach(({ t, b }, i) => { b.classList.toggle('on', L[key] === i); b.setAttribute('aria-pressed', String(L[key] === i)); t.show(shot(i)); }); } };
   }
   function colors(title, key, list, aim, val = (i) => list[i]) {
@@ -107,14 +107,14 @@ export function lookEditor({ C, pv, apply }) {
     fill(tabs, TABS.filter(([k]) => k !== 'beard' || sex === 'm').map(([k, t]) => h('button', { type: 'button', role: 'tab', 'data-tab': k, class: k === tab ? 'on' : '', 'aria-selected': String(k === tab), onclick: () => { if (tab === k) return apply(AIM[k]); tab = k; build(); body.scrollTop = 0; apply(AIM[k]); } }, t)));
     parts = {
       face: () => [tiles('', 'face', FACES, null, 'face', (i) => ({ ...base({ face: i }), view: 'face' }), 'big'), seg(T('Години'), 'age', AGE[sex], 'face'), colors(T('Кожа'), 'skin', R.skins, 'face'), colors(T('Очи'), 'iris', R.eyes, 'face', (i) => i), traits()],
-      hair: () => [tiles('', 'hair', LOOK.hair, HAIR[sex], 'hair', (i) => ({ ...base({ hair: i }), view: 'hair' }), 'wide'), colors(T('Цвят'), 'hairColor', R.hairColors, 'hair')],
-      beard: () => [tiles('', 'beard', LOOK.beard, BEARD, 'beard', (i) => ({ ...base({ beard: i }), view: 'beard' }), 'wide'), colors(T('Цвят'), 'hairColor', R.hairColors, 'beard')],
+      hair: () => [colors(T('Цвят'), 'hairColor', R.hairColors, 'hair'), tiles('', 'hair', LOOK.hair, HAIR[sex], 'hair', (i) => ({ ...base({ hair: i }), view: 'hair' }), 'wide')],
+      beard: () => [colors(T('Цвят'), 'hairColor', R.hairColors, 'beard'), tiles('', 'beard', LOOK.beard, BEARD, 'beard', (i) => ({ ...base({ beard: i }), view: 'beard' }), 'wide')],
       deco: () => [tiles(sex === 'f' ? T('Обици') : T('Обица'), 'ear', LOOK.ear, EAR[sex], 'ear', (i) => ({ ...base({ ear: i, face: 0, age: 0, iris: 0 }), view: 'ear' })), tiles(T('Белези'), 'mark', LOOK.mark, MARK, 'face', (i) => ({ ...base({ mark: i }), view: 'face' }))],
-      body: () => [tiles(T('Телосложение'), 'build', LOOK.build, BUILD[sex], 'body', (i) => ({ ...base({ build: i, hair: C.look.hair, beard: C.look.beard, face: 0, age: 0, iris: 0 }), view: 'body' }), 'tall'), colors(T('Кожа'), 'skin', R.skins, 'body')],
+      body: () => [colors(T('Кожа'), 'skin', R.skins, 'body'), tiles(T('Телосложение'), 'build', LOOK.build, BUILD[sex], 'body', (i) => ({ ...base({ build: i, hair: C.look.hair, beard: C.look.beard, face: 0, age: 0, iris: 0 }), view: 'body' }), 'tall')],
     }[tab](); body.dataset.tab = tab; fill(body, parts.map((p) => p.el)); sync();
   }
   /** Лицата тръгват да се рисуват, още докато играчът чете призванията. */
-  const warm = () => { for (let i = 0; i < FACES; i++) thumb(pv).show({ ...base({ face: i }), view: 'face' }); };
+  const warm = () => { for (let i = 0; i < FACES; i++) thumb(pv, 1.4).show({ ...base({ face: i }), view: 'face' }); };
   function sync() { pv.drop(); for (const p of parts) p.sync(C.look); undo.disabled = !past.length; }
   return { el, build, warm, aim: () => AIM[tab], forget() { past = []; lastKey = ''; } };
 }
