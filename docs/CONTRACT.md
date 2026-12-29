@@ -115,7 +115,7 @@ auth {mode:'login'|'register',user,pass,app?,appUser?} | {mode:'app',app,appUser
 move {x,y,z,yaw,anim}                         // ~15/сек; anim: idle|walk|run|sprint|jump|swim|block|sit|ride
 target {id|null}   attack {on:bool}           // автоатака по целта
 cast {ability,tgt?}   cancelCast {}   dodge {dx,dz}   block {on}
-gather {node}                                 // един удар; клиентът го праща на ~0.7сек
+gather {node}  /* с ръце: PICK_MS изчакване, SELF.cast {ability:'gather'}; тръгване или cancelCast го спира */                                 // един удар; клиентът го праща на ~0.7сек
 interact {id}                                 // NPC, гроб
 equip {inv:индекс}  unequip {slot}  use {inv}  moveItem {from,to,qty?}  dropItem {inv,qty}  (унищожава)
 craft {recipe,qty}   build {piece,x,y,z,rot}   demolish {id}   useStruct {id}   // врата, легло (точка на прераждане), сандък
@@ -145,6 +145,8 @@ loot {items:[{item,qty}],gold,xp}   toast {text,kind:'info'|'quest'|'level'|'bos
 ```
 ```
 SELF {id,charId,name,race,classId,mounted,visited:[cityIds],profs:{profId:{level,xp}},region,look,level,xp,xpNext,gold,hp,maxHp,res,maxRes,stamina,maxStamina,stats(от deriveStats),x,y,z,dead,combat:bool,rested:bool,
+     blessAt: кога хорото дава сила (0, ако не играе). ABILITY.minRange: най-малко разстояние до целта (w_charge, b_leap). Клиентът има и цели 'life:N' (минувачи): те са само на екрана, към сървъра не се пращат.
+     offersOf: в един град най-много 3 поръки заедно с взетите оттам, главната е първа. Конска поща: 18 до 27 м/с.
       inventory:[40×null|{item,qty}],equipment:{slot:null|{item}},foods:[{item,until}],cooldowns:{abilityId|'item:<id>':until},gcdUntil,
       quests:{active:[{id,progress:[n…],ready:bool}],done:[ids]},talents:{id:rank},talentPoints,bar:[10],auras:[{aura,until,stacks}],cast:null|{ability,start,end},bind:null|{x,y,z},graves:[[x,z]…] (къде е паднал героят, до 30 мин; [x,z,1] = чакаща торба),pvp,target}
 ENT  {id,kind:'player'|'mob'|'npc'|'grave',name,x,y,z,yaw,anim(+'dead'),hp,maxHp,level,auras,cast,target,
