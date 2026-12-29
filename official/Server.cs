@@ -139,6 +139,7 @@ class Server : Form {
   void Leave() { if (leaving) return; leaving = true; tick.Stop(); tray.Visible = false; Awake(false); Application.Exit(); }
   protected override void OnFormClosing(FormClosingEventArgs e) {
     if (!leaving && e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; HideIt(); return; }
+    if (!leaving && e.CloseReason == CloseReason.TaskManagerClosing) { e.Cancel = true; Stop(); return; } // „Край на задачата“: спира, но записва
     if (!leaving && e.CloseReason == CloseReason.WindowsShutDown && p != null) { Stop(); try { p.WaitForExit(4000); } catch { } tray.Visible = false; }
     base.OnFormClosing(e);
   }
