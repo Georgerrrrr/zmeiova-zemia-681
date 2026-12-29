@@ -52,6 +52,12 @@ export function ribbon(G, c, pts, wd, col, w, R, o = {}) {
   for (let i = 0; i < n; i++) { const v = v0 + i * 2; G.quad(v, v + 1, v + 3, v + 2); } G.uvs = uv;
 }
 
+/** Един косъм: тънка лента, която изтънява към върха. */
+export function wisp(G, c, pts, r, col, w) {
+  const v0 = G.p.length / 3, n = pts.length - 1, cc = lin(col); for (let i = 0; i <= n; i++) { const p = pts[i], q = pts[Math.min(n, i + 1)], o = pts[Math.max(0, i - 1)], d = G.nrm(q[0] - o[0], q[1] - o[1], q[2] - o[2]), N = G.nrm(p[0] - c[0], (p[1] - c[1]) * 0.6, p[2] - c[2]), X = G.nrm(d[1] * N[2] - d[2] * N[1], d[2] * N[0] - d[0] * N[2], d[0] * N[1] - d[1] * N[0]), k = r * (1 - 0.8 * i / n); for (const s of [-1, 1]) { const v = G.vert(p[0] + X[0] * s * k, p[1] + X[1] * s * k, p[2] + X[2] * s * k, 0, 0, cc, w); for (let j = 0; j < 3; j++) G.n[v * 3 + j] = N[j]; } }
+  for (let i = 0; i < n; i++) { const v = v0 + i * 2; G.quad(v, v + 1, v + 3, v + 2); }
+}
+
 /** env: { B, HC, onHead }. Връща точката на събиране (за плитка, кок, опашка). */
 export function groom(G, a, st, { B, HC, onHead }) {
   const { f, hairC: c } = a, S = styleOf(a, st), lo = G.q < 0.45, hi = G.q > 0.75, ux = G.q > 1.2, hat = !!a.covers, full = a.covers === 'full', R = rnd(41 + st * 7), em = a.race === 'samodiva' ? 0.13 : 0, rec = f ? 0 : 0.03 + 0.20 * smooth(0.4, 1, a.age || 0);
