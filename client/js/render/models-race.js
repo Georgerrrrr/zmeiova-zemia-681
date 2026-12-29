@@ -64,9 +64,9 @@ const FACES = {
 export function raceFace(a) {
   const m = FACES[a.race]; if (!m || a.kid) return; const p = a.hs.p, [ex, ey] = a.hs.eye, E = a.f ? 0.5 : 1, K = a.f ? 0.75 : 1.0, g = (v, c, s) => Math.exp(-(((v - c) / s) ** 2));
   if (a.race === 'bulgar') { // издължен череп: превързван от люлката
-    const T = (y) => smooth(0.030, 0.135, y); for (let i = 0; i < p.length; i += 3) { const y = p[i + 1], t = T(y); if (t <= 0) continue; p[i + 1] = y + 0.034 * t; p[i + 2] -= 0.040 * t; p[i] *= 1 - 0.07 * t; }
-    const r0 = a.hs.r, inv = (Y) => { let l = Y - 0.035, h = Y; for (let k = 0; k < 12; k++) { const m = (l + h) / 2; m + 0.034 * T(m) < Y ? l = m : h = m; } return (l + h) / 2; }; // косата и шапките следват новата форма
-    a.hs.r = (ph, th) => { const s = Math.sin(th), X = s * Math.sin(ph), Y = Math.cos(th), Z = s * Math.cos(ph); if (Y < 0.05) return r0(ph, th); let l = 0.05, h = 0.28; for (let k = 0; k < 12; k++) { const m = (l + h) / 2, y = inv(Y * m), t = T(y), x = X * m / (1 - 0.07 * t), z = Z * m + 0.040 * t, q = Math.hypot(x, y, z) || 1e-6; q < r0(Math.atan2(x, z), Math.acos(Math.max(-1, Math.min(1, y / q)))) ? l = m : h = m; } return (l + h) / 2; };
+    const T = (y) => smooth(0.030, 0.135, y); for (let i = 0; i < p.length; i += 3) { const y = p[i + 1], t = T(y); if (t <= 0) continue; p[i + 1] = y + 0.017 * t; p[i + 2] -= 0.022 * t; p[i] *= 1 - 0.04 * t; }
+    const r0 = a.hs.r, inv = (Y) => { let l = Y - 0.035, h = Y; for (let k = 0; k < 12; k++) { const m = (l + h) / 2; m + 0.017 * T(m) < Y ? l = m : h = m; } return (l + h) / 2; }; // косата и шапките следват новата форма
+    a.hs.r = (ph, th) => { const s = Math.sin(th), X = s * Math.sin(ph), Y = Math.cos(th), Z = s * Math.cos(ph); if (Y < 0.05) return r0(ph, th); let l = 0.05, h = 0.28; for (let k = 0; k < 12; k++) { const m = (l + h) / 2, y = inv(Y * m), t = T(y), x = X * m / (1 - 0.04 * t), z = Z * m + 0.022 * t, q = Math.hypot(x, y, z) || 1e-6; q < r0(Math.atan2(x, z), Math.acos(Math.max(-1, Math.min(1, y / q)))) ? l = m : h = m; } return (l + h) / 2; };
   }
   for (let i = 0; i < p.length; i += 3) {
     let x = p[i], y = p[i + 1], z = p[i + 2]; const ax = Math.abs(x), sg = Math.sign(x), fr = smooth(0.03, 0.08, z); if (z < -0.03 || y < -0.16) continue; const fc = smooth(-0.03, 0.04, z);
