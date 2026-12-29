@@ -9,7 +9,7 @@ export const anatLoaded = () => wait || (wait = fetch(new URL('../../assets/mode
 export const anatRaw = () => raw;
 export function setAnat(b) {
   raw = b; const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))); const g = (T, k) => new T(b, 4 + n + H[k][0], H[k][1]);
-  A = { H, hv: H.hv, gv: H.gv, hp: g(Int16Array, 'hp'), lip: g(Uint8Array, 'lip'), lid: g(Uint8Array, 'lidw'), hi: [0, 1, 2].map((i) => g(Uint16Array, 'hi' + i)), gp: g(Int16Array, 'gp'), gi: [0, 1, 2].map((i) => g(Uint16Array, 'gi' + i)), t: [g(Int16Array, 'tm'), g(Int16Array, 'tf')], hr: [0, 1, 2].map((i) => g(Int16Array, 'hr' + i)) }; return true;
+  A = { H, hv: H.hv, gv: H.gv, hp: g(Int16Array, 'hp'), lip: g(Uint8Array, 'lip'), lid: g(Uint8Array, 'lidw'), hi: [0, 1, 2].map((i) => g(Uint16Array, 'hi' + i)), gp: g(Int16Array, 'gp'), gene: H.gene ? new Uint8Array(b, 4 + n + H.gene[0], H.gene[1]) : null, gi: [0, 1, 2].map((i) => g(Uint16Array, 'gi' + i)), t: [g(Int16Array, 'tm'), g(Int16Array, 'tf')], hr: [0, 1, 2].map((i) => g(Int16Array, 'hr' + i)) }; return true;
 }
 export const LID = () => A ? A.H.lid : 0.62;
 

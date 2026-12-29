@@ -14,7 +14,8 @@ const BODY = {
   samodiva: { k: 1.065, sh: -0.022, w: 0.84, d: 0.86, arm: 0.80, leg: 0.84, head: 0.945, neck: 0.024 },
 };
 const BODYF = { bulgar: { k: 0.875, sh: 0.024, w: 1.16, d: 1.14, arm: 1.15, leg: 1.12 }, slav: { k: 1.03, w: 1.09, sh: 0.018 }, thracian: { k: 0.975, sh: -0.010, w: 0.88 }, romei: { k: 0.93 }, zmey: { k: 1.035, sh: 0.022, w: 1.08, d: 1.06, arm: 1.10 }, samodiva: { k: 1.05, w: 0.87, sh: -0.016 } };
-export const bodyOf = (a) => a.kid || !BODY[a.race] ? null : a.f ? { ...BODY[a.race], ...BODYF[a.race] } : BODY[a.race];
+const BUILD = [null, { w: 0.92, d: 0.90, arm: 0.88, leg: 0.90, sh: -0.012 }, { w: 1.07, d: 1.05, arm: 1.16, leg: 1.09, sh: 0.016 }, { w: 1.17, d: 1.24, arm: 1.14, leg: 1.16, sh: 0.008 }]; // обичайно, жилаво, плещесто, едро
+export const bodyOf = (a) => { if (a.kid || !BODY[a.race]) return null; const b = a.f ? { ...BODY[a.race], ...BODYF[a.race] } : BODY[a.race], q = BUILD[a.build | 0]; return q ? { ...b, w: b.w * q.w, d: b.d * q.d, arm: b.arm * q.arm, leg: b.leg * q.leg, sh: b.sh + q.sh } : b; };
 
 /** Премерва готовата фигура към телосложението: полето е непрекъснато, затова пластовете дрехи не се разминават. lr: върховете на крачолите. */
 export function shapeBody(G, b, lr) {

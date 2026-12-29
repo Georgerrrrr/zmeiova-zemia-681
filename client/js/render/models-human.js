@@ -5,6 +5,7 @@ import { L } from './models-mat.js';
 import { RigDef, HB } from './models-rig.js';
 import { HR, anat, headShape, torsoR, torsoZ, lodOf } from './models-anat.js';
 import { hair, brows } from './models-hair.js';
+import { genes, applyGenes, wrinkle as crease } from './models-face.js';
 import { yoke } from './models-yoke.js';
 import { dress, mark, CAPE } from './models-wear.js';
 import { wearHead } from './models-wear-head.js';
@@ -203,7 +204,7 @@ function head(G, a) {
       if (!f && !a.kid && y < -0.02 && z > -0.02) { const j = smooth(-0.022, -0.055, y + (ax - 0.05) * 0.5) * smooth(-0.155, -0.12, y) * (1 - lp); c = mix(c, hc, j * (a.beard >= 2 ? 0.72 : a.stubble ? 0.24 : 0.12)); }
       if (lp > 0.45) { const m = smooth(0.45, 0.85, lp) * smooth(0.034, 0.024, ax) * smooth(0.016, 0.010, Math.abs(y + 0.0625)); c = mix(c, lip, m); }
       const hl = 0.066 - smooth(0.03, 0.075, ax) * 0.045 + smooth(0.05, -0.05, z) * -0.11, sc = smooth(hl - 0.004, hl + 0.014, y) * smooth(0.105, 0.085, z + (y - 0.07) * 0.2); if (y > -0.09 && sc > 0) c = mix(c, hc, sc * (bald ? 0.30 : a.covers === 'full' ? 0.5 : 0.92));
-      c = skinPaint(a, c, x, y, z, ax); const w = ld > 0.02 && z > 0.05 ? [[B.lids, ld], [B.head, 1 - ld]] : y < -0.10 ? torsoWN(x, cy + y) : B.head; const vl = cy + y; G.vert(cx + x, vl, cz + z, Math.atan2(x, z) * 0.55, y * 5, c, w);
+      c = skinPaint(a, c, x, y, z, ax); const wr = crease(old, x, y, z, eyP); if (wr > 0.02) c = mix(c, dk, wr * 0.75); const w = ld > 0.02 && z > 0.05 ? [[B.lids, ld], [B.head, 1 - ld]] : y < -0.10 ? torsoWN(x, cy + y) : B.head; const vl = cy + y; G.vert(cx + x, vl, cz + z - wr * 0.0011, Math.atan2(x, z) * 0.55, y * 5, c, w);
     }
     for (let i = 0; i < T.length; i += 3) G.tri(v0 + T[i], v0 + T[i + 1], v0 + T[i + 2]); G.finish(v0, i0);
     if (f || a.kid) for (let i = 0; i <= mx; i++) { // омекотени сенки: нормалите клонят към гладката форма на главата
@@ -279,7 +280,7 @@ const SH = { bulgar: L.shev1, slav: L.shev2, thracian: L.shev3, romei: L.shev3, 
 /** Изгражда цялата фигура. a: резултат от resolveLook(). */
 export function buildHuman(a, q = 1) {
   const G = new Geo(q), { f } = a, bd = bodyOf(a); G.cloth = f || a.kid ? 1 : 2; const sh = SH[a.race] ?? L.shev1, LG = a.legs; let T = a.torso; if (f && /^(robe|shirt|tunic)$/.test(T.style)) T = { ...T, long: T.style === 'robe', style: 'sukman', col: T.style === 'robe' ? T.col : T.vest || T.col || '#5a2a2a' }; const skin = a.skin;
-  a.age = a.age ?? 0; a.hs = headShape(f, a.age, a.lean || 0); cur = a; kid = !!a.kid; if ((f || kid) && a.hs) feminine(a); if (kid && a.hs) childish(a); if (a.hs) { raceFace(a); G.hr = 1; if (a.face) { const p = a.hs.p, [f0, f1, f2, f3] = a.face; for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2], ax = Math.abs(x), g = (v, m, s) => Math.exp(-(((v - m) / s) ** 2)), fr = smooth(0.03, 0.08, z); const ns = g(ax, 0, 0.016) * g(y, -0.026, 0.024) * smooth(0.09, 0.108, z); p[i + 2] = z + (f ? 0.003 : 0.006) * f0 * ns + 0.003 * f3 * g(y, 0.030, 0.012) * fr * (f ? 0.3 : 1); p[i + 1] = y - 0.003 * f1 * ns; p[i] = x * (1 + (f ? 0.05 : 0.10) * f1 * g(y, -0.075, 0.032) + 0.24 * f2 * ns + 0.05 * f3 * g(y, -0.02, 0.03)); p[i + 1] += (f ? 0.004 : 0.007) * f2 * smooth(-0.045, -0.115, y) * smooth(-0.15, -0.115, y) * fr; } } }
+  a.age = a.age ?? 0; a.hs = headShape(f, a.age, a.lean || 0); cur = a; kid = !!a.kid; if ((f || kid) && a.hs) feminine(a); if (kid && a.hs) childish(a); if (a.hs) { raceFace(a); G.hr = 1; if (a.gn) applyGenes(a.hs, genes({ ...a.gn, f, race: a.race, age: a.age, amt: kid ? 0.35 : 1 }), f); }
   head(G, a);
   if (!a.hs) { G.set(skin, L.skin, 0.05); torso(G, f, 1.36, 1.575, 0, { uv: [2, 1] }); }
   // --- риза отдолу (винаги бяла, с шевици) ---
