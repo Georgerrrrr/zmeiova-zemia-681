@@ -28,6 +28,10 @@ test('официален свят: донесен герой не се прие�
   const again = world(true, w.st.json).join('krum', 'login'); assert.deepEqual(again.chars().map((x) => x.name), ['Аспарух'], 'след рестарт');
 });
 
+test('соло изданието влиза само със служебната си парола; навсякъде другаде тя е твърде лесна', () => {
+  for (const local of [true, false]) { const log = [], g = createGame({ storage: { load: () => null, save() {}, hash: (p) => p, verify: (a, b) => a === b, local }, now: () => 1.7e12 }); g.connect((m) => log.push(m), { admin: true }).receive({ t: 'auth', mode: 'register', user: 'solo', pass: 'solo-681' }); assert.equal(log.some((m) => m.t === 'authOk'), local); }
+});
+
 test('официален свят: и местният компютър не е админ', async () => {
   for (const official of [false, true]) {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'of-')), s = await startServer({ port: 0, host: '127.0.0.1', saveDir: dir, official }), ws = new WebSocket(`ws://127.0.0.1:${s.port}/ws`), log = [];
