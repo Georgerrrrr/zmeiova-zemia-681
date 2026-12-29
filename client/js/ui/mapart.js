@@ -1,4 +1,4 @@
-// Рисува релефната карта на България (DEM, реки, граница) в платно, което ползват голямата карта и миникартата.
+// Рисува релефната карта (DEM, море, реки) в платно, което ползват голямата карта и миникартата.
 import { RIVER_PATHS, regionAt } from '../../../shared/world.js';
 import { POIS } from '../../../shared/geo.js';
 import * as GD from '../../shared/geodata.js';
@@ -10,7 +10,9 @@ const { nx, nz, width: W, depth: D } = GEO;
 export const SCALE = 0.25; // px на метър в основната картина
 export const MW = Math.round(W * SCALE), MH = Math.round(D * SCALE);
 export const toMap = (x, z) => [(x + W / 2) * SCALE, (z + D / 2) * SCALE];
-let art = null, building = null;
+let art = null, sea = null, building = null;
+/** Само морето, прозрачно другаде: слага се над мъглата и земите, та брегът да ги реже. */
+export const seaArt = () => sea;
 
 export function borderPath(ctx, f = toMap) { ctx.beginPath(); for (let i = 0; i < BORDER.length; i++) { const [x, y] = f(BORDER[i][0], BORDER[i][1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); } ctx.closePath(); }
 export function riverPaths(ctx, f, k, min = 1) { ctx.lineJoin = ctx.lineCap = 'round'; for (const r of RIVERS) { ctx.lineWidth = Math.max(min, r.width * k); ctx.beginPath(); r.points.forEach((p, i) => { const [x, y] = f(p[0], p[1]); if (i) ctx.lineTo(x, y); else ctx.moveTo(x, y); }); ctx.stroke(); } }
@@ -27,20 +29,21 @@ export function mapArt() {
     for (let i = 0; i < n; i++) { let v = raw.charCodeAt(i * 2) | (raw.charCodeAt(i * 2 + 1) << 8); if (v > 32767) v -= 65536; dem[i] = v; }
     const c = document.createElement('canvas'); c.width = MW; c.height = MH; const g = c.getContext('2d', { willReadFrequently: true });
     g.fillStyle = '#000'; g.fillRect(0, 0, MW, MH); g.filter = 'blur(1.2px)'; g.fillStyle = '#f00'; borderPath(g); g.fill(); g.filter = 'none';
-    const img = g.getImageData(0, 0, MW, MH), px = img.data, o = [0, 0, 0], kx = (nx - 1) / (MW - 1), kz = (nz - 1) / (MH - 1);
+    // Очертанието BORDER служи само за сметка къде е брегът. Днешни граници на картата няма: релефът е еднакъв навсякъде.
+    const img = g.getImageData(0, 0, MW, MH), px = img.data, wet = new ImageData(MW, MH), wp = wet.data, o = [0, 0, 0], kx = (nx - 1) / (MW - 1), kz = (nz - 1) / (MH - 1);
     const at = (fx, fz) => { const x = Math.min(nx - 2, fx | 0), z = Math.min(nz - 2, fz | 0), a = fx - x, b = fz - z, i = z * nx + x; return (dem[i] * (1 - a) + dem[i + 1] * a) * (1 - b) + (dem[i + nx] * (1 - a) + dem[i + nx + 1] * a) * b; };
+    const rim = toMap(Math.max(...BORDER.map((p) => p[0])), 0)[0] - 4; // източно от последната суша е само море
     let t = performance.now();
     for (let y = 0; y < MH; y++) {
       for (let x = 0; x < MW; x++) {
         const i = (y * MW + x) * 4, fx = x * kx, fz = y * kz, e = at(fx, fz), inside = px[i] / 255, east = x > MW * 0.72;
         const gr = ((x * 7919 + y * 104729 + x * y * 31) % 17 - 8) * 0.5;
-        if (e <= 0 && east && inside < 0.5) { // море: спокойно, с плитчини край брега
-          const d = Math.max(-1, e / 80); px[i] = 58 + d * 22; px[i + 1] = 92 + d * 27; px[i + 2] = 104 + d * 25;
+        if (east && inside < 0.5 && (e <= 0 || x > rim)) { // море: спокойно, с плитчини край брега
+          const d = Math.max(-1, e > 0 ? -1 : e / 80); px[i] = 58 + d * 22; px[i + 1] = 92 + d * 27; px[i + 2] = 104 + d * 25; wp[i] = px[i]; wp[i + 1] = px[i + 1]; wp[i + 2] = px[i + 2]; wp[i + 3] = 255;
         } else {
           const dx = at(Math.min(nx - 1, fx + 0.7), fz) - at(Math.max(0, fx - 0.7), fz), dz = at(fx, Math.min(nz - 1, fz + 0.7)) - at(fx, Math.max(0, fz - 0.7));
           const s = Math.max(0.5, Math.min(1.45, 1 - (dx * 0.8 + dz) * 0.0011)); ramp(e, o);
-          const out = 1 - inside, q = 1 + (s - 1) * 0.28; // чуждите земи: тих тъмен фон с бегъл релеф
-          px[i] = (o[0] * s + gr) * inside + 66 * q * out; px[i + 1] = (o[1] * s + gr) * inside + 58 * q * out; px[i + 2] = (o[2] * s + gr) * inside + 45 * q * out;
+          px[i] = o[0] * s + gr; px[i + 1] = o[1] * s + gr; px[i + 2] = o[2] * s + gr;
         }
         px[i + 3] = 255;
       }
@@ -48,7 +51,8 @@ export function mapArt() {
     }
     g.putImageData(img, 0, 0);
     { const [x, y] = toMap(POIS.rila_lakes.x, POIS.rila_lakes.z), r = 46, c2 = document.createElement('canvas'); c2.width = c2.height = r * 2; const q = c2.getContext('2d'); q.filter = 'blur(12px)'; q.drawImage(c, x - r, y - r, r * 2, r * 2, 0, 0, r * 2, r * 2); q.filter = 'none'; q.globalCompositeOperation = 'destination-in'; const m = q.createRadialGradient(r, r, r * 0.6, r, r, r); m.addColorStop(0, '#000'); m.addColorStop(1, '#0000'); q.fillStyle = m; q.fillRect(0, 0, r * 2, r * 2); g.drawImage(c2, x - r, y - r); } // изравненото около езерата да не личи като кутия
-    g.strokeStyle = '#46565a'; riverPaths(g, toMap, SCALE * 0.8, 1); g.save(); borderPath(g); g.clip(); g.strokeStyle = '#5a8a9a'; riverPaths(g, toMap, SCALE, 1.1); g.restore(); // чуждите реки са приглушени
+    g.strokeStyle = '#5a8a9a'; riverPaths(g, toMap, SCALE, 1.1);
+    sea = document.createElement('canvas'); sea.width = MW; sea.height = MH; sea.getContext('2d').putImageData(wet, 0, 0);
     return art = c;
   })();
 }
@@ -109,7 +113,13 @@ const FW = 400, FH = Math.round(FW * D / W); let warp = null, tone = null, puff 
 const hash = (x, y) => { let n = Math.imul(x, 374761393) + Math.imul(y, 668265263) | 0; n = Math.imul(n ^ (n >>> 13), 1274126177); return ((n ^ (n >>> 16)) >>> 0) / 4294967296; };
 const noise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, u = a * a * (3 - 2 * a), v = b * b * (3 - 2 * b); return (hash(i, j) * (1 - u) + hash(i + 1, j) * u) * (1 - v) + (hash(i, j + 1) * (1 - u) + hash(i + 1, j + 1) * u) * v; };
 const fbm = (x, y) => noise(x, y) * 0.55 + noise(x * 2.1 + 7, y * 2.1 + 3) * 0.29 + noise(x * 4.3 + 1, y * 4.3 + 9) * 0.16;
-function field(a) { const o = new Float32Array(FW * FH), at = (x, z) => a[Math.max(0, Math.min(CZ - 1, z)) * CX + Math.max(0, Math.min(CX - 1, x))]; for (let i = 0; i < o.length; i++) { const u = warp[i * 2], v = warp[i * 2 + 1], x = Math.floor(u), z = Math.floor(v), p = u - x, q = v - z; o[i] = (at(x, z) * (1 - p) + at(x + 1, z) * p) * (1 - q) + (at(x, z + 1) * (1 - p) + at(x + 1, z + 1) * p) * q; } return o; }
+// Отвъд света мъглата се отдръпва на неравно разстояние от видяното, та ръбът ѝ да не чертае край или граница.
+let beyond = null;
+function wide(a) {
+  if (!beyond) { const { of } = build(); beyond = new Int32Array(N).fill(-1); for (let i = 0; i < N; i++) if (of[i] < 0) { const x0 = i % CX, z0 = i / CX | 0, m = 2 + noise(x0 * 0.16 + 9, z0 * 0.16 + 4) * 9; let bd = m * m; for (let z = Math.max(0, z0 - 11); z <= Math.min(CZ - 1, z0 + 11); z++) for (let x = Math.max(0, x0 - 11); x <= Math.min(CX - 1, x0 + 11); x++) { const d = (x - x0) ** 2 + (z - z0) ** 2; if (d < bd && of[z * CX + x] >= 0) { bd = d; beyond[i] = z * CX + x; } } } }
+  return a.map((v, i) => (beyond[i] < 0 ? v : a[beyond[i]]));
+}
+function field(q) { const a = wide(q), o = new Float32Array(FW * FH), at = (x, z) => a[Math.max(0, Math.min(CZ - 1, z)) * CX + Math.max(0, Math.min(CX - 1, x))]; for (let i = 0; i < o.length; i++) { const u = warp[i * 2], v = warp[i * 2 + 1], x = Math.floor(u), z = Math.floor(v), p = u - x, q = v - z; o[i] = (at(x, z) * (1 - p) + at(x + 1, z) * p) * (1 - q) + (at(x, z + 1) * (1 - p) + at(x + 1, z + 1) * p) * q; } return o; }
 /** Има ли нови земи, които картата още не е показала; маркира ги като показани. */
 export function takeFresh() { if (!seen) return false; const ch = seen.some((v, i) => v && !shown[i]), old = shown; shown = seen.slice(); if (seenKey) store.set('shown.' + seenKey, pack(shown)); prep(); from = ch ? field(old) : null; to = field(seen); fogK = -1; return ch; }
 function prep() {

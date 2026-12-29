@@ -14,7 +14,7 @@ export function mergeText(target, src) {
 export async function loadTexts(lang) {
   if (lang !== 'en') return null;
   const parts = await Promise.all([import('./en/voice.js'), import('./en/npcs.js'), import('./en/quests.js'), import('./en/items.js'), import('./en/abilities.js'),
-    import('./en/classes.js'), import('./en/talents.js'), import('./en/mobs.js'), import('./en/pieces.js'), import('./en/places.js')]);
+    import('./en/classes.js'), import('./en/talents.js'), import('./en/mobs.js'), import('./en/pieces.js'), import('./en/places.js'), import('./en/lands.js')]);
   return Object.assign({}, ...parts.map((m) => m.default));
 }
 /** Обектите, върху които се слива: данните + местата, областите, възлите, реките и качествата. */

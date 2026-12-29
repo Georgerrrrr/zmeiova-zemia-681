@@ -141,7 +141,7 @@ export function installQuests(G) {
       p.quests.active.splice(p.quests.active.indexOf(a), 1); p.quests.done.push(q.id); p.questVer++;
       const gold = q.rewards?.gold || 0, xp = q.rewards?.xp || 0;
       p.gold += gold; world.dirty(p, 'gold', 'quests'); G.invChanged(p);
-      world.send(p, { t: 'loot', items, gold, xp }); world.toast(p, tx('Изпълнена: {quest}', { quest: ['QUESTS', q.id] }), 'quest');
+      world.send(p, { t: 'loot', items, gold, xp }); world.toast(p, tx('Изпълнена: {quest}', { quest: ['QUESTS', q.id] }), 'quest'); G.landsCheck(p);
       world.gainXp(p, xp); if (q.ride && !p.dead && G.rideStart(p, NPCS[turnIn].city, q.ride)) return; G.sendNpc(p, G.npcByDef.get(turnIn));
     } else if (m.op === 'abandon') {
       const a = activeOf(p, q.id);
