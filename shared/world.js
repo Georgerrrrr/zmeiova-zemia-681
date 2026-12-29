@@ -285,6 +285,12 @@ export const regionIndexAt = (x, z) => REG[gi(x, z)];
 export const REGION_KEYS = KEYS;
 
 // ------------------------------------------------------------------ Площадки на местата
+/** Места, вдигнати на високо. h: височина; bank: ширина на стръмния бряг; ways: [dx, dz, дължина, височина в края] на полегатите пътища нагоре (по портите), 8 м от двете страни. Станът на Онгъла е крепост от природата: плато между две езера (docs/ОНГЪЛ-КЪДЕ.md). */
+const RISE = { ongal: { h: 11, bank: 7, ways: [[0.02, 1, 17, 4], [-0.8, -0.6, 42], [0.7, -0.714, 42]] }, ongal_val: { h: 4 } };
+function riseAt(q, y, dx, dz, e) {
+  let len = q.bank; for (const [x, z, l, end] of q.ways) if (dx * x + dz * z > 0) { const k = 1 - smooth(8, 16, Math.abs(dx * z - dz * x)); len = Math.max(len, lerp(q.bank, l, k)); if (end != null && e < l) y = lerp(y, end, k); }
+  return e >= len ? y : lerp(q.h, y, e / len);
+}
 const PAD_CELL = 64, PNX = Math.ceil(GEO.width / PAD_CELL) + 1, PNZ = Math.ceil(GEO.depth / PAD_CELL) + 1;
 const PADS = Array.from({ length: PNX * PNZ }, () => null);
 for (const p of POI_LIST) {
@@ -294,6 +300,7 @@ for (const p of POI_LIST) {
   p.pad = Math.max(s, p.kind === 'city' ? 1.9 : 1.4);
   if (RV.at(p.x, p.z) && RV.e < R + 30) p.pad = Math.max(p.pad, RV.w + 1.2);
   if (p.style === 'port') p.pad = Math.min(p.pad, 3.2);
+  if (RISE[p.id]) p.pad = RISE[p.id].h;
   p.y = p.pad;
   const reach = R + 74;
   for (let j = Math.max(0, Math.floor((p.z - reach - Z0) / PAD_CELL)); j <= Math.min(PNZ - 1, Math.floor((p.z + reach - Z0) / PAD_CELL)); j++)
@@ -306,7 +313,7 @@ function applyPads(y, x, z) {
   const L = padsAt(x, z); if (!L) return y;
   for (let k = 0; k < L.length; k++) {
     const p = L[k], dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz, R = flatR(p); if (d2 > (R + 72) * (R + 72)) continue;
-    const e = Math.sqrt(d2) - R, b = p.pad > 150 ? clamp(Math.abs(y - p.pad) * 0.9, 5, 26) : clamp(Math.abs(y - p.pad) * 1.5, 12, 70); // върховете остават остри
+    const e = Math.sqrt(d2) - R; if (e > 0 && RISE[p.id]?.ways) { y = riseAt(RISE[p.id], y, dx, dz, e); continue; } const b = p.pad > 150 ? clamp(Math.abs(y - p.pad) * 0.9, 5, 26) : clamp(Math.abs(y - p.pad) * 1.5, 12, 70); // върховете остават остри
     if (e < b) y = e <= 0 ? p.pad + noise2(x / 9, z / 9) * 0.06 : lerp(p.pad, y, smooth(0, b, e));
   }
   return y;
