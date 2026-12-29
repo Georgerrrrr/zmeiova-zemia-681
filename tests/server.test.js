@@ -656,3 +656,13 @@ test('най-много три поръки наведнъж от един гр�
   const c = Object.values(POIS).find((p) => p.kind === 'city' && !a.p.visited.includes(p.id)); a.at(c.x + c.radius + 60, c.z); world.combat.dealDamage(a.p, a.p, 1e9, { noMods: true }); run(2300); assert.ok(a.p.dead); a.send({ t: 'respawn' }); run(300);
   assert.ok(!a.p.dead && Math.hypot(a.p.x - c.x, a.p.z - c.z) < c.radius, c.id);
 });
+
+test('летене: само админ, с граница на скоростта, без падане; изключването сваля на земята', () => {
+  const { game, client, clock } = setup(), g = client(); g.enter('gost2', 'Пешачка'); g.send({ t: 'admin', op: 'fly', on: true }); assert.ok(!g.p.fly, 'гост не лети');
+  const log = [], c = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'fly', admin: true }); c.receive({ t: 'auth', mode: 'register', user: 'letach', pass: 'tri-dumi-tuk1' }); c.receive({ t: 'createChar', name: 'Летец', race: 'bulgar', classId: 'warrior', look: {} });
+  c.receive({ t: 'enter', charId: log.findLast((m) => m.t === 'chars').chars[0].id }); const p = [...game.world.players.values()].find((q) => q.name === 'Летец'), hp = p.hp;
+  const go = (dx, y) => { game.tick(); c.receive({ t: 'move', x: p.x + dx, y, z: p.z, yaw: 0, anim: 'idle' }); };
+  go(0, p.y); c.receive({ t: 'admin', op: 'fly', on: true }); assert.equal(p.fly, true); const x0 = p.x; go(1, 300); assert.equal(p.y, 300, 'качва се'); assert.ok(Math.abs(p.x - x0 - 1) < 0.01);
+  const x1 = p.x; go(900, 300); assert.equal(p.x, x1, 'не прескача картата'); go(0, 5000); assert.ok(p.y <= 900);
+  c.receive({ t: 'admin', op: 'fly', on: false }); assert.equal(p.fly, false); assert.ok(p.y < 200, 'на земята е'); assert.equal(p.hp, hp, 'без щета от падане');
+});

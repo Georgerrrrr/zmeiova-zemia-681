@@ -1,4 +1,5 @@
 // Вход, избор и създаване на герой.
+import { randomName } from '../../shared/names.js';
 import { weakPass } from '../../../shared/parola.js';
 import { CLASSES, RACES, ABILITIES } from '../../shared/data/index.js';
 import { h, ico, fill, btn, langSwitch } from './dom.js';
@@ -16,8 +17,6 @@ import { canFullscreen, isFullscreen, onAppScreen, toggleFullscreen } from '../c
 const KIN = { bulgar: T('Конник: язди най-бързо от всички.'), slav: T('Знае билките и яде на воля.'), thracian: T('Трудно се спира и намира руда.'), romei: T('Пази парите и снаряжението си.'), zmey: T('Не се бои от огън и вода.'), samodiva: T('Лека в нощта и при падане.') };
 const CALL = { warrior: T('Бие се отблизо и пази другите със здрава броня.'), berserker: T('Бие се отблизо с тежки удари.'), mage: T('Прави магии отдалеч, но е крехък отблизо.'), ranger: T('Стреля отдалеч и залага капани.'), priest: T('Лекува себе си и другарите си.'), rogue: T('Промъква се невидим и удря бързо с отрова.') };
 let story = false, onCall = false, met = false; // met: посрещането се вижда веднъж
-const NAMES = { m: ['Крум', 'Тервел', 'Омуртаг', 'Кардам', 'Маламир', 'Звиница', 'Боян', 'Исбул', 'Кубер', 'Алцек', 'Драгомир', 'Радомир', 'Котраг', 'Персиян', 'Владимер', 'Бузмир'], f: ['Калина', 'Яна', 'Рада', 'Ивайла', 'Милица', 'Бояна', 'Злата', 'Биляна', 'Гюрга', 'Денница', 'Росица', 'Велика', 'Стояна', 'Лада'] };
-const NAMES_EN = { m: ['Krum', 'Tervel', 'Omurtag', 'Kardam', 'Malamir', 'Zvinitsa', 'Boyan', 'Isbul', 'Kuber', 'Altsek', 'Dragomir', 'Radomir', 'Kotrag', 'Persian', 'Vladimer', 'Buzmir'], f: ['Kalina', 'Yana', 'Rada', 'Ivayla', 'Militsa', 'Boyana', 'Zlata', 'Bilyana', 'Gyurga', 'Dennitsa', 'Rositsa', 'Velika', 'Stoyana', 'Lada'] };
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch { /* */ } return ''; };
 
@@ -90,7 +89,7 @@ export function createLogin(ctx) {
     const steps = h('div', { class: 'seg steps' }), first = !state.chars?.length, head = h('div', { class: 'chead' }), sexes = h('div', { class: 'seg sexes', role: 'group', 'aria-label': T('Пол') }), races = h('div', { class: 'pickers' }), classes = h('div', { class: 'pickers' }), cd = h('div', { class: 'desc' });
     const more = () => cd.classList.toggle('more', cd.scrollHeight - cd.scrollTop - cd.clientHeight > 6); cd.tabIndex = -1; cd.addEventListener('scroll', more, { passive: true });
     const name = h('input', { class: 'inp', maxLength: 16, value: C.name, placeholder: T('Име на героя'), 'aria-label': T('Име на героя'), autocomplete: 'off', spellcheck: false, oninput: () => { C.name = name.value; C.own = !!name.value; msg.textContent = ''; }, onkeydown: (e) => { if (e.key === 'Enter') done(); } });
-    const nameIt = () => { let n; do n = rnd((LANG === 'bg' ? NAMES : NAMES_EN)[C.look.sex]); while (n === name.value); C.name = name.value = n; C.own = false; msg.textContent = ''; };
+    const nameIt = () => { let n; do n = randomName(C.race, C.look.sex, LANG); while (n === name.value); C.name = name.value = n; C.own = false; msg.textContent = ''; };
     function done() {
       const n = name.value.trim(), go = (k, t) => { if (step !== k) { step = k; paint(); } msg.textContent = t; };
       if (!C.classId) return go(1, T('Избери призвание.'));
