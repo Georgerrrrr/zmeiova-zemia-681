@@ -26,7 +26,8 @@ export const admin = {
       const me = state.me, lv = h('select', { class: 'inp', 'aria-label': T('Ниво'), onchange: (e) => send('level', { level: +e.target.value }) }, Array.from({ length: MAX_LEVEL }, (_, i) => h('option', { value: i + 1, selected: me.level === i + 1 }, T('Ниво {level}', { level: i + 1 }))));
       fill(hero, btn(T('Максимален герой: ниво {level} и най-силните предмети', { level: MAX_LEVEL }), () => send('max'), 'gold big', 'star'),
         h('div', { class: 'admg' }, lv, btn(T('Най-силни предмети за нивото'), () => send('gear'), 'small', 'shield'), btn(T('Всички занаяти до 100'), () => send('profs'), 'small', 'anvil'), btn(T('+1000 злато'), () => send('gold'), 'small', 'coin'), btn(T('Излекувай / съживи'), () => send('heal'), 'small', 'heart'), btn(T('Убий целта'), () => send('kill'), 'small', 'sword'), btn(T('Открий цялата карта'), () => send('reveal'), 'small', 'map')),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!me.god, onchange: (e) => send('god', { on: e.target.checked }) }), T('Безсмъртие: нищо не те наранява')));
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!me.god, onchange: (e) => send('god', { on: e.target.checked }) }), T('Безсмъртие: нищо не те наранява')),
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!me.fly, onchange: (e) => { send('fly', { on: e.target.checked }); ctx.close('admin'); } }), T('Летене: напред по погледа, интервал нагоре, X надолу, Shift по-бързо')));
       const act = me.quests?.active || []; fill(qs, act.length ? act.map((a) => h('div', { class: 'rowb adm' }, h('span', { class: 'nm' }, QUESTS[a.id]?.name || a.id), a.ready ? h('small', { class: 'good' }, T('Готово')) : btn(T('Изпълни'), () => send('quest', { id: a.id }), 'small'))) : h('p', { class: 'dim' }, T('Нямаш приети поръки.')));
     }
     const lvl = (n) => T('Ниво {level}', { level: n });
@@ -35,6 +36,6 @@ export const admin = {
       h('h5', null, T('Градове')), h('div', { class: 'admt' }, cities.map((p) => tile(p.name, `${p.modern || ''} · ${lvl(p.level)}`, () => go('tp', { poi: p.id })))),
       h('h5', null, T('Други места')), h('div', { class: 'admt' }, places.map((p) => tile(p.name, p.modern || '', () => go('tp', { poi: p.id })))),
       h('h5', null, T('Предмети')), find, found, h('h5', null, T('Поръки')), qs);
-    return { el, open: render, refresh(k) { if (k.has('level') || k.has('god') || k.has('quests') || k.has('all')) render(); } };
+    return { el, open: render, refresh(k) { if (k.has('level') || k.has('god') || k.has('fly') || k.has('quests') || k.has('all')) render(); } };
   },
 };
