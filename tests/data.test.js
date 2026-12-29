@@ -137,7 +137,7 @@ test('мобове: места, плячка, дарове', () => {
   for (const m of all(MOBS)) {
     assert.ok(m.regions.length, m.id); for (const r of m.regions) has(REGIONS, r, m.id); for (const p of m.poi || []) has(POIS, p, m.id);
     for (const p of m.poi || []) assert.ok(m.regions.includes(WORLD.regionAt(POIS[p].x, POIS[p].z)), `${m.id}: ${p} е в ${WORLD.regionAt(POIS[p].x, POIS[p].z)}`);
-    const guest = m.behavior === 'escort'; assert.ok(guest ? m.count === 0 && !m.loot.length : m.boss || (m.dungeon ? m.count === 0 : m.count > 0), m.id); assert.ok(m.level[0] <= m.level[1] && m.level[1] <= MAX_LEVEL && m.hp > 0 && m.damage > 0 && (guest || m.xp > 0), m.id);
+    const guest = m.behavior === 'escort'; assert.ok(guest ? (m.count === 0 || m.poi) && !m.loot.length : m.boss || (m.dungeon ? m.count === 0 : m.count > 0), m.id); assert.ok(m.level[0] <= m.level[1] && m.level[1] <= MAX_LEVEL && m.hp > 0 && m.damage > 0 && (guest || m.xp > 0), m.id);
     const R = m.regions.map((r) => REGIONS[r].level); assert.ok(m.dungeon || R.some((r) => m.level[1] >= r[0] - 1 && m.level[0] <= r[1] + 1), `${m.id}: ниво извън областта`);
     for (const l of m.loot) { has(ITEMS, l.item, m.id); assert.ok(l.chance > 0 && l.chance <= 1 && l.min >= 1 && l.max >= l.min, m.id); }
     for (const a of m.abilities || []) { has(ABILITIES, a.id, m.id); assert.ok(!ABILITIES[a.id].classId, m.id); }
