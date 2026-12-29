@@ -62,15 +62,15 @@ export function raceFace(a) {
 const TAT = '#1d4a94';
 /** Оцветяване на кожата по лицето: татуировки, люспи, сияйна бледност. x,y,z спрямо центъра на главата. */
 export function skinPaint(a, c, x, y, z, ax) {
-  const G = (v, m, s) => Math.exp(-(((v - m) / s) ** 2)), front = smooth(0.02, 0.06, z), cheek = G(ax, 0.050, 0.017) * G(y, -0.026, 0.016) * front, nose = G(ax, 0, 0.013) * G(y, -0.034, 0.012) * smooth(0.09, 0.106, z);
+  const G = (v, m, s) => Math.exp(-(((v - m) / s) ** 2)), front = smooth(0.02, 0.06, z), cheek = G(ax, 0.050, 0.017) * G(y, -0.026, 0.016) * front, nose = G(ax, 0, 0.013) * G(y, -0.034, 0.012) * smooth(0.09, 0.106, z), k = a.photo ? 0.35 : 1; // върху снимката на кожа рисуваното е само лек оттенък
   if (a.race === 'bulgar') { // обветрено лице от степта и белег от скръб: резки по бузите
-    c = mix(c, '#a8432a', Math.min(0.5, 0.42 * cheek + 0.30 * nose)); if (!a.f) for (const q of [0, 1, 2]) c = mix(c, '#6a1f18', 0.85 * G(y + ax * 0.55, -0.008 - q * 0.0145, 0.0032) * smooth(0.030, 0.036, ax) * smooth(0.070, 0.064, ax) * front); return c;
+    c = mix(c, '#a8432a', k * Math.min(0.5, 0.42 * cheek + 0.30 * nose)); if (!a.f) for (const q of [0, 1, 2]) c = mix(c, '#6a1f18', (a.photo ? 0.32 : 0.85) * G(y + ax * 0.55, -0.008 - q * 0.0145, 0.0032) * smooth(0.030, 0.036, ax) * smooth(0.070, 0.064, ax) * front); return c;
   }
   if (a.race === 'slav') { // румени бузи и лунички
-    c = mix(c, '#e0694e', Math.min(0.32, 0.26 * cheek + 0.26 * nose)); const n = Math.sin(x * 931 + y * 517) * Math.sin(x * 407 - y * 1213); return n > 0.36 ? mix(c, '#a8683c', 0.34 * Math.max(cheek, 0.8 * G(ax, 0.018, 0.02) * G(y, -0.022, 0.016) * front)) : c;
+    c = mix(c, '#e0694e', k * Math.min(0.32, 0.26 * cheek + 0.26 * nose)); if (a.photo) return c; const n = Math.sin(x * 931 + y * 517) * Math.sin(x * 407 - y * 1213); return n > 0.36 ? mix(c, '#a8683c', 0.34 * Math.max(cheek, 0.8 * G(ax, 0.018, 0.02) * G(y, -0.022, 0.016) * front)) : c;
   }
   if (a.race === 'romei') { // избръсната сянка по челюстта, черен молив около очите
-    c = mix(c, '#221a1c', (a.f ? 0.75 : 0.5) * G(ax, 0.034, 0.017) * G(y, 0.002, 0.0045) * front); return a.f ? mix(c, '#b8384a', 0.3 * cheek) : mix(c, '#4a5058', 0.24 * smooth(-0.045, -0.062, y) * smooth(-0.13, -0.11, y) * front);
+    c = mix(c, '#221a1c', (a.f ? 0.75 : 0.5) * (a.photo ? 0.5 : 1) * G(ax, 0.034, 0.017) * G(y, 0.002, 0.0045) * front); return a.f ? mix(c, '#b8384a', 0.3 * k * cheek) : mix(c, '#4a5058', 0.24 * k * smooth(-0.045, -0.062, y) * smooth(-0.13, -0.11, y) * front);
   }
   if (a.race === 'thracian') { const g = (v, m, s) => Math.exp(-(((v - m) / s) ** 2)), fr = smooth(0.02, 0.05, z); let t = 0; for (const q of [0.054, 0.066]) t = Math.max(t, g(Math.atan2(ax, z), 0.95 - (q - 0.054) * 14, 0.045) * smooth(-0.075, -0.06, y) * smooth(-0.008, -0.02, y)); t = Math.max(t, g(ax, 0, 0.0045) * smooth(0.030, 0.036, y) * smooth(0.066, 0.058, y), g(ax, 0, 0.004) * smooth(-0.076, -0.082, y) * smooth(-0.115, -0.105, y)); for (const s of [0.021, 0.030]) t = Math.max(t, 0.9 * g(y, 0.036 + s * 0.55, 0.0032) * smooth(0.012, 0.018, ax) * smooth(0.055, 0.045, ax)); t = Math.max(t, g(ax, 0.033, 0.0035) * smooth(-0.014, -0.020, y) * smooth(-0.052, -0.044, y)); const nk = Math.max(g(y, -0.150, 0.0045), g(y, -0.168, 0.0045), g(y, -0.159, 0.006) * (Math.sin(Math.atan2(x, z) * 14) > 0 ? 1 : 0)); return mix(c, TAT, 0.92 * Math.max(Math.min(1, t * 1.25) * fr, nk)); }
   if (a.race === 'zmey') { const s = smooth(0.055, 0.085, ax) + smooth(-0.085, -0.13, y) + 0.8 * smooth(0.045, 0.075, y) * smooth(0.02, 0.0, ax); const q = 0.55 + 0.45 * Math.sin(x * 640) * Math.sin(y * 640), t = Math.max(s, 1.1 * G(ax, 0.056, 0.020) * smooth(-0.05, -0.01, y) * q, 1.2 * smooth(0.022, 0.05, y) * q, 0.9 * G(ax, 0, 0.008) * smooth(-0.03, 0.0, y) * front); c = mix(c, a.scaleC, Math.min(0.92, t * 0.85)); return mix(c, '#140c08', 0.6 * G(ax, 0.034, 0.018) * G(y, 0.006, 0.008) * front); }
