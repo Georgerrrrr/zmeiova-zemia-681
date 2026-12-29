@@ -14,7 +14,7 @@ async function stop(code, again = false) {
   await db?.close(); console.log(again ? 'Светът е записан. Тръгва новата версия.' : code ? 'Спрян.' : 'Светът е записан.'); process.exit(code);
 }
 // Нова версия: без играчи веднага, иначе след минута и с предупреждение. Играчите се връщат сами.
-process.on('message', (m) => { if (m?.t !== 'again' || stopping || !srv) return; if (!srv.stats().players) return stop(75, true); srv.tell('Сървърът се обновява след минута. Ще се върнеш сам, героят ти е записан.'); setTimeout(() => stop(75, true), +(env.Z681_WARN_MS || 60e3)); });
+process.on('message', (m) => { if (m?.t === 'stop') return void stop(0); if (m?.t !== 'again' || stopping || !srv) return; if (!srv.stats().players) return stop(75, true); srv.tell('Сървърът се обновява след минута. Ще се върнеш сам, героят ти е записан.'); setTimeout(() => stop(75, true), +(env.Z681_WARN_MS || 60e3)); });
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(0));
 process.on('uncaughtException', (e) => { console.error('Неочаквана грешка:', e); stop(1); });
 // Собственикът: sobstvenik.txt с два реда, име на акаунта и SHA-256 на втория му ключ (самият ключ е само в приложението му). Чете се при всеки вход, без рестарт.

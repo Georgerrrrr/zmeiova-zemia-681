@@ -21,6 +21,7 @@ try {
   await until(() => !/Zemia681/.test(windows()), 'X скрива прозореца', 10e3); await sleep(2000); if (gone || !(await up())) throw new Error('НЕ МИНА: сървърът спря от X'); console.log('✓ сървърът продължава след X');
   const n = (log().match(/Резервно копие/g) || []).length; run('--spri'); await until(() => gone, 'спира и излиза', 100e3);
   if ((log().match(/Резервно копие: /g) || []).length <= n || !/Светът е записан/.test(log())) throw new Error('НЕ МИНА: няма запис при спиране'); console.log('✓ светът и копието са записани при спиране');
+  for (let i = 2; i <= 4; i++) { gone = false; const was = (log().match(/Светът е записан/g) || []).length; p = run('--skrito'); p.on('exit', () => { gone = true; }); await until(up, `пускане ${i}`); if (i > 2) await sleep(i * 1500); run('--spri'); await until(() => gone, `спиране ${i}`, 45e3); if ((log().match(/Светът е записан/g) || []).length <= was) throw new Error('НЕ МИНА: спиране без запис'); }
   await sleep(1500); const left = ps("Get-Process postgres,cloudflared -ErrorAction Ignore | ForEach-Object ProcessName"); if (left || (await up())) throw new Error('НЕ МИНА: останаха процеси ' + left); console.log('✓ нищо не остава да работи');
 } catch (e) { console.log(e.message); bad = 1; }
 if (bad) { console.log(log().split('\n').slice(-40).join('\n')); console.log(windows()); try { execFileSync('taskkill', ['/T', '/F', '/PID', String(p.pid)], { stdio: 'ignore' }); } catch { /* вече е спрян */ } }

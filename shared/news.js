@@ -2,16 +2,14 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
-  { v: '0.3.68', date: '2026-12-30',
-    changed: [['По-защитени акаунти: новите пароли са поне 8 знака, лесните не се приемат, а налучкването се бави', 'Safer accounts: new passwords need at least 8 characters, easy ones are refused and guessing is slowed down'],
-      ['Официалният свят вече не може да бъде претоварен от един човек', 'One person can no longer overload the official world']] },
-  { v: '0.3.67', date: '2026-12-30',
-    changed: [['Официалният свят вече има постоянен адрес: влизаш по-сигурно и връзката не се сменя, докато играеш', 'The official world now has a permanent address: joining is more reliable and the connection does not change while you play'],
-      ['Собственикът на официалния свят има админ панел, а всички останали не', 'The owner of the official world has an admin panel and nobody else does']] },
-  { v: '0.3.66', date: '2026-12-29',
+  { v: '0.3.67', date: '2026-12-29',
     added: [['Нов герой по нов начин: кратко посрещане, шестте рода в кръг около героя и направо в света', 'A new way to create a hero: a short welcome, the six kins in a circle around your hero, then straight into the world'],
       ['Нови лица за героите: 16 различни за мъже и жени, възраст, която се вижда, и плъзгачи за чертите', 'New hero faces: 16 different ones for men and women, visible age and sliders for the features'], ['По дванайсет прически за мъже и жени, нови бради, обици, белези и цвят на очите', 'Twelve hairstyles each for men and women, new beards, earrings, marks and eye colours'], ['Качваш се на верандите и минаваш между колоните на сградите във всички градове', 'Climb onto porches and walk between the columns of buildings in every town']],
-    changed: [['Нов начален екран: избираш „Сам“ или „С приятели“ и натискаш „Играй“, а линкът за приятелите се прави сам', 'New start screen: choose to play alone or with friends and press Play, the link for friends makes itself'],
+    changed: [['По-защитени акаунти: новите пароли са поне 8 знака, лесните не се приемат, а налучкването се бави', 'Safer accounts: new passwords need at least 8 characters, easy ones are refused and guessing is slowed down'],
+      ['Официалният свят вече не може да бъде претоварен от един човек', 'One person can no longer overload the official world'],
+      ['Официалният свят вече има постоянен адрес: влизаш по-сигурно и връзката не се сменя, докато играеш', 'The official world now has a permanent address: joining is more reliable and the connection does not change while you play'],
+      ['Собственикът на официалния свят има админ панел, а всички останали не', 'The owner of the official world has an admin panel and nobody else does'],
+      ['Нов начален екран: избираш „Сам“ или „С приятели“ и натискаш „Играй“, а линкът за приятелите се прави сам', 'New start screen: choose to play alone or with friends and press Play, the link for friends makes itself'],
       ['Докато светът се събужда, гледаш рисувани картини от играта с кратки съвети и предания', 'While the world wakes up you see paintings of the game with short tips and tales'],
       ['На слаб компютър светът на домакина се връща по-сигурно след обновяване', 'On slower computers the host\'s world comes back more reliably after an update'],
       ['Линкът към света ти работи и на компютър, на който има друг тунел на Cloudflare', 'The link to your world also works on a computer that has another Cloudflare tunnel'],

@@ -30,7 +30,7 @@ async function main() {
   console.log(`Официален свят. Папка: ${dir}\nПускам базата данни...`);
   const local = env.DATABASE_URL ? null : await startLocal(dir, +(env.DB_PORT || 5681)), url = env.DATABASE_URL || local.url;
   const copy = () => backup(url, dir).then((f) => f && console.log(`Резервно копие: ${f}`), (e) => console.error('Резервното копие не успя:', e.message));
-  const end = async (code) => { await news?.stop(); tunnel?.stop(); if (code === 0) await copy(); if (code === 0 || local?.started) await local?.stop(); process.exit(code); };
+  let ending = false; const end = async (code) => { if (ending) return; ending = true; await news?.stop(); tunnel?.stop(); if (code === 0) await copy(); if (code === 0 || local?.started) await local?.stop(); process.exit(code); };
   // Обновяване: базата и линкът остават, сменя се само играта. Не тръгне ли новата версия, връща се предишната.
   const home = env.Z681_HOME; let now = { dir: ROOT, version: versionOf(ROOT) }, before = null, next = null, busy = false, crashes = 0;
   const back = () => { console.error(`Версия ${now.version} не работи. Връщам ${before.version}.`); markBad(home, now.version); now = before; before = null; quick = crashes = 0; };
@@ -48,17 +48,20 @@ async function main() {
     let up = false; child.on('message', (m) => { if (m === 'ready') { up = true; const b = before; if (b) setTimeout(() => { if (before === b) before = null; }, 600e3).unref(); /* работи: по-късна беля не е заради версията */ if (next) child?.send({ t: 'again' }); } });
     child.on('exit', (code) => {
       child = null; if (stopping || code === 0) return end(code ?? 1);
-      if (code === AGAIN) return copy().then(() => (stopping ? end(0) : run()));
+      if (code === AGAIN) return copy().then(() => { if (!stopping) run(); });
       if (code === 3) return end(3); // светът вече се пази от друг прозорец
       if (before && code !== 3 && (!up || (Date.now() - from < QUICK_MS && ++crashes >= 2))) { back(); return run(); }
       quick = Date.now() - from < QUICK_MS ? quick + 1 : 1;
-      if (home && quick >= TRIES) { console.error('Опитвам пак след минута.'); setTimeout(async () => { await heal(); stopping ? end(1) : run(); }, 60e3); return; }
+      if (home && quick >= TRIES) { console.error('Опитвам пак след минута.'); setTimeout(async () => { await heal(); if (!stopping) run(); }, 60e3); return; }
       if (quick >= TRIES) { console.error(`Сървърът не може да тръгне след ${TRIES} опита. Виж грешката по-горе.`); return end(1); }
-      console.error(`Сървърът спря неочаквано. Пускам го пак след ${2 * quick} сек.`); setTimeout(async () => { await heal(); stopping ? end(1) : run(); }, 2000 * quick);
+      console.error(`Сървърът спря неочаквано. Пускам го пак след ${2 * quick} сек.`); setTimeout(async () => { await heal(); if (!stopping) run(); }, 2000 * quick);
     });
   };
   // При Ctrl+C конзолата вика и двата процеса; при спиране от системата сигналът идва само тук и се предава.
-  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { stopping = true; if (child && process.platform !== 'win32') child.kill(s); });
+  // Програмата с иконката оставя и бележка spri.txt: сигналът през конзолата понякога се губи, а светът трябва да се запише.
+  const note = path.join(dir, 'spri.txt'); fs.rmSync(note, { force: true });
+  setInterval(() => { if (!fs.existsSync(note)) return; fs.rmSync(note, { force: true }); if (stopping) return; stopping = true; if (child) child.send({ t: 'stop' }); else end(0); }, 500);
+  for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { if (stopping) return; stopping = true; if (!child) return void end(0); if (process.platform !== 'win32') child.kill(s); });
   await copy(); setInterval(copy, EVERY_MS); run();
   if (env.LINK === '1') {
     const { openTunnel } = await import('../desktop/tunnel.js'), { createAnnouncer } = await import('./objava.js'), { fixedAddress, openFixed } = await import('./adres.js'), at = fixedAddress(dir), bin = env.TUNNEL || path.join(ROOT, 'desktop', 'bin', process.platform === 'win32' ? 'win/cloudflared.exe' : 'linux/cloudflared');

@@ -48,7 +48,7 @@ class Server : Form {
   readonly ToolStripMenuItem state = new ToolStripMenuItem(), auto = new ToolStripMenuItem("Тръгва с Windows"), link = new ToolStripMenuItem("Копирай линка за приятели");
   readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer(); readonly object gate = new object(); readonly List<string> fresh = new List<string>();
   readonly EventWaitHandle show, end; readonly bool hidden; readonly Dictionary<string, Icon> icons = new Dictionary<string, Icon>();
-  Process p; bool stopping, leaving, told; volatile bool up; volatile string url; DateTime again = DateTime.MaxValue, killAt = DateTime.MaxValue; int beat;
+  Process p; bool stopping, leaving, told; volatile bool up; volatile string url; DateTime again = DateTime.MaxValue, killAt = DateTime.MaxValue, nudge = DateTime.MaxValue; int beat;
 
   public Server(bool hidden, EventWaitHandle show, EventWaitHandle end) {
     this.hidden = hidden; this.show = show; this.end = end; save = Path.Combine(dir, "save-official"); logFile = Path.Combine(save, "sarvar.log"); Directory.CreateDirectory(save);
@@ -101,6 +101,7 @@ class Server : Form {
       Say("Сървърът спря. Пускам го пак след 10 секунди."); again = DateTime.Now.AddSeconds(10);
     }
     if (stopping && p == null) { Leave(); return; }
+    if (stopping && p != null && DateTime.Now > nudge) { nudge = DateTime.Now.AddSeconds(15); CtrlC(); }
     if (DateTime.Now > killAt) { killAt = DateTime.MaxValue; Say("Сървърът не спря навреме. Затварям го."); Kill(); }
     if (DateTime.Now > again && !stopping) Begin();
     if (beat++ % 10 == 0) ThreadPool.QueueUserWorkItem(delegate { up = Ask(); });
@@ -133,8 +134,8 @@ class Server : Form {
   }
 
   void AskStop() { if (!stopping && MessageBox.Show("Да спра ли сървъра? Играчите ще излязат, а героите се записват.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) == DialogResult.Yes) Stop(); }
-  void Stop() { if (stopping) return; stopping = true; again = DateTime.MaxValue; Status(); if (p == null) return; Say("Спирам. Изчакай резервното копие."); killAt = DateTime.Now.AddSeconds(90); CtrlC(); }
-  void CtrlC() { try { if (p == null || p.HasExited) return; FreeConsole(); if (!AttachConsole((uint)p.Id)) { Say("Няма връзка с конзолата: " + Marshal.GetLastWin32Error()); return; } SetConsoleCtrlHandler(IntPtr.Zero, true); GenerateConsoleCtrlEvent(0, 0); FreeConsole(); } catch (Exception e) { Say(e.Message); } }
+  void Stop() { if (stopping) return; stopping = true; again = DateTime.MaxValue; Status(); if (p == null) return; Say("Спирам. Изчакай резервното копие."); killAt = DateTime.Now.AddSeconds(90); try { File.WriteAllText(Path.Combine(save, "spri.txt"), ""); } catch { } nudge = DateTime.Now.AddSeconds(8); CtrlC(); }
+  void CtrlC() { try { if (p == null || p.HasExited) return; FreeConsole(); if (!AttachConsole((uint)p.Id)) { Say("Няма връзка с конзолата: " + Marshal.GetLastWin32Error()); return; } SetConsoleCtrlHandler(IntPtr.Zero, true); GenerateConsoleCtrlEvent(0, 0); System.Threading.Thread.Sleep(400); /* сигналът тръгва отделно; рано откачена конзола го губи */ FreeConsole(); } catch (Exception e) { Say(e.Message); } }
   void Kill() { try { if (p == null || p.HasExited) return; ProcessStartInfo i = new ProcessStartInfo("taskkill", "/T /F /PID " + p.Id); i.CreateNoWindow = true; i.UseShellExecute = false; Process.Start(i).WaitForExit(5000); } catch { } }
   void Leave() { if (leaving) return; leaving = true; tick.Stop(); tray.Visible = false; Awake(false); Application.Exit(); }
   protected override void OnFormClosing(FormClosingEventArgs e) {
