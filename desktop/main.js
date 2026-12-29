@@ -335,7 +335,7 @@ handle('join', (address) => enterBy(address), true);
 /** Официалният свят: адресът му се сменя, затова всеки път се пита постоянната страница. → https адрес или null */
 async function officialAt() {
   const r = await net.fetch(OFFICIAL, { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status));
-  const { url } = await r.json(); return typeof url === 'string' && (/^https:\/\/[a-z0-9.-]+\.trycloudflare\.com$/.test(url) || (process.env.Z681_OFFICIAL && /^http:\/\/127\.0\.0\.1:\d+$/.test(url))) ? url : null;
+  const { url } = await r.json(); return typeof url === 'string' && (/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(url) || (process.env.Z681_OFFICIAL && /^http:\/\/127\.0\.0\.1:\d+$/.test(url))) ? url : null;
 }
 handle('official', async () => ({ on: !!(await officialAt().catch(() => null)) }));
 handle('joinOfficial', async () => {

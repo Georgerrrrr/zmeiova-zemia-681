@@ -3,6 +3,7 @@
 // Играта не минава оттук: минават само имена, състояние и по едно писмо от двете страни при влизане (WebRTC).
 const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u, NAME_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}(#\d{1,2})?$/u, KEY_RE = /^[0-9a-f]{64}$/;
 const LINK_RE = /^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9-]+)*\.trycloudflare\.com$/;
+const HOME_RE = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/; // официалният свят може да има и постоянен адрес: пази го подписът на сървъра
 const MAX = { sockets: 3000, perIp: 20, perUser: 5, friends: 100, sent: 30, same: 20, newPerIp: 10, msg: 24000, perMin: 90 };
 const HERO_RE = /^[\p{L}\p{N} '_-]{1,24}$/u, CODE_RE = /^[a-z2-7]{20}$/, WEEK = 7 * 864e5, SOON = 10 * 60e3;
 const GET = 'https://github.com/Georgerrrrr/zmeiova-zemia-681/releases/latest';
@@ -44,7 +45,7 @@ export class Zala {
     if (req.method !== 'POST' || +(req.headers.get('Content-Length') || 1e9) > 1000) return say({ error: 'bad' }, 400);
     let m; try { m = await req.json(); } catch { return say({ error: 'bad' }, 400); }
     const un = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16));
-    if (!m || !(m.url === null || (typeof m.url === 'string' && LINK_RE.test(m.url))) || !Number.isSafeInteger(m.at) || typeof m.sig !== 'string' || !/^[0-9a-f]{128}$/.test(m.sig)) return say({ error: 'bad' }, 400);
+    if (!m || !(m.url === null || (typeof m.url === 'string' && m.url.length < 200 && HOME_RE.test(m.url))) || !Number.isSafeInteger(m.at) || typeof m.sig !== 'string' || !/^[0-9a-f]{128}$/.test(m.sig)) return say({ error: 'bad' }, 400);
     if (!KEY_RE.test(this.officialKey)) return say({ error: 'key' }, 403);
     const key = await crypto.subtle.importKey('raw', un(this.officialKey), 'Ed25519', false, ['verify']);
     if (!(await crypto.subtle.verify('Ed25519', key, un(m.sig), new TextEncoder().encode(`681-official|${m.url || '-'}|${m.at}`)))) return say({ error: 'key' }, 403);
