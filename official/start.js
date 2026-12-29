@@ -3,6 +3,7 @@
 // Z681_HOME: папка с версиите (boot.mjs); с нея сървърът се обновява сам. TUNNEL: къде е cloudflared.
 // DATABASE_URL (нает сървър; празно = собствена база в папката на записа), DB_PORT (5681).
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork } from 'node:child_process';
@@ -39,6 +40,10 @@ async function main() {
     try { const r = await look({ home, now }); if (r && !stopping) { next = r; console.log(`Свалена е версия ${r.version} (${(r.bytes / 1e6).toFixed(1)} MB). Сменям я веднага, а ако има играчи, след една минута.`); child?.send({ t: 'again' }); } } catch (e) { console.log('Проверката за нова версия не стана:', e.message); } finally { busy = false; }
   }
   if (home) setInterval(update, LOOK_MS), setTimeout(update, 15e3);
+  // Спре ли базата (затворен процес, антивирус), вдига се пак; играта чака до две минути и записва всичко.
+  const alive = () => new Promise((ok) => { const c = net.connect(new URL(url).port, '127.0.0.1', () => { c.destroy(); ok(true); }); c.on('error', () => ok(false)); c.setTimeout(3000, () => { c.destroy(); ok(false); }); });
+  let sick = false; const heal = async () => { if (!local || stopping || await alive() || stopping) return; if (!sick) console.error('Базата е спряла. Пускам я пак...'); try { await local.ensure(); sick = false; console.log('Базата пак работи.'); } catch (e) { if (!sick) console.error(e.message); sick = true; } };
+  if (local) setInterval(heal, 3000);
   const run = () => {
     if (next) { before = now; now = next; next = null; crashes = 0; clean(home, [now.version, before.version]).catch(() => {}); console.log(`Версия ${now.version}.`); }
     const from = Date.now(); child = fork(path.join(now.dir, 'official', 'run.js'), [], { env: { ...env, DATABASE_URL: url, SAVE_DIR: dir, PORT: port, HOST: env.HOST || '127.0.0.1' }, stdio: 'inherit' });
@@ -49,9 +54,9 @@ async function main() {
       if (code === 3) return end(3); // светът вече се пази от друг прозорец
       if (before && code !== 3 && (!up || (Date.now() - from < QUICK_MS && ++crashes >= 2))) { back(); return run(); }
       quick = Date.now() - from < QUICK_MS ? quick + 1 : 1;
-      if (home && quick >= TRIES) { console.error('Опитвам пак след минута.'); setTimeout(() => (stopping ? end(1) : run()), 60e3); return; }
+      if (home && quick >= TRIES) { console.error('Опитвам пак след минута.'); setTimeout(async () => { await heal(); stopping ? end(1) : run(); }, 60e3); return; }
       if (quick >= TRIES) { console.error(`Сървърът не може да тръгне след ${TRIES} опита. Виж грешката по-горе.`); return end(1); }
-      console.error(`Сървърът спря неочаквано. Пускам го пак след ${2 * quick} сек.`); setTimeout(() => (stopping ? end(1) : run()), 2000 * quick);
+      console.error(`Сървърът спря неочаквано. Пускам го пак след ${2 * quick} сек.`); setTimeout(async () => { await heal(); stopping ? end(1) : run(); }, 2000 * quick);
     });
   };
   // При Ctrl+C конзолата вика и двата процеса; при спиране от системата сигналът идва само тук и се предава.

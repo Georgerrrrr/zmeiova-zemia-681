@@ -52,6 +52,7 @@ jobs:
           node tools/server-zip.mjs dist/Zemia681-server
           (cd dist && 7z a -tzip -mx=5 -bso0 Oficialen-sarvar.zip Zemia681-server)
           node tools/ci/server-check.mjs dist/Zemia681-server
+          node tools/ci/tray-check.mjs dist/Zemia681-server
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: snimki, path: dist/ci/*, retention-days: 14, if-no-files-found: ignore }

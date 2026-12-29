@@ -1,0 +1,25 @@
+// Zemia681-server.exe в готовата папка (след server-check.mjs, който вече е свалил играта): скрито пускане, прозорец, спиране с копие. Само Windows.
+import { spawn, execFileSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const kit = path.resolve(process.argv[2]), exe = path.join(kit, 'Zemia681-server.exe'), logFile = path.join(kit, 'save-official', 'sarvar.log'), sleep = (t) => new Promise((r) => setTimeout(r, t));
+const ps = (c) => execFileSync('powershell', ['-NoProfile', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ProgressPreference='SilentlyContinue';${c}`], { encoding: 'utf8' }).trim(), log = () => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } };
+const until = async (f, what, ms = 60e3) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) if (await f()) { console.log('✓', what); return; } throw new Error('НЕ МИНА: ' + what); };
+const env = { ...process.env, CI: '1', LINK: '0', PORT: '8698', DB_PORT: '5693', Z681_FEED: 'http://127.0.0.1:9/' }, up = () => fetch('http://127.0.0.1:8698/world').then((r) => r.ok, () => false);
+const windows = () => ps("Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match 'Zemia681|node|postgres|cmd|cloudflared|WindowsTerminal' } | ForEach-Object { $_.ProcessName + ': ' + $_.MainWindowTitle }");
+const run = (...a) => spawn(exe, a, { env, stdio: 'ignore' }); fs.mkdirSync('dist/ci', { recursive: true }); let bad = 0, p, gone = false;
+try {
+  // server-check спира насила; базата му може да е останала на друг порт
+  ps(`& '${path.join(kit, 'node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe')}' status -D none 2>$null; Get-Process postgres -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore`); await sleep(1500);
+  const before = windows(); p = run('--skrito'); p.on('exit', () => { gone = true; });
+  await until(up, 'тръгва скрито'); await sleep(2000); const w = windows(); if (w !== before) throw new Error('НЕ МИНА: видим прозорец: ' + w); console.log('✓ няма нито един видим прозорец');
+  run(); await until(() => /Zemia681/.test(windows()), 'второто пускане само показва прозореца', 15e3); await sleep(1500);
+  ps(`Add-Type -AssemblyName System.Windows.Forms,System.Drawing;$b=New-Object Drawing.Bitmap 1280,800;[Drawing.Graphics]::FromImage($b).CopyFromScreen(0,0,0,0,$b.Size);$b.Save('${path.resolve('dist/ci/sarvar.png')}')`);
+  ps("(Get-Process Zemia681-server).CloseMainWindow()"); await until(() => !/Zemia681/.test(windows()), 'X скрива прозореца', 10e3); await sleep(2000); if (gone || !(await up())) throw new Error('НЕ МИНА: сървърът спря от X'); console.log('✓ сървърът продължава след X');
+  const n = (log().match(/Резервно копие/g) || []).length; run('--spri'); await until(() => gone, 'спира и излиза', 100e3);
+  if ((log().match(/Резервно копие: /g) || []).length <= n || !/Светът е записан/.test(log())) throw new Error('НЕ МИНА: няма запис при спиране'); console.log('✓ светът и копието са записани при спиране');
+  await sleep(1500); const left = ps("Get-Process postgres,cloudflared -ErrorAction Ignore | ForEach-Object ProcessName"); if (left || (await up())) throw new Error('НЕ МИНА: останаха процеси ' + left); console.log('✓ нищо не остава да работи');
+} catch (e) { console.log(e.message); bad = 1; }
+if (bad) { console.log(log().split('\n').slice(-40).join('\n')); console.log(windows()); try { execFileSync('taskkill', ['/T', '/F', '/PID', String(p.pid)], { stdio: 'ignore' }); } catch { /* вече е спрян */ } }
+console.log(bad ? 'НЕ МИНА' : 'Програмата на сървъра мина.'); process.exit(bad);

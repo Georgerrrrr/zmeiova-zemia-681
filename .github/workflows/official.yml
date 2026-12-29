@@ -61,3 +61,9 @@ jobs:
       - run: node desktop/fetch-tunnel.mjs
       - run: node tools/server-zip.mjs "C:\Моят сървър"
       - run: node tools/ci/server-check.mjs "C:\Моят сървър"
+      - name: Програмата с иконката, скрито пускане и спиране
+        shell: pwsh
+        run: node tools/ci/tray-check.mjs "C:\Моят сървър"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: sarvar-snimki, path: dist/ci/*, retention-days: 14, if-no-files-found: ignore }

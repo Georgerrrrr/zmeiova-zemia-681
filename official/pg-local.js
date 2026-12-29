@@ -25,10 +25,12 @@ export function homeOf(dir) {
   const to = path.join(SAFE, createHash('sha256').update(dir).digest('hex').slice(0, 12)); fs.writeFileSync(mark, to); return to;
 }
 
-/** detached: Ctrl+C в прозореца не бива да спре базата, преди играта да е записала. */
+/** Базата не бива да спира от Ctrl+C в прозореца, преди играта да е записала. Под Windows тя получава своя невидима конзола (CREATE_NO_WINDOW):
+ *  с detached Windows отваряше втори черен прозорец на postgres.exe и който го затвореше, спираше базата. Затова и изходът е през тръби: наследен файл пречи на CREATE_NO_WINDOW. */
 const run = (bin, args, log) => new Promise((ok, no) => {
-  const out = fs.openSync(log, 'a'), p = spawn(path.join(bins || binDir(), bin + (win ? '.exe' : '')), args, { stdio: ['ignore', out, out], detached: true, windowsHide: true, env: { ...process.env, LC_ALL: 'C', PGCLIENTENCODING: 'UTF8' } });
-  fs.closeSync(out); p.on('error', no); p.on('exit', (code) => ok(code));
+  const p = spawn(path.join(bins || binDir(), bin + (win ? '.exe' : '')), args, { stdio: ['ignore', 'pipe', 'pipe'], detached: !win, windowsHide: true, env: { ...process.env, LC_ALL: 'C', PGCLIENTENCODING: 'UTF8' } });
+  for (const s of [p.stdout, p.stderr]) s.on('data', (d) => { try { fs.appendFileSync(log, d); } catch { /* пълен диск */ } });
+  p.on('error', no); p.on('exit', (code) => setTimeout(() => { p.stdout.destroy(); p.stderr.destroy(); ok(code); }, 50)); // postgres.exe държи тръбата отворена, затова не се чака „close“
 });
 
 /** → {url, started: пуснахме ли я ние, stop()} */
@@ -42,11 +44,15 @@ export async function startLocal(dir, port = 5681) {
     if (await run('initdb', ['-D', tmp, '-U', 'zmei', '-E', 'UTF8', '--locale=C', '-A', 'scram-sha-256', `--pwfile=${keyFile}`], log)) fail('Базата не можа да се създаде.');
     fs.renameSync(tmp, data);
   }
-  const url = `postgresql://zmei:${fs.readFileSync(keyFile, 'utf8').trim()}@127.0.0.1:${port}/postgres`; let started = false;
-  if (await run('pg_ctl', ['status', '-D', data], log)) { // не работи; ако е останала от затворен прозорец, се ползва тя
+  const url = `postgresql://zmei:${fs.readFileSync(keyFile, 'utf8').trim()}@127.0.0.1:${port}/postgres`; let started = false, busy = null, off = false;
+  const up = async () => {
+    if (!(await run('pg_ctl', ['status', '-D', data], log))) return false; // работи; ако е останала от затворен прозорец, се ползва тя
     const opt = `-p ${port} -c listen_addresses=127.0.0.1${win ? '' : ' -c unix_socket_directories='}`;
     if (await run('pg_ctl', ['start', '-w', '-t', '60', '-D', data, '-l', path.join(dir, 'postgres.log'), '-o', opt], log)) fail(`Базата не тръгна (порт ${port}).`);
-    started = true;
-  }
-  return { url, started, stop: () => run('pg_ctl', ['stop', '-w', '-m', 'fast', '-D', data], log) };
+    return true;
+  };
+  started = await up();
+  /** Пуска базата пак, ако е спряла. → дали е трябвало */
+  const ensure = () => (off ? Promise.resolve(false) : busy ||= up().finally(() => { busy = null; }));
+  return { url, started, ensure, stop: async () => { off = true; await busy?.catch(() => {}); return run('pg_ctl', ['stop', '-w', '-m', 'fast', '-D', data], log); } };
 }
