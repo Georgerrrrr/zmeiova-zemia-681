@@ -107,13 +107,13 @@ const gameVersion = () => { try { return String(JSON.parse(fs.readFileSync(path.
 /** → {port, urls, stats(), guests(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
 /** Смята предварително скъпото (разполагането на враговете), без порт и без запис: после startServer в същия процес тръгва веднага. */
 export function warmUp() { createGame({ storage: { load: () => null, save() {} }, now: Date.now }); }
-export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects, official = false, owner = null, storage = null, saveMs = SAVE_MS } = {}) {
+export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects, official = false, owner = null, storage = null, saveMs = SAVE_MS, onPlayer = null, onTest = null } = {}) {
   const files = createStatic(); let report = null, game = null, again = false; // again: сървърът тръгва пак веднага, играчите да се върнат сами
   const serve = async (req, res) => (game && req.url.split('?', 1)[0] === '/world' ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }), void res.end(JSON.stringify({ id: game.worldId }))) : report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
   const server = http.createServer((req, res) => { serve(req, res).catch((e) => { console.error('Заявка:', e.message); if (!res.headersSent) res.writeHead(500); res.end(); }); });
   // Първо портът, после светът: втори сървър върху същия запис не бива да тръгва.
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, () => { server.off('error', no); ok(); }); });
-  try { game = createGame({ storage: storage || createStorage(path.resolve(saveDir)), now: Date.now, official, owner }); await storage?.flush(); } catch (e) { server.close(); throw e; }
+  try { game = createGame({ storage: storage || createStorage(path.resolve(saveDir)), now: Date.now, official, owner, onPlayer, onTest }); await storage?.flush(); } catch (e) { server.close(); throw e; }
   report = createReports({ dir: path.join(path.resolve(saveDir), 'reports'), userOf: game.userOf, version, onReport, collects });
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG, perMessageDeflate: false }); // всеки Origin е добре: няма бисквитки, входът е с парола
@@ -153,7 +153,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
     tell(text) { for (const p of game.world.players.values()) game.world.system(p, { text }); },
     stats() { // време на tick в ms
       const a = Array.from(times.subarray(0, Math.min(n, times.length))).sort((x, y) => x - y), at = (q) => a[Math.min(a.length - 1, Math.floor(a.length * q))] || 0;
-      return { ticks: n, avg: a.reduce((x, y) => x + y, 0) / (a.length || 1), p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1), players: game.world.players.size, entities: game.world.entities.size };
+      return { ticks: n, avg: a.reduce((x, y) => x + y, 0) / (a.length || 1), p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1), players: game.world.players.size - game.bots(), bots: game.bots(), entities: game.world.entities.size };
     },
     close: (restart = false) => (closing ||= (async () => {
       again = restart;
