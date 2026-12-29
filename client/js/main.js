@@ -5,6 +5,7 @@ import { isHigh, baseQuality, lowerQuality, weakGpu, viewOf, VIEWS } from './cor
 import { actionFor, WINDOWS } from './core/keys.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
+import { worldKey } from './core/accountkey.js';
 import { interp, dashAt } from './core/interp.js';
 import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
@@ -386,7 +387,7 @@ const actions = {
   /** Изтрива акаунта в официалния свят. Паролата се пита отново; от приложението към сървъра тръгва само ключът, изведен от нея. */
   async eraseAccount(pass) {
     const A = window.__account; if (!A) return net.send({ t: 'deleteAccount', sure: true, pass });
-    const { id } = await fetch('./world', { cache: 'no-store', signal: AbortSignal.timeout(10000) }).then((r) => r.json()), { worldKey } = await import('./core/accountkey.js');
+    const { id } = await fetch('./world', { cache: 'no-store', signal: AbortSignal.timeout(10000) }).then((r) => r.json());
     net.send({ t: 'deleteAccount', sure: true, app: worldKey(A.user, pass, String(id)) });
   },
   /** Изход от играта: приложението затваря прозореца и се връща в началния екран; браузърът отива на входа (соло: при героите). */
