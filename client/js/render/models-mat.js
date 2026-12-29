@@ -229,7 +229,7 @@ function patch(sh, ghost) {
       pw = uFace * (1. - smoothstep(.95, 1.1, abs(vDuv.x))); // снимката: два съседни слоя по възраст, ако героят е между тях
       if (pw > 0.) { vec2 w = (vDuv + 1.15) / vec2(2.3, 1.75), wx = gx / vec2(2.3, 1.75), wy = gy / vec2(2.3, 1.75); float sx = vBp.w > 1.5 ? 0. : 3., ag = saturate(vFace.y) * 2., l0 = min(1., floor(ag)), lf = ag - l0;
         if (lf < .98) { fC = textureGrad(tFaceC, vec3(w, sx + l0), wx, wy).rgb; fB = textureGrad(tFaceN, vec3(w, sx + l0), wx, wy); } if (lf > .02) { vec3 w1 = vec3(w, sx + l0 + 1.); float m = lf < .98 ? lf : 1.; fC = mix(fC, textureGrad(tFaceC, w1, wx, wy).rgb, m); fB = mix(fB, textureGrad(tFaceN, w1, wx, wy), m); }
-        diffuseColor.rgb *= mix(vec3(1.), pow(fC, vec3(2.2)) * 2., pw); }
+        vec3 pc = pow(fC, vec3(2.2)) * 2.; pc = mix(vec3(dot(pc, vec3(.34, .5, .16))), pc, mix(.62, 1.15, saturate(fA.a * 2. - 1.) * fw)); diffuseColor.rgb *= mix(vec3(1.), pc, pw); }
       float q = 1. / max(1e-4, dot(vBp.xz, vBp.xz)); uvT = vec2(atan(vBp.x, vBp.z) * .095, vBp.y) * 5.9; gx = vec2((vBp.z * bx.x - vBp.x * bx.z) * q * .095, bx.y) * 5.9; gy = vec2((vBp.z * by.x - vBp.x * by.z) * q * .095, by.y) * 5.9;
     }
     int hx = hdIx[int(vLay + .5)]; float hw = hx < 0 ? 0. : uHd * (1. - smoothstep(24., 40., vViewPosition.z)); vec4 dt = vec4(1.); bool tile = !eyeB && fw < 1.;

@@ -40,6 +40,8 @@ export const ARM = [[0.40, 0.062], [0.55, 0.058], [0.9, 0.047], [1.0, 0.046], [1
 export const SHOULDER = (k, d) => [[-0.42, .030 * k], [-0.30, .054 * k + d], [-0.14, .070 * k + d], [0.03, .077 * k + d], [0.17, .076 * k + d], [0.30, .071 * k + d]];
 export const armSkin = (k) => { const R = denser([...SHOULDER(k, -0.006), ...ARM.map(([t, r]) => [t, r * k])], 0.045); return (t) => { let i = 0; while (i < R.length - 2 && R[i + 1][0] < t) i++; const [a, b] = [R[i], R[i + 1]]; return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]); }; };
 export const TATG = 8 / 255; // блясък-знак за татуировка: слоят е шевица, но шейдърът я рисува с мастило в кожата
+/** Горният ръб на торса влиза под врата, иначе стърчи като яка. */
+export function tuck(G, v0, v1, cz) { const p = G.p; for (let i = v0 * 3; i < v1 * 3; i += 3) { const s = Math.min(1, Math.max(0, (p[i + 1] - 1.500) / 0.030)); if (s > 0) { const k = 1 - 0.30 * s * s; p[i] *= k; p[i + 2] = cz + (p[i + 2] - cz) * k; p[i + 1] += 0.010 * s; } } }
 /** Слива съседни части кожа: близките върхове на различни части си поделят нормала, цвят и засенчване, та да не личи шев. parts: [[от, до]...] */
 export function weld(G, parts, r = 0.05) {
   const p = G.p, n = G.n, c = G.c, M = G.m, V = [], C = r, key = (x, y, z) => x * 73856093 ^ y * 19349663 ^ z * 83492791, H = new Map(); parts = parts.filter((q) => q && q[1] > q[0]); if (parts.length < 2) return;

@@ -4,7 +4,6 @@
 затова порите и гънките следват носа, устните и клепачите на всяко лице. Само numpy и Pillow, без чужди картинки.
   python3 tools/skin/bake.py [--fast]
 Изход в client/assets/hd: face-a{1,2}.webp  RG фин релеф, B кухини, A устни   (1024 и 2048)
-                          face-b{1,2}.webp  RG бръчки, B кръв под кожата, A мазнина (512 и 1024)
                           chars-17-{c,n}{1,2}.webp  плочката за тяло и ръце"""
 import json, struct, sys, time
 from pathlib import Path
@@ -152,8 +151,8 @@ def face():
     sx, sy = slopes(H, dU, dV); wx, wy = slopes(HW, dU, dV)
     print('наклон 99%:', np.percentile(np.abs(sx), 99), np.percentile(np.abs(wx), 99))
     A = np.stack([enc(sx * e), enc(sy * e), 1 - (1 - cav) * e, .5 + .5 * lip], -1); Bm = np.stack([enc(wx * e, .8), enc(wy * e, .8), .5 + .5 * np.clip(red, -1, 1) * e, .5 + .5 * oil * e], -1)
-    if FAST: save('face-a2.webp', A, 90, alpha_quality=90); save('face-b2.webp', half(Bm), 88, alpha_quality=80); return
-    save('face-a2.webp', A, 90, alpha_quality=85); save('face-a1.webp', half(A), 90, alpha_quality=80); save('face-b2.webp', half(Bm), 90, alpha_quality=75); save('face-b1.webp', half(half(Bm)), 90, alpha_quality=75)
+    if FAST: save('face-a2.webp', A, 90, alpha_quality=90); return
+    save('face-a2.webp', A, 90, alpha_quality=85); save('face-a1.webp', half(A), 90, alpha_quality=80);
 
 def body():
     """Плочка за тялото, 17 см: ромбоидна мрежа от фини линии, редки косъмчета и пори; без едри петна, че се повтарят."""
