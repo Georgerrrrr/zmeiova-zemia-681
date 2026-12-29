@@ -1,0 +1,4 @@
+/* Влиза в страницата на играта (main.js: bootLook) и прави екрана ѝ за зареждане продължение на началния: същата снимка, емблема и пръстен. */
+#boot{background:linear-gradient(#0b090873,#0b0908b8),url(SNIMKA) 50% 40%/cover,#0d0b0a!important;color:#f4e8cf!important;font:400 24px/1.3 Madara,Georgia,"Noto Serif",serif!important;gap:0!important}
+#boot::before{content:"";width:112px;height:112px;margin:0 0 34px;background:url(EMBLEMA) 50%/contain no-repeat;border-radius:50%;outline:3px solid #efc15a;outline-offset:15px}
+#boot b,#boot i{display:none!important}

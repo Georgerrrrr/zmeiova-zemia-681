@@ -104,7 +104,7 @@ export const lanAddresses = () => Object.values(os.networkInterfaces()).flat().f
 
 const gameVersion = () => { try { return String(JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8')).version); } catch { return ''; } };
 
-/** → {port, urls, stats(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
+/** → {port, urls, stats(), guests(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
 /** Смята предварително скъпото (разполагането на враговете), без порт и без запис: после startServer в същия процес тръгва веднага. */
 export function warmUp() { createGame({ storage: { load: () => null, save() {} }, now: Date.now }); }
 export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects, official = false, storage = null, saveMs = SAVE_MS } = {}) {
@@ -121,7 +121,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
   wss.on('connection', (ws, req) => {
     ws.on('error', () => {}); // счупена връзка: следва 'close'
     if (wss.clients.size > MAX_CONN) return ws.close(1013, 'full');
-    ws.silent = 0; ws.on('pong', () => { ws.silent = 0; });
+    ws.host = isHost(req); ws.silent = 0; ws.on('pong', () => { ws.silent = 0; });
     const conn = game.connect((o) => {
       if (ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > MAX_BUFFER) { console.log(`Връзка прекъсната: не смогва да приема (${game.world.players.size} играчи)`); return ws.terminate(); }
@@ -146,6 +146,8 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
   return {
     port: real, urls: { local: `http://localhost:${real}`, lan: lan.map((a) => `http://${a}:${real}`) },
     save: () => game.save(),
+    /** Свързаните освен домакина: приложението пита по това дали да спре света за всички. */
+    guests: () => [...wss.clients].filter((ws) => ws.readyState === ws.OPEN && !ws.host).length,
     /** Съобщение до всички играчи. */
     tell(text) { for (const p of game.world.players.values()) game.world.system(p, { text }); },
     stats() { // време на tick в ms

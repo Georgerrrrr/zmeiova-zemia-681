@@ -16,6 +16,7 @@ async function stop(restart) {
 parent.on('message', async ({ data }) => {
   if (data.type === 'stop') return stop(data.restart);
   if (data.type === 'collects') { collects = data.on === true; return; }
+  if (data.type === 'guests') { parent.postMessage({ type: 'guests', n: server?.guests?.() ?? 0 }); return; }
   if (data.type === 'warm') { import(pathToFileURL(data.entry).href).then((m) => m.warmUp?.()).catch(() => {}); return; } // зарежда кода и смята света предварително; грешката излиза при 'start'
   if (data.type !== 'start' || server) return;
   try {

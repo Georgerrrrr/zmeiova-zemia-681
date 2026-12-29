@@ -1,10 +1,10 @@
 // Известие в играта, че има нова версия: „Обнови“ я тегли, докато се играе, „Презареди“ връща в същия герой с нея. Само в приложението ('appupdate' от desktop/main.js).
 import { h, fill, btn } from './dom.js';
 import { T } from '../i18n/index.js';
+import { tellApp } from '../core/tellapp.js';
 
-/** Приложението чете адреса, както при екрана (core/fullscreen.js). */
+export { tellApp };
 const ask = (what) => tellApp('update=' + what);
-export function tellApp(what) { const old = location.pathname + location.search + location.hash; if (/#(update|screen|friend)=/.test(old)) return; history.replaceState(history.state, '', '#' + what); setTimeout(() => history.replaceState(history.state, '', old)); }
 
 export function createAppUpdate(ctx) {
   const el = h('aside', { class: 'appup', role: 'status', hidden: true }); let hid = '', s = null, going = false;

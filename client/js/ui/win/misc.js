@@ -7,15 +7,15 @@ import { defaults, saveSettings } from '../../core/state.js';
 import { portrait } from '../portrait.js';
 import { pick } from '../names.js';
 import { ICON_AUTHORS } from '../icons.js';
-import { copyInvite, invite as friendLink, onInvite } from '../../core/invite.js';
+import { copyInvite, invite as friendLink, onInvite, retryInvite } from '../../core/invite.js';
 import { newsBody } from '../news.js';
 import { appScreen, onAppScreen, setAppScreen, canFullscreen, isFullscreen, toggleFullscreen, wasKicked } from '../../core/fullscreen.js';
 import { T, LANG, LANGS } from '../../i18n/index.js';
 
 /** Бутонът за линка: null, когато няма какво да се праща. make(текст, действие) прави самия бутон. */
 const inviteBtn = (ctx, make) => {
-  const v = friendLink(); if (!v) return null; const t = v.state === 'ready' ? T('Копирай линка за приятели') : v.state === 'failed' ? T('Линкът за приятели не стана') : T('Линкът за приятели се прави…');
-  return make(t, async (e) => { const s = friendLink()?.state, b = e?.currentTarget?.querySelector('span'); if (s === 'ready' && b) { b.textContent = T('Копирано'); setTimeout(() => { b.textContent = t; }, 1800); } if (s === 'ready') ctx.toast(...(await copyInvite() ? [T('Линкът е копиран. Прати го на приятел: Ctrl+V.'), 'info'] : [T('Линкът не можа да се копира. Вземи го от началния екран.'), 'error'])); else ctx.toast(s === 'failed' ? T('Натисни „Опитай пак“ в началния екран на играта.') : T('Линкът още се прави. Опитай след малко.'), 'info'); });
+  const v = friendLink(); if (!v) return null; const t = v.state === 'ready' ? T('Копирай линка за приятели') : v.state === 'failed' ? T('Линкът не стана: опитай пак') : T('Линкът за приятели се прави…');
+  return make(t, async (e) => { const s = friendLink()?.state, b = e?.currentTarget?.querySelector('span'); if (s === 'ready' && b) { b.textContent = T('Копирано'); setTimeout(() => { b.textContent = t; }, 1800); } if (s === 'ready') ctx.toast(...(await copyInvite() ? [T('Линкът е копиран. Прати го на приятел: Ctrl+V.'), 'info'] : [T('Линкът не можа да се копира. Вземи го от началния екран.'), 'error'])); else if (s === 'failed') { retryInvite(); ctx.toast(T('Правя линка отново. Ще ти кажа, щом е готов.'), 'info'); } else ctx.toast(T('Линкът още се прави. Ще ти кажа, щом е готов.'), 'info'); });
 };
 const EMOTES = [['wave', T('Помахай'), 'wave'], ['dance', T('Хоро'), 'dance'], ['cheer', T('Викни'), 'cheer'], ['bow', T('Поклон'), 'bow_emote'], ['sit', T('Седни'), 'sit']];
 export const social = {

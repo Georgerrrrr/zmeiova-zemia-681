@@ -8,7 +8,7 @@ export const DEFAULT_PORT = 8080;
 export function serverOrigin(input) {
   let s = String(input || '').trim().replace(/^ws(s?):\/\//i, 'http$1://');
   s = /(?:https?:\/\/)?([\w-]+\.trycloudflare\.com)/i.exec(s)?.[1].replace(/^/, 'https://') || s; // поставено е цяло съобщение или линкът е без https
-  if (!s) throw new Error('Напиши адреса на сървъра.');
+  if (!s) throw new Error('Постави линка от приятеля си.');
   let u;
   try { u = new URL(/^https?:\/\//i.test(s) ? s : `http://${s}`); } catch { throw new Error('Този адрес не изглежда верен. Пример: 192.168.1.20:8080'); }
   if (!/^https?:$/.test(u.protocol) || !u.hostname || u.username || u.password) throw new Error('Този адрес не изглежда верен. Пример: 192.168.1.20:8080');
@@ -29,9 +29,9 @@ export function inviteFrom(argv) {
 export function noAnswer(origin) {
   const h = new URL(origin).hostname.replace(/^\[|\]$/g, '');
   if (/^(127\.|0\.0\.0\.0$|localhost$|::1$)/.test(h)) return `${h} е адрес на твоя собствен компютър, не на приятеля ти. Кажи му да натисне „Копирай линка“ и да ти прати линка, който завършва на trycloudflare.com.`;
-  if (/\.trycloudflare\.com$/i.test(h)) return 'Линкът не отговаря. Линкът е нов при всяко пускане на сървъра: поискай от приятеля си последния и провери дали играта при него е отворена.';
-  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return `${h} работи само ако сте в една и съща къща. Ако сте на различен интернет, поискай линка, който завършва на trycloudflare.com.`;
-  return 'Няма отговор от този адрес. Провери дали сървърът е пуснат и дали адресът и портът са верни.';
+  if (/\.trycloudflare\.com$/i.test(h)) return 'Линкът не отговаря. Линкът е нов при всяко пускане на света: поискай от приятеля си последния и провери дали играта при него е отворена.';
+  if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h)) return `${h} работи само ако сте в една и съща къща и приятелят ти е включил „Приятели в същата мрежа“ в Настройки. Ако сте на различен интернет, поискай линка, който завършва на trycloudflare.com.`;
+  return 'Няма отговор от този адрес. Провери дали светът на приятеля ти работи и дали адресът е верен.';
 }
 
 /** Адресите на този компютър, най-полезните първи. */
@@ -54,10 +54,13 @@ const canListen = (port, host) => new Promise((ok) => {
   s.listen({ port, host, exclusive: true }, () => s.close(() => ok(true)));
 });
 /** Първият свободен порт от preferred нагоре (браузърните настройки са по порт, затова го пазим постоянен). */
-export async function freePort(preferred = DEFAULT_PORT, tries = 20) {
-  for (let p = preferred; p < preferred + tries && p < 65536; p++) if (await canListen(p, '0.0.0.0') && await canListen(p, '127.0.0.1')) return p;
+export async function freePort(preferred = DEFAULT_PORT, tries = 20, lan = false) { // lan: и за другите компютри; без него не се пипа мрежата, за да не пита Windows за разрешение
+  for (let p = preferred; p < preferred + tries && p < 65536; p++) if (await canListen(p, '127.0.0.1') && (!lan || await canListen(p, '0.0.0.0'))) return p;
   throw new Error(`Няма свободен порт между ${preferred} и ${preferred + tries - 1}. Затвори другия сървър и опитай пак.`);
 }
+
+/** Същото, но никога не се отказва: ако целият обхват е зает, 0 = който даде системата. */
+export const pickPort = (preferred, lan = false) => freePort(preferred, 20, lan).catch(() => 0);
 
 /** Кодът от покана за приятел: zemia681://friend/<код> от браузъра или самият линк, поставен в полето. Иначе ''. */
 export function friendFrom(argv) {
