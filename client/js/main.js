@@ -68,7 +68,7 @@ async function setupComposer() {
   { const c = composer, a = c.renderTarget1, b = c.renderTarget2, draw = c.render.bind(c); a.depthTexture?.dispose(); a.depthTexture = null; a.depthBuffer = false; a.samples = 0; // MSAA и дълбочина само там, където се рисува сцената
     c.render = (d) => { c.writeBuffer = a; c.readBuffer = b; draw(d); }; }
   composer.addPass(new RenderPass(scene, camera)); composer.addPass(new WorldPost(camera, world.uniforms, S.quality === 'ultra' ? world.volume : null));
-  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.28, 0.6, 0.92));
+  composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.2, 0.5, 1.0));
   composer.addPass(new SMAAPass()); // след сиянието, преди тоналната крива: доизглажда ръбовете, които MSAA не лови (алфа, отблясъци)
   composer.addPass(new OutputPass()); resize();
 }

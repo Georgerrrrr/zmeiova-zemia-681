@@ -48,7 +48,7 @@ const COMP = /* glsl */`precision highp float; varying vec2 vU; uniform sampler2
     float z = min(lin(texture2D(tD, vU).r), 120.0), a = 0.0, r = 0.0, W = 0.0;
     for (int i = -1; i <= 2; i++) for (int j = -1; j <= 2; j++) { vec4 h = texture2D(tH, vU + (vec2(float(i), float(j)) - 0.5) * uPx); float hz = (h.b + h.a / 255.0) * 120.0, w = 1.0 / (0.02 + abs(hz - z) / (0.25 + z * 0.03)); a += h.r * w; r += h.g * w; W += w; }
     a /= W; r /= W; float l = dot(c.rgb, vec3(0.3, 0.5, 0.2)); a = mix(a, 1.0, smoothstep(0.8, 2.5, l));
-    c.rgb *= mix(vec3(a), vec3(1.0), (1.0 - a) * vec3(0.16, 0.08, 0.0)); c.rgb += uRay * r; gl_FragColor = vec4(c.rgb, 1.0); /* листата носят частична прозрачност: без единицата ръбовете се смесват с предишния кадър и светят */
+    c.rgb *= mix(vec3(a), vec3(1.0), (1.0 - a) * vec3(0.16, 0.08, 0.0)); c.rgb += uRay * r / (1.0 + 2.2 * l); /* светлото не се изсветлява още: срещу слънцето силуетите и небето остават четливи */ gl_FragColor = vec4(c.rgb, 1.0); /* листата носят частична прозрачност: без единицата ръбовете се смесват с предишния кадър и светят */
   }`;
 
 /** Pass за EffectComposer. Очаква readBuffer с depthTexture. U: uniform-ите от world-atmo.js. */
@@ -65,11 +65,11 @@ export class WorldPost extends Pass {
   render(renderer, write, read) {
     const c = this.camera, t = Math.tan(c.fov * Math.PI / 360), s = this.sh, S = this.U.uSunDir.value; s.tD.value = read.depthTexture; s.uCamP.value.set(c.near, c.far, t * c.aspect, t);
     this.v.copy(S).multiplyScalar(1000).add(c.position).project(c); const front = c.getWorldDirection(this.d).dot(S), up = THREE.MathUtils.smoothstep(S.y, -0.06, 0.05) * (1 - 0.75 * THREE.MathUtils.smoothstep(S.y, 0.2, 0.7)); // лъчите са най-силни сутрин и привечер
-    s.uSun.value.set(this.v.x * 0.5 + 0.5, this.v.y * 0.5 + 0.5, THREE.MathUtils.smoothstep(front, 0.25, 0.7) * up, c.aspect); this.c.uRay.value.copy(this.U.uGlow.value).multiplyScalar(0.42); this.c.tC.value = read.texture;
+    s.uSun.value.set(this.v.x * 0.5 + 0.5, this.v.y * 0.5 + 0.5, THREE.MathUtils.smoothstep(front, 0.25, 0.7) * up, c.aspect); this.c.uRay.value.copy(this.U.uGlow.value).multiplyScalar(0.24); this.c.tC.value = read.texture;
     if (this.w) {
       const w = this.w, sh = this.volume(), L = this.U.uLightDir.value, night = this.U.uNight.value; w.uVolL.value.set(L.x, L.y, L.z, sh ? THREE.MathUtils.smoothstep(L.y, 0.02, 0.14) * (2.1 - 1.75 * THREE.MathUtils.smoothstep(L.y, 0.25, 0.7)) : 0);
       if (sh) { w.tS.value = sh.map.depthTexture; w.uVolM.value.copy(sh.matrix); } w.uVolA.value.x = this.U.uTime.value % 3600; w.uVolA.value.y = 0.8; const m = this.U.uMist.value; w.uMistV.value.set(Math.min(1, m.x * 60), m.y, 0);
-      this.c.uRay.value.copy(this.U.uGlow.value).lerp(this.U.uLightCol.value, 0.5).multiplyScalar(0.55 - 0.3 * night);
+      this.c.uRay.value.copy(this.U.uGlow.value).lerp(this.U.uLightCol.value, 0.5).multiplyScalar(0.3 - 0.05 * night);
     }
     renderer.setRenderTarget(this.half); this.a.render(renderer); renderer.setRenderTarget(this.renderToScreen ? null : write); this.b.render(renderer);
   }

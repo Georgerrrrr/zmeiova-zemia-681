@@ -16,7 +16,7 @@ export function createSky({ scene, noiseTex }) {
         float ms = dot(d, -uSunDir); vec3 mu = normalize(cross(-uSunDir, vec3(0.0, 1.0, 0.0))); float md = smoothstep(0.99905, 0.9992, ms);
         float cr = texture2D(uNoise, vec2(dot(d, mu), d.y) * 9.0).r; c = mix(c, vec3(0.95, 0.97, 1.0) * (0.85 + 0.55 * cr), md * uNight); c += vec3(0.35, 0.45, 0.75) * (pow(max(ms, 0.0), 500.0) * 0.5 + pow(max(ms, 0.0), 24.0) * 0.16) * uNight;
       }
-      float disc = smoothstep(0.99958, 0.9998, s) * smoothstep(-0.05, 0.02, h); c += uSunCol * disc * 7.0;
+      float disc = smoothstep(0.99958, 0.9998, s) * smoothstep(-0.05, 0.02, h); c += uSunCol * disc * 3.2;
       if (h > 0.004) {
         vec2 u = d.xz / (h + 0.13); float fade = smoothstep(0.004, 0.14, h); vec2 wind = vec2(uTime * 0.0011, uTime * 0.0005);
         // перести облаци високо
@@ -29,7 +29,7 @@ export function createSky({ scene, noiseTex }) {
           float cut = th + 0.17 * t * t + 0.05 * (1.0 - smoothstep(0.0, 0.12, t)), dn = smoothstep(cut, cut + 0.06, n); if (dn < 0.01) continue;
           float n2 = texture2D(uNoise, p1 + sd * 0.016).r * 0.60 + texture2D(uNoise, (p1 + sd * 0.016) * 2.7 + 0.3).g * 0.27 + 0.065;
           float lit = clamp(0.36 + t * 0.5 + (n - n2) * 6.5, 0.0, 1.15);
-          vec3 sh = mix(uSkyHor * 0.50 + uSkyTop * 0.22, uSkyHor * 0.34 + uLightCol * 0.52 + 0.02, lit) + uGlow * pow(max(s, 0.0), 10.0) * (0.25 + 0.75 * (1.0 - dn)) * 0.8;
+          vec3 sh = mix(uSkyHor * 0.50 + uSkyTop * 0.22, uSkyHor * 0.34 + uLightCol * 0.52 + 0.02, lit) + uGlow * pow(max(s, 0.0), 10.0) * (0.25 + 0.75 * (1.0 - dn)) * 0.34;
           float o = dn * (1.0 - a) * DENS; cc += sh * o; a += o;
         }
         if (a > 0.002) { cc /= a; c = mix(c, mix(cc, uSkyHor, 0.55 * (1.0 - fade) + 0.1), min(a * 1.06, 1.0) * fade * 0.96); }

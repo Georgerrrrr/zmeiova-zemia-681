@@ -46,7 +46,7 @@ vec3 skyBase(vec3 d){
   vec3 c = mix(uSkyHor, uSkyTop, 1.0 - pow(1.0 - min(h * 1.15, 1.0), 3.2));
   float s = max(dot(d, uSunDir), 0.0);
   float low = 1.0 - smoothstep(0.0, 0.6, h);
-  c += uGlow * (pow(s, 4.0) * 0.38 * low + pow(s, 28.0) * 0.32 + pow(s, 260.0) * 0.55);
+  c += uGlow * (pow(s, 5.0) * 0.17 * low + pow(s, 40.0) * 0.14 + pow(s, 420.0) * 0.4);
   return c;
 }
 vec3 atmoFog(vec3 col, vec3 wp, vec3 cam){
