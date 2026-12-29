@@ -14,7 +14,7 @@ import { wearAmulet } from './models-wear-arms.js';
 import { bodyOf, shapeBody, raceFace, skinPaint, features, tattoos, zmeyArms, raceGear, flowers } from './models-race.js';
 import { chestEpic, legsEpic, amuletEpic, capeEpic, wingsEpic } from './models-epic.js';
 import { scabbards } from './models-stow.js';
-import { slim, oval, weld, SHOULDER, PART, neckFit, renorm } from './models-skin.js';
+import { slim, ARMR, oval, weld, SHOULDER, PART, neckFit, renorm } from './models-skin.js';
 import { HANDUV } from './models-body-uv.js';
 import { weaponInHand, offhandInHand, headgear, stowed } from './models-gear.js';
 
@@ -81,7 +81,7 @@ export function strap(G, f, pts, d, w, o = {}) { const P2 = [], n = G.q > 0.5 ? 
 /** Хоризонтална лента (бродерия, колан, кант) по тялото. */
 export function band(G, f, y, h, d, uvn = 6, bulge = 0, w) {
   const at = (yy, dd) => { const [rx, rz, cz] = body(f, Math.max(0.86, yy)); return { c: [0, yy, cz], rx: rx + dd, rz: rz + dd, t: [0, 1, 0], m: bust(f, yy) }; };
-  G.bone(w || (y < 0.9 ? skirtW : torsoW)).loft([{ ...at(y - h / 2, d - 0.008), v: 0 }, { ...at(y - h / 2 + 0.004, d + bulge * 0.7), v: 0.02 }, { ...at(y, d + bulge), v: 0.5 }, { ...at(y + h / 2 - 0.004, d + bulge * 0.7), v: 0.98 }, { ...at(y + h / 2, d - 0.008), v: 1 }], { n: 22, front: [0, 0, 1], uv: [uvn, 1] });
+  G.bone(w || (y < 0.9 ? skirtW : torsoW)).loft([{ ...at(y - h / 2, d - 0.008), v: 0 }, { ...at(y - h / 2 + 0.004, d + bulge * 0.7), v: 0.02 }, { ...at(y, d + bulge), v: 0.5 }, { ...at(y + h / 2 - 0.004, d + bulge * 0.7), v: 0.98 }, { ...at(y + h / 2, d - 0.008), v: 1 }], { n: y < 0.94 ? (G.q > 1.2 ? 40 : 26) : 22, front: [0, 0, 1], uv: [uvn, 1] });
 }
 /** Подгъв на пола: лента в полата на височина y1. */
 export function hem(G, f, yTop, y1, d, flare, h, uvn, o = {}) {
@@ -94,12 +94,12 @@ export const armPt = (s, t, off = [0, 0, 0]) => { const a = P['uarm' + s], b = P
 export const armW = (s, t) => { const k = smooth(0.82, 1.18, t), h = smooth(1.93, 2.06, t), sh = 1 - smooth(-0.10, 0.24, t); return [[B['uarm' + s], (1 - k) * (1 - sh)], [B['farm' + s], k * (1 - h)], [B['hand' + s], h], [B.chest, (1 - k) * sh]]; };
 /** Ръкав: list [[t, r, цвят?]] t: 0 рамо, 1 лакът, 2 китка */
 /** Рамо: заоблен делтоид, който влиза в торса. */
-export const shoDrop = (t) => 0.004 * (1 - smooth(0, 0.4, t)) + 0.05 * Math.max(0, -t) + 1.7 * Math.max(0, -t - 0.22) ** 2;
+export const shoDrop = (t, f) => 0.004 * (1 - smooth(0, 0.4, t)) + (0.080 * Math.max(0, -t) + 1.6 * Math.max(0, -t - 0.2) ** 2) * (f ? 1.05 : 1.0);
 export const SHO = SHOULDER;
 export function sleeve(G, s, list, o = {}) {
   if (G.q > 1.2 && !o.mus && list.length > 3) list = list.flatMap((q, i) => { const n = list[i + 1]; if (!n || q.length > 2 && q[2] !== undefined || q[0] > 0.4 || n[0] - q[0] < 0.09) return [q]; const a = list[i - 1] || q, b = list[i + 2] || n, u = (n[1] + q[1]) / 2 + (n[1] - b[1] + q[1] - a[1]) / 16; return [q, [(q[0] + n[0]) / 2, u]]; }); // отблизо рамото е обло и в профил
-  const f = !!cur?.f, S = (t) => Math.min(1, slim(f, t)), e = (t) => kid ? 0 : oval(t); // кройките са в стари мерки; тук ръката става истинска
-  G.loft(list.map(([t, r, col, layer]) => ({ c: armPt(s, t, t < 0.4 ? [0, -shoDrop(t), 0] : undefined), rx: r * S(t) * (1 - e(t)), rz: r * S(t) * (1 + e(t)) * (o.fz || 1), m: o.mus ? (a) => o.mus(a, t) : o.wr ? (a) => 1 + o.wr * 0.045 * Math.sin(a * 3 + t * 23) * smooth(0.25, 0.6, t) : null, w: armW(s, t), col, layer })), { n: 12, front: [0, 0, 1], uv: o.uv || [2, 1], vlen: true, ...o });
+  const f = !!cur?.f, S = (t) => Math.min(1, slim(f, t)), thick = (t, r) => Math.max(0, r * S(t) - ARMR[f ? 1 : 0](t)), rs = (t, r) => r * S(t) - 0.6 * smooth(0.02, -0.28, t) * thick(t, r), e = (t) => kid ? 0 : oval(t); // кройките са в стари мерки; тук ръката става истинска
+  G.loft(list.map(([t, r, col, layer]) => ({ c: armPt(s, t, t < 0.4 ? [0, -shoDrop(t, f) - 0.8 * smooth(0.02, -0.28, t) * thick(t, r), 0] : undefined), rx: rs(t, r) * (1 - e(t)), rz: rs(t, r) * (1 + e(t)) * (o.fz || 1), m: o.mus ? (a) => o.mus(a, t) : o.wr ? (a) => 1 + o.wr * 0.045 * Math.sin(a * 3 + t * 23) * smooth(0.25, 0.6, t) : null, w: armW(s, t), col, layer })), { n: 12, front: [0, 0, 1], uv: o.uv || [2, 1], vlen: true, ...o });
 }
 const TATC = lin('#1c2636');
 let handUV = null; // x, z и страна на всеки връх от дланта (tools/skin/body.py)
