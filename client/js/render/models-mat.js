@@ -1,5 +1,6 @@
 // Общ материал за всички герои, зверове и постройки: цвят по върхове × слой от масив процедурни текстури
 // (шевици, плетена ризница, ламели, козина, вълна, кожа, дърво, люспи...). Един шейдър, без превключване на текстури.
+import { kosi, kosiLoaded } from './models-kosi.js';
 import * as THREE from 'three';
 import { rnd } from './models-geo.js';
 
@@ -56,7 +57,11 @@ function paint(k, g, R) {
     case L.fleece: { fill('#a8a8a8'); for (let i = 0; i < 900; i++) { const x = R() * S * 1.1, y = R() * S * 1.1, r = (5 + R() * 9) * s; wrap(() => { const q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, 'rgba(255,255,255,.55)'); q.addColorStop(0.7, 'rgba(230,230,230,.3)'); q.addColorStop(1, 'rgba(60,60,60,.25)'); g.fillStyle = q; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }); } break; }
     case L.bark: fill('#a0a0a0'); for (let i = 0; i < 260; i++) { const x = R() * S, y = R() * S, l = (20 + R() * 60) * s; g.strokeStyle = R() < 0.55 ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.3)'; g.lineWidth = (1 + R() * 4) * s; wrap(() => { g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 8 * s, y + l); g.stroke(); }); } break;
     case L.hide: { fill('#dadada'); for (let i = 0; i < 9000; i++) { const x = R() * S, y = R() * S, l = (5 + R() * 9) * s; g.strokeStyle = R() < 0.5 ? `rgba(0,0,0,${0.05 + R() * 0.14})` : `rgba(255,255,255,${0.08 + R() * 0.25})`; g.lineWidth = (0.6 + R() * 0.7) * s; g.beginPath(); g.moveTo(x, y); g.lineTo(x + (R() - 0.5) * 3 * s, y + l); g.stroke(); } break; }
-    case L.strand: case L.furc: { // кичури: корен при v=0, връх при v=1
+    case L.strand: { // човешка коса: стотици тънки косъма на снопчета, всеки с друга дължина, затова връхчетата изтъняват, вместо да са отрязани
+      g.clearRect(0, 0, S, S); g.lineCap = 'round'; const tuft = Array.from({ length: 26 }, () => [0.04 + 0.92 * R(), (R() - 0.5) * 0.05, 0.62 + 0.38 * R()]);
+      for (let i = 0, n = 1150; i < n; i++) { const T = tuft[(R() * 26) | 0], under = i < n * 0.45, x0 = under ? 0.03 + 0.94 * R() : T[0] + (R() - 0.5) * 0.07, l = Math.min(0.985, (under ? 0.50 + 0.36 * R() : T[2] * (0.80 + 0.22 * R()))), bend = T[1] + (R() - 0.5) * 0.02, x1 = x0 + bend + (0.5 - x0) * 0.10, v = under ? 105 + R() * 60 : 150 + R() * 95, w = (under ? 1.5 : 1.05) * s * (0.6 + 0.8 * R()), m = 14; let px = x0 * S, py = 0;
+        for (let j = 1; j <= m; j++) { const t = j / m, x = (x0 + (x1 - x0) * t * t + 0.006 * Math.sin(t * 5 + i)) * S, y = l * t * S, q = Math.min(255, v * (0.66 + 0.34 * Math.min(1, t * 3))) | 0; g.strokeStyle = `rgb(${q},${q},${q})`; g.lineWidth = Math.max(0.35 * s, w * (1 - 0.75 * t * t)); g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); px = x; py = y; } } break; }
+    case L.furc: { // кичури: корен при v=0, връх при v=1
       g.clearRect(0, 0, S, S); const fur = k === L.furc, n = fur ? 210 : 230; for (let i = 0; i < n; i++) { const x0 = (0.06 + 0.88 * R()) * S, l = fur ? S * (0.45 + R() * 0.52) : S * (0.72 + R() * 0.27), v = Math.round((fur ? 125 : 165) + R() * (fur ? 120 : 75)), c = (x0 / S - 0.5), x1 = S * (0.5 + c * (fur ? 1.0 : 0.62)) + (R() - 0.5) * 26 * s, mx = x0 + (R() - 0.5) * 22 * s; const w = (fur ? 5.5 : 4.2) * s * (0.6 + R() * 0.7); const px = -(l) / Math.hypot(l, x1 - x0) * w / 2;
         const q = g.createLinearGradient(0, 0, 0, l), t = (u) => { const z = Math.min(255, v * u) | 0; return `rgb(${z},${z},${z})`; }; q.addColorStop(0, t(0.55)); q.addColorStop(0.4, t(1)); q.addColorStop(1, t(1.12)); g.fillStyle = q; g.beginPath(); g.moveTo(x0 + px, 0); g.quadraticCurveTo(mx + px, l * 0.55, x1, l); g.quadraticCurveTo(mx - px, l * 0.55, x0 - px, 0); g.fill(); } break; }
     case L.web: { fill('#d0d0d0'); for (let i = 0; i < 16; i++) { let x = R() * S, y = S; g.strokeStyle = `rgba(0,0,0,${0.18 + R() * 0.2})`; let w = (2 + R() * 4) * s; for (let j = 0; j < 10; j++) { const X = x + (R() - 0.5) * 34 * s, Y = y - S / 10; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(X, Y); g.stroke(); if (R() < 0.6) { g.lineWidth = w * 0.4; g.beginPath(); g.moveTo(X, Y); g.lineTo(X + (R() - 0.5) * 70 * s, Y - 26 * s); g.stroke(); } x = X; y = Y; w *= 0.86; } } speck(3500, 0.12, 3 * s); break; }
@@ -64,7 +69,7 @@ function paint(k, g, R) {
   }
 }
 // Сила на релефа и грапавост за слоевете, рисувани с код (снимките носят своя грапавост).
-const REL = { [L.plain]: 0.25, [L.wool]: 1.7, [L.shev1]: 1.1, [L.shev2]: 1.1, [L.shev3]: 1.1, [L.mail]: 2.2, [L.lamellar]: 1.8, [L.fur]: 1.5, [L.leather]: 1.5, [L.sash]: 1.0, [L.wood]: 1.3, [L.scales]: 2.4, [L.hair]: 1.4, [L.metal]: 0.7, [L.stone]: 2.6, [L.bone]: 0.9, [L.rug]: 1.2, [L.thatch]: 1.6, [L.skin]: 0.55, [L.planks]: 1.6, [L.wall]: 1.6, [L.felt]: 1.5, [L.feather]: 1.5, [L.tiles]: 1.6, [L.linen]: 1.5, [L.fleece]: 2.4, [L.bark]: 3.2, [L.hide]: 0.8, [L.strand]: 0.8, [L.furc]: 0.6, [L.web]: 1.2 };
+const REL = { [L.plain]: 0.25, [L.wool]: 1.7, [L.shev1]: 1.1, [L.shev2]: 1.1, [L.shev3]: 1.1, [L.mail]: 2.2, [L.lamellar]: 1.8, [L.fur]: 1.5, [L.leather]: 1.5, [L.sash]: 1.0, [L.wood]: 1.3, [L.scales]: 2.4, [L.hair]: 1.4, [L.metal]: 0.7, [L.stone]: 2.6, [L.bone]: 0.9, [L.rug]: 1.2, [L.thatch]: 1.6, [L.skin]: 0.55, [L.planks]: 1.6, [L.wall]: 1.6, [L.felt]: 1.5, [L.feather]: 1.5, [L.tiles]: 1.6, [L.linen]: 1.5, [L.fleece]: 2.4, [L.bark]: 3.2, [L.hide]: 0.8, [L.strand]: 0.28, [L.furc]: 0.6, [L.web]: 1.2 };
 const RGH = { [L.mail]: 0.38, [L.lamellar]: 0.34, [L.metal]: 0.3, [L.scales]: 0.42, [L.skin]: 0.55, [L.bone]: 0.5, [L.leather]: 0.55, [L.hair]: 0.45, [L.strand]: 0.45, [L.hide]: 0.6, [L.plain]: 0.35, [L.web]: 0.5 };
 /** Празна (черна) ли е картинката: видеодрайверът понякога връща нули, без да съобщи за грешка. d: RGBA. */
 export const blank = (d) => { let s = 0, n = 0; for (let i = 0; i < d.length; i += 4 * 97) { s += d[i] + d[i + 1] + d[i + 2]; n++; } return s / n < 24; };
@@ -73,6 +78,7 @@ function fillLayer(k, g, data, nd, hb, usePhoto = true) {
   const n = S * S, o = k * n * 4, ph = usePhoto && photos && photos[k];
   g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, S, S); if (ph) g.drawImage(ph, 0, 0, S, S); else { if (k < CARD || k > CARD + 1) g.setTransform(1, 0, 0, -1, 0, S); paint(k, g, rnd(k * 77 + 5)); }
   const d = g.getImageData(0, 0, S, S).data; if (ph && blank(d)) { matHealth.bad++; return fillLayer(k, g, data, nd, hb, false); } // рисуваният материал вместо черно
+  if (k === L.strand) for (let i = 0; i < n * 4; i += 4) if (d[i + 3] < 40) d[i] = d[i + 1] = d[i + 2] = 165; // прозрачното не е черно, иначе всеки кичур получава тъмен контур
   const r0 = (RGH[k] ?? 0.85) * 255;
   for (let i = 0, j = o; i < n; i++, j += 4) { const q = i * 4; if (ph) { data[j] = data[j + 1] = data[j + 2] = d[q]; data[j + 3] = 255; hb[i] = d[q + 2]; if (nd) nd[j + 2] = d[q + 1]; } else { data[j] = d[q]; data[j + 1] = d[q + 1]; data[j + 2] = d[q + 2]; data[j + 3] = d[q + 3]; hb[i] = (d[q] * 3 + d[q + 1] * 5 + d[q + 2] * 2) / 10; if (nd) nd[j + 2] = Math.min(255, r0 + (128 - hb[i]) * 0.12); } }
   if (!nd) return; const m = S - 1, z = REL[k] ?? 1;
@@ -81,7 +87,7 @@ function fillLayer(k, g, data, nd, hb, usePhoto = true) {
 const arr = (d, srgb) => { const t = new THREE.DataArrayTexture(d, S, S, LAYERS); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = srgb ? 4 : 2; t.needsUpdate = true; return t; };
 let MQ = 1; // 0 ниско: без релеф; 1 средно; 2 високо
 const NONE = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 128]), 1, 1, 1); NONE.needsUpdate = true;
-export const uni = { uTime: { value: 0 }, uRim: { value: 1 }, uGhost: { value: new THREE.Vector4(0, 0, 0, 0) }, tDetail: { value: null }, tNorm: { value: NONE }, tHd: { value: NONE }, tHdN: { value: NONE }, uHd: { value: 0 } };
+export const uni = { uTime: { value: 0 }, uRim: { value: 1 }, uGhost: { value: new THREE.Vector4(0, 0, 0, 0) }, tDetail: { value: null }, tNorm: { value: NONE }, tHd: { value: NONE }, tHdN: { value: NONE }, tHair: { value: NONE }, uHd: { value: 0 } };
 export function detailTexture() {
   if (tex) return tex; S = MQ ? 512 : 256;
   const data = new Uint8Array(S * S * 4 * LAYERS), nd = MQ ? new Uint8Array(S * S * 4 * LAYERS) : null, cv = document.createElement('canvas'), hb = new Float32Array(S * S); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });
@@ -107,8 +113,16 @@ export const matsLoaded = () => ml || (ml = fetch(new URL('../../assets/models/m
   const n = new DataView(b).getUint32(0, true), H = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))), P = {}; await Promise.all(H.l.map(async ([k, o, l]) => { const c = await sure(new Blob([new Uint8Array(b, 4 + n + o, l)], { type: 'image/jpeg' })); if (c) { P[k] = c; matHealth.photos++; } })); photos = P; if (tex) rebuild(); return true;
 }).catch((e) => { console.warn('Снимките на материалите не се заредиха, ползвам рисувани', e); return false; }));
 function rebuild() { tex?.dispose(); ntex?.dispose(); tex = ntex = null; uni.tNorm.value = NONE; detailTexture(); }
+/** Текстурите на моделираните прически: R яркост, G прозрачност. Размерът върви с качеството. */
+let hairS = 0, hairT = null;
+async function hairTex() {
+  const K = kosi(), S = [256, 512, 1024, 1024][MQ] || 512; if (!K || hairS === S) return; hairS = S; const L = Object.values(K), D = new Uint8Array(S * S * 2 * L.length), cv = document.createElement('canvas'); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });
+  for (const e of L) { const c = await sure(new Blob([e.t], { type: 'image/webp' })); if (hairS !== S) return; if (!c) continue; g.clearRect(0, 0, S, S); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, S, S); const d = g.getImageData(0, 0, S, S).data; let o = e.i * S * S * 2; for (let y = S - 1; y >= 0; y--) for (let x = 0; x < S; x++) { const q = (y * S + x) * 4; D[o++] = d[q]; D[o++] = d[q + 1]; } }
+  const t = new THREE.DataArrayTexture(D, S, S, L.length); t.format = THREE.RGFormat; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; uni.tHair.value = t; hairT?.dispose(); hairT = t;
+}
+export const hairLoaded = () => kosiLoaded().then(hairTex);
 /** Ниво на материала: 'low' без релеф, 'medium', 'high'. */
-export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2, ultra: 3 }[q] ?? 1; hdWant(Math.max(0, m - 1)); if (m === MQ) return; const re = !m !== !MQ; MQ = m; if (tex && re) rebuild(); bodyMaterial.needsUpdate = ghostMaterial.needsUpdate = true; }
+export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2, ultra: 3 }[q] ?? 1; hdWant(Math.max(0, m - 1)); if (m === MQ) return; const re = !m !== !MQ; MQ = m; if (tex && re) rebuild(); if (hairT) hairTex(); bodyMaterial.needsUpdate = ghostMaterial.needsUpdate = true; }
 
 // ---------- HD материали (високо и ултра): снимки и релеф с 2-3 пъти по-висока резолюция, свалят се след тръгването ----------
 const HDL = [1, 20, 24, 7, 25, 26, 13, 12, 31, 32, 33, 2, 3, 23, 15, 8, 4, 5, 10, 17, 6, 27, 11]; // слой → място в HD масива; файлове chars-<слой>-{c,n}{1,2}.webp
@@ -172,7 +186,7 @@ function patch(sh, ghost) {
     #endif`).replace('#include <begin_vertex>', `#include <begin_vertex>
     transformed.z += cpw;`).replace('#include <common>', 'uniform float uTime;\n#include <common>');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-    uniform mediump sampler2DArray tDetail, tNorm; ${HD ? `uniform mediump sampler2DArray tHd, tHdN; uniform float uHd; const int hdIx[34] = int[34](${hdIx.join(',')});` : ''} uniform float uTime, uRim; uniform vec4 uGhost; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
+    uniform mediump sampler2DArray tDetail, tNorm, tHair; ${HD ? `uniform mediump sampler2DArray tHd, tHdN; uniform float uHd; const int hdIx[34] = int[34](${hdIx.join(',')});` : ''} uniform float uTime, uRim; uniform vec4 uGhost; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo;
     float bayer4(vec2 p){ ivec2 i=ivec2(p)&3; int k=i.x+i.y*4; float m[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[k]+.5)/16.; }
     ${hq ? `varying vec4 vBp; varying float vSh;
     // гънки: свободен плат, който виси от раменете и пояса и се набира в лакътя и кръста
@@ -187,8 +201,8 @@ function patch(sh, ghost) {
     }` : ''}`)
     .replace('#include <color_fragment>', `#include <color_fragment>
     if (vMt.z < .99 && vMt.z < bayer4(gl_FragCoord.xy)) discard;
-    float bl = vLay < 30.5 ? vLay : vLay < 31.5 ? ${L.linen}. : vLay < 32.5 ? ${L.leather}. : ${L.wool}.; vec4 dt = texture(tDetail, vec3(vDuv, bl));
-    ${HD ? 'int hx = hdIx[int(vLay + .5)]; float hw = hx < 0 ? 0. : uHd * (1. - smoothstep(24., 40., vViewPosition.z)); vec2 gx = dFdx(vDuv), gy = dFdy(vDuv); if (hw > 0.) dt.rgb = mix(dt.rgb, textureGrad(tHd, vec3(vDuv, float(hx)), gx, gy).rgb, hw);' : ''} bool card = vLay > ${CARD}.0 - .5 && vLay < ${CARD}.0 + 1.5;
+    bool kosa = vLay > 39.5; float bl = kosa ? ${L.strand}. : vLay < 30.5 ? vLay : vLay < 31.5 ? ${L.linen}. : vLay < 32.5 ? ${L.leather}. : ${L.wool}.; vec4 dt = texture(tDetail, vec3(vDuv, bl)); if (kosa) { vec2 kt = texture(tHair, vec3(vDuv, vLay - 40.)).rg; if (vLay == 46.) kt.r *= .62 + .62 * texture(tDetail, vec3(vDuv * vec2(5., 1.7), ${L.strand}.)).r; dt = vec4(vec3(1.35 * kt.r * kt.r + .10 * kt.r), kt.g); }
+    ${HD ? 'int hx = kosa ? -1 : hdIx[int(vLay + .5)]; float hw = hx < 0 ? 0. : uHd * (1. - smoothstep(24., 40., vViewPosition.z)); vec2 gx = dFdx(vDuv), gy = dFdy(vDuv); if (hw > 0.) dt.rgb = mix(dt.rgb, textureGrad(tHd, vec3(vDuv, float(hx)), gx, gy).rgb, hw);' : ''} bool card = kosa || vLay > ${CARD}.0 - .5 && vLay < ${CARD}.0 + 1.5;
     if (card && dt.a < .16 + .40 * bayer4(gl_FragCoord.xy)) discard; bool soft = vLay == ${L.fur}. || vLay == ${L.fleece}. || vLay == ${L.furc}.;
     diffuseColor.rgb *= dt.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, vTn.rgb * (.25 + dot(diffuseColor.rgb, vec3(.6))), vTn.a);
     bool metal = vLay == ${L.mail}. || vLay == ${L.lamellar}. || vLay == ${L.metal}.; bool skin = vLay == ${L.skin}.;
@@ -196,7 +210,7 @@ function patch(sh, ghost) {
     float gl = vMt.x, cav = 1.;
     ${ghost ? 'diffuseColor.rgb = mix(diffuseColor.rgb, uGhost.rgb, .55); diffuseColor.a = .62;' : ''}`)
     .replace('#include <normal_fragment_maps>', hq ? `
-    float rg = .6; { vec4 nt = texture(tNorm, vec3(vDuv, bl)); ${HD ? 'if (hw > 0.) nt = mix(nt, vec4(textureGrad(tHdN, vec3(vDuv, float(hx)), gx, gy).rgb, .72 + .28 * smoothstep(.1, .6, dt.g)), hw);' : ''} rg = nt.b; cav = mix(.72, 1.06, nt.a);
+    float rg = .6; { vec4 nt = texture(tNorm, vec3(vDuv, bl)); if (kosa) nt = vec4(.5, .5, .5, .55 + dt.g * .5); ${HD ? 'if (hw > 0.) nt = mix(nt, vec4(textureGrad(tHdN, vec3(vDuv, float(hx)), gx, gy).rgb, .72 + .28 * smoothstep(.1, .6, dt.g)), hw);' : ''} rg = nt.b; cav = mix(.72, 1.06, nt.a);
       vec2 nx = nt.xy * 2. - 1.; float fade = 1. - smoothstep(9., 34., vViewPosition.z);
       vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition); vec2 s0 = dFdx(vDuv), s1 = dFdy(vDuv);
       vec3 a = cross(q1, normal), b = cross(normal, q0), T = a * s0.x + b * s1.x, B = a * s0.y + b * s1.y; float dd = max(dot(T, T), dot(B, B));
@@ -237,7 +251,10 @@ function patch(sh, ghost) {
       #if NUM_DIR_LIGHTS > 0
         ${HD ? `if (skin) { vec3 Ld = directionalLights[0].direction; float w = saturate((dot(normal, Ld) + .5) / 1.5), n0 = saturate(dot(normal, Ld)); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (vec3(.070, .030, .018) * max(0., w - n0) + vec3(.34, .07, .03) * pow(saturate(dot(vd, -Ld)), 3.) * r3) * vAo; }` : ''}
         if (skin) { float nl = dot(normal, directionalLights[0].direction); outgoingLight += diffuseColor.rgb * directionalLights[0].color * ${HD ? 'vec3(.026, .012, .008)' : 'vec3(.105, .026, .012)'} * smoothstep(-.45, .12, nl) * (1. - smoothstep(.12, .7, nl)) * vAo; }
-        if (pelt) { vec3 hv = normalize(vd + directionalLights[0].direction); float s = dot(hv, normal); float s2 = max(dot(normalize(hv + upv * .35), normal), 0.); outgoingLight += ((diffuseColor.rgb * .16 + vec3(.012, .010, .009)) * pow(max(s, 0.), 18.) + (diffuseColor.rgb * .22 + vec3(.004, .003, .002)) * pow(s2, 6.)) * directionalLights[0].color * vAo * smoothstep(.3, 1., dt.g) * (soft ? .5 : 1.); outgoingLight += amb * (diffuseColor.rgb * .5 + .012) * pow(max(dot(normal, upv), 0.), 3.) * dt.g * vAo; }
+        if (kosa || vLay == ${L.strand}.) { vec3 Lh = directionalLights[0].direction, p0 = dFdx(-vViewPosition), p1 = dFdy(-vViewPosition); vec2 d0 = dFdx(vDuv), d1 = dFdy(vDuv); vec3 Th = p0 * d1.x - p1 * d0.x; Th = normalize(Th - normal * dot(Th, normal) + 1e-6);
+          float sh = (dt.g - .6) * .22, wr = saturate(dot(normal, Lh) * .6 + .4); vec3 hh = normalize(Lh + vd); float t1 = dot(normalize(Th + normal * (sh - .06)), hh), t2 = dot(normalize(Th + normal * (sh + .14)), hh), a1 = pow(max(1. - t1 * t1, 0.), 60.), a2 = pow(max(1. - t2 * t2, 0.), 14.);
+          outgoingLight += (vec3(.055, .052, .048) * a1 + diffuseColor.rgb * .34 * a2) * directionalLights[0].color * wr * vAo * smoothstep(.2, .8, dt.g); outgoingLight += amb * diffuseColor.rgb * .35 * vAo; }
+        else if (pelt) { vec3 hv = normalize(vd + directionalLights[0].direction); float s = dot(hv, normal); float s2 = max(dot(normalize(hv + upv * .35), normal), 0.); outgoingLight += ((diffuseColor.rgb * .16 + vec3(.012, .010, .009)) * pow(max(s, 0.), 18.) + (diffuseColor.rgb * .22 + vec3(.004, .003, .002)) * pow(s2, 6.)) * directionalLights[0].color * vAo * smoothstep(.3, 1., dt.g) * (soft ? .5 : 1.); outgoingLight += amb * (diffuseColor.rgb * .5 + .012) * pow(max(dot(normal, upv), 0.), 3.) * dt.g * vAo; }
       #endif
       ${hq ? `if (vSh > .5) { // рядкото има лек метален отблясък; епичното свети в своя цвят, пулсира и по него пробягва светлина
         float p = fract(vBp.y * .50 + vBp.x * .28 - uTime * .20), gt = exp(-pow((p - .5) * 17., 2.)); vec3 hue = diffuseColor.rgb / max(max(diffuseColor.r, diffuseColor.g), max(diffuseColor.b, .04));

@@ -20,3 +20,5 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
 
 Чертите на лицата (133 промени на формата в `human.bin`) са извлечени с `tools/lica/bake.py` от MakeHuman, https://github.com/makehumancommunity/makehuman, моделите и промените им са CC0 1.0.
+
+Моделираните прически в `kosi.bin` (мрежи и текстури) са от MakeHuman 1.1.1 (пакет makehuman-data), нагодени с `tools/lica/kosi.py`. Според LICENSE.md, раздел C, на проекта всички модели, дрехи и текстури са CC0 1.0.

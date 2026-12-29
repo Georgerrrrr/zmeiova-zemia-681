@@ -6,9 +6,10 @@ import { RACES } from '../../../shared/data/races.js';
 import { MOBS } from '../../../shared/data/mobs.js';
 import { NPCS } from '../../../shared/data/npcs.js';
 import { ABILITIES } from '../../../shared/data/abilities.js';
-import { bodyMaterial, uni, L, matsLoaded, setMatQuality, matHealth, drawPreview, hdOwner, hdRestore } from './models-mat.js';
+import { bodyMaterial, uni, L, matsLoaded, hairLoaded, setMatQuality, matHealth, drawPreview, hdOwner, hdRestore } from './models-mat.js';
 import { Geo, lerp, smooth } from './models-geo.js';
 import { makeSkinned, clips, clipsLoaded, addClip, applyAcc } from './models-rig.js';
+import { kosiRaw } from './models-kosi.js';
 import { anatLoaded, anatRaw, LID } from './models-anat.js';
 import { humanDef } from './models-human.js';
 import { BEASTS, make as makeModel } from './models-build.js';
@@ -41,7 +42,7 @@ const crewDown = () => { noCrew = true; crew?.terminate(); crew = null; for (con
 /** Поръчва модел. Връща false, ако трябва да се построи на място. done се вика, щом е в кеша. */
 function order(key, job, q, done) {
   if (noCrew || cache.has(key)) return false; for (const r of orders.values()) if (r.key === key) { const f = r.ok; r.ok = () => { f(); done?.(); }; return true; }
-  try { if (!crew) { crew = new Worker(new URL('./models-worker.js', import.meta.url), { type: 'module' }); if (anatRaw()) crew.postMessage({ anat: anatRaw() }); crew.onerror = (e) => { e.preventDefault(); console.warn('Моделите се строят на място', e.message || ''); crewDown(); }; crew.onmessage = ({ data }) => { const r = orders.get(data.id); if (!r) return; orders.delete(data.id); if (data.err) { console.warn('Модел', r.key, data.err); bad.add(r.key); } else if (!cache.has(r.key)) { const g = new THREE.BufferGeometry(); for (const [k, [a, n, z]] of Object.entries(data.A)) g.setAttribute(k, new THREE.BufferAttribute(a, n, z)); g.setIndex(new THREE.BufferAttribute(data.i, 1)); if (data.body) g.userData.body = data.body; cache.set(r.key, { geo: g, refs: 0, used: ++tick }); } r.ok(); }; } } catch { noCrew = true; return false; }
+  try { if (!crew) { crew = new Worker(new URL('./models-worker.js', import.meta.url), { type: 'module' }); if (anatRaw()) crew.postMessage({ anat: anatRaw(), kosi: kosiRaw() }); crew.onerror = (e) => { e.preventDefault(); console.warn('Моделите се строят на място', e.message || ''); crewDown(); }; crew.onmessage = ({ data }) => { const r = orders.get(data.id); if (!r) return; orders.delete(data.id); if (data.err) { console.warn('Модел', r.key, data.err); bad.add(r.key); } else if (!cache.has(r.key)) { const g = new THREE.BufferGeometry(); for (const [k, [a, n, z]] of Object.entries(data.A)) g.setAttribute(k, new THREE.BufferAttribute(a, n, z)); g.setIndex(new THREE.BufferAttribute(data.i, 1)); if (data.body) g.userData.body = data.body; cache.set(r.key, { geo: g, refs: 0, used: ++tick }); } r.ok(); }; } } catch { noCrew = true; return false; }
   if (bad.has(key)) return false; const id = ++orderN; orders.set(id, { key, ok: done || (() => {}) }); crew.postMessage({ id, job, q }); return true;
 }
 const bad = new Set();
@@ -160,7 +161,7 @@ function animateBeast(o, dt) {
 export function createEntityRenderer({ scene, camera, heightAt, quality = 'medium' }) {
   const ents = new Map(), group = new THREE.Group(); group.name = 'entities'; scene.add(group); const labels = createLabels({ scene, camera }), vfx = createVfx({ scene, heightAt, quality }); vfx.setCamera?.(camera);
   let Q = quality, target = null, frame = 0, time = 0, selfId = null, selfHidden = false, shake = 0; const queue = []; let crowd = 1; const LODQ = { low: [0.55, 0.32], medium: [0.72, 0.37], high: [1, 0.55], ultra: [1.35, 0.8] };
-  setMatQuality(quality); let ready = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded()]).then(() => { ready = true; });
+  setMatQuality(quality); let ready = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded(), hairLoaded()]).then(() => { ready = true; });
   const chariots = createChariots({ geoOf, vfx, heightAt }), trails = createTrails(scene), later = []; const after = (s, f) => later.push({ t: time + s, f });
   /** Точка от кост в света. */
   const wpt = (o, i, x, y, z, v) => { if (i === 'tool') v.set(x, y, z).applyMatrix4(o.tool.matrix); else o.h.pose.point(i, x, y, z, v); v.multiplyScalar(o.M.scale).add(o.h.mesh.position); const a = o.yawS, X = v.x, Z = v.z; v.x = X * C(a) + Z * S(a); v.z = -X * S(a) + Z * C(a); return v.add(o.g.position); };
@@ -371,6 +372,6 @@ export function createCharacterPreview(canvas, { hd = false } = {}) {
     r.setViewport(0, 0, n / pr, n / pr); drawPreview(r, () => r.render(s, camB)); const g = j.cv.getContext('2d'); g.clearRect(0, 0, j.cv.width, j.cv.height); g.drawImage(canvas, 0, canvas.height - n, n, n, 0, 0, j.cv.width, j.cv.height);
     r.setViewport(0, 0, canvas.width / pr, canvas.height / pr); s.remove(b.h.mesh); b.h.dispose(); gr.refs--; o.h.mesh.visible = true; j.done?.(); shots++;
   }
-  let rdy = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded()]).then(() => { rdy = true; if (!gone) raf = requestAnimationFrame(loop); });
+  let rdy = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded(), hairLoaded()]).then(() => { rdy = true; if (!gone) raf = requestAnimationFrame(loop); });
   return { /** Рисува лицето на p в платното cv. */ bust(p, cv, done) { const i = busts.findIndex((j) => j.cv === cv); if (i >= 0) busts.splice(i, 1); busts.push({ p, cv, done }); }, set(p) { pend = want = { ...p }; }, dispose() { gone = true; cancelAnimationFrame(raf); canvas.removeEventListener('wheel', wh); canvas.removeEventListener('pointerdown', dn); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (o) { o.gref.refs--; o.h.dispose(); } if (hd) hdOwner('main', r); r.dispose(); r.forceContextLoss(); } }; // без това контекстът чака боклукчията и след ~15 отваряния браузърът убива картината на света
 }

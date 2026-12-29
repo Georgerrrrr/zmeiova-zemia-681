@@ -7,7 +7,7 @@ import { ribbon } from './models-groom.js';
 /** m мустак (дължина), len брада при брадичката, side по бузите, top горна граница, chin само около устата, braid плитки. */
 const STYLE = [null, { m: 0.062 }, { m: 0.040, len: 0.042, side: 0.020 }, { m: 0.056, len: 0.215, side: 0.060 }, { m: 0.036, len: 0.075, side: 0.02, chin: 1 }, { m: 0.046, len: 0.115, side: 0.042 }, { m: 0.056, len: 0.085, side: 0.034, braid: 1 }, { m: 0.062, len: 0, side: 0.034, cheeks: 1 }];
 export function beard(G, a, { B, HC, onHead, torsoW }) {
-  const S = STYLE[a.beard | 0]; if (!S || a.f || a.kid) return; const lo = G.q < 0.45, hi = G.q > 0.75, ux = G.q > 1.2, R = rnd(77), c = a.hairC, W0 = a.hs?.warp || (() => [0, 0, 0]), fz = (x, y) => (a.hs ? a.hs.front(x, y) : 0.098), tone = (k = 1) => shade(c, k * (0.74 + R() * 0.40)), big = a.race === 'slav' ? 1.2 : 1;
+  const S = STYLE[a.beard | 0]; if (!S || a.f || a.kid) return; const lo = G.q < 0.45, hi = G.q > 0.75, ux = G.q > 1.2, R = rnd(77), c = a.hairC, W0 = a.hs?.warp || (() => [0, 0, 0]), fz = (x, y) => (a.hs ? a.hs.front(x, y) : 0.098), tone = (k = 1) => shade(c, k * (0.86 + R() * 0.20)), big = a.race === 'slav' ? 1.2 : 1;
   const W = (x, y) => { const t = smooth(HC[1] - 0.13, HC[1] - 0.30, y) * 0.8; return [[B.head, 1 - t], [B.chest, t]]; }; G.bone(B.head).set(c, L.strand, 0.30);
   { // мустак: от браздата под носа навън, краищата падат
     const n = lo ? 3 : ux ? 26 : hi ? 16 : 8, w = W0(0.012, -0.050, 0.10); for (const s of [1, -1]) for (let i = 0; i < n; i++) {
