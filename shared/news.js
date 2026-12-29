@@ -2,6 +2,12 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.60', date: '2026-12-29',
+    added: [['Ново начало: новите герои тръгват от Онгъла през лято 680, с шест мисии, щурм на вала и ромейски флот в Дунав', 'A new beginning: new heroes start in the Ongal in the summer of 680, with six quests, an assault on the rampart and a Roman fleet on the Danube'],
+      ['Светът е много по-голям, по истинската карта на българските земи', 'The world is much larger, following the real map of the Bulgarian lands'],
+      ['След мисиите в Онгъла избираш една от две награди за своя клас', 'After each Ongal quest you choose one of two rewards for your class'],
+      ['Нова музика за областите, градовете, боя и подземията', 'New music for the regions, towns, battles and dungeons']],
+    changed: [['Хората в градовете стоят по-естествено', 'People in the towns stand more naturally']] },
   { v: '0.3.59', date: '2026-12-29',
     added: [['На „Ултра“ слънчевите лъчи минават истински между дърветата и къщите, а облаците са по-пухкави', 'On “Ultra” sunbeams truly pass between trees and houses, and clouds are fluffier']],
     changed: [['Малката стрелка до мисията се върти плавно заедно с погледа ти', 'The small arrow next to a quest turns smoothly as you look around']],
