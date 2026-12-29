@@ -5,7 +5,7 @@ workers_dev = true
 
 # Публичният код на официалния сървър (save-official/kod-na-sarvara.txt). Не е таен; без него никой не може да обяви официален свят.
 [vars]
-OFFICIAL_KEY = ""
+OFFICIAL_KEY = "c90b15a657ce86e327cc01eedae72572dbda079f7c86d8995ab740b1a18e743d"
 
 [[durable_objects.bindings]]
 name = "ZALA"
