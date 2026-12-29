@@ -3,7 +3,8 @@
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
   { v: '0.3.71', date: '2026-12-30',
-    added: [['Можеш да изтриеш акаунта си от официалния свят: „Акаунт“ при избора на герой или в настройките', 'You can delete your account from the official world: “Account” at hero selection or in the settings'],
+    added: [['Команда за чата /fly (или /лети): собственикът на света включва и спира летенето', 'Chat command /fly: the world owner turns flying on and off'],
+      ['Можеш да изтриеш акаунта си от официалния свят: „Акаунт“ при избора на герой или в настройките', 'You can delete your account from the official world: “Account” at hero selection or in the settings'],
       ['Можеш да изтриеш името и приятелите си от списъка с приятели: начален екран, Настройки', 'You can delete your name and friends from the friends list: start screen, Settings']],
     changed: [['Докладите от F2 се пазят най-много 90 дни', 'F2 reports are kept for 90 days at most'],
       ['Летенето на собственика следва камерата: гледаш нагоре и се издигаш, гледаш надолу и слизаш, а иначе летиш направо', 'The owner’s flight follows the camera: look up to climb, look down to descend, otherwise you fly level']] },
