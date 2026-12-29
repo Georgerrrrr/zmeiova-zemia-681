@@ -33,7 +33,7 @@ function plan(deps) {
   const cityGap = (x, z) => { let d = 1e9; for (const c of cities) d = Math.min(d, Math.hypot(c.x - x, c.z - z) - c.radius); return d; };
   /** Ниво на мястото: около столицата расте на пръстени, другаде идва от близките места. */
   const levelOf = (x, z, region) => {
-    for (const c of cities) if (c.level === 1 && region === regionAt(c.x, c.z)) { const d = Math.hypot(x - c.x, z - c.z), near = 1 + (d - c.radius - 40) / 95; if (c === start || d < 600) return clamp(near, 1, 5); } // около първите два града нивото расте на пръстени
+    for (const c of cities) if (c.level === 1 && region === regionAt(c.x, c.z)) { const d = Math.hypot(x - c.x, z - c.z), near = (c === start ? 1 : 3.2) + (d - c.radius - 40) / 95; if (c === start || d < 600) return clamp(near, 1, 5); } // около първите два града нивото расте на пръстени; в Плиска героят идва от Онгъла на ниво 4–5
     let s = 0, w = 0; for (const p of pois) if (p.level) { const k = 1 / (1 + ((p.x - x) ** 2 + (p.z - z) ** 2) / 1e4) ** 1.5; s += p.level * k; w += k; } return w ? s / w : 1;
   };
 

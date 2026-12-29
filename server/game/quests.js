@@ -131,7 +131,7 @@ export function installQuests(G) {
       const picks = picksOf(p, q); if (picks?.length && !isInt(m.pick, 0, picks.length - 1)) return s.error(tx('Първо избери наградата си.'));
       const items = [...(q.rewards?.items || []).filter((r) => G.itemOk(r.item)), ...(picks?.length ? [{ item: picks[m.pick], qty: 1 }] : [])];
       const err = exchange(p.inventory, q.objectives.filter((o) => o.kind === 'collect').map((o) => ({ item: o.item, qty: need(o) })), items);
-      if (err) return s.error(err === 'space' ? tx('Нямаш място в раницата за наградата.') : tx('Липсват ти предмети.'));
+      if (err) { s.error(err === 'space' ? tx('Нямаш място в раницата за наградата.') : tx('Липсват ти предмети.')); return G.sendNpc(p, G.npcByDef.get(turnIn)); } // прозорецът вече е скрил поръката: така се връща
       p.quests.active.splice(p.quests.active.indexOf(a), 1); p.quests.done.push(q.id); p.questVer++;
       const gold = q.rewards?.gold || 0, xp = q.rewards?.xp || 0;
       p.gold += gold; world.dirty(p, 'gold', 'quests'); G.invChanged(p);
