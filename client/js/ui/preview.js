@@ -12,7 +12,7 @@ export const livePreviews = () => stack.filter((p) => p.live).length;
  */
 export function preview(box, { spin = 0, turn = 0, hd = false, stage = false, onModel = null } = {}) {
   let api = null, cv = null, last = null, gen = 0, raf = 0, held = false, idle = 0, pads = null, aim = null; const jobs = []; if (matchMedia('(prefers-reduced-motion: reduce)').matches) spin = 0;
-  const paint = () => { const w = box.firstElementChild; if (!api && last && w) fill(w, portrait(last)); };
+  const paint = () => { const w = box.firstElementChild; if (!api && last && w) fill(w, last.empty ? null : portrait(last)); };
   const release = () => { if (held) { held = false; idle = performance.now() + 1200; } };
   function start() {
     const my = ++gen; cv = h('canvas', { class: 'pv', 'aria-label': T('Преглед на героя') }); cv.addEventListener('pointerdown', () => { held = true; }); fill(box, h('div', { class: 'pv-wait' }), cv); paint();
