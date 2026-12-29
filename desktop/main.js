@@ -71,7 +71,7 @@ async function startLocal(mode, port, keepLink = false) {
   const srv = { proc, port, mode, key, stopping: false };
   server = srv;
   await new Promise((ok, fail) => {
-    const timer = setTimeout(() => { proc.kill(); fail(new Error('Светът не тръгна навреме. Опитай пак.')); }, 60000);
+    const timer = setTimeout(() => { proc.kill(); fail(new Error('Светът не тръгна навреме. Опитай пак.')); }, 180000); // слаб компютър под товар: по-добре да изчака, отколкото да спре тръгващ свят
     proc.on('message', (m) => {
       if (m.type === 'report') { reports?.run(); return; } if (m.type === 'guests') return;
       clearTimeout(timer);
@@ -132,7 +132,7 @@ async function reloadGame() {
   if (reloading || busy || !gameWin || gameGuest || !server?.ready || !swap) return; reloading = busy = true;
   const { mode, port } = server, win = gameWin, was = [GAME, shellApp.version], page = swap;
   try {
-    const t0 = Date.now(), at = []; await page.leave(); at.push(Date.now() - t0); const r = updater.take(); if (r) { GAME = shellApp.game = r.dir; shellApp.version = r.version; relaunch ||= r.shell; }
+    const t0 = Date.now(), at = []; await page.leave(); page.still(); at.push(Date.now() - t0); const r = updater.take(); if (r) { GAME = shellApp.game = r.dir; shellApp.version = r.version; relaunch ||= r.shell; }
     try { await startLocal(mode, port, true); } catch (e) { // новата не тръгва: връщаме се към старата, играта не бива да остане затворена
       if (!r) throw e; console.error('[презареждане]', e); [GAME, shellApp.version] = was; shellApp.game = GAME; fs.writeFileSync(path.join(shellApp.home, 'bad.json'), JSON.stringify({ version: r.version })); shellApp.bad = r.version; relaunch = false; await startLocal(mode, port, true);
     }
@@ -236,6 +236,8 @@ async function openGame(origin, guest = false) {
   let crashed = false; const page = () => win.loadURL(`${origin}/?v=${shellApp.version}-${Date.now().toString(36)}#host=${server.key}`);
   swap = {
     leave: () => Promise.race([inPage(`window.__game?.net.again()`).catch(() => {}).then(() => inPage(LEAVE)).catch(() => {}).then(look).then(() => inPage('window.__game?.net.close()')).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]),
+    /** Героят е записан, а страницата ще се смени: спира да рисува, за да остане процесорът за новия свят. */
+    still: () => { inPage('window.requestAnimationFrame=()=>0').catch(() => {}); },
     /** Старата страница не бива да се връща сама, докато зареждаме новата; прекъсне ли нещо зареждането, още един опит. */
     load: async () => { for (let n = 0; ; n++) try { return await page(); } catch (e) { if (n || win.isDestroyed()) throw e; await new Promise((ok) => setTimeout(ok, 500)); } },
   };
