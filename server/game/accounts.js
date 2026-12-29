@@ -235,6 +235,8 @@ export function installAccounts(G) {
     Promise.resolve().then(() => G.save(true)).then(() => bye(false), (e) => { console.error('Изтриването още не е записано:', e.message); bye(true); });
   });
 
+  /** Герой без акаунт за пробните играчи (bots.js): не влиза в chars и names. */
+  G.strayHero = (o) => { const n = G.meta.nextChar, h = fromSave(newChar({ key: '' }, o)); G.meta.nextChar = n; return { ...h, charId: 'bot' + h.uid }; };
   G.on('createChar', { state: 'account' }, (s, m) => {
     const acc = s.account;
     if (acc.chars.filter((id) => liveChar(id).made).length >= MAX_CHARS) return s.error(tx('Можеш да имаш най-много {n} герои.', { n: MAX_CHARS }));

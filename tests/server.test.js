@@ -21,9 +21,9 @@ import { restoreQuests } from '../server/game/quests.js';
 
 const memory = (json = null) => ({ json, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p });
 
-function setup(storage = memory()) {
+function setup(storage = memory(), more = {}) {
   const clock = { t: 1_700_000_000_000 };
-  const game = createGame({ storage, now: () => clock.t });
+  const game = createGame({ storage, now: () => clock.t, ...more });
   const clients = [];
   const run = (ms = 200) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; for (const p of game.world.players.values()) if (!p.dead && !p.mortal) p.hp = p.maxHp; game.tick(); } };
   const client = (ip = 'ip' + clients.length) => {
@@ -670,4 +670,16 @@ test('летене: само админ, с граница на скоростт
   go(0, p.y); c.receive({ t: 'admin', op: 'fly', on: true }); assert.equal(p.fly, true); const x0 = p.x; go(1, 300); assert.equal(p.y, 300, 'качва се'); assert.ok(Math.abs(p.x - x0 - 1) < 0.01);
   const x1 = p.x; go(900, 300); assert.equal(p.x, x1, 'не прескача картата'); go(0, 5000); assert.ok(p.y <= 900);
   c.receive({ t: 'admin', op: 'fly', on: false }); assert.equal(p.fly, false); assert.ok(p.y < 200, 'на земята е'); assert.equal(p.hp, hp, 'без щета от падане');
+});
+
+test('пробни играчи: само админ, влизат един по един, вървят и не остават в записа', () => {
+  const st = memory(), tests = [], { game, client, run, clock } = setup(st, { onTest: (o) => tests.push(o) }), g = client(); g.enter('gost3', 'Зрителка'); g.send({ t: 'admin', op: 'bots', n: 7 }); run(3000); assert.equal(game.bots(), 0, 'гост не може');
+  const log = [], c = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'botadm', admin: true }); c.receive({ t: 'auth', mode: 'register', user: 'domakinya', pass: 'tri-dumi-tuk1' }); c.receive({ t: 'createChar', name: 'Домакиня', race: 'bulgar', classId: 'warrior', look: {} });
+  c.receive({ t: 'enter', charId: log.findLast((m) => m.t === 'chars').chars[0].id }); c.receive({ t: 'admin', op: 'bots', n: 51 }); run(2000); assert.equal(game.bots(), 0);
+  c.receive({ t: 'admin', op: 'bots', n: 7 }); run(1500); assert.ok(game.bots() >= 1 && game.bots() < 4, 'един по един'); run(9000); assert.equal(game.bots(), 7);
+  const bots = () => [...game.world.players.values()].filter((p) => p.bot), was = bots().map((p) => [p.x, p.z]); assert.equal(new Set(bots().map((p) => p.name)).size, 7);
+  run(8000); assert.ok(bots().filter((p, i) => Math.hypot(p.x - was[i][0], p.z - was[i][1]) > 1).length >= 4, 'вървят'); assert.ok(log.some((m) => m.t === 'snap' && m.add.some((e) => bots().some((b) => b.id === e.id))), 'виждат се');
+  game.save(); const d = JSON.parse(st.json); assert.deepEqual(d.chars.map((x) => x.name).sort(), ['Домакиня', 'Зрителка']); assert.equal(d.accounts.length, 2); assert.ok(!/"bot/.test(st.json), 'няма ги в записа'); assert.ok(![...game.world.entities.values()].some((e) => e.kind === 'grave' && String(e.owner).startsWith('bot')));
+  c.receive({ t: 'admin', op: 'bots', n: 0 }); assert.equal(game.bots(), 0); assert.equal(game.world.players.size, 2);
+  c.receive({ t: 'admin', op: 'bots', n: 7 }); run(10000); assert.equal(game.bots(), 7); clock.t += 15 * 60e3; run(500); assert.equal(game.bots(), 0, 'отиват си сами'); assert.equal(tests.length, 14); assert.ok(tests[0].meters > 5 && tests[0].seconds > 5); assert.equal(tests.reduce((q, t) => q + t.back, 0), 0, 'сървърът не ги връща'); game.save(); assert.ok(!/"bot/.test(st.json));
 });
