@@ -28,6 +28,7 @@ import { installDive } from './dive.js';
 import { refundStructs, stampHeroes, stretchHeroes, freshTalents } from './migrate.js';
 import { installHeroes } from './heroes.js';
 import { installLands } from './lands.js';
+import { installTold } from './told.js';
 import { installSocial } from './social.js';
 import { cleanItems, merge } from './inventory.js';
 import { tx } from './text.js';
@@ -196,7 +197,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
       anim: 'idle', auras: (rest.auras || []).map((a) => ({ ...a })), cast: null, target: null, dead: false, combatUntil: 0, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0,
       mounted: false, mountAt: 0, pick: null, rested: false, dungeon: null, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, trade: null, tradeAsk: null, breathLeft: BREATH_MS * perk(rest.race, 'breath'), fallTop: null, riseBudget: 1, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
     };
-    G.landsEnter(p);
+    G.landsEnter(p); G.toldEnter(p);
     p.knew = new Set(abilitiesOf(p).filter((a) => knowsAbility(p, a)));
     p.bar = p.bar.map((b) => (typeof b === 'string' && (b.startsWith('item:') ? G.itemOk(b.slice(5)) : knowsAbility(p, b)) ? b : null));
     recalc(p);
@@ -339,7 +340,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
   });
   G.on('ping', { state: 'any', dead: true }, (s, m) => s.send({ t: 'pong', c: isNum(m.c) || Number.isFinite(m.c) ? m.c : null, time: world.now, online: world.players.size }));
 
-  installAccounts(G); installHeroes(G, data.gone); installQuests(G); installLands(G); installAdmin(G); installHoro(G); installRide(G); installDungeon(G); installItems(G); installGather(G); installSocial(G); installLoot(G); installTrade(G); installDuel(G); installDive(G);
+  installAccounts(G); installHeroes(G, data.gone); installQuests(G); installLands(G); installTold(G); installAdmin(G); installHoro(G); installRide(G); installDungeon(G); installItems(G); installGather(G); installSocial(G); installLoot(G); installTrade(G); installDuel(G); installDive(G);
 
   for (const d of Object.values(NPCS)) {
     const c = Object.hasOwn(POIS_, d.city) ? POIS_[d.city] : null;
@@ -470,7 +471,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
     for (const e of world.entities.values()) grids.ents.put(e);
     safe('боя', world.combat.tick); safe('мобовете', world.ai.tick);
     for (const p of [...world.players.values()]) safe('героя', () => { G.rideTick(p); G.mountTick(p); G.pickTick(p); G.sheatheTick(p); });
-    if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => { slowTick(p); G.defendTick(p); });
+    if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => { slowTick(p); G.defendTick(p); G.toldTick(p); });
     if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); safe('подземията', G.dungeonTick); safe('снимките на героите', G.heroTick); }
     if (tickNo % (TICK_HZ * 10) === 0) safe('гробовете', G.graveTick);
     if (tickNo % TICK_HZ === 0) safe('къде падна', G.fallTick);

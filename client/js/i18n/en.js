@@ -317,6 +317,7 @@ const ui = {
 };
 
 const server = {
+  'В Онгъла има нови поръки, до 10 ниво. Следващата е при {npc}, {poi}.': 'The Ongal has new quests, up to level 10. The next one is with {npc}, {poi}.',
   'Спечелена земя: {land}, {year} г.': 'Land won: {land}, {year}',
   'Подземието е прочистено! Порталът в дъното е отворен.': 'The dungeon is cleared! The portal at the far end is open.', 'Порталът не те пуска. Върни се на ниво {level}.': 'The portal will not let you in. Come back at level {level}.',
   'Излез от подземието и тогава полети.': 'Leave the dungeon first, then fly.',

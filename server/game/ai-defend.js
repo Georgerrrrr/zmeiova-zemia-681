@@ -1,5 +1,5 @@
 // Отбрана на място: вълни от врагове, докато има защитници с поръка за него. Общо за всички наоколо, не за всеки поотделно.
-import { dist2d, clamp, yawTo } from './combat-util.js';
+import { dist2d, yawTo } from './combat-util.js';
 
 export const DEFEND = { near: 62, rest: 9000, first: 5000, lost: 20000, from: [40, 52] };
 /** Общата тежест на вълна за сам герой: два слаби врага са колкото един равен. С всеки защитник расте. */
@@ -24,10 +24,10 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
     for (let i = 0; i < extra; i++) list.push(D.o.waves[D.wave][0][0]);
     const k = power(list.length, who.length), top = Math.round(who.reduce((s, p) => s + p.level, 0) / who.length); let i = 0;
     for (const id of list) {
-      const def = MOBS[id]; let at = null;
+      const def = MOBS[id]; let at = null; // нивото слиза и под обичайното за вида: стар герой със започната отбрана среща враг по силите си
       for (let j = 0; j < 40 && !at; j++) { const a = (D.o.dir || 0) + between(-0.3, 0.3), r = between(...DEFEND.from), x = D.c.x + Math.sin(a) * r, z = D.c.z + Math.cos(a) * r; if (isWalkable(x, z) && !inSafeZone(x, z)) at = { x, z }; }
       if (!at) continue;
-      const m = make(def, clamp(top, def.level[0], def.level[1]), at.x, at.z), q = def.elite ? Math.min(1, k * 0.42) : k;
+      const m = make(def, Math.max(1, Math.min(top, def.level[1])), at.x, at.z), q = def.elite ? Math.min(1, k * 0.42) : k;
       m.hp = m.maxHp = Math.max(1, Math.round(m.maxHp * q)); m.stats.power *= q; m.stats.weapon.damage = m.stats.weapon.damage.map((v) => v * q);
       m.spawn = { x: D.c.x, z: D.c.z }; m.expires = world.now + 240000; m.siege = D.id; roamers.add(m); world.add(m); D.foes.push(m);
       const p = who[i++ % who.length]; m.yaw = yawTo(m, p); m.threat.set(p.id, 1); engage(m, p, true);

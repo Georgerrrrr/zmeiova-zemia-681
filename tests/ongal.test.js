@@ -12,7 +12,7 @@ function setup(json = null) {
   const game = createGame({ storage: store, now: () => clock.t }), { world } = game, log = [], conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'x', close() {} }), last = (t) => log.findLast((m) => m.t === t);
   const me = () => [...world.players.values()][0], send = (m) => { conn.receive(m); }, run = (ms) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; const p = me(); if (p && !p.dead) p.hp = p.maxHp; game.tick(); } };
   const at = (x, z) => { world.place(me(), x, heightAt(x, z), z); me().sync = null; run(100); }, npc = (id) => { const c = POIS[NPCS[id].city]; at(c.x + NPCS[id].x + 1, c.z + NPCS[id].z); };
-  return { store, game, world, last, me, send, run, at, npc };
+  return { store, game, world, log, last, me, send, run, at, npc };
 }
 const enter = (g) => { g.send({ t: 'auth', mode: 'register', user: 'igrach1', pass: PASS }); g.send({ t: 'createChar', name: 'Кубрат', race: 'bulgar', classId: 'warrior', look: { hair: 2, hairColor: '#112233', skin: '#aabbcc', beard: 1, sex: 'm' } }); g.send({ t: 'enter', charId: g.last('chars').chars[0].id }); return g.me(); };
 
@@ -85,4 +85,20 @@ test('до всяко място се стига пеша от стана', asyn
     let len = 0; job.points?.forEach((q, i, l) => { const a = i ? l[i - 1] : start; len += Math.hypot(q.x - a.x, q.z - a.z); }); if (process.env.SHOW) console.log(id, job.status, Math.round(len), 'м');
     assert.equal(job.status, 'done', id); assert.ok(len < 620, `${id}: ${len}`);
   }
+});
+
+test('стар герой научава за новото в Онгъла веднъж; новият и този над 9 ниво не', () => {
+  const g = setup(); enter(g); g.run(12000); const news = (w) => w.log.filter((m) => /нови поръки/.test(m.text || '')).map((m) => m.t); assert.deepEqual(news(g), []); g.game.save();
+  const save = (over) => { const j = JSON.parse(g.store.json); Object.assign(j.chars[0], over); delete j.chars[0].told; return JSON.stringify(j); };
+  const back = (json) => { const w = setup(json); w.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: PASS }); w.send({ t: 'enter', charId: JSON.parse(json).chars[0].id }); w.run(12000); return w; };
+  const quests = { active: [], done: ['q_on_hands', 'q_on_wall'] }, a = back(save({ level: 4, quests })); assert.deepEqual(news(a), ['toast', 'chat']); a.run(20000); assert.equal(news(a).length, 2);
+  a.game.save(); assert.deepEqual(news(back(a.store.json)), []); assert.deepEqual(news(back(save({ level: 12, quests }))), []);
+});
+
+test('щурмът слиза до нивото на стар герой; табунът на Чепа пасе и никой не го бие', () => {
+  const g = setup(), p = enter(g), herd = [...g.world.entities.values()].filter((e) => e.mob === 'ongal_tabun'); assert.ok(herd.length >= 6);
+  for (const e of herd) { assert.ok(!g.world.combat.canAttack(p, e) && !g.world.combat.canAttack(e, p)); assert.ok(Math.hypot(e.x - POIS.ongal_pasishte.x, e.z - POIS.ongal_pasishte.z) < 40); }
+  p.level = 3; p.quests.active.push({ id: 'q_on_siege', progress: [0], ready: false }); const seen = new Set();
+  for (let i = 0; i < 900 && !p.quests.active[0].ready; i++) { g.at(POIS.ongal_val.x, POIS.ongal_val.z + 4); for (const m of [...g.world.entities.values()]) if (m.siege && !m.dead) { assert.equal(m.level, 3, m.mob); assert.ok(m.maxHp > 10); seen.add(m.mob); g.world.combat.kill(m, p); } g.run(400); }
+  assert.ok(p.quests.active[0].ready); assert.equal(seen.size, 3);
 });

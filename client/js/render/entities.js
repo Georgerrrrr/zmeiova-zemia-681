@@ -55,7 +55,8 @@ function modelOf(e) {
     const d = MOBS[e.mob] || {}, m = { shape: 'wolf', color: '#777', color2: '#aaa', scale: 1, ...(d.model || {}), id: e.mob };
     if (m.shape === 'humanoid' || m.shape === 'samodiva' || e.mob === 'd_udavnik') { const a = resolveLook({ ...mobLook(e.mob, m), faceId: e.mob }); return { type: 'human', a, key: a.key, scale: m.scale, glow: e.mob === 'rosina' ? 0.10 : e.mob === 'd_boss_carica' ? 0.035 : m.shape === 'samodiva' ? 0.16 : 0, h: m.kid ? 1.78 : 1.95, r: 1.5, child: !!m.kid }; }
     const bp = BIPEDS[m.shape]; if (bp) return { type: 'biped', b: bp, m, key: 'b:' + e.mob, scale: m.scale, h: bp.h, r: bp.r, float: m.shape === 'wraith', weapon: m.weapon };
-    const b = SPECIAL[e.mob] || BEASTS[m.shape] || BEASTS.wolf; return { type: 'beast', b, m, key: 'q:' + e.mob, scale: m.scale, h: b.h, r: b.r, fly: b.fly };
+    const herd = m.herd ? strHash(e.id) % HORSES.length : -1; if (m.herd) [m.color, m.color2] = HORSES[herd]; // стадото е пъстро
+    const b = SPECIAL[e.mob] || BEASTS[m.shape] || BEASTS.wolf; return { type: 'beast', b, m, key: 'q:' + e.mob + (herd < 0 ? '' : herd), scale: m.scale, h: b.h, r: b.r, fly: b.fly };
   }
   if (e.kind === 'npc') { const d = NPCS[e.npc] || {}, o = npcLook(e.npc, d); const a = resolveLook({ race: d.race, look: d.look, ...o, bareHead: true, faceId: e.npc }); return { type: 'human', a, key: a.key, scale: 1, h: 1.95, r: 1.5 }; }
   if (e.kind === 'life') { const a = resolveLook(e); return { type: 'human', a, key: a.key, scale: e.scale || 1, h: 1.95, r: 1.5, child: e.child }; }

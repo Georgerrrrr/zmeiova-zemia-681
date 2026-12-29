@@ -615,7 +615,8 @@ const LUMPS = {
         for (const s of [-1, 1]) off(p, 'horsetail', g - p.x + s * 6.5, -3, 0, 0.5, 0.5, 7, RND); break;
       }
       case 'ongal_pasishte': ring(p, 'yurt', 4, 17, 7, 7, 4.2, RND, 0.4); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'horsetail', 5, -5, 0, 0.5, 0.5, 7, RND); off(p, 'haystack', -9, 3, 0, 3, 3, 2.6, RND); off(p, 'haystack', -10, -4, 0, 3, 3, 2.6, RND); ring(p, 'stakes', 9, 25, 6, 1, 1.8, {}, 0.1); break;
-      case 'ongal_mogila': off(p, 'barrow', 0, -9, 0, 16, 16, 5.8, { round: 1, r: 6.7 }); ring(p, 'menhir', 5, 11, 0.9, 0.8, 2.2, RND, 0.9); off(p, 'horsetail', 4, 3, 0, 0.5, 0.5, 6, RND); break;
+      case 'ongal_mogila': off(p, 'barrow', 0, -9, 0, 16, 16, 4.4, { round: 1, r: 6.7, plain: 1 }); // степен насип: само пръст и трева, без зид и знаци
+        for (const [x, z, w] of [[-7.6, -2, 0.9], [7.2, -1.5, 0.8], [-1.6, -0.4, 0.7]]) off(p, 'boulder', x, z, x, w, w, w * 0.8, RND); off(p, 'horsetail', 4, 3, 0, 0.5, 0.5, 6, RND); break;
       case 'ongal_ribari': ring(p, 'zemlyanka', 4, 17, 6.5, 8.5, 4, {}, 0.8); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'drying', -7, -6, 0.3, 3.4, 0.8, 2.2); off(p, 'drying', 7, -7, -0.4, 3.4, 0.8, 2.2); off(p, 'boat', 21, -4, 0.3, 2, 5, 1); off(p, 'boat', 20, 6, -0.5, 2, 5, 1); off(p, 'barrels', -8, 4, 0, 2, 2, 1.4, RND); break;
       case 'ongal_trastika': for (const [x, z] of [[-8, 5], [7, -6]]) off(p, 'campfire', x, z, 0, 2.4, 2.4, 1.2, RND); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'cart', 10, 8, 0.6, 2.2, 3.6, 1.6); off(p, 'barrels', -9, -7, 0, 2, 2, 1.4, RND); break;
       case 'ongal_zasada': ring(p, 'tent', 3, 12, 4.5, 4.5, 3, {}, 0.5); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'woodpile', 6, 5, 0.7, 3, 1.6, 1.5); break;
