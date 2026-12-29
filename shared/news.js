@@ -10,6 +10,7 @@ export const NEWS = [
       ['Гетските поръки се взимат и предават в Доростол', 'The Getae quests are now taken and turned in at Dorostol'],
       ['Нови, по-български имена на около 80 предмета', 'New, more Bulgarian names for about 80 items'],
       ['Кожата на тялото е истинска като на лицето, а плитките лягат върху дрехата', 'Body skin is now as lifelike as the face, and braids rest on top of clothing'],
+      ['Нови дървета и храсти: разклонени стволове, истинска кора и корони, които се полюшват', 'New trees and bushes: branching trunks, real bark and crowns that sway in the wind'],
       ['Далечните планини са по-красиви: била, гори и сняг по върховете', 'Distant mountains look better: ridges, forests and snowy peaks']] },
   { v: '0.3.65', date: '2026-12-29',
     added: [['Официалният сървър се обновява сам: играчите се предупреждават минута по-рано и се връщат сами', 'The official server updates itself: players are warned one minute ahead and return by themselves']] },
