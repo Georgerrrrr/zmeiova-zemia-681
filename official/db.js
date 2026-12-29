@@ -29,7 +29,7 @@ export const STEPS = [
     SELECT h.id AS hero, h.name, q AS quest, true AS done FROM heroes h, json_array_elements_text(h.data->'quests'->'done') q
     UNION ALL SELECT h.id, h.name, a->>'id', false FROM heroes h, json_array_elements(h.data->'quests'->'active') a;`,
 ];
-const HISTORY_DAYS = 30;
+const HISTORY_DAYS = 30, PRUNE_MS = 6 * 3600e3;
 /** Довежда базата до последната стъпка. База от по-нова игра не се пипа. */
 async function upgrade(c) {
   await c.query('CREATE TABLE IF NOT EXISTS steps (n int PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())');
@@ -100,12 +100,14 @@ async function writeRows(c, old, rows, forget = []) {
 export async function openDb(url, { dir, onLost = () => {} } = {}) {
   const { hash, verify } = createStorage(dir);
   let c = null, last = null, epoch = 0, pending = null, running = null, badAt = 0, closed = false;
+  /** Историята е за 30 дни и когато сървърът не спира със седмици. */
+  let prunedAt = 0; const prune = async (n) => { await n.query(`DELETE FROM hero_history WHERE at < now() - interval '${HISTORY_DAYS} days'`); prunedAt = Date.now(); };
   async function open() {
     const n = await connect(url);
     try {
       let got = false; for (let i = 0; i < 20 && !got; i++) { got = (await n.query('SELECT pg_try_advisory_lock($1) AS ok', [LOCK])).rows[0].ok; if (!got) await new Promise((r) => setTimeout(r, 250)); }
       if (!got) throw Object.assign(new Error('Друг сървър вече работи върху този свят.'), { code: 'LOCKED' });
-      await upgrade(n); await n.query(`DELETE FROM hero_history WHERE at < now() - interval '${HISTORY_DAYS} days'`); const rows = await readRows(n), was = Number(rows.world.get('epoch') || 0);
+      await upgrade(n); await prune(n); const rows = await readRows(n), was = Number(rows.world.get('epoch') || 0);
       if (epoch && was !== epoch) throw Object.assign(new Error('Докато нямаше връзка с базата, друг сървър е поел света.'), { code: 'TAKEN' });
       if (!epoch) { await n.query("INSERT INTO world VALUES ('epoch', $1::json) ON CONFLICT (key) DO UPDATE SET data = excluded.data", [String(was + 1)]); epoch = was + 1; }
       last = rows; c = n; n.on('end', () => { if (c === n) c = null; });
@@ -124,7 +126,7 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
       try {
         if (!c) await open(); // след прекъсване: чете наново, защото не се знае дали последното е стигнало
         if (rows.forget.length) rows.world.set('erased', JSON.stringify(rows.erased));
-        await tx(c, '', () => writeRows(c, last, rows, rows.forget.map((f) => f.key))); last = rows; badAt = 0;
+        await tx(c, '', () => writeRows(c, last, rows, rows.forget.map((f) => f.key))); last = rows; badAt = 0; if (Date.now() - prunedAt > PRUNE_MS) await prune(c).catch((e) => console.error('Старата история не се изчисти:', e.message));
         if (rows.forget.length) { forget = forget.filter((f) => !rows.forget.includes(f)); try { writeErased(dir, rows.erased); } catch (e) { console.error('Списъкът на изтритите не се записа до базата:', e.message); } }
       } catch (e) {
         const dead = c; c = null; dead?.end().catch(() => {}); pending ||= rows; badAt ||= Date.now();

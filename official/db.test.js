@@ -93,6 +93,11 @@ test('изтрит от играча акаунт: няма го в базата
   w = await world(); assert.ok(w.join('iztriy', 'login').log.some((m) => m.t === 'error')); await w.g.save(); await w.db.close(); await gone();
 });
 
+test('историята над 30 дни се чисти и докато сървърът работи', async () => {
+  const w = await world(), c = w.join('boris', 'login'), n = () => sql("SELECT 1 FROM hero_history WHERE at < now() - interval '30 days'").then((r) => r.length), real = Date.now;
+  await sql("UPDATE hero_history SET at = now() - interval '31 days'"); await w.g.save(true); assert.ok(await n() > 0, 'не при всеки запис'); try { Date.now = () => real() + 7 * 3600e3; await w.g.save(true); } finally { Date.now = real; } assert.equal(await n(), 0); c.close(); await w.db.close();
+});
+
 test('резервните копия: най-много 28 и не по-стари от 30 дни', async () => {
   const d2 = path.join(dir, 'kopiya'), all = () => fs.readdirSync(path.join(d2, 'backups')), at = 2.5e12; for (const days of [40, 31, 29, 1]) await backup(url, d2, new Date(at - days * 864e5));
   await backup(url, d2, new Date(at)); assert.equal(all().length, 3);
