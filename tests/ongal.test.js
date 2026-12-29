@@ -1,0 +1,88 @@
+// Онгъл, началната земя за 1–10: изиграва се в истинския свят от първата до последната поръка; старите герои пазят всичко.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createGame } from '../server/game/game.js';
+import { addItem } from '../server/game/inventory.js';
+import { MOBS, NPCS, QUESTS } from '../shared/data/index.js';
+import { NODE_TYPES, POIS, RESOURCE_NODES, heightAt } from '../shared/world.js';
+
+const ONGAL = Object.values(QUESTS).filter((q) => q.id.startsWith('q_on_')), PASS = 'tri-dumi-tuk1';
+function setup(json = null) {
+  const store = { json, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p }, clock = { t: 1_700_000_000_000 };
+  const game = createGame({ storage: store, now: () => clock.t }), { world } = game, log = [], conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'x', close() {} }), last = (t) => log.findLast((m) => m.t === t);
+  const me = () => [...world.players.values()][0], send = (m) => { conn.receive(m); }, run = (ms) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; const p = me(); if (p && !p.dead) p.hp = p.maxHp; game.tick(); } };
+  const at = (x, z) => { world.place(me(), x, heightAt(x, z), z); me().sync = null; run(100); }, npc = (id) => { const c = POIS[NPCS[id].city]; at(c.x + NPCS[id].x + 1, c.z + NPCS[id].z); };
+  return { store, game, world, last, me, send, run, at, npc };
+}
+const enter = (g) => { g.send({ t: 'auth', mode: 'register', user: 'igrach1', pass: PASS }); g.send({ t: 'createChar', name: 'Кубрат', race: 'bulgar', classId: 'warrior', look: { hair: 2, hairColor: '#112233', skin: '#aabbcc', beard: 1, sex: 'm' } }); g.send({ t: 'enter', charId: g.last('chars').chars[0].id }); return g.me(); };
+
+/** Изиграва поръката: убива, намира, занася, води и брани, както иска целта. extra: колко врагове среща по пътя. */
+function play(g, q, extra = 0) {
+  const p = g.me(), { world } = g, mob = (id) => { for (let i = 0; i < 80; i++) { const m = [...world.entities.values()].find((e) => e.mob === id && !e.dead && !e.siege && !e.expires); if (m) return m; g.run(1000); } assert.fail('няма жив ' + id); };
+  const slay = (m) => { m.threat?.set(p.id, 1); world.combat.kill(m, p); g.run(50); };
+  g.npc(q.giver); g.send({ t: 'quest', op: 'accept', id: q.id }); const a = p.quests.active.find((x) => x.id === q.id); assert.ok(a, `${q.id}: ${g.last('error')?.msg}`);
+  for (let i = 0; i < extra; i++) { const ids = [...new Set(ONGAL.flatMap((x) => x.objectives).map((o) => o.mob))].filter((id) => MOBS[id]?.behavior === 'hostile' && !MOBS[id].elite && MOBS[id].level[0] <= p.level && p.level - MOBS[id].level[1] < 3); if (!ids.length) break; const m = mob(ids[i % ids.length]); g.at(m.x + 1, m.z); slay(m); }
+  q.objectives.forEach((o, i) => {
+    if (o.kind === 'kill') for (let n = 0; n < 30 && a.progress[i] < o.count; n++) { const m = mob(o.mob); g.at(m.x + 1, m.z); slay(m); }
+    else if (o.kind === 'collect') { // от зверовете: толкова убийства, колкото иска шансът; останалото се бере
+      const d = !o.node && Object.values(MOBS).filter((m) => m.regions.includes('ongal') && m.level[0] <= p.level + 1).map((m) => [m.id, m.loot.filter((l) => l.item === o.item).reduce((n, l) => n + l.chance * (l.min + l.max) / 2, 0)]).sort((x, y) => y[1] - x[1])[0];
+      if (d && d[1] >= 0.5) for (let n = Math.ceil(o.count / d[1]); n > 0; n--) { const m = mob(d[0]); g.at(m.x + 1, m.z); slay(m); }
+    }
+    else if (o.kind === 'visit') { g.at(POIS[o.poi].x + 2, POIS[o.poi].z + 6); g.run(1500); }
+    else if (o.kind === 'talk') { g.npc(o.npc); g.send({ t: 'interact', id: [...world.entities.values()].find((e) => e.npc === o.npc).id }); }
+    else for (let n = 0; n < 900 && !a.ready && !(a.progress[i] >= (o.count || 1)); n++) { // ескорт и отбрана: върви до човека или стои на вала, а нападателите падат
+      const e = o.kind === 'escort' && [...world.entities.values()].find((x) => x.escort === q.id && !x.dead); if (e) { e.hp = e.maxHp; g.at(e.x + 1.5, e.z); } else if (o.kind === 'defend') g.at(POIS[o.poi].x, POIS[o.poi].z + 4);
+      for (const m of [...world.entities.values()]) if (m.kind === 'mob' && !m.dead && (m.siege || m.expires || m.threat?.size) && !m.escort && Math.hypot(m.x - p.x, m.z - p.z) < 60) slay(m); g.run(400);
+    }
+  });
+  g.run(300); assert.ok(a.ready || q.objectives.some((o) => o.kind === 'collect'), `${q.id}: ${a.progress}`); g.npc(q.turnIn); p.inventory.fill(null, 12); q.objectives.forEach((o) => { if (o.kind === 'collect') addItem(p.inventory, o.item, o.count); });
+  g.send({ t: 'quest', op: 'complete', id: q.id, pick: 0 }); g.run(100); assert.ok(p.quests.done.includes(q.id), `${q.id}: ${g.last('error')?.msg}`);
+}
+
+test('героят изиграва 23-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края', () => {
+  const g = setup(), p = enter(g), rows = []; assert.equal(ONGAL.length, 23);
+  for (let n = 0; n < 23; n++) {
+    const q = ONGAL.filter((x) => !p.quests.done.includes(x.id) && x.level <= p.level && x.requires.every((r) => p.quests.done.includes(r))).sort((a, b) => a.level - b.level || !!a.main - !!b.main)[0];
+    assert.ok(q, `на ниво ${p.level} няма поръка след ${p.quests.done.at(-1)}`); g.npc(q.giver);
+    const before = p.level; if (q.id === 'q_on_danube') assert.ok(p.level >= 9); play(g, q, 2); rows.push(`${q.level} ${q.id} ${before}→${p.level}`); if (q.level < 8) assert.ok(p.level < 10, `${q.id}: вече е ${p.level}`);
+  }
+  if (process.env.SHOW) console.log(rows.join('\n')); assert.ok(p.level >= 10 && p.level <= 11, 'в края е на ' + p.level); assert.deepEqual(p.lands, ['ongal']);
+});
+
+test('стар герой: ниво, направени и започнати преместени поръки остават, и се довършват', () => {
+  const g = setup(); enter(g); g.game.save(); const save = (over) => { const j = JSON.parse(g.store.json); Object.assign(j.chars[0], over); return JSON.stringify(j); };
+  const back = (json) => { const w = setup(json); w.send({ t: 'auth', mode: 'login', user: 'igrach1', pass: PASS }); w.send({ t: 'enter', charId: JSON.parse(json).chars[0].id }); return w; };
+  // Плиска: на ниво 5 с нейни поръки, които вече са за 10 и 11
+  const done = ['q_on_hands', 'q_on_wall', 'q_on_ships', 'q_on_siege', 'q_on_emperor', 'q_on_danube', 'q_gligani', 'q_fire', 'q_meat', 'q_khan'];
+  const a = back(save({ level: 5, quests: { active: [{ id: 'q_wolves', progress: [4], keys: ['k:valk'] }, { id: 'q_beacons', progress: [0, 2], keys: ['-', 'k:valk'] }], done } })), p = a.me();
+  assert.equal(p.level, 5); assert.deepEqual(p.quests.done, done); assert.deepEqual(p.quests.active.map((q) => [q.id, q.progress]), [['q_wolves', [4]], ['q_beacons', [0, 2]]]);
+  for (let i = 0; i < 2; i++) { const m = [...a.world.entities.values()].find((e) => e.mob === 'valk' && !e.dead); a.at(m.x + 1, m.z); m.threat?.set(p.id, 1); a.world.combat.kill(m, p); a.run(50); }
+  a.npc('boyana'); a.send({ t: 'quest', op: 'complete', id: 'q_wolves', pick: 0 }); assert.ok(p.quests.done.includes('q_wolves'), a.last('error')?.msg);
+  // и не остава без работа: пропуснатото в Онгъла го чака
+  assert.ok(ONGAL.some((q) => !done.includes(q.id) && q.level <= 5 && q.requires.every((r) => done.includes(r))));
+  // Онгъл: по средата на старата верига; започнатото се предава и под новото ниво, а веригата не спира
+  const b = back(save({ level: 3, quests: { active: [{ id: 'q_on_emperor', progress: [1, 6], keys: ['v:romei_stan', 'k:ongal_stratiot'] }], done: done.slice(0, 4) } })), h = b.me(); assert.equal(h.level, 3);
+  b.run(200); b.npc('asparuh_ongal'); b.send({ t: 'quest', op: 'complete', id: 'q_on_emperor', pick: 0 }); assert.ok(h.quests.done.includes('q_on_emperor'), b.last('error')?.msg);
+  const c = back(save({ level: 3, quests: { active: [{ id: 'q_on_danube', progress: [1, 1], keys: ['v:noviodunum', 'e:putnik_irna'] }], done: done.slice(0, 5) } })); c.run(200); c.npc('korsis'); c.send({ t: 'quest', op: 'complete', id: 'q_on_danube', pick: 0 }); assert.ok(c.me().lands.includes('ongal'));
+});
+
+test('стар герой, спрял на която и да е от шестте първи поръки, има какво да прави до 10', () => {
+  const six = ['q_on_hands', 'q_on_wall', 'q_on_ships', 'q_on_siege', 'q_on_emperor', 'q_on_danube'];
+  for (let n = 0; n <= 6; n++) { const done = six.slice(0, n), open = ONGAL.filter((q) => !done.includes(q.id)); let left = open; for (let go = true; go;) { const k = left.filter((q) => q.requires.every((r) => done.includes(r))); go = k.length > 0; done.push(...k.map((q) => q.id)); left = left.filter((q) => !k.includes(q)); } assert.deepEqual(left, [], 'заключени след ' + n); }
+});
+
+test('каквото искат поръките, расте или живее до хората им', () => {
+  for (const q of ONGAL) for (const o of q.objectives) if (o.kind === 'collect') {
+    const c = POIS[NPCS[q.giver].city], near = RESOURCE_NODES.filter((n) => Math.hypot(n.x - c.x, n.z - c.z) < 330 && (o.node ? n.type === o.node : NODE_TYPES[n.type].drops.some((d) => d.item === o.item))).length, drop = Object.values(MOBS).some((m) => m.regions.includes('ongal') && m.loot.filter((l) => l.item === o.item).reduce((s, l) => s + l.chance, 0) >= 0.5);
+    assert.ok(near >= o.count || !o.node && drop, `${q.id}: ${o.item} ${near}`);
+  }
+});
+
+test('до всяко място се стига пеша от стана', async () => {
+  const W = await import('../shared/world.js'), { buildPathfinder } = await import('../server/game/ai-path.js'), P = buildPathfinder({ ...W }), from = POIS.ongal, start = { x: from.x + 6, z: from.z + 6 };
+  for (const id of ['ongal_pasishte', 'ongal_mogila', 'ongal_ribari', 'ongal_val', 'ongal_vishka', 'ongal_trastika', 'ongal_zasada', 'romei_stan', 'ongal_brod', 'noviodunum', 'ongal_oboz']) {
+    const t = POIS[id], job = P.find(start, { x: t.x, z: t.z, r: t.radius * 0.6 }); while (job.status === 'run') job.step(5000);
+    let len = 0; job.points?.forEach((q, i, l) => { const a = i ? l[i - 1] : start; len += Math.hypot(q.x - a.x, q.z - a.z); }); if (process.env.SHOW) console.log(id, job.status, Math.round(len), 'м');
+    assert.equal(job.status, 'done', id); assert.ok(len < 620, `${id}: ${len}`);
+  }
+});
