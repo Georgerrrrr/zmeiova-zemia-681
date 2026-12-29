@@ -2,6 +2,12 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.69', date: '2026-12-30',
+    added: [['Стотици нови случайни имена за герой, различни за всеки род', 'Hundreds of new random hero names, different for each kin'],
+      ['Собственикът на света може да лети от админ панела', 'The owner of a world can fly from the admin panel']],
+    changed: [['Нов герой: сам избираш рода си, нищо не е избрано предварително, а историята на рода се чете веднага', 'New hero: you choose your kin yourself, nothing is picked for you, and the story of the kin is shown at once'],
+      ['Докато избираш прическа или лице, виждаш целия герой, а с колелцето на мишката приближаваш и отдалечаваш', 'While you choose hair or a face you see the whole hero, and the mouse wheel zooms in and out']],
+    fixed: [['Бутонът „Официален свят“ се включва по-бързо и казва ясно, ако няма връзка', 'The “Official world” button turns on sooner and says clearly when there is no connection']] },
   { v: '0.3.68', date: '2026-12-30',
     added: [['Картата расте с теб: спечелените земи светят, следващата е в червено, останалите са тъмни', 'The map grows with you: lands you have won are lit, the next one is red, the rest are dark'],
       ['Всяка земя има година и владетел, а дневникът казва кое е от изворите и кое е измислено', 'Every land has a year and a ruler, and the quest log tells what comes from the sources and what is invented']],
