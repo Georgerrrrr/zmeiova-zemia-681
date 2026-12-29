@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const kit = path.resolve(process.argv[2]), exe = path.join(kit, 'Zemia681-server.exe'), logFile = path.join(kit, 'save-official', 'sarvar.log'), sleep = (t) => new Promise((r) => setTimeout(r, t));
-const ps = (c) => execFileSync('powershell', ['-NoProfile', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ProgressPreference='SilentlyContinue';${c}`], { encoding: 'utf8' }).trim(), log = () => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } };
+const ps = (c) => execFileSync('powershell', ['-NoProfile', '-Command', `[Console]::OutputEncoding=[Text.Encoding]::UTF8;$ProgressPreference='SilentlyContinue';${c};exit 0`], { encoding: 'utf8' }).trim(), log = () => { try { return fs.readFileSync(logFile, 'utf8'); } catch { return ''; } };
 const until = async (f, what, ms = 60e3) => { for (const end = Date.now() + ms; Date.now() < end; await sleep(500)) if (await f()) { console.log('✓', what); return; } throw new Error('НЕ МИНА: ' + what); };
 const env = { ...process.env, CI: '1', LINK: '0', PORT: '8698', DB_PORT: '5693', Z681_FEED: 'http://127.0.0.1:9/' }, up = () => fetch('http://127.0.0.1:8698/world').then((r) => r.ok, () => false);
 const windows = () => ps("Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match 'Zemia681|node|postgres|cmd|cloudflared|WindowsTerminal' } | ForEach-Object { $_.ProcessName + ': ' + $_.MainWindowTitle }");
