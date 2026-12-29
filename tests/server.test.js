@@ -188,6 +188,8 @@ test('куест: приемане, напредък, награда веднъ�
   }
   a.npc(q.turnIn || q.giver); run(600); const gold = a.p.gold;
   const two = q.rewards.choice.warrior; a.send({ t: 'quest', op: 'complete', id: q.id }); assert.match(a.err(), /избери/); assert.deepEqual(a.p.quests.done, []); for (const pick of [2, -1, '0', 0.5, null]) a.send({ t: 'quest', op: 'complete', id: q.id, pick }); assert.deepEqual(a.p.quests.done, []);
+  { const bag = a.p.inventory.slice(), keep = a.p.inventory.findIndex((x) => !x); a.p.inventory.forEach((x, i) => { if (!x) a.p.inventory[i] = { item: 'saddle_horse', qty: 1 }; }); a.clear(); // пълна раница: отказва се, но поръката се връща в прозореца
+    a.send({ t: 'quest', op: 'complete', id: q.id, pick: 1 }); assert.ok(keep >= 0); assert.match(a.err(), /място/); assert.ok(a.last('npc').turnins.includes(q.id)); assert.equal(a.p.quests.active.length, 1); assert.deepEqual(a.p.quests.done, []); a.p.inventory.splice(0, bag.length, ...bag); }
   a.send({ t: 'quest', op: 'complete', id: q.id, pick: 1 }).send({ t: 'quest', op: 'complete', id: q.id, pick: 0 }); assert.equal(a.count(two[1]), 1); assert.equal(a.count(two[0]), 0);
   assert.deepEqual(a.p.quests.done, [q.id], a.err()); assert.equal(a.p.gold, gold + (q.rewards.gold || 0)); for (const r of q.rewards.items || []) assert.ok(a.count(r.item) >= r.qty);
   a.npc(q.giver); a.send({ t: 'quest', op: 'accept', id: q.id }); assert.equal(a.p.quests.active.length, 0, 'не се повтаря');

@@ -126,14 +126,14 @@ const T = {
     ['Седемдесет и седем билки', 'leaf', 'За всяка болест по една.', { stats: { healingDone: 0.01, res: 3 } }],
     ['Роса в шепа', 'river', 'Не разливай нито капка.', { mods: [mod('p_handful', { heal: 0.08, cooldown: -0.1 })] }],
     ['Пълна кошница', 'bag', 'Брано цяла нощ, стига за всички.', { mods: [mod('p_mend p_circle p_wreath p_handful', { cost: -0.025 })] }],
-    ['Еньовски венец', 'daisy', 'Който мине през него, цяла година е здрав.', { grants: 'p_wreath' }],
+    ['Билков венец', 'daisy', 'Който мине през него, цяла година е здрав.', { grants: 'p_wreath' }],
     ['Кръг в кръга', 'holy', 'Един лекува, всички дишат по-леко.', { mods: [mod('p_circle p_wreath', { heal: 0.04 })], proc: on('heal', 'p_mend p_circle', 0.12, 6, { reset: 'p_handful' }) }],
     ['И половина', 'star', 'Последната билка е за болестта без име.', { mods: [mod('p_circle', { castTime: -1 })], proc: on('heal', 'p_mend p_handful', 0.2, 6, foe('dew')) }]], [
     // слънчеви щети
     ['Утринна молитва', 'sun', 'Лице на изток, длани нагоре.', { mods: [mod('p_ray', { damage: 0.025 })] }],
     ['Бял кон на Тангра', 'horse', 'Идва, когато е най-тъмно.', { stats: { crit: 0.015 } }],
     ['Очистващ огън', 'fire_ember', 'Нечистото гори най-ярко.', { mods: [mod('p_skyfire', { damage: 0.05, cooldown: -0.03 })] }],
-    ['Дълъг ден', 'hourglass', 'На Еньовден слънцето не бърза.', { mods: [mod('p_ray', { castTime: -0.04, cost: -0.05 })] }],
+    ['Дълъг ден', 'hourglass', 'Лете слънцето не бърза.', { mods: [mod('p_ray', { castTime: -0.04, cost: -0.05 })] }],
     ['Жар по нечистото', 'torch', 'Лъчът си тръгва, огънят остава.', { mods: [mod('p_cleanse p_dawn', { damage: 0.08 })], proc: on('hit', 'p_ray', 0.12, 6, foe('holyburn')) }],
     ['Пладне', 'flame', 'По пладне сенките се крият.', { grants: 'p_noon' }],
     ['Слънцето в зенита', 'crown', 'Най-високо, най-горещо.', { mods: [mod('p_noon', { damage: 0.05, heal: 0.15 })], proc: on('hit', 'p_ray', 0.08, 6, { reset: 'p_noon' }) }],

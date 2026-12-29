@@ -11,7 +11,7 @@ export default {
     ranger: { ...E('Archer', "A horn bow, a sinew string, and a falcon's eye. The archer keeps a distance, lays pit traps, and looses the Parthian shot that once broke whole legions."),
       branches: [E("Falcon's Eye", 'Damage: long aim and heavy shots from afar.'), E('Steppe Wind', 'Damage: volleys on the move against many enemies.'), E('Forest Hunter', 'Endurance: pits, poisons, and a cure for wounds.')] },
     priest: { ...E('Kolobar', 'A priest of Tangra and guardian of the people. Closes wounds with herbs, dew, and a ray of sunlight, and when needed, that same ray burns the unclean.'),
-      branches: [E('Midsummer Herbs', 'Healer: mends the warband with herbs and dew.'), E('Face of the Sun', 'Damage: sunfire that heals you too.'), E('Covenant of the Clan', 'Guardian: shields and strength for the warband.')] },
+      branches: [E('Herbs and Dew', 'Healer: mends the warband with herbs and dew.'), E('Face of the Sun', 'Damage: sunfire that heals you too.'), E('Covenant of the Clan', 'Guardian: shields and strength for the warband.')] },
     rogue: { ...E('Scout', "The Khan's eyes and ears beyond the rampart. Slips into the enemy camp like a shadow, leaves poison in the wound, and is gone in the smoke before anyone raises the alarm. An enemy's blade often meets this one, and glances away."),
       branches: [E('The Blade', 'Damage: critical strikes and death from ambush.'), E("The Serpent's Fang", 'Damage: poisons and bleeding that pile up.'), E('The Shadow', 'Tank: parries blows, lures the enemy, and vanishes in smoke.')] },
   },

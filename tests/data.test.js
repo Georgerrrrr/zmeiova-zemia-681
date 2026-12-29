@@ -16,6 +16,7 @@ import { DUNGEON_SCALE } from '../shared/data/mobs.js';
 import { ICONS as DRAWN } from '../client/js/ui/icons.js';
 import { createUpgrade } from '../client/js/ui/upgrade.js';
 import { bestGear } from '../server/game/admin.js';
+import { STEPS } from '../shared/data/quest-gear.js';
 import { localize, loadTexts, textTargets, mergeText } from '../shared/data/localize.js';
 
 const { RACES, CLASSES, PROFESSIONS, ABILITIES, AURAS, ITEMS, RECIPES, MOBS, NPCS, QUESTS, PIECES, TALENTS, VOICE } = DATA;
@@ -337,7 +338,7 @@ function outfit(classId, level, old = false, order = classId === 'warrior' || cl
   const talents = {}; let pts = talentPointsAt(level); for (const b of order) for (const t of all(TALENTS)) if (t.classId === classId && t.branch === b) { const n = Math.min(pts, t.maxRank); if (n) { talents[t.id] = n; pts -= n; } }
   return { classId, race: 'slav', level, equipment: eq, foods, talents };
 }
-function duel(classId, level, mobId, seed, old = false, order = undefined) {
+function duel(classId, level, mobId, seed, old = false, order = undefined, foeLevel = level) {
   const deps = { ABILITIES, AURAS, MOBS, ITEMS, CLASSES, PIECES, TALENTS, POIS: {}, REGIONS, heightAt: () => 0, isWalkable: () => true, inSafeZone: () => false, regionAt: () => 'ludogorie', slopeAt: () => 0, armorReduction, mobDamageAt, mobHpAt };
   let n = 0; const w = { now: 0, entities: new Map(), players: new Map(), structures: new Map(), rng: lcg(seed), newId: () => ++n, add: (e) => w.entities.set(e.id, e), remove: (id) => w.entities.delete(id),
     nearby: (x, z, r, f) => [...w.entities.values()].filter((e) => Math.hypot(e.x - x, e.z - z) <= r && (!f || f(e))), emit() {}, emitAll() {}, send() {}, toast() {}, dirty() {}, place(p, x, y, z) { p.x = x; p.y = y; p.z = z; }, gainXp() {}, onMobKilled() {}, onPlayerDied() {},
@@ -346,8 +347,8 @@ function duel(classId, level, mobId, seed, old = false, order = undefined) {
   w.combat = buildCombat(w, deps); w.ai = buildAI(w, w.combat, deps);
   const p = { id: w.newId(), kind: 'player', name: 'и', x: 0, y: 0, z: 0, yaw: 0, anim: 'idle', auras: [], cast: null, target: null, dead: false, combatUntil: 0, cooldowns: {}, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0, pvp: false, ...outfit(classId, level, old, order) };
   w.players.set(p.id, p); w.add(p); w.recalc(p); p.hp = p.maxHp; p.stamina = p.maxStamina; p.res = CLASSES[classId].resource === 'rage' ? 0 : p.maxRes;
-  const ranged = ['mage', 'priest', 'ranger'].includes(classId), m = w.ai.summon(mobId, 0, ranged ? 22 : 12); m.level = level; m.maxHp = m.hp = mobHpAt(m.def, level);
-  const dmg = mobDamageAt(m.def, level); m.stats.power = dmg; m.stats.weapon.damage = [dmg * 0.85, dmg * 1.15];
+  const ranged = ['mage', 'priest', 'ranger'].includes(classId), m = w.ai.summon(mobId, 0, ranged ? 22 : 12); m.level = foeLevel; m.maxHp = m.hp = mobHpAt(m.def, foeLevel);
+  const dmg = mobDamageAt(m.def, foeLevel); m.stats.power = dmg; m.stats.weapon.damage = [dmg * 0.85, dmg * 1.15];
   const cls = CLASSES[classId], start = w.now, kit = [...cls.abilities, ...Object.keys(p.talents).map((t) => TALENTS[t].grants).filter(Boolean)].map((id) => abilityFor(ABILITIES[id], p.talents)).sort((a, b) => a.level - b.level); let react = 0;
   while (!m.dead && !p.dead && w.now - start < 60000) {
     w.now += 50; const mods = w.combat.modsOf(p), d = Math.hypot(m.x - p.x, m.z - p.z); p.anim = 'idle'; p.yaw = Math.atan2(m.x - p.x, m.z - p.z);
@@ -427,6 +428,46 @@ test('новите места: стълбици, по две двойки на �
   const good = (m, k) => m.loot.filter((l) => l.pick === k).reduce((n, l) => n + l.chance, 0), wild = all(MOBS).filter((m) => m.behavior !== 'escort' && m.behavior !== 'passive' && !m.dungeon && !m.boss).sort((a, b) => b.count - a.count), plain = wild.filter((m) => !m.elite);
   for (const k of ['small', 'blue']) { plain.forEach((m, i) => assert.ok(good(m, k) > 0 && (!i || good(m, k) >= good(plain[i - 1], k) - 1e-9), `${m.id}: ${k}`)); const top = Math.max(...plain.map((m) => good(m, k))); for (const m of wild) if (m.elite) assert.ok(good(m, k) > top * 2, `${m.id}: ${k}`); }
   for (const m of wild) for (const l of m.loot) if (l.pick === 'blue') { assert.equal(ITEMS[l.item].quality, 2); assert.ok(ITEMS[l.item].level <= m.level[1] + 8, `${m.id}: ${l.item}`); }
+});
+
+test('поръки след Онгъла: всяка главна дава снаряжение по избор, нивото е по поръката, сините са от водачи и босове', () => {
+  const old = all(QUESTS).filter((q) => !q.id.startsWith('q_on_')), foe = (q) => q.objectives.some((o) => o.kind === 'kill' && (MOBS[o.mob].elite || MOBS[o.mob].boss));
+  const geared = (q) => q.rewards.choice || q.rewards.items.some((i) => ITEMS[i.item].slot); let extra = 0;
+  for (const q of old) {
+    if (q.main) assert.ok(geared(q), `${q.id}: главна поръка без снаряжение`); else if (geared(q)) extra++;
+    for (const i of q.rewards.items) if (ITEMS[i.item].slot) { assert.ok(i.item.startsWith('q_'), `${q.id}: ${i.item} да е по избор`); assert.ok(ITEMS[i.item].level <= q.level && ITEMS[i.item].level >= q.level - 2, `${q.id}: ${i.item} е за ниво ${ITEMS[i.item].level}`); assert.ok(!ITEMS[i.item].classes || ITEMS[i.item].classes.length === 6, `${q.id}: ${i.item} не е за всички`); }
+    for (const i of Object.values(q.rewards.choice || {}).flat()) {
+      const it = ITEMS[i]; assert.ok(q.level - it.level <= 8 && !STEPS.some((l) => l > it.level && l <= q.level), `${q.id} (${q.level}): ${i} е за ниво ${it.level}, има по-ново стъпало`);
+      assert.ok(it.quality <= 1 || it.quality === 2 && foe(q), `${q.id}: ${i} е твърде рядък`);
+    }
+    for (const l of Object.values(q.rewards.choice || {})) assert.ok(ITEMS[l[0]].slot !== ITEMS[l[1]].slot, `${q.id}: избор между две вещи за едно място`);
+  }
+  assert.ok(extra >= old.filter((q) => !q.main).length / 3, `странични със снаряжение: ${extra}`);
+});
+
+test('водачите в главната история са по силите на сам герой едно ниво над поръката, без отвари', () => {
+  for (const q of all(QUESTS)) if (q.main) for (const o of q.objectives) if (o.kind === 'kill' && MOBS[o.mob].elite) for (const c in CLASSES) {
+    const l = MOBS[o.mob].level[0], res = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => duel(c, q.level + 1, o.mob, s * 97, false, undefined, l)), wins = res.filter((r) => r.win).length;
+    if (SHOW) console.log(q.id, c, `${wins}/8`); assert.ok(wins >= 6, `${q.id}: ${c} печели ${wins} от 8 срещу ${o.mob}`);
+  }
+});
+
+test('посоките в поръките отговарят на картата', () => {
+  const DEG = { север: 0, североизток: 45, изток: 90, югоизток: 135, юг: 180, югозапад: 225, запад: 270, северозапад: 315 }, at = (a) => (NPCS[a] ? POIS[NPCS[a].city] : POIS[a]);
+  const table = [['q_madara', 'юг', 'pliska', 'altar_madara'], ['q_bandits', 'югозапад', 'pliska', 'camp_razboinici'], ['q_dorostol', 'север', 'pliska', 'dorostol'], ['q_fish', 'запад', 'dorostol', 'srebarna'], ['q_e_kalinka', 'запад', 'dorostol', 'srebarna'], ['q_odesos', 'югоизток', 'dorostol', 'odesos'],
+    ['q_pirates', 'североизток', 'odesos', 'camp_pirati'], ['q_e_prokopii', 'югозапад', 'mesemvria', 'deultum'], ['q_getae', 'югозапад', 'dorostol', 'barrow_sveshtari'], ['q_avars', 'запад', 'storgozia', 'camp_avar'], ['q_kapkan', 'запад', 'storgozia', 'camp_avar'], ['q_to_zikideva', 'изток', 'storgozia', 'zikideva'],
+    ['q_to_bononia', 'запад', 'zikideva', 'bononia'], ['q_giants', 'юг', 'bononia', 'belogradchik'], ['q_stratioti', 'изток', 'beroe', 'camp_romei_south'], ['q_kabile', 'изток', 'beroe', 'camp_romei_south'], ['q_strateg', 'запад', 'beroe', 'altar_trajan'], ['q_to_deultum', 'изток', 'beroe', 'deultum'],
+    ['q_e_ruzha', 'югоизток', 'deultum', 'beglik_tash'], ['q_black_hearth', 'югоизток', 'deultum', 'camp_nestinari'], ['q_to_philipopol', 'запад', 'deultum', 'philipopol']];
+  for (const [id, dir, a, b] of table) {
+    assert.match(QUESTS[id].text, new RegExp(`(^|[^а-я])${dir}([^а-я]|$)`, 'i'), `${id}: в текста няма „${dir}“`);
+    const [p, q] = [at(a), at(b)], deg = Math.atan2(q.x - p.x, p.z - q.z) * 180 / Math.PI, off = Math.abs(((deg - DEG[dir]) % 360 + 540) % 360 - 180); assert.ok(off <= 25, `${id}: ${dir}, а е на ${Math.round((deg + 360) % 360)}°`);
+  }
+  // нова посока в текст влиза и тук ("идва от запад" не е указание)
+  const known = new Set([...table.map((r) => r[0]), 'q_zmeitsa', 'q_serdika', 'q_treaty']); for (const q of all(QUESTS)) if (!q.id.startsWith('q_on_') && /(север|юг|изток|запад)(?!и)/i.test(q.text)) assert.ok(known.has(q.id), `${q.id}: непроверена посока`);
+});
+
+test('говорът в поръките е без днешни и турски думи и без християнски празници', () => {
+  for (const q of all(QUESTS)) for (const t of [q.name, q.text, q.done, ...q.objectives.map((o) => o.carry || o.what || '')]) assert.doesNotMatch(t, /кеси|калпа[кц]|аршин|чеверме|чувал|пастърм|калъп|капани|джоб|Еньов|Свещари/i, q.id);
 });
 
 // ---------- английски ----------

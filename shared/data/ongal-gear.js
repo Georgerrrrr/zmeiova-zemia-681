@@ -23,7 +23,7 @@ export const ongalGear = (gear) => [
   gear('on_ring', 'ring_a', 1, 1, 'Халка от конска юзда', 'Конят мина Дунав. Халката остана за теб.', { il: 1, color: '#c0a070', stats: { hp: 2 } }),
 ];
 /** Кой какво носи: предложението е за класа, а не за рафта. */
-const WEAR = { warrior: ['heavy', 'sword'], berserker: ['heavy', 'axe'], ranger: ['leather', 'bow'], rogue: ['leather', 'dagger'], mage: ['cloth', 'staff'], priest: ['cloth', 'staff'] };
+export const WEAR = { warrior: ['heavy', 'sword'], berserker: ['heavy', 'axe'], ranger: ['leather', 'bow'], rogue: ['leather', 'dagger'], mage: ['cloth', 'staff'], priest: ['cloth', 'staff'] };
 const COMMON = new Set(['cape', 'neck', 'trinket', 'ring']);
 /** Две места → { клас: [предмет, предмет] } за rewards.choice. */
 export const choiceFor = (...slots) => Object.fromEntries(Object.entries(WEAR).map(([c, [fam, w]]) => [c, slots.map((s) => (COMMON.has(s) ? 'on_' + s : s === 'weapon' ? 'on_' + w : `on_${s}_${fam}`))]));
