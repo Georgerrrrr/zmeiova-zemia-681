@@ -199,11 +199,11 @@ async function bootLook() {
   const data = (f, type) => `url(data:${type};base64,${fs.readFileSync(path.join(DIR, 'ui', f)).toString('base64')})`;
   try { return fs.readFileSync(path.join(DIR, 'ui', 'boot.css'), 'utf8').replace('url(SNIMKA)', /^[\w-]+\.webp$/.test(slide) ? data('gledki/' + slide, 'image/webp') : 'none').replace('url(EMBLEMA)', data('icon.svg', 'image/svg+xml')); } catch (e) { console.error('[изглед]', e.message); return ''; }
 }
-async function openGame(origin, guest = false) {
+async function openGame(origin, guest = false, official = false) {
   if (gameWin) { gameWin.focus(); return; }
   const who = accounts.current()?.key; if (!who) throw new Error('Първо влез в акаунта си.'); stage(2);
   // Номерът на света: по него се прави ключът за вход. По-стар свят го няма и там се влиза на ръка, както досега.
-  let me = null; try { const r = await session.defaultSession.fetch(origin + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (r.ok) me = accounts.forWorld(String((await r.json()).id), !guest); } catch { /* стар свят */ }
+  let me = null, world = null; try { const r = await session.defaultSession.fetch(origin + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (r.ok) me = accounts.forWorld(world = String((await r.json()).id), !guest); } catch { /* стар свят */ }
   if (guest) assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets'));
   const look0 = await bootLook(); gameGuest = guest; const win = gameWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: DARK, show: false,
@@ -227,10 +227,21 @@ async function openGame(origin, guest = false) {
   win.webContents.on('render-process-gone', (_e, d) => { if (!quitting && d.reason !== 'clean-exit') { crashed = true; dialog.showErrorBox('Играта спря', 'Прозорецът на играта се затвори неочаквано. Пробвай с по-ниско качество на графиката.'); win.destroy(); } });
   // Героите: дават се на страницата още преди входа и се четат обратно, докато се играе (heroes.js)
   if (guest) try { heroStore.keepCopy(); } catch (e) { console.error('[герои]', e.message); }
-  const heroes = heroStore.session(guest, origin, who), inPage = async (code) => win.webContents.mainFrame.executeJavaScript(code), hand = () => { heroes.reset(); inPage(give(heroStore.all(who))).catch(() => {}); if (me) inPage(giveAccount(me)).catch(() => {}); };
+  const heroes = heroStore.session(guest, origin, who), inPage = async (code) => win.webContents.mainFrame.executeJavaScript(code), hand = () => { heroes.reset(); inPage(give(heroStore.all(who))).catch(() => {}); if (me) inPage(giveAccount(me)).catch(() => {}); if (official) inPage(`window.__roams=1;${cameWith ? `sessionStorage.setItem('z681.again',${JSON.stringify(JSON.stringify({ id: cameWith, at: Date.now() }))})` : ''}`).catch(() => {}); };
   const look = async () => { try { const j = await inPage(peek(heroes.ver())); if (j) heroes.note(j); } catch (e) { if (e.code) console.error('[герои]', e.message); /* иначе прозорецът се зарежда или се затваря */ } }, peeking = setInterval(look, 3000);
   win.webContents.on('did-navigate', () => { stage(3); if (look0) win.webContents.insertCSS(look0).catch(() => {}); });
   win.webContents.on('did-navigate', hand); win.webContents.on('dom-ready', hand);
+  // Официалният свят смени ли линка си, старият адрес вече не води никъде. Докато играта чака връзка, търсим новия и отваряме там същия герой, в същия прозорец.
+  let cameWith = null, moving = false; const roam = official && world ? setInterval(async () => {
+    if (moving || win.isDestroyed()) return; moving = true;
+    try {
+      const w = await inPage('window.__game?.net.waiting||null'); if (!w) return;
+      const url = await officialAt(); if (!url || url === origin) return;
+      const r = await session.defaultSession.fetch(url + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (!r.ok || String((await r.json()).id) !== world) return; // само същият свят
+      if (win.isDestroyed() || !(await inPage('!!window.__game?.net.waiting'))) return; // върнал се е сам
+      await look(); console.log('[линк] официалният свят е на нов адрес'); origin = url; cameWith = w.hero; assets?.off(); assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets')); await win.loadURL(origin + '/'); cameWith = null;
+    } catch { /* още няма връзка: пак след малко */ } finally { moving = false; }
+  }, 4000) : null;
   let kept = null; const keep = keepHeroes = () => (kept ||= Promise.race([inPage(LEAVE).catch(() => {}).then(look), new Promise((r) => setTimeout(r, 6000))])); // на бавна машина страницата отговаря след секунди
   win.on('close', (e) => { e.preventDefault(); keep().then(() => { if (!win.isDestroyed()) win.destroy(); }); });
   let crashed = false; const page = () => win.loadURL(`${origin}/?v=${shellApp.version}-${Date.now().toString(36)}#host=${server.key}`);
@@ -244,7 +255,7 @@ async function openGame(origin, guest = false) {
   win.on('closed', async () => {
     swap = null;
     mouse.stop();
-    clearInterval(peeking); gameWin = null; if (keepHeroes === keep) keepHeroes = async () => {}; assets?.off(); assets = null;
+    clearInterval(peeking); clearInterval(roam); gameWin = null; if (keepHeroes === keep) keepHeroes = async () => {}; assets?.off(); assets = null;
     direct.hangUp(); if (quitting) return;
     if (server?.mode === 'solo') await stopLocal();
     else if (server?.mode === 'host' && !guest && !busy && !crashed) { const n = await guestsIn(); if (n) askStop = n; else await stopLocal(); } // сам в света си: няма кого да пита
@@ -324,14 +335,14 @@ handle('join', (address) => enterBy(address), true);
 /** Официалният свят: адресът му се сменя, затова всеки път се пита постоянната страница. → https адрес или null */
 async function officialAt() {
   const r = await net.fetch(OFFICIAL, { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status));
-  const { url } = await r.json(); return typeof url === 'string' && /^https:\/\/[a-z0-9.-]+\.trycloudflare\.com$/.test(url) ? url : null;
+  const { url } = await r.json(); return typeof url === 'string' && (/^https:\/\/[a-z0-9.-]+\.trycloudflare\.com$/.test(url) || (process.env.Z681_OFFICIAL && /^http:\/\/127\.0\.0\.1:\d+$/.test(url))) ? url : null;
 }
 handle('official', async () => ({ on: !!(await officialAt().catch(() => null)) }));
 handle('joinOfficial', async () => {
   let url; try { url = await officialAt(); } catch (e) { throw new Error('Няма връзка с интернет или страницата не отговаря. Опитай пак след малко.', { cause: e }); }
-  if (!url) throw new Error('Официалният свят в момента не е пуснат. Опитай пак по-късно.'); await enterBy(url);
+  if (!url) throw new Error('Официалният свят в момента не е пуснат. Опитай пак по-късно.'); await enterBy(url, true);
 }, true);
-async function enterBy(address) {
+async function enterBy(address, official = false) {
   signed();
   const origin = serverOrigin(address);
   for (let n = origin.startsWith('https:') ? 3 : 1; ; ) try { // нов линк понякога тръгва след няколко секунди
@@ -339,11 +350,11 @@ async function enterBy(address) {
     if (!r.ok) throw new Error(String(r.status));
     break;
   } catch (e) { if (!--n) throw new Error(noAnswer(origin), { cause: e }); await new Promise((r) => setTimeout(r, 2500)); }
-  await visit(origin);
+  await visit(origin, official); if (official) return;
   if (!/trycloudflare\.com$|^http:\/\/(127\.|localhost)/.test(origin)) { const shown = origin.replace(/^http:\/\//, ''); writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) }); }
 }
-async function visit(origin) {
-  await openGame(origin, true);
+async function visit(origin, official = false) {
+  await openGame(origin, true, official);
   // на гости при човека, който събира докладите: предаваме написаното в нашите светове
   const hand = () => reports.forward(origin).catch(() => {}); hand(); const t = setInterval(() => { if (gameWin) hand(); else clearInterval(t); }, 300e3);
 }
