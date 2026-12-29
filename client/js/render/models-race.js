@@ -2,33 +2,48 @@
 import { mix, shade, smooth, lerp } from './models-geo.js';
 import { L } from './models-mat.js';
 import { horn } from './models-sculpt.js';
-import { armRelief, armSkin, denser, TATG, PART } from './models-skin.js';
-import { armPt, armW, body, band, sleeve, strap, torsoW, skirtW, onHead, HC, B, TAILJ } from './models-human.js';
+import { anat, torsoR, torsoZ } from './models-anat.js';
+import { armRelief, armSkin, denser, TATG, PART, ARMR, LEGR, seatRelief } from './models-skin.js';
+import { armPt, armW, shoDrop, body, band, sleeve, strap, torsoW, skirtW, onHead, HC, B, TAILJ } from './models-human.js';
 
 /** k ръст, sh раменни стави навън, w/d ширина и дълбочина на торса, arm/leg дебелина, head глава, neck врат. */
 const BODY = {
-  bulgar: { k: 0.90, sh: 0.046, w: 1.25, d: 1.24, arm: 1.26, leg: 1.20, head: 1.09, neck: -0.020 },
-  slav: { k: 1.085, sh: 0.034, w: 1.11, d: 1.09, arm: 1.14, leg: 1.07, head: 0.98, neck: 0 },
-  thracian: { k: 1.02, sh: -0.012, w: 0.85, d: 0.85, arm: 0.88, leg: 0.86, head: 0.96, neck: 0.012 },
-  romei: { k: 0.965, sh: 0.004, w: 0.98, d: 0.96, arm: 0.95, leg: 0.95, head: 0.985, neck: 0.018 },
-  zmey: { k: 1.075, sh: 0.046, w: 1.17, d: 1.13, arm: 1.22, leg: 1.12, head: 0.99, neck: 0 },
-  samodiva: { k: 1.065, sh: -0.022, w: 0.84, d: 0.86, arm: 0.80, leg: 0.84, head: 0.945, neck: 0.024 },
+  bulgar: { k: 0.90, sh: 0.024, w: 1.13, d: 1.13, arm: 1.13, leg: 1.10, head: 1.09, neck: -0.016 },
+  slav: { k: 1.085, sh: 0.014, w: 1.06, d: 1.05, arm: 1.09, leg: 1.04, head: 1.02, neck: 0 },
+  thracian: { k: 1.02, sh: -0.008, w: 0.94, d: 0.93, arm: 0.95, leg: 0.94, head: 1.0, neck: 0.008 },
+  romei: { k: 0.965, sh: 0, w: 1.0, d: 0.98, arm: 1.0, leg: 0.98, head: 1.02, neck: 0.012 },
+  zmey: { k: 1.075, sh: 0.022, w: 1.09, d: 1.06, arm: 1.13, leg: 1.07, head: 1.03, neck: 0 },
+  samodiva: { k: 1.065, sh: -0.012, w: 0.92, d: 0.92, arm: 0.91, leg: 0.93, head: 0.98, neck: 0.018 },
 };
-const BODYF = { bulgar: { k: 0.875, sh: 0.024, w: 1.16, d: 1.14, arm: 1.15, leg: 1.12 }, slav: { k: 1.03, w: 1.09, sh: 0.018 }, thracian: { k: 0.975, sh: -0.010, w: 0.88 }, romei: { k: 0.93 }, zmey: { k: 1.035, sh: 0.022, w: 1.08, d: 1.06, arm: 1.10 }, samodiva: { k: 1.05, w: 0.87, sh: -0.016 } };
-const BUILD = [null, { w: 0.92, d: 0.90, arm: 0.88, leg: 0.90, sh: -0.012 }, { w: 1.07, d: 1.05, arm: 1.16, leg: 1.09, sh: 0.016 }, { w: 1.17, d: 1.24, arm: 1.14, leg: 1.16, sh: 0.008 }]; // обичайно, жилаво, плещесто, едро
+const BODYF = { bulgar: { k: 0.875, sh: 0.012, w: 1.08, d: 1.08, arm: 1.08, leg: 1.06 }, slav: { k: 1.03, w: 1.03, d: 1.02, sh: 0.004, arm: 1.03, leg: 1.02 }, thracian: { k: 0.975, sh: -0.008, w: 0.95, arm: 0.97 }, romei: { k: 0.93, w: 0.98, sh: -0.002 }, zmey: { k: 1.035, sh: 0.008, w: 1.04, d: 1.02, arm: 1.06, leg: 1.03 }, samodiva: { k: 1.05, w: 0.92, sh: -0.012, arm: 0.94 } };
+const BUILD = [null, { w: 0.95, d: 0.94, arm: 0.93, leg: 0.94, sh: -0.008 }, { w: 1.05, d: 1.04, arm: 1.10, leg: 1.05, sh: 0.010 }, { w: 1.12, d: 1.17, arm: 1.09, leg: 1.09, sh: 0.012 }]; // обичайно, жилаво, плещесто, едро
 export const bodyOf = (a) => { if (a.kid || !BODY[a.race]) return null; const b = a.f ? { ...BODY[a.race], ...BODYF[a.race] } : BODY[a.race], q = BUILD[a.build | 0]; return q ? { ...b, w: b.w * q.w, d: b.d * q.d, arm: b.arm * q.arm, leg: b.leg * q.leg, sh: b.sh + q.sh } : b; };
 
-/** Премерва готовата фигура към телосложението: полето е непрекъснато, затова пластовете дрехи не се разминават. lr: върховете на крачолите. */
-export function shapeBody(G, b, lr) {
-  const p = G.p, si = G.si, sw = G.sw, N = p.length / 3, aL = B.uarmL, aR = B.uarmR, ax = ['L', 'R'].map((s) => { const o = armPt(s, 0), e = armPt(s, 2), d = [0, 1, 2].map((i) => e[i] - o[i]), l = Math.hypot(...d); return { o, d: d.map((v) => v / l), l }; });
-  const torsoB = new Set([B.hips, B.spine, B.chest, B.thighL, B.thighR, B.shinL, B.shinR, B.skF, B.skB]), capeB = new Set([B.cape1, B.cape2, B.cape3]);
+/** Гънките на полата по обиколката и наклонът им: неравни, с тесни дъна. */
+const fold = (a) => { const u = Math.sin(a * 8 + 0.9 * Math.sin(a * 2 + 1)), v = Math.sin(a * 13 + 2); return 0.62 * u + 0.38 * v; }, dfold = (a) => 0.62 * Math.cos(a * 8 + 0.9 * Math.sin(a * 2 + 1)) * (8 + 1.8 * Math.cos(a * 2 + 1)) + 4.94 * Math.cos(a * 13 + 2);
+/** Премерва готовата фигура към телосложението: полето е непрекъснато, затова пластовете дрехи не се разминават. lr: върховете на крачолите.
+ *  Първо рамото и гърдите се сливат с мек преход (мишница, делта, трапец), полата увисва на гънки, после идват мерките на рода. */
+export function shapeBody(G, b, lr, f) {
+  const p = G.p, n = G.n, si = G.si, sw = G.sw, N = p.length / 3, aL = B.uarmL, aR = B.uarmR, ax = ['L', 'R'].map((s) => { const o = armPt(s, 0), e = armPt(s, 1), w = armPt(s, 2), d = [0, 1, 2].map((i) => w[i] - o[i]), l = Math.hypot(...d); return { o, d: d.map((v) => v / l), l, u: Math.hypot(e[0] - o[0], e[1] - o[1], e[2] - o[2]), v: Math.hypot(w[0] - e[0], w[1] - e[1], w[2] - e[2]) }; });
+  const torsoB = new Set([B.hips, B.spine, B.chest, B.thighL, B.thighR, B.shinL, B.shinR, B.skF, B.skB]), capeB = new Set([B.cape1, B.cape2, B.cape3]), legR = LEGR[f ? 1 : 0], armR = ARMR[f ? 1 : 0], KS = f ? 0.062 : 0.074, [hx, hz, hc] = body(f, 0.90), fa = G.q > 0.6 ? 1 : 0.55;
+  const own = new Uint8Array(N); for (const q of lr.own || [lr]) own.fill(1, q[0], q[1]); const has = !!anat();
   for (let v = 0; v < N; v++) {
-    let tw = 0, cw = 0, l = 0, r = 0; for (let j = 0; j < 4; j++) { const w = sw[v * 4 + j]; if (!w) continue; const i = si[v * 4 + j]; if (i === aL || i === aL + 1) l += w; else if (i === aR || i === aR + 1) r += w; else if (torsoB.has(i)) tw += w; else if (capeB.has(i)) cw += w; }
-    if (tw + cw + l + r < 0.02) continue; const o = v * 3, x = p[o], y = p[o + 1], z = p[o + 2]; let dx = 0, dy = 0, dz = 0;
+    let tw = 0, cw = 0, l = 0, r = 0, ft = 0; for (let j = 0; j < 4; j++) { const w = sw[v * 4 + j]; if (!w) continue; const i = si[v * 4 + j]; if (i === aL || i === aL + 1) l += w; else if (i === aR || i === aR + 1) r += w; else if (torsoB.has(i)) tw += w; else if (capeB.has(i)) cw += w; else if (own[v]) ft += w; }
+    if (tw + cw + l + r + ft < 0.02) continue; const o = v * 3; let x = p[o], y = p[o + 1], z = p[o + 2], dx = 0, dy = 0, dz = 0;
+    if (has && y > 1.17 && y < 1.545 && Math.abs(x) > 0.07 && tw + l + r > 0.5) { // мек съюз на ръката и торса
+      const A = ax[x > 0 ? 0 : 1], ex = x - A.o[0], ey = y - A.o[1], ez = z - A.o[2], t = (ex * A.d[0] + ey * A.d[1] + ez * A.d[2]) / A.u, fd = smooth(1.17, 1.25, y) * (1 - smooth(1.50, 1.545, y)) * (1 - smooth(0.45, 0.75, t));
+      if (fd > 0 && t > -0.6) { const cy = ey + shoDrop(t), tt = (ex * A.d[0] + cy * A.d[1]) , qx = ex - A.d[0] * tt, qy = cy - A.d[1] * tt, qr = Math.hypot(qx, qy, ez) || 1e-6, da = qr - armR(t), z0 = torsoZ(f, y), ph = Math.atan2(x, z - z0), tr = Math.hypot(x, z - z0) || 1e-6, dt = (tr - torsoR(f, y, ph)) * 0.94, h = Math.max(0, KS - Math.abs(da - dt)) / KS;
+        if (h > 0) { const wa = 0.5 + 0.5 * Math.max(-1, Math.min(1, (dt - da) / KS)), tx = x / tr, ty = 0.35 * smooth(1.40, 1.50, y), tz = (z - z0) / tr, gx = qx / qr * wa + tx * (1 - wa), gy = qy / qr * wa + ty * (1 - wa), gz = ez / qr * wa + tz * (1 - wa), gl = Math.hypot(gx, gy, gz) || 1, s = h * h * KS * 0.25 * fd / Math.max(0.5, gl); x += gx / gl * s; y += gy / gl * s; z += gz / gl * s;
+          const arm = l + r > 0.5 && da < dt ? 1 : l + r > 0.5 ? 0.5 : 0, k = 0.85 * fd * smooth(0, 0.5, h), nx = n[o] * (1 - k) + gx / gl * k, ny = n[o + 1] * (1 - k) + gy / gl * k, nz = n[o + 2] * (1 - k) + gz / gl * k, m = Math.hypot(nx, ny, nz) || 1; void arm; if (n[o] * gx + n[o + 1] * gy + n[o + 2] * gz > 0) { n[o] = nx / m; n[o + 1] = ny / m; n[o + 2] = nz / m; } } } }
+    if (!own[v] && y < 0.985 && y > 0.70 && z < 0 && tw > 0.5) { const R = Math.hypot(x, z - hc) || 1e-6, a = Math.atan2(x, z - hc), h = seatRelief(f, a, y) * (1 - smooth(0.030, 0.085, R - 1 / Math.hypot(x / R / hx, (z - hc) / R / hz))); if (h > 0) { x += x / R * h; z += (z - hc) / R * h; } } // връхната дреха ляга по седалището
+    if (!own[v] && y < 0.94 && tw > 0.5) { // пола: отваря се от ханша и после пада, а излишъкът се събира на гънки
+      const X = x / hx, Z = (z - hc) / hz, q = Math.hypot(X, Z), a = Math.atan2(X, Z), m = q * 0.155, e = m - 0.155 - 0.020;
+      if (e > 0) { const E = 0.068 * (1 - Math.exp(-e / 0.068)), am = fa * 0.30 * E * smooth(0.90, 0.62, y), e2 = E + am * fold(a), k = (0.175 + e2) / m, s = am * dfold(a) / (0.175 + E), R = Math.hypot(x, z - hc) || 1e-6, rx = x / R, rz = (z - hc) / R, nr = n[o] * rx + n[o + 2] * rz; x *= k; z = hc + (z - hc) * k; n[o] -= rz * s * nr; n[o + 2] += rx * s * nr; const L = Math.hypot(n[o], n[o + 1], n[o + 2]) || 1; n[o] /= L; n[o + 1] /= L; n[o + 2] /= L; } }
     if (tw + cw > 0) { const g = 1 - smooth(1.40, 1.50, y), W = tw + cw;
-      if (lr.own ? lr.own.some((q) => v >= q[0] && v < q[1]) : v >= lr[0] && v < lr[1]) { const s = x > 0 ? 0.1 : -0.1, q = (b.leg - 1) * smooth(0.04, 0.16, y); const h = smooth(0.60, 0.86, y); dx += lerp((x - s) * q, x * (b.w - 1), h) * W; dz += lerp((z + 0.005) * q, z * (b.d - 1), h) * W; } // бедрото се влива в ханша, вместо да остане по-тясно от него
+      if (own[v]) { const s = 0.1 * Math.max(-1, Math.min(1, x / 0.05)), q = b.leg * legR(y) - 1, h = smooth(0.70, 0.86, y); dx += lerp((x - s) * q, x * (b.w - 1), h) * W; dz += lerp((z + 0.005) * q, z * (b.d - 1), h) * W; } // бедрото се влива в ханша, вместо да остане по-тясно от него
       else { dx += x * (b.w - 1) * g * W; dz += z * (b.d - 1) * g * W; if (cw > 0) dz -= 0.12 * (b.d - 1) * cw * (1 - g); } }
-    for (const [w, A] of [[l, ax[0]], [r, ax[1]]]) if (w > 0) { const ex = x - A.o[0], ey = y - A.o[1], ez = z - A.o[2], t = Math.max(0, ex * A.d[0] + ey * A.d[1] + ez * A.d[2]), q = (b.arm - 1) * w * (1 - 0.7 * smooth(0.82, 1.02, t / A.l)); dx += (ex - A.d[0] * t) * q; dy += (ey - A.d[1] * t) * q; dz += (ez - A.d[2] * t) * q; }
+    if (ft > 0) { const s = x > 0 ? 0.1 : -0.1; dx -= (x - s) * 0.07 * ft; dz -= (z + 0.02) * 0.08 * ft; }
+    for (const [w, A] of [[l, ax[0]], [r, ax[1]]]) if (w > 0) { const ex = x - A.o[0], ey = y - A.o[1], ez = z - A.o[2], t = Math.max(0, ex * A.d[0] + ey * A.d[1] + ez * A.d[2]), q = (b.arm - 1) * w * (1 - 0.8 * smooth(0.55, 0.97, t / A.l)); dx += (ex - A.d[0] * t) * q; dy += (ey - A.d[1] * t) * q; dz += (ez - A.d[2] * t) * q; }
     p[o] = x + dx; p[o + 1] = y + dy; p[o + 2] = z + dz;
   }
   G.body = { k: b.k, s: [[B.head, b.head]], t: [[aL, b.sh, 0], [aR, -b.sh, 0], [B.head, 0, b.neck]] };
@@ -97,7 +112,7 @@ export function features(G, a) {
 /** Голи ръце с татуировки (траки): шарките са боядисани ленти по кожата. */
 export function tattoos(G, a, k) {
   if (G.q > 0.9) { // отблизо: върху мускулите, със сечението на самата кожа; TATG казва на шейдъра, че е мастило, а не плат
-    const R = armSkin(k); for (const s of ['L', 'R']) for (const [t0, t1, uv] of [[0.34, 0.62, [2, 1]], [0.70, 0.80, [3, 0.5]], [1.14, 1.60, [2, 1.4]]]) { G.set(a.skin, L.shev3, TATG, PART.arm); sleeve(G, s, [[t0, R(t0) + 0.0014], ...denser([[t0, 0], [t1, 0]], 0.045).slice(1, -1).map(([t]) => [t, R(t) + 0.0014]), [t1, R(t1) + 0.0014]], { uv, vlen: false, n: G.q > 1.2 ? 22 : 16, mus: armRelief(a.f ? 0.32 : 0.85, s === 'L' ? 1 : -1) }); } return;
+    const R = armSkin(k); for (const s of ['L', 'R']) for (const [t0, t1, uv] of [[0.34, 0.62, [2, 1]], [0.70, 0.80, [3, 0.5]], [1.14, 1.60, [2, 1.4]]]) { G.set(a.skin, L.shev3, TATG, PART.arm); sleeve(G, s, [[t0, R(t0) + 0.0014], ...denser([[t0, 0], [t1, 0]], 0.045).slice(1, -1).map(([t]) => [t, R(t) + 0.0014]), [t1, R(t1) + 0.0014]], { uv, vlen: false, n: G.q > 1.2 ? 22 : 16, mus: armRelief(a.f ? 0.22 : 0.62, s === 'L' ? 1 : -1) }); } return;
   }
   for (const s of ['L', 'R']) { G.set(mix(a.skin, '#ffffff', 0.10), L.shev3, 0.05); sleeve(G, s, [[0.34, .0655 * k], [0.46, .0628 * k], [0.62, .0580 * k]], { uv: [2, 1], vlen: false }); sleeve(G, s, [[0.70, .0562 * k], [0.80, .0520 * k]], { uv: [3, 0.5], vlen: false }); sleeve(G, s, [[1.14, .0522 * k], [1.25, .0548 * k], [1.42, .0508 * k], [1.60, .0450 * k]], { uv: [2, 1.4], vlen: false }); }
 }
