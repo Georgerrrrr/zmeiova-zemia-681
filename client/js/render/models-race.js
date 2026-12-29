@@ -2,6 +2,7 @@
 import { mix, shade, smooth, lerp } from './models-geo.js';
 import { L } from './models-mat.js';
 import { horn } from './models-sculpt.js';
+import { armRelief, armSkin, denser, TATG } from './models-skin.js';
 import { armPt, armW, body, band, sleeve, strap, torsoW, skirtW, onHead, HC, B, TAILJ } from './models-human.js';
 
 /** k ръст, sh раменни стави навън, w/d ширина и дълбочина на торса, arm/leg дебелина, head глава, neck врат. */
@@ -95,6 +96,9 @@ export function features(G, a) {
 // ---------- ръце ----------
 /** Голи ръце с татуировки (траки): шарките са боядисани ленти по кожата. */
 export function tattoos(G, a, k) {
+  if (G.q > 0.9) { // отблизо: върху мускулите, със сечението на самата кожа; TATG казва на шейдъра, че е мастило, а не плат
+    const R = armSkin(k); for (const s of ['L', 'R']) for (const [t0, t1, uv] of [[0.34, 0.62, [2, 1]], [0.70, 0.80, [3, 0.5]], [1.14, 1.60, [2, 1.4]]]) { G.set(a.skin, L.shev3, TATG); sleeve(G, s, [[t0, R(t0) + 0.0014], ...denser([[t0, 0], [t1, 0]], 0.045).slice(1, -1).map(([t]) => [t, R(t) + 0.0014]), [t1, R(t1) + 0.0014]], { uv, vlen: false, n: G.q > 1.2 ? 22 : 16, mus: armRelief(a.f ? 0.32 : 0.85, s === 'L' ? 1 : -1) }); } return;
+  }
   for (const s of ['L', 'R']) { G.set(mix(a.skin, '#ffffff', 0.10), L.shev3, 0.05); sleeve(G, s, [[0.34, .0655 * k], [0.46, .0628 * k], [0.62, .0580 * k]], { uv: [2, 1], vlen: false }); sleeve(G, s, [[0.70, .0562 * k], [0.80, .0520 * k]], { uv: [3, 0.5], vlen: false }); sleeve(G, s, [[1.14, .0522 * k], [1.25, .0548 * k], [1.42, .0508 * k], [1.60, .0450 * k]], { uv: [2, 1.4], vlen: false }); }
 }
 export function zmeyArms(G, a, k) { // ръкав до лакътя, под него люспи и костени шипове

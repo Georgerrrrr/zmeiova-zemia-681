@@ -227,7 +227,8 @@ function patch(sh, ghost) {
       float q = 1. / max(1e-4, dot(vBp.xz, vBp.xz)); uvT = vec2(atan(vBp.x, vBp.z) * .095, vBp.y) * 5.9; gx = vec2((vBp.z * bx.x - vBp.x * bx.z) * q * .095, bx.y) * 5.9; gy = vec2((vBp.z * by.x - vBp.x * by.z) * q * .095, by.y) * 5.9;
     }
     int hx = hdIx[int(vLay + .5)]; float hw = hx < 0 ? 0. : uHd * (1. - smoothstep(24., 40., vViewPosition.z)); vec4 dt = vec4(1.); bool tile = !eyeB && fw < 1.;
-    if (tile) { if (hw < 1.) dt = textureGrad(tDetail, vec3(uvT, bl), gx, gy); if (hw > 0.) dt.rgb = mix(dt.rgb, textureGrad(tHd, vec3(uvT, float(hx)), gx, gy).rgb, hw); } dt.rgb = mix(dt.rgb, vec3(.96, .94, .93), fw);` : 'vec4 dt = texture(tDetail, vec3(vDuv, bl));'} bool card = vLay > ${CARD}.0 - .5 && vLay < ${CARD}.0 + 1.5;
+    if (tile) { if (hw < 1.) dt = textureGrad(tDetail, vec3(uvT, bl), gx, gy); if (hw > 0.) dt.rgb = mix(dt.rgb, textureGrad(tHd, vec3(uvT, float(hx)), gx, gy).rgb, hw); } dt.rgb = mix(dt.rgb, vec3(.96, .94, .93), fw); float tat = vLay == ${L.shev3}. && abs(vMt.x - .0314) < .003 ? 1. : 0.;
+    if (tat > 0.) { skin = true; dt.rgb = mix(vec3(.96, .94, .93), vec3(.11, .17, .32), .86 * (1. - smoothstep(.22, .62, dot(dt.rgb, vec3(.333))))); } if (skin) diffuseColor.rgb *= vec3(.97, .925, .88);` : 'vec4 dt = texture(tDetail, vec3(vDuv, bl));'} bool card = vLay > ${CARD}.0 - .5 && vLay < ${CARD}.0 + 1.5;
     if (card && dt.a < .16 + .40 * bayer4(gl_FragCoord.xy)) discard; bool soft = vLay == ${L.fur}. || vLay == ${L.fleece}. || vLay == ${L.furc}.;
     diffuseColor.rgb *= dt.rgb; diffuseColor.rgb = mix(diffuseColor.rgb, vTn.rgb * (.25 + dot(diffuseColor.rgb, vec3(.6))), vTn.a);
     bool metal = vLay == ${L.mail}. || vLay == ${L.lamellar}. || vLay == ${L.metal}.; ${HD ? '' : `bool skin = vLay == ${L.skin}.;`}
@@ -238,7 +239,7 @@ function patch(sh, ghost) {
 ${HD ? `
     float rg = .6; vec3 N0 = normal; { vec4 nt = vec4(.5, .5, .5, .5); if (tile) { if (hw < 1.) nt = textureGrad(tNorm, vec3(uvT, bl), gx, gy); if (hw > 0.) nt = mix(nt, vec4(textureGrad(tHdN, vec3(uvT, float(hx)), gx, gy).rgb, .72 + .28 * smoothstep(.1, .6, dt.g)), hw); } rg = nt.b; cav = mix(.72, 1.06, nt.a);
       vec2 nx = nt.xy * 2. - 1.; float fade = 1. - smoothstep(9., 34., vViewPosition.z); vec3 q0 = dFdx(-vViewPosition), q1 = dFdy(-vViewPosition), a = cross(q1, normal), b = cross(normal, q0);
-      if (tile && fade > 0.) { vec3 T = a * gx.x + b * gy.x, B = a * gx.y + b * gy.y; float dd = max(dot(T, T), dot(B, B)); if (dd > 0.) { float k = faceDirection * inversesqrt(dd) * fade * (skin ? mix(1., 1.6, hw) * (1. - fw) : 1.); normal = normalize(normal + (T * nx.x + B * nx.y) * k); } }
+      if (tile && fade > 0.) { vec3 T = a * gx.x + b * gy.x, B = a * gx.y + b * gy.y; float dd = max(dot(T, T), dot(B, B)); if (dd > 0.) { float k = faceDirection * inversesqrt(dd) * fade * (skin ? mix(1., 1.6, hw) * (1. - fw) * (1. - tat) : 1.); normal = normalize(normal + (T * nx.x + B * nx.y) * k); } }
       if (skin) { // кожа: порите и бръчките носят истински наклон, затова двете оси се мерят поотделно
         gK = 1; float man = step(1.5, vBp.w), age = vFace.y, lip = saturate(fA.a * 2. - 1.) * fw, oil = mix(.30, saturate(fB.a * 2. - 1.), fw); cav = mix(1., fA.b, fw) * mix(1., mix(.86, 1.04, nt.a), 1. - fw);
         if (fw > 0.) { vec3 T = a * fx.x + b * fy.x, B = a * fx.y + b * fy.y; T *= inversesqrt(max(dot(T, T), 1e-20)); B *= inversesqrt(max(dot(B, B), 1e-20));

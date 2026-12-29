@@ -222,7 +222,7 @@ export class Geo {
     return out;
   }
   build(skinned = true) {
-    const g = new THREE.BufferGeometry(), N = this.p.length / 3, ao = this.occlusion();
+    const g = new THREE.BufferGeometry(), N = this.p.length / 3, ao = this.occlusion(); if (this.aoMix) { const a0 = ao.slice(); for (const [i, k, w, L] of this.aoMix) { let s = 0; for (let j = 0; j < L.length; j += 2) s += a0[L[j]] * L[j + 1]; ao[i] = a0[i] * (1 - k) + s / w * k; } }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.p), 3));
     const nn = new Int8Array(N * 4), cc = new Uint8Array(N * 4), mm = new Uint8Array(N * 4), nr = this.n;
     for (let k = 0; k < N; k++) {
