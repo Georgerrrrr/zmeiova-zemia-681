@@ -9,10 +9,11 @@ import { drawSign, signEl, eyeEl, listEl, getMark, setMark } from '../mapsigns.j
 import { mapArt, seaArt, fogArt, takeFresh, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO, BORDER } from '../mapart.js';
 import { won, next, ahead, yearText, eraText, centerOf, drawLands } from '../maplands.js';
 import { OPEN_LANDS } from '../../../shared/lands.js';
+import { OPEN_STARTS, startOf } from '../../../shared/starts.js';
 import { T, LANG } from '../../i18n/index.js';
 import { questHelp } from '../../core/questhelp.js';
 
-const AREA = [['ongal', 28.75, 45.42], ['ludogorie', 26.75, 43.62], ['danube', 25.15, 43.56], ['balkan', 24.55, 42.83], ['thrace', 25.95, 42.13], ['strandzha', 27.3, 42.12], ['rhodope', 24.75, 41.72], ['rila', 23.45, 42.0], ['coast', 27.72, 42.95]].map(([id, a, b]) => ({ id, ...project(a, b) }));
+const AREA = [['ongal', 28.75, 45.42], ['ludogorie', 26.75, 43.62], ['danube', 25.15, 43.56], ['balkan', 24.55, 42.83], ['thrace', 25.95, 42.13], ['strandzha', 27.3, 42.12], ['rhodope', 24.75, 41.72], ['rila', 23.45, 42.0], ['coast', 27.72, 42.95]].map(([id, a, b]) => ({ id, ...project(a, b) })).concat(OPEN_STARTS.filter((s) => s.zone).map((s) => ({ id: s.id, x: POIS[s.id].x, z: POIS[s.id].z })));
 const HEAD = 'Madara, Georgia, serif', BODY = '"Segoe UI", "Noto Sans", Roboto, Arial, sans-serif';
 const spot = (type) => (p) => ({ type, key: p.id, id: p.id, name: p.name, modern: p.modern, level: p.level || 1, x: p.x, z: p.z, p }), byLevel = (a, b) => a.level - b.level, all = Object.values(POIS);
 // вид → места (поръките идват от questHelp); прави се при отварянето, когато имената вече са преведени
@@ -82,7 +83,7 @@ export default {
       for (const type of ['city', 'boss', 'dungeon', 'place']) for (const s of SPOTS[type]) {
         const must = s.key === sel?.key; if (!must && (!show(type) || (type === 'place' && !mid))) continue; const kn = known(s); if (!kn && !must) continue; const [x, y] = P(s.x, s.z); if (!on(x, y)) continue;
         if (type === 'place' && !must && signs.some((o) => o.s.type === 'dungeon' && Math.hypot(o.x - x, o.y - y) < 18)) continue;
-        const isHome = type === 'city' && bind?.city === s.id && home && Math.hypot(home[0] - x, home[1] - y) < 20; homeIn ||= isHome; const r = SIZE[type] * (s.p.start ? 1.2 : 1) * (small ? 0.9 : 1) * (near ? 1.15 : 1); signs.push({ s, x, y, r, kn, must, sign: isHome ? 'home' : type }); put(s, x, y, r);
+        const isHome = type === 'city' && bind?.city === s.id && home && Math.hypot(home[0] - x, home[1] - y) < 20; homeIn ||= isHome; const r = SIZE[type] * (s.id === startOf(state.me).id ? 1.2 : 1) * (small ? 0.9 : 1) * (near ? 1.15 : 1); signs.push({ s, x, y, r, kn, must, sign: isHome ? 'home' : type }); put(s, x, y, r);
       }
       if (home && !homeIn && on(...home)) { block(home[0], home[1], 18); late.push(() => drawSign(g, 'home', home[0], home[1], 16)); }
       // точките на поръките стоят до знака, ако мястото е заето
@@ -96,7 +97,7 @@ export default {
       const pals = []; for (const m of state.party || []) { if (m.id === state.me?.id || m.x == null) continue; const mp = surfaceAt(m.x, m.z), [x, y] = P(mp.x, mp.z); if (!on(x, y)) continue; block(x, y, 14); pals.push({ name: String(m.name), x, y }); }
       // надписи по важност: избраното, градовете, дружината, после останалото
       const names = signs.filter((o) => o.must || o.s.type === 'city' || (mid && o.s.type !== 'place') || near).sort((a, b) => b.must - a.must || (b.s.type === 'city') - (a.s.type === 'city') || b.kn - a.kn || (a.s.type === 'place') - (b.s.type === 'place') || a.s.level - b.s.level), size = small ? 13 : 15.5;
-      for (const o of names.filter((q) => q.must || q.s.type === 'city')) label(o.s, o.x, o.y, o.r, o.s.p.start ? size + 1.5 : size, o.kn ? '#fff0c6' : '#d5c7a2', (near || o.must) && o.s.modern !== o.s.name ? o.s.modern : '', o.must);
+      for (const o of names.filter((q) => q.must || q.s.type === 'city')) label(o.s, o.x, o.y, o.r, o.s.id === startOf(state.me).id ? size + 1.5 : size, o.kn ? '#fff0c6' : '#d5c7a2', (near || o.must) && o.s.modern !== o.s.name ? o.s.modern : '', o.must);
       const red = show('land') && ahead(); if (red) { const c = centerOf(red.id), [x, y] = P(c.x, c.z), px = small ? 13 : 16; g.font = `${px}px ${HEAD}`; const w = g.measureText(red.name).width + 10; for (const dy of [0, 34, -34, 64, -64]) if (!hit(x, y + dy, w, px * 2)) { block(x, y + dy, w, px * 2); text(red.name, x, y + dy - px * 0.45, px, '#ffb59c'); text(yearText(red), x, y + dy + px * 0.6, 12, '#e8a48e', { f: BODY }); break; } }
       for (const o of falls) label(o.s, o.x, o.y, 24, 14, '#fff6df', '', true);
       for (const m of pals) label(m, m.x, m.y, 14, 13.5, '#bfe0ff', '', true);

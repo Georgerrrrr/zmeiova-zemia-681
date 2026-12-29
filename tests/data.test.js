@@ -6,6 +6,7 @@ import { spawnSync } from 'node:child_process';
 import * as DATA from '../shared/data/index.js';
 import { REGIONS, EQUIP_SLOTS, slotsOf, slotFor, MAX_LEVEL, PROF_MAX, DAY_MS, SPEED } from '../shared/constants.js';
 import { POIS, CITIES } from '../shared/geo.js';
+import { OPEN_STARTS } from '../shared/starts.js';
 import * as WORLD from '../shared/world.js';
 import { deriveStats, armorReduction, mobDamageAt, mobHpAt, xpForLevel, mobXp, talentPointsAt, talentMods, abilityFor, TALENT_GATE, profXpFor } from '../shared/formulas.js';
 import { buildCombat } from '../server/game/combat-core.js';
@@ -272,7 +273,7 @@ test('чанти: пет размера, навсякъде по малко, в 
   const bags = all(ITEMS).filter((i) => i.type === 'bag'); assert.deepEqual(bags.map((b) => b.slots), [6, 8, 10, 12, 16]);
   const chance = (m) => m.loot.filter((l) => ITEMS[l.item].type === 'bag').reduce((n, l) => n + l.chance, 0), avg = (r) => { const l = all(MOBS).filter((m) => m.regions.includes(r) && !m.dungeon && !m.boss && !m.elite && m.behavior === 'hostile'); return l.reduce((n, m) => n + chance(m) * m.count, 0) / l.reduce((n, m) => n + m.count, 0); };
   for (const m of all(MOBS)) if (m.behavior !== 'escort' && !(m.dungeon && !m.elite && !m.boss)) assert.ok(chance(m) > 0, m.id);
-  for (const r in REGIONS) if (!['sea', 'ludogorie', 'ongal'].includes(r)) assert.ok(avg('ludogorie') > avg(r) * 2, `${r}: ${avg(r)}`);
+  for (const r in REGIONS) if (!['sea', 'ludogorie', ...OPEN_STARTS.map((s) => s.id)].includes(r)) assert.ok(avg('ludogorie') > avg(r) * 2, `${r}: ${avg(r)}`);
   for (const n of all(NPCS)) if (n.role === 'vendor') for (const b of ['bag_6', 'bag_8']) assert.ok(n.vendor.some((v) => v.item === b), n.id);
 });
 
@@ -298,7 +299,7 @@ test('опитът стига от 1 до 40 с разумно биене', () =
 
 test('куестове: от всеки град поръка води към следващия, зоните вървят по ниво и нищо не остава далеч зад героя', () => {
   const first = (c) => Math.min(...all(QUESTS).filter((q) => NPCS[q.giver].city === c).map((q) => q.level)), cities = [...new Set(all(QUESTS).map((q) => NPCS[q.giver].city))];
-  for (const c of cities) if (c !== 'ongal') { const l = all(QUESTS).filter((q) => q.ride === c || NPCS[q.turnIn].city === c && NPCS[q.giver].city !== c); assert.ok(l.length, `към ${c} не води поръка`); assert.ok(l.some((q) => Math.abs(q.level - first(c)) <= 3), `към ${c}: ${l.map((q) => q.level)} при първа поръка на ${first(c)}`); }
+  for (const c of cities) if (!OPEN_STARTS.some((s) => s.id === c)) { const l = all(QUESTS).filter((q) => q.ride === c || NPCS[q.turnIn].city === c && NPCS[q.giver].city !== c); assert.ok(l.length, `към ${c} не води поръка`); assert.ok(l.some((q) => Math.abs(q.level - first(c)) <= 3), `към ${c}: ${l.map((q) => q.level)} при първа поръка на ${first(c)}`); }
   for (const q of all(QUESTS)) for (const o of q.objectives) if (o.carry) assert.ok(o.carry.length > 2 && q.objectives.some((x) => x.carry && (x.npc === q.turnIn || q.turnIn === q.giver)), q.id);
   let level = 1, xp = 0; let spare = 0; const done = new Set(), mid = (m) => Math.round((m.level[0] + m.level[1]) / 2), gain = (n) => { xp += n; while (level < MAX_LEVEL && xp >= xpForLevel(level)) { xp -= xpForLevel(level); level++; } };
   while (done.size < all(QUESTS).length) { // само поръките и враговете от тях

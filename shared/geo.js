@@ -1,6 +1,7 @@
 // География: проекция, селища и места. Собственик: lead.
 // Реалната карта на България в мащаб 1:60; имената са от епохата (681 г.), modern = днешното име.
 import { GEO } from './geodata.js';
+import { DEFAULT_START, when } from './starts.js';
 export { GEO, BORDER, RIVERS } from './geodata.js';
 export const project = (lon, lat) => ({ x: (lon - GEO.lon0) * GEO.kx, z: -(lat - GEO.lat0) * GEO.kz });
 export const unproject = (x, z) => ({ lon: GEO.lon0 + x / GEO.kx, lat: GEO.lat0 - z / GEO.kz });
@@ -56,8 +57,11 @@ export const POIS = Object.fromEntries([
   P('rila_lakes', 'Самодивските езера', 'Седемте рилски езера', 'landmark', 23.33, 42.21, 32, { level: 38 }),
   P('vihren', 'Вихрен', 'връх Вихрен', 'landmark', 23.40, 41.77, 22, { level: 38 }),
   P('vitosha', 'Скомброс', 'Витоша', 'landmark', 23.28, 42.56, 25, { level: 36 }),
+  // --- начала на другите родове: има ги само когато са включени (data/starts.js). Стоят последни, за да не местят нищо друго
+  ...when('veregava', [P('veregava', 'Верегава', 'Ришкият проход', 'city', 26.92, 42.97, 42, { style: 'slav', level: 1, start: true })]),
 ]);
 export const CITIES = Object.values(POIS).filter((p) => p.kind === 'city');
-export const START_CITY = 'ongal';
+/** Първият стан: началото по подразбиране и гледката в менюто. Къде е започнал един герой казва startOf (shared/starts.js). */
+export const START_CITY = DEFAULT_START;
 /** Градът, в чиито стени е точката, или null. Стената е 5 м навътре от радиуса (world.js, Rw). */
 export function townAt(x, z) { for (const c of CITIES) if ((x - c.x) ** 2 + (z - c.z) ** 2 <= (c.radius - 5) ** 2) return c; return null; }

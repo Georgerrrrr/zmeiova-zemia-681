@@ -20,7 +20,7 @@ test('проверката казва ясно какво е сбъркано', 
   broken((d) => { d.LANDS.tribes.levels = [20, 12]; }, /земя „tribes“: levels трябва/);
   broken((d) => { d.LANDS.tribes.outline.pop(); }, /очертания: .*(нямат общи върхове|дупка)/);
   broken((d) => { delete d.LANDS.sredets.late; }, /земя „sredets“: печели се на ниво 40, след по-късната/);
-  broken((d) => { d.LANDS.ongal.year = 900; }, /„pliska“: годината 681 е преди/);
+  broken((d) => { d.LANDS.ongal.year = 900; }, /„veregava“: годината 680 е преди/);
   broken((d) => { d.LANDS.ongal.rulr = 'x'; }, /непознато поле „rulr“/);
   broken((d) => { d.LANDS.nova = { id: 'nova', name: 'Нова', year: 930, ruler: 'Петър', planned: true, history: 'x' }; }, /земя „nova“: липсва английски/);
   broken((d) => { d.QUESTS.q_gligani.level = 30; }, /поръка „q_gligani“: ниво 30 е извън нивата на „pliska“/);

@@ -1,5 +1,5 @@
 // Куестове: предложения, напредък, предаване.
-import { INTERACT_RANGE, POIS_ } from './refs.js';
+import { INTERACT_RANGE, POIS_, startOf, giftRide } from './refs.js';
 import { QUESTS } from '../../shared/data/quests.js';
 import { MOBS } from '../../shared/data/mobs.js';
 import { ITEMS } from '../../shared/data/items.js';
@@ -36,7 +36,7 @@ export function installQuests(G) {
   for (const q of Object.values(QUESTS)) { push(byTurnIn, q.turnIn || q.giver, q); }
 
   const activeOf = (p, id) => p.quests.active.find((q) => q.id === id);
-  const available = (p, q) => q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r));
+  const available = (p, q) => (!q.start || q.start === p.start) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r));
   // В един град се предлагат най-много толкова поръки заедно с вече взетите от него: първо главната, после по ниво. Една винаги има.
   const OFFERS = 3, cityOf = (q) => NPCS[q.giver]?.city, byCity = new Map(); for (const q of Object.values(QUESTS)) push(byCity, cityOf(q), q);
   for (const l of byCity.values()) l.sort((a, b) => !!b.main - !!a.main || a.level - b.level);
@@ -142,7 +142,8 @@ export function installQuests(G) {
       const gold = q.rewards?.gold || 0, xp = q.rewards?.xp || 0;
       p.gold += gold; world.dirty(p, 'gold', 'quests'); G.invChanged(p);
       world.send(p, { t: 'loot', items, gold, xp }); world.toast(p, tx('Изпълнена: {quest}', { quest: ['QUESTS', q.id] }), 'quest'); G.landsCheck(p);
-      world.gainXp(p, xp); if (q.ride && !p.dead && G.rideStart(p, NPCS[turnIn].city, q.ride)) return; G.sendNpc(p, G.npcByDef.get(turnIn));
+      world.gainXp(p, xp); const ride = q.ride || q.id === startOf(p).end && giftRide(p, p.quests.done, p.visited); // след края на началната история конете водят до Плиска
+      if (ride && !p.dead && NPCS[turnIn].city !== ride && G.rideStart(p, NPCS[turnIn].city, ride)) return; G.sendNpc(p, G.npcByDef.get(turnIn));
     } else if (m.op === 'abandon') {
       const a = activeOf(p, q.id);
       if (!a) return; world.ai?.stopEscort?.(p, q.id);

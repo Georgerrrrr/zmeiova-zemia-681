@@ -15,7 +15,8 @@ import { rideRoute, ridePose } from '../shared/ride.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
 import { clearLine } from '../shared/los.js';
-import { heightAt, waterAt, inBounds, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, POIS, START_CITY, STATIONS } from '../shared/world.js';
+import { heightAt, waterAt, inBounds, colliderAt, boulderAt, regionAt, landscapeAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, POIS, START_CITY, STATIONS } from '../shared/world.js';
+import { startOf } from '../shared/starts.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -444,15 +445,17 @@ const live = new Set();
 bus.on('entAdd', (e) => { if (live.has(e.id)) ents.remove(e.id); live.add(e.id); ents.spawn(e); if (e.dead) e.anim = 'dead'; });
 bus.on('entUpd', (u) => ents.patch(u.id, u));
 bus.on('entDel', (id) => { live.delete(id); ents.remove(id); interp.remove(id); });
-/** Нов герой в първия град вижда началото веднъж: камерата идва откъм реката над вала. */
-const intro = createIntro({ root: $('ui'), camera, path: () => {
-  const c = home, v = POIS.ongal_val, s = POIS.romei_stan, up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z];
+/** Нов герой в началното си селище вижда началото веднъж: в Онгъла камерата идва откъм реката над вала, при прохода слиза от юг, над реката и гората. */
+const intro = createIntro({ root: $('ui'), camera, path: (which) => {
+  const c = POIS[startOf(me()).id], up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z];
+  if (which === 'veregava') return { eye: [up(c.x - 190, c.z + 330, 46), up(c.x - 120, c.z + 250, 34), up(c.x - 40, c.z + 180, 30), up(c.x + 40, c.z + 105, 26), up(c.x + 30, c.z + 60, 18), [0, 0, 0]], look: [up(c.x - 60, c.z + 200, 6), up(c.x - 10, c.z + 130, 6), up(c.x, c.z + 40, 6), up(c.x, c.z, 5), up(c.x, c.z, 4), [0, 0, 0]] };
+  const v = POIS.ongal_val, s = POIS.romei_stan;
   return { eye: [up(s.x + 85, s.z + 95, 26), up(s.x + 5, s.z + 62, 17), up(s.x - 55, s.z - 30, 24), up(v.x + 14, v.z + 34, 15), up(v.x + 4, v.z - 45, 19), [0, 0, 0]], look: [up(s.x, s.z + 40, 4), up(s.x - 70, s.z + 5, 4), up(v.x, v.z, 4), up(v.x, v.z - 25, 5), up(c.x, c.z, 5), [0, 0, 0]] };
 } });
 bus.on('enter', () => {
-  const m = me(), key = 'introSeen'; if (m.level > 1 || m.xp || m.quests?.done?.length || m.quests?.active?.length || Math.hypot(state.pos.x - home.x, state.pos.z - home.z) > 90 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const m = me(), key = 'introSeen', first = POIS[startOf(m).id]; if (m.level > 1 || m.xp || m.quests?.done?.length || m.quests?.active?.length || Math.hypot(state.pos.x - first.x, state.pos.z - first.z) > 90 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   let seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch { /* без памет */ } if (seen.includes(m.name)) return;
-  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start();
+  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start(startOf(m).intro);
 });
 let siege = 0, myId = null, downSeen = new Set();
 bus.on('reset', () => { for (const id of live) ents.remove(id); live.clear(); interp.clear(); if (myId != null) ents.remove(myId); for (const id of downSeen) world.setNodeAlive(id, true); downSeen.clear(); });
@@ -554,7 +557,7 @@ function frame(t) {
       const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
       world.setQuestNodes?.(wantedNodes()); if (!state.isTouch) hoverCursor();
       const hr = nearHoro();
-      audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
+      audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: landscapeAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
     }
   } else menuCamera(dt);
   camera.updateMatrixWorld();

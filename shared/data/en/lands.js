@@ -3,6 +3,7 @@ const L = (name, ruler, history, invented) => ({ name, ruler, history, ...(inven
 export default {
   LANDS: {
     ongal: L('Ongal', 'Khan Asparuh', 'The camp among rivers and marshes and the campaign of Constantine IV are described by Theophanes and Nikephoros. The exact place is disputed.', 'The people of the camp, the herds, the fishermen by the liman, the assaults, Kentarch Marian and the families led across.'),
+    veregava: L('The Pass of Veregava', 'Prince Ratimir', 'Theophanes writes that the Bulgars move the Severi east of the pass of Veregava. It is most likely the Rish Pass of today.', 'Ratimir and his clan, the village by the pass and the skamari in it: the real skamari are known from other years.'),
     pliska: L('Pliska and Dobrudzha', 'Khan Asparuh', 'The Bulgars cross the Danube, and in 681 the empire makes peace and pays tribute.', 'The karakondzhul under Madara, the bandits and the people of Pliska.'),
     tribes: L('The Seven Tribes', 'Khan Asparuh', 'Theophanes writes of the seven Slavic tribes and of the Severi. How far west the land reached is disputed.', 'The oaths, the envoys and the creatures of the mountain.'),
     zagore: L('Zagore', 'Khan Tervel', 'Justinian II cedes the region to Tervel for the help in regaining his throne. Its extent is disputed.', 'The present quests here: they are still from the time of Asparuh.'),

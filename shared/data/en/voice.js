@@ -1,5 +1,16 @@
 // English lines for VOICE. Same ids as ../voice.js: <prefix>_<when>_<n>. Written to be spoken aloud.
+import { when } from '../../starts.js';
 const L = {
+  // ===== Veregava =====
+  ...when('veregava', {
+    n_ratimir_mlad: { greet: ['Stand here and listen. This is the pass.', 'My father stood on this very stone.', 'Your spear is straight. Good.'], quest: ['The clan is watching you. So am I.', 'I have work, and it will not wait.'], bye: ['Come back by the path.'], idle: ['Two fires are burning. We need a third.'] },
+    n_dobromira: { greet: ['Come in, the wind is following you.', 'Eat first, then tell me.', 'I knew you when you were this small.'], quest: ['My legs remember the road, but they do not want it.'], bye: ['The fire stays lit.'], idle: ['One pot for everyone. That is how a clan is kept.'] },
+    n_hoten: { greet: ['Do not step there, that is a track.', 'I heard you all the way from the ford.', 'Speak low, the forest is listening.'], quest: ['I saw something, and I do not like it.'], bye: ['Eyes open, mouth shut.'], idle: ['A broken branch. No beast did that.'] },
+    n_radota: { greet: ['Hold the other end, since you are here.', 'Dry wood sings. Wet wood is silent.'], bye: ['Mind your fingers.'], idle: ['Measure twice. Cut once.'] },
+    n_nezhka: { greet: ['Salt, honey, thread. And gossip, but that is a gift.', 'Touch, look, then pay.'], vendor: ['You have a good eye.', 'This came here on somebody\'s back.'], bye: ['Come by again!'] },
+    n_stoimir: { greet: ['The horse likes you. I am still thinking.'], bye: ['Hold on tight.'] },
+    n_lyubitsa: { greet: ['Come in, the straw is dry.', 'The pot is boiling. Sit down.'], vendor: ['Come in, the straw is dry.', 'The pot is boiling. Sit down.'], bye: ['Your bed will be waiting.'] },
+  }),
   // ===== Important people =====
   n_asparuh_ongal: { greet: ['You are watching the river. So am I, since spring.', 'Come. In a bundle, every arrow is needed.', 'Your horse is tired. You less so, I hope.'], quest: ['This I ask of you, not of the warband.', 'Listen well, I will say it once.'], bye: ['Keep the reins short.'], idle: ['They are lighting fires across the water. Let them count ours.', 'My father died in peace. Peace he did not leave me.'] },
   n_chepa: { greet: ['Quiet, the foal is asleep.', 'Give me your hand to sniff. Yes, the horse will.', 'You smell of smoke. They do not like it.'], quest: ['One job, and it is for someone fast.'], bye: ['Watch where you step.'], idle: ['Eighty-three. Or I counted them twice again.'] },

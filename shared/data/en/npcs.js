@@ -1,8 +1,19 @@
 // English names, titles and greetings of the people. Greetings are voiced.
+import { when } from '../../starts.js';
 const N = (name, title, greeting) => ({ name, title, greeting });
 const guide = (name, greeting) => N(name, 'Caravans and Horses for Hire', greeting);
 const inn = (name, sex, greeting) => N(name, sex === 'f' ? 'Mistress of the Inn' : 'Master of the Inn', greeting);
 export default { NPCS: {
+  // ===== Veregava =====
+  ...when('veregava', {
+    ratimir_mlad: N('Ratimir', 'Prince of the Severi', 'My clan has guarded this pass for as long as anyone remembers. Now you guard it too.'),
+    dobromira: N('Dobromira', 'Elder of the Clan', 'Sit by the hearth first. Bad news is best heard in the warmth.'),
+    hoten: N('Hoten', 'Scout', 'There are strange tracks on the path. Yours I know. The others I do not.'),
+    radota: N('Radota', 'Carpenter and Leatherworker', 'An axe, patience and dry wood. I have two of the three.'),
+    nezhka: N('Nezhka', 'Salt Merchant', 'Salt comes from the sea, honey from the forest. They meet at my stall.'),
+    stoimir: guide('Stoimir', 'The horse can cross the pass in its sleep. You just hold on.'),
+    lyubitsa: inn('Lyubitsa', 'f', 'The roof is low, but the fire is for everyone. Come in.'),
+  }),
   // ===== Ongal =====
   asparuh_ongal: N('Khan Asparuh', 'Son of Kubrat', 'My father left one bundle of arrows and five sons. I have carried my arrow this far.'),
   tamira: N('Tamira', 'Keeper of the Fire', 'This fire has burned since we set out. I do not guard it. It guards us.'),

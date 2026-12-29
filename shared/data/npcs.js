@@ -1,6 +1,7 @@
 // NPC и търговци. Стоят в полукръг около площада на всяко селище, с лице към центъра.
 import { byId } from './util.js';
 import { POIS } from '../geo.js';
+import { when } from '../starts.js';
 import { INNS, isWalkable } from '../world.js';
 import { ITEMS } from './items.js';
 /** Цена при търговец: материали и храна 2×, екипировка 2×, поне 2 злато. */
@@ -37,6 +38,16 @@ const LIST = [
   N('turdan', 'Турдан', 'Багатур на портата', 'ongal', 'quest', 'bulgar', 'm', 'warrior', 'Портата се отваря навън. За врага не се отваря изобщо.', { beard: 3, pitch: 0.8, at: [11, 97], yaw: -0.6 }),
   N('ilga', 'Илга', 'Съгледвачка', 'ongal_zasada', 'quest', 'bulgar', 'f', 'ranger', 'Мина покрай двама от моите. Не ги видя, нали?', { hair: 2 }),
   N('valko', 'Вълко', 'Лодкар на брода', 'ongal_brod', 'quest', 'slav', 'm', 'rogue', 'Реката е широка, устата ми още повече. Казвай накъде.', { beard: 2, hair: 2 }),
+  // ===== Верегава, лято 680: началото на славяните. Всички са измислени; Ратимир е същият, който после е княз в Сексагинта Приста. =====
+  ...when('veregava', [
+    N('ratimir_mlad', 'Ратимир', 'Княз на северите', 'veregava', 'quest', 'slav', 'm', 'warrior', 'Моят род пази този проход, откакто се помни. Сега го пазиш и ти.', { hair: 2, beard: 2, pitch: 0.88 }),
+    N('dobromira', 'Добромира', 'Старейшина на рода', 'veregava', 'quest', 'slav', 'f', 'priest', 'Първо седни до огнището. Лоша вест се слуша на топло.', { ...GREY, hair: 5, pitch: 1 }),
+    N('hoten', 'Хотен', 'Съгледвач', 'veregava', 'quest', 'slav', 'm', 'ranger', 'По пътеката има чужди стъпки. Твоите ги познавам, другите не.', { hair: 3 }),
+    N('radota', 'Радота', 'Дърводелец и кожар', 'veregava', 'trainer', 'slav', 'm', 'warrior', 'Брадва, търпение и сухо дърво. Две от трите ги имам.', { beard: 3, trains: ['woodcarving', 'leatherworking', 'smithing'] }),
+    N('nezhka', 'Нежка', 'Търговка на сол', 'veregava', 'vendor', 'slav', 'f', 'rogue', 'Солта идва от морето, медът от гората. При мен се срещат.', { hair: 4, vendor: sell(...BASIC, 'axe_flint', 'pickaxe_flint', ...weapons(1), ...offhands(1), ...armor(1)) }),
+    travel('stoimir', 'Стоимир', 'veregava', 'slav', 'm', 'Конят минава прохода и насън. Ти само се дръж.'),
+    inn('lyubitsa', 'Любица', 'veregava', 'slav', 'f', 'priest', 'Покривът е нисък, но огънят е за всички. Влизай.', { hair: 5 }),
+  ]),
   // ===== Плиска =====
   N('asparuh', 'Хан Аспарух', 'Владетел на българите', 'pliska', 'quest', 'bulgar', 'm', 'warrior', 'Стъпи по-близо. Земята под теб вече е наша и аз искам да знам кой ще я пази.', { hair: 3, beard: 3, pitch: 0.75, rate: 0.9 }),
   N('boyana', 'Бояна', 'Пазителка на огнището', 'pliska', 'quest', 'slav', 'f', 'priest', 'Добре дошъл край огъня. Гладен ли си, или само изгубен?', { hair: 4 }),

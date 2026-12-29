@@ -1,21 +1,21 @@
 // Земите на картата: спечеленото е светло, следващата земя е очертана в червено, останалото е тъмно. Само рисуване: сметките са в shared/lands.js.
 import { state } from '../core/state.js';
 import { LANDS } from '../../shared/data/lands.js';
-import { OPEN_LANDS, FIRST_LAND, SHAPES, insideOf, nextLand, eraOf, outerEdges } from '../../shared/lands.js';
+import { OPEN_LANDS, firstLand, SHAPES, insideOf, nextLand, litLands, eraOf, outerEdges } from '../../shared/lands.js';
 import { BORDER } from './mapart.js';
 import { T } from '../i18n/index.js';
 
 /** Земите на героя: праща ги сървърът. */
 export const won = () => state.me?.lands || [];
-export const next = () => nextLand(won());
-/** Светлите земи: спечелените и първата, защото там е станът на героя. */
-export const lit = () => (won().includes(FIRST_LAND) ? won() : [FIRST_LAND, ...won()]).filter((id) => SHAPES[id]);
+const start = () => state.me?.start; // къде е започнал: праща го сървърът
+export const next = () => nextLand(won(), start());
+export const lit = () => litLands(won(), start());
 /** Земята, която картата очертава в червено; докато героят е в първата, няма такава. */
-export const ahead = () => { const n = next(); return n && n.id !== FIRST_LAND ? n : null; };
+export const ahead = () => { const n = next(); return n && n.id !== firstLand(start()) ? n : null; };
 /** „681 г.“ или „около 850 г.“ */
 export const yearText = (l) => (l.about ? T('около {year} г.', { year: l.year }) : T('{year} г.', { year: l.year }));
 /** Надписът над картата: до коя година и владетел е стигнал героят. */
-export const eraText = () => { const l = eraOf(won()) || LANDS[FIRST_LAND]; return yearText(l) + ' · ' + l.ruler; };
+export const eraText = () => { const l = eraOf(won()) || LANDS[firstLand(start())]; return yearText(l) + ' · ' + l.ruler; };
 
 const centers = {};
 /** Средата на видимата част от земята: там стои името ѝ. */

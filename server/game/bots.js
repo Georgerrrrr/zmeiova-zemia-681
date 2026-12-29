@@ -1,10 +1,9 @@
 // Пробни играчи (админ панел): влизат един по един като истински, разхождат се и си отиват сами. Нямат акаунт и никога не се записват.
 import { CLASSES, RACES } from '../../shared/data/index.js';
-import { START_CITY } from '../../shared/geo.js';
 import { DUNGEON_X } from '../../shared/dungeons.js';
 import { isWalkable, heightAt } from '../../shared/world.js';
 import { randomName } from '../../shared/names.js';
-import { POIS_, EQUIP_SLOTS } from './refs.js';
+import { POIS_, EQUIP_SLOTS, startOf } from './refs.js';
 import { rand, randInt } from './util.js';
 
 export const BOTS_MAX = 50, BOTS_MS = 15 * 60e3;
@@ -32,10 +31,10 @@ export function installBots(G, bestGear) {
   const mark = (b, x, z) => { if (b.log.at.length < 20) b.log.at.push([Math.round(x), Math.round(z)]); };
   /** Дневник на пробата: колко е вървял, колко пъти пътят му е бил препречен (blocked) или сървърът го е върнал (back) и къде. */
   const leave = (b) => { all.delete(b); const { from, ...l } = b.log; G.onTest?.({ ...l, meters: Math.round(l.meters), seconds: Math.round((world.now - from) / 1000) }); b.conn.close(); };
-  /** n нови около героя (в подземие: около началния град); 0 маха всички. Връща колко ще са общо. */
+  /** n нови около героя (в подземие: около селището, в което е започнал); 0 маха всички. Връща колко ще са общо. */
   G.bots = (p, n) => {
     if (!n) { queue = 0; for (const b of [...all]) leave(b); return 0; }
-    const c = POIS_[START_CITY]; at = p.dungeon || p.x > DUNGEON_X ? { x: c.x, z: c.z } : { x: p.x, z: p.z }; queue = Math.min(queue + n, BOTS_MAX - all.size); return all.size + queue;
+    const c = POIS_[startOf(p).id]; at = p.dungeon || p.x > DUNGEON_X ? { x: c.x, z: c.z } : { x: p.x, z: p.z }; queue = Math.min(queue + n, BOTS_MAX - all.size); return all.size + queue;
   };
   G.botTick = () => {
     if (queue && world.now >= joinAt) { queue--; joinAt = world.now + JOIN_MS; join(); }
