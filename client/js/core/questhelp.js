@@ -90,8 +90,8 @@ export function placeText(x, z) {
 /** Къде се среща или събира целта, най-близкото място до героя; '' ако не е ясно или си личи от самата цел. */
 export function whereText(o, qid) {
   if (!state.me || o.kind !== 'kill' && o.kind !== 'collect' && o.kind !== 'talk') return ''; const s = near(spotsOf(o, qid), state.pos.x, state.pos.z)[0]; if (!s) return ''; const p = placeText(s.x, s.z); if (!p) return '';
-  if (o.kind === 'talk') return T('Ще го намериш {place}.', { place: p }); const night = o.kind === 'kill' && MOBS[o.mob]?.night;
-  return o.kind === 'kill' ? (night ? T('Среща се {place}, само нощем.', { place: p }) : T('Среща се {place}.', { place: p })) : s.raw ? T('Изработва се. Суровината е {place}.', { place: p }) : T('Търси {place}.', { place: p });
+  if (o.kind === 'talk') return T('Ще го намериш {place}.', { place: p });
+  return o.kind === 'kill' ? T('Среща се {place}.', { place: p }) : s.raw ? T('Изработва се. Суровината е {place}.', { place: p }) : T('Търси {place}.', { place: p });
 }
 /** Кои текущи цели се движат от този враг или това място: [{ name, text, k, n }]. */
 export function progressOf({ mob, node }) {

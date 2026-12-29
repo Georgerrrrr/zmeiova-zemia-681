@@ -64,7 +64,8 @@ export const QUALITY = [
 ];
 /** 0..1; 0 = полунощ, 0.25 = изгрев, 0.5 = обяд, 0.75 = залез. */
 export const dayFraction = (timeMs) => ((timeMs / DAY_MS) % 1 + 1) % 1;
-export const isNight = (timeMs) => { const f = dayFraction(timeMs); return f < 0.23 || f > 0.77; };
+export const NIGHT_START = 0.77, NIGHT_END = 0.23; // дялове от денонощието
+export const isNight = (timeMs) => { const f = dayFraction(timeMs); return f < NIGHT_END || f > NIGHT_START; };
 export const MOUNT_CAST_MS = 1000;
 export const MAX_CHARS = 10;             // герои, които играчът може да създаде в един свят
 export const PROF_MAX = 100;             // макс. ниво на професия/умение

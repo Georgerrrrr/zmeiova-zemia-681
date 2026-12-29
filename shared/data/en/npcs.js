@@ -43,7 +43,7 @@ export default { NPCS: {
   // ===== Dorostol =====
   boila_telets: N('Boila Telets', 'Warden of the Danube', 'From the far bank the Khazars watch. From this one, I do.'),
   ribar_nestor: N('Nestor', 'Fisherman', 'Quiet. The fish are listening to you.'),
-  targovets_maksim: N('Maxim', 'Fortress Merchant', 'The Empire left. Trade stayed.'),
+  targovets_maksim: N('Maxim', 'Merchant, writes to the chronicler Theophilus', 'The Empire left. Trade stayed.'),
   kozhuhar_kubiar: N('Kubiar', 'Master of Bows and Bridles', 'A bow takes one year to make. And one fool to break.'),
   vodach_dorostol: guide('Kubrata', "Climb up while the horse is in a good mood."),
   // ===== Sexaginta Prista =====

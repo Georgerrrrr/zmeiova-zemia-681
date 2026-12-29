@@ -13,13 +13,16 @@ import { keyName } from '../../core/keys.js';
 import { spellIcon } from '../spellart.js';
 import { isTracked } from '../focus.js';
 import { whereText } from '../../core/questhelp.js';
+import { needsOf } from '../../core/questneeds.js';
 
 const rewardEl = (me, r) => { const n = h('span', { class: 'ok rew' }, itemSlot(r.item, { cls: 'sm', me }), nameEl(r.item, 'small'), r.qty > 1 ? h('b', null, '×' + r.qty) : null); n._item = r.item; return n; };
 /** Избор „едно от две“: pick = { sel, set }; без pick само показва какво предстои. */
 export const choices = (ctx, q, pick) => { const me = ctx.state.me, l = q.rewards?.choice?.[me?.classId]; if (!l) return null; return h('div', { class: 'choice' }, h('h5', null, T('Избери едно')), h('div', { class: 'two' }, l.map((id, i) => ctx.tips.attach(h('button', { class: 'ch' + (pick?.sel === i ? ' on' : ''), type: 'button', disabled: !pick, onclick: () => pick?.set(i) }, itemSlot(id, { me }), nameEl(id, 'b')), () => itemCard(id, { me }))))); };
 export const rewards = (ctx, q, sel) => h('div', { class: 'rewards' }, h('h5', null, T('Награда')), h('p', { class: 'row' }, q.rewards?.xp ? h('span', { class: 'xpv' }, T('{xp} опит', { xp: q.rewards.xp })) : null, q.rewards?.gold ? coins(q.rewards.gold) : null), h('div', { class: 'cost' }, (q.rewards?.items || []).map((r) => ctx.tips.attach(rewardEl(ctx.state.me, r), () => itemCard(r.item, { me: ctx.state.me, qty: r.qty })))), sel === false ? null : choices(ctx, q));
 const hint = (o, id) => { const w = whereText(o, id); return w ? h('small', { class: 'where' }, w) : null; };
-export const objectives = (q, st) => h('ul', { class: 'objs' }, (q.objectives || []).map((o, i) => { const t = objective(o), n = Math.min(t.n, st?.progress?.[i] || 0), done = n >= t.n; return h('li', { class: done ? 'done' : '' }, ico(done ? 'check' : t.icon), h('span', null, t.text, done ? null : hint(o, q.id)), t.n > 1 ? h('b', null, `${n}/${t.n}`) : null); }));
+/** Целите на поръката; преди всяка стои дарът за олтара, а след нея „само нощем“, ако ги иска. */
+const needRow = (w, id) => h('li', { class: 'need' + (w.done ? ' done' : w.night ? ' now' : '') }, ico(w.done ? 'check' : w.icon), h('span', null, w.text, w.where && !w.done ? hint(w.where, id) : null), w.n ? h('b', null, `${w.k}/${w.n}`) : null);
+export const objectives = (q, st) => h('ul', { class: 'objs' }, (q.objectives || []).flatMap((o, i) => { const t = objective(o), n = Math.min(t.n, st?.progress?.[i] || 0), done = n >= t.n, needs = needsOf(o, n); return [...needs.filter((w) => w.n).map((w) => needRow(w, q.id)), h('li', { class: done ? 'done' : '' }, ico(done ? 'check' : t.icon), h('span', null, t.text, done ? null : hint(o, q.id)), t.n > 1 ? h('b', null, `${n}/${t.n}`) : null), ...needs.filter((w) => !w.n).map((w) => needRow(w, q.id))]; }));
 export { isTracked };
 
 export const quests = {
@@ -34,7 +37,7 @@ export const quests = {
       fill(det, h('h4', { class: 'big' }, q.name), h('p', { class: 'lore' }, a ? q.text : q.done), a ? objectives(q, a) : null, a ? h('p', { class: a.ready ? 'good' : 'dim' }, `${a.ready ? T('Готово! Върни се при') : T('Предай на')} ${pick(NPCS, q.turnIn)?.name || ''}${c ? `, ${c.name}` : ''}.`) : null, a ? rewards(ctx, q) : null,
         a ? h('div', { class: 'acts' }, btn(isTracked(sel) ? T('Скрий от екрана') : T('Следи на екрана'), () => { const u = store.get('untrack', []); store.set('untrack', u.includes(sel) ? u.filter((x) => x !== sel) : [...u, sel]); ctx.hudDirty(); render(); }, 'small', 'eye'), btn(T('Покажи на картата'), () => ctx.open('map', { quest: sel }), 'small gold', 'map'), btn(T('Откажи се'), () => ctx.confirm(T('Да се откажеш от „{name}“?', { name: q.name }), () => net.send({ t: 'quest', op: 'abandon', id: q.id }), T('Откажи се')), 'small red')) : null);
     }
-    return { el: h('div', { class: 'split' }, list, det), open(o) { if (o?.id) sel = o.id; render(); }, refresh(k) { if (k.has('quests') || k.has('equipment') || k.has('level')) render(); } };
+    return { el: h('div', { class: 'split' }, list, det), open(o) { if (o?.id) sel = o.id; render(); }, refresh(k) { if (k.has('quests') || k.has('needs') || k.has('equipment') || k.has('level')) render(); } };
   },
 };
 

@@ -16,8 +16,8 @@ const ui = {
   'край {name}': 'near {name}',
   '{dir} от {name}, на около {n} м': '{dir} of {name}, about {n} m',
   'Ще го намериш {place}.': 'You will find them {place}.',
-  'Среща се {place}, само нощем.': 'Found {place}, only at night.',
   'Среща се {place}.': 'Found {place}.',
+  'Дар за олтара „{poi}“: {item}': 'Offering for the altar “{poi}”: {item}', 'Само нощем. Ще се зазори след {n} мин': 'Only at night. Dawn in {n} min', 'Само нощем. Ще се стъмни след {n} мин': 'Only at night. Nightfall in {n} min',
   'Изработва се. Суровината е {place}.': 'It is crafted. The raw material is {place}.',
   'Търси {place}.': 'Look {place}.',
   'Събираш…': 'Gathering…',
@@ -118,7 +118,7 @@ const ui = {
   // ---------- имена на неща ----------
   'Гняв': 'Rage', 'Мана': 'Mana', 'Енергия': 'Energy', 'Съсредоточие': 'Focus',
   'Оръжие': 'Weapon', 'Лява ръка': 'Off hand', 'Глава': 'Head', 'Гърди': 'Chest', 'Крака': 'Legs', 'Наметало': 'Cloak', 'Врат': 'Neck', 'Рамене': 'Shoulders', 'Китки': 'Wrists', 'Ръце': 'Hands', 'Кръст': 'Waist', 'Стъпала': 'Feet', 'Пръстен': 'Ring', 'Талисман': 'Trinket', 'Пръстен {n}': 'Ring {n}', 'Талисман {n}': 'Trinket {n}', 'Сменя: {name}': 'Replaces: {name}',
-  'Меч': 'Sword', 'Брадва': 'Axe', 'Боздуган': 'Mace', 'Кинжал': 'Dagger', 'Тояга': 'Staff', 'Лък': 'Bow', 'Голи ръце': 'Bare hands',
+  'Меч': 'Sword', 'Брадва': 'Axe', 'Палица': 'Mace', 'Кинжал': 'Dagger', 'Тояга': 'Staff', 'Лък': 'Bow', 'Голи ръце': 'Bare hands',
   'Снаряжение': 'Gear', 'Сечиво': 'Tool', 'Храна': 'Food', 'Отвара': 'Potion', 'Суровина': 'Material', 'Трофей': 'Trophy', 'Разни': 'Miscellaneous',
   'Брадва за сеч': 'Felling axe', 'Кирка': 'Pickaxe', 'Чук за строеж': 'Building hammer',
   'Работилница': 'Workbench', 'Ковачница': 'Forge', 'Огнище': 'Hearth', 'Казан': 'Cauldron', 'Стан': 'Loom', 'Сандък': 'Chest', 'Легло': 'Bed', 'Врата': 'Door',
