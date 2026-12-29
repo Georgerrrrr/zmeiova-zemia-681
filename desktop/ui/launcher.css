@@ -1,7 +1,7 @@
 @font-face{font-family:Madara;src:url(../../client/css/fonts/madara.woff2) format("woff2")}
 :root{color-scheme:dark;--gold:#efc15a;--soft:#ffd97d;--rim:#c99a3c;--ink:#f4e8cf;--dim:#cdbd9e;--faint:#b7a98f;--dark:#2b1503;--glass:#14100ed9;--edge:#ffffff1f;--title:Madara,Georgia,"Noto Serif",serif}
 *{box-sizing:border-box}[hidden]{display:none!important}
-html{background:#0d0b0a}body{margin:0;min-height:100vh;overflow-x:hidden;font:16px/1.45 "Segoe UI","Noto Sans","DejaVu Sans",sans-serif;color:var(--ink)}
+html{background:#0d0b0a}*{scrollbar-width:thin;scrollbar-color:#6b5a40 transparent}body{margin:0;min-height:100vh;overflow-x:hidden;font:16px/1.45 "Segoe UI","Noto Sans","DejaVu Sans",sans-serif;color:var(--ink)}
 h1,h2,p,ul{margin:0}ul{list-style:none;padding:0}fieldset{border:0;margin:0;padding:0;min-width:0}
 .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 
@@ -41,9 +41,9 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,470px) minmax(250px,300p
 #signin{max-width:420px}#signForm{display:grid;gap:5px}#signForm>input{margin-bottom:7px}#signForm .big{margin-top:8px;padding:10px;font-size:22px}#signNote{margin-top:12px}
 .check{display:flex;gap:10px;align-items:flex-start}.check input{flex:none;width:18px;height:18px;margin:3px 0 0;accent-color:var(--gold)}
 
-#friends h2{font-size:16px;margin-bottom:10px}#friendsList{max-height:max(120px,calc(100vh - 430px));overflow-y:auto}#friendsList li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:9px 0;border-top:1px solid #ffffff17}
+#friends h2{font-size:16px;margin-bottom:10px}#friendsList{max-height:max(120px,calc(100vh - 490px));overflow-y:auto}#friendsList li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px;padding:9px 0;border-top:1px solid #ffffff17}
 #friendsList li::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:#6b6258}#friendsList .on::before,#friendsList .host::before{background:#6ddc8b}#friendsList .ask::before{background:var(--gold)}
-#friendsList span{flex:1;min-width:0;line-height:1.25;overflow-wrap:anywhere}#friendsList small{display:block;color:var(--faint);font-size:12.5px}#friendsList .off span{color:#b3a894}#friendsList .gold,#friendsList .line{padding:5px 13px;font-size:14px}
+#friendsList span{flex:1;min-width:0;line-height:1.25;overflow-wrap:anywhere}#friendsList .ask span{flex-basis:calc(100% - 20px)}#friendsList .ask button{margin-left:19px}#friendsList .ask button+button{margin-left:0}#friendsList small{display:block;color:var(--faint);font-size:12.5px}#friendsList .off span{color:#b3a894}#friendsList .gold,#friendsList .line{padding:5px 13px;font-size:14px}
 #friendsList .drop{border:0;padding:2px 6px;background:none;color:var(--faint);opacity:.55;font-size:14px}#friendsList li:hover .drop,.drop:focus-visible,.drop[data-sure]{opacity:1!important}.drop[data-sure]{color:#ffab8f!important}
 #friendsText{padding:4px 0 10px}#friendsText:empty{display:none}#friendLink{width:100%;margin-top:4px}#friendLink.ok{background:#3b2a18}#friendCopied{margin-top:10px;font-size:14px;color:var(--soft)}
 .more{display:flex;justify-content:space-between;gap:12px;margin-top:12px;font-size:13px;color:var(--faint)}#friendsMe{user-select:text;overflow-wrap:anywhere;text-align:right}#friendForm{margin-top:10px}#friendForm .line{padding:9px 12px}

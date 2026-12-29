@@ -4,7 +4,9 @@ export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Промене�
 export const NEWS = [
   { v: '0.3.66', date: '2026-12-29',
     added: [['Нови лица за героите: 16 различни за мъже и жени, възраст, която се вижда, и плъзгачи за чертите', 'New hero faces: 16 different ones for men and women, visible age and sliders for the features'], ['По дванайсет прически за мъже и жени, нови бради, обици, белези и цвят на очите', 'Twelve hairstyles each for men and women, new beards, earrings, marks and eye colours'], ['Качваш се на верандите и минаваш между колоните на сградите във всички градове', 'Climb onto porches and walk between the columns of buildings in every town']],
-    changed: [['Слънцето вече не заслепява', 'The sun no longer blinds you'],
+    changed: [['Нов начален екран: избираш „Сам“ или „С приятели“ и натискаш „Играй“, а линкът за приятелите се прави сам', 'New start screen: choose to play alone or with friends and press Play, the link for friends makes itself'],
+      ['Докато светът се събужда, гледаш красиви места от играта с кратки съвети и предания', 'While the world wakes up you see beautiful places from the game with short tips and tales'],
+      ['Слънцето вече не заслепява', 'The sun no longer blinds you'],
       ['Поръките с дар за олтар и „само нощем“ показват какво ти трябва и кога се стъмва', 'Quests with an altar offering or “only at night” now show what you need and when night falls'],
       ['Гетските поръки се взимат и предават в Доростол', 'The Getae quests are now taken and turned in at Dorostol'],
       ['Нови, по-български имена на около 80 предмета', 'New, more Bulgarian names for about 80 items'],

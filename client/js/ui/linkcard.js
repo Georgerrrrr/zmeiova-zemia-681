@@ -5,7 +5,7 @@ import { copyInvite, hosting, invite, onInvite, retryInvite } from '../core/invi
 
 const KEY = 'z681.linkcard'; // последният затворен или копиран линк: след „Презареди“ не излиза пак
 export function createLinkCard(ctx) {
-  const el = h('aside', { class: 'appup linkup', role: 'status', hidden: true }); let done = '', shown = '';
+  const el = h('aside', { class: 'linkup', role: 'status', hidden: true }); let done = '', shown = '';
   try { done = sessionStorage.getItem(KEY) || ''; } catch { /* без памет */ }
   const close = (k) => { done = k; try { sessionStorage.setItem(KEY, k); } catch { /* без памет */ } draw(); };
   function draw() {

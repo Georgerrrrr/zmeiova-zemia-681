@@ -50,21 +50,19 @@ let { app, home } = await launch();
 step('приложението тръгва'); await sleep(800); await shot(home, '1-nachalo');
 try {
   await signIn(home, true);
-  await home.click('#hostOpen'); await home.click('#hostForm .gold'); await home.waitForSelector('#hosting:not([hidden])', { timeout: 90000 });
-  const addr = (await home.$$eval('#addresses code', (e) => e.map((x) => x.textContent)))[0];
-  must(addr, 'сървърът за приятели работи и показва адрес'); 
+  await home.click('#settingsOpen'); await home.click('#expert summary'); await home.click('#lan'); await home.waitForSelector('#addresses code', { timeout: 10000 }); await shot(home, '1-nastroyki');
+  const ip = (await home.$$eval('#addresses code', (e) => e.map((x) => x.textContent)))[0].split(':')[0]; await home.click('#settings [data-close]'); step('„Приятели в същата мрежа“ показва адрес');
+  await home.click('label:has(#modeHost)'); const game = await openGame(app, () => home.click('#play')); step('с едно „Играй“ прозорецът на играта се зареди'); const addr = `${ip}:${new URL(game.url()).port}`;
   must((await fetch(`http://${addr}/`)).ok, 'играта се отваря в браузър от мрежовия адрес');
   // Линкът за приятели от други мрежи (Cloudflare). NO_LINK=1: където тунелът не е позволен.
   let link = null;
   if (!process.env.NO_LINK) {
-    await home.waitForSelector('#linkRow:not([hidden])', { timeout: 120000 }); link = await home.textContent('#link');
+    link = await until(() => home.textContent('#link'), 'линкът дойде на заден план', 120000);
     must(/^https:\/\/[a-z0-9.-]+\.trycloudflare\.com$/.test(link), 'линкът за приятели е готов');
     await until(async () => (await fetch(link + '/').catch(() => null))?.ok, 'играта се отваря през интернет от линка', 90000);
-    await shot(home, '2-link');
   }
   const F = await Promise.all([0, 1, 2, 3, 4].map((i) => retry(() => friend(link || `http://${addr}`, i))));
   await until(() => F.every((c) => c.players.size >= 4), 'петима приятели влязоха' + (link ? ' през интернет линка' : '') + ' и всеки вижда останалите', 30000);
-  const game = await openGame(app, () => home.click('#enter')); step('прозорецът на играта се зареди');
   await game.waitForFunction(() => __game.state.phase === 'chars', null, { timeout: 240000 });
   await game.evaluate(() => __game.net.send({ t: 'createChar', name: 'Домакин', classId: 'warrior', race: 'bulgar' }));
   await game.waitForFunction(() => __game.state.chars.length, null, { timeout: 240000 });
@@ -89,12 +87,13 @@ try {
   must(F.every((c) => c.ws.readyState === 1), 'връзката на петимата издържа, докато домакинът играе');
   if (link) must((await home.textContent('#link')) === link, 'линкът не се е сменил');
   must(!game.errors.length, 'без грешки в играта ' + game.errors.join(' | '));
-  for (const c of F) c.ws.close();
-  await sleep(500); await game.close(); await sleep(500);
-  await home.evaluate(() => document.getElementById('stop').click());
+  for (const c of F.slice(1)) c.ws.close();
+  await sleep(500); await game.close(); await home.waitForSelector('#leave[open]', { timeout: 30000 }); step('вътре има още някого: пита дали да спре света'); await shot(home, '4-vapros'); await home.click('#leaveKeep');
+  must(await home.isVisible('#enter') && F[0].ws.readyState === 1, '„Нека играят“: светът продължава, а началният екран показва „Влез пак“'); await shot(home, '5-svetat-raboti'); done = true;
+  await home.click('#stop');
   const world = await until(() => { try { const w = JSON.parse(fs.readFileSync(path.join(DATA, 'save', 'world.json'), 'utf8')); return w.chars.length === 6 && w; } catch { return null; } }, 'шестимата герои са записани на диска', 30000);
   done = true; await app.close();
-  ({ app, home } = await launch()); await signIn(home); must(!(await home.textContent('body')).includes('Домакин'), 'началният екран не показва герои'); const again = await openGame(app, () => home.click('#solo'));
+  ({ app, home } = await launch()); await signIn(home); must(!(await home.textContent('body')).includes('Домакин'), 'началният екран не показва герои'); const again = await openGame(app, async () => { await home.click('label:has(#modeSolo)'); await home.click('#play'); });
   await again.waitForFunction(() => __game.state.chars[0]?.name === 'Домакин', null, { timeout: 150000 }); step('след ново пускане героят е там (' + world.chars.length + ' записани)');
   await app.close();
 } catch (e) { for (const [i, w] of app.windows().entries()) await shot(w, 'greshka-' + i).catch(() => {}); try { console.log(fs.readFileSync(path.join(DATA, 'link.log'), 'utf8').split('\n').filter((l) => !/precheck|ICMP|\| {2}/.test(l)).join('\n').slice(-6000)); } catch { /* няма */ } await app.close().catch(() => {}); throw e; }

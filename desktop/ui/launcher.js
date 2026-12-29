@@ -20,7 +20,7 @@ async function run(text, call) {
   return r.ok ? r : null;
 }
 /** Пускане на игра: менюто си отива, докато светът се събуди; при грешка се връща с ясен текст. */
-const STAGES = { own: ['Сървърът тръгва', 'Светът се отваря', 'Влизаш'], away: ['Търся света', 'Светът се отваря', 'Влизаш'] };
+const STAGES = { own: ['Светът тръгва', 'Играта се отваря', 'Влизаш'], away: ['Търся света', 'Играта се отваря', 'Влизаш'] };
 async function enter(text, call, away = false) {
   fail(''); wake.on(text, away ? STAGES.away : STAGES.own, away ? 'Още се свързвам. При по-бавен интернет отнема до минута.' : 'Още малко. На по-бавен компютър светът се подрежда до минута.');
   const r = await call().catch((e) => ({ ok: false, error: e.message }));
@@ -58,7 +58,7 @@ $('stop').onclick = $('leaveStop').onclick = async () => { $('leave').close(); a
 $('copyLink').onclick = async () => { if (await run('', () => api.copy($('link').textContent))) { $('copyLink').textContent = 'Копирано'; setTimeout(() => showLink(link), 1500); } };
 $('retryLink').onclick = () => run('', api.retryLink);
 $('leaveKeep').onclick = () => $('leave').close(); $('leave').onclose = () => api.keepWorld();
-function askStop(n) { $('leaveText').textContent = `${n === 1 ? 'Вътре има още един човек' : `Вътре има още ${n} души`}. Ако го спреш, играта прекъсва и за тях. Героите се записват.`; if (!$('leave').open) $('leave').showModal(); }
+function askStop(n) { $('leaveText').textContent = `${n === 1 ? 'Вътре има още един човек' : `Вътре има още ${n} души`}. Ако спреш света, играта прекъсва за всички. Героите се записват.`; if (!$('leave').open) $('leave').showModal(); }
 
 /** Кое се вижда: вход, избор как да играеш или „Светът ти работи“. */
 async function refresh() {
