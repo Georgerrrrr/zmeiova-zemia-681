@@ -88,7 +88,7 @@ add({
   e_dromihet_bracers: ['Golden Bracers of the Getae', 'Their helmets have eyes, and so do their bracers. Not one of them blinks.'],
   e_dromihet_cup: ["Dromichaetes' Wooden Cup", 'He gave the captive king a silver one, and kept the wooden one for himself.'],
   e_smokinya_bracers: ['Two Snakes for Two Wrists', 'The left is a viper, the right a harmless one. Or the other way around.'],
-  e_smokinya_necklace: ['Snakestone Necklace', 'The snakes make it together, once in a hundred years, on Midsummer.'],
+  e_smokinya_necklace: ['Snakestone Necklace', 'The snakes make it together, once in a hundred years, on the shortest night.'],
   e_zmeitsa_shoulders: ['The Clipped Wings', 'They try to spread when you jump from somewhere high.'],
   e_zmeitsa_ring: ['Band of the First Fire', 'It is painted on the cave wall, on the hand of a man without a face.'],
   e_kastro_boots: ["The Commander's Boots", 'They still walk the wall at midnight. Keep them tied.'],

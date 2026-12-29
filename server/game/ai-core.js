@@ -2,11 +2,13 @@
 import { isNight as nightAt } from '../../shared/constants.js';
 import { dist2d, clamp, yawTo, bodyRadius, structureAt } from './combat-util.js';
 import { planSpawns } from './ai-spawn.js';
-import { startBoss, thinkBoss } from './ai-boss.js';
+import { fitHelper, startBoss, thinkBoss } from './ai-boss.js';
 import { buildEscort } from './ai-escort.js';
+import { buildDefend } from './ai-defend.js';
 import { buildChase } from './ai-chase.js';
 import { steer } from './dungeon-nav.js';
 import { DUNGEON_X } from '../../shared/dungeons.js';
+import { sparsely } from '../../shared/world.js';
 
 export const WAKE_RADIUS = 150;
 const SLEEP_RADIUS = 165, SCAN_MS = 500, THINK_MS = 200, CORPSE_MS = 10000;
@@ -26,6 +28,7 @@ export function buildAI(world, combat, deps) {
   const vacant = new Set();              // места без жив обитател: чакат тялото, срока си или нощта
   let awake = [], nextScan = 0, last = null, night = null;
   const ctx = { world, combat, deps, rnd, between, moveToward, summonAdds, addThreat, threatList, roamers };
+  const defend = buildDefend(ctx, { make, engage, drop, roamers });
   const escort = buildEscort(ctx, { make, engage, drop, roamers, awakeList: () => awake });
 
   // ---------- създаване ----------
@@ -58,7 +61,7 @@ export function buildAI(world, combat, deps) {
   function spawnAll() {
     if (slots.length) return slots.length;
     night = nightAt(world.now);
-    for (const s of planSpawns(deps)) { s.e = null; s.respawnAt = 0; slots.push(s); if (!s.def.night || night) fill(s); else vacant.add(s); }
+    const plan = planSpawns(deps); sparsely(() => { for (const s of plan) { s.e = null; s.respawnAt = 0; slots.push(s); if (!s.def.night || night) fill(s); else vacant.add(s); } });
     return slots.length;
   }
   const respawnMs = (def) => (def.respawn ? def.respawn * 1000 : def.elite ? between(240000, 360000) : between(75000, 130000));
@@ -102,7 +105,7 @@ export function buildAI(world, combat, deps) {
       let x = boss.x + Math.sin(a) * r, z = boss.z + Math.cos(a) * r;
       if (!isWalkable(x, z) || boss.lair && !boss.lair.sees(boss, { x, z })) { x = boss.x; z = boss.z; }
       const e = make(def, clamp(boss.level - 1, def.level[0], def.level[1]), x, z);
-      e.summoner = boss.id; e.noReward = true; boss.lair?.adopt(e); e.spawn = { ...boss.spawn };
+      e.summoner = boss.id; e.noReward = true; if (boss.def.boss) fitHelper(boss, e); boss.lair?.adopt(e); e.spawn = { ...boss.spawn };
       roamers.add(e); world.add(e); made++;
       for (const [id] of boss.threat) e.threat.set(id, 1 + rnd() * 20);
       e.state = 'chase';
@@ -417,11 +420,12 @@ export function buildAI(world, combat, deps) {
       awake.push(e);
     }
   }
+  let nextDefend = 0;
   function tick() {
     const now = world.now, dt = last == null ? 0.05 : clamp((now - last) / 1000, 0, 0.25);
     last = now;
     if (now >= nextScan) { nextScan = now + SCAN_MS; scan(); }
-    chase.tick();
+    chase.tick(); if (now >= nextDefend) { nextDefend = now + 250; defend.tick(); }
     for (let i = 0; i < awake.length; i++) {
       const e = awake[i]; if (e.dead || e.dashUntil > now || world.entities.get(e.id) !== e) continue;
       const thinking = now >= e._think; if (thinking) e._think = now + THINK_MS;
@@ -436,5 +440,5 @@ export function buildAI(world, combat, deps) {
     }
   }
 
-  return { tick, spawnAll, lairs, settle, calmLair, dropLair, addsOf, petsOf, bringPets, summon, summonFor, startEscort: escort.start, stopEscort: escort.stop, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
+  return { tick, spawnAll, lairs, settle, calmLair, dropLair, addsOf, petsOf, bringPets, summon, summonFor, startEscort: escort.start, startDefend: defend.start, defending: defend.live, stopEscort: escort.stop, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
 }

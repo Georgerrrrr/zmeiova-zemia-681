@@ -67,12 +67,12 @@ test('влизане: проверки, сам, сбъркан вход', () => 
   a.p.combatUntil = world.now + 3000; a.go('grobnica'); assert.match(a.err(), /бой/); a.p.combatUntil = 0;
   const low = client('Тервел', 3); low.go('grobnica'); assert.match(low.err(), /ниво 8/); assert.equal(lairs.size, 0);
   low.clear().send({ t: 'admin', op: 'level', level: 9 }).go('grobnica'); assert.ok(low.p.dungeon); assert.ok(low.of('toast').some((t) => /нива 13–17/.test(t.text)));
-  a.clear(); a.p.mounted = true; a.go('grobnica'); run(300); assert.ok(a.p.dungeon); assert.equal(a.p.mounted, false);
+  a.clear(); a.p.mounted = true; a.go('grobnica'); run(1100); assert.ok(a.p.dungeon); assert.equal(a.p.mounted, false);
   assert.ok(a.p.dungeon !== low.p.dungeon, 'двама без дружина са отделно'); assert.equal(a.p.dungeon.slot, 1);
   assert.equal(a.events('dungeonIn')[0].dungeon, 'grobnica'); assert.deepEqual(Object.keys(a.self()).sort(), ['done', 'id', 'killed', 'left', 'slot', 'total']); assert.equal(a.self().total, 2);
   assert.equal(a.p.region, 'ludogorie'); assert.ok(a.of('snap').some((s) => s.add.some((e) => e.mob)), 'враговете се виждат'); assert.ok(!a.of('snap').some((s) => s.add.some((e) => e.id === low.p.id)));
   a.clear(); a.p.inventory[0] = { item: 'saddle_horse', qty: 1 }; a.send({ t: 'mount', on: true }); assert.match(a.err(), /Конят/);
-  a.out(); run(200); assert.equal(a.p.dungeon, null); assert.ok(a.p.x < 2400); assert.equal(a.self(), null); assert.equal(a.p.dead, false);
+  a.out(); run(200); assert.equal(a.p.dungeon, null); assert.ok(a.p.x < 6000); assert.equal(a.self(), null); assert.equal(a.p.dead, false);
   a.go('grobnica'); assert.equal(a.p.dungeon.slot, 1, 'същото копие');
 });
 
@@ -135,7 +135,7 @@ test('всичко до края: убиване, плячка, задни вр�
     a.in(d.out2.x, d.out2.z).send({ t: 'dungeonLeave' }); assert.equal(a.p.dungeon, null); b.out(); assert.equal(b.p.dungeon, null);
     run(3000); b.go(d.id); assert.ok(b.p.dungeon === C, 'още е същото, прочистено'); b.out();
     world.lastTick = null; const t = world.now; run(1000); assert.ok(world.now > t); C.emptyAt -= EMPTY_MS; run(1100); assert.ok(!lairs.has(C)); assert.equal(mobsIn(world), 0);
-    a.go(d.id); assert.equal(a.p.dungeon.left, count, 'пак е пълно'); const N = a.p.dungeon; a.out(); N.emptyAt -= EMPTY_MS; run(1100); a.close(); b.close();
+    a.p.combatUntil = 0; a.go(d.id); assert.ok(a.p.dungeon, d.id + ': ' + a.err()); assert.equal(a.p.dungeon.left, count, 'пак е пълно'); const N = a.p.dungeon; a.out(); N.emptyAt -= EMPTY_MS; run(1100); a.close(); b.close();
   }
   assert.equal(lairs.size, 0); assert.ok(world.ai.awake.every((e) => !e.lair));
 });
@@ -144,18 +144,18 @@ test('смърт: нищо не пада, събуждаш се при вход�
   const { client, run, world } = setup(), a = client('Кубрат', 8, false); a.go('grobnica'); run(300); const C = a.p.dungeon, mat = Object.values(ITEMS).find((i) => i.type === 'material' && i.stack >= 10).id;
   addItem(a.p.inventory, mat, 5); const had = countItem(a.p.inventory, mat); a.in(0, 60); run(300); world.combat.kill(a.p, [...C.mobs][1]); run(2500); assert.ok(a.p.dead);
   a.send({ t: 'respawn' }); run(200); assert.ok(!a.p.dead); assert.ok(a.p.dungeon === C); assert.equal(a.local().z > 88, true); assert.equal(countItem(a.p.inventory, mat), had); assert.equal([...world.entities.values()].filter((e) => e.kind === 'grave').length, 0);
-  a.p.sync = null; a.p.combatUntil = 0; world.goHome(a.p); assert.equal(a.p.dungeon, null); assert.ok(a.p.x < 2400); assert.equal(C.members.size, 0);
+  a.p.sync = null; a.p.combatUntil = 0; world.goHome(a.p); assert.equal(a.p.dungeon, null); assert.ok(a.p.x < 6000); assert.equal(C.members.size, 0);
 });
 
 test('запис вътре: излизаш пред портала горе; торбите също', () => {
   const storage = memory(), S = setup(storage), a = S.client('Кубрат'), g = DUNGEON_GATES.find((q) => q.id === 'peshtera'); a.send({ t: 'admin', op: 'level', level: 26 }).go('peshtera'); S.run(300); assert.ok(a.p.dungeon);
   a.p.inventory.fill({ item: 'axe_flint', qty: 1 }); a.in(-36, 54).send({ t: 'admin', op: 'gear' }); S.run(200);
   const bag = [...S.world.entities.values()].find((e) => e.kind === 'grave'); assert.ok(bag, 'торба под земята'); assert.ok(bag.x > 8000);
-  S.game.save(); let d = JSON.parse(storage.json); assert.ok(Math.hypot(d.chars[0].x - g.x, d.chars[0].z - g.z) < 5); assert.ok(d.graves.every((k) => k.x < 2400));
+  S.game.save(); let d = JSON.parse(storage.json); assert.ok(Math.hypot(d.chars[0].x - g.x, d.chars[0].z - g.z) < 5); assert.ok(d.graves.every((k) => k.x < 6000));
   const C = a.p.dungeon; a.p.combatUntil = S.world.now + 5000; a.close(); assert.equal(C.members.size, 1, 'в бой остава'); S.run(9000); assert.equal(C.members.size, 0); assert.ok(S.game);
-  C.emptyAt -= EMPTY_MS; S.run(1100); assert.ok(bag.x < 2400, 'торбата чака горе');
+  C.emptyAt -= EMPTY_MS; S.run(1100); assert.ok(bag.x < 6000, 'торбата чака горе');
   S.game.save(); d = JSON.parse(storage.json); d.chars[0].x = 9000; d.chars[0].z = 0; storage.json = JSON.stringify(d);   // повреден запис
-  const T = setup(storage), b = T.client('Кубрат'); assert.ok(b.p.x < 2400);
+  const T = setup(storage), b = T.client('Кубрат'); assert.ok(b.p.x < 6000);
 });
 
 const HP_K = DUNGEON_SCALE.mob.hp.map((v) => v / DUNGEON_SCALE.mob.hp[0]), DMG_K = DUNGEON_SCALE.mob.damage.map((v) => v / DUNGEON_SCALE.mob.damage[0]);

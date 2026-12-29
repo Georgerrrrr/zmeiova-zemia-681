@@ -21,7 +21,7 @@ import { createDungeons, makeLand, maskGrass } from './world-dungeon.js';
 
 // настроение на областите: [множител на мъглата, облачност, оттенък на мъглата, сила на оттенъка, утринна мъгла в ниското]
 const MOOD = {
-  ludogorie: [1, 0.42, '#cfe0c8', 0.05, 0.7], coast: [0.9, 0.34, '#cfe6f0', 0.1, 0.35], danube: [1.15, 0.46, '#ece2bc', 0.1, 1], balkan: [1.15, 0.56, '#bccfda', 0.12, 1], thrace: [0.95, 0.3, '#f2dcb4', 0.14, 0.55],
+  ongal: [1.1, 0.4, '#dfe6d2', 0.12, 0.85], ludogorie: [1, 0.42, '#cfe0c8', 0.05, 0.7], coast: [0.9, 0.34, '#cfe6f0', 0.1, 0.35], danube: [1.15, 0.46, '#ece2bc', 0.1, 1], balkan: [1.15, 0.56, '#bccfda', 0.12, 1], thrace: [0.95, 0.3, '#f2dcb4', 0.14, 0.55],
   strandzha: [1.5, 0.56, '#b8d0b8', 0.2, 1.25], rhodope: [1.3, 0.58, '#b8c8d8', 0.18, 1.2], rila: [0.95, 0.46, '#cfdeee', 0.14, 0.9], sea: [0.85, 0.34, '#cfe6f0', 0.08, 0.2] };
 const SHADOW = { low: [0, 0], medium: [1536, 50], high: [2048, 66] };
 
@@ -47,7 +47,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     q = nq; const b = baseQuality(q), [size, ext] = SHADOW[b]; sun.castShadow = size > 0; renderer.shadowMap.enabled = size > 0;
     if (size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; const c = sun.shadow.camera; c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = 420; c.updateProjectionMatrix(); }
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; cascades.setQuality(q);
-    const M = mats(q); terrain.setQuality(q); sky.setQuality(b); water.setQuality(b);
+    const M = mats(q); terrain.setQuality(q); sky.setQuality(q); water.setQuality(b);
     flora.setQuality(b, M); towns.setQuality(b, M); T.load(q);
     fx.setQuality(b); seabed.setQuality(b, M); beacons.setQuality(b); dungeons.setQuality(q); caustics = { low: 0, medium: 0.8, high: 1.15 }[b];
     scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
@@ -107,7 +107,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     setDungeon(o) { dungeons.setDungeon(o); }, dungeons,
     /** Видовете възли или предмети за активните поръки: местата им светят над тревата. */
     setQuestNodes(set) { beacons.setWanted(set); },
-    setNodeAlive(id, alive) { flora.setAlive(id, alive); beacons.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, pickNode(ray, max = 30) { return flora.pick(ray, max); },
-    setQuality, setView, sun, hemi, terrain, flora, towns, water, uniforms: U, textures: T,
+    setNodeAlive(id, alive) { flora.setAlive(id, alive); beacons.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, fallOf: (id) => flora.fallOf(id), pickNode(ray, max = 30) { return flora.pick(ray, max); },
+    setQuality, setView, sun, hemi, terrain, flora, towns, water, uniforms: U, textures: T, volume: () => (land.visible && U.uSea.value.x < 0.5 ? cascades.volume() : null), // обемна светлина само на „ултра“, навън и над водата
   };
 }

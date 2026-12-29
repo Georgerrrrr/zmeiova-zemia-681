@@ -54,13 +54,23 @@ export function createUI({ root, state, bus, net, actions }) {
   function make(id) {
     const d = DEFS[id], x = h('button', { class: 'ib close', 'aria-label': T('Затвори'), onclick: () => close(id) }, h('b', null, '×')), head = h('header', { class: 'wh' }, h('span', { class: 'wi' }, ico(d.icon)), h('h2', null, d.title), x), body = h('div', { class: 'wb' }), el = h('section', { class: 'win ' + (d.cls || ''), role: 'dialog', 'aria-label': d.title, hidden: true }, head, body);
     const w = { d, el, api: d.build(ctx) }; body.append(w.api.el); layer.append(el); wins[id] = w; el.addEventListener('pointerdown', () => { el.style.zIndex = ++z; }, true);
-    let g = null, W0 = 0; new ResizeObserver(() => { const W = el.offsetWidth, H = el.offsetHeight; if (W && W0 && W !== W0 && !g && open.has(id)) place(w); else if (H && !g && w.pos && !small() && w.pos[1] + H > innerHeight - 4) at(w, w.pos[0], Math.max(4, innerHeight - H - 4)); W0 = W; }).observe(el); // магазинът е по-широк от разговора
+    let g = null, W0 = 0, rs = null; if (d.resize) grip(); new ResizeObserver(() => { const W = el.offsetWidth, H = el.offsetHeight; if (W && W0 && W !== W0 && !g && !rs && open.has(id)) place(w); else if (H && !g && w.pos && !small() && w.pos[1] + H > innerHeight - 4) at(w, w.pos[0], Math.max(4, innerHeight - H - 4)); W0 = W; }).observe(el); // магазинът е по-широк от разговора
     head.addEventListener('pointerdown', (e) => { if ((small() && !d.float) || e.target.closest('button') || e.button) return; const r = el.getBoundingClientRect(); g = { x: e.clientX - r.left, y: e.clientY - r.top }; head.setPointerCapture(e.pointerId); });
     head.addEventListener('pointermove', (e) => { if (g) at(w, e.clientX - g.x, e.clientY - g.y); }); const end = () => { if (g) { g = null; if (d.float) w.at = w.pos; else if (!d.center) store.set('pos.' + id, w.pos); } }; head.addEventListener('pointerup', end); head.addEventListener('pointercancel', end);
+    /** Ъгълът долу вдясно мени размера; двоен клик го връща. */
+    function grip() {
+      const n = h('div', { class: 'rsz', title: T('Влачи, за да смениш размера. Двоен клик го връща.') }), set = (s) => { el.style.width = s ? s[0] + 'px' : ''; el.style.height = s ? s[1] + 'px' : ''; }; el.append(n);
+      w.fit = () => { const s = small() ? null : store.get('size.' + id, null); set(s && [Math.min(s[0], innerWidth - 8), Math.min(s[1], innerHeight - 8)]); };
+      n.addEventListener('pointerdown', (e) => { if (small() || e.button) return; e.preventDefault(); const r = el.getBoundingClientRect(); rs = { x: r.right - e.clientX, y: r.bottom - e.clientY, l: r.left, t: r.top }; n.setPointerCapture(e.pointerId); });
+      n.addEventListener('pointermove', (e) => { if (rs) set([Math.round(Math.max(520, Math.min(innerWidth - rs.l - 4, e.clientX + rs.x - rs.l))), Math.round(Math.max(340, Math.min(innerHeight - rs.t - 4, e.clientY + rs.y - rs.t)))]); });
+      const off = () => { if (!rs) return; rs = null; store.set('size.' + id, [el.offsetWidth, el.offsetHeight]); store.set('pos.' + id, w.pos); }; n.addEventListener('pointerup', off); n.addEventListener('pointercancel', off);
+      n.addEventListener('dblclick', () => { store.set('size.' + id, null); store.set('pos.' + id, null); set(null); place(w); });
+    }
     return w;
   }
   function at(w, x, y) { x = Math.round(Math.max(60 - w.el.offsetWidth, Math.min(innerWidth - 60, x))); y = Math.round(Math.max(0, Math.min(innerHeight - 50, y))); w.pos = [x, y]; w.el.style.left = x + 'px'; w.el.style.top = y + 'px'; }
   function place(w) {
+    w.fit?.();
     if (small() && !w.d.float) { w.el.style.left = w.el.style.top = ''; return; }
     if (w.d.center) return at(w, (innerWidth - w.el.offsetWidth) / 2, (innerHeight - w.el.offsetHeight) / 2);
     if (w.d.over && !w.at) { // до прозореца, от който е отворен, за да остане той под ръка
@@ -81,7 +91,7 @@ export function createUI({ root, state, bus, net, actions }) {
   function close(id, quiet) { if (!open.delete(id)) return; const w = wins[id]; ctx.tips.hide(); if (id === 'loot') shut = { id: w.api.id, t: performance.now() }; w.el.hidden = true; w.api.close?.(); root.classList.toggle('has-win', open.size > 0); if (w.el.contains(document.activeElement)) document.activeElement.blur(); if (!quiet && !w.d.snd) ctx.sfx('close'); }
   function toggle(id) { if (id === 'chat') return hud.chat.focus(); if (open.has(id)) close(id); else openW(id); }
   /** step: само най-горното (Esc затваря първо прегледа, връща от вътрешен изглед, после останалото). */
-  function closeAll(step) { if (hud.layout.on) { hud.layout.end(step !== true); return true; } if (modal) { modal(); return true; } if (ctx.pmenu.hide()) return true; const o = step === true && [...open].find((k) => DEFS[k].over); if (o) { close(o); return true; } if (step === true && [...open].some((k) => wins[k].api.back?.())) return true; const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
+  function closeAll(step) { if (hud.layout.on) { hud.layout.end(step !== true); return true; } if (modal) { modal(); return true; } if (ctx.pmenu.hide()) return true; if (step === true && !open.size && hud.popClose()) return true; const o = step === true && [...open].find((k) => DEFS[k].over); if (o) { close(o); return true; } if (step === true && [...open].some((k) => wins[k].api.back?.())) return true; const n = open.size; for (const k of [...open]) close(k); if (!ctx.tips.el.hidden) { ctx.tips.hide(); return true; } return n > 0; }
 
   // ---------- питания ----------
   function dialog(content, onOk, okText, danger) {

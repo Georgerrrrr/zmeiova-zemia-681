@@ -3,6 +3,7 @@ import { GROUPS, keyName, bind, unbind, resetKeys, comboOf } from '../../core/ke
 import { PARTY_MAX } from '../../../shared/constants.js';
 import { CLASSES } from '../../../shared/data/index.js';
 import { h, ico, fill, btn, bar, store } from '../dom.js';
+import { defaults, saveSettings } from '../../core/state.js';
 import { portrait } from '../portrait.js';
 import { pick } from '../names.js';
 import { ICON_AUTHORS } from '../icons.js';
@@ -70,11 +71,18 @@ export const menu = {
       controls: () => [slider('sensitivity', T('Чувствителност'), 0.3, 2.5), check(T('Втори ред на лентата'), T('Показва се сам, щом сложиш нещо в него. Включи го, за да стои винаги.'), store.get('bar2', false), (v) => { store.set('bar2', v); ctx.hudDirty(); }),
         ...(state.isTouch ? [] : [h('p', { class: 'snote' }, T('Щракни върху клавиш и натисни новия. Delete го маха, Esc отказва.')),
           ...GROUPS.flatMap(([t, L]) => [h('h5', null, t), ...L.map(([id, n]) => row(n, null, h('button', { type: 'button', class: 'keyb' + (wait === id ? ' on' : ''), 'data-k': 'key-' + id, 'aria-label': n, onclick: () => { wait = wait === id ? null : id; paintKeys(); } }, wait === id ? T('Натисни клавиш…') : keyName(id) || '—')))]),
-          h('h5', null, T('Други')), row(T('Клавишите по подразбиране'), null, btn(T('Върни'), () => { wait = null; resetKeys(); paintKeys(); }, 'small'))]),
+          h('h5', null, T('Други'))]),
         row(T('Как се играе'), null, btn(T('Помощ'), () => ctx.open('help', null, true), 'small'))],
       lang: () => [...LANGS.map(([k, name]) => { const b = h('button', { type: 'button', class: 'srow lng' + (k === LANG ? ' on' : ''), lang: k, 'aria-pressed': String(k === LANG), onclick: () => { if (k !== LANG) ctx.confirm(state.solo ? T('Играта ще се зареди наново. Героят ти е записан.') : T('Играта ще се зареди наново и ще трябва пак да влезеш. Героят ти е записан.'), () => actions.setLang(k), T('Смени езика')); } }, h('span', { class: 'sl' }, name), h('i', { class: 'dot' })); return b; }), h('p', { class: 'snote' }, T('При смяна играта се зарежда наново.'))],
     };
 
+    /** Връща само този раздел, както е бил в началото. */
+    const RESET = { picture: ['quality', 'view', 'brightness', 'dynamicRes'], sound: ['volume', 'music', 'voice'], controls: ['sensitivity'] };
+    function reset() {
+      const D = { ...defaults(), view: 'mid' }; wait = null; for (const k of RESET[tab]) if (S[k] !== D[k]) actions.setSetting(k, D[k]);
+      if (tab === 'picture') { store.set('fps', false); delete S.qualityPicked; saveSettings(); } if (tab === 'sound') store.set('subs', true); if (tab === 'controls') { store.set('bar2', false); resetKeys(); }
+      ctx.hudDirty(); show('settings', 'reset'); ctx.toast(T('Върнато е както в началото.'), 'info');
+    }
     // ---------- изгледи ----------
     async function full() { const ok = await toggleFullscreen(); if (isFullscreen() && !ok) ctx.toast(T('Натисни F11 за цял екран, в който Esc отваря менюто.'), 'info'); }
     const item = (id, t, fn, k, cls = '') => h('button', { type: 'button', class: 'mi ' + cls, 'data-k': id, onclick: fn }, h('span', null, t), k && !state.isTouch ? h('kbd', null, k) : null);
@@ -90,7 +98,7 @@ export const menu = {
         item('exit', T('Изход'), () => ctx.confirm(T('Да излезеш от света? Героят ти е записан.'), () => { ctx.closeAll(); (actions.exit || actions.logout)(); }, T('Изход'))),
         state.admin ? go('admin', T('Админ панел'), 'F8', 'adm') : null];
     }
-    const settings = () => [h('div', { class: 'stabs', role: 'tablist', 'aria-label': T('Настройки') }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'data-k': k, class: k === tab ? 'on' : '', 'aria-selected': String(k === tab), tabIndex: k === tab ? 0 : -1, onclick: () => { tab = k; store.set('menuTab', k); show('settings', k); } }, t))), h('div', { class: 'spage', role: 'tabpanel' }, PAGES[tab]())];
+    const settings = () => [h('div', { class: 'stabs', role: 'tablist', 'aria-label': T('Настройки') }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'data-k': k, class: k === tab ? 'on' : '', 'aria-selected': String(k === tab), tabIndex: k === tab ? 0 : -1, onclick: () => { tab = k; store.set('menuTab', k); show('settings', k); } }, t))), h('div', { class: 'spage', role: 'tabpanel' }, PAGES[tab](), RESET[tab] ? h('div', { class: 'srow sreset' }, h('button', { type: 'button', class: 'btn small', 'data-k': 'reset', onclick: () => ctx.confirm(T('Да върна ли настройките в този раздел както в началото?'), reset, T('Върни')) }, T('Върни по подразбиране'))) : null)];
     /** focus: data-k на бутона, който да поеме клавиатурата. */
     function show(v, focus) {
       view = v; if (v !== 'settings' || tab !== 'controls') wait = null; const s = v === 'settings', w = win(), t = s ? T('Настройки') : T('Меню'); fill(el, s ? settings() : main()); el.scrollTop = 0;

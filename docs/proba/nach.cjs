@@ -1,0 +1,12 @@
+// Първото влизане на нов герой в истинската страница: кадри от началната камера и след нея
+const {chromium}=require('playwright'),fs=require('fs'),os=require('os'),path=require('path');
+(async()=>{const {startServer}=await import('/tmp/claude-0/s/460741210382/scratchpad/svyat/server/index.js');const srv=await startServer({port:0,saveDir:fs.mkdtempSync(path.join(os.tmpdir(),'z681-'))});
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await(await b.newContext({viewport:{width:960,height:540}})).newPage();p.setDefaultTimeout(90000);
+p.on('pageerror',e=>console.log('PAGEERROR',e.message));p.on('console',m=>{if(m.type()==='error')console.log('CON',m.text().slice(0,200))});const t0=Date.now(),log=(...a)=>console.log(((Date.now()-t0)/1000).toFixed(1),...a);
+const shot=async n=>{await p.screenshot({path:`${__dirname}/n-${n}.png`,timeout:60000});log(n)};
+try{await p.addInitScript(()=>{localStorage.setItem('lang','bg')});await p.goto(`http://localhost:${srv.port}/`);await p.waitForFunction(()=>window.__game&&__game.state);log('страница');
+await p.evaluate(()=>new Promise((ok,no)=>{const g=__game,b=g.bus;b.on('msg:chars',m=>{const c=m.chars?.[0];if(c)g.net.send({t:'enter',charId:c.id})});b.on('enter',()=>ok());b.on('msg:error',m=>console.error('ERR '+m.msg));const reg=async()=>{const {connect}=await import('/js/core/net.js');await connect();g.net.send({t:'auth',mode:'register',user:'nov1',pass:'tayna1'});setTimeout(()=>g.net.send({t:'createChar',name:'Тервел',race:'bulgar',classId:'warrior',look:{hair:2,hairColor:'#402010',skin:'#ccaa88',beard:1,sex:'m'}}),800)};setTimeout(reg,1500);setTimeout(()=>no(new Error('не влезе '+g.state.phase)),40000)}));log('вътре',await p.evaluate(()=>__game.intro.on));
+for(const at of (process.argv[2]||'0.8,2.6,4.8,6.5,8.6,10.6').split(',')){await p.evaluate(async at=>{__game.intro.at=at;const f=__game.renderer.info.render.frame;await new Promise(r=>{const w=()=>__game.renderer.info.render.frame>f+3?r():setTimeout(w,50);w()})},+at);await shot(at)}
+await p.evaluate(()=>{__game.intro.at=99});await p.waitForTimeout(2500);await shot('sled');log(await p.evaluate(()=>JSON.stringify({on:__game.intro.on,ents:[...__game.state.ents.values()].filter(e=>e.kind==='npc').map(e=>e.npc||e.name)})));
+}catch(e){console.log('FAIL',e.message.slice(0,600));await shot('fail').catch(()=>{})}
+await b.close();await srv.close();process.exit()})();

@@ -17,8 +17,8 @@ export function riverDistance(x, z) {
 }
 export function nearestCity(x, z) { let b = null, d = Infinity; for (const c of CITIES) { const q = Math.hypot(c.x - x, c.z - z); if (q < d) { d = q; b = c; } } return { city: b, d }; }
 
-const FOREST = { balkan: 1, strandzha: 1, rhodope: 0.9, ludogorie: 0.7, rila: 0.6, thrace: 0.35, danube: 0.3, coast: 0.3 };
-const WIND = { rila: 0.9, balkan: 0.6, danube: 0.55, coast: 0.45, sea: 0.8, rhodope: 0.45, ludogorie: 0.35, thrace: 0.3, strandzha: 0.25 };
+const FOREST = { ongal: 0.35, balkan: 1, strandzha: 1, rhodope: 0.9, ludogorie: 0.7, rila: 0.6, thrace: 0.35, danube: 0.3, coast: 0.3 };
+const WIND = { ongal: 0.5, rila: 0.9, balkan: 0.6, danube: 0.55, coast: 0.45, sea: 0.8, rhodope: 0.45, ludogorie: 0.35, thrace: 0.3, strandzha: 0.25 };
 // [звук, среден интервал (сек), условие(контекст)]
 const SHOTS = [
   ['bird1', 9, (c) => c.day && !c.town && c.r !== 'sea' && c.r !== 'rila'], ['bird2', 13, (c) => c.day && c.r !== 'sea'], ['bird3', 16, (c) => c.day && c.forest > 0.5],

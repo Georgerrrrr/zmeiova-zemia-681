@@ -4,7 +4,7 @@
 export const FRIENDS_URL = 'wss://priyateli-681.zmeiova-zemia.workers.dev/ws';
 export const REPORT_URL = 'https://dokladi-681.zmeiova-zemia.workers.dev/report';
 export const WORLD_SEED = 1337;
-export const WORLD_W = 4800, WORLD_D = 3104; // м; x: -2400..2400 (запад→изток), z: -1552..1552 (СЕВЕР = -z)
+export const WORLD_W = 10880, WORLD_D = 8448; // м; x: -2400..2400 (запад→изток), z: -1552..1552 (СЕВЕР = -z)
 export const HEIGHT_SCALE = 0.045;       // реални метри → игрови метри (основата; скулптираният релеф вдига Мусала до ≈ 252)
 export const WATER_LEVEL = 0;            // Черно море
 export const DAY_MS = 20 * 60 * 1000;    // едно денонощие
@@ -24,6 +24,7 @@ export const STATION_RANGE = 12;         // колко близо трябва �
 export const SPEED = { walk: 2.4, run: 5, sprint: 6.5, swim: 2.8, back: 3.2, mount: 10 }; // м/с
 export const STAMINA = { base: 100, regen: 14, sprint: 9, jump: 8, dodge: 22, gather: 4, block: 12 };
 export const DODGE = { ms: 550, iframesMs: 400, distance: 5 };
+export const PICK_MS = 1400;             // толкова трае брането с ръце
 export const JUMP_V = 7.5;
 export const GRAVITY = 20;
 export const PLAYER_RADIUS = 0.4;
@@ -43,6 +44,7 @@ export function slotFor(equipment, it, ITEMS, want) {
 }
 // Области (зони). Нивата са ориентир за мобове/ресурси.
 export const REGIONS = {
+  ongal:     { name: 'Онгъл', sub: 'Първият стан, лето 680', level: [1, 5], color: '#8fb05a' },
   ludogorie: { name: 'Лудогорие', sub: 'Земята на Аспарух', level: [1, 9], color: '#6fae4a' },
   coast:     { name: 'Черноморие', sub: 'Понтийският бряг', level: [8, 17], color: '#e0c878' },
   danube:    { name: 'Дунавска равнина', sub: 'Долна Мизия', level: [11, 22], color: '#b6b04a' },

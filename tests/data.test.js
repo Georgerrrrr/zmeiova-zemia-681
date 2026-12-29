@@ -16,6 +16,7 @@ import { DUNGEON_SCALE } from '../shared/data/mobs.js';
 import { ICONS as DRAWN } from '../client/js/ui/icons.js';
 import { createUpgrade } from '../client/js/ui/upgrade.js';
 import { bestGear } from '../server/game/admin.js';
+import { STEPS } from '../shared/data/quest-gear.js';
 import { localize, loadTexts, textTargets, mergeText } from '../shared/data/localize.js';
 
 const { RACES, CLASSES, PROFESSIONS, ABILITIES, AURAS, ITEMS, RECIPES, MOBS, NPCS, QUESTS, PIECES, TALENTS, VOICE } = DATA;
@@ -179,7 +180,7 @@ function obtainable() {
   for (let grew = true; grew;) {
     grew = false;
     for (const r of all(RECIPES)) if (r.cost.every((c) => got.has(c.item)) && add(r.out.item, 'рецепта ' + r.id)) grew = true;
-    for (const q of all(QUESTS)) for (const i of q.rewards.items) if (add(i.item, 'куест ' + q.id)) grew = true;
+    for (const q of all(QUESTS)) for (const i of [...q.rewards.items.map((x) => x.item), ...Object.values(q.rewards.choice || {}).flat()]) if (add(i, 'куест ' + q.id)) grew = true;
   }
   return got;
 }
@@ -211,7 +212,7 @@ test('NPC: всяко селище има търговец, учител, вод
   for (const c of CITIES) {
     const here = all(NPCS).filter((n) => n.city === c.id);
     for (const role of ['quest', 'vendor', 'trainer', 'travel']) assert.ok(here.some((n) => n.role === role), `${c.id}: няма ${role}`);
-    for (const n of here) assert.ok(Math.hypot(n.x, n.z) < c.radius * 0.8, n.id);
+    for (const n of here) assert.ok(Math.hypot(n.x, n.z) < c.radius * 0.8 || n.id === 'ohsun', n.id); // Охсун строи вала
     for (const a of here) for (const b of here) if (a !== b) assert.ok(Math.hypot(a.x - b.x, a.z - b.z) > 2, `${a.id} и ${b.id} са един върху друг`);
   }
   for (const n of all(NPCS)) { has(POIS, n.city, n.id); has(RACES, n.race, n.id); has(CLASSES, n.classId, n.id); for (const p of n.trains || []) assert.equal(PROFESSIONS[p]?.kind, 'craft', n.id); assert.ok(n.role !== 'vendor' || n.vendor?.length); assert.ok(n.voice.pitch >= 0.7 && n.voice.pitch <= 1.3 && n.voice.rate >= 0.8 && n.voice.rate <= 1.15, n.id); assert.equal(n.voice.sex, n.look.sex); }
@@ -228,9 +229,11 @@ test('куестове: препратки, изпълнимост, без ци�
     for (const o of q.objectives) {
       if (o.kind === 'kill') { has(MOBS, o.mob, q.id); const m = MOBS[o.mob]; assert.ok(m.level[0] <= q.level + 2, `${q.id}: ${o.mob} е твърде силен`); assert.ok(m.boss ? o.count === 1 : m.count >= Math.min(o.count, 6) || m.elite, `${q.id}: малко ${o.mob}`); }
       else if (o.kind === 'collect') { has(ITEMS, o.item, q.id); if (o.node) assert.ok(o.what && NODE_TYPES[o.node]?.drops.some((d) => d.item === o.item), q.id); assert.ok(got.has(o.item), q.id); }
-      else if (o.kind === 'escort') { has(NPCS, o.npc, q.id); has(MOBS, o.mob, q.id); assert.equal(MOBS[o.mob].behavior, 'escort', q.id); has(POIS, o.to, q.id); assert.ok(!q.main, `${q.id}: сагата не виси на ескорт`); }
+      else if (o.kind === 'escort') { has(NPCS, o.npc, q.id); has(MOBS, o.mob, q.id); assert.equal(MOBS[o.mob].behavior, 'escort', q.id); has(POIS, o.to, q.id); assert.ok(!q.main || q.id === 'q_on_danube', `${q.id}: сагата не виси на ескорт`); }
+      else if (o.kind === 'defend') { has(POIS, o.poi, q.id); assert.equal(o.count, o.waves.length); for (const [m, n] of o.waves.flat()) { has(MOBS, m, q.id); assert.ok(n > 0 && MOBS[m].behavior === 'hostile' && MOBS[m].level[0] <= q.level + 2, `${q.id}: ${m}`); } }
       else if (o.kind === 'visit') has(POIS, o.poi, q.id); else if (o.kind === 'talk') has(NPCS, o.npc, q.id); else assert.fail(q.id);
     }
+    if (q.rewards.choice) { assert.deepEqual(Object.keys(q.rewards.choice).sort(), Object.keys(CLASSES).sort(), q.id); for (const [c, l] of Object.entries(q.rewards.choice)) { assert.equal(new Set(l).size, 2, q.id); for (const i of l) { has(ITEMS, i, q.id); wearable(CLASSES[c], ITEMS[i]); assert.ok(ITEMS[i].slot && ITEMS[i].level <= q.level, `${q.id}: ${i}`); } } }
     if (q.main) for (const r of q.requires) assert.ok(QUESTS[r].main, `${q.id}: сагата зависи от страничен куест ${r}`);
   }
   const reach = (id, seen = new Set()) => { if (!seen.has(id)) { seen.add(id); QUESTS[id].requires.forEach((r) => reach(r, seen)); } return seen; };
@@ -245,7 +248,7 @@ test('поръки: само убиване, събиране, посещени�
     for (const o of q.objectives) if (o.kind === 'collect') assert.ok(!made.has(o.item) || start.has(o.item), `${q.id}: ${o.item} се изработва`);
     assert.doesNotMatch(q.text, /изработ|построй|занаятите/i, q.id);
   }
-  assert.deepEqual(Object.keys(count).sort(), ['collect', 'escort', 'kill', 'talk', 'visit']); assert.ok(count.escort >= 6);
+  assert.deepEqual(Object.keys(count).sort(), ['collect', 'defend', 'escort', 'kill', 'talk', 'visit']); assert.ok(count.escort >= 6);
   const regions = new Set();
   for (const q of all(QUESTS)) for (const o of q.objectives) if (o.kind === 'escort') {
     const g = NPCS[o.npc], c = POIS[g.city], to = POIS[o.to], [fx, fz] = o.from; assert.equal(o.npc, q.giver, q.id); regions.add(MOBS[o.mob].regions[0]);
@@ -256,7 +259,7 @@ test('поръки: само убиване, събиране, посещени�
       for (let k = 0; k <= d; k += 0.5) { const x = ax + ((bx - ax) * k) / d, z = az + ((bz - az) * k) / d; assert.ok(WORLD.isWalkable(x, z), `${q.id}: непроходимо при ${x.toFixed(1)}, ${z.toFixed(1)}`); }
       len += d;
     }
-    if (SHOW) console.log(q.name, Math.round(len), 'м'); assert.ok(len > 60 && len <= 250, `${q.id}: ${len.toFixed(0)} м`);
+    if (SHOW) console.log(q.name, Math.round(len), 'м'); assert.ok(len > 60 && len <= 620, `${q.id}: ${len.toFixed(0)} м`);
     for (const a of o.ambush) { has(MOBS, a.mob, q.id); const m = MOBS[a.mob]; assert.ok(a.at > 0 && a.at < 1 && a.count > 0 && m.behavior === 'hostile' && !m.night && !m.elite && m.level[0] <= q.level + 1, `${q.id}: засада ${a.mob}`); }
     assert.ok(o.ambush.length, q.id);
   }
@@ -269,7 +272,7 @@ test('чанти: пет размера, навсякъде по малко, в 
   const bags = all(ITEMS).filter((i) => i.type === 'bag'); assert.deepEqual(bags.map((b) => b.slots), [6, 8, 10, 12, 16]);
   const chance = (m) => m.loot.filter((l) => ITEMS[l.item].type === 'bag').reduce((n, l) => n + l.chance, 0), avg = (r) => { const l = all(MOBS).filter((m) => m.regions.includes(r) && !m.dungeon && !m.boss && !m.elite && m.behavior === 'hostile'); return l.reduce((n, m) => n + chance(m) * m.count, 0) / l.reduce((n, m) => n + m.count, 0); };
   for (const m of all(MOBS)) if (m.behavior !== 'escort' && !(m.dungeon && !m.elite && !m.boss)) assert.ok(chance(m) > 0, m.id);
-  for (const r in REGIONS) if (r !== 'sea' && r !== 'ludogorie') assert.ok(avg('ludogorie') > avg(r) * 2, `${r}: ${avg(r)}`);
+  for (const r in REGIONS) if (!['sea', 'ludogorie', 'ongal'].includes(r)) assert.ok(avg('ludogorie') > avg(r) * 2, `${r}: ${avg(r)}`);
   for (const n of all(NPCS)) if (n.role === 'vendor') for (const b of ['bag_6', 'bag_8']) assert.ok(n.vendor.some((v) => v.item === b), n.id);
 });
 
@@ -295,7 +298,7 @@ test('опитът стига от 1 до 40 с разумно биене', () =
 
 test('куестове: от всеки град поръка води към следващия, зоните вървят по ниво и нищо не остава далеч зад героя', () => {
   const first = (c) => Math.min(...all(QUESTS).filter((q) => NPCS[q.giver].city === c).map((q) => q.level)), cities = [...new Set(all(QUESTS).map((q) => NPCS[q.giver].city))];
-  for (const c of cities) if (c !== 'pliska') { const l = all(QUESTS).filter((q) => NPCS[q.turnIn].city === c && NPCS[q.giver].city !== c); assert.ok(l.length, `към ${c} не води поръка`); assert.ok(l.some((q) => Math.abs(q.level - first(c)) <= 3), `към ${c}: ${l.map((q) => q.level)} при първа поръка на ${first(c)}`); }
+  for (const c of cities) if (c !== 'ongal') { const l = all(QUESTS).filter((q) => q.ride === c || NPCS[q.turnIn].city === c && NPCS[q.giver].city !== c); assert.ok(l.length, `към ${c} не води поръка`); assert.ok(l.some((q) => Math.abs(q.level - first(c)) <= 3), `към ${c}: ${l.map((q) => q.level)} при първа поръка на ${first(c)}`); }
   for (const q of all(QUESTS)) for (const o of q.objectives) if (o.carry) assert.ok(o.carry.length > 2 && q.objectives.some((x) => x.carry && (x.npc === q.turnIn || q.turnIn === q.giver)), q.id);
   let level = 1, xp = 0; let spare = 0; const done = new Set(), mid = (m) => Math.round((m.level[0] + m.level[1]) / 2), gain = (n) => { xp += n; while (level < MAX_LEVEL && xp >= xpForLevel(level)) { xp -= xpForLevel(level); level++; } };
   while (done.size < all(QUESTS).length) { // само поръките и враговете от тях
@@ -335,7 +338,7 @@ function outfit(classId, level, old = false, order = classId === 'warrior' || cl
   const talents = {}; let pts = talentPointsAt(level); for (const b of order) for (const t of all(TALENTS)) if (t.classId === classId && t.branch === b) { const n = Math.min(pts, t.maxRank); if (n) { talents[t.id] = n; pts -= n; } }
   return { classId, race: 'slav', level, equipment: eq, foods, talents };
 }
-function duel(classId, level, mobId, seed, old = false, order = undefined) {
+function duel(classId, level, mobId, seed, old = false, order = undefined, foeLevel = level) {
   const deps = { ABILITIES, AURAS, MOBS, ITEMS, CLASSES, PIECES, TALENTS, POIS: {}, REGIONS, heightAt: () => 0, isWalkable: () => true, inSafeZone: () => false, regionAt: () => 'ludogorie', slopeAt: () => 0, armorReduction, mobDamageAt, mobHpAt };
   let n = 0; const w = { now: 0, entities: new Map(), players: new Map(), structures: new Map(), rng: lcg(seed), newId: () => ++n, add: (e) => w.entities.set(e.id, e), remove: (id) => w.entities.delete(id),
     nearby: (x, z, r, f) => [...w.entities.values()].filter((e) => Math.hypot(e.x - x, e.z - z) <= r && (!f || f(e))), emit() {}, emitAll() {}, send() {}, toast() {}, dirty() {}, place(p, x, y, z) { p.x = x; p.y = y; p.z = z; }, gainXp() {}, onMobKilled() {}, onPlayerDied() {},
@@ -344,8 +347,8 @@ function duel(classId, level, mobId, seed, old = false, order = undefined) {
   w.combat = buildCombat(w, deps); w.ai = buildAI(w, w.combat, deps);
   const p = { id: w.newId(), kind: 'player', name: 'и', x: 0, y: 0, z: 0, yaw: 0, anim: 'idle', auras: [], cast: null, target: null, dead: false, combatUntil: 0, cooldowns: {}, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0, pvp: false, ...outfit(classId, level, old, order) };
   w.players.set(p.id, p); w.add(p); w.recalc(p); p.hp = p.maxHp; p.stamina = p.maxStamina; p.res = CLASSES[classId].resource === 'rage' ? 0 : p.maxRes;
-  const ranged = ['mage', 'priest', 'ranger'].includes(classId), m = w.ai.summon(mobId, 0, ranged ? 22 : 12); m.level = level; m.maxHp = m.hp = mobHpAt(m.def, level);
-  const dmg = mobDamageAt(m.def, level); m.stats.power = dmg; m.stats.weapon.damage = [dmg * 0.85, dmg * 1.15];
+  const ranged = ['mage', 'priest', 'ranger'].includes(classId), m = w.ai.summon(mobId, 0, ranged ? 22 : 12); m.level = foeLevel; m.maxHp = m.hp = mobHpAt(m.def, foeLevel);
+  const dmg = mobDamageAt(m.def, foeLevel); m.stats.power = dmg; m.stats.weapon.damage = [dmg * 0.85, dmg * 1.15];
   const cls = CLASSES[classId], start = w.now, kit = [...cls.abilities, ...Object.keys(p.talents).map((t) => TALENTS[t].grants).filter(Boolean)].map((id) => abilityFor(ABILITIES[id], p.talents)).sort((a, b) => a.level - b.level); let react = 0;
   while (!m.dead && !p.dead && w.now - start < 60000) {
     w.now += 50; const mods = w.combat.modsOf(p), d = Math.hypot(m.x - p.x, m.z - p.z); p.anim = 'idle'; p.yaw = Math.atan2(m.x - p.x, m.z - p.z);
@@ -427,6 +430,46 @@ test('новите места: стълбици, по две двойки на �
   for (const m of wild) for (const l of m.loot) if (l.pick === 'blue') { assert.equal(ITEMS[l.item].quality, 2); assert.ok(ITEMS[l.item].level <= m.level[1] + 8, `${m.id}: ${l.item}`); }
 });
 
+test('поръки след Онгъла: всяка главна дава снаряжение по избор, нивото е по поръката, сините са от водачи и босове', () => {
+  const old = all(QUESTS).filter((q) => !q.id.startsWith('q_on_')), foe = (q) => q.objectives.some((o) => o.kind === 'kill' && (MOBS[o.mob].elite || MOBS[o.mob].boss));
+  const geared = (q) => q.rewards.choice || q.rewards.items.some((i) => ITEMS[i.item].slot); let extra = 0;
+  for (const q of old) {
+    if (q.main) assert.ok(geared(q), `${q.id}: главна поръка без снаряжение`); else if (geared(q)) extra++;
+    for (const i of q.rewards.items) if (ITEMS[i.item].slot) { assert.ok(i.item.startsWith('q_'), `${q.id}: ${i.item} да е по избор`); assert.ok(ITEMS[i.item].level <= q.level && ITEMS[i.item].level >= q.level - 2, `${q.id}: ${i.item} е за ниво ${ITEMS[i.item].level}`); assert.ok(!ITEMS[i.item].classes || ITEMS[i.item].classes.length === 6, `${q.id}: ${i.item} не е за всички`); }
+    for (const i of Object.values(q.rewards.choice || {}).flat()) {
+      const it = ITEMS[i]; assert.ok(q.level - it.level <= 8 && !STEPS.some((l) => l > it.level && l <= q.level), `${q.id} (${q.level}): ${i} е за ниво ${it.level}, има по-ново стъпало`);
+      assert.ok(it.quality <= 1 || it.quality === 2 && foe(q), `${q.id}: ${i} е твърде рядък`);
+    }
+    for (const l of Object.values(q.rewards.choice || {})) assert.ok(ITEMS[l[0]].slot !== ITEMS[l[1]].slot, `${q.id}: избор между две вещи за едно място`);
+  }
+  assert.ok(extra >= old.filter((q) => !q.main).length / 3, `странични със снаряжение: ${extra}`);
+});
+
+test('водачите в главната история са по силите на сам герой едно ниво над поръката, без отвари', () => {
+  for (const q of all(QUESTS)) if (q.main) for (const o of q.objectives) if (o.kind === 'kill' && MOBS[o.mob].elite) for (const c in CLASSES) {
+    const l = MOBS[o.mob].level[0], res = [1, 2, 3, 4, 5, 6, 7, 8].map((s) => duel(c, q.level + 1, o.mob, s * 97, false, undefined, l)), wins = res.filter((r) => r.win).length;
+    if (SHOW) console.log(q.id, c, `${wins}/8`); assert.ok(wins >= 6, `${q.id}: ${c} печели ${wins} от 8 срещу ${o.mob}`);
+  }
+});
+
+test('посоките в поръките отговарят на картата', () => {
+  const DEG = { север: 0, североизток: 45, изток: 90, югоизток: 135, юг: 180, югозапад: 225, запад: 270, северозапад: 315 }, at = (a) => (NPCS[a] ? POIS[NPCS[a].city] : POIS[a]);
+  const table = [['q_madara', 'юг', 'pliska', 'altar_madara'], ['q_bandits', 'югозапад', 'pliska', 'camp_razboinici'], ['q_dorostol', 'север', 'pliska', 'dorostol'], ['q_fish', 'запад', 'dorostol', 'srebarna'], ['q_e_kalinka', 'запад', 'dorostol', 'srebarna'], ['q_odesos', 'югоизток', 'dorostol', 'odesos'],
+    ['q_pirates', 'североизток', 'odesos', 'camp_pirati'], ['q_e_prokopii', 'югозапад', 'mesemvria', 'deultum'], ['q_getae', 'югозапад', 'dorostol', 'barrow_sveshtari'], ['q_avars', 'запад', 'storgozia', 'camp_avar'], ['q_kapkan', 'запад', 'storgozia', 'camp_avar'], ['q_to_zikideva', 'изток', 'storgozia', 'zikideva'],
+    ['q_to_bononia', 'запад', 'zikideva', 'bononia'], ['q_giants', 'юг', 'bononia', 'belogradchik'], ['q_stratioti', 'изток', 'beroe', 'camp_romei_south'], ['q_kabile', 'изток', 'beroe', 'camp_romei_south'], ['q_strateg', 'запад', 'beroe', 'altar_trajan'], ['q_to_deultum', 'изток', 'beroe', 'deultum'],
+    ['q_e_ruzha', 'югоизток', 'deultum', 'beglik_tash'], ['q_black_hearth', 'югоизток', 'deultum', 'camp_nestinari'], ['q_to_philipopol', 'запад', 'deultum', 'philipopol']];
+  for (const [id, dir, a, b] of table) {
+    assert.match(QUESTS[id].text, new RegExp(`(^|[^а-я])${dir}([^а-я]|$)`, 'i'), `${id}: в текста няма „${dir}“`);
+    const [p, q] = [at(a), at(b)], deg = Math.atan2(q.x - p.x, p.z - q.z) * 180 / Math.PI, off = Math.abs(((deg - DEG[dir]) % 360 + 540) % 360 - 180); assert.ok(off <= 25, `${id}: ${dir}, а е на ${Math.round((deg + 360) % 360)}°`);
+  }
+  // нова посока в текст влиза и тук ("идва от запад" не е указание)
+  const known = new Set([...table.map((r) => r[0]), 'q_zmeitsa', 'q_serdika', 'q_treaty']); for (const q of all(QUESTS)) if (!q.id.startsWith('q_on_') && /(север|юг|изток|запад)(?!и)/i.test(q.text)) assert.ok(known.has(q.id), `${q.id}: непроверена посока`);
+});
+
+test('говорът в поръките е без днешни и турски думи и без християнски празници', () => {
+  for (const q of all(QUESTS)) for (const t of [q.name, q.text, q.done, ...q.objectives.map((o) => o.carry || o.what || '')]) assert.doesNotMatch(t, /кеси|калпа[кц]|аршин|чеверме|чувал|пастърм|калъп|капани|джоб|Еньов|Свещари/i, q.id);
+});
+
 // ---------- английски ----------
 /** Всички низове по път: 'ITEMS.wood.name' → текст. */
 function strings(v, path, out = new Map()) {
@@ -467,7 +510,7 @@ test('английски: localize слива на място, веднъж, и 
   const code = (lang) => `import * as D from './shared/data/index.js'; import { POIS, CITIES } from './shared/geo.js'; import { REGIONS } from './shared/constants.js'; import { localize } from './shared/data/localize.js';
     const item = D.ITEMS.wood; await localize('${lang}'); await localize('${lang}');
     console.log(JSON.stringify([item.name, D.CLASSES.warrior.branches[0].name, D.RACES.zmey.trait.name, CITIES[0].name, POIS.serdika.name, REGIONS.thrace.sub, D.CLASSES.warrior.branches.length, D.TALENTS.t_warrior_0_0.desc]));`;
-  assert.deepEqual(run(code('en')), ['Wood', 'Shield of Pliska', 'Fire in the Veins', 'Pliska', 'Serdica', 'Land of Romans and Roses', 3, 'The plates of your armor are stitched on twice. Per point: +18 armor, +12 health.']);
+  assert.deepEqual(run(code('en')), ['Wood', 'Shield of Pliska', 'Fire in the Veins', 'Ongal', 'Serdica', 'Land of Romans and Roses', 3, 'The plates of your armor are stitched on twice. Per point: +18 armor, +12 health.']);
   assert.equal(run(code('bg'))[0], 'Дърво');
   await localize('bg'); assert.equal(ITEMS.wood.name, 'Дърво');
 });

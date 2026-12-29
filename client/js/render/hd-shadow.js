@@ -32,6 +32,8 @@ export function createCascades(scene, sun) {
   const lights = [sun], right = new THREE.Vector3(), up = new THREE.Vector3(), Y = new THREE.Vector3(0, 1, 0), last = []; let set = null, tick = 0;
   for (let i = 0; i < 2; i++) { const l = new THREE.DirectionalLight(0x000000, 0); l.visible = false; l.name = 'каскада'; scene.add(l, l.target); lights.push(l); }
   return {
+    /** Средната каскада (76 м) за обемната светлина; null, ако нивото няма такава. */
+    volume: () => (set?.length > 2 && lights[1].shadow.map?.depthTexture ? lights[1].shadow : null),
     /** Връща true, ако нивото ползва каскади; иначе слънцето остава с една обикновена карта. */
     setQuality(q) {
       set = CASCADES[q] || null; tick = 0; lights.forEach((l, i) => {

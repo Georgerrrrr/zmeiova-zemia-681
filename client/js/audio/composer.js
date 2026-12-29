@@ -151,6 +151,9 @@ THEMES.dungeon_cave = { ...THEMES.camp, p: 0.27, scale: 'hijaz', root: 60, loud:
 THEMES.dungeon_sunken = { ...THEMES.camp_romei, p: 0.3, scale: 'minor', root: 60, loud: 0.064, wet: 0.52, rev: 2.9, form: [['-', '', '', 1, 0, 'choir'], ['A', 'choir', '', 1, 0, 'ison'], ['B', 'horn', '', 2, 0, 'men'], ['-', '', '', 1, 1, 'bass'], ['A', 'gadulka', '', 2, 0, 'choir']] };
 THEMES.sea = { ...THEMES.coast, form: [['-', '', '', 0, 1, 'bass'], ['A', 'choir', '', 0, 1, ''], ['B', 'kaval', '', 1, 1, 'choir'], ['A', 'kaval', '', 0, 1, 'men']] };
 
+// Резерва за Онгъл и щурма на вала; истинската им музика е в записите (records.js)
+THEMES.ongal = { ...THEMES.ludogorie, root: 67 }; THEMES.siege = { ...THEMES.combat, root: 67 };
+
 const deg = (T, d, root = T.root) => { const s = SCALES[T.scale], n = s.length, o = Math.floor(d / n); return root + 12 * o + s[d - o * n]; };
 
 /** Фраза → ноти; лека вариация по зърното. */

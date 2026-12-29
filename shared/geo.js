@@ -1,5 +1,5 @@
 // География: проекция, селища и места. Собственик: lead.
-// Реалната карта на България в мащаб 1:120; имената са от епохата (681 г.), modern = днешното име.
+// Реалната карта на България в мащаб 1:60; имената са от епохата (681 г.), modern = днешното име.
 import { GEO } from './geodata.js';
 export { GEO, BORDER, RIVERS } from './geodata.js';
 export const project = (lon, lat) => ({ x: (lon - GEO.lon0) * GEO.kx, z: -(lat - GEO.lat0) * GEO.kz });
@@ -7,7 +7,12 @@ export const unproject = (x, z) => ({ lon: GEO.lon0 + x / GEO.kx, lat: GEO.lat0 
 const P = (id, name, modern, kind, lon, lat, radius, extra) => [id, { id, name, modern, kind, ...project(lon, lat), radius, ...extra }];
 export const POIS = Object.fromEntries([
   // --- селища (безопасна зона = radius); style: bulgar (юрти, вал, дърво), slav (землянки, плетове), roman (камък, крепостни стени), port
-  P('pliska', 'Плиска', 'Плиска', 'city', 27.12, 43.39, 70, { style: 'bulgar', level: 1, start: true }),
+  P('ongal', 'Онгъл', 'край Рени', 'city', 28.48, 45.43, 70, { style: 'bulgar', level: 1, start: true }),
+  P('ongal_val', 'Валът на Онгъла', 'Валът на Онгъла', 'landmark', 28.4816, 45.3666, 26, { level: 2 }),
+  P('ongal_vishka', 'Стражницата над Дунав', 'Стражницата над Дунав', 'landmark', 28.5696, 45.3380, 28, { level: 2 }),
+  P('romei_stan', 'Ромейският стан', 'Ромейският стан', 'camp', 28.5572, 45.2890, 40, { level: 3 }),
+  P('noviodunum', 'Новиодунум', 'Исакча', 'landmark', 28.46, 45.262, 34, { level: 4 }),
+  P('pliska', 'Плиска', 'Плиска', 'city', 27.12, 43.39, 70, { style: 'bulgar', level: 1 }),
   P('odesos', 'Одесос', 'Варна', 'city', 27.87, 43.21, 55, { style: 'port', level: 9 }),
   P('dorostol', 'Доростол', 'Силистра', 'city', 27.22, 44.07, 45, { style: 'roman', level: 7 }),
   P('prista', 'Сексагинта Приста', 'Русе', 'city', 25.98, 43.81, 45, { style: 'roman', level: 13 }),
@@ -45,6 +50,6 @@ export const POIS = Object.fromEntries([
   P('vitosha', 'Скомброс', 'Витоша', 'landmark', 23.28, 42.56, 25, { level: 36 }),
 ]);
 export const CITIES = Object.values(POIS).filter((p) => p.kind === 'city');
-export const START_CITY = 'pliska';
+export const START_CITY = 'ongal';
 /** Градът, в чиито стени е точката, или null. Стената е 5 м навътре от радиуса (world.js, Rw). */
 export function townAt(x, z) { for (const c of CITIES) if ((x - c.x) ** 2 + (z - c.z) ** 2 <= (c.radius - 5) ** 2) return c; return null; }

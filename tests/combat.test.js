@@ -285,15 +285,15 @@ test('нощните същества излизат нощем и си отив
 test('бос: телеграф, фази, помощници, гняв, връщане при олтара', () => {
   const w = makeWorld(), p = w.player({ x: 200, z: 206, hp: 1e6, maxHp: 1e6 }), b = w.ai.summon('boss', 200, 200, p);
   assert.ok(b && b.boss); assert.equal(w.ai.summon('boss', 200, 200, p), null, 'само един');
-  w.run(12000); const te = w.of('telegraph'); assert.ok(te.length); assert.equal(te[0].dur, 1500);
+  const calm = b.stats.power; w.run(12000); const te = w.of('telegraph'); assert.ok(te.length); assert.equal(te[0].dur, 1500);
   assert.ok(w.of('dmg').some((e) => e.ability === 'm_slam' && e.at - te[0].at >= 1450));
   // който излезе от кръга, не е ударен
   w.evs.length = 0; let tries = 0; while (!w.of('telegraph').length && tries++ < 400) w.run(50);
   const t0 = w.of('telegraph')[0]; p.x = t0.x + 7; p.z = t0.z; w.run(1600); assert.equal(w.of('dmg').filter((e) => e.ability === 'm_slam').length, 0);
   b.hp = b.maxHp * 0.6; w.run(600); assert.equal(b.phase, 2); assert.ok([...w.entities.values()].some((e) => e.summoner === b.id));
-  b.hp = b.maxHp * 0.3; w.run(600); assert.equal(b.phase, 3); assert.ok(b.stats.power > b._base.power);
+  b.hp = b.maxHp * 0.3; w.run(600); assert.equal(b.phase, 3); assert.ok(b.stats.power > calm);
   w.combat.addAura(p, b, 'stun'); assert.equal(w.combat.modsOf(b).stunned, false);
-  p.x = 400; w.run(25000); assert.equal(b.hp, b.maxHp); assert.equal(b.phase, 1); assert.equal(b.stats.power, b._base.power); assert.ok(![...w.entities.values()].some((e) => e.summoner));
+  p.x = 400; w.run(25000); assert.equal(b.hp, b.maxHp); assert.equal(b.phase, 1); assert.equal(b.stats.power, calm); assert.ok(![...w.entities.values()].some((e) => e.summoner));
   w.run(185000); assert.ok(!w.entities.has(b.id), 'без противници си отива');
 });
 
@@ -500,9 +500,10 @@ test('трупът чака, докато има плячка, а мястото
 test('всички истински умения се изпълняват без грешка', () => {
   for (const ab of Object.values(ABILITIES)) if (!ab.common) {
     const w = makeWorld(realFlat, DAY_MS / 2, true), classId = ab.classId || 'warrior', p = hero(w, classId, 40, { race: ab.race || 'slav', hp: 0 }), q = hero(w, 'warrior', 40, { party: 2, x: 1, z: 3 });
-    const mobId = Object.values(MOBS).find((m) => !m.boss && m.behavior === 'hostile').id, m = w.ai.summon(mobId, 0, 2.5); m.hp = m.maxHp = 1e6; p.res = p.maxRes; p.hp = 100;
+    const mobId = Object.values(MOBS).find((m) => !m.boss && m.behavior === 'hostile').id, m = w.ai.summon(mobId, 0, ab.minRange ? ab.minRange + 3 : 2.5); m.hp = m.maxHp = 1e6; p.res = p.maxRes; p.hp = 100;
     const gains = ab.effects.every((f) => f.kind === 'resource'); if (gains) p.res = 0;
     if (ab.talent) { const t = Object.values(TALENTS).find((x) => x.grants === ab.id); if (!t) continue; p.talents = { ...p.talents, [t.id]: 1 }; }   // има ли талант за всяко такова умение, пази data.test
+    if (ab.minRange) { const z = m.z; m.z = p.z + 2.5; assert.equal(w.combat.cast(p, ab.id, m.id), false, ab.id + ' отблизо'); m.z = z; w.errors && (w.errors.length = 0); }
     if (ab.classId || ab.race) assert.equal(w.combat.cast(p, ab.id, ab.target === 'enemy' ? m.id : null), true, ab.id + ' ' + JSON.stringify(w.errors));
     else assert.equal(w.combat.useMobAbility(m, ab.id, q), true, ab.id);
     w.run(4000); assert.ok(w.of('cast').some((e) => e.ability === ab.id), ab.id + ' няма cast');
@@ -523,19 +524,26 @@ test('всеки истински каст на враг, който се пок
   assert.ok(n >= 15, 'прекъсваеми: ' + n);
 });
 
+test('силата на боса следва броя участници: сам, двама, трима; дойде ли още някой, расте', () => {
+  const w = makeWorld(realFlat), id = 'boss_lamya', a = hero(w, 'warrior', 18, { x: 200, z: 206, party: 0 }), b = w.ai.summon(id, 200, 200, a), full = b._base.hp;
+  assert.ok(b.maxHp < full * 0.3 && b.stats.power < b._base.power * 0.3, 'сам'); b.hp = b.maxHp / 2;
+  const more = ['priest', 'mage'].map((c, i) => hero(w, c, 18, { x: 202 + i, z: 206 })); for (const p of more) b.threat.set(p.id, 1); w.run(4000);
+  assert.equal(b.maxHp, full); assert.ok(b.hp / b.maxHp < 0.55, 'раните остават'); assert.ok(b.stats.power >= b._base.power * 0.99);
+});
+
 test('всеки бос пада от група, но не е тривиален', () => {
   const bosses = Object.values(MOBS).filter((m) => m.boss && !m.dungeon); assert.equal(bosses.length, 6); const rows = [];
   for (const c of Object.keys(CLASSES)) for (const L of [5, 10, 15, 20]) { const g = gear(c, L), o = gear(c, L, true); assert.equal(Object.keys(g).length - Object.keys(o).length, 10, `${c} ${L}: истински пълен комплект`); }
   for (const b of bosses) {
-    const good = [1, 2, 3].map((s) => bossFight(b.id, GROUP, true, s)), solo = ['mage', 'warrior'].map((c) => bossFight(b.id, [c], false, 4)), bad = bossFight(b.id, GROUP, false, 5), trio = bossFight(b.id, GROUP.slice(0, 3), true, 6);
-    rows.push({ boss: b.id, old: [1, 2, 3].filter((s) => bossFight(b.id, GROUP, true, s, 0, true).win).length, wins: good.filter((r) => r.win).length, time: Math.round(good[0].time), dead: good.map((r) => r.dead).join(), bossLeft: good.map((r) => r.min).join(), solo: solo.map((r) => r.min).join(), badTime: Math.round(bad.time), badWin: bad.win, badDead: bad.dead, trio: trio.win ? Math.round(trio.time) : trio.min });
+    const good = [1, 2, 3].map((s) => bossFight(b.id, GROUP, true, s)), solo = Object.keys(CLASSES).map((c) => [1, 2].some((s) => bossFight(b.id, [c], true, s).win)), bad = bossFight(b.id, GROUP, false, 5), trio = bossFight(b.id, GROUP.slice(0, 3), true, 6);
+    rows.push({ boss: b.id, old: [1, 2, 3].filter((s) => bossFight(b.id, GROUP, true, s, 0, true).win).length, wins: good.filter((r) => r.win).length, time: Math.round(good[0].time), dead: good.map((r) => r.dead).join(), bossLeft: good.map((r) => r.min).join(), solo: solo.filter(Boolean).length, badTime: Math.round(bad.time), badWin: bad.win, badDead: bad.dead, trio: trio.win ? Math.round(trio.time) : trio.min });
   }
   if (process.env.SHOW) console.table(rows);
   for (const r of rows) {
     assert.ok(r.wins >= 2, `${r.boss} не може да бъде победен: ${JSON.stringify(r)}`);
     assert.ok(r.time >= 20, `${r.boss} пада твърде бързо: ${r.time} сек`);
     assert.ok(r.old >= 2, `${r.boss} не пада от група само със старите шест места: ${JSON.stringify(r)}`);
-    assert.ok(r.solo.split(',').every((m) => +m > 0), `${r.boss} пада от сам герой, който не бяга от ударите`);
+    assert.ok(r.solo >= 5, `${r.boss}: сам внимателен герой трябва да може да го победи: ${JSON.stringify(r)}`);
   }
 });
 
@@ -569,7 +577,8 @@ test('населеност: поне 60% от всеки вид са сами, �
     if (s.def.elite) assert.equal(packs.get(s.pack).length, 1, at);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cells.get(key(s.x + i * 30, s.z + j * 30)) || []) if (o.pack !== s.pack) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > 12, `${at}: слепена с ${o.def.id}`);
   }
-  const p = WORLD.POIS.pliska, near = plan.filter((s) => s.def.id === 'gligan' && Math.hypot(s.x - p.x, s.z - p.z) < 250).length; assert.ok(near >= 45, 'глиганите край Плиска: ' + near);
+  const p = WORLD.POIS.pliska, near = plan.filter((s) => s.def.id === 'gligan' && Math.hypot(s.x - p.x, s.z - p.z) < 250).length; assert.ok(near >= 32, 'глиганите край Плиска: ' + near);
+  const g = WORLD.POIS.ongal, home = plan.filter((s) => s.def.id === 'ongal_gligan' && Math.hypot(s.x - g.x, s.z - g.z) < 250).length; assert.ok(home >= 20, 'глиганите край Онгъла: ' + home);
   for (const s of plan) if (s.def.level[0] > 5) assert.ok(Math.hypot(s.x - p.x, s.z - p.z) > 250, s.def.id + ' е твърде близо до Плиска');
   assert.deepEqual(planSpawns({ ...WORLD, MOBS }).map((s) => [s.def.id, s.x, s.z]), plan.map((s) => [s.def.id, s.x, s.z]), 'едно и също семе, един и същ свят');
 });

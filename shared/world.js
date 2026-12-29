@@ -46,13 +46,17 @@ const S = new Float32Array(N);         // игрови метри, обрабо�
 const SEA = new Uint8Array(N);         // 1 = Черно море
 {
   const b = atob(DEM_B64), H = new Float32Array(N);
-  for (let k = 0; k < N; k++) { const v = b.charCodeAt(k * 2) | (b.charCodeAt(k * 2 + 1) << 8); H[k] = v > 32767 ? v - 65536 : v; }
+  for (let k = 0; k < N; k++) { const v = b.charCodeAt(k * 2) | (b.charCodeAt(k * 2 + 1) << 8); H[k] = v > 32767 ? v - 65536 : v; if (H[k] === -4) SEA[k] = 1; } // -4: лагуна или лиман, на морското ниво
   // морето: запълване от източния край
   const st = [];
   for (let j = 0; j < NZ; j++) { const k = j * NX + NX - 1; if (H[k] <= 0.5) { SEA[k] = 1; st.push(k); } }
   while (st.length) {
     const k = st.pop(), i = k % NX;
     for (const q of [i > 0 ? k - 1 : -1, i < NX - 1 ? k + 1 : -1, k - NX, k + NX]) if (q >= 0 && q < N && !SEA[q] && H[q] <= 0.5) { SEA[q] = 1; st.push(q); }
+  }
+  { // локвите от няколко клетки не са лиман: стават ливада
+    const seen = new Uint8Array(N), q = new Int32Array(N);
+    for (let k0 = 0; k0 < N; k0++) if (SEA[k0] && !seen[k0]) { let n = 0; q[n++] = k0; seen[k0] = 1; for (let h = 0; h < n; h++) { const k = q[h], i = k % NX; for (const o of [i > 0 ? k - 1 : -1, i < NX - 1 ? k + 1 : -1, k - NX, k + NX]) if (o >= 0 && o < N && SEA[o] && !seen[o]) { seen[o] = 1; q[n++] = o; } } if (n < 150) for (let h = 0; h < n; h++) { SEA[q[h]] = 0; H[q[h]] = 2; } }
   }
   const dSea = edt(SEA), dLnd = edt(SEA.map((v) => 1 - v));
   for (let k = 0; k < N; k++) {
@@ -125,7 +129,7 @@ const smoothArr = (a, r) => a.map((_, i) => { let s = 0, n = 0; const q = Math.m
     if (!big) { // вливане: Дунав, друга река или морето
       const e = p[p.length - 1]; let bd = 95;
       for (const o of RIVER_PATHS) for (let i = 0; i < o.p.length; i++) { const d = Math.hypot(o.p[i][0] - e[0], o.p[i][1] - e[1]); if (d < bd) { bd = d; end = { x: o.p[i][0], z: o.p[i][1], w: o.w[i] }; } }
-      if (!end && r.id === 'kamchiya') { let x = e[0]; while (x < 2300 && !SEA[gi(x, e[1])]) x += 8; end = { x: x + 26, z: e[1], w: 0.02 }; }
+      if (!end && r.id === 'kamchiya') { let x = e[0]; while (x < -X0 - 100 && !SEA[gi(x, e[1])]) x += 8; end = { x: x + 26, z: e[1], w: 0.02 }; }
       if (end) p = p.concat([[end.x, end.z]]);
     }
     p = relax(resample(p, 6), big ? 3 : 2);
@@ -192,14 +196,19 @@ function rasterize(paths, reach) {
   return R;
 }
 const RV = rasterize(RIVER_PATHS, 64);
-const fords = []; // {x,z} пресичания на пътища
+const fords = []; // {x,z,R?} пресичания на пътища; R = широк брод през цялата река
+{ // бродът при Новиодунум (Исакча, по-късно Облучица): единственото място, където Дунав се гази
+  const c = POIS.noviodunum; let b = null, bd = 1e9; DANUBE.p.forEach((q, i) => { const d = Math.hypot(q[0] - c.x, q[1] - c.z); if (d < bd) { bd = d; b = i; } });
+  fords.push({ x: DANUBE.p[b][0], z: DANUBE.p[b][1], w: DANUBE.w[b], hw: DANUBE.hw[b], R: 34 });
+}
+const onFord = (x, z) => fords.some((f) => f.R && (x - f.x) ** 2 + (z - f.z) ** 2 < (f.R - 8) ** 2);
 let DEEP = 0; // вировете за гмуркане се включват чак след разпръскването на ресурсите: така старите id не се местят
 function applyRiver(y, x, z) {
   if (!RV.at(x, z)) return y;
   const { d, hw, w, e } = RV; let dep = RV.dep;
   if (d < hw) {
-    let pool = 0; if (DEEP && hw > 3.4) { pool = 1; for (const f of fords) pool = Math.min(pool, smooth(16, 34, Math.sqrt((x - f.x) ** 2 + (z - f.z) ** 2))); pool *= dep > 3 ? 2.2 : 2.7 * smooth(0.02, 0.34, noise2(x / 44 + 9, z / 44)); const e2 = 1 - (d / hw) ** 2; pool *= e2 * e2; }
-    for (const f of fords) { const q = (x - f.x) ** 2 + (z - f.z) ** 2; if (q < 144) dep = lerp(Math.min(dep, 0.3), dep, smooth(4, 12, Math.sqrt(q))); }
+    let pool = 0; if (DEEP && hw > 3.4) { pool = 1; for (const f of fords) pool = Math.min(pool, smooth(f.R || 16, (f.R || 16) + 18, Math.sqrt((x - f.x) ** 2 + (z - f.z) ** 2))); pool *= dep > 3 ? 2.2 : 2.7 * smooth(0.02, 0.34, noise2(x / 44 + 9, z / 44)); const e2 = 1 - (d / hw) ** 2; pool *= e2 * e2; }
+    for (const f of fords) { const q = (x - f.x) ** 2 + (z - f.z) ** 2, R = f.R || 12; if (q < R * R) dep = lerp(Math.min(dep, 0.3), dep, smooth(f.R ? R * 0.68 : 4, R, Math.sqrt(q))); }
     const q = d / hw; return w + 0.3 - (dep + 0.3) * (1 - q * q) * (1 + 0.25 * (1 - q * q)) - pool;
   }
   const bank = w + 0.3 + Math.min(e, 6) * 0.07, b = clamp(Math.abs(y - bank) * 1.35, 9, 58);
@@ -208,12 +217,13 @@ function applyRiver(y, x, z) {
 
 // ------------------------------------------------------------------ Граница и море
 const BND = new Float32Array(N);       // > 0 вътре
+const EAST_BANK = (28.24 - GEO.lon0) * GEO.kx; // оттам на изток земята е и от двете страни на Дунав
 const D_SEA = edt(SEA);                // разстояние от сушата до морето
 let D_COAST;                           // разстояние от морето до българския бряг
 {
   // Дунавската граница следва средата на реката
   const D = DANUBE.p, dd = (q) => { let b = 1e9, bi = 0; for (let i = 0; i < D.length; i++) { const d = (D[i][0] - q[0]) ** 2 + (D[i][1] - q[1]) ** 2; if (d < b) { b = d; bi = i; } } return [Math.sqrt(b), bi]; };
-  const n = BORDER.length, on = BORDER.map((q) => { const [d, i] = dd(q); return d < 50 && q[0] < 1300 ? i : -1; });
+  const n = BORDER.length, on = BORDER.map((q) => { const [d, i] = dd(q); return d < 50 && q[0] < EAST_BANK ? i : -1; });
   let lo = -1, hi = -1, loI = 1e9, hiI = -1;
   on.forEach((i, k) => { if (i < 0) return; if (i < loI) { loI = i; lo = k; } if (i > hiI) { hiI = i; hi = k; } });
   // махаме участъка lo..hi, който минава по реката
@@ -246,7 +256,7 @@ export const seaDist = (x, z) => x > DUNGEON_X ? 999 : bil(D_SEA, x, z);
 export const isSea = (x, z) => x > DUNGEON_X ? false : x > -X0 || SEA[gi(x, z)] === 1;
 
 // ------------------------------------------------------------------ Области
-const KEYS = ['ludogorie', 'coast', 'danube', 'balkan', 'thrace', 'strandzha', 'rhodope', 'rila', 'sea'];
+const KEYS = ['ludogorie', 'coast', 'danube', 'balkan', 'thrace', 'strandzha', 'rhodope', 'rila', 'sea', 'ongal'];
 const REG = new Uint8Array(N);
 const poly1 = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < p.length; i++) if (v <= p[i][0]) return lerp(p[i - 1][1], p[i][1], (v - p[i - 1][0]) / (p[i][0] - p[i - 1][0])); return p[p.length - 1][1]; };
 {
@@ -259,8 +269,9 @@ const poly1 = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < 
     if (SEA[k]) { REG[k] = 8; continue; }
     const x = x0 + noise2(x0 / 90, z0 / 90) * 26, z = z0 + noise2(x0 / 90 + 40, z0 / 90) * 26, lon = GEO.lon0 + x / GEO.kx, lat = GEO.lat0 - z / GEO.kz;
     let r;
-    if (lon > 26.75 && lat < 42.49) r = 5;
-    else if (D_SEA[k] < 250 + noise2(x0 / 60, z0 / 60) * 30 && lat > 42.4) r = 1;
+    if (lon > 27.95 && lat > 45.02) r = 9;
+    else if (lon > 26.75 && lat < 42.49) r = 5;
+    else if (D_SEA[k] < 500 + noise2(x0 / 60, z0 / 60) * 30 && lat > 42.4) r = 1;
     else if (lat > poly1(north, lon)) r = lon < 26.2 ? 2 : 0;
     else if (lat > poly1(south, lon)) r = 3;
     else if (lon < 23.84 && lat > poly1(rho, lon) || lon < 23.72) r = 7;
@@ -338,7 +349,7 @@ function applyLakes(y, x, z) {
 }
 
 // ------------------------------------------------------------------ Пътища (A* по релефа; пренасят и проходимостта до върховете)
-const LINKS = [['pliska', 'altar_madara'], ['altar_madara', 'pobiti_kamani'], ['pobiti_kamani', 'odesos'], ['pliska', 'camp_razboinici'], ['pliska', 'dorostol'], ['pliska', 'barrow_sveshtari'], ['barrow_sveshtari', 'prista'], ['dorostol', 'srebarna'],
+const LINKS = [['ongal', 'noviodunum'], ['noviodunum', 'dorostol'], ['pliska', 'altar_madara'], ['altar_madara', 'pobiti_kamani'], ['pobiti_kamani', 'odesos'], ['pliska', 'camp_razboinici'], ['pliska', 'dorostol'], ['pliska', 'barrow_sveshtari'], ['barrow_sveshtari', 'prista'], ['dorostol', 'srebarna'],
   ['odesos', 'camp_pirati'], ['camp_pirati', 'altar_kaliakra'], ['odesos', 'mesemvria'], ['mesemvria', 'deultum'], ['deultum', 'beglik_tash'], ['beglik_tash', 'camp_nestinari'], ['deultum', 'camp_romei_south'], ['camp_romei_south', 'beroe'],
   ['camp_razboinici', 'zikideva'], ['zikideva', 'prista'], ['zikideva', 'storgozia'], ['zikideva', 'barrow_kazanlak'], ['barrow_kazanlak', 'beroe'], ['barrow_kazanlak', 'altar_botev'], ['beroe', 'philipopol'], ['philipopol', 'altar_trajan'], ['altar_trajan', 'serdika'],
   ['storgozia', 'camp_avar'], ['camp_avar', 'bononia'], ['bononia', 'belogradchik'], ['storgozia', 'serdika'], ['serdika', 'vitosha'], ['serdika', 'pautalia'], ['pautalia', 'rila_lakes'], ['rila_lakes', 'altar_musala'], ['pautalia', 'vihren'], ['philipopol', 'altar_dyavolsko'], ['philipopol', 'perperikon']];
@@ -348,7 +359,7 @@ export const ROADS = [];
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = X0 + i * C, z = Z0 + j * C, k = j * W + i, b = gi(x, z);
     hh[k] = natural(x, z); pen[k] = BND[b] < 14 || SEA[b] ? 1e6 : D_SEA[b] < 14 ? 3 : 0;
-    const e = RV.dist[b]; if (e < 3) pen[k] += RV.near[b] >= 0 && RV.segs[RV.near[b]].r === RIVER_PATHS.indexOf(DANUBE) ? 1e6 : 5; else if (e < 14) pen[k] += 0.7;
+    const e = RV.dist[b]; if (e < 3) pen[k] += RV.near[b] >= 0 && RV.segs[RV.near[b]].r === RIVER_PATHS.indexOf(DANUBE) && !onFord(x, z) ? 1e6 : 5; else if (e < 14) pen[k] += 0.7;
     const L = lakesNear(x, z); if (L) for (const l of L) if (lakeAt(l, x, z) < 1.35) pen[k] += 30;
   }
   const g = new Float32Array(n), from = new Int32Array(n), stamp = new Int32Array(n), done = new Int32Array(n);
@@ -398,13 +409,13 @@ function applyRoad(y, x, z) {
   return e <= 0 ? RD.w : e >= b ? y : lerp(RD.w, y, smooth(0, b, e));
 }
 /** Точната (небакната) височина. */
-const raw = (x, z) => { const y = applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z); return x > 1200 && MOLES.length ? applyMoles(y, x, z) : y; };
+const raw = (x, z) => { const y = applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
 
 // ------------------------------------------------------------------ heightAt: 2 м решетка, бакната на плочки при нужда.
 // Мрежата на терена в рендера ползва същата решетка и същия диагонал: краката стъпват точно по нея.
 export const HCELL = 2, HTILE = 32;
 const TS = HCELL * HTILE, TW = GEO.width / TS, TH = Math.ceil(GEO.depth / TS), TV = HTILE + 1;
-const TILES = new Array(TW * TH).fill(null);
+const TILES = new Array(TW * TH).fill(null); let lean = false;
 /** Плочка (HTILE+1)² височини, ред по z. */
 export function heightTile(i, j) {
   const k = j * TW + i; let t = TILES[k]; if (t) return t;
@@ -418,7 +429,7 @@ export function heightAt(x, z) {
   if (x > DUNGEON_X) return 0; // подземията са равни, на кота 0
   const gx = (x - X0) / TS, gz = (z - Z0) / TS;
   if (!(gx >= 0 && gz >= 0 && gx < TW && gz < TH)) return isSea(x, z) ? -26 : 8;
-  const i = gx | 0, j = gz | 0, t = TILES[j * TW + i] || heightTile(i, j), fx = (gx - i) * HTILE, fz = (gz - j) * HTILE;
+  const i = gx | 0, j = gz | 0; let t = TILES[j * TW + i]; if (!t) { if (lean) return heightOnce(x, z); t = heightTile(i, j); } const fx = (gx - i) * HTILE, fz = (gz - j) * HTILE;
   let a = fx | 0, b = fz | 0; if (a >= HTILE) a = HTILE - 1; if (b >= HTILE) b = HTILE - 1;
   const q = b * TV + a; return tri(t[q], t[q + 1], t[q + TV], t[q + TV + 1], fx - a, fz - b);
 }
@@ -427,13 +438,15 @@ export function heightOnce(x, z) {
   const fx = (x - X0) / HCELL, fz = (z - Z0) / HCELL, i = Math.floor(fx), j = Math.floor(fz), x0 = X0 + i * HCELL, z0 = Z0 + j * HCELL;
   return tri(raw(x0, z0), raw(x0 + HCELL, z0), raw(x0, z0 + HCELL), raw(x0 + HCELL, z0 + HCELL), fx - i, fz - j);
 }
+/** Докато върви fn, heightAt не бака нови плочки: за редки точки по целия свят (разполагане на зверовете). Височините са същите. */
+export function sparsely(fn) { const was = lean; lean = true; try { return fn(); } finally { lean = was; } }
 /** Груба височина за далечен терен. */
 export const heightRaw = raw;
 export function waterAt(x, z) {
   if (x > DUNGEON_X) return -Infinity;
   if (RV.at(x, z) && RV.e < 0) return RV.w;
   const L = lakesNear(x, z); if (L) for (const l of L) if (lakeAt(l, x, z) < 1) return l.level;
-  if (x > 900 && (x > -X0 || SEA[gi(x, z)] || D_SEA[gi(x, z)] < 24) && heightAt(x, z) < 0.02) return 0;
+  if ((x > -X0 || SEA[gi(x, z)] || D_SEA[gi(x, z)] < 24) && heightAt(x, z) < 0.02) return 0;
   return -Infinity;
 }
 /** Посока на течението при (x,z) или null. */
@@ -541,7 +554,7 @@ const LUMPS = {
   // ------ станции: в свободната южна дъга на площада (NPC стоят по останалите 270°), без случайни числа, за да не местят нищо друго
   const ST = { forge: [2.9, 1.7, 1.5], workbench: [2.3, 1.1, 1.6], cooking: [1.7, 1.7, 1.5, 1], cauldron: [1.6, 1.6, 1.7, 1], loom: [1.9, 1, 1.9] };
   for (const c of POI_LIST) if (c.kind === 'city') {
-    const rn = Math.min(16, c.radius * 0.26), near2 = COLLIDERS.filter((q) => (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 2500), done = [], fns = c.start ? ['workbench', 'loom', 'forge', 'cauldron', 'cooking'] : ['workbench', 'forge', 'cooking'];
+    const rn = Math.min(16, c.radius * 0.26), near2 = COLLIDERS.filter((q) => (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 2500), done = [], fns = c.start || c.id === 'pliska' ? ['workbench', 'loom', 'forge', 'cauldron', 'cooking'] : ['workbench', 'forge', 'cooking'];
     const hits = (x, z, r) => near2.some((q) => { if (q.r !== undefined) return Math.hypot(x - q.x, z - q.z) < q.r + r; const co = Math.cos(q.rot), si = Math.sin(q.rot), dx = x - q.x, dz = z - q.z; return Math.abs(dx * co - dz * si) < q.w / 2 + r && Math.abs(dx * si + dz * co) < q.d / 2 + r; });
     fns.forEach((fn, i) => {
       const [w, d, h, round] = ST[fn], rs = Math.hypot(w, d) / 2 * (round ? 0.71 : 0.92), want = (i / (fns.length - 1) - 0.5) * 0.98; let best = null, bv = 1e9;
@@ -589,6 +602,25 @@ const LUMPS = {
   for (const p of POI_LIST) {
     if (p.kind === 'altar') off(p, 'altar', 0, -5, 0, 3, 2, 1.5, { boss: p.boss });
     switch (p.id) {
+      case 'ongal_val': { // палисада през целия провлак между двете езера; портата е на пътя
+        let g = p.x, bd = 1e9; for (let x = p.x - 40; x < p.x + 40; x += 0.5) { const d = roadDist(x, p.z); if (d < bd) { bd = d; g = x; } }
+        for (const s of [-1, 1]) for (let k = 0, x = g + s * 9.2; k < 30; k++, x += s * 9) {
+          if (isSea(x + s * 4, p.z) && isSea(x - s * 4, p.z)) break;
+          add(p, 'palisade', x, p.z, 0, 9.3, 0.9, 4.4, { v: hash2(k, s + 2, 5) }); add(p, 'stakes', x, p.z + 6.5, 0, 7, 1, 1.8);
+          if (k % 4 === 1) add(p, 'watchtower', x, p.z - 3.6, 0, 3.6, 3.6, 9, { v: hash2(k, s + 2, 6) });
+        }
+        add(p, 'gate_palisade', g, p.z, 0, 8.8, 2.1, 7.6, { boxes: [[-4.2, 0, 2.6, 3], [4.2, 0, 2.6, 3]], v: 0.4 });
+        off(p, 'woodpile', g - p.x - 11, -9, 0.2, 3, 1.6, 1.5); off(p, 'cart', g - p.x + 11, -10, 0.7, 2.2, 3.6, 1.6); off(p, 'campfire', g - p.x - 9, -15, 0, 2, 2, 1.2, RND);
+        for (const s of [-1, 1]) off(p, 'horsetail', g - p.x + s * 6.5, -3, 0, 0.5, 0.5, 7, RND); break;
+      }
+      case 'ongal_vishka': off(p, 'watchtower', 4, 6, 0, 3.6, 3.6, 9); off(p, 'campfire', -4, 2, 0, 2, 2, 1.2, RND); off(p, 'boat', 9, -7, 0.8, 2, 5, 1); ring(p, 'stakes', 5, 14, 6, 1, 1.8, {}, 0.6); break;
+      case 'romei_stan': {
+        ring(p, 'tent_red', 7, 13, 5, 5, 3.4, {}, 0.2); ring(p, 'tent_red', 9, 24, 5, 5, 3.4, {}, 0.5); off(p, 'eagle_standard', 0, -3, 0, 0.6, 0.6, 6, RND); off(p, 'campfire', 4, 4, 0, 2, 2, 1.2, RND); off(p, 'crates', -5, 5, 0.4, 2.4, 2, 1.8); ring(p, 'stakes', 18, 36, 7, 1, 1.8, {}, 0.1);
+        const D = RIVER_PATHS.find((r) => r.id === 'danube'), at = D.p.reduce((b, q, i) => (Math.hypot(q[0] - p.x, q[1] - p.z) < Math.hypot(D.p[b][0] - p.x, D.p[b][1] - p.z) ? i : b), 0); // флотът стои на котва по течението
+        for (const [k, side] of [[-9, 5], [-5, -5], [-1, 6], [3, -4], [7, 5], [11, -5], [15, 4]]) { const a = D.p[at + k], b = D.p[at + k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; add(p, 'ship', a[0] - uz * side, a[1] + ux * side, Math.atan2(ux, uz) + (k % 4 ? 0 : PI), 5, 17, 9, { v: hash2(k + 20, 1, 1), boxes: [[0, 0, 4.4, 15]] }); }
+        break;
+      }
+      case 'noviodunum': ring(p, 'ruin_wall', 9, 23, 9, 1.4, 4.6, {}, 0.2); ring(p, 'column', 6, 11, 1, 1, 5, RND, 0.4); off(p, 'arch', 0, -16, 0, 12, 3, 9, { boxes: [[-4.3, 0, 3.4, 3], [4.3, 0, 3.4, 3]] }); break;
       case 'altar_madara': off(p, 'madara_cliff', -21, 0, PI / 2, 56, 12, 26, { boxes: [[0, -3, 61, 10], [1, 5.2, 54, 6.8]] }); ring(p, 'menhir', 9, 12, 1.4, 1, 3, RND, 0.35); off(p, 'horsetail', -11, -6, 0, 0.5, 0.5, 7, RND); off(p, 'horsetail', -11, 6, 0, 0.5, 0.5, 7, RND); off(p, 'campfire', 0, 3, 0, 2, 2, 1.2, RND); break;
       case 'altar_kaliakra': ring(p, 'ruin_wall', 7, 15, 6, 1.2, 4, {}, 0.3); ring(p, 'column', 6, 9.5, 1, 1, 4.5, RND, 0.2); off(p, 'bones', 7, 4, 0.6, 5, 3, 1.6, { solid: 0 }); break;
       case 'altar_botev': ring(p, 'menhir', 8, 11.5, 1.5, 1.1, 5, RND, 0.2); off(p, 'cairn', 9, 8, 0, 3, 3, 3, RND); off(p, 'horsetail', -7, 5, 0, 0.5, 0.5, 7, RND); break;
@@ -656,11 +688,12 @@ export const NODE_TYPES = {
   fish_spot: T('Рибен пасаж', null, 0, 1, 0, 300, [['fish', 1, 2]], 10, 'fishing'),
 };
 export const RESOURCE_NODES = [];
+const COAST0 = (27.18 - GEO.lon0) * GEO.kx, COASTW = -X0 - 50 - COAST0; // ивицата с морския бряг
 const NC = 32, NW = Math.ceil(GEO.width / NC), NODE_GRID = Array.from({ length: NW * Math.ceil(GEO.depth / NC) }, () => null);
 const nodeCell = (x, z) => clamp(Math.floor((z - Z0) / NC), 0, Math.ceil(GEO.depth / NC) - 1) * NW + clamp(Math.floor((x - X0) / NC), 0, NW - 1);
 const demSlope = (x, z) => { const f = dem(x, z) > 24 ? natural : dem, dx = (f(x + 2.5, z) - f(x - 2.5, z)) / 5, dz = (f(x, z + 2.5) - f(x, z - 2.5)) / 5; return 1 - 1 / Math.sqrt(1 + dx * dx + dz * dz); };
 /** Гъстота на гората 0..1: ползват я дърветата, шубракът и цветът на терена. */
-const FOREST_BASE = [0.04, -0.12, -0.24, 0.17, -0.27, 0.22, 0.2, 0.13, -9];
+const FOREST_BASE = [0.04, -0.12, -0.24, 0.17, -0.27, 0.22, 0.2, 0.13, -9, -0.2];
 export function forestAt(x, z) {
   const r = REG[gi(x, z)]; if (r === 8) return 0;
   const n = fbm(x / 130 + 3, z / 130 - 7, 3) + noise2(x / 34, z / 34) * 0.22, y = dem(x, z);
@@ -685,9 +718,9 @@ export function forestAt(x, z) {
   const TREES = [
     [['tree_oak', 5], ['tree_beech', 2], ['tree_birch', 2.5]], [['tree_oak', 4], ['tree_pine', 3], ['tree_birch', 1]], [['tree_oak', 4], ['tree_birch', 4], ['tree_dead', 0.5]],
     [['tree_beech', 7], ['tree_birch', 1], ['tree_spruce', 1]], [['tree_oak', 6], ['tree_birch', 1], ['tree_dead', 0.6]], [['tree_oak', 8], ['tree_beech', 2], ['tree_dead', 0.4]],
-    [['tree_pine', 6], ['tree_spruce', 3], ['tree_beech', 1]], [['tree_spruce', 6], ['tree_pine', 3], ['tree_beech', 0.6]]];
+    [['tree_pine', 6], ['tree_spruce', 3], ['tree_beech', 1]], [['tree_spruce', 6], ['tree_pine', 3], ['tree_beech', 0.6]], [], [['tree_oak', 3], ['tree_birch', 5], ['tree_dead', 0.5]]];
   const pickTree = (r, x, z, y) => {
-    const L = TREES[r]; if ((r === 3 || r >= 6) && y > 88) return R() < 0.9 ? 'tree_spruce' : R() < 0.5 ? 'tree_pine' : 'tree_dead';
+    const L = TREES[r]; if ((r === 3 || r === 6 || r === 7) && y > 88) return R() < 0.9 ? 'tree_spruce' : R() < 0.5 ? 'tree_pine' : 'tree_dead';
     if (r === 7 && y < 32) return R() < 0.5 ? 'tree_beech' : R() < 0.6 ? 'tree_oak' : 'tree_birch';
     let s = 0; const w = L.map(([, q], i) => { const v = q * (0.35 + 1.3 * smooth(-0.3, 0.3, noise2(x / 70 + i * 19, z / 70))); s += v; return v; });
     let v = R() * s; for (let i = 0; i < L.length; i++) if ((v -= w[i]) <= 0) return L[i][0]; return L[0][0];
@@ -733,21 +766,22 @@ export function forestAt(x, z) {
   // риба: море, реки, езера
   for (let n = 0, t = 0; n < 260 && t < 20000; t++) {
     let x, z; const q = R();
-    if (q < 0.45) { x = 1200 + R() * 1150; z = Z0 + 60 + R() * (GEO.depth - 120); const k = gi(x, z); if (!SEA[k] || D_COAST[k] < 9 || D_COAST[k] > 80) continue; }
+    if (q < 0.45) { x = COAST0 + R() * COASTW; z = Z0 + 60 + R() * (GEO.depth - 120); const k = gi(x, z); if (!SEA[k] || D_COAST[k] < 9 || D_COAST[k] > 80) continue; }
     else if (q < 0.9) { const s = RV.segs[(R() * RV.segs.length) | 0]; if (s.h0 < 3.4) continue; x = s.ax; z = s.az; if (s.dep > 3) { const p = s.r === RIVER_PATHS.indexOf(DANUBE) ? 7 : 0, l = Math.sqrt(s.l2); x -= s.dz / l * p; z += s.dx / l * p; } }
     else { const l = LAKES[(R() * LAKES.length) | 0]; x = l.x + (R() - 0.5) * l.rx; z = l.z + (R() - 0.5) * l.rz; }
     if (boundaryDist(x, z) < 1 || crowded(x, z, 14)) continue; const w = waterAt(x, z); if (w < -1e3 || w - heightOnce(x, z) < 0.35) continue;
     add('fish_spot', x, z, 0.8 + R() * 0.5, w); n++;
   }
-  // първите минути около Плиска: достатъчно клони, кремък, камък, мед и плодове
-  const P0 = POIS.pliska;
-  for (const [type, cnt, r0, r1] of [['branch', 34, 80, 190], ['flint', 20, 80, 200], ['rock', 16, 90, 240], ['copper_vein', 9, 130, 280], ['bush_berry', 16, 80, 220], ['mushroom', 10, 90, 230], ['herb_sage', 12, 80, 220], ['tree_oak', 30, 84, 170], ['tree_birch', 24, 84, 180]])
-    for (let n = 0, t = 0; n < cnt && t < 900; t++) { const a = R() * 2 - 1, b = R() * 2 - 1, q = Math.sqrt(a * a + b * b); if (q > 1 || q * r1 < r0) continue; const x = P0.x + a * r1, z = P0.z + b * r1; if (!free(x, z) || demSlope(x, z) > 0.3 || crowded(x, z, 3.5)) continue; add(type, x, z, 0.85 + R() * 0.4); n++; }
+  // първите минути около Плиска и Онгъла: достатъчно клони, кремък, камък, мед и плодове
+  const FIRST = [['branch', 34, 80, 190], ['flint', 20, 80, 200], ['rock', 16, 90, 240], ['copper_vein', 9, 130, 280], ['bush_berry', 16, 80, 220], ['mushroom', 10, 90, 230], ['herb_sage', 12, 80, 220], ['tree_oak', 30, 84, 170], ['tree_birch', 24, 84, 180]];
+  const V0 = POIS.ongal_val, O0 = POIS.ongal, near = (P0, list) => { for (const [type, cnt, r0, r1] of list)
+    for (let n = 0, t = 0; n < cnt && t < 900; t++) { const a = R() * 2 - 1, b = R() * 2 - 1, q = Math.sqrt(a * a + b * b); if (q > 1 || q * r1 < r0) continue; const x = P0.x + a * r1, z = P0.z + b * r1; if (!free(x, z) || demSlope(x, z) > 0.3 || crowded(x, z, 3.5)) continue; add(type, x, z, 0.85 + R() * 0.4); n++; } };
+  near(POIS.pliska, FIRST); near(O0, FIRST); near(V0, [['branch', 22, 12, 85]]);
   // Вировете се отварят чак сега; находките по дъното са последни, за да не местят старите id.
   DEEP = 1; TILES.fill(null);
   for (const [type, cnt] of [['flint', 34], ['salt', 40], ['reed', 46]]) for (let n = 0, t = 0; n < cnt && t < 9000; t++) {
     let x, z; const u = R(), a = R(), b = R();
-    if (u < 0.5 || type === 'salt') { x = 1200 + a * 1150; z = Z0 + 60 + b * (GEO.depth - 120); const k = gi(x, z); if (!SEA[k] || D_COAST[k] < 24 || D_COAST[k] > 120) continue; }
+    if (u < 0.5 || type === 'salt') { x = COAST0 + a * COASTW; z = Z0 + 60 + b * (GEO.depth - 120); const k = gi(x, z); if (!SEA[k] || D_COAST[k] < 24 || D_COAST[k] > 120) continue; }
     else if (u < 0.8) { const s = RV.segs[(a * RV.segs.length) | 0]; if (s.h0 < 3.4) continue; x = s.ax + (b - 0.5) * s.h0; z = s.az + (b - 0.5) * s.h0; if (RV.at(x, z) && s.dep > 3) { const l = Math.sqrt(s.l2), p = 6 * b; x -= s.dz / l * p; z += s.dx / l * p; } }
     else { const l = LAKES[(a * LAKES.length) | 0]; x = l.x + (b - 0.5) * l.rx; z = l.z + (R() - 0.5) * l.rz; }
     if (boundaryDist(x, z) < 4 || crowded(x, z, 6)) continue; const w = waterAt(x, z), d = w - heightOnce(x, z); if (!(w > -1e3 && d > 2.4 && d < 9)) continue;

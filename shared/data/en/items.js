@@ -1,9 +1,24 @@
 // English items. Ladders are listed by tier 1..5, as in ../items.js.
 import accessories from './accessories.js';
-const out = { ...accessories };
+import { midEnglish } from '../mid-gear.js';
+const out = { ...accessories, ...midEnglish() };
 const add = (o) => { for (const id in o) out[id] = { name: o[id][0], desc: o[id][1] }; };
 const ladder = (base, rows) => rows.forEach(([name, desc], i) => { out[`${base}_${i + 1}`] = { name, desc }; });
 
+const fam = (slot, a, b, c) => add({ [`on_${slot}_heavy`]: a, [`on_${slot}_leather`]: b, [`on_${slot}_cloth`]: c });
+fam('hands', ["Wheelwright's Gloves", 'The palms are still sticky with resin.'], ['Hunting Gloves from the Liman', 'They smell of reeds and a good catch.'], ['Gloves of the Hearth', 'With these you lift a pot from the embers without shouting.']);
+fam('feet', ['Studded Moccasins', 'The mud pulls at them, but they come back.'], ['Reed-Walker Shoes', 'They step on wet ground as if it were dry.'], ['Warm Foot Wraps', 'Woven by the Dnieper, worn out on the road.']);
+fam('shoulders', ["Builder's Shoulders", 'They carried posts. Now they will carry blows.'], ['Wolf Shoulder Wrap', 'The wind from the liman does not get through it.'], ['Red Shoulder Scarf', 'By this the others know you in the smoke.']);
+fam('waist', ['Belt with a Bone Buckle', 'The buckle is carved from a stag antler.'], ["Rider's Sash", 'It tightens the waist and the thoughts before a gallop.'], ['Woven Sash of the Clan', 'Each pattern is a name that someone remembers.']);
+fam('head', ['Nasal Helmet from Ongal', 'The dent on the left was already there.'], ["Scout's Cap", 'Among the reeds it cannot be seen even up close.'], ['Kerchief with a Tamga', 'The sign is of the clan, the dust is of the road.']);
+fam('legs', ['Studded Leggings', 'They grip the horse, and he does not mind.'], ['Leggings for Long Riding', 'Worn through exactly where they should be.'], ['Thick Woolen Trousers', 'Nights by the Danube are damp. These are not.']);
+fam('chest', ['Bone Scale Armor', 'Cut from hooves, as the ancestors did on the steppe.'], ["Horseman's Coat", 'Light, so you can shoot backward at a gallop.'], ["Kolobar Pupil's Shirt", 'It is white until it has to be otherwise.']);
+add({
+  on_sword: ['Sword of the Rampart', 'It held the gate. Now it holds on to you.'], on_axe: ["Ohsun's Axe", 'It cut the posts. It cuts harder heads too.'],
+  on_staff: ['Staff of Fire Willow', 'It grew by the liman and remembers the water.'], on_dagger: ['Reed Knife', 'Quiet, thin, and always at hand.'], on_bow: ['Steppe Bow', 'Short, curved and furious. Made for the saddle.'],
+  on_cape: ['Cloak from Ongal', 'Eight days on the rampart, and not one drop inside.'], on_neck: ["Negavon's String of Stones", 'One stone for every ship he counted.'],
+  on_trinket: ['A Handful of Ongal Earth', 'Tied in a cloth, so you do not forget where you set out from.'], on_ring: ['Bridle Ring', 'The horse crossed the Danube. The ring stayed with you.'],
+});
 add({
   start_sword: ['Battered Short Sword', 'It survived Ongal, but not the whetstone.'],
   start_club: ['Knotty Club', 'Still smells of dogwood and spring.'],
@@ -54,7 +69,7 @@ add({ // Masterwork
   m_navi_staff: ['Crook of the Navi', 'Tied to it are the threads of fates never born.'],
   m_tamga_shield: ['Shield of the Clan Tamga', 'The whole clan stands behind its mark.'],
   m_wolf_cape: ['Mantle of the Wolf King', 'The pack makes way for you.'],
-  m_enyov_wreath: ['Midsummer Wreath', 'Whoever passes through it stays healthy the whole year.'],
+  m_enyov_wreath: ['Wreath of the Shortest Night', 'Whoever passes through it stays healthy the whole year.'],
   m_stone_mace: ['Stoneheart Mace', "The giant's heart is still beating, slowly."],
   m_falcon_bow: ['Bow “Stormbringer”', 'Its feathers bristle before thunder.'],
   m_silk_vest: ['Silken Secret', 'Spider silk in three layers will stop even an arrow.'],
@@ -136,7 +151,7 @@ add({ // Masterwork
   e_mornik_cape: ['Cloak of the Tide', 'Its hem is always wet, and it always comes back.'],
   e_mornik_pearl: ['Eye of the Deep', 'A pearl as big as a fist. Sometimes it blinks.'],
   // Bags
-  bag_6: ['Leather Purse', 'It hangs from the belt and jingles. Holds 6 items.'],
+  bag_6: ['Small Leather Pouch', 'It hangs from the belt and jingles. Holds 6 items.'],
   bag_8: ['Hempen Sack', 'Good for gathering herbs, and for getting into trouble. Holds 8 items.'],
   bag_10: ['Patterned Wool Bag', 'Woven among neighbors; the patterns keep thieves away. Holds 10 items.'],
   bag_12: ['Leather Saddlebags', 'Two mouths, one saddle. Holds 12 items.'],
@@ -228,14 +243,14 @@ add({ // Masterwork
   cooked_meat: ['Roast Meat', 'Crisp on the outside, smoky on the inside.'],
   cooked_fish: ['Ember-Grilled Fish', 'Cooked on mullein leaves.'],
   mushroom_stew: ['Mushroom Stew', 'With savory and patience.'],
-  pastarma: ['Pastirma', 'Beef cured beneath the saddle, seasoned with salt and more salt.'],
+  pastarma: ['Dried Meat', 'Beef cured beneath the saddle, seasoned with salt and more salt.'],
   fish_soup: ['Fisherman\'s Soup', 'A Danube recipe: more fish than water.'],
   kumis: ['Kumis', "Fermented mare's milk. The steppe in a cup."],
   honey_porridge: ['Millet Porridge with Honey', 'Food for a long vigil.'],
   kurban: ['Kurban Stew', 'A feast-day offering. Cooked for everyone, eaten together.'],
   banitsa: ['Coiled Banitsa', 'A pastry with honey. Your fortune is baked inside.'],
   rose_honey: ['Wild Rose Preserve', 'It smells like a May morning in Thrace.'],
-  wedding_roast: ['Cheverme', 'Lamb on the spit, turned slowly, until the mountain itself is hungry.'],
+  wedding_roast: ['Roast Lamb', 'Lamb on the spit, turned slowly, until the mountain itself is hungry.'],
   samodiva_tea: ['Mountain Tea with Edelweiss', 'Drink it in silence, facing the peak.'],
   hero_feast: ["Heroes' Feast", 'Meat, fish, honey, and song.'],
   // Potions

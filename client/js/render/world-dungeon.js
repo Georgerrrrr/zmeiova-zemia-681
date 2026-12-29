@@ -18,8 +18,8 @@ const SWAY = 1, WET = 2, METAL = 3; // GB.fl за материала тук
 export function makeLand(scene) {
   const own = new Set(), off = new Set();
   return {
-    add(...o) { scene.add(...o); for (const q of o) if (!q.isLight) own.add(q); }, remove(...o) { scene.remove(...o); for (const q of o) { own.delete(q); off.delete(q); } },
-    hide() { for (const q of own) if (q.visible) { q.visible = false; off.add(q); } }, show() { for (const q of off) q.visible = true; off.clear(); },
+    visible: true, add(...o) { scene.add(...o); for (const q of o) if (!q.isLight) own.add(q); }, remove(...o) { scene.remove(...o); for (const q of o) { own.delete(q); off.delete(q); } },
+    hide() { this.visible = false; for (const q of own) if (q.visible) { q.visible = false; off.add(q); } }, show() { this.visible = true; for (const q of off) q.visible = true; off.clear(); },
   };
 }
 

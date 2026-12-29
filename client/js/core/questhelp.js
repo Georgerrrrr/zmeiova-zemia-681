@@ -2,6 +2,7 @@
 import { state, bus } from './state.js';
 import { net } from './net.js';
 import { POIS } from '../../../shared/geo.js';
+import { T } from '../i18n/index.js';
 import { DUNGEON_LIST, dungeonAt } from '../../../shared/dungeons.js';
 import { ITEMS, MOBS, NPCS, QUESTS, RECIPES } from '../../../shared/data/index.js';
 
@@ -10,7 +11,7 @@ const asked = new Set();
 const nodes = {};            // предмет → [[x, z, радиус]]: ресурсите са част от света
 let world = null, ver = 0, key = '', cache = [], ox = 1e9, oz = 0;
 import('../../../shared/world.js').then((w) => { world = w; ver++; }).catch(() => {});
-bus.on('msg:mobAreas', (m) => { Object.assign(areas, m.areas); ver++; });
+bus.on('msg:mobAreas', (m) => { Object.assign(areas, m.areas); ver++; bus.emit('self', ['quests']); });
 bus.on('phase', (p) => { if (p !== 'game') { asked.clear(); key = ''; } });
 
 /** Близките точки стават една област. */
@@ -45,7 +46,7 @@ function mobSpots(ids) {
 }
 const recipeOf = (item) => Object.values(RECIPES).find((r) => r.out.item === item);
 function spotsOf(o, qid) {
-  if (o.kind === 'visit') { const p = POIS[o.poi]; return p ? [{ x: p.x, z: p.z, r: p.radius || 0 }] : []; }
+  if (o.kind === 'visit' || o.kind === 'defend') { const p = POIS[o.poi]; return p ? [{ x: p.x, z: p.z, r: p.radius || 0 }] : []; }
   if (o.kind === 'escort') { const on = [...state.ents.values()].some((e) => e.escort === qid && e.owner === state.me.id), p = on ? POIS[o.to] : npcSpot(QUESTS[qid].giver); return p ? [{ x: p.x, z: p.z, r: 0 }] : []; }
   if (o.kind === 'talk') { const p = npcSpot(o.npc); return p ? [p] : []; }
   { const id = MOBS[o.mob]?.dungeon || (o.kind === 'kill' && DUNGEON_LIST.find((d) => d.bosses.some((b) => b.mob === o.mob) || d.packs.some((p) => p.mobs.includes(o.mob)))?.id), g = id && world?.DUNGEON_GATES.find((q) => q.id === id); if (g) { const q = dungeonAt(state.pos.x, state.pos.z), b = q?.d.id === id && q.d.bosses.find((e) => e.mob === o.mob); return b ? [{ x: state.pos.x - q.x + b.x, z: state.pos.z - q.z + b.z, r: 0 }] : q?.d.id === id ? [] : [{ x: g.x, z: g.z, r: 0 }]; } }
@@ -78,6 +79,27 @@ export function questHelp() {
     spots.sort((p, r) => p.d - r.d); return { id: a.id, n: n + 1, ready: !!a.ready, spots };
   }).filter(Boolean);
   return cache;
+}
+const DIR = [T('на юг'), T('на югоизток'), T('на изток'), T('на североизток'), T('на север'), T('на северозапад'), T('на запад'), T('на югозапад')];
+/** Мястото с думи: „край Плиска“ или „на изток от Плиска, на 400 м“. Север е към по-малкото z. */
+export function placeText(x, z) {
+  let b = null, bd = 1e9; for (const id in POIS) { const p = POIS[id], d = Math.max(0, Math.hypot(p.x - x, p.z - z) - (p.radius || 0)) * (p.kind === 'city' ? 0.75 : 1); if (d < bd) { bd = d; b = p; } } if (!b) return ''; const name = b.kind === 'city' ? b.name : `„${b.name}“`; // извън градовете имената са с член: в кавички не се огъват
+  const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < (b.radius || 20) + 40) return T('край {name}', { name });
+  return T('{dir} от {name}, на около {n} м', { dir: DIR[Math.round(Math.atan2(dx, dz) / (Math.PI / 4) + 8) % 8], name, n: Math.round(d / 50) * 50 });
+}
+/** Къде се среща или събира целта, най-близкото място до героя; '' ако не е ясно или си личи от самата цел. */
+export function whereText(o, qid) {
+  if (!state.me || o.kind !== 'kill' && o.kind !== 'collect' && o.kind !== 'talk') return ''; const s = near(spotsOf(o, qid), state.pos.x, state.pos.z)[0]; if (!s) return ''; const p = placeText(s.x, s.z); if (!p) return '';
+  if (o.kind === 'talk') return T('Ще го намериш {place}.', { place: p }); const night = o.kind === 'kill' && MOBS[o.mob]?.night;
+  return o.kind === 'kill' ? (night ? T('Среща се {place}, само нощем.', { place: p }) : T('Среща се {place}.', { place: p })) : s.raw ? T('Изработва се. Суровината е {place}.', { place: p }) : T('Търси {place}.', { place: p });
+}
+/** Кои текущи цели се движат от този враг или това място: [{ name, text, k, n }]. */
+export function progressOf({ mob, node }) {
+  const out = []; for (const a of state.me?.quests?.active || []) if (!a.ready) QUESTS[a.id]?.objectives.forEach((o, i) => {
+    const n = o.count || 1, k = a.progress?.[i] || 0; if (k >= n) return;
+    const hit = mob ? o.kind === 'kill' ? o.mob === mob : o.kind === 'collect' && !o.node && !!ITEMS[o.item] && dropsOf(o.item).includes(mob) : o.kind === 'collect' && (o.node ? o.node === node : !!world?.NODE_TYPES[node]?.drops.some((d) => d.item === o.item));
+    if (hit) out.push({ name: QUESTS[a.id].name, o, k, n });
+  }); return out;
 }
 /** Мобовете, които някоя поръка търси сега (за миникартата). */
 export function wantedMobs() { const s = new Set(); for (const a of state.me?.quests?.active || []) if (!a.ready) QUESTS[a.id]?.objectives.forEach((o, i) => { if ((a.progress?.[i] || 0) >= (o.count || 1)) return; if (o.kind === 'kill') s.add(o.mob); else if (o.kind === 'collect' && ITEMS[o.item]) for (const m of dropsOf(o.item)) s.add(m); }); return s; }

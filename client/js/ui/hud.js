@@ -1,8 +1,8 @@
 // Постоянният екран: портрет, цел, лента, миникарта, поръки, известия, смърт, тъч бутони.
 import { codeOf, keyName, onKeys } from '../core/keys.js';
-import { questHelp } from '../core/questhelp.js';
+import { questHelp, progressOf } from '../core/questhelp.js';
 import { ABILITIES, AURAS, CLASSES, MOBS, NPCS, QUESTS } from '../../shared/data/index.js';
-import { REGIONS, GCD_MS, FOOD_SLOTS, dayFraction, isNight } from '../../shared/constants.js';
+import { REGIONS, GCD_MS, FOOD_SLOTS, isNight } from '../../shared/constants.js';
 import { xpForLevel, GEAR_LOW } from '../../shared/formulas.js';
 import { perk } from '../../shared/data/races.js';
 import { POIS, CITIES } from '../../shared/geo.js';
@@ -13,7 +13,9 @@ import { itemSlot, nameEl } from './gear.js';
 import { mine, cooldownOf } from './ability.js';
 import { auraCard, itemCard, textCard } from './tips.js';
 import { objective, item, pick, poiName, mobIcon, resOf, countItem, npcCity, escortOf } from './names.js';
-import { isTracked } from './win/hero.js';
+import { objectives } from './win/hero.js';
+import { focused, isTracked, setFocus } from './focus.js';
+import { HORO_MS } from '../../shared/horo.js';
 import { createMinimap } from './minimap.js';
 import { createChat } from './chat.js';
 import { createLayout, ghosts } from './layout.js';
@@ -53,7 +55,7 @@ export function createHud(ctx) {
       if (hold) { if (!c && performance.now() < hold) return; hold = 0; key = undefined; setClass(el, 'cut', false); }
       const k = c ? c.ability + c.start : null; if (c) setText(tm, sec(c.end - now())); if (k === key) return; key = k; anim?.cancel(); anim = null; if (!c) { setShown(el, false); return; }
       const a = pick(ABILITIES, c.ability), n = now(), d = Math.max(1, c.end - c.start), k0 = Math.max(0, Math.min(1, (n - c.start) / d)), safe = foe && !(c.kick ?? !c.tele); setClass(el, 'safe', safe);
-      setText(t, c.ability === 'mount' ? T('Викаш коня…') : c.ability === 'ride' ? T('Конска поща към {poi}', { poi: poiName(c.to) }) : a?.name || T('Изричане')); setVar(el, '--cc', safe ? '#7d8087' : foe ? '#d9a12e' : a?.color || '#e8b94a'); setShown(el, true);
+      setText(t, c.ability === 'mount' ? T('Викаш коня…') : c.ability === 'ride' ? T('Конска поща към {poi}', { poi: poiName(c.to) }) : c.ability === 'gather' ? T('Събираш…') : c.ability === 'horo' ? T('Хоро: още малко до силата') : a?.name || T('Изричане')); setVar(el, '--cc', safe ? '#7d8087' : foe ? '#d9a12e' : a?.color || '#e8b94a'); setShown(el, true);
       anim = f.animate?.([{ transform: `scaleX(${k0})` }, { transform: 'scaleX(1)' }], { duration: Math.max(1, c.end - n), fill: 'forwards' });
     }, cut() { anim?.cancel(); anim = null; hold = performance.now() + 600; setClass(el, 'cut', true); setText(t, T('Прекъснато')); setText(tm, ''); setShown(el, true); } };
   }
@@ -85,7 +87,7 @@ export function createHud(ctx) {
   function push(i, mouse) {
     const c = cells[i], m = state.me; if (!c.id || !m || m.dead) return; setClass(c.n, 'dn', true); if (mouse) addEventListener('pointerup', () => release(i), { once: true }); else held.add(i); blink(c.fl, 260);
     const a = mine(c.id, m), t = now(), e = state.ents.get(state.targetId); if (!a || a.gcd === false || a.level > m.level || a.cost > (m.res ?? 0) || m.cast || Math.max(m.gcdUntil || 0, m.cooldowns?.[c.id] || 0) > t) return;
-    if (a.target === 'enemy' && (!e || e.dead || e.kind === 'npc' || a.range > 0 && Math.hypot(e.x - state.pos.x, e.z - state.pos.z) > a.range + 1)) return;
+    if (a.target === 'enemy' && (!e || e.dead || e.kind === 'npc' || a.range > 0 && Math.hypot(e.x - state.pos.x, e.z - state.pos.z) > a.range + 1 || a.minRange && Math.hypot(e.x - state.pos.x, e.z - state.pos.z) < a.minRange)) return;
     guess = { t, until: t + GCD_MS }; cellsR(m);
   }
   function release(i) { held.delete(i); setTimeout(() => { if (!held.has(i)) setClass(cells[i].n, 'dn', false); }, 70); }
@@ -113,6 +115,7 @@ export function createHud(ctx) {
   const subs = h('div', { class: 'subs', hidden: true }); let subT = 0;
   bus.on('subtitle', (m) => { if (!m?.text || !store.get('subs', true) || state.phase !== 'game' || ctx.isOpen('npc')) return; fill(subs, m.name ? h('b', null, `${m.name}: `) : null, m.text); setShown(subs, true); clearTimeout(subT); subT = setTimeout(() => setShown(subs, false), Math.max(1800, Math.min(12000, (m.dur || 0) + 700))); });
   const el = h('div', { class: 'hud', hidden: true }, low, danger, subs, pf, tf, pt, right, chat.el, dock, micro, prompt, touch, air, toasts, err, cmsg, feed, banner, invite, death);
+  setTimeout(() => ctx.root.append(popEl, wt));
   // ---------- подредба: на голям екран картата, поръките и изричането са отделни части ----------
   dock.prepend(cast.el); const layout = createLayout(ctx, ctx.root, [
     { id: 'player', name: T('Рамка на героя'), icon: 'person', el: pf, nom: [306, 140], py: 0, auto: true }, { id: 'target', name: T('Рамка на целта'), icon: 'target', el: tf, nom: [250, 94], py: 0, auto: true, pad: 24, ghost: ghosts.target }, { id: 'party', name: T('Дружина'), icon: 'people', el: pt, nom: [190, 162], py: 0, auto: true, ghost: ghosts.party },
@@ -138,7 +141,7 @@ export function createHud(ctx) {
   });
   function dangerOff() { clearTimeout(dT); setClass(danger, 'on', false); dAn?.cancel(); dAn = null; }
   bus.on('danger', (e) => { if (!e?.on || state.me?.dead) return dangerOff(); clearTimeout(dT); const ms = Math.max(200, +e.left || 1500); setClass(danger, 'on', true); dAn?.cancel(); dAn = dBar.animate?.([{ transform: 'scaleX(1)' }, { transform: 'scaleX(0)' }], { duration: ms, fill: 'forwards' }); dT = setTimeout(dangerOff, ms + 8000); });
-  bus.on('phase', () => { dangerOff(); fight = null; guess = null; });
+  bus.on('phase', () => { hov = null; hoverR(); pop(null); dangerOff(); fight = null; guess = null; });
   bus.on('ev:castStop', (e) => { if (!e.kicked) return; if (e.src === state.me?.id) cast.cut(); else if (e.src === state.targetId) tCast.cut(); }); bus.on('target', () => tCast.set(null));
   // ---------- известия ----------
   function toast(text, kind = 'info') {
@@ -171,7 +174,7 @@ export function createHud(ctx) {
   // ---------- обновяване ----------
   let D = new Set(['all']), region = null, look = '', tSig = '', trSig = '', dead = false, clkN = null, t2 = 0, charId = null;
   const dirty = (k) => { for (const x of k) D.add(x); };
-  bus.on('phase', (p) => { setShown(el, p === 'game'); if (p === 'game') { D.add('all'); region = null; if (state.me && charId !== state.me.charId) { charId = state.me.charId; known = null; loadSeen(charId, state.me.seen); chat.clear(); chat.add({ ch: 'system', text: state.isTouch ? T('Добре дошъл в 681 година. Плъзни пръст вляво, за да тръгнеш.') : T('Добре дошъл в 681 година. Enter пише в чата, F1 показва помощта.') }); } lands(); reveal(state.pos.x, state.pos.z); } });
+  bus.on('phase', (p) => { setShown(el, p === 'game'); if (p === 'game') { D.add('all'); region = null; if (state.me && charId !== state.me.charId) { charId = state.me.charId; known = null; loadSeen(charId, state.me.seen); chat.clear(); chat.add({ ch: 'system', text: state.isTouch ? T('Добре дошъл в лято 680. Плъзни пръст вляво, за да тръгнеш.') : T('Добре дошъл в лято 680. Enter пише в чата, F1 показва помощта.') }); } lands(); reveal(state.pos.x, state.pos.z); } });
   // Мъглата на картата: посетените места са открити, новите парчета земя се записват при героя.
   let seenT = 0; onSeenChange((d) => { clearTimeout(seenT); seenT = setTimeout(() => { if (state.phase === 'game') net.send({ t: 'seen', d }); }, 1500); });
   function lands() { const v = state.me?.visited || []; if (v.length >= CITIES.length) return revealAll(); for (const id of [...v, ...(state.me?.discovered || [])]) if (POIS[id]) reveal(POIS[id].x, POIS[id].z); }
@@ -183,26 +186,60 @@ export function createHud(ctx) {
     const all = m.quests?.active || [];
     if (known) for (const a of all) if (!known.has(a.id) && questHelp().find((q) => q.id === a.id)) setTimeout(() => { toast(T('Поръката е отбелязана на картата'), 'quest'); arrows.get(a.id)?.n.classList.add('new'); }, 900);
     known = new Set(all.map((a) => a.id));
-    const act = all.filter((q) => isTracked(q.id)).slice(0, Math.max(2, Math.min(5, Math.floor((innerHeight - 310) / 78 / layout.scale('quests'))))), dg = m.dungeon && DUNGEONS[m.dungeon.id], s = JSON.stringify([m.dungeon, act, all.length, act.map((a) => esc.get(a.id))]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
+    const fid = focused(), act = all.filter((q) => isTracked(q.id)).sort((a, b) => (b.id === fid) - (a.id === fid) || !!b.ready - !!a.ready).slice(0, Math.max(2, Math.min(5, Math.floor((innerHeight - 310) / 78 / layout.scale('quests'))))), dg = m.dungeon && DUNGEONS[m.dungeon.id], s = JSON.stringify([m.dungeon, fid, act, all.length, act.map((a) => esc.get(a.id))]); if (s === trSig) return; trSig = s; arrows.clear(); arT = 0;
     fill(tr, dg ? h('div', { class: 'tq dgl' }, h('b', null, h('span', null, LANG === 'en' ? dg.en : dg.name)), dg.bosses.map((b) => { const ok = m.dungeon.killed.includes(b.mob); return h('small', { class: ok ? 'good' : '' }, `${ok ? '✓' : '•'} ${pick(MOBS, b.mob)?.name || b.mob}`); }), h('small', { class: m.dungeon.done ? 'good' : 'dim' }, m.dungeon.done ? T('Подземието е превзето. Изходът е отворен.') : T('Останали врагове: {n}', { n: m.dungeon.left }))) : null, act.map((a) => {
-      const q = pick(QUESTS, a.id); if (!q) return null; const c = npcCity(q.turnIn), num = h('i', { class: 'qn' + (a.ready ? ' rd' : '') }, a.ready ? '?' : all.indexOf(a) + 1), ar = h('i', { class: 'qar', hidden: true }), ds = h('em', null, '');
-      const n = h('button', { class: 'tq' + (a.ready ? ' rd' : ''), title: T('Покажи на картата'), onclick: () => ctx.open('map', { quest: a.id }) }, h('b', null, num, h('span', null, q.name), h('span', { class: 'qd' }, ar, ds)), a.ready ? h('small', { class: 'good' }, T('Върни се при {name}{name2}', { name: pick(NPCS, q.turnIn)?.name || '', name2: c ? ` (${c.name})` : '' })) : q.objectives.map((o, i) => { const t = objective(o), k = Math.min(t.n, a.progress?.[i] || 0); const row = h('small', { class: k >= t.n ? 'done' : '' }, `${t.text}${t.n > 1 ? ` ${k}/${t.n}` : ''}`); if (o.kind !== 'escort' || k >= t.n) return row; const [tx, c2] = escText(a.id); return [row, h('small', { class: 'escl ' + c2 }, tx)]; }));
+      const q = pick(QUESTS, a.id); if (!q) return null; const c = npcCity(q.turnIn), num = a.ready ? h('i', { class: 'qn rd' }, '?') : null, ar = h('i', { class: 'qar', hidden: true }), ds = h('em', null, '');
+      const n = h('button', { class: 'tq' + (a.ready ? ' rd' : '') + (a.id === fid ? ' foc' : ' dimq'), title: T('Клик: какво да правя'), onclick: () => { if (popId === a.id) return pop(null); setFocus(a.id); trSig = ''; D.add('quests'); pop(a.id); } }, h('b', null, num, h('span', null, q.name), h('span', { class: 'qd' }, ar, ds)), a.ready ? h('small', { class: 'good' }, T('Върни се при {name}{name2}', { name: pick(NPCS, q.turnIn)?.name || '', name2: c ? ` (${c.name})` : '' })) : q.objectives.map((o, i) => { const t = objective(o), k = Math.min(t.n, a.progress?.[i] || 0); const row = h('small', { class: k >= t.n ? 'done' : '' }, `${t.text}${t.n > 1 ? ` ${k}/${t.n}` : ''}`); if (o.kind !== 'escort' || k >= t.n) return row; const [tx, c2] = escText(a.id); return [row, h('small', { class: 'escl ' + c2 }, tx)]; }));
       arrows.set(a.id, { n, ar, ds }); return n;
     }));
   }
-  /** Стрелките сочат спрямо погледа: нагоре значи напред. */
+  // ---------- какво да правя: кратко описание до списъка ----------
+  const popEl = h('div', { class: 'qpop hud-solid', hidden: true }); let popId = null, popSig = '';
+  function pop(id) { popId = id; popSig = ''; popR(); }
+  function popR() {
+    const m = state.me, a = popId && m?.quests?.active.find((x) => x.id === popId), q = a && pick(QUESTS, a.id), at = a && arrows.get(a.id)?.n; if (!q || !at?.isConnected || m.dead) { popId = null; return setShown(popEl, false); }
+    const s = JSON.stringify([a, m.level]) + questHelp().find((x) => x.id === a.id)?.spots[0]?.x; if (s !== popSig) {
+      popSig = s; const c = npcCity(q.turnIn), who = pick(NPCS, q.turnIn)?.name || '';
+      fill(popEl, h('header', null, h('h4', null, q.name), h('button', { class: 'ib', 'aria-label': T('Затвори'), onclick: () => pop(null) }, h('b', null, '×'))), a.ready ? h('p', { class: 'good' }, T('Готово! Върни се при {name}{name2}', { name: who, name2: c ? ` (${c.name})` : '' })) : [objectives(q, a), h('p', { class: 'dim' }, T('После се върни при {name}{name2}', { name: who, name2: c ? ` (${c.name})` : '' }))],
+        h('div', { class: 'acts' }, btn(T('Карта'), () => ctx.open('map', { quest: a.id }), 'small gold', 'map'), btn(T('Цялата история'), () => ctx.open('quests', { id: a.id }), 'small', 'quest')));
+    }
+    setShown(popEl, true); const r = at.getBoundingClientRect(), W = popEl.offsetWidth, h_ = popEl.offsetHeight, x = r.left - W - 8 > 4 ? r.left - W - 8 : Math.min(innerWidth - W - 4, r.right + 8); popEl.style.left = Math.max(4, x) + 'px'; popEl.style.top = Math.max(4, Math.min(innerHeight - h_ - 4, r.top)) + 'px';
+  }
+  // ---------- какво е това под мишката ----------
+  const wt = h('div', { class: 'wtip', hidden: true }); let hov = null, hovSig = '', mxy = null;
+  const wtAt = () => { const W = wt.offsetWidth, h_ = wt.offsetHeight, x = mxy[0] + 20, y = mxy[1] + 22; wt.style.transform = `translate(${Math.round(x + W > innerWidth - 4 ? mxy[0] - W - 12 : x)}px,${Math.round(y + h_ > innerHeight - 4 ? mxy[1] - h_ - 12 : y)}px)`; };
+  addEventListener('pointermove', (e) => { mxy = [e.clientX, e.clientY]; if (!wt.hidden) wtAt(); }, true);
+  const TOOLS = { axe: T('Трябва ти брадва'), pickaxe: T('Трябва ти кирка') };
+  bus.on('hover', (o) => { hov = o; hoverR(); });
+  function hoverR() {
+    if (!hov || !mxy || state.isTouch || state.phase !== 'game') { hovSig = ''; return setShown(wt, false); }
+    const e = hov.ent, m = state.me, t = hov.def, P = e?.kind === 'mob' && !e.escort ? progressOf({ mob: e.mob }) : hov.node ? progressOf({ node: hov.node.type }) : [], need = t?.tool && !(m.inventory || []).some((s) => s && item(s.item).tool?.kind === t.tool);
+    const sig = JSON.stringify([e?.id, e?.dead, e?.loot, e?.level, hov.node?.id, need, P.map((p) => [p.k, p.name])]); if (sig !== hovSig) {
+      hovSig = sig; const d = e?.kind === 'mob' ? pick(MOBS, e.mob) : e?.kind === 'npc' ? pick(NPCS, e.npc) : null, bad = d && e.kind === 'mob' && !e.escort && d.behavior === 'hostile';
+      fill(wt, h('b', { class: bad ? 'foe' : e ? '' : 'thing' }, e ? cleanName(e) || d?.name || '' : t.name), e ? h('small', null, [e.kind === 'npc' ? d?.title : e.kind === 'life' ? e.title : e.level ? T('ниво {level}', { level: e.level }) : '', e.dead && e.loot ? T('има плячка') : ''].filter(Boolean).join(' · ')) : need ? h('small', { class: 'bad' }, TOOLS[t.tool]) : null,
+        P.map((p) => { const ob = objective(p.o); return h('p', { class: 'wq' }, h('span', null, p.name), h('small', null, `${ob.text} ${p.k}/${p.n}`)); }));
+    }
+    setShown(wt, true); wtAt();
+  }
+  let sayT = 0; bus.on('lifeSay', (m) => { if (ctx.isOpen('npc')) return; fill(subs, h('b', null, `${m.name}: `), m.text); setShown(subs, true); clearTimeout(subT); clearTimeout(sayT); sayT = setTimeout(() => setShown(subs, false), 2200 + m.text.length * 55); });
+  /** На 120 мс: накъде сочи всяка стрелка и колко остава. */
   function arrowsR(t) {
     if (t < arT || !arrows.size) return; arT = t + 120; const H = questHelp();
     for (const [id, a] of arrows) {
-      const s = H.find((q) => q.id === id)?.spots[0]; setShown(a.ar, !!s); if (!s) { setText(a.ds, ''); continue; } const dx = s.x - state.pos.x, dz = s.z - state.pos.z, d = Math.hypot(dx, dz), here = d <= Math.max(6, s.r);
-      setText(a.ds, here ? T('тук') : T('{n} м', { n: Math.round(d) })); setClass(a.ar, 'here', here); a.ar.style.transform = here ? '' : `rotate(${((state.camYaw || 0) - Math.atan2(dx, dz)).toFixed(2)}rad)`;
+      const s = a.to = H.find((q) => q.id === id)?.spots[0]; setShown(a.ar, !!s); if (!s) { setText(a.ds, ''); continue; } const d = Math.hypot(s.x - state.pos.x, s.z - state.pos.z); a.here = d <= Math.max(6, s.r);
+      setText(a.ds, a.here ? T('тук') : T('{n} м', { n: Math.round(d) })); setClass(a.ar, 'here', a.here);
     }
+    if (focused() !== arrows.fid) { arrows.fid = focused(); trSig = ''; D.add('quests'); } if (popId) popR(); aim();
+  }
+  /** Всеки кадър: стрелките сочат спрямо погледа, нагоре значи напред. */
+  function aim() {
+    for (const a of arrows.values()) { if (!a.to) continue; const r = a.here ? '' : `rotate(${((state.camYaw || 0) - Math.atan2(a.to.x - state.pos.x, a.to.z - state.pos.z)).toFixed(3)}rad)`; if (r !== a.was) a.ar.style.transform = a.was = r; }
   }
   function targetR() {
-    const e = state.targetId === state.me?.id ? { ...state.me, kind: 'player' } : state.ents.get(state.targetId); setShown(tf, !!e); if (!e) { tSig = ''; return; }
+    const e = state.targetId === state.me?.id ? { ...state.me, kind: 'player' } : state.ents.get(state.targetId) || state.lifeOf?.(state.targetId); setShown(tf, !!e); if (!e) { tSig = ''; return; }
     const d = e.kind === 'mob' ? pick(MOBS, e.mob) : e.kind === 'npc' ? pick(NPCS, e.npc) : null, duel = state.duel?.with.id === e.id, sig = [e.id, e.name, e.level, e.pvp, e.boss, duel].join(); if (sig !== tSig) {
-      tSig = sig; const foe = e.kind === 'mob' ? (d?.behavior === 'escort' || e.escort ? 'friend' : d?.behavior) : e.kind === 'player' && (e.pvp || duel) ? 'hostile' : 'friend'; tf.title = e.kind === 'player' && e.id !== state.me.id ? T('Клик: какво можеш с този юнак') : ''; tf.className = `tf hud-solid ${e.kind === 'player' && e.id !== state.me.id ? 'pl ' : ''}${foe}${e.boss ? ' boss' : ''}${e.elite ? ' elite' : ''}`; setText(tName, cleanName(e) || d?.name || ''); const rk = e.boss ? 'skull' : e.elite ? 'star' : e.kind === 'player' ? pick(CLASSES, e.classId)?.icon : null; fill(tRank, rk ? ico(rk) : null); setShown(tRank, !!rk); setVar(tRank, '--cc', e.kind === 'player' ? pick(CLASSES, e.classId)?.color || '' : ''); setText(tSub, e.boss ? T('Страшилище') : e.elite ? T('Водач') : e.kind === 'npc' ? d?.title || '' : e.kind === 'player' ? pick(CLASSES, e.classId)?.name || '' : ''); setText(tLvl, e.level ?? ''); const diff = (e.level || 0) - state.me.level; setVar(tLvl, 'color', foe === 'friend' || !e.level ? '#ffe9a8' : diff >= 6 ? '#ff5a4a' : diff >= 3 ? '#ffa04a' : diff >= -3 ? '#ffe26b' : diff >= -8 ? '#8fe06a' : '#b8b0a0');
-      fill(tMed, e.kind === 'player' ? portrait(e) : e.kind === 'npc' ? npcPortrait(d) : h('span', { class: 'mobico', style: { '--cc': d?.behavior === 'escort' ? '#3f7a3a' : /^#[0-9a-f]{3,8}$/i.test(d?.model?.color || '') ? d.model.color : '#8a6b3a' } }, ico(e.kind === 'grave' ? 'tomb' : d?.behavior === 'escort' ? 'person' : mobIcon(d)))); setVar(tRes.el, '--rc', e.kind === 'player' ? resOf(e.classId).color : '#3f7fd6');
+      tSig = sig; const foe = e.kind === 'mob' ? (d?.behavior === 'escort' || e.escort ? 'friend' : d?.behavior) : e.kind === 'player' && (e.pvp || duel) ? 'hostile' : 'friend'; tf.title = e.kind === 'player' && e.id !== state.me.id ? T('Клик: какво можеш с този юнак') : ''; tf.className = `tf hud-solid ${e.kind === 'player' && e.id !== state.me.id ? 'pl ' : ''}${foe}${e.boss ? ' boss' : ''}${e.elite ? ' elite' : ''}`; setText(tName, cleanName(e) || d?.name || ''); const rk = e.boss ? 'skull' : e.elite ? 'star' : e.kind === 'player' ? pick(CLASSES, e.classId)?.icon : null; fill(tRank, rk ? ico(rk) : null); setShown(tRank, !!rk); setVar(tRank, '--cc', e.kind === 'player' ? pick(CLASSES, e.classId)?.color || '' : ''); setText(tSub, e.boss ? T('Страшилище') : e.elite ? T('Водач') : e.kind === 'npc' ? d?.title || '' : e.kind === 'life' ? e.title : e.kind === 'player' ? pick(CLASSES, e.classId)?.name || '' : ''); setText(tLvl, e.level ?? ''); const diff = (e.level || 0) - state.me.level; setVar(tLvl, 'color', foe === 'friend' || !e.level ? '#ffe9a8' : diff >= 6 ? '#ff5a4a' : diff >= 3 ? '#ffa04a' : diff >= -3 ? '#ffe26b' : diff >= -8 ? '#8fe06a' : '#b8b0a0');
+      fill(tMed, e.kind === 'player' ? portrait(e) : e.kind === 'npc' ? npcPortrait(d) : h('span', { class: 'mobico', style: { '--cc': d?.behavior === 'escort' ? '#3f7a3a' : /^#[0-9a-f]{3,8}$/i.test(d?.model?.color || '') ? d.model.color : '#8a6b3a' } }, ico(e.kind === 'grave' ? 'tomb' : e.kind === 'life' ? 'person' : d?.behavior === 'escort' ? 'person' : mobIcon(d)))); setVar(tRes.el, '--rc', e.kind === 'player' ? resOf(e.classId).color : '#3f7fd6');
     }
     setShown(tHp.el, e.maxHp > 0 && e.kind !== 'grave'); { const v = e.dead ? 0 : e.hp || 0, mx = e.maxHp || 1; tHp.set(v, mx, e.dead ? T('Повален') : `${Math.round(v)} / ${Math.round(mx)} · ${Math.ceil(v / mx * 100)}%`); } setShown(tRes.el, e.kind === 'player' && e.maxRes > 0); if (e.maxRes) tRes.set(e.res || 0, e.maxRes); tBad.tick(e.auras, e.id); tGood.tick(e.auras, e.id); tCast.set(e.cast && e.cast.end > now() ? e.cast : null);
   }
@@ -220,7 +257,7 @@ export function createHud(ctx) {
       let u = m.cooldowns?.[id] || 0; const gcd = !isI && a?.gcd !== false && gu > Math.max(t, u); if (gcd) u = gu;
       if (u > t) { const left = u - t; if (c.gcd !== gcd) stopSweep(c); c.gcd = gcd; sweep(c, u, gcd ? Math.max(GCD_MS, left) : fresh && a ? Math.max(left, cooldownOf(a, m) * 1000) : left); setText(c.tm, gcd ? '' : left < 9e4 ? Math.ceil(left / 1000) : fmtTime(left)); }
       else { if (c.anims) { if (!c.gcd && c.max > 1500) blink(c.fl, 600); stopSweep(c); } setText(c.tm, ''); }
-      const n = isI ? countItem(m, id.slice(5)) : 0, low = isI ? !n : !a || a.level > m.level; setText(c.q, isI ? n : ''); setClass(c.n, 'locked', low); setClass(c.n, 'nores', !low && a && a.cost > (m.res ?? 0)); setClass(c.n, 'far', !low && a && a.target === 'enemy' && dist != null && a.range > 0 && dist > a.range + 1);
+      const n = isI ? countItem(m, id.slice(5)) : 0, low = isI ? !n : !a || a.level > m.level; setText(c.q, isI ? n : ''); setClass(c.n, 'locked', low); setClass(c.n, 'nores', !low && a && a.cost > (m.res ?? 0)); setClass(c.n, 'far', !low && a && a.target === 'enemy' && dist != null && (a.range > 0 && dist > a.range + 1 || a.minRange > dist));
     }
   }
   function deathR(m) { if (!!m.dead === dead) return; dead = !!m.dead; setShown(death, dead); near(state.near); if (dead) { const b = btn(T('Събуди се'), () => net.send({ t: 'respawn' }), 'gold big', 'sun'); fill(death, h('div', { class: 'dbox' }, h('span', { class: 'deco' }), h('h2', null, T('Падна в битка')), h('p', null, T('Тангра още не те вика. Вещите ти остават при теб, а картата помни къде падна.')), h('p', { class: 'dim' }, T('Ще се събудиш в най-близкото селище.')), b)); setTimeout(() => b.focus(), 600); ctx.closeAll(); } }
@@ -240,11 +277,11 @@ export function createHud(ctx) {
     if (has('bar')) row2R(); if (has('inventory')) near(state.near); if (has('talentPoints')) { const b = micro.querySelector('[data-w=talents]'); setClass(b, 'glow', m.talentPoints > 0); setAttr(b, 'data-n', m.talentPoints > 0 ? m.talentPoints : ''); }
     const dg = dungeonAt(state.pos.x, state.pos.z)?.d; if (dg && region !== dg.id) { region = dg.id; const en = LANG === 'en'; setText(reg, en ? dg.en : dg.name); announce(en ? dg.en : dg.name, en ? dg.loreEn : dg.lore, 'reg'); }
     if (!dg && m.region !== region) { region = m.region; const r = pick(REGIONS, region); setText(reg, r?.name || T('Незнайна земя')); if (r && !all) announce(r.name, T('{sub} · нива {level}–{level2}', { sub: r.sub, level: r.level[0], level2: r.level[1] }), 'reg'); }
-    D.clear(); deathR(m); cellsR(m); swingR(); targetR(); partyR(); pGood.tick(m.auras); pBad.tick(m.auras); cast.set(m.ride && state.ride?.end > now() ? { ability: 'ride', to: state.ride.to, start: state.ride.start, end: state.ride.end } : m.cast && m.cast.end > now() ? m.cast : null); mini.tick();
+    D.clear(); deathR(m); cellsR(m); swingR(); targetR(); partyR(); pGood.tick(m.auras); pBad.tick(m.auras); cast.set(m.ride && state.ride?.end > now() ? { ability: 'ride', to: state.ride.to, start: state.ride.start, end: state.ride.end } : m.cast && m.cast.end > now() ? m.cast : m.blessAt > now() ? { ability: 'horo', start: m.blessAt - HORO_MS, end: m.blessAt } : null); mini.tick();
     const t = performance.now(); arrowsR(t); if (t > t2) {
-      t2 = t + 1000; const n = now(), night = isNight(n), f = dayFraction(n) * 24; if (night !== clkN) { clkN = night; fill(clkI, ico(night ? 'moon' : 'sun', night ? '#bcd3ff' : '#ffd23e')); } setText(clkT, `${String(Math.floor(f)).padStart(2, '0')}:${f % 1 < 0.5 ? '00' : '30'}`); const fps = store.get('fps', false); setShown(net_, fps); if (fps) setText(net_, T('{fps} кадъра · {ping} мс', { fps: state.fps ?? '–', ping: state.ping || 0 }));
+      t2 = t + 1000; const n = now(), night = isNight(n); if (night !== clkN) { clkN = night; fill(clkI, ico(night ? 'moon' : 'sun', night ? '#bcd3ff' : '#ffd23e')); } const lt = new Date(); setText(clkT, `${String(lt.getHours()).padStart(2, '0')}:${String(lt.getMinutes()).padStart(2, '0')}`); clock.title = night ? T('Часът при теб. В света сега е нощ.') : T('Часът при теб. В света сега е ден.'); const fps = store.get('fps', false); setShown(net_, fps); if (fps) setText(net_, T('{fps} кадъра · {ping} мс', { fps: state.fps ?? '–', ping: state.ping || 0 }));
       for (const s of foods.querySelectorAll('[data-u]')) { const l = +s.dataset.u - n; if (l <= 0) { D.add('foods'); break; } setText(s, fmtTime(l)); } explore(); for (const b of micro.children) setClass(b, 'on', ctx.isOpen(b.dataset.w));
     }
   }
-  return { el, layout, tick, spin: mini.turn, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); D.add('bar'); t2 = 0; } };
+  return { el, layout, tick, popClose: () => !!popId && (pop(null), true), spin() { mini.turn(); aim(); }, dirty, toast, announce, chat, dirtyTrack() { trSig = ''; D.add('quests'); D.add('bar'); t2 = 0; } };
 }

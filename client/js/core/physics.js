@@ -46,6 +46,9 @@ export function structsNear(x, z) {
   }
   return near;
 }
+/** Горната повърхност на скала или жила над точка (x, z): ниска заоблена гърбица; -Infinity извън нея. */
+export function rockTop(n, x, z) { const s = n.scale || 1, d = Math.hypot(x - n.x, z - n.z) / (1.15 * s); return d >= 1 ? -Infinity : n.y + s * (0.22 + 0.95 * Math.sqrt(1 - d * d)); }
+const isRock = (n) => NODE_TYPES[n.type].tool === 'pickaxe' && NODE_TYPES[n.type].radius && !state.nodesDown.has(n.id);
 /** Най-високата опора под краката (терен, под, покрив, ниска стена), не по-висока от y+step. */
 export function groundAt(x, z, y = Infinity, step = 0.55) {
   let g = heightAt(x, z);
@@ -54,6 +57,7 @@ export function groundAt(x, z, y = Infinity, step = 0.55) {
     toLocal(x, z, s); const t = topOf(s, p, l.x, l.z);
     if (t > g && t <= y + step) g = t;
   }
+  for (const n of nodesNear(x, z, 2.6)) if (isRock(n)) { const t = rockTop(n, x, z); if (t > g && t <= y + step) g = t; }
   for (const c of townNear(x, z)) {
     if (!c.h || c.base + c.h > y + step) continue;
     if (inTown(c, x, z, 0)) g = Math.max(g, c.base + c.h);
@@ -82,6 +86,7 @@ const box = { x: 0, z: 0, rot: 0 };
 function collide(p) {
   for (const n of nodesNear(p.x, p.z, 4)) {
     const t = NODE_TYPES[n.type]; if (!t.radius || state.nodesDown.has(n.id)) continue;
+    if (t.tool === 'pickaxe') { const r = t.radius * (n.scale || 1), d = Math.hypot(p.x - n.x, p.z - n.z) || 1, k = Math.min(1, r / d); if (p.y >= rockTop(n, n.x + (p.x - n.x) * k, n.z + (p.z - n.z) * k) - 0.55) continue; }
     if (p.y < n.y + 3) pushCircle(p, n.x, n.z, t.radius * (n.scale || 1));
   }
   for (const c of townNear(p.x, p.z)) {

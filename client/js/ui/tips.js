@@ -50,7 +50,7 @@ export function abilityCard(id, { me, bare } = {}) {
   const cd = cooldownOf(a, me), low = me && !knows(me, a), from = giver(id);
   return h('div', { class: 'card', style: { '--q': a.color || '#d8a93a' } },
     bare ? null : h('header', null, h('span', { class: 'slot big' }, spellIcon(a)), h('div', null, h('h4', null, a.name), h('small', null, a.classId ? pick(CLASSES, a.classId)?.name : a.common ? T('За всеки герой') : T('Дар на рода')))),
-    h('p', { class: 'row' }, h('span', null, a.cost ? `${a.cost} ${resOf(me?.classId || a.classId).name.toLowerCase()}` : T('Без разход')), h('span', null, a.range > 0 && a.target !== 'self' ? T('{range} м', { range: num(a.range) }) : T('Върху теб'))),
+    h('p', { class: 'row' }, h('span', null, a.cost ? `${a.cost} ${resOf(me?.classId || a.classId).name.toLowerCase()}` : T('Без разход')), h('span', null, a.range > 0 && a.target !== 'self' ? a.minRange ? T('от {min} до {range} м', { min: num(a.minRange), range: num(a.range) }) : T('{range} м', { range: num(a.range) }) : T('Върху теб'))),
     h('p', { class: 'row' }, h('span', null, a.castTime ? T('{castTime} сек', { castTime: num(a.castTime) }) : T('Мигновено')), h('span', null, cd ? T('Презареждане {cd} сек', { cd: num(cd) }) : '')),
     line(a.desc), parts, low && !bare ? line(from ? T('Дава се от талант „{name}“', { name: from.name }) : T('Научаваш го на ниво {level}', { level: a.level }), 'bad') : null);
 }

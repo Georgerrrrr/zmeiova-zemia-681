@@ -20,7 +20,7 @@ export const inventory = {
       fill(tabs, Object.entries(F).map(([k, [t, ic]]) => h('button', { class: 'chip' + (q === k ? ' on' : ''), title: t, 'aria-label': t, onclick: () => { q = k; render(); } }, ico(ic), h('span', null, t))));
     }
     function sort() { // подреждане с поредица от размени: вид, качество, име
-      const rank = { weapon: 0, armor: 1, tool: 2, potion: 3, food: 4, material: 5, trophy: 6, bag: 7, misc: 8 }, inv = state.me.inventory.map((s) => s && { ...s });
+      const rank = { food: 0, potion: 1, weapon: 2, armor: 3, tool: 4, material: 5, trophy: 6, bag: 7, misc: 8 }, inv = state.me.inventory.map((s) => s && { ...s });
       const want = inv.filter(Boolean).sort((a, b) => { const x = item(a.item), y = item(b.item); return (rank[x.type] ?? 9) - (rank[y.type] ?? 9) || (y.quality || 0) - (x.quality || 0) || x.name.localeCompare(y.name, LANG) || b.qty - a.qty; });
       const moves = []; for (let i = 0; i < want.length; i++) { if (inv[i] === want[i]) continue; const j = inv.indexOf(want[i], i); if (j < 0 || (inv[i] && inv[i].item === inv[j].item)) continue; [inv[i], inv[j]] = [inv[j], inv[i]]; moves.push([j, i]); }
       moves.slice(0, 60).forEach(([from, to], k) => setTimeout(() => net.send({ t: 'moveItem', from, to }), k * 35));

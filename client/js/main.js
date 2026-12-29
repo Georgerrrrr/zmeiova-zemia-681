@@ -8,13 +8,14 @@ import { net, connect, setSnapSink } from './core/net.js';
 import { interp, dashAt } from './core/interp.js';
 import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
+import { createIntro } from './core/intro.js';
 import { step, groundAt } from './core/physics.js';
 import { horoPose } from '../shared/horo.js';
 import { rideRoute, ridePose } from '../shared/ride.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
 import { clearLine } from '../shared/los.js';
-import { heightAt, waterAt, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, POIS, STATIONS } from '../shared/world.js';
+import { heightAt, waterAt, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, POIS, START_CITY, STATIONS } from '../shared/world.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -66,7 +67,7 @@ async function setupComposer() {
   composer = new EffectComposer(renderer, rt);
   { const c = composer, a = c.renderTarget1, b = c.renderTarget2, draw = c.render.bind(c); a.depthTexture?.dispose(); a.depthTexture = null; a.depthBuffer = false; a.samples = 0; // MSAA и дълбочина само там, където се рисува сцената
     c.render = (d) => { c.writeBuffer = a; c.readBuffer = b; draw(d); }; }
-  composer.addPass(new RenderPass(scene, camera)); composer.addPass(new WorldPost(camera, world.uniforms));
+  composer.addPass(new RenderPass(scene, camera)); composer.addPass(new WorldPost(camera, world.uniforms, S.quality === 'ultra' ? world.volume : null));
   composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth / 2, innerHeight / 2), 0.28, 0.6, 0.92));
   composer.addPass(new SMAAPass()); // след сиянието, преди тоналната крива: доизглажда ръбовете, които MSAA не лови (алфа, отблясъци)
   composer.addPass(new OutputPass()); resize();
@@ -117,6 +118,9 @@ function runRide(dt, r) {
   if (!input.dragging()) { let d = (p.yaw - cam.yaw) % (Math.PI * 2); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; if (now() - lookedAt > 2500) { cam.yaw += d * Math.min(1, dt * 1.6); cam.pitch += (0.3 - cam.pitch) * Math.min(1, dt * 1.2); } } // камерата сама се връща зад коня
   ents.setTransform(me().id, p.x, p.y, p.z, p.yaw, anim, speedNow); lastMove = 0; lastSent = '';
 }
+/** Тичане само напред: спира с напред, назад или със същия клавиш. */
+let autoRun = false;
+function setAutoRun(on) { if (on === autoRun) return; autoRun = on; bus.emit('msg:toast', { t: 'toast', kind: 'info', text: on ? T('Тичаш сам напред. Напред или назад спира.') : T('Спря да тичаш сам.') }); }
 /** Следване: тича след избрания играч, докато сам не тръгнеш, не удариш или не го изгубиш. */
 let following = false;
 function follow(id) {
@@ -134,7 +138,8 @@ function updatePlayer(dt) {
   if (m.ride && !m.dead) return runRide(dt, m.ride); route = null;
   if (dash && !m.dead) return runDash(dt);
   if (dash) { Object.assign(body, { x: dash.tx, y: heightAt(dash.tx, dash.tz), z: dash.tz }); dash = null; }
-  const a = typing ? { x: 0, y: 0, turn: 0 } : input.axis(), mods = auraMods(), t = now();
+  const a = typing ? { x: 0, y: 0, turn: 0, free: false } : input.axis(), mods = auraMods(), t = now();
+  if (autoRun) { if (m.dead || Math.abs(a.y) > 0.1 || a.free) setAutoRun(false); else { a.y = 1; if (a.x) { a.x *= 0.7; a.y = 0.7; } } }
   if (m.dead) a.x = a.y = 0;
   const keys = Math.hypot(a.x, a.y) > 0.12, lead = keys || m.dead ? (state.follow && follow(null), null) : followTo(), wish = keys || !!lead;
   if (wish) { emoteSit = false; if (gathering) stopGather(); pickUntil = 0; if (m.cast && !casting.moveSent) { casting.moveSent = true; net.send({ t: 'cancelCast' }); } }
@@ -238,7 +243,11 @@ function tabTarget(back = false) {
   let q = c.find((k) => !tabSeen.includes(k.e.id)); if (!q) { tabSeen = []; q = c.find((k) => k.e.id !== state.targetId) || c[0]; }
   tabSeen.push(q.e.id); pickTarget(q.e.id); return q.e;
 }
-function pickTarget(id) { setTarget(id); net.send({ t: 'target', id }); }
+const isLife = (id) => typeof id === 'string' && id.startsWith('life:');
+state.lifeOf = (id) => (isLife(id) ? ents.lifeOf(id) : null);
+function pickTarget(id) { setTarget(id); net.send({ t: 'target', id: isLife(id) ? null : id }); }
+/** Заговаря минувач: той спира, обръща се и отговаря. */
+function talkLife(id) { const r = ents.lifeTalk(id, me().name); if (r) bus.emit('lifeSay', r); return !!r; }
 function setAttack(on) { attacking = on; if (on) { if (!hostile(state.ents.get(state.targetId)) && !tabTarget()) { attacking = false; return; } faceUntil = now() + 1200; } net.send({ t: 'attack', on: attacking }); }
 function cast(slot) {
   const m = me(); if (!m || m.dead) return; const b = m.bar?.[slot]; if (!b) return;
@@ -250,7 +259,7 @@ function castAbility(id) {
   if (ab.target === 'enemy' && !hostile(state.ents.get(tgt))) tgt = tabTarget()?.id;
   if (ab.target !== 'self' && tgt) faceUntil = now() + 900 + (ab.castTime || 0) * 1000;
   stopGather(); casting.moveSent = false;
-  net.send({ t: 'cast', ability: id, tgt: tgt ?? null });
+  net.send({ t: 'cast', ability: id, tgt: isLife(tgt) ? null : tgt ?? null });
 }
 function jump() { if (dash || me()?.dead || body.under) return; emoteSit = false; if ((body.grounded || body.swimming) && myStamina() > K.STAMINA.jump && !auraMods().stop) { body.vy = K.JUMP_V; body.grounded = false; if (body.swimming) { body.vy = 4; body.swimming = false; body.y += 0.3; } } }
 function doDodge() {
@@ -264,7 +273,7 @@ function gatherTick() {
   if (!gathering || now() - lastGather < 700) return;
   const n = gathering; if (state.nodesDown.has(n.id) || Math.hypot(n.x - body.x, n.z - body.z) > K.INTERACT_RANGE + 1) { stopGather(); return; }
   lastGather = now(); turnTo(Math.atan2(n.x - body.x, n.z - body.z), 1); net.send({ t: 'gather', node: n.id });
-  const tool = NODE_TYPES[n.type].tool; gatherAnim = tool === 'axe' ? 'chop' : tool === 'pickaxe' ? 'mine' : 'pick'; pickUntil = now() + 650;
+  const tool = NODE_TYPES[n.type].tool; gatherAnim = tool === 'axe' ? 'chop' : tool === 'pickaxe' ? 'mine' : 'pick'; pickUntil = now() + (tool ? 650 : K.PICK_MS); casting.moveSent = false;
   if (!tool) stopGather();
 }
 function startGather(n) { if (me().mounted) net.send({ t: 'mount', on: false }); gathering = n; gatherTick(); }
@@ -280,6 +289,7 @@ function findNear() {
     if (e.loot) { put('loot', e.id, d - 2, T('Вземи плячката: {name}', { name: e.name })); continue; }
     if (e.kind === 'npc') put('npc', e.id, d - 1.5, T('Говори с {name}', { name: e.name })); else if (e.kind === 'grave' && (e.owner == null || e.owner === me().charId)) put('grave', e.id, d - 1, T('Претърси: {name}', { name: e.name }));
   }
+  { const w = state.lifeOf(state.targetId), d = w ? dist(w) : 99; if (d < K.INTERACT_RANGE) put('life', w.id, d - 1.2, T('Говори с {name}', { name: w.name })); }
   for (const n of nodesNear(body.x, body.z, K.INTERACT_RANGE)) {
     if (state.nodesDown.has(n.id)) continue; const t = NODE_TYPES[n.type], d = Math.hypot(n.x - body.x, n.z - body.z) - (t.radius || 0) * (n.scale || 1);
     if (d < 2.3) put('node', n.id, d, `${t.tool === 'axe' ? T('Сечи') : t.tool === 'pickaxe' ? T('Копай') : n.type === 'fish_spot' ? T('Лови риба') : T('Събери')}: ${t.name}`, n);
@@ -302,6 +312,7 @@ function interact() {
   const n = state.near; if (!n || me().dead) return;
   if (n.kind === 'npc' || n.kind === 'grave') net.send({ t: 'interact', id: n.id });
   else if (n.kind === 'node') { if (gathering?.id === n.id) stopGather(); else startGather(n.ref); }
+  else if (n.kind === 'life') talkLife(n.id);
   else if (n.kind === 'altar') net.send({ t: 'altar', poi: n.id });
   else if (n.kind === 'dgate' || n.kind === 'dleave') return; // влиза се с крачка през портала
   else if (n.kind === 'loot') net.send({ t: 'lootOpen', id: n.id });
@@ -309,11 +320,12 @@ function interact() {
 }
 const ray = new THREE.Raycaster(), v2 = new THREE.Vector2();
 /** Каквото е под мишката, но не и през стена или хълм. */
-function pickSeen() { const id = ents.pick(ray), e = id != null && state.ents.get(id); if (!e) return id; const c = camera.position; return clearLine({ heightAt, colliderAt, boulderAt, down: state.nodesDown }, c.x, c.y, c.z, e.x, e.y + 1.4, e.z) ? id : null; }
+function pickSeen() { const id = ents.pick(ray), e = id != null && (state.ents.get(id) || state.lifeOf(id)); if (!e) return id; const c = camera.position; return clearLine({ heightAt, colliderAt, boulderAt, down: state.nodesDown }, c.x, c.y, c.z, e.x, e.y + 1.4, e.z) ? id : null; }
 function click(x, y, button) {
   if (state.phase !== 'game') return;
   v2.set(x, y); ray.setFromCamera(v2, camera);
   const id = pickSeen();
+  if (isLife(id)) { pickTarget(id); talkLife(id); return; }
   if (id != null && id !== me().id) {
     const e = state.ents.get(id), same = state.targetId === id; pickTarget(id);
     if (e?.kind === 'player' && button === 2 && !hostile(e)) return bus.emit('playerMenu', { id, x: (x + 1) / 2 * innerWidth, y: (1 - y) / 2 * innerHeight });
@@ -327,10 +339,12 @@ function click(x, y, button) {
 let cursorName = '';
 function setCursor(n) { if (n !== cursorName) { cursorName = n; bus.emit('cursor', n); } }
 function hoverCursor() {
-  if (input.dragging()) return setCursor('camera'); if (!input.overWorld()) return setCursor('default');
-  v2.set(input.mouse.x, input.mouse.y); ray.setFromCamera(v2, camera); const id = pickSeen(), e = id != null && id !== me().id && state.ents.get(id);
+  const tell = (h) => bus.emit('hover', h), w = state.targetId; if (isLife(w) && !ents.lifeOf(w)) setTarget(null);
+  if (input.dragging()) { tell(null); return setCursor('camera'); } if (!input.overWorld()) { tell(null); return setCursor('default'); }
+  v2.set(input.mouse.x, input.mouse.y); ray.setFromCamera(v2, camera); const id = pickSeen(); if (isLife(id)) { tell({ ent: ents.lifeOf(id) }); return setCursor('talk'); }
+  const e = id != null && id !== me().id && state.ents.get(id); if (e) tell({ ent: e });
   if (e) return setCursor(e.loot ? 'loot' : e.kind === 'npc' ? 'talk' : hostile(e) || e.kind === 'mob' && !e.dead && e.anim !== 'dead' && !e.escort ? 'attack' : e.kind === 'player' ? 'player' : e.kind === 'grave' ? 'loot' : 'default');
-  const n = world.pickNode(ray, 30), t = n && NODE_TYPES[n.type]; setCursor(t ? (t.tool === 'axe' ? 'chop' : t.tool === 'pickaxe' ? 'mine' : 'pick') : 'default');
+  const n = world.pickNode(ray, 30), t = n && NODE_TYPES[n.type]; tell(t ? { node: n, def: t } : null); setCursor(t ? (t.tool === 'axe' ? 'chop' : t.tool === 'pickaxe' ? 'mine' : 'pick') : 'default');
 }
 
 initFullscreen(() => { if (state.phase === 'game' && !ui.isOpen('menu')) { ui.closeAll(); ui.toggle('menu'); } });
@@ -341,7 +355,7 @@ const input = createInput(canvas, {
   click,
   key(code, e) {
     if (state.phase !== 'game') return;
-    if (code === 'Escape') { if (!ui.closeAll()) ui.toggle('menu'); return; }
+    if (code === 'Escape') { if (ui.closeAll()) return; if (state.targetId != null) return pickTarget(null); ui.toggle('menu'); return; }
     if (code === 'F8') return ui.toggle('admin'); if (code === 'ShiftRight') code = 'ShiftLeft'; const does = actionFor({ code, altKey: e?.altKey }) || code;
     if (WINDOWS.has(does)) return ui.toggle(does);
     if (/^bar\d+$/.test(does)) { const i = +does.slice(3); bus.emit('barKey', i); return cast(i); }
@@ -351,6 +365,7 @@ const input = createInput(canvas, {
       case 'interact': interact(); break;
       case 'attack': setAttack(!attacking); break;
       case 'jump': jump(); break;
+      case 'autorun': setAutoRun(!autoRun); break;
       case 'ControlLeft': case 'ControlRight': ui.ctrl(doDodge); break; // в интерфейса Ctrl + клик е преглед на предмет
       case 'dodge': doDodge(); break;
       case 'sheathe': net.send({ t: 'sheathe', on: !me().sheathed }); break;
@@ -408,17 +423,36 @@ const ui = createUI({ root: $('ui'), state, bus, net, actions });
 // ---------- събития ----------
 bus.on('enter', () => {
   Object.assign(body, state.pos, { vy: 0, vx: 0, vz: 0, grounded: true, swimming: false, under: false }); cam.y = body.y + 1.75; cam.yaw = heading = state.pos.yaw;
-  dodge = null; dash = null; gathering = null; attacking = false; emoteSit = false;
+  dodge = null; dash = null; autoRun = false; gathering = null; attacking = false; emoteSit = false;
   ents.spawn(playerAsEnt()); for (const id of state.nodesDown) world.setNodeAlive(id, false);
 });
 const live = new Set();
 bus.on('entAdd', (e) => { if (live.has(e.id)) ents.remove(e.id); live.add(e.id); ents.spawn(e); if (e.dead) e.anim = 'dead'; });
 bus.on('entUpd', (u) => ents.patch(u.id, u));
 bus.on('entDel', (id) => { live.delete(id); ents.remove(id); interp.remove(id); });
-let myId = null, downSeen = new Set();
+/** Нов герой в първия град вижда началото веднъж: камерата идва откъм реката над вала. */
+const intro = createIntro({ root: $('ui'), camera, path: () => {
+  const c = home, v = POIS.ongal_val, s = POIS.romei_stan, up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z];
+  return { eye: [up(s.x + 85, s.z + 95, 26), up(s.x + 5, s.z + 62, 17), up(s.x - 55, s.z - 30, 24), up(v.x + 14, v.z + 34, 15), up(v.x + 4, v.z - 45, 19), [0, 0, 0]], look: [up(s.x, s.z + 40, 4), up(s.x - 70, s.z + 5, 4), up(v.x, v.z, 4), up(v.x, v.z - 25, 5), up(c.x, c.z, 5), [0, 0, 0]] };
+} });
+bus.on('enter', () => {
+  const m = me(), key = 'introSeen'; if (m.level > 1 || m.xp || m.quests?.done?.length || m.quests?.active?.length || Math.hypot(state.pos.x - home.x, state.pos.z - home.z) > 90 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  let seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch { /* без памет */ } if (seen.includes(m.name)) return;
+  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start();
+});
+let siege = 0, myId = null, downSeen = new Set();
 bus.on('reset', () => { for (const id of live) ents.remove(id); live.clear(); interp.clear(); if (myId != null) ents.remove(myId); for (const id of downSeen) world.setNodeAlive(id, true); downSeen.clear(); });
 bus.on('enter', () => { myId = me().id; downSeen = new Set(state.nodesDown); });
-bus.on('ev:nodeDown', (e) => { downSeen.add(e.node); world.setNodeAlive(e.node, false); }); bus.on('ev:nodeUp', (e) => { downSeen.delete(e.node); world.setNodeAlive(e.node, true); });
+bus.on('ev:siege', (e) => { siege = e.on ? now() + 120e3 : 0; });
+bus.on('ev:nodeDown', (e) => { downSeen.add(e.node); world.setNodeAlive(e.node, false); treeFx(e.node); });
+/** Листа и прах, когато дървото удари земята, и после, когато короната се разпилее. */
+function treeFx(id) {
+  const f = world.fallOf?.(id); if (!f) return; const V = ents.vfx, R = Math.random, n = S.quality === 'low' ? 12 : 30, C = f.needles ? ['#4f6b3a', '#3d5a30'] : ['#8fae4a', '#b79a3c', '#6f9040'];
+  const at = (k) => { const l = f.h * k; return [f.x + Math.sin(f.a) * l * Math.cos(f.up), f.y + 0.4 + l * Math.sin(f.up), f.z + Math.cos(f.a) * l * Math.cos(f.up)]; };
+  const leaves = (m, up) => { if (!f.bare) for (let i = 0; i < m; i++) { const [x, y, z] = at(0.4 + R() * 0.6); V.emit(x + (R() - 0.5) * 3, y + R() * 1.4, z + (R() - 0.5) * 3, (R() - 0.5) * 2.4, up + R() * 1.8, (R() - 0.5) * 2.4, V.SP.leaf, C[(R() * C.length) | 0], 0.16, 0.1, 1.3 + R(), { g: 2.2, drag: 1.4, add: 0 }); } };
+  const dust = (m) => { for (let i = 0; i < m; i++) { const [x, y, z] = at(0.15 + R() * 0.85); V.emit(x, y - 0.2, z, (R() - 0.5) * 2.6, 0.4 + R() * 0.5, (R() - 0.5) * 2.6, V.SP.smoke, '#a8987a', 0.4, 1.7, 0.9 + R() * 0.5, { add: 0, a: 0.34 }); } };
+  setTimeout(() => { if (state.phase === 'game') { leaves(n, 1.4); dust(n / 2); } }, 1330); setTimeout(() => { if (state.phase === 'game') { leaves(n * 2, 0.8); dust(n / 2); } }, 3250);
+} bus.on('ev:nodeUp', (e) => { downSeen.delete(e.node); world.setNodeAlive(e.node, true); });
 bus.on('ev:nodeHit', (e) => world.hitNode(e.node));
 bus.on('ev', (e) => {
   if (e.dash && e.src !== me()?.id) interp.dash(e.src, e.dash);
@@ -472,8 +506,8 @@ bus.on('msg:duel', (m) => { if (state.ents.has(m.with.id)) ents.patch(m.with.id,
 bus.on('msg:duelEnd', (m) => { if (state.ents.has(m.with.id)) ents.patch(m.with.id, { duel: false }); setAttack(false); });
 bus.on('ev:boss', (e) => speak({ who: 'mob', def: e.mob, when: e.phase > 1 ? 'boss_phase' : 'aggro', pos: state.ents.get(e.id) }));
 
-// ---------- меню: камерата обикаля Плиска ----------
-const home = POIS.pliska || Object.values(POIS)[0]; let menuT = 0;
+// ---------- меню: камерата обикаля първия стан ----------
+const home = POIS[START_CITY] || Object.values(POIS)[0]; let menuT = 0;
 let shot = false; actions.menuShot = (on) => { shot = on; };
 function menuCamera(dt) {
   menuT += dt;
@@ -492,12 +526,13 @@ function frame(t) {
   const dt = Math.min(0.1, Math.max(0.0001, (t - last) / 1000)); last = t; frames++;
   if (t - fpsT > 1000) { fps = frames * 1000 / (t - fpsT); fpsT = t; frames = 0; state.fps = Math.round(fps); adapt(); }
   const playing = state.phase === 'game' && me();
-  const timeMs = playing ? state.serverTime() : K.DAY_MS * 0.33;
+  const timeMs = playing ? (intro.on ? intro.time(state.serverTime(), K.DAY_MS) : state.serverTime()) : K.DAY_MS * 0.33;
   let focus = home;
   if (playing) {
     updatePlayer(dt); portalStep(t); gatherTick(); signals();
     interp.update(dt, state.serverTime(), (id, x, y, z, yaw, sp, t) => { const e = state.ents.get(id); if (e) ents.setTransform(id, x, y, z, yaw, e.dead ? 'dead' : (t.dash ? (t.dash.leap ? 'jump' : 'sprint') : e.anim) || 'idle', sp); }, heightAt);
     updateCamera(dt); focus = state.pos;
+    if (intro.on) { const c = camera.position, f = new THREE.Vector3(0, 0, -6).applyQuaternion(camera.quaternion).add(c); if (intro.update(dt, { eye: [c.x, c.y, c.z], look: [f.x, f.y, f.z] })) focus = { x: camera.position.x, y: camera.position.y, z: camera.position.z }; }
     audio.setListener({ x: body.x, y: body.y, z: body.z, yaw: cam.yaw, anim, mounted: me().mounted });
     if (t > slow) {
       slow = t + 200;
@@ -505,7 +540,7 @@ function frame(t) {
       const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
       world.setQuestNodes?.(wantedNodes()); if (!state.isTouch) hoverCursor();
       const hr = nearHoro();
-      audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
+      audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
     }
   } else menuCamera(dt);
   camera.updateMatrixWorld();
@@ -542,4 +577,4 @@ if (state.solo) {
   let tried = false; bus.on('msg:error', () => { if (state.phase === 'login' && !tried) { tried = true; actions.login('register', 'solo', 'solo-681'); } });
   actions.login('login', 'solo', 'solo-681');
 }
-window.__game = { state, net, audio, actions, body, cam, world, ents, renderer, ui, bus, scene, camera, get fps() { return fps; } };
+window.__game = { intro, state, net, audio, actions, body, cam, world, ents, renderer, ui, bus, scene, camera, get fps() { return fps; } };

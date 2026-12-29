@@ -5,6 +5,7 @@ import { Geo } from './models-geo.js';
 import { heightAt, colliderAt, isWalkable, waterAt, poiAt } from '../../../shared/world.js';
 import { NPCS } from '../../../shared/data/npcs.js';
 import { horoPose } from '../../../shared/horo.js';
+import { nameFor, jobName, line } from './life-talk.js';
 
 const S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (b - a), pickOf = (a) => a[(Math.random() * a.length) | 0];
 const COUNT = { low: 2, medium: 5, high: 8, ultra: 10 }, RACES = { bulgar: ['bulgar', 'bulgar', 'slav'], slav: ['slav', 'slav', 'thracian'], roman: ['romei', 'thracian', 'romei'], port: ['romei', 'slav', 'thracian'] };
@@ -27,12 +28,12 @@ function person(kind, style) {
   if (kind === 'child') { over.kid = true; look.beard = 0; if (!f) over.head = Math.random() < 0.6 ? { kind: 'lowcap', col: pickOf(DYE) } : { kind: 'kalpak', fur: pickOf(['#3a2a1e', '#8a6a4a', '#d8ccb0']), top: c }; }
   return { kind: 'life', race, look, classId, over, bareHead: true, faceId: 'life' + kind + ((Math.random() * 4) | 0), scale: kind === 'child' ? R(0.62, 0.74) : 1, child: kind === 'child', job: kind };
 }
-export function createLife({ ents, spawn, remove, setTransform, action, vfx, self, quality }) {
+export function createLife({ ents, spawn, remove, setTransform, action, vfx, self, quality, target }) {
   const W = []; let city = null, scan = 0, uid = 0, was = null;
   const free = (x, z) => isWalkable(x, z) && !colliderAt(x, z, 0.65) && waterAt(x, z) < heightAt(x, z) + 0.02;
   function clear(x0, z0, x1, z1) { const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / 0.8); let y = heightAt(x0, z0); for (let i = 1; i <= n; i++) { const x = x0 + (x1 - x0) * i / n, z = z0 + (z1 - z0) * i / n; if (!free(x, z)) return false; const h = heightAt(x, z); if (Math.abs(h - y) > 0.55) return false; y = h; } return true; }
   function goal(w) { for (let i = 0; i < 10; i++) { const a = R(0, 6.283), d = w.child ? R(4, 11) : R(8, 26), x = w.x + S(a) * d, z = w.z + C(a) * d; if (Math.hypot(x - city.x, z - city.z) < city.radius * 0.8 && clear(w.x, w.z, x, z)) { w.tx = x; w.tz = z; w.wait = 0; return; } } w.wait = R(1, 3); }
-  function add(p, kind, d0 = 9, d1 = 34) { for (let i = 0; i < 14; i++) { const a = R(0, 6.283), d = R(d0, d1), x = p.x + S(a) * d, z = p.z + C(a) * d; if (Math.hypot(x - city.x, z - city.z) > city.radius * 0.78 || !free(x, z)) continue; const e = person(kind || KIND[W.length % KIND.length], city.style), w = { id: 'life:' + uid++, job: e.job, child: e.child, x, z, tx: x, tz: z, wait: R(0, 3), sp: 0, yaw: R(-3, 3), top: e.child ? R(2.4, 3.4) : e.job === 'menci' ? 1.05 : R(1.2, 1.5) }; spawn({ ...e, id: w.id, x, y: heightAt(x, z), z, yaw: w.yaw, hp: 1, maxHp: 1, level: 1 }); W.push(w); return w; } return null; }
+  function add(p, kind, d0 = 9, d1 = 34) { for (let i = 0; i < 14; i++) { const a = R(0, 6.283), d = R(d0, d1), x = p.x + S(a) * d, z = p.z + C(a) * d; if (Math.hypot(x - city.x, z - city.z) > city.radius * 0.78 || !free(x, z)) continue; const e = person(kind || KIND[W.length % KIND.length], city.style), w = { id: 'life:' + uid++, job: e.job, child: e.child, x, z, tx: x, tz: z, wait: R(0, 3), sp: 0, yaw: R(-3, 3), top: e.child ? R(2.4, 3.4) : e.job === 'menci' ? 1.05 : R(1.2, 1.5) }; w.name = nameFor(e.race, e.look.sex === 'f', e.child, new Set(W.map((o) => o.name))); w.title = jobName(w.job); spawn({ ...e, id: w.id, name: w.name, x, y: heightAt(x, z), z, yaw: w.yaw, hp: 1, maxHp: 1, level: 1 }); W.push(w); return w; } return null; }
   // ---------- жителите се хващат на хорото след последния играч ----------
   const HORO = { low: 2, medium: 5, high: 5, ultra: 5 }; let ringScan = 0, H = null, hN = 0;
   function horoWatch(dt, me, now, q) {
@@ -65,7 +66,7 @@ export function createLife({ ents, spawn, remove, setTransform, action, vfx, sel
     if (scan <= 0) { scan = 1.2; const c = poiAt(me.x, me.z); city = c?.kind === 'city' ? c : null; let near = 0; for (const o of ents.values()) if (o.e.kind === 'player' && o.dist < 45) near++; const want = city ? Math.max(0, COUNT[q] - Math.max(0, near - 12)) : 0; if (was !== city) was = city; for (let i = W.length - 1; i >= 0; i--) if (Math.hypot(W[i].x - me.x, W[i].z - me.z) > (city ? 62 : 45)) drop(i); if (city) for (let i = W.length - 1; i >= 0 && W.length > want; i--) { const o = ents.get(W[i].id); if (!W[i].ring && !(W[i].danced && o && o.g.visible && o.dist < 40)) drop(i); } if (W.length < want) add(me); }
     horoWatch(dt, me, now, q);
     for (const w of W) {
-      const o = ents.get(w.id); if (!o) continue; if (w.ring) { w.danced = true; dancer(w, o, dt, now); continue; } if (w.on) { w.on = 0; o.e.horo = null; w.tx = w.x; w.tz = w.z; } let v = 0; const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
+      const o = ents.get(w.id); if (!o) continue; if (w.talk) { if (w.ring || Math.hypot(me.x - w.x, me.z - w.z) > 6.5 || !held(w.id)) { w.talk = false; w.wait = R(1, 2.5); w.tx = w.x; w.tz = w.z; } else { w.sp += -w.sp * Math.min(1, dt * 8); w.yaw = Math.atan2(me.x - w.x, me.z - w.z); setTransform(w.id, w.x, heightAt(w.x, w.z), w.z, w.yaw, 'idle', w.sp); continue; } } if (w.ring) { w.danced = true; dancer(w, o, dt, now); continue; } if (w.on) { w.on = 0; o.e.horo = null; w.tx = w.x; w.tz = w.z; } let v = 0; const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
       if (w.wait > 0) { w.wait -= dt; if (w.wait <= 0 && city) goal(w); } else if (d < 0.35) { w.wait = w.child ? R(0.4, 2.5) : R(2, 7); if (o.dist < 30 && Math.random() < 0.45) action(o, w.child ? pickOf(['cheer', 'wave']) : w.job === 'menci' || w.job === 'guard' ? 'idle' : pickOf(['interact', 'wave']), {}); }
       else { const mx = me.x - w.x, mz = me.z - w.z, md = Math.hypot(mx, mz); v = md < 1.5 && mx * dx + mz * dz > 0 ? 0 : Math.min(w.top, 0.5 + d * 1.2); w.yaw = Math.atan2(dx, dz); if (!v && (w.stuck = (w.stuck || 0) + dt) > 2.5) { w.stuck = 0; w.wait = 0.2; } }
       w.sp += (v - w.sp) * Math.min(1, dt * 5); if (d > 0.01 && w.sp > 0.02) { const k = Math.min(1, w.sp * dt / d); w.x += dx * k; w.z += dz * k; }
@@ -73,5 +74,9 @@ export function createLife({ ents, spawn, remove, setTransform, action, vfx, sel
     }
     for (const o of ents.values()) if (o.e.kind === 'npc' && o.h && o.dist < 45) work(o, dt, me);
   }
-  return { update, list: W };
+  const held = (id) => target() === id;
+  /** Човекът спира, обръща се и казва нещо. → { name, text } или null, ако е далеч или играе хоро. */
+  function talk(id, hero) { const w = W.find((o) => o.id === id), o = ents.get(id), me = ents.get(self())?.g.position; if (!w || !o || !me || w.ring || Math.hypot(me.x - w.x, me.z - w.z) > 6) return null; w.talk = true; action(o, w.said == null && !w.child ? 'wave' : 'interact', {}); return { name: w.name, text: line(w, hero) }; }
+  const of = (id) => { const w = W.find((o) => o.id === id); return w ? { id, kind: 'life', name: w.name, title: w.title, x: w.x, y: heightAt(w.x, w.z), z: w.z, job: w.job } : null; };
+  return { update, talk, of, list: W };
 }

@@ -2,6 +2,8 @@
 // Допълнителни полета извън договора (за рендер и рецепти): family, tier (1..5), armorClass.
 import { byId } from './util.js';
 import { accessories } from './accessories.js';
+import { ongalGear } from './ongal-gear.js';
+import { midGear } from './mid-gear.js';
 import { stretch } from '../scale.js';
 
 const TIER_IL = [1, 2, 6, 10, 14, 18];
@@ -229,7 +231,7 @@ const MASTER = [ // Рядко качество: само от майстор н
   gear('m_navi_staff', 'staff', 2, 2, 'Навска гега', 'По нея са вързани конците на неродени съдби.'),
   gear('m_tamga_shield', 'shield', 3, 2, 'Щит с родова тамга', 'Родът стои зад него.', { stats: { block: 0.02 } }),
   gear('m_wolf_cape', 'cape', 3, 2, 'Наметало на вълчия цар', 'Глутницата ти прави път.'),
-  gear('m_enyov_wreath', 'cloth', 3, 2, 'Еньовденски венец', 'Който мине през него, цяла година е здрав.', { slot: 'head' }),
+  gear('m_enyov_wreath', 'cloth', 3, 2, 'Венец от най-късата нощ', 'Който мине през него, цяла година е здрав.', { slot: 'head' }),
   gear('m_stone_mace', 'mace', 3, 2, 'Боздуган с каменно сърце', 'Сърцето на великана още бие, бавно.'),
   gear('m_falcon_bow', 'bow', 4, 2, 'Лък „Буревестник“', 'Перата по него настръхват преди гръм.'),
   gear('m_silk_vest', 'leather', 4, 2, 'Копринен потайник', 'Паяжина в три ката спира и стрела.', { slot: 'chest' }),
@@ -316,9 +318,9 @@ const DUNGEON = [ // Рядко и епично: само от босовете 
   gear('e_mornik_pearl', 'amulet', 5, 3, 'Окото на дълбокото', 'Перла, голяма колкото юмрук. Понякога мига.', { il: 18 }),
 ];
 const REWARD = [ // Само от куестове
-  gear('q_scout_cape', 'cape', 2, 2, 'Плащът на северите', 'Дар от племето, което пази проходите.', { il: 8, stats: { parry: 0.01 } }),
+  gear('q_scout_cape', 'cape', 2, 2, 'Плащът на северите', 'Дар от племето, което пази проходите.', { il: 7, stats: { parry: 0.01 } }),
   gear('q_treaty_amulet', 'amulet', 4, 3, 'Препис от договора', 'Ромеите плащат данък. Подписано е.', { il: 14, icon: 'scroll', classes: ['warrior', 'berserker', 'mage', 'priest', 'ranger', 'rogue'] }),
-  gear('q_orpheus_cape', 'cape', 5, 2, 'Орфеево було', 'Който го носи, не бива да се обръща назад.', { il: 17 }),
+  gear('q_orpheus_cape', 'cape', 5, 2, 'Орфеево було', 'Който го носи, не бива да се обръща назад.', { il: 16 }),
   gear('q_founder_cape', 'cape', 5, 4, 'Плащ на основателя', '681. Ти беше там.', { il: 20 }),
 ];
 
@@ -413,14 +415,14 @@ const FOODS = [
   food('cooked_meat', 'Печено месо', 'cooked_meat', '#a05a30', 1, 0.8, [16, 6, 0, 1], 15, 'Хрупкаво отвън, пушено отвътре.'),
   food('cooked_fish', 'Риба на жар', 'fish', '#c89a6a', 1, 0.9, [9, 14, 8, 1], 15, 'Изпечена върху листа от лопен.'),
   food('mushroom_stew', 'Гъбена чорба', 'stew', '#a8845a', 4, 1.6, [16, 8, 22, 1], 20, 'С чубрица и търпение.'),
-  food('pastarma', 'Пастърма', 'cooked_meat', '#7a2f24', 5, 2.2, [28, 12, 0, 1.5], 25, 'Сушена под седлото, осолена с пот и сол.'),
+  food('pastarma', 'Сушено месо', 'cooked_meat', '#7a2f24', 5, 2.2, [28, 12, 0, 1.5], 25, 'Сушена под седлото, осолена с пот и сол.'),
   food('fish_soup', 'Рибена чорба', 'stew', '#d0a860', 6, 2.4, [20, 24, 12, 1.5], 25, 'Дунавска рецепта: повече риба, отколкото вода.'),
   food('kumis', 'Кумис', 'potion_blue', '#f0ead8', 7, 2.2, [8, 34, 14, 1], 25, 'Подквасено кобилешко мляко. Степта в чаша.'),
   food('honey_porridge', 'Просена каша с мед', 'stew', '#e8c060', 8, 2.2, [20, 12, 34, 1.5], 25, 'Храна за дълго бдение.'),
   food('kurban', 'Курбан чорба', 'stew', '#c07a3a', 11, 4, [44, 16, 10, 2.5], 30, 'Вари се за всички, яде се заедно.'),
   food('banitsa', 'Вита баница', 'bread', '#e8c878', 12, 3, [26, 40, 20, 2], 30, 'С мед. Късметът е вътре.'),
   food('rose_honey', 'Сладко от дива роза', 'rose', '#d8567a', 12, 4, [20, 16, 56, 2], 30, 'Мирише на майско утро в Тракия.'),
-  food('wedding_roast', 'Чеверме', 'cooked_meat', '#b0602a', 16, 7, [66, 24, 14, 4], 35, 'Върти се бавно, докато планината огладнее.'),
+  food('wedding_roast', 'Печено агне', 'cooked_meat', '#b0602a', 16, 7, [66, 24, 14, 4], 35, 'Върти се бавно, докато планината огладнее.'),
   food('samodiva_tea', 'Планински чай с еделвайс', 'potion_green', '#a8d0a0', 16, 7, [30, 30, 80, 3], 35, 'Пие се мълчаливо, с лице към върха.'),
   food('hero_feast', 'Юнашка трапеза', 'table', '#ffb84d', 18, 11, [70, 50, 60, 5], 40, 'Месо, риба, мед и песен.'),
 ];
@@ -450,7 +452,7 @@ const POTIONS = [
 /** Чанти: slots места в раницата. Нямат ниво, всеки ги носи; петте места са в SELF.bags. */
 const bag = (slots, name, color, quality, value, desc) => ({ id: 'bag_' + slots, name, desc, icon: 'bag', color, type: 'bag', slots, quality, stack: 1, level: 1, value });
 const BAGS = [
-  bag(6, 'Кожена кесия', '#a0703c', 0, 5, 'Връзва се на пояса и подрънква. Побира 6 вещи.'),
+  bag(6, 'Кожена торбичка', '#a0703c', 0, 5, 'Връзва се на пояса и подрънква. Побира 6 вещи.'),
   bag(8, 'Конопена торба', '#c8b48a', 0, 14, 'С нея се ходи и за билки, и за беля. Побира 8 вещи.'),
   bag(10, 'Шарена вълнена торба', '#b0483a', 1, 34, 'Тъкана на седянка, шарките пазят от крадци. Побира 10 вещи.'),
   bag(12, 'Кожени дисаги', '#7a4a28', 2, 80, 'Две гърла, едно седло. Побират 12 вещи.'),
@@ -464,7 +466,7 @@ const MISC = [
   mat('saddle_horse', 'Оседлан степен кон', 'saddle', '#8a5f34', 20, 'Нисък, рошав и неуморим. Викаш го и идва. Иска ниво 9.', { type: 'misc', quality: 2, stack: 1, level: 5 }),
   mat('martenitsa', 'Бяло-червен конец', 'thread', '#e0404a', 1, 'Вързан от Аспарух на крака на сокола. Носи здраве.', { type: 'misc', quality: 1, stack: 5 }),
 ];
-const ALL = [...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...NAMED, ...DUNGEON, ...REWARD, ...accessories(gear, ladder), ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...BAGS, ...LEGACY, ...MISC];
+const ALL = [...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...NAMED, ...DUNGEON, ...REWARD, ...accessories(gear, ladder), ...ongalGear(gear), ...midGear(gear), ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...BAGS, ...LEGACY, ...MISC];
 // дотук level е мястото по кривата на силата; оттук нататък е нивото, което играчът вижда
 for (const it of ALL) it.level = stretch(it.level);
 export const ITEMS = byId(ALL);

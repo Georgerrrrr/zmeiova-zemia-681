@@ -1,7 +1,8 @@
 // Конска поща: маршрут по истинските пътища между два града. Чисти функции: сървърът и клиентът смятат едно и също.
+import { SPEED } from './constants.js';
 import { ROADS, POIS, heightAt, waterAt } from './world.js';
 
-export const RIDE_SPEED = 36;        // м/с: три пъти по-бързо от собствен кон
+export const RIDE_SPEED = SPEED.mount * 3; // м/с: три пъти по-бързо от собствен кон, навсякъде еднакво
 const EASE = 2.2;                    // секунди тръгване и спиране
 let graph = null; const lines = new Map();
 function edges() {

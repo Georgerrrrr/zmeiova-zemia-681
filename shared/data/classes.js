@@ -54,7 +54,7 @@ export const CLASSES = byId([
     startItems: [{ item: 'bread', qty: 5 }, { item: 'potion_res_1', qty: 2 }],
     abilities: ['p_ray', 'p_mend', 'p_blessing', 'p_dew', 'p_handful', 'p_skyfire', 'p_walnut', 'p_circle', 'p_cleanse', 'p_springs', 'p_banner', 'p_dawn'],
     branches: [
-      { name: 'Билките на Еньовден', desc: 'Лечител: лекува дружината с билки и роса.', icon: 'herb' },
+      { name: 'Билки и роса', desc: 'Лечител: лекува дружината с билки и роса.', icon: 'herb' },
       { name: 'Лицето на слънцето', desc: 'Щети: слънчев огън, който лекува и теб.', icon: 'sun' },
       { name: 'Заветът на рода', desc: 'Пазител: щитове и сила за дружината.', icon: 'heart' }] },
   { id: 'rogue', name: 'Съгледвач', role: 'dps', color: '#8a6bbf', icon: 'dagger', resource: 'energy',

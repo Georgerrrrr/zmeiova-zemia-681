@@ -134,7 +134,7 @@ const apply = {
     if (!state.me) return;
     const keys = Object.keys(m).filter((k) => k !== 't');
     for (const k of keys) state.me[k] = m[k];
-    if ('target' in m && m.target !== state.targetId) setTarget(m.target);
+    if ('target' in m && m.target !== state.targetId && !(m.target == null && String(state.targetId).startsWith('life:'))) setTarget(m.target);
     bus.emit('self', keys);
   },
   snap(m) {

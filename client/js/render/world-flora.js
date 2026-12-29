@@ -1,5 +1,6 @@
 // Растителност и ресурси: модели наблизо (InstancedMesh), импостори до хоризонта (едно рисуване), трева и цветя по области.
 import * as THREE from 'three';
+import { fishSpotGeo, fishSpotMat } from './world-fish.js';
 import { innAt, RESOURCE_NODES, NODE_TYPES, nodesNear, heightAt, heightRaw, forestAt, regionIndexAt, boundaryDist, inBounds, isSea, riverDist, roadDist, seaDist, waterAt, poiAt, POIS } from '../../shared/world.js';
 import { rng, hash2, noise2, clamp } from '../../shared/noise.js';
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
@@ -55,10 +56,9 @@ function dead(seed) { const L = new Leaf(), R = rng(seed); const br = (x, y, z, 
 function cross(cell, w, h, n, seed, k = 1, y = 0) { const L = new Leaf(), R = rng(seed); for (let i = 0; i < n; i++) { const a = i / n * Math.PI + R() * 0.3, s = Math.sin(a), c = Math.cos(a), o = [(R() - 0.5) * w * 0.25, (R() - 0.5) * w * 0.25]; L.card(cell, [o[0], y + h / 2, o[1]], [c * w, 0, s * w], [(R() - 0.5) * 0.1 * h, h, (R() - 0.5) * 0.1 * h], (x, yy, z) => [x * 0.8, 0.9, z * 0.8], (x, yy) => k * (0.68 + 0.42 * clamp(yy / h, 0, 1)), (x, yy) => clamp(yy / h, 0, 1) * 0.5); } return L.build(); }
 function bushGeo(cell, w, h, n, seed) { const L = new Leaf(), R = rng(seed); for (let i = 0; i < n; i++) { const a = i * 2.4, q = 0.22 + R() * 0.2, s = Math.sin(a), c = Math.cos(a), t = (i % 3) * 0.35; L.card(cell, [s * w * q, h * (0.42 + (i % 2) * 0.14), c * w * q], [c * w * 0.85, 0, -s * w * 0.85], [-s * t * h * 0.6, h * 0.95, -c * t * h * 0.6], (x, y, z) => [x, 0.5 * w + (y - h * 0.3) * 0.6, z], (x, y) => 0.68 + 0.42 * clamp(y / h, 0, 1), (x, y) => clamp(y / h, 0, 1) * 0.3); } return L.build(); }
 function branchGeo() { const L = new Leaf(); L.tube([[-0.95, 0.07, -0.1, 0.08], [-0.2, 0.1, 0.06, 0.075], [0.5, 0.08, -0.02, 0.055], [1.05, 0.14, 0.12, 0.02]], 5, 'bark', BROWN); L.tube([[0.1, 0.1, 0, 0.05], [0.4, 0.2, 0.32, 0.035], [0.72, 0.22, 0.62, 0.012]], 4, 'bark', BROWN); L.tube([[-0.4, 0.1, 0, 0.045], [-0.55, 0.16, -0.4, 0.015]], 4, 'bark', BROWN); L.card('ivy', [0.85, 0.2, 0.42], [0.7, 0.05, 0.1], [0, 0.12, 0.6], () => [0, 1, 0], 1, 0); L.card('ivy', [-0.55, 0.16, -0.45], [0.5, 0, 0.1], [0, 0.1, 0.5], () => [0, 1, 0], 0.9, 0); return L.build(); }
+/** Нацепени трупи, подредени до пъна. */
+function logsGeo() { const L = new Leaf(), one = (x, y, z, a, l, r) => { const s = Math.sin(a) * l / 2, c = Math.cos(a) * l / 2; L.tube([[x - s, y, z - c, r], [x + s, y, z + c, r * 0.94]], 8, 'bark', BROWN); for (const [k, e] of [[-1, r], [1, r * 0.94]]) L.tube([[x + s * k, y, z + c * k, e], [x + s * k * 1.01, y, z + c * k * 1.01, 0.02]], 8, 'bark', [1.95, 1.6, 1.1]); }; one(-0.34, 0.17, 0, 0.05, 1.5, 0.18); one(0.05, 0.17, 0.04, -0.04, 1.4, 0.18); one(0.42, 0.16, -0.03, 0.09, 1.55, 0.17); one(-0.14, 0.47, 0.02, 0.02, 1.45, 0.17); one(0.24, 0.46, 0, -0.07, 1.4, 0.16); one(0.05, 0.75, 0.03, 0.05, 1.3, 0.15); return L.build(); }
 function stumpGeo() { const L = new Leaf(); L.tube([[0, -0.4, 0, 0.75], [0, 0.12, 0, 0.5], [0, 0.55, 0, 0.42]], 8, 'bark', BROWN); L.tube([[0, 0.55, 0, 0.42], [0, 0.56, 0, 0.02]], 8, 'bark', [1.95, 1.6, 1.1]); return L.build(); }
-function fishGeo() { const L = new Leaf(); for (let i = 0; i < 5; i++) { const a = i / 5 * TAU, r = 0.7 + (i % 3) * 0.35, x = Math.sin(a) * r, z = Math.cos(a) * r, dx = Math.cos(a), dz = -Math.sin(a), y = -0.12 - (i % 2) * 0.1; const p = (t, q, u = 0) => L.v(x + dx * t - dz * q, y + u, z + dz * t + dx * q, 0, 1, 0, LEAF.oak[0] + LEAF.oak[2] * 0.5, LEAF.oak[1] + LEAF.oak[3] * 0.5, [2.6, 2.9, 3.6], -1); const h = p(0.36, 0), l = p(0.05, 0.1, 0.03), m = p(0.05, -0.1, 0.03), t = p(-0.3, 0), e = p(-0.46, 0.11), f = p(-0.46, -0.11); L.i.push(h, m, l, l, m, t, t, f, e); }
-  // мехурчета и кръгче на повърхността: тънък пръстен вместо плътен диск
-  const U = LEAF.oak[0] + LEAF.oak[2] * 0.5, V = LEAF.oak[1] + LEAF.oak[3] * 0.5; for (const [r, w, k] of [[1.5, 0.05, 1], [0.95, 0.04, 0.8]]) { let q = null; for (let i = 0; i <= 18; i++) { const a = i / 18 * TAU, s = Math.sin(a), c = Math.cos(a), o = [L.v(s * r, 0.05, c * r, 0, 1, 0, U, V, [3.4 * k, 3.8 * k, 5.6 * k], -1), L.v(s * (r + w), 0.05, c * (r + w), 0, 1, 0, U, V, [3.4 * k, 3.8 * k, 5.6 * k], -1)]; if (q) L.i.push(q[0], q[1], o[1], q[0], o[1], o[0]); q = o; } } return L.build(); }
 /** Дъното на всеки камък в строителя: по осем посоки, на половин радиус, най-ниската стена над точката. По тях камъкът се вкопава. */
 function under(g) {
   const P = g.p, out = []; for (const [a, b] of g.sh) {
@@ -121,7 +121,8 @@ const FLOW = [ // по област: [вид, тежест, мин. размер
   [['grass', 5, 0.5, 0.85], ['tall', 5, 0.8, 1.25], ['poppy', 1.2, 0.5, 0.7], ['blue', 0.4, 0.45, 0.6], ['yellow', 0.4, 0.45, 0.6]],
   [['grass', 8, 0.5, 0.85], ['fern', 1.2, 0.7, 1.2], ['blue', 0.5, 0.4, 0.55], ['daisy', 0.6, 0.4, 0.5]],
   [['grass', 5, 0.45, 0.8], ['tall', 4, 0.7, 1.15], ['poppy', 0.7, 0.5, 0.65], ['sage', 0.7, 0.45, 0.6], ['lavender', 0.35, 0.5, 0.7]],
-  [['grass', 6, 0.5, 0.85], ['fern', 2.6, 0.8, 1.4], ['heather', 0.6, 0.45, 0.6]], [['grass', 7, 0.5, 0.8], ['fern', 1.4, 0.7, 1.2], ['heather', 0.8, 0.45, 0.6], ['blue', 0.4, 0.4, 0.5]], [['grass', 8, 0.4, 0.7], ['heather', 0.8, 0.4, 0.55], ['yellow', 0.6, 0.4, 0.5], ['daisy', 0.6, 0.35, 0.5]], [['grass', 1, 0.4, 0.6]]];
+  [['grass', 6, 0.5, 0.85], ['fern', 2.6, 0.8, 1.4], ['heather', 0.6, 0.45, 0.6]], [['grass', 7, 0.5, 0.8], ['fern', 1.4, 0.7, 1.2], ['heather', 0.8, 0.45, 0.6], ['blue', 0.4, 0.4, 0.5]], [['grass', 8, 0.4, 0.7], ['heather', 0.8, 0.4, 0.55], ['yellow', 0.6, 0.4, 0.5], ['daisy', 0.6, 0.35, 0.5]], [['grass', 1, 0.4, 0.6]],
+  [['grass', 6, 0.5, 0.9], ['tall', 5, 0.8, 1.3], ['poppy', 1.1, 0.5, 0.7], ['daisy', 0.7, 0.4, 0.55], ['yellow', 0.5, 0.4, 0.55], ['blue', 0.6, 0.45, 0.6]]];
 const FIELD = { 1: 'wheat', 3: 'lavender', 4: 'poppy', 5: 'rose' };
 
 /** Моделите: на ниско с толкова карти, колкото и преди; на средно и високо с по-плътни корони. */
@@ -132,21 +133,26 @@ function makeGeos(q) {
     tree_beech: broad('beech', 12, [[0.2, 7.2, 0, 2.4, 0.95], [2.1, 5.4, 1.0, 1.7], [-2.2, 5.9, -0.6, 1.8], [1.1, 8.9, -0.9, 1.6], [-0.7, 10.2, 0.3, 1.5, 1.15], [-0.6, 4.4, 1.7, 1.3]], 0.36, GREY, c(88), 2.3 * z, 7, 0.25),
     tree_birch: broad('birch', 10, [[0, 6.6, 0, 1.55, 1.35], [0.8, 5.2, 0.4, 1.2, 1.1], [-0.7, 5.6, -0.5, 1.2, 1.1], [0, 8.6, 0, 1.15, 1.2]], 0.2, WHITE, c(64), 1.8 * z, 12, 0.5),
     tree_pine: conifer('pine', 12.5, 3.1, 9 + tier, q === 'low' ? 8 : 9, 0.1, 5.2, 0.34, [1.35, 0.85, 0.55], 21, 1), tree_spruce: conifer('spruce', 14.5, 3.6, 15 + tier, 9 + (q === 'high' ? 2 : 0), 0.5, 1.1, 0.34, DARK, 33), tree_dead: dead(9),
-    branch: branchGeo(), bush_berry: bushGeo('berry', 1.7, 1.35, 7, 5), herb_rose: bushGeo('rose', 1.5, 1.2, 6, 8), mushroom: cross('mushroom', 0.55, 0.5, 3, 2), herb_sage: cross('sage', 0.75, 0.75, 4, 3), herb_edelweiss: cross('edelweiss', 0.6, 0.55, 4, 4), reed: cross('reed', 1.9, 2.5, 4, 6), fish_spot: fishGeo(), stump: stumpGeo(),
+    branch: branchGeo(), bush_berry: bushGeo('berry', 1.7, 1.35, 7, 5), herb_rose: bushGeo('rose', 1.5, 1.2, 6, 8), mushroom: cross('mushroom', 0.55, 0.5, 3, 2), herb_sage: cross('sage', 0.75, 0.75, 4, 3), herb_edelweiss: cross('edelweiss', 0.6, 0.55, 4, 4), reed: cross('reed', 1.9, 2.5, 4, 6), fish_spot: fishSpotGeo(), stump: stumpGeo(), logs: logsGeo(),
     x_klek: bushGeo('pine', 2.6, 1.25, 9, 14), x_shrub: bushGeo('beech', 1.9, 1.5, 7, 16), x_pebble: rockGeo('pebble', 11), x_crag: rockGeo('crag', 12),
     rock: rockGeo('rock', 4), flint: rockGeo('flint', 5), salt: rockGeo('salt', 6), copper_vein: rockGeo('copper_vein', 7), iron_vein: rockGeo('iron_vein', 8), silver_vein: rockGeo('silver_vein', 9), obsidian_vein: rockGeo('obsidian_vein', 10),
   };
 }
 /** Още два силуета (разлят дъб и двувърх бук), само за далечината. */
 const makeVariants = (q) => { const c = q === 'low' ? 90 : 170, L = [broad('oak', 9, [[-1.6, 5.0, 0.4, 2.3, 0.62], [2.4, 6.0, -0.6, 2.0, 0.7], [0.6, 7.4, 0.8, 1.7], [3.4, 4.6, 0.6, 1.3], [-3.1, 4.3, -0.8, 1.2]], 0.42, BROWN, c, 2.1, 43), broad('beech', 12, [[-0.9, 6.6, 0.3, 1.9, 1.2], [1.4, 7.6, -0.4, 1.7, 1.3], [-1.5, 9.4, 0, 1.3, 1.2], [1.7, 10.2, 0.3, 1.1, 1.2], [0.5, 4.6, 0.8, 1.5]], 0.36, GREY, c, 1.9, 57)]; for (const g of L) g.computeBoundingBox(); return L; };
+/** Падане: тръгва бавно, удря земята, подскача два пъти и ляга по склона. */
+export const FALL_HIT = 1.35, FALL_LIE = 3.2;
+const HEIGHTS = { tree_oak: 9.5, tree_beech: 12, tree_birch: 10, tree_pine: 12.5, tree_spruce: 14.5, tree_dead: 7 };
+function fallAngle(t, end) { if (t < FALL_HIT) { const k = t / FALL_HIT; return end * k * k * k; } const u = t - FALL_HIT; return end - (u < 0.42 ? 0.075 * Math.sin(u / 0.42 * Math.PI) : u < 0.66 ? 0.022 * Math.sin((u - 0.42) / 0.24 * Math.PI) : 0); }
+const logYaw = (n) => (n.id * 2.399) % 6.283;
 export function createFlora({ scene, renderer, atlas, quality }) {
-  const rad = { tree: 80, small: 60, grass: 40 }; let G = {}, rockMat = null, leafMat = null, grassMat = null, texOk = false;
+  const rad = { tree: 80, small: 60, grass: 40 }; let G = {}, rockMat = null, leafMat = null, grassMat = null, texOk = false; const fishMat = fishSpotMat();
   const isRock = new Set(['rock', 'flint', 'salt', 'copper_vein', 'iron_vein', 'silver_vein', 'obsidian_vein', 'x_pebble', 'x_crag']), M = {};
-  const mk = (t, cap) => { const g = G[t], m = new THREE.InstancedMesh(g, isRock.has(t) ? rockMat : leafMat, cap), a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); g.setAttribute('aInst', a); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = t.startsWith('tree') || (isRock.has(t) && t !== 'x_pebble') || t === 'x_klek' || t === 'x_shrub' || t.includes('bush') || t === 'herb_rose'; m.name = t; if (M[t]) { scene.remove(M[t]); M[t].dispose(); } scene.add(m); return M[t] = m; };
+  const mk = (t, cap) => { const g = G[t], m = new THREE.InstancedMesh(g, isRock.has(t) ? rockMat : t === 'fish_spot' ? fishMat : leafMat, cap), a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 2), 2); g.setAttribute('aInst', a); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = t.startsWith('tree') || (isRock.has(t) && t !== 'x_pebble') || t === 'x_klek' || t === 'x_shrub' || t.includes('bush') || t === 'herb_rose'; m.name = t; if (t === 'fish_spot') m.renderOrder = 4; /* над водата */ if (M[t]) { scene.remove(M[t]); M[t].dispose(); } scene.add(m); return M[t] = m; };
 
   // ---- декоративни дървета там, където не се стига: извън границата и по урвите
   const decor = [], DC = 32, dgrid = new Map();
-  { const R = rng(77), kinds = [0, 0, 0, 1, 0, 0, 3, 4];
+  { const R = rng(77), kinds = [0, 0, 0, 1, 0, 0, 3, 4, 0, 0];
     for (let z = -WORLD_D / 2 + 20; z < WORLD_D / 2 - 20; z += 9.5) for (let x = -WORLD_W / 2 + 20; x < WORLD_W / 2 - 20; x += 9.5) {
       const px = x + R() * 8.5, pz = z + R() * 8.5, u = R(), v = R(), s = R(); if (isSea(px, pz)) continue; const b = boundaryDist(px, pz); if (b < -520 || b > 0 && b < 4) continue;
       const f = forestAt(px, pz); if (u > (b < 0 ? f * 0.27 + 0.01 : f * 0.62)) continue; const y = heightRaw(px, pz); if (y > 150) continue;
@@ -190,10 +196,10 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   }
   function refill(x, z) {
     for (const t in M) (bins[t] ??= []).length = 0; const R = rad.tree, r2 = rad.small ** 2, L = clutterNear(x, z, rad.clutter, decorNear(x, z, R, nodesNear(x, z, R)));
-    for (const n of L) { const tree = n.type.startsWith('tree_'); if (n.id >= 0 && dead_.has(n.id)) { if (tree) { bins.stump.push(n); if (falls.has(n.id)) bins[n.type].push(n); } continue; } if (!tree && n.type !== 'x_crag' && (n.x - x) ** 2 + (n.z - z) ** 2 > r2) continue; bins[n.type]?.push(n); }
+    for (const n of L) { const tree = n.type.startsWith('tree_'); if (n.id >= 0 && dead_.has(n.id)) { if (tree) { bins.stump.push(n); if (falls.has(n.id)) bins[n.type].push(n); else bins.logs.push(n); } continue; } if (!tree && n.type !== 'x_crag' && n.type !== 'fish_spot' && (n.x - x) ** 2 + (n.z - z) ** 2 > r2) continue; bins[n.type]?.push(n); }
     for (const t in bins) { let m = M[t]; const b = bins[t]; if (b.length > m.instanceMatrix.count) m = mk(t, Math.ceil(b.length * 1.4)); const inst = m.geometry.attributes.aInst;
-      for (let i = 0; i < b.length; i++) { const n = b[i], f = t !== 'stump' && falls.get(n.id); q.setFromAxisAngle(Y, n.rot); if (f) { const k = Math.min(1, (U.uTime.value - f.t) / 1.5); ax.set(Math.cos(f.a), 0, -Math.sin(f.a)); q.premultiply(q2.setFromAxisAngle(ax, k * k * 1.5)); } const st = isRock.has(t) ? n.seat ??= seat(n) : null; if (st) q.premultiply(q2.set(st.x, st.y, st.z, st.w));
-        const sc = n.scale; p.set(n.x, n.y - (f ? Math.max(0, U.uTime.value - f.t - 2) * 1.5 : 0) - (st ? 0.12 * sc : 0), n.z); if (st) { const d = st.d * sc; p.x -= st.nx * d; p.y -= st.ny * d + st.e; p.z -= st.nz * d; } { const h1 = hash2(n.x * 10 | 0, n.z * 10 | 0, 2), h3 = tw(t) ? hash2(n.x * 10 | 0, n.z * 10 | 0, 6) : 0.4; s.set(sc * (0.86 + 0.34 * h3), sc * (tw(t) ? 0.86 + 0.3 * h1 : 0.92 + 0.16 * h1), sc * (0.86 + 0.34 * h3)); } m.setMatrixAt(i, mat.compose(p, q, s)); inst.array[i * 2] = shakes.get(n.id) ?? -99; inst.array[i * 2 + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); }
+      for (let i = 0; i < b.length; i++) { const n = b[i], f = t !== 'stump' && t !== 'logs' && falls.get(n.id), age = f ? U.uTime.value - f.t : 0, thin = f ? Math.max(0.04, 1 - Math.max(0, age - FALL_LIE) / 0.45) : 1; q.setFromAxisAngle(Y, n.rot); if (f) { ax.set(Math.cos(f.a), 0, -Math.sin(f.a)); q.premultiply(q2.setFromAxisAngle(ax, fallAngle(age, f.end))); } if (t === 'logs') q.setFromAxisAngle(Y, logYaw(n)); const st = isRock.has(t) ? n.seat ??= seat(n) : null; if (st) q.premultiply(q2.set(st.x, st.y, st.z, st.w));
+        const sc = n.scale; p.set(n.x, n.y - (st ? 0.12 * sc : 0), n.z); if (t === 'logs') { const a = logYaw(n), x = n.x + Math.cos(a) * 1.35, z = n.z - Math.sin(a) * 1.35; p.set(x, heightAt(x, z) - 0.03, z); } if (st) { const d = st.d * sc; p.x -= st.nx * d; p.y -= st.ny * d + st.e; p.z -= st.nz * d; } { const h1 = hash2(n.x * 10 | 0, n.z * 10 | 0, 2), h3 = tw(t) ? hash2(n.x * 10 | 0, n.z * 10 | 0, 6) : 0.4; s.set(sc * (0.86 + 0.34 * h3), sc * (tw(t) ? 0.86 + 0.3 * h1 : 0.92 + 0.16 * h1), sc * (0.86 + 0.34 * h3)); if (t === 'logs') s.setScalar(0.85 + sc * 0.15); else if (f) { s.x *= thin; s.z *= thin; } } m.setMatrixAt(i, mat.compose(p, q, s)); inst.array[i * 2] = shakes.get(n.id) ?? -99; inst.array[i * 2 + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); }
       m.count = b.length; m.visible = b.length > 0; m.instanceMatrix.needsUpdate = true; inst.needsUpdate = true; }
     im.uniforms.uNear.value.set(x, 0, z, R); cx = x; cz = z; dirty = false;
   }
@@ -258,10 +264,12 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   return {
     setQuality, bake, setView(v) { if (v === view) return; view = v; reach(quality); mkGrass(); dirty = true; },
     update(cam, focus, first) {
-      const t = U.uTime.value; for (const [id, f] of falls) { dirty = true; if (t - f.t > 3.4 || t < f.t) falls.delete(id); } for (const [id, h] of shakes) if (t - h > 2) shakes.delete(id);
+      const t = U.uTime.value; for (const [id, f] of falls) { dirty = true; if (t - f.t > FALL_LIE + 0.45 || t < f.t) falls.delete(id); } for (const [id, h] of shakes) if (t - h > 2) shakes.delete(id);
       const mv = Math.hypot(focus.x - cx, focus.z - cz); if (mv > 5 * Math.max(1, view) || dirty) refill(focus.x, focus.z); updGrass(focus.x, focus.z, first || mv > 60);
     },
-    setAlive(id, alive) { const n = RESOURCE_NODES[id]; if (!n) return; if (alive) { dead_.delete(id); falls.delete(id); } else if (!dead_.has(id)) { dead_.add(id); if (n.type.startsWith('tree_') && Math.hypot(n.x - cx, n.z - cz) < rad.tree) falls.set(id, { t: U.uTime.value, a: Math.atan2(n.x - U.uFocus.value.x, n.z - U.uFocus.value.z) + 0.3 }); } const i = slot.get(id); if (i !== undefined) { iD[i * 4 + 2] = alive ? 1 : 0; dAttr.needsUpdate = true; } dirty = true; },
+    setAlive(id, alive) { const n = RESOURCE_NODES[id]; if (!n) return; if (alive) { dead_.delete(id); falls.delete(id); } else if (!dead_.has(id)) { dead_.add(id); if (n.type.startsWith('tree_') && Math.hypot(n.x - cx, n.z - cz) < rad.tree) { const a = Math.atan2(n.x - U.uFocus.value.x, n.z - U.uFocus.value.z) + 0.3, L = 7 * n.scale; falls.set(id, { t: U.uTime.value, a, end: Math.PI / 2 - Math.max(-0.5, Math.min(0.6, Math.atan2(heightAt(n.x + Math.sin(a) * L, n.z + Math.cos(a) * L) - n.y + 0.25, L))) }); } } const i = slot.get(id); if (i !== undefined) { iD[i * 4 + 2] = alive ? 1 : 0; dAttr.needsUpdate = true; } dirty = true; },
+    /** Накъде пада дървото и колко е високо: за листата и прахта. */
+    fallOf(id) { const f = falls.get(id), n = RESOURCE_NODES[id]; return f && { x: n.x, y: n.y, z: n.z, a: f.a, up: Math.PI / 2 - f.end, h: (HEIGHTS[n.type] || 9) * n.scale, needles: n.type === 'tree_pine' || n.type === 'tree_spruce', bare: n.type === 'tree_dead' }; },
     hit(id) { shakes.set(id, U.uTime.value); dirty = true; },
     pick(ray, max) { // груба сфера/капсула около всеки възел
       const o = ray.ray.origin, d = ray.ray.direction; let best = null, bd = max; for (const n of nodesNear(o.x + d.x * max * 0.5, o.z + d.z * max * 0.5, max * 0.6 + 2)) { if (dead_.has(n.id)) continue; const T = NODE_TYPES[n.type], tree = n.type.startsWith('tree_'), h = tree ? 5 * n.scale : T.radius ? 1.6 * n.scale : 0.8; for (let y = 0.4; y <= h; y += 1.1) { sph.center.set(n.x, n.y + y, n.z); sph.radius = tree ? 0.75 : Math.max(0.6, T.radius * n.scale * 1.05); if (ray.ray.intersectSphere(sph, hit)) { const q_ = hit.distanceTo(o); if (q_ < bd) { bd = q_; best = n; } break; } } } return best;

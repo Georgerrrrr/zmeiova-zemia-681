@@ -8,6 +8,7 @@ import { ABILITIES } from '../../shared/data/abilities.js';
 import { AURAS } from '../../shared/data/auras.js';
 import { PROFESSIONS } from '../../shared/data/professions.js';
 import { QUESTS } from '../../shared/data/quests.js';
+import { NPCS } from '../../shared/data/npcs.js';
 import { TALENTS } from '../../shared/data/talents.js';
 import { own, isInt, isNum, bucket, r2, newUid } from './util.js';
 import { addItem, bagSlots, sanitizeInv } from './inventory.js';
@@ -88,10 +89,10 @@ export function installAccounts(G) {
     const cls = CLASSES[classId], city = POIS_[START_CITY], inv = new Array(BASE_SLOTS).fill(null), equipment = {};
     for (const s of EQUIP_SLOTS) equipment[s] = own(ITEMS, cls.startEquip?.[s]) ? { item: cls.startEquip[s] } : null;
     for (const { item, qty } of cls.startItems || []) addItem(inv, item, qty);
-    const spot = G.findSpot(city.x, city.z);
+    const spot = G.findSpot(city.x, city.z), first = Object.values(NPCS).find((n) => n.city === START_CITY && n.id === Object.values(QUESTS)[0].giver); // гледа към първия човек с работа за него
     const c = {
       id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), gear: 100, scale: MAX_LEVEL, level: 1, xp: 0, gold: 10,
-      hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
+      hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: first ? Math.atan2(city.x + first.x - spot.x, city.z + first.z - spot.z) : 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
       quests: { active: [], done: [] }, talents: {}, talentVer: TALENT_VER, bar: new Array(BAR_SIZE).fill(null), visited: [START_CITY], discovered: [START_CITY],
       profs: startProfs(), pvp: false, created: world.now,
     };
