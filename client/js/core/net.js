@@ -24,9 +24,10 @@ const back = { server: null, token: null, charId: null, until: 0 };
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 function lost(msg) { reset(); setPhase('login'); bus.emit('msg:error', { t: 'error', msg, code: 'disconnected' }); }
 async function comeBack() {
-  const run = back.until = performance.now() + 60000, inGame = state.phase === 'game';
+  const roams = !!window.__roams, run = back.until = performance.now() + (roams ? 600000 : 60000), inGame = state.phase === 'game'; // __roams: официалният свят; при нов адрес приложението само отваря новата страница
   if (inGame) bus.emit('msg:toast', { t: 'toast', kind: 'error', text: T('Връзката прекъсна. Свързвам те отново…') });
   for (let n = 0; performance.now() < run && back.until === run && !link; n++) {
+    if (roams && n && n % 6 === 0) bus.emit('msg:toast', { t: 'toast', kind: 'error', text: T('Още няма връзка. Сървърът прави нова, не затваряй играта: ще се върнеш сам.') });
     await wait(Math.min(1000 + n * 700, 5000)); if (back.until !== run || link) return;
     try { await open(back.server); } catch { continue; }
     back.enter = inGame ? back.charId : null; net.send({ t: 'auth', mode: 'token', token: back.token }); return;
@@ -48,8 +49,8 @@ async function open(server) {
     let ws; try { ws = new WebSocket(wsUrl(server)); } catch { fail(new Error(T('Невалиден адрес на сървър.'))); return; }
     // На слаба машина първото рисуване спира страницата за секунди: преди отказ даваме ход на вече дошлия отговор
     const timer = setTimeout(() => setTimeout(() => { if (ws.readyState === 1) return; link = null; ws.close(); fail(Object.assign(new Error(T('Сървърът не отговаря.')), { slow: true })); }, 1000), 20000);
-    ws.onopen = () => { clearTimeout(timer); ok(); };
-    ws.onerror = () => { clearTimeout(timer); fail(new Error(T('Няма връзка със сървъра.'))); };
+    let opened = false; ws.onopen = () => { opened = true; clearTimeout(timer); ok(); };
+    ws.onerror = () => { clearTimeout(timer); if (ws.readyState !== 1 && link?.ws === ws && !opened) link = null; /* неуспешен опит не е ново прекъсване */ fail(new Error(T('Няма връзка със сървъра.'))); };
     ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } receive(m); };
     ws.onclose = (ev) => {
       if (link?.ws !== ws) return;
@@ -95,6 +96,8 @@ export const net = {
   close() { back.until = 0; const l = link; link = null; l?.close(); },
   again() { try { if (state.phase === 'game' && back.charId) sessionStorage.setItem(AGAIN, JSON.stringify({ id: back.charId, at: Date.now() })); } catch { /* ще се избере на ръка */ } },
   get connected() { return !!link; },
+  /** Приложението пита, докато играем в официалния свят: прекъсната ли е връзката и с кой герой сме. */
+  get waiting() { return !link && back.until > performance.now() ? { hero: state.phase === 'game' ? back.charId : null } : null; },
   /** Доклад (F2): същият сървър, от който играем, и жетонът от authOk; null без връзка или в соло. */
   get report() { return link?.ws && back.token ? { url: link.ws.url.replace(/^ws/, 'http').replace(/\/ws(\?.*)?$/, '/report'), token: back.token } : null; },
 };
