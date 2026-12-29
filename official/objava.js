@@ -28,8 +28,9 @@ export function createAnnouncer({ dir, where = WHERE, beat = BEAT_MS, onDead = (
   async function post(u) {
     try {
       const r = await get(where, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(signed(key, u)), signal: AbortSignal.timeout(10e3) });
-      if (r.ok) { if (u) note('Официалният свят е обявен: бутонът в играта води тук.'); return true; }
-      note(r.status === 403 ? `Този сървър още не е вписан като официален. Прати на Claude този код (не е таен): ${code}` : `Обявяването не стана (${r.status}). Опитвам пак след малко.`); return true;
+      const yes = r.ok && (await r.json().catch(() => null))?.ok === true; // старата услуга отговаря с обикновен текст
+      if (yes) { if (u) note('Официалният свят е обявен: бутонът в играта води тук.'); return true; }
+      note(r.status === 403 || r.ok ? `Този сървър още не е вписан като официален. Прати на Claude този код (не е таен): ${code}` : `Обявяването не стана (${r.status}). Опитвам пак след малко.`); return true;
     } catch { note('Няма връзка за обявяване. Опитвам пак след малко.'); return false; }
   }
   async function tick() {

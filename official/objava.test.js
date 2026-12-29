@@ -16,11 +16,15 @@ test('ключът се прави веднъж и подписът се поз�
 });
 
 test('мъртъв линк се сменя, а без интернет се чака', async () => {
-  let net = true, live = true, dead = 0; const posts = [], get = async (u, o) => { if (!net) throw new Error('няма'); if (o?.method === 'POST') { posts.push(JSON.parse(o.body).url); return { ok: true, status: 200 }; } return { ok: live }; };
+  let net = true, live = true, dead = 0; const posts = [], get = async (u, o) => { if (!net) throw new Error('няма'); if (o?.method === 'POST') { posts.push(JSON.parse(o.body).url); return { ok: true, status: 200, json: async () => ({ ok: true }) }; } return { ok: live }; };
   const a = createAnnouncer({ dir: tmp(), where: 'x', fetch: get, say() {}, onDead: () => dead++ }); await a.set(L); assert.deepEqual(posts, [L]);
   net = false; for (let i = 0; i < 6; i++) await a.tick(); assert.equal(dead, 0, 'без интернет');
   net = true; await a.tick(); live = false; await a.tick(); await a.tick(); assert.equal(dead, 0); await a.tick(); assert.equal(dead, 1); assert.equal(posts.at(-1), null);
   live = true; await a.set(L); await a.stop(); assert.equal(posts.at(-1), null, 'спрян');
+});
+
+test('невписан сървър показва кода си', async () => {
+  for (const r of [{ ok: false, status: 403 }, { ok: true, status: 200, json: async () => { throw new Error('текст'); } }]) { const said = [], a = createAnnouncer({ dir: tmp(), where: 'x', fetch: async () => r, say: (t) => said.push(t) }); await a.set(L); assert.ok(said[0].includes(a.code), said[0]); await a.stop(); }
 });
 
 test('услугата приема само своя сървър', { skip: !URL_ }, async () => {
