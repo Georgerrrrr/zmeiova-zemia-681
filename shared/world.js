@@ -54,6 +54,10 @@ const SEA = new Uint8Array(N);         // 1 = Черно море
     const k = st.pop(), i = k % NX;
     for (const q of [i > 0 ? k - 1 : -1, i < NX - 1 ? k + 1 : -1, k - NX, k + NX]) if (q >= 0 && q < N && !SEA[q] && H[q] <= 0.5) { SEA[q] = 1; st.push(q); }
   }
+  { // локвите от няколко клетки не са лиман: стават ливада
+    const seen = new Uint8Array(N), q = new Int32Array(N);
+    for (let k0 = 0; k0 < N; k0++) if (SEA[k0] && !seen[k0]) { let n = 0; q[n++] = k0; seen[k0] = 1; for (let h = 0; h < n; h++) { const k = q[h], i = k % NX; for (const o of [i > 0 ? k - 1 : -1, i < NX - 1 ? k + 1 : -1, k - NX, k + NX]) if (o >= 0 && o < N && SEA[o] && !seen[o]) { seen[o] = 1; q[n++] = o; } } if (n < 150) for (let h = 0; h < n; h++) { SEA[q[h]] = 0; H[q[h]] = 2; } }
+  }
   const dSea = edt(SEA), dLnd = edt(SEA.map((v) => 1 - v));
   for (let k = 0; k < N; k++) {
     if (SEA[k]) { const d = dLnd[k]; S[k] = -Math.min(26, 0.35 + d * 0.052 + Math.max(0, -H[k]) * 0.004); }
