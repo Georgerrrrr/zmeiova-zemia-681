@@ -3,7 +3,8 @@ import { CLASSES, RACES, ABILITIES } from '../../shared/data/index.js';
 import { h, ico, fill, btn, langSwitch } from './dom.js';
 import { preview } from './preview.js';
 import { portrait } from './portrait.js';
-import { FACES, MAX_CHARS } from '../../shared/constants.js';
+import { MAX_CHARS } from '../../shared/constants.js';
+import { lookEditor, bestLook, thumb, BARE } from './look-edit.js';
 import { abilityCard } from './tips.js';
 import { pick, ROLE, RES } from './names.js';
 import { newsOnce } from './news.js';
@@ -14,7 +15,6 @@ import { canFullscreen, isFullscreen, onAppScreen, toggleFullscreen } from '../c
 const KIN = { bulgar: T('Конник: язди най-бързо от всички.'), slav: T('Знае билките и яде на воля.'), thracian: T('Трудно се спира и намира руда.'), romei: T('Пази парите и снаряжението си.'), zmey: T('Не се бои от огън и вода.'), samodiva: T('Лека в нощта и при падане.') };
 const CALL = { warrior: T('Бие се отблизо и пази другите със здрава броня.'), berserker: T('Бие се отблизо с тежки удари.'), mage: T('Прави магии отдалеч, но е крехък отблизо.'), ranger: T('Стреля отдалеч и залага капани.'), priest: T('Лекува себе си и другарите си.'), rogue: T('Промъква се невидим и удря бързо с отрова.') };
 let story = false, onCall = false;
-const HAIR = [T('Къса'), T('Дълга'), T('Чумбас'), T('На кон'), T('Разрошена'), T('С плитки')], BEARD = [T('Гладко лице'), T('Мустак'), T('Къса брада'), T('Дълга брада')];
 const NAMES = { m: ['Крум', 'Тервел', 'Омуртаг', 'Кардам', 'Маламир', 'Звиница', 'Боян', 'Исбул', 'Кубер', 'Алцек', 'Драгомир', 'Радомир', 'Котраг', 'Персиян', 'Владимер', 'Бузмир'], f: ['Калина', 'Яна', 'Рада', 'Ивайла', 'Милица', 'Бояна', 'Злата', 'Биляна', 'Гюрга', 'Денница', 'Росица', 'Велика', 'Стояна', 'Лада'] };
 const NAMES_EN = { m: ['Krum', 'Tervel', 'Omurtag', 'Kardam', 'Malamir', 'Zvinitsa', 'Boyan', 'Isbul', 'Kuber', 'Altsek', 'Dragomir', 'Radomir', 'Kotrag', 'Persian', 'Vladimer', 'Buzmir'], f: ['Kalina', 'Yana', 'Rada', 'Ivayla', 'Militsa', 'Boyana', 'Zlata', 'Bilyana', 'Gyurga', 'Dennitsa', 'Rositsa', 'Velika', 'Stoyana', 'Lada'] };
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -30,7 +30,12 @@ export function createLogin(ctx) {
   const langs = state.isTouch ? langSwitch((l) => actions.setLang(l)) : h('div', { class: 'topbar' }, gfx, pickBox(T('Език'), LANGS, LANG, (l) => actions.setLang(l)), canFullscreen() ? full : null, quit);
   const paintBar = () => { gfx.value = state.settings.quality; fill(full, h('span', null, isFullscreen() ? T('Излез от цял екран') : T('Цял екран'))); quit.hidden = !inApp && view === 'login'; }; // в браузър от входа няма накъде да се излезе
   bus.on('settings', paintBar); onAppScreen(paintBar); document.addEventListener('fullscreenchange', paintBar);
-  const stopPv = () => { pv?.dispose(); pv = null; actions.menuShot?.(false); };
+  let watch = null; const stopPv = () => { watch?.disconnect(); watch = null; pv?.dispose(); pv = null; actions.menuShot?.(false); };
+  /** Сцената е зад целия екран; тук казваме колко от нея закриват панелите, за да стои героят в свободното място. */
+  function frame(wrap, side, foot, top = () => 56) {
+    const fit = () => { if (!pv) return; const W = wrap.getBoundingClientRect(), a = side()?.getBoundingClientRect(), b = foot()?.getBoundingClientRect(); if (!W.width) return; const wide = a && a.width < W.width * 0.6; pv.pad({ l: wide ? a.right - W.left : 0, r: 0, t: top(), b: Math.max(0, W.bottom - Math.min(b ? b.top : W.bottom, a && !wide ? a.top : W.bottom)) + 8 }); };
+    watch?.disconnect(); watch = new ResizeObserver(fit); watch.observe(wrap); return fit;
+  }
   function setBusy(v) { busy = v; el.classList.toggle('busy', v); for (const b of el.querySelectorAll('button.gold')) b.disabled = v; }
   // ---------- вход ----------
   let auto = true, ask = ''; // auto: приложението ни вкарва само веднъж, после по бутон; ask: в този свят трябва парола
@@ -61,47 +66,65 @@ export function createLogin(ctx) {
   // ---------- избор ----------
   function chars() {
     if (view === 'login') sel = null; view = 'chars'; stopPv(); setBusy(false); msg.textContent = ''; const L = state.chars || []; if (!L.length) return create(); const last = ls('z681.last'); sel = L.find((c) => c.id === sel)?.id ?? L.find((c) => c.id === last)?.id ?? L[0].id;
-    const stage = h('div', { class: 'stage' }), list = h('div', { class: 'charlist scroll' }), info = h('div', { class: 'cinfo' }); pv = preview(stage, { hd: true });
+    const stage = h('div', { class: 'stage' }), list = h('div', { class: 'charlist scroll' }), info = h('div', { class: 'cinfo' }); pv = preview(stage, { hd: true, stage: true }); actions.menuShot?.(true); const faces = new Map();
     const enter = () => { if (busy) return; ls('z681.last', sel); setBusy(true); setTimeout(() => setBusy(false), 8000); actions.enter(sel); };
+    /** Истинското лице на героя; рисуваното стои, докато то стане готово. */
+    function medal(x) { let m = faces.get(x.id); if (!m) { const t = thumb(pv), el = h('span', { class: 'medal' }, portrait(x), t.el); m = { el }; faces.set(x.id, m); t.show({ classId: x.classId, race: x.race, look: x.look, equip: { ...x.equip, weapon: null, offhand: null }, view: 'race' }); } return m.el; }
     function paint() {
       const c = L.find((x) => x.id === sel), k = pick(CLASSES, c.classId), r = pick(RACES, c.race);
       const born = L.filter((x) => x.made).length; // донесените от други светове не пречат
-      fill(list, L.map((x) => h('button', { class: 'cc' + (x.id === sel ? ' on' : ''), ondblclick: enter, onclick: () => { sel = x.id; paint(); } }, h('span', { class: 'medal' }, portrait(x)), h('span', { class: 'pb' }, h('b', null, x.name), h('small', null, T('{name}, ниво {level}', { name: pick(CLASSES, x.classId)?.name || '', level: x.level }))))), born < MAX_CHARS ? h('button', { class: 'cc new', onclick: create }, h('span', { class: 'medal' }, ico('plus')), h('span', { class: 'pb' }, h('b', null, T('Нов герой')), h('small', null, T('още {n}', { n: MAX_CHARS - born })))) : null);
+      fill(list, L.map((x) => h('button', { class: 'cc' + (x.id === sel ? ' on' : ''), ondblclick: enter, onclick: () => { sel = x.id; paint(); } }, medal(x), h('span', { class: 'pb' }, h('b', null, x.name), h('small', null, T('{name}, ниво {level}', { name: pick(CLASSES, x.classId)?.name || '', level: x.level }))))), born < MAX_CHARS ? h('button', { class: 'cc new', onclick: create }, h('span', { class: 'medal' }, ico('plus')), h('span', { class: 'pb' }, h('b', null, T('Нов герой')), h('small', null, T('още {n}', { n: MAX_CHARS - born })))) : null);
       fill(info, h('h2', { style: { color: k?.color } }, c.name), h('p', null, T('{name} · {name2} · ниво {level}', { name: r?.name || '', name2: k?.name || '', level: c.level })), msg, h('div', { class: 'acts end' }, btn(T('Влез в света'), enter, 'gold big', 'sun')), h('div', { class: 'acts end' }, btn(T('Изтрий'), () => ctx.confirm(T('Да изтриеш {name} завинаги?', { name: c.name }), () => actions.deleteChar(c.id), T('Изтрий')), 'small red', 'trash'), btn(T('Назад'), back, 'small', 'exit')));
       const eq = c.equip || {}; pv.set({ classId: c.classId, race: c.race, look: c.look, equip: eq });
     }
-    paintBar(); fill(el, langs, h('div', { class: 'select' }, h('div', { class: 'panel plist' }, h('h3', null, T('Твоите герои')), list), stage, info)); paint(); newsOnce(el);
+    paintBar(); const side = h('div', { class: 'panel cpanel plist' }, h('h3', null, T('Твоите герои')), list), wrap = h('div', { class: 'select' }, stage, side, info); fill(el, langs, wrap); paint(); frame(wrap, () => side, () => info)(); newsOnce(el);
   }
   const back = () => { stopPv(); if (window.__account) return actions.exit(); if (actions.logout) actions.logout(); if (view !== 'login') login(); };
-  // ---------- създаване ----------
+  // ---------- създаване: род, призвание, облик ----------
   function create() {
     view = 'create'; stopPv(); setBusy(false); msg.textContent = ''; step = 0; const rk = Object.keys(RACES), ck = Object.keys(CLASSES);
-    if (!C) { const r = rk[0]; C = { race: r, classId: null, look: { ...RACES[r].look.def, hairColor: RACES[r].look.hairColors[0], skin: RACES[r].look.skins[0], sex: 'm', face: 0, age: 0 }, name: '' }; }
-    const stage = h('div', { class: 'stage' }), races = h('div', { class: 'pickers' }), sexes = h('div', { class: 'seg sexes', role: 'group', 'aria-label': T('Пол') }), classes = h('div', { class: 'pickers' }), cd = h('div', { class: 'desc' }), more = () => cd.classList.toggle('more', cd.scrollHeight - cd.scrollTop - cd.clientHeight > 6), lk = h('div', { class: 'lookp' }), steps = h('div', { class: 'seg steps' }), wrap = h('div', { class: 'create' }); pv = preview(stage, { hd: true }); actions.menuShot?.(true);
-    const name = h('input', { class: 'inp', maxLength: 16, value: C.name, placeholder: T('Име на героя'), 'aria-label': T('Име на героя'), autocomplete: 'off', spellcheck: false, oninput: () => { C.name = name.value; msg.textContent = ''; }, onkeydown: (e) => { if (e.key === 'Enter') done(); } });
-    function done() { const n = name.value.trim(); if (!/^([\p{Script=Cyrillic}]{2,16}|[A-Za-z]{2,16})$/u.test(n)) { msg.textContent = T('Името е от 2 до 16 букви, само кирилица или само латиница.'); if (step !== 2) { step = 2; paint(); } name.focus(); return; } if (!C.classId) { msg.textContent = T('Избери призвание.'); if (step !== 1) { step = 1; paint(); } return; } if (busy) return; setBusy(true); setTimeout(() => setBusy(false), 8000); actions.createChar({ name: n, race: C.race, classId: C.classId, look: { ...C.look } }); }
-    cd.tabIndex = -1; cd.addEventListener('scroll', more, { passive: true });
-    const set = (o) => { Object.assign(C.look, o); paint(); };
-    function random() { const r = RACES[C.race].look, sex = rnd(['m', 'f']); C.look = { sex, face: Math.floor(Math.random() * FACES), age: rnd([0, 0, 1, 1, 2]), hair: Math.floor(Math.random() * 6), beard: sex === 'f' ? 0 : Math.floor(Math.random() * 4), skin: rnd(r.skins), hairColor: rnd(r.hairColors) }; C.name = name.value = rnd((LANG === 'bg' ? NAMES : NAMES_EN)[sex]); paint(); }
-    const sw = (list, cur, key, t) => h('div', { class: 'lr' }, h('span', null, t), h('div', { class: 'sws' }, list.map((c, i) => { const n = h('button', { class: 'sw' + (c === cur ? ' on' : ''), 'aria-label': `${t} ${i + 1}`, 'aria-pressed': String(c === cur), onclick: () => set({ [key]: c }) }); n.style.background = c; return n; })));
-    const spin = (names, cur, key, t) => h('div', { class: 'lr' }, h('span', null, t), h('div', { class: 'spin' }, h('button', { class: 'ib', 'aria-label': T('{n}: назад', { n: t }), onclick: () => set({ [key]: (cur + names.length - 1) % names.length }) }, h('b', null, '‹')), h('em', null, names[cur]), h('button', { class: 'ib', 'aria-label': T('{n}: напред', { n: t }), onclick: () => set({ [key]: (cur + 1) % names.length }) }, h('b', null, '›'))));
-    function paint() {
-      const r = RACES[C.race], c = CLASSES[C.classId], L = C.look; wrap.dataset.step = step; wrap.classList.toggle('picked', !!c);
-      fill(steps, [T('Род'), T('Призвание'), T('Облик')].map((t, i) => h('button', { class: i === step ? 'on' : '', onclick: () => { step = i; paint(); } }, t)));
-      fill(sexes, [['m', T('Мъж')], ['f', T('Жена')]].map(([k, t]) => h('button', { class: L.sex === k ? 'on' : '', 'aria-pressed': String(L.sex === k), onclick: () => { if (k !== L.sex) set({ sex: k, hair: L.hair === (k === 'f' ? r.look.def.hair : r.look.fem) ? (k === 'f' ? r.look.fem : r.look.def.hair) : L.hair, beard: k === 'f' ? 0 : r.look.def.beard || 0 }); } }, t)));
-      fill(races, rk.map((k) => h('button', { class: 'pk' + (k === C.race ? ' on' : ''), 'aria-pressed': String(k === C.race), onclick: () => { onCall = false; if (k === C.race) return paint(); C.race = k; Object.assign(L, RACES[k].look.def); if (L.sex === 'f') Object.assign(L, { hair: RACES[k].look.fem, beard: 0 }); L.skin = RACES[k].look.skins[0]; L.hairColor = RACES[k].look.hairColors[0]; paint(); } }, h('span', { class: 'medal' }, h('i', { class: 'face', style: { backgroundPosition: `${rk.indexOf(k) * 20}% ${L.sex === 'f' ? 100 : 0}%` } })), h('span', null, RACES[k].name))));
-      fill(classes, ck.map((k) => h('button', { class: 'pk' + (k === C.classId ? ' on' : ''), style: { '--cc': CLASSES[k].color }, 'aria-pressed': String(k === C.classId), onclick: () => { C.classId = k; onCall = true; msg.textContent = ''; paint(); } }, h('span', { class: 'medal cl' }, ico(CLASSES[k].icon)), h('span', null, CLASSES[k].name))));
-      const ra = pick(ABILITIES, r.abilityId), slot = (d) => tips.attach(h('span', { class: 'slot full' }, ico(d.icon, d.color)), () => abilityCard(d.id));
-      const bon = (r.trait?.desc || '').split(/\.\s*/).filter(Boolean), part = (t, ...x) => h('section', { class: 'part' }, h('h4', null, t), ...x);
+    const mem = {}, lookFor = (race, sex) => (mem[race + sex] ||= bestLook(race, sex)); // избраното за всеки род и пол се помни, докато играчът обикаля
+    if (!C) C = { race: rk[0], classId: null, look: bestLook(rk[0], 'm'), name: '', own: false };
+    const stage = h('div', { class: 'stage' }), wrap = h('div', { class: 'create' }); pv = preview(stage, { hd: true, stage: true }); actions.menuShot?.(true);
+    const steps = h('div', { class: 'seg steps' }), sexes = h('div', { class: 'seg sexes', role: 'group', 'aria-label': T('Пол') }), races = h('div', { class: 'pickers' }), classes = h('div', { class: 'pickers' }), cd = h('div', { class: 'desc' });
+    const more = () => cd.classList.toggle('more', cd.scrollHeight - cd.scrollTop - cd.clientHeight > 6); cd.tabIndex = -1; cd.addEventListener('scroll', more, { passive: true });
+    const name = h('input', { class: 'inp', maxLength: 16, value: C.name, placeholder: T('Име на героя'), 'aria-label': T('Име на героя'), autocomplete: 'off', spellcheck: false, oninput: () => { C.name = name.value; C.own = !!name.value; msg.textContent = ''; }, onkeydown: (e) => { if (e.key === 'Enter') done(); } });
+    const nameIt = () => { let n; do n = rnd((LANG === 'bg' ? NAMES : NAMES_EN)[C.look.sex]); while (n === name.value); C.name = name.value = n; C.own = false; msg.textContent = ''; };
+    function done() {
+      const n = name.value.trim(), go = (k, t) => { if (step !== k) { step = k; paint(); } msg.textContent = t; };
+      if (!C.classId) return go(1, T('Избери призвание.'));
+      if (!/^([\p{Script=Cyrillic}]{2,16}|[A-Za-z]{2,16})$/u.test(n)) { go(2, T('Името е от 2 до 16 букви, само кирилица или само латиница.')); name.focus(); return; }
+      if (busy) return; setBusy(true); setTimeout(() => setBusy(false), 8000); actions.createChar({ name: n, race: C.race, classId: C.classId, look: { ...C.look, tr: [...C.look.tr] } });
+    }
+    /** Героят по сегашния избор. В „Облик“ шапката е свалена, за да се вижда косата. */
+    function show(aim) { const eq = { ...(CLASSES[C.classId]?.startEquip || BARE) }; if (step === 2) { delete eq.head; if (aim !== 'body') { delete eq.weapon; delete eq.offhand; } } pv?.set({ classId: C.classId || 'none', race: C.race, look: C.look, equip: eq }); pv?.focus(aim); }
+    const ed = lookEditor({ C, pv, apply: (aim) => { mem[C.race + C.look.sex] = C.look; show(aim); } });
+    const turnTo = (race, sex) => { if (race === C.race && sex === C.look.sex) return; mem[C.race + C.look.sex] = C.look; C.race = race; C.look = lookFor(race, sex); ed.forget(); if (!C.own && name.value) nameIt(); };
+    const tileR = rk.map((k) => { const t = thumb(pv), face = h('i', { class: 'face' }), b = h('button', { type: 'button', class: 'pk', 'data-race': k, onclick: () => { onCall = false; turnTo(k, C.look.sex); paint(); } }, h('span', { class: 'medal' }, face, t.el), h('span', null, RACES[k].name)); return { k, t, b, face }; });
+    const tileC = ck.map((k) => h('button', { type: 'button', class: 'pk', 'data-class': k, style: { '--cc': CLASSES[k].color }, onclick: () => { C.classId = k; onCall = true; msg.textContent = ''; paint(); } }, h('span', { class: 'medal cl' }, ico(CLASSES[k].icon)), h('span', { class: 'pb' }, h('b', null, CLASSES[k].name), h('small', null, ROLE[CLASSES[k].role]))));
+    const tileS = [['m', T('Мъж')], ['f', T('Жена')]].map(([k, t]) => h('button', { type: 'button', 'data-sex': k, onclick: () => { turnTo(C.race, k); paint(); } }, t));
+    fill(races, tileR.map((x) => x.b)); fill(classes, tileC); fill(sexes, tileS); const on = (b, v) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); };
+    const prace = h('div', { class: 'panel cpanel prace' }, h('h3', null, T('Избери род')), sexes, races), pclass = h('div', { class: 'panel cpanel pclass' }, h('h3', null, T('Избери призвание')), classes), side = h('div', { class: 'cside' }), info = h('div', { class: 'panel cpanel pinfo' }, cd);
+    const next = btn(T('Напред'), () => go(step + 1), 'gold big next'), prev = btn(T('Назад'), () => (step ? go(step - 1) : state.chars?.length ? chars() : back()), 'backb'), born = btn(T('Роди се'), done, 'gold big', 'sun');
+    const nameBox = h('div', { class: 'with cname' }, name, h('button', { type: 'button', class: 'ib', 'aria-label': T('Случайно име'), title: T('Случайно име'), onclick: nameIt }, ico('rotate'))), foot = h('div', { class: 'cfoot' }, msg, h('div', { class: 'acts' }, prev, nameBox, next, born));
+    function go(k) { if (k === 2 && !C.classId) { step = 1; paint(); msg.textContent = T('Избери призвание.'); return; } msg.textContent = ''; step = k; if (k === 1 && C.classId) onCall = true; if (k === 0) onCall = false; paint(); }
+    /** Кратко за рода или призванието вдясно: с какво е добър, уменията и (затворена) историята. */
+    function about() {
+      const r = RACES[C.race], c = CLASSES[C.classId], ra = pick(ABILITIES, r.abilityId), slot = (d) => tips.attach(h('span', { class: 'slot full' }, ico(d.icon, d.color)), () => abilityCard(d.id)), part = (t, ...x) => h('section', { class: 'part' }, h('h4', null, t), ...x), bon = (r.trait?.desc || '').split(/\.\s*/).filter(Boolean);
       const its = onCall && c ? [part(h('span', { style: { color: c.color } }, c.name), h('p', null, CALL[C.classId]), h('p', { class: 'rolel' }, h('span', { class: 'role r-' + c.role }, ROLE[c.role]), RES[c.resource].name), h('div', { class: 'abl' }, c.abilities.map((a) => { const d = pick(ABILITIES, a); return d ? slot(d) : null; }))), c.desc]
         : [part(r.name, h('p', null, KIN[C.race]), h('ul', { class: 'bons' }, bon.map((b) => h('li', null, b))), ra ? h('div', { class: 'abl' }, slot(ra), h('span', null, ra.name)) : null), r.desc];
-      fill(cd, its[0], h('details', { class: 'story', open: story, ontoggle: (e) => { story = e.target.open; more(); } }, h('summary', null, T('История')), h('p', { class: 'lore' }, its[1])), c ? null : h('p', { class: 'hintc' }, T('Сега избери призвание.')));
-      fill(lk, spin(Array.from({ length: FACES }, (_, i) => T('{a} от {b}', { a: i + 1, b: FACES })), L.face, 'face', T('Лице')), spin([T('Млади'), T('Зрели'), T('Напреднали')], L.age, 'age', T('Години')), sw(r.look.skins, L.skin, 'skin', T('Кожа')), spin(HAIR, L.hair, 'hair', T('Коса')), sw(r.look.hairColors, L.hairColor, 'hairColor', T('Цвят')), L.sex === 'm' ? spin(BEARD, L.beard, 'beard', T('Брада')) : null);
-      requestAnimationFrame(more); setTimeout(() => pv?.set({ classId: C.classId || 'none', race: C.race, look: { ...L }, equip: { ...(c?.startEquip || { chest: 'start_robe', legs: 'start_pants', feet: 'start_shoes' }) } }));
+      fill(cd, its[0], h('details', { class: 'story', open: story, ontoggle: (e) => { story = e.target.open; more(); } }, h('summary', null, T('История')), h('p', { class: 'lore' }, its[1]))); requestAnimationFrame(more);
     }
-    paintBar(); fill(el, langs, wrap); fill(wrap, steps, h('div', { class: 'cmid' }, stage), h('div', { class: 'panel prace' }, h('h3', null, T('Род')), sexes, races, btn(T('Назад'), () => { if (state.chars?.length) chars(); else back(); }, 'small backb')),
-      h('div', { class: 'panel pclass' }, h('h3', null, T('Призвание')), classes), h('div', { class: 'cright' }, h('div', { class: 'panel pinfo' }, cd), h('div', { class: 'panel plook' }, lk),
-      h('div', { class: 'panel cname' }, h('div', { class: 'with' }, name, h('button', { class: 'ib', 'aria-label': T('Случаен облик и име'), title: T('Случаен облик и име'), onclick: random }, ico('rotate'))), msg, h('div', { class: 'acts end' }, btn(T('Напред'), () => { step = Math.min(2, step + 1); paint(); }, 'next'), btn(T('Роди се'), done, 'gold big', 'sun'))))); paint();
+    const names = [T('Род'), T('Призвание'), T('Облик')], fit = frame(wrap, () => side, () => foot, () => (wrap.clientWidth < 760 ? 52 : 64));
+    function paint() {
+      wrap.dataset.step = step; fill(steps, names.map((t, i) => h('button', { type: 'button', class: i === step ? 'on' : '', 'aria-current': i === step ? 'step' : null, onclick: () => go(i) }, h('i', null, i + 1), t)));
+      const now = [prace, pclass, ed.el][step]; if (side.firstChild !== now) fill(side, now); info.hidden = step === 2; next.hidden = step === 2; born.hidden = nameBox.hidden = step !== 2; pv.drop();
+      if (step === 0) { tileS.forEach((b, i) => on(b, 'mf'[i] === C.look.sex)); tileR.forEach(({ k, t, b, face }, i) => { on(b, k === C.race); face.style.backgroundPosition = `${i * 20}% ${C.look.sex === 'f' ? 100 : 0}%`; t.show({ classId: 'none', race: k, look: k === C.race ? C.look : lookFor(k, C.look.sex), equip: BARE, view: 'race' }); }); }
+      if (step === 1) { tileC.forEach((b, i) => on(b, ck[i] === C.classId)); ed.warm(); }
+      if (step < 2) { about(); show('body'); } else { if (!name.value) nameIt(); ed.build(); show(ed.aim()); }
+      fit();
+    }
+    paintBar(); fill(el, langs, wrap); fill(wrap, stage, steps, side, info, foot); paint();
   }
   bus.on('phase', (p) => { el.hidden = p === 'game'; if (p === 'login') { setBusy(false); login(); } else if (p === 'chars') { ask = ''; C = null; chars(); } else { stopPv(); view = ''; el.textContent = ''; } });
   bus.on('msg:chars', () => { if (state.phase === 'chars') { if (view === 'create') { const n = state.chars?.at(-1); if (n) sel = n.id; } C = null; chars(); } });
