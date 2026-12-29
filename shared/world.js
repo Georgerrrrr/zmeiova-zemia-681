@@ -2,7 +2,7 @@
 // Без three, без DOM, без node модули. Север = -z, изток = +x, y нагоре.
 import { WORLD_SEED, HEIGHT_SCALE } from './constants.js';
 import { GEO, BORDER, RIVERS, DEM_B64 } from './geodata.js';
-import { POIS } from './geo.js';
+import { POIS, project } from './geo.js';
 import { rng, hash2, noise2, fbm, ridged, clamp, lerp, smooth } from './noise.js';
 export { POIS, CITIES, START_CITY } from './geo.js';
 export { BORDER, RIVERS } from './geodata.js';
@@ -84,8 +84,17 @@ function dem(x, z) {
   return r0 * b0 + r1 * b1 + r2 * b2 + r3 * b3;
 }
 /** Основа + детайлен шум (без реки, пътища, площадки). */
+/** „Подковата“ отвъд Дунав (docs/ОНГЪЛ-КЪДЕ.md): истинската долина с по-високи била от запад и юг, голи гърбове един зад друг отляво и продълговат хълм в средата със стръмно чело на запад. На север остава отворена. */
+export const PODKOVA = project(28.503, 45.188);
+function podkova(y, x, z) {
+  const dx = x - PODKOVA.x, dz = z - PODKOVA.z, d = Math.hypot(dx, dz); if (d > 235) return y;
+  const near = 1 - smooth(140, 230, d), rib = (1 - smooth(-85, -55, dx)) * smooth(-75, -45, dz) * (1 - smooth(70, 110, dz));
+  y += near * (Math.max(0, y - 4.5) * 0.95 + rib * 2.6 * Math.cos((dz - dx * 0.35) * 0.15)); // 42 м от гръб до гръб
+  const hx = dx - 8, hz = dz + 34, a = Math.hypot(hx / (hx < 0 ? 26 : 46), hz / 17); // дълъг, полегат на изток
+  return Math.max(y, a < 1 ? lerp(y, 10.5 - clamp(hx, 0, 46) * 0.09 + noise2(x / 9, z / 9) * 0.8, 1 - smooth(0.4, 1, a)) : y);
+}
 function natural(x, z) {
-  let y = dem(x, z);
+  let y = podkova(dem(x, z), x, z);
   if (y < -0.2) return y + noise2(x / 21, z / 21) * 0.25;
   const m = smooth(14, 48, y), shore = smooth(0, 3.2, y);
   y += shore * (noise2(x / 46 + 5.2, z / 46) * lerp(0.9, 2.2, m) + noise2(x / 15, z / 15 - 8.1) * lerp(0.28, 0.8, m));
