@@ -99,7 +99,7 @@ const ui = {
   'Скрий враговете от миникартата': 'Hide enemies on the minimap', 'Покажи враговете на миникартата': 'Show enemies on the minimap',
   'Занеси на {name}: {what}': 'Take to {name}: {what}',
   'Лице': 'Face', 'Години': 'Age',
-  'Избери род': 'Choose your kin', 'Избери призвание': 'Choose your calling', 'Случайно име': 'Random name', 'Плитка назад': 'Back braid', 'Две плитки': 'Two braids',
+  'Избери род': 'Choose your kin', 'Избери рода си': 'Choose your kin', 'От него идват външността и дарбите ти': 'It gives you your looks and your gifts', 'Така ще се биеш и ще помагаш на другите': 'This is how you fight and help others', 'Направи го свой': 'Make it your own', 'Нагласи лицето и косата, после му дай име': 'Shape the face and hair, then pick a name', 'Създай своя герой': 'Create your hero', 'Лето 680': 'The year 680', 'Твоята история започва тук': 'Your story begins here', 'Хан Аспарух води народа си към нова земя край Дунава. Тръгни с него: първо създай героя, с когото ще играеш.': 'Khan Asparuh leads his people to a new land by the Danube. Join him: first, create the hero you will play.', 'Избери призвание': 'Choose your calling', 'Случайно име': 'Random name', 'Плитка назад': 'Back braid', 'Две плитки': 'Two braids',
   'Сресана назад': 'Slicked back', 'На паница': 'Bowl cut', 'Гребен': 'Crest', 'На една страна': 'Side swept', 'Полувързана': 'Half tied', 'Къдрава': 'Curly',
   'Кок': 'Bun', 'Венец от плитка': 'Braid crown', 'До брадичката': 'Chin length', 'С бретон': 'With fringe', 'Плитка през рамо': 'Shoulder braid',
   'Полувдигната': 'Half up', 'Висока опашка': 'High ponytail', 'Козя': 'Goatee', 'Пълна': 'Full', 'Сплетена': 'Braided', 'Бакенбарди': 'Sideburns',

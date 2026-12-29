@@ -3,7 +3,8 @@
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
   { v: '0.3.66', date: '2026-12-29',
-    added: [['Нови лица за героите: 16 различни за мъже и жени, възраст, която се вижда, и плъзгачи за чертите', 'New hero faces: 16 different ones for men and women, visible age and sliders for the features'], ['По дванайсет прически за мъже и жени, нови бради, обици, белези и цвят на очите', 'Twelve hairstyles each for men and women, new beards, earrings, marks and eye colours'], ['Качваш се на верандите и минаваш между колоните на сградите във всички градове', 'Climb onto porches and walk between the columns of buildings in every town']],
+    added: [['Нов герой по нов начин: кратко посрещане, шестте рода в кръг около героя и направо в света', 'A new way to create a hero: a short welcome, the six kins in a circle around your hero, then straight into the world'],
+      ['Нови лица за героите: 16 различни за мъже и жени, възраст, която се вижда, и плъзгачи за чертите', 'New hero faces: 16 different ones for men and women, visible age and sliders for the features'], ['По дванайсет прически за мъже и жени, нови бради, обици, белези и цвят на очите', 'Twelve hairstyles each for men and women, new beards, earrings, marks and eye colours'], ['Качваш се на верандите и минаваш между колоните на сградите във всички градове', 'Climb onto porches and walk between the columns of buildings in every town']],
     changed: [['Слънцето вече не заслепява', 'The sun no longer blinds you'],
       ['Поръките с дар за олтар и „само нощем“ показват какво ти трябва и кога се стъмва', 'Quests with an altar offering or “only at night” now show what you need and when night falls'],
       ['Гетските поръки се взимат и предават в Доростол', 'The Getae quests are now taken and turned in at Dorostol'],

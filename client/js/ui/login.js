@@ -14,7 +14,7 @@ import { canFullscreen, isFullscreen, onAppScreen, toggleFullscreen } from '../c
 /** По едно кратко изречение: с какво е добър родът и как се играе класът. */
 const KIN = { bulgar: T('Конник: язди най-бързо от всички.'), slav: T('Знае билките и яде на воля.'), thracian: T('Трудно се спира и намира руда.'), romei: T('Пази парите и снаряжението си.'), zmey: T('Не се бои от огън и вода.'), samodiva: T('Лека в нощта и при падане.') };
 const CALL = { warrior: T('Бие се отблизо и пази другите със здрава броня.'), berserker: T('Бие се отблизо с тежки удари.'), mage: T('Прави магии отдалеч, но е крехък отблизо.'), ranger: T('Стреля отдалеч и залага капани.'), priest: T('Лекува себе си и другарите си.'), rogue: T('Промъква се невидим и удря бързо с отрова.') };
-let story = false, onCall = false;
+let story = false, onCall = false, met = false; // met: посрещането се вижда веднъж
 const NAMES = { m: ['Крум', 'Тервел', 'Омуртаг', 'Кардам', 'Маламир', 'Звиница', 'Боян', 'Исбул', 'Кубер', 'Алцек', 'Драгомир', 'Радомир', 'Котраг', 'Персиян', 'Владимер', 'Бузмир'], f: ['Калина', 'Яна', 'Рада', 'Ивайла', 'Милица', 'Бояна', 'Злата', 'Биляна', 'Гюрга', 'Денница', 'Росица', 'Велика', 'Стояна', 'Лада'] };
 const NAMES_EN = { m: ['Krum', 'Tervel', 'Omurtag', 'Kardam', 'Malamir', 'Zvinitsa', 'Boyan', 'Isbul', 'Kuber', 'Altsek', 'Dragomir', 'Radomir', 'Kotrag', 'Persian', 'Vladimer', 'Buzmir'], f: ['Kalina', 'Yana', 'Rada', 'Ivayla', 'Militsa', 'Boyana', 'Zlata', 'Bilyana', 'Gyurga', 'Dennitsa', 'Rositsa', 'Velika', 'Stoyana', 'Lada'] };
 const rnd = (a) => a[Math.floor(Math.random() * a.length)];
@@ -86,7 +86,7 @@ export function createLogin(ctx) {
     const mem = {}, lookFor = (race, sex) => (mem[race + sex] ||= bestLook(race, sex)); // избраното за всеки род и пол се помни, докато играчът обикаля
     if (!C) C = { race: rk[0], classId: null, look: bestLook(rk[0], 'm'), name: '', own: false };
     const stage = h('div', { class: 'stage' }), wrap = h('div', { class: 'create' }); pv = preview(stage, { hd: true, stage: true }); actions.menuShot?.(true);
-    const steps = h('div', { class: 'seg steps' }), sexes = h('div', { class: 'seg sexes', role: 'group', 'aria-label': T('Пол') }), races = h('div', { class: 'pickers' }), classes = h('div', { class: 'pickers' }), cd = h('div', { class: 'desc' });
+    const steps = h('div', { class: 'seg steps' }), first = !state.chars?.length, head = h('div', { class: 'chead' }), sexes = h('div', { class: 'seg sexes', role: 'group', 'aria-label': T('Пол') }), races = h('div', { class: 'pickers' }), classes = h('div', { class: 'pickers' }), cd = h('div', { class: 'desc' });
     const more = () => cd.classList.toggle('more', cd.scrollHeight - cd.scrollTop - cd.clientHeight > 6); cd.tabIndex = -1; cd.addEventListener('scroll', more, { passive: true });
     const name = h('input', { class: 'inp', maxLength: 16, value: C.name, placeholder: T('Име на героя'), 'aria-label': T('Име на героя'), autocomplete: 'off', spellcheck: false, oninput: () => { C.name = name.value; C.own = !!name.value; msg.textContent = ''; }, onkeydown: (e) => { if (e.key === 'Enter') done(); } });
     const nameIt = () => { let n; do n = rnd((LANG === 'bg' ? NAMES : NAMES_EN)[C.look.sex]); while (n === name.value); C.name = name.value = n; C.own = false; msg.textContent = ''; };
@@ -105,7 +105,7 @@ export function createLogin(ctx) {
     const tileS = [['m', T('Мъж')], ['f', T('Жена')]].map(([k, t]) => h('button', { type: 'button', 'data-sex': k, onclick: () => { turnTo(C.race, k); paint(); } }, t));
     fill(races, tileR.map((x) => x.b)); fill(classes, tileC); fill(sexes, tileS); const on = (b, v) => { b.classList.toggle('on', v); b.setAttribute('aria-pressed', String(v)); };
     const prace = h('div', { class: 'panel cpanel prace' }, h('h3', null, T('Избери род')), sexes, races), pclass = h('div', { class: 'panel cpanel pclass' }, h('h3', null, T('Избери призвание')), classes), side = h('div', { class: 'cside' }), info = h('div', { class: 'panel cpanel pinfo' }, cd);
-    const next = btn(T('Напред'), () => go(step + 1), 'gold big next'), prev = btn(T('Назад'), () => (step ? go(step - 1) : state.chars?.length ? chars() : back()), 'backb'), born = btn(T('Роди се'), done, 'gold big', 'sun');
+    const next = btn(T('Напред'), () => go(step + 1), 'gold big next'), prev = btn(T('Назад'), () => (step ? go(step - 1) : state.chars?.length ? chars() : back()), 'backb'), born = btn(first ? T('Влез в света') : T('Роди се'), done, 'gold big', 'sun');
     const nameBox = h('div', { class: 'with cname' }, name, h('button', { type: 'button', class: 'ib', 'aria-label': T('Случайно име'), title: T('Случайно име'), onclick: nameIt }, ico('rotate'))), foot = h('div', { class: 'cfoot' }, msg, h('div', { class: 'acts' }, prev, nameBox, next, born));
     function go(k) { if (k === 2 && !C.classId) { step = 1; paint(); msg.textContent = T('Избери призвание.'); return; } msg.textContent = ''; step = k; if (k === 1 && C.classId) onCall = true; if (k === 0) onCall = false; paint(); }
     /** Кратко за рода или призванието вдясно: с какво е добър, уменията и (затворена) историята. */
@@ -115,19 +115,28 @@ export function createLogin(ctx) {
         : [part(r.name, h('p', null, KIN[C.race]), h('ul', { class: 'bons' }, bon.map((b) => h('li', null, b))), ra ? h('div', { class: 'abl' }, slot(ra), h('span', null, ra.name)) : null), r.desc];
       fill(cd, its[0], h('details', { class: 'story', open: story, ontoggle: (e) => { story = e.target.open; more(); } }, h('summary', null, T('История')), h('p', { class: 'lore' }, its[1]))); requestAnimationFrame(more);
     }
-    const names = [T('Род'), T('Призвание'), T('Облик')], fit = frame(wrap, () => side, () => foot, () => (wrap.clientWidth < 760 ? 52 : 64));
+    const HEAD = [[T('Избери рода си'), T('От него идват външността и дарбите ти')], [T('Избери призвание'), T('Така ще се биеш и ще помагаш на другите')], [T('Направи го свой'), T('Нагласи лицето и косата, после му дай име')]];
+    /** Първият герой: кратко посрещане, преди да се появят панелите. */
+    function welcome() {
+      const start = btn(T('Създай своя герой'), () => { met = true; wrap.classList.remove('hello'); intro.remove(); paint(); prace.querySelector('.pk.on')?.focus({ preventScroll: true }); }, 'gold big', 'sun');
+      const intro = h('section', { class: 'greet' }, h('small', null, T('Лето 680')), h('h2', null, T('Твоята история започва тук')), h('p', null, T('Хан Аспарух води народа си към нова земя край Дунава. Тръгни с него: първо създай героя, с когото ще играеш.')), start);
+      wrap.classList.add('hello'); wrap.append(intro); start.focus({ preventScroll: true });
+    }
+    const names = [T('Род'), T('Призвание'), T('Облик')], ring = matchMedia('(min-width:1100px) and (min-height:640px)'), fit = frame(wrap, () => (step === 0 && ring.matches ? null : side), // родовете са в кръг около героя и той стои в средата
+       () => (step === 0 && ring.matches ? sexes : foot), () => (wrap.clientWidth < 760 ? 52 : step === 2 ? 116 : 132));
     function paint() {
-      wrap.dataset.step = step; fill(steps, names.map((t, i) => h('button', { type: 'button', class: i === step ? 'on' : '', 'aria-current': i === step ? 'step' : null, onclick: () => go(i) }, h('i', null, i + 1), t)));
+      wrap.dataset.step = step; fill(head, h('h2', null, HEAD[step][0]), h('p', null, HEAD[step][1])); fill(steps, names.map((t, i) => h('button', { type: 'button', class: i === step ? 'on' : '', 'aria-current': i === step ? 'step' : null, onclick: () => go(i) }, h('i', null, i + 1), t)));
       const now = [prace, pclass, ed.el][step]; if (side.firstChild !== now) fill(side, now); info.hidden = step === 2; next.hidden = step === 2; born.hidden = nameBox.hidden = step !== 2; pv.drop();
       if (step === 0) { tileS.forEach((b, i) => on(b, 'mf'[i] === C.look.sex)); tileR.forEach(({ k, t, b, face }, i) => { on(b, k === C.race); face.style.backgroundPosition = `${i * 20}% ${C.look.sex === 'f' ? 100 : 0}%`; t.show({ classId: 'none', race: k, look: k === C.race ? C.look : lookFor(k, C.look.sex), equip: BARE, view: 'race' }); }); }
       if (step === 1) { tileC.forEach((b, i) => on(b, ck[i] === C.classId)); ed.warm(); }
       if (step < 2) { about(); show('body'); } else { if (!name.value) nameIt(); ed.build(); show(ed.aim()); }
       fit();
     }
-    paintBar(); fill(el, langs, wrap); fill(wrap, stage, steps, side, info, foot); paint();
+    paintBar(); fill(el, langs, wrap); fill(wrap, stage, steps, head, side, info, foot); paint(); if (first && !met) welcome();
   }
   bus.on('phase', (p) => { el.hidden = p === 'game'; if (p === 'login') { setBusy(false); login(); } else if (p === 'chars') { ask = ''; C = null; chars(); } else { stopPv(); view = ''; el.textContent = ''; } });
-  bus.on('msg:chars', () => { if (state.phase === 'chars') { if (view === 'create') { const n = state.chars?.at(-1); if (n) sel = n.id; } C = null; chars(); } });
+  // първият герой влиза направо в света, без екрана за избор
+  bus.on('msg:chars', () => { if (state.phase === 'chars') { const n = view === 'create' && state.chars?.at(-1), one = n && state.chars.length === 1; if (n) sel = n.id; C = null; chars(); if (one) { setBusy(true); setTimeout(() => setBusy(false), 8000); ls('z681.last', n.id); actions.enter(n.id); } } });
   bus.on('msg:error', (m) => { if (state.phase === 'game') return; setBusy(false); const t = trMsg(m) || T('Нещо се обърка.'); if (m.code === 'link' && window.__account) { ask = t; login(); return; } msg.textContent = t; });
   if (state.phase === 'chars') chars(); else if (state.phase === 'login') login(); else el.hidden = true;
   return { el };
