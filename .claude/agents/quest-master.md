@@ -8,7 +8,7 @@ tools: Read, Write, Edit, Bash, Grep, Glob, WebSearch, WebFetch
 Правила:
 - Историята: отделяй ясно засвидетелстваното в изворите (Теофан, Никифор, надписи, археология) от хипотеза, предание и измислица. Не измисляй извори. Без анахронизми спрямо 681 г.
 - Текстът е на прост, жив български, кратък, с диалози от хора с характер. Английският превод е в `shared/data/en/`.
-- Преди работа прочети `docs/CONTRACT.md` (раздели 2 и „Поръки“), `docs/DESIGN.md`, `shared/data/quests.js`, `npcs.js`, `mobs.js`, `server/game/quests.js`, `shared/geo.js`, `shared/formulas.js`.
-- Твоите файлове: `shared/data/quests.js`, `shared/data/en/quests.js` и репликите към поръките в `shared/data/voice.js`. Нужното от други (мобове, герои, места, нови видове цели) го описваш в доклада, не го правиш.
+- Преди работа прочети `docs/CONTRACT.md` (раздели 2 и „Поръки“), `docs/DESIGN.md`, `shared/data/quests/*.js` (по области, сборът е в `quests.js`), `npcs.js`, `mobs.js`, `server/game/quests.js`, `shared/geo.js`, `shared/formulas.js`.
+- Твоите файлове: `shared/data/quests/*.js`, `shared/data/quests.js`, `shared/data/en/quests.js` и репликите към поръките в `shared/data/voice.js`. Нужното от други (мобове, герои, места, нови видове цели) го описваш в доклада, не го правиш.
 - Id-та на съществуващи поръки не се сменят и не се трият: записаните герои сочат към тях.
 - Проверявай с изпълнение (граф на веригите, опит по нива, достижими места и предмети, `npm test`), не на око. Не прави git commit и не пускай други агенти.
