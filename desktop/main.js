@@ -30,7 +30,7 @@ app.commandLine.appendSwitch('force_high_performance_gpu');
 app.commandLine.appendSwitch('disable-component-update');
 app.commandLine.appendSwitch('disable-features', 'WebRtcHideLocalIpsWithMdns'); // приятели в една къща се намират и по домашния адрес
 
-let launcher = null, gameWin = null, gameGuest = false, quitting = false;
+let launcher = null, gameWin = null, gameGuest = false, gameOfficial = false, quitting = false;
 const TUNNEL = path.join(app.isPackaged ? process.resourcesPath : path.join(DIR, 'bin', process.platform === 'win32' ? 'win' : 'linux'), process.platform === 'win32' ? 'cloudflared.exe' : 'cloudflared');
 const TUNNEL_LOG = path.join(DATA, 'link.log');
 let invited = null; // поканата, която чака да се влезе
@@ -125,7 +125,7 @@ function serverDied() {
 }
 
 /** Обновяването в самата игра: какво да пише в известието ѝ. */
-function tellUpdate() { const w = gameWin, s = updater.state; if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appupdate',{detail:${JSON.stringify({ ...s, role: gameGuest ? 'guest' : server?.mode === 'host' ? 'host' : 'solo' })}}))`).catch(() => {}); }
+function tellUpdate() { const w = gameWin, s = updater.state; if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appupdate',{detail:${JSON.stringify({ ...s, role: gameGuest ? (gameOfficial ? 'official' : 'guest') : server?.mode === 'host' ? 'host' : 'solo' })}}))`).catch(() => {}); }
 let reloading = false, swap = null; // swap: сменя страницата в отворения прозорец; дава го openGame
 /** „Презареди“ в играта: записва героя, пуска новия сървър на същия порт (линкът за приятелите остава) и връща играча в същия герой. Прозорецът не се затваря. */
 async function reloadGame() {
@@ -205,7 +205,7 @@ async function openGame(origin, guest = false, official = false) {
   // Номерът на света: по него се прави ключът за вход. По-стар свят го няма и там се влиза на ръка, както досега.
   let me = null, world = null; try { const r = await session.defaultSession.fetch(origin + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (r.ok) me = accounts.forWorld(world = String((await r.json()).id), !guest); } catch { /* стар свят */ }
   if (guest) assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets'));
-  const look0 = await bootLook(); gameGuest = guest; const win = gameWin = new BrowserWindow({
+  const look0 = await bootLook(); gameGuest = guest; gameOfficial = official; const win = gameWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: DARK, show: false,
     webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   });
@@ -349,7 +349,7 @@ async function enterBy(address, official = false) {
     const r = await session.defaultSession.fetch(origin + '/', { signal: AbortSignal.timeout(8000), cache: 'no-store' });
     if (!r.ok) throw new Error(String(r.status));
     break;
-  } catch (e) { if (!--n) throw new Error(noAnswer(origin), { cause: e }); await new Promise((r) => setTimeout(r, 2500)); }
+  } catch (e) { if (!--n) throw new Error(noAnswer(origin, official), { cause: e }); await new Promise((r) => setTimeout(r, 2500)); }
   await visit(origin, official); if (official) return;
   if (!/trycloudflare\.com$|^http:\/\/(127\.|localhost)/.test(origin)) { const shown = origin.replace(/^http:\/\//, ''); writePrefs({ recent: [shown, ...(readPrefs().recent || []).filter((a) => a !== shown)].slice(0, 5) }); }
 }

@@ -26,7 +26,8 @@ export function inviteFrom(argv) {
 }
 
 /** Защо няма отговор: по вида на адреса се вижда какво е объркано. */
-export function noAnswer(origin) {
+export function noAnswer(origin, official = false) {
+  if (official) return 'Официалният свят в момента не отговаря. Сървърът сам си прави нов линк: опитай пак след две-три минути.';
   const h = new URL(origin).hostname.replace(/^\[|\]$/g, '');
   if (/^(127\.|0\.0\.0\.0$|localhost$|::1$)/.test(h)) return `${h} е адрес на твоя собствен компютър, не на приятеля ти. Кажи му да натисне „Копирай линка“ и да ти прати линка, който завършва на trycloudflare.com.`;
   if (/\.trycloudflare\.com$/i.test(h)) return 'Линкът не отговаря. Линкът е нов при всяко пускане на света: поискай от приятеля си последния и провери дали играта при него е отворена.';

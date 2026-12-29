@@ -18,6 +18,7 @@ export function createAppUpdate(ctx) {
     else if (st === 'loading') fill(el, v, h('p', null, T('Тегля я, играй спокойно'), ' ', h('span', { class: 'pc' }, `${s.percent || 0}%`)), h('progress', { max: 100, value: s.percent || 0 }));
     else if (st === 'failed') fill(el, later(key), v, p(s.why || T('Обновяването прекъсна.')), btn(T('Опитай пак'), () => ask('start'), 'small'));
     else if (st === 'found') fill(el, later(key), v, p(T('Голямо обновяване. Пусни го от началния екран, щом свършиш играта.')));
+    else if (s.role === 'official') fill(el, later(key), v, p(T('Свалена е. Включва се, щом излезеш от официалния свят.')));
     else if (s.role === 'guest') fill(el, later(key), v, p(T('Свалена е. Включва се, щом излезеш от света на приятеля си.')));
     else fill(el, later(key), v, p(going ? T('Презареждам…') : s.role === 'host' ? T('Готова е. Връщаш се в същия герой, а приятелите ти прекъсват за малко.') : T('Готова е. Връщаш се в същия герой.')), going ? null : btn(T('Презареди'), () => { if (ctx.state.me?.combat) return ctx.toast(T('Първо довърши боя.'), 'error'); going = true; draw(); ask('reload'); }, 'gold small'));
   }

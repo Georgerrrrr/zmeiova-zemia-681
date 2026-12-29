@@ -3,6 +3,7 @@
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import dns from 'node:dns/promises';
 
 // Понякога има и междинна част: https://a-b-c-d.z1.trycloudflare.com. Служебният api.trycloudflare.com няма тире.
@@ -26,6 +27,11 @@ export async function published(host) {
   const r = new dns.Resolver({ timeout: 2000, tries: 1 }); r.setServers(NS);
   return (await r.resolve4(host)).length > 0;
 }
+/** Собствени настройки за cloudflared. Без тях той чете ~/.cloudflared/config.yml: има ли човекът друг тунел, правилата му важат и за нашия линк и всичко връща 404. */
+function ownConfig(log) {
+  const f = path.join(log ? path.dirname(log) : os.tmpdir(), 'zemia681-link.yml');
+  try { fs.writeFileSync(f, 'no-autoupdate: true\n'); return ['--config', f]; } catch { return []; }
+}
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 
 // waitMs: измерено с tools/ci/link-time.mjs, адресът се появява за 8 до 38 секунди. По-кратко чакане започва отначало точно преди да стане.
@@ -39,7 +45,7 @@ export function openTunnel({ bin, port, onState, waitMs = 50000, steady = 700, l
     if (!fs.existsSync(bin)) return say({ state: 'failed' });
     // Играта може да заеме целия процесор; връзката с приятелите има предимство
     const st = { url: null, up: false }; let checking = false, text = '';
-    const p = proc = spawn(bin, ['tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
+    const p = proc = spawn(bin, [...ownConfig(log), 'tunnel', '--no-autoupdate', '--url', `http://127.0.0.1:${port}`], { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true });
     if (p.pid) try { os.setPriority(p.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch { /* без права: остава обикновен */ }
     const read = async (d) => {
       if (log) fs.appendFile(log, d, () => {});
