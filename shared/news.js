@@ -2,6 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.63', date: '2026-12-29',
+    added: [['91 нови предмета за нива 7, 15, 23 и 32 като награда по избор от поръките', '91 new items for levels 7, 15, 23 and 32 as quest rewards you choose from']],
+    changed: [['Шестте големи страшилища се нагаждат по броя играчи: вече могат да се победят и сам, а с приятели стават по-силни', 'The six great monsters adapt to the number of players: you can now beat them alone, and they grow stronger when friends join']] },
   { v: '0.3.62', date: '2026-12-29',
     changed: [['Конската поща вози три пъти по-бързо от собствения ти кон', 'The horse post carries you three times faster than your own horse'],
       ['Играта с приятели тръгва по-бързо, а обновяването по време на игра отнема по-малко', 'Hosting a game starts faster and updating while playing takes less time'],

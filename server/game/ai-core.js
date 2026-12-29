@@ -2,7 +2,7 @@
 import { isNight as nightAt } from '../../shared/constants.js';
 import { dist2d, clamp, yawTo, bodyRadius, structureAt } from './combat-util.js';
 import { planSpawns } from './ai-spawn.js';
-import { startBoss, thinkBoss } from './ai-boss.js';
+import { fitHelper, startBoss, thinkBoss } from './ai-boss.js';
 import { buildEscort } from './ai-escort.js';
 import { buildDefend } from './ai-defend.js';
 import { buildChase } from './ai-chase.js';
@@ -105,7 +105,7 @@ export function buildAI(world, combat, deps) {
       let x = boss.x + Math.sin(a) * r, z = boss.z + Math.cos(a) * r;
       if (!isWalkable(x, z) || boss.lair && !boss.lair.sees(boss, { x, z })) { x = boss.x; z = boss.z; }
       const e = make(def, clamp(boss.level - 1, def.level[0], def.level[1]), x, z);
-      e.summoner = boss.id; e.noReward = true; boss.lair?.adopt(e); e.spawn = { ...boss.spawn };
+      e.summoner = boss.id; e.noReward = true; if (boss.def.boss) fitHelper(boss, e); boss.lair?.adopt(e); e.spawn = { ...boss.spawn };
       roamers.add(e); world.add(e); made++;
       for (const [id] of boss.threat) e.threat.set(id, 1 + rnd() * 20);
       e.state = 'chase';
