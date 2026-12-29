@@ -43,14 +43,15 @@ function hero(classId, quest, seed) {
       return !(a.area?.center === 'caster') || d <= Math.min(a.area.radius, 20);
     }); if (a) world.combat.cast(p, a.id, a.target === 'ally' ? p.id : m.id);
   };
+  let ate = 0; const snack = () => { if (p.hp < p.maxHp * 0.85 && p.combatUntil <= world.now && world.now > ate) { ate = world.now + 20000; eat('food'); } };
   const rest = (n) => { let fed = 0; for (let i = 0; i < n * 20 && !p.dead && (p.hp < p.maxHp * 0.95 || CLASSES[classId].resource === 'mana' && p.res < p.maxRes * 0.9); i++) { if (p.combatUntil <= world.now && world.now > fed) { fed = world.now + 20000; eat('food'); } step(); if (foes(40).some((m) => m.target === p.id)) break; } };
-  return { p, world, go, put, step, foes, fight, rest, done: () => { Math.random = rnd; }, low: () => low, worn: () => Object.values(p.equipment).filter(Boolean).length };
+  return { p, world, go, put, step, foes, fight, rest, snack, done: () => { Math.random = rnd; }, low: () => low, worn: () => Object.values(p.equipment).filter(Boolean).length };
 }
 const nearest = (h) => (a, b) => (b.target === h.p.id) - (a.target === h.p.id) || Math.hypot(a.x - h.p.x, a.z - h.p.z) - Math.hypot(b.x - h.p.x, b.z - h.p.z);
 
 export function siege(classId, seed) {
   const h = hero(classId, 'q_on_siege', seed), { p, world } = h, a = p.quests.active[0], t0 = world.now, at = POIS.ongal_val; h.put(at.x, at.z + 4);
-  while (!p.dead && !(a.progress[0] >= 4) && world.now - t0 < 300000) { const m = h.foes(60).filter((e) => e.siege).sort(nearest(h))[0]; if (m && Math.hypot(m.x - p.x, m.z - p.z) < (RANGED.has(classId) ? 30 : 14)) h.fight(m); else if (!m) h.go(at.x, at.z + 4); h.step(); }
+  while (!p.dead && !(a.progress[0] >= 4) && world.now - t0 < 300000) { const m = h.foes(60).filter((e) => e.siege).sort(nearest(h))[0]; if (m && Math.hypot(m.x - p.x, m.z - p.z) < (RANGED.has(classId) ? 30 : 14)) h.fight(m); else if (!m) { h.go(at.x, at.z + 4); h.snack(); } h.step(); }
   h.done(); return { win: a.progress[0] >= 4, wave: a.progress[0], time: (world.now - t0) / 1000, low: h.low(), worn: h.worn() };
 }
 export function marian(classId, seed) {

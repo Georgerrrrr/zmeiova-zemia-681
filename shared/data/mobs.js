@@ -83,7 +83,7 @@ const ONGAL = [
   mob('ongal_stratiot', 'Стратиот на Константин', [4, 5], ['ongal'], 14, 'humanoid', ['#a02a2a', '#d8b860'], 'bread:0.3 leather:0.3 copper_ore:0.4:1-2 linen:0.3', { poi: ['romei_stan'], aggro: 10, armor: 6, model: { weapon: 'sword' } }),
   mob('ongal_konnik', 'Конник без кон', [4, 5.5], ['ongal'], 7, 'humanoid', ['#8a3028', '#c8a858'], 'bread:0.3 leather:0.5 copper_ore:0.4:1-2 linen:0.3', { pack: HERD, habitat: 'open', aggro: 11, armor: 6, model: { weapon: 'sword' } }),
   mob('ongal_dezertyor', 'Ромейски дезертьор', [4.5, 5.5], ['ongal'], 12, 'humanoid', ['#6a4a3a', '#9a8a6a'], 'bread:0.4 leather:0.4 copper_ore:0.4:1-2 thread:0.3', { poi: ['ongal_oboz'], aggro: 10, armor: 5, model: { weapon: 'axe' } }),
-  mob('ongal_kentarh', 'Кентарх Мариан', [5, 5], ['ongal'], 1, 'humanoid', ['#b82a2a', '#f0d070'], 'sword_2:0.3 heavy_head_2:0.25 copper_ingot:1:2-3 potion_heal_1:0.6:1-2', { poi: ['romei_stan'], elite: true, xp: 0.6, hp: 1.3, dps: 0.7, as: 2.4, armor: 8, model: { weapon: 'sword', scale: 1.12 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
+  mob('ongal_kentarh', 'Кентарх Мариан', [5, 5], ['ongal'], 1, 'humanoid', ['#b82a2a', '#f0d070'], 'sword_2:0.3 heavy_head_2:0.25 copper_ingot:1:2-3 potion_heal_1:0.6:1-2', { poi: ['romei_stan'], elite: true, xp: 0.6, hp: 1.3, dps: 0.6, as: 2.4, armor: 8, model: { weapon: 'sword', scale: 1.12 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
 ];
 // Водачите в главната история (Драгул, Едноухия, Леонтий, змеиците) са по силите на сам герой едно ниво над поръката; страничните искат приятел (tests/data.test.js).
 const LUDOGORIE = [
