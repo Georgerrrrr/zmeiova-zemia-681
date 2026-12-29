@@ -504,7 +504,7 @@ function frame(t) {
   const dt = Math.min(0.1, Math.max(0.0001, (t - last) / 1000)); last = t; frames++;
   if (t - fpsT > 1000) { fps = frames * 1000 / (t - fpsT); fpsT = t; frames = 0; state.fps = Math.round(fps); adapt(); }
   const playing = state.phase === 'game' && me();
-  const timeMs = playing ? state.serverTime() : K.DAY_MS * 0.33;
+  const timeMs = playing ? (intro.on ? intro.time(state.serverTime(), K.DAY_MS) : state.serverTime()) : K.DAY_MS * 0.33;
   let focus = home;
   if (playing) {
     updatePlayer(dt); portalStep(t); gatherTick(); signals();
@@ -515,10 +515,10 @@ function frame(t) {
     if (t > slow) {
       slow = t + 200;
       const n = findNear(); if (n?.id !== state.near?.id || n?.label !== state.near?.label) { state.near = n; bus.emit('nearInteract', n); }
-      const f = K.dayFraction(timeMs); let boss = siege > now(); for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
+      const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
       world.setQuestNodes?.(wantedNodes()); if (!state.isTouch) hoverCursor();
       const hr = nearHoro();
-      audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
+      audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
     }
   } else menuCamera(dt);
   camera.updateMatrixWorld();
@@ -555,4 +555,4 @@ if (state.solo) {
   let tried = false; bus.on('msg:error', () => { if (state.phase === 'login' && !tried) { tried = true; actions.login('register', 'solo', 'solo-681'); } });
   actions.login('login', 'solo', 'solo-681');
 }
-window.__game = { state, net, audio, actions, body, cam, world, ents, renderer, ui, bus, scene, camera, get fps() { return fps; } };
+window.__game = { intro, state, net, audio, actions, body, cam, world, ents, renderer, ui, bus, scene, camera, get fps() { return fps; } };

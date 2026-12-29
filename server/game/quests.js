@@ -86,7 +86,7 @@ export function installQuests(G) {
     for (const a of p.quests.active) if (!a.ready) QUESTS[a.id].objectives.forEach((o, i) => { if (o.kind === 'defend' && a.progress[i] < need(o) && within(p, POIS_[o.poi], POIS_[o.poi].radius)) world.ai?.startDefend?.(a.id, o, i, a.progress[i]); });
   };
   world.defendDone = (who, D) => { for (const p of who) { const a = activeOf(p, D.id); if (!a) continue; a.progress[D.at] = Math.min(need(D.o), a.progress[D.at] + 1); world.dirty(p, 'quests'); G.refreshQuests(p); if (a.progress[D.at] >= need(D.o)) { world.toast(p, tx('Валът удържа!'), 'boss'); world.emit({ k: 'siege', on: false }, p.x, p.z); } else world.toast(p, tx('Отблъснахте ги. Поеми дъх, идат пак.'), 'quest'); } };
-  world.defendNote = (who, what, D) => { for (const p of who) { if (what === 'start') world.toast(p, tx('Рогът на стражата! Ромеите идат към портата.'), 'boss'); else world.toast(p, tx('Вълна {n} от {all}', { n: D.wave + 1, all: D.o.waves.length }), 'boss'); } if (who.length) world.emit({ k: 'siege', on: true, n: D.wave + 1 }, D.c.x, D.c.z); };
+  world.defendNote = (who, what, D) => { for (const p of who) { if (what === 'start') world.toast(p, tx('Ромеите идат!'), 'boss'); else world.toast(p, tx('Вълна {n} от {all}', { n: D.wave + 1, all: D.o.waves.length }), 'boss'); } if (who.length) world.emit({ k: 'siege', on: true, n: D.wave + 1 }, D.c.x, D.c.z); };
 
   /** Къде живее всеки вид: групите се смятат веднъж, местата не се менят. За помощника на картата. */
   const mobAreas = new Map();

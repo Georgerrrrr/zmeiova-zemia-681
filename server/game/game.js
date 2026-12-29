@@ -212,7 +212,7 @@ export function createGame({ storage, now }) {
   };
   function welcome(s, p) {
     p.evFrom = events.length; p.dirtyKeys.clear();
-    s.send({ t: 'welcome', id: p.id, time: world.now, you: selfOf(p), down: [...G.down.keys()], structs: [], online: world.players.size, admin: s.admin });
+    s.send({ t: 'welcome', id: p.id, time: world.now, you: { ...selfOf(p), yaw: p.yaw }, down: [...G.down.keys()], structs: [], online: world.players.size, admin: s.admin });
   }
   const pickXYZ = ({ x, y, z }) => ({ x, y, z });
   G.leaveWorld = (s) => {

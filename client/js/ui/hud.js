@@ -171,7 +171,7 @@ export function createHud(ctx) {
   // ---------- обновяване ----------
   let D = new Set(['all']), region = null, look = '', tSig = '', trSig = '', dead = false, clkN = null, t2 = 0, charId = null;
   const dirty = (k) => { for (const x of k) D.add(x); };
-  bus.on('phase', (p) => { setShown(el, p === 'game'); if (p === 'game') { D.add('all'); region = null; if (state.me && charId !== state.me.charId) { charId = state.me.charId; known = null; loadSeen(charId, state.me.seen); chat.clear(); chat.add({ ch: 'system', text: state.isTouch ? T('Добре дошъл в 681 година. Плъзни пръст вляво, за да тръгнеш.') : T('Добре дошъл в 681 година. Enter пише в чата, F1 показва помощта.') }); } lands(); reveal(state.pos.x, state.pos.z); } });
+  bus.on('phase', (p) => { setShown(el, p === 'game'); if (p === 'game') { D.add('all'); region = null; if (state.me && charId !== state.me.charId) { charId = state.me.charId; known = null; loadSeen(charId, state.me.seen); chat.clear(); chat.add({ ch: 'system', text: state.isTouch ? T('Добре дошъл в лято 680. Плъзни пръст вляво, за да тръгнеш.') : T('Добре дошъл в лято 680. Enter пише в чата, F1 показва помощта.') }); } lands(); reveal(state.pos.x, state.pos.z); } });
   // Мъглата на картата: посетените места са открити, новите парчета земя се записват при героя.
   let seenT = 0; onSeenChange((d) => { clearTimeout(seenT); seenT = setTimeout(() => { if (state.phase === 'game') net.send({ t: 'seen', d }); }, 1500); });
   function lands() { const v = state.me?.visited || []; if (v.length >= CITIES.length) return revealAll(); for (const id of [...v, ...(state.me?.discovered || [])]) if (POIS[id]) reveal(POIS[id].x, POIS[id].z); }

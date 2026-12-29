@@ -8,7 +8,7 @@ import { invGrid } from '../slots.js';
 import { itemSlot, nameEl } from '../gear.js';
 import { coins, itemCard } from '../tips.js';
 import { npcPortrait } from '../portrait.js';
-import { objectives, rewards } from './hero.js';
+import { objectives, rewards, choices } from './hero.js';
 import { item, pick, poiName, countItem, escortOf } from '../names.js';
 import { T } from '../../i18n/index.js';
 
@@ -31,7 +31,8 @@ export const npc = {
       if (view !== 'quest') hush();
       if (view === 'quest') {
         const q = pick(QUESTS, quest), a = Q.active.find((x) => x.id === quest), turn = m.turnins?.includes(quest), must = turn && !!q?.rewards?.choice?.[me?.classId]; if (!q) { view = 'main'; return render(); } say(quest + turn, turn ? q.done : q.text);
-        fill(root, head(true), h('div', { class: 'parch say scroll' }, h('h4', { class: 'big' }, q.name), h('p', null, turn ? q.done : q.text), turn ? null : objectives(q, a), rewards(ctx, q, turn ? { sel: take, set: (i) => { take = i; ctx.sfx('click'); render(); } } : null)),
+        fill(root, head(true), h('div', { class: 'parch say scroll' }, h('h4', { class: 'big' }, q.name), h('p', null, turn ? q.done : q.text), turn ? null : objectives(q, a), rewards(ctx, q, turn ? false : null)), turn ? choices(ctx, q, { sel: take, set: (i) => { take = i; ctx.sfx('click'); render(); } }) : null, // изборът стои извън свитъка: вижда се винаги
+         
           h('div', { class: 'acts end' }, turn ? btn(must && take == null ? T('Избери награда') : T('Предай'), () => { if (must && take == null) return ctx.toast(T('Първо избери наградата си.'), 'error'); net.send({ t: 'quest', op: 'complete', id: quest, ...(must ? { pick: take } : {}) }); m.turnins = m.turnins.filter((x) => x !== quest); view = 'main'; render(); }, 'gold', 'check') : a ? (toEscort(a) && q.giver === m.npc ? btn(T('Да тръгваме'), () => { net.send({ t: 'quest', op: 'escort', id: quest }); ctx.sfx('quest'); ctx.close('npc'); }, 'gold', 'road') : null) : btn(T('Приемам'), () => { net.send({ t: 'quest', op: 'accept', id: quest }); m.offers = m.offers.filter((x) => x !== quest); view = 'main'; render(); }, 'gold', 'check'), btn(turn ? T('По-късно') : a ? T('Назад') : T('Не сега'), () => { view = 'main'; render(); }))); return;
       }
       if (view === 'shop') {

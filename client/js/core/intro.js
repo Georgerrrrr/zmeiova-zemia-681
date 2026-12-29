@@ -22,7 +22,9 @@ export function createIntro({ root, camera, path, onEnd }) {
       box = document.createElement('div'); box.className = 'intro'; line = document.createElement('p'); const s = document.createElement('small'); s.textContent = T('Натисни, за да продължиш'); box.append(line, s);
       root.parentElement.append(box); root.classList.add('in-intro'); box.addEventListener('pointerdown', skip); addEventListener('keydown', skip, true); requestAnimationFrame(() => box?.classList.add('on'));
     },
-    end,
+    end, get at() { return t; }, set at(v) { t = v; },
+    /** Полетът е в утринна светлина; накрая небето догонва истинския час. */
+    time(ms, day) { const at = 0.34 * day, left = ((ms % day) - at + day) % day, k = Math.min(1, Math.max(0, (t - LEN + 3.5) / 3.3)); return ms - left * (1 - ease(k)); },
     /** Връща true, докато камерата е нейна. goal = къде би стояла обичайната камера сега. */
     update(dt, goal) {
       if (t < 0) return false; t += Math.min(dt, 0.05); if (t >= LEN) { end(); return false; }
