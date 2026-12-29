@@ -207,7 +207,7 @@ createEntityRenderer({scene, camera, heightAt, quality}) → {
   setTransform(id,x,y,z,yaw,anim,speed),      // ядрото интерполира и го вика всеки кадър (вкл. за самия играч)
   event(EVENT),                               // анимации, снаряди, нови, телеграфи, цифри за щети (DOM/спрайт), смърт, ниво нагоре
   setTarget(id|null), update(dt, timeMs), pick(raycaster) → id|null, position(id) → Vector3|null }
-createCharacterPreview(canvas) → {set({classId,look,equip}), dispose()}      // за екрана за създаване на герой
+createCharacterPreview(canvas, {hd, stage, quality}) → {set({classId,look,equip}), dispose()}      // за екрана за създаване на герой
 ```
 Герои и хуманоиди: KayKit скелет + `AnimationMixer` с плавно преливане (idle→walk→run→sprint по реалната скорост, без пързаляне на краката; скок = начало/въздух/приземяване; претъркулване; блок; удари по горната част на тялото, докато краката тичат). Дишане: видимо в покой (гърди/рамене), по-учестено след спринт и при ниска кръв. Наклон при завой, пара от устата в планината. Зверове: процедурна анимация със същото качество.
 ### `client/js/render/structures.js`

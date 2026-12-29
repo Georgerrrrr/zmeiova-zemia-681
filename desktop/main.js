@@ -45,6 +45,9 @@ let keepHeroes = async () => {}; // последната снимка от от�
 const readPrefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } };
 const writePrefs = (p) => { try { fs.writeFileSync(PREFS, JSON.stringify({ ...readPrefs(), ...p })); return true; } catch (e) { console.error('[настройки]', e.message); return false; } };
 
+/** До 0.3.65 порт се пазеше само при „С приятели“, а светът беше отворен за домашната мрежа. Който е бил домакин така, остава домакин и приятелите му влизат както досега. */
+{ const p = readPrefs(); if (p.port && p.lan === undefined && !p.mode) writePrefs({ lan: true, mode: 'host' }); }
+
 /** Докъде е стигнало пускането: 1 сървърът тръгва, 2 светът е готов и играта се отваря, 3 страницата е тук. Началният екран го показва, докато се чака. */
 const stage = (n) => launcher?.webContents.send('stage', n);
 let askStop = 0; // домакинът излезе, а вътре има толкова хора: началният екран пита дали да спре света

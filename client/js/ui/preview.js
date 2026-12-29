@@ -3,6 +3,7 @@
 import { h, fill } from './dom.js';
 import { portrait } from './portrait.js';
 import { T } from '../i18n/index.js';
+import { state } from '../core/state.js';
 let mod = null; const stack = [], top = () => stack[stack.length - 1];
 export const livePreviews = () => stack.filter((p) => p.live).length;
 /**
@@ -17,7 +18,7 @@ export function preview(box, { spin = 0, turn = 0, hd = false, stage = false, on
     const my = ++gen; cv = h('canvas', { class: 'pv', 'aria-label': T('Преглед на героя') }); cv.addEventListener('pointerdown', () => { held = true; }); fill(box, h('div', { class: 'pv-wait' }), cv); paint();
     const show = () => { if (my === gen) box.classList.add('ready'); };
     (mod ||= import('../render/entities.js')).then((m) => {
-      if (my !== gen) return; api = m.createCharacterPreview(cv, { hd, stage }); self.live = true; if (last) api.set(last); if (turn) api.turn(turn); if (pads) api.pad(pads); if (aim) api.focus(aim); for (const j of jobs.splice(0)) api.bust(...j);
+      if (my !== gen) return; api = m.createCharacterPreview(cv, { hd, stage, quality: state.settings.quality }); self.live = true; if (last) api.set(last); if (turn) api.turn(turn); if (pads) api.pad(pads); if (aim) api.focus(aim); for (const j of jobs.splice(0)) api.bust(...j);
       api.onReady((a) => { setTimeout(show, 60); onModel?.(a); }); if (!stage) setTimeout(show, 250);
       if (spin) { let t0 = performance.now(); const loop = (t) => { if (my !== gen) return; raf = requestAnimationFrame(loop); const dt = Math.min(0.1, (t - t0) / 1000); if (dt < 0.03) return; t0 = t; if (!held && t > idle) api.turn(spin * dt); }; raf = requestAnimationFrame(loop); }
     }).catch((e) => { console.warn('[ui] без 3D преглед:', e.message); api = null; });

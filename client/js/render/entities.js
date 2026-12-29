@@ -163,7 +163,7 @@ function animateBeast(o, dt) {
 
 export function createEntityRenderer({ scene, camera, heightAt, quality = 'medium' }) {
   const ents = new Map(), group = new THREE.Group(); group.name = 'entities'; scene.add(group); const labels = createLabels({ scene, camera }), vfx = createVfx({ scene, heightAt, quality }); vfx.setCamera?.(camera);
-  let Q = quality, target = null, frame = 0, time = 0, selfId = null, selfHidden = false, shake = 0; const queue = []; let crowd = 1; const LODQ = { low: [0.55, 0.32], medium: [0.72, 0.37], high: [1, 0.55], ultra: [1.35, 0.8] };
+  let Q = quality, target = null, frame = 0, time = 0, selfId = null, selfHidden = false, shake = 0; const queue = []; let crowd = 1; const LODQ = { low: [0.46, 0.32], medium: [0.72, 0.37], high: [1, 0.55], ultra: [1.35, 0.8] };
   setMatQuality(quality); let ready = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded(), hairLoaded()]).then(() => { ready = true; });
   const chariots = createChariots({ geoOf, vfx, heightAt }), trails = createTrails(scene), later = []; const after = (s, f) => later.push({ t: time + s, f });
   /** Точка от кост в света. */
@@ -363,12 +363,13 @@ const FOCUS = { body: { m: 0, yaw: 0.35 }, face: { y: 1.642, m: 0.42, yaw: 0.2 }
  * Преглед на героя със свой рендър. hd: материали с пълна резолюция; stage: сцената с юртите, меката камера и трите светлини (екраните с героите).
  * Без stage платното е прозрачно, а камерата е постоянна: така работят малките прегледи в игровите прозорци.
  */
-export function createCharacterPreview(canvas, { hd = false, stage = false } = {}) {
-  const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' }); r.toneMapping = THREE.CustomToneMapping; r.toneMappingExposure = stage ? 1.45 : 1.38; r.shadowMap.enabled = hd; r.setPixelRatio(Math.min(stage ? 2 : 1.5, devicePixelRatio || 1));
+export function createCharacterPreview(canvas, { hd = false, stage = false, quality = 'high' } = {}) {
+  const low = quality === 'low', mid = quality === 'medium'; if (low) hd = false; // слабият компютър вижда същия герой с по-малко точки и без сенки
+  const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' }); r.toneMapping = THREE.CustomToneMapping; r.toneMappingExposure = stage ? 1.45 : 1.38; r.shadowMap.enabled = hd; r.setPixelRatio(Math.min(low ? 1 : mid ? 1.25 : stage ? 2 : 1.5, devicePixelRatio || 1));
   const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(27, 1, 0.1, 80), sb = stage ? new THREE.Scene() : s;
   const light = (to, c, k, x, y, z) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); to.add(l); return l; };
   /** Ключовата светлина хвърля сянка само в кадъра: под брадичката, от носа, от косата върху челото. */
-  const keys = [], key = (l) => { keys.push(l); l.userData.d = l.position.clone().normalize().multiplyScalar(4); l.parent.add(l.target); if (!hd) return; l.castShadow = true; const S = l.shadow; S.mapSize.set(1536, 1536); S.radius = 3.2; S.camera.near = 0.5; S.camera.far = 8; };
+  const keys = [], key = (l) => { keys.push(l); l.userData.d = l.position.clone().normalize().multiplyScalar(4); l.parent.add(l.target); if (!hd) return; l.castShadow = true; const S = l.shadow; S.mapSize.setScalar(mid ? 768 : 1536); S.radius = 3.2; S.camera.near = 0.5; S.camera.far = 8; };
   const aimKey = (y, half) => { for (const l of keys) { l.target.position.set(0, y, 0); l.position.copy(l.userData.d); l.position.y += y; const S = l.shadow, c = S.camera; if (c.right !== half) { c.left = c.bottom = -half; c.right = c.top = half; c.updateProjectionMatrix(); } S.bias = -0.0002 - half * 0.0003; S.normalBias = half * 0.0032; } };
   if (stage) for (const to of [s, sb]) { // мек ключ отпред и отгоре, хладно допълване отсреща, залезът по ръба; броят светлини е един и същ, за да е общ и шейдърът
     to.add(new THREE.HemisphereLight('#b9c4e6', '#7a5238', 0.80)); key(light(to, '#ffe2c4', 3.0, -2.0, 2.0, 2.2)); light(to, '#b9caf2', 0.45, 2.6, 0.5, 2.2); light(to, '#ff9a55', to === s ? 3.4 : 1.8, 2.2, 1.5, -2.8);
@@ -378,7 +379,7 @@ export function createCharacterPreview(canvas, { hd = false, stage = false } = {
   const mk = () => ({ id: 'pv', e: {}, t: 0, seed: 1.3, sp: 0, anim: 'idle', yawS: 0, moveYaw: 0, yawRate: 0, accel: 0, vy: 0, phase: 0, idleRate: 1, wSwim: 0, wSit: 0, wRide: 0, wAir: 0, wMove: 0, wCombat: 0, wBlock: 0, wCast: 0, legYaw: 0, airT: 9, landT: 9, deadT: 0, combatT: 0, exert: 0.12, breath: 0, lean: 0, pitch: 0, look: 0, lookYaw: 0, lookP: 0, lookPitch: 0, cx: 0, cv: 0, cy: 0, sv: 0, blink: 1.5, act: null, cast: null });
   const lookOf = (p) => resolveLook({ ...p, player: !p.over }); // прегледите са на играчи, освен ако някой опише облика наготово
   // ---------- моделът ----------
-  const PQ = hd ? 1.35 : 0.9;
+  const PQ = low ? 0.72 : !hd ? 0.9 : mid ? 1 : 1.35;
   /** Един модел в строеж наведнъж: докато се дърпа плъзгач, междинните заявки отпадат, а героят върви след ръката. */
   function step() {
     if (!want || flying) return; const a = lookOf(want), k = a.key + '|pv' + PQ; if (o?.key === a.key) { want = null; return; }

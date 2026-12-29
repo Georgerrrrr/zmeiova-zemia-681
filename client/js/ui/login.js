@@ -21,7 +21,7 @@ const rnd = (a) => a[Math.floor(Math.random() * a.length)];
 const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k) || ''; localStorage.setItem(k, v); } catch { /* */ } return ''; };
 
 export function createLogin(ctx) {
-  const { state, bus, actions, tips } = ctx, el = h('div', { class: 'front' }); let pv = null, busy = false, view = '', sel = null, step = 0, C = null;
+  const { state, bus, actions, tips } = ctx, el = h('div', { class: 'front' }); let pv = null, busy = false, view = '', sel = null, step = 0, C = null, made = false;
   const msg = h('p', { class: 'fmsg', role: 'alert' }), logo = () => h('div', { class: 'logo' }, h('span', { class: 'deco' }), h('h1', null, '681'), h('h2', null, T('Земя на змейове')), h('span', { class: 'shv' }));
   // ---------- горе вдясно: графика, език, цял екран, изход; важи и преди входа ----------
   const inApp = navigator.userAgent.includes('Electron'), pickBox = (label, list, cur, fn) => { const s = h('select', { class: 'inp', 'aria-label': label, onchange: () => fn(s.value) }, list.map(([k, t]) => h('option', { value: k }, t))); s.value = cur; return s; };
@@ -94,7 +94,7 @@ export function createLogin(ctx) {
       const n = name.value.trim(), go = (k, t) => { if (step !== k) { step = k; paint(); } msg.textContent = t; };
       if (!C.classId) return go(1, T('Избери призвание.'));
       if (!/^([\p{Script=Cyrillic}]{2,16}|[A-Za-z]{2,16})$/u.test(n)) { go(2, T('Името е от 2 до 16 букви, само кирилица или само латиница.')); name.focus(); return; }
-      if (busy) return; setBusy(true); setTimeout(() => setBusy(false), 8000); actions.createChar({ name: n, race: C.race, classId: C.classId, look: { ...C.look, tr: [...C.look.tr] } });
+      if (busy) return; setBusy(true); setTimeout(() => setBusy(false), 8000); made = true; actions.createChar({ name: n, race: C.race, classId: C.classId, look: { ...C.look, tr: [...C.look.tr] } });
     }
     /** Героят по сегашния избор. В „Облик“ шапката е свалена, за да се вижда косата. */
     function show(aim) { const eq = { ...(CLASSES[C.classId]?.startEquip || BARE) }; if (step === 2) { delete eq.head; if (aim !== 'body') { delete eq.weapon; delete eq.offhand; } } pv?.set({ classId: C.classId || 'none', race: C.race, look: C.look, equip: eq }); pv?.focus(aim); }
@@ -136,8 +136,8 @@ export function createLogin(ctx) {
   }
   bus.on('phase', (p) => { el.hidden = p === 'game'; if (p === 'login') { setBusy(false); login(); } else if (p === 'chars') { ask = ''; C = null; chars(); } else { stopPv(); view = ''; el.textContent = ''; } });
   // първият герой влиза направо в света, без екрана за избор
-  bus.on('msg:chars', () => { if (state.phase === 'chars') { const n = view === 'create' && state.chars?.at(-1), one = n && state.chars.length === 1; if (n) sel = n.id; C = null; chars(); if (one) { setBusy(true); setTimeout(() => setBusy(false), 8000); ls('z681.last', n.id); actions.enter(n.id); } } });
-  bus.on('msg:error', (m) => { if (state.phase === 'game') return; setBusy(false); const t = trMsg(m) || T('Нещо се обърка.'); if (m.code === 'link' && window.__account) { ask = t; login(); return; } msg.textContent = t; });
+  bus.on('msg:chars', () => { if (state.phase === 'chars') { if (view === 'create' && !made && state.chars?.length) return; /* донесен герой се е появил, докато играчът още създава своя */ const n = view === 'create' && state.chars?.at(-1), one = n && state.chars.length === 1; made = false; if (n) sel = n.id; C = null; chars(); if (one) { setBusy(true); setTimeout(() => setBusy(false), 8000); ls('z681.last', n.id); actions.enter(n.id); } } });
+  bus.on('msg:error', (m) => { if (state.phase === 'game') return; setBusy(false); made = false; const t = trMsg(m) || T('Нещо се обърка.'); if (m.code === 'link' && window.__account) { ask = t; login(); return; } msg.textContent = t; });
   if (state.phase === 'chars') chars(); else if (state.phase === 'login') login(); else el.hidden = true;
   return { el };
 }
