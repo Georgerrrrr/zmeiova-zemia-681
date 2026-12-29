@@ -230,8 +230,8 @@ export function installAccounts(G) {
     }
     accounts.delete(acc.key); wrong.delete(acc.key); for (const [k, v] of tokens) if (v === acc.key) tokens.delete(k);
     G.logout(s); storage.forget?.({ key: acc.key, created: acc.created });
-    const bye = () => { s.send({ t: 'accountGone' }); s.drop(); };
-    Promise.resolve().then(() => G.save(true)).then(bye, (e) => { console.error('Изтриването още не е записано:', e.message); s.error(tx('Акаунтът е изтрит, но записът се бави. Влез след няколко минути, за да провериш.'), 'erase'); s.drop(); });
+    const bye = (late) => { s.send({ t: 'accountGone', ...(late ? { late: true } : {}) }); s.drop(); }; // late: базата се бави; изтриването чака следващия запис
+    Promise.resolve().then(() => G.save(true)).then(() => bye(false), (e) => { console.error('Изтриването още не е записано:', e.message); bye(true); });
   });
 
   G.on('createChar', { state: 'account' }, (s, m) => {

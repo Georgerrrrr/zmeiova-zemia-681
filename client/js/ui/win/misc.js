@@ -37,11 +37,11 @@ export const social = {
 
 // Менюто (Esc): кратък стълб от бутони и отделен изглед „Настройки“ с раздели. Прозорците на героя са в бутоните на HUD; само на телефон, където ги няма, стоят и тук.
 const ON_PHONE = [['character', 'person', T('Герой')], ['inventory', 'bag', T('Раница')], ['spells', 'book', T('Умения')], ['talents', 'star', T('Таланти')], ['quests', 'quest', T('Поръки')], ['map', 'map', T('Карта')], ['crafting', 'anvil', T('Занаят')], ['professions', 'sickle', T('Умения на ръцете')], ['social', 'people', T('Дружина')]];
-const TABS = [['picture', T('Картина')], ['sound', T('Звук')], ['controls', T('Управление')], ['lang', 'Език / Language']];
+const ALL_TABS = [['picture', T('Картина')], ['sound', T('Звук')], ['controls', T('Управление')], ['lang', 'Език / Language'], ['account', T('Акаунт')]];
 export const menu = {
   id: 'menu', title: T('Меню'), icon: 'gear', cls: 'w-menu', center: true,
   build(ctx) {
-    const { state, actions } = ctx, S = state.settings, el = h('div', { class: 'col scroll' });
+    const { state, actions } = ctx, TABS = ALL_TABS.filter(([k]) => k !== 'account' || state.official), S = state.settings, el = h('div', { class: 'col scroll' });
     let view = 'main', tab = store.get('menuTab', 'picture'), opened = false; if (!TABS.some(([k]) => k === tab)) tab = 'picture';
     const win = () => el.closest('.win'), back = h('button', { type: 'button', class: 'ib mback', 'aria-label': T('Назад'), title: T('Назад'), onclick: () => show('main', 'settings') }, h('i'));
 
@@ -74,6 +74,14 @@ export const menu = {
           h('h5', null, T('Други'))]),
         row(T('Как се играе'), null, btn(T('Помощ'), () => ctx.open('help', null, true), 'small'))],
       lang: () => [...LANGS.map(([k, name]) => { const b = h('button', { type: 'button', class: 'srow lng' + (k === LANG ? ' on' : ''), lang: k, 'aria-pressed': String(k === LANG), onclick: () => { if (k !== LANG) ctx.confirm(state.solo ? T('Играта ще се зареди наново. Героят ти е записан.') : T('Играта ще се зареди наново и ще трябва пак да влезеш. Героят ти е записан.'), () => actions.setLang(k), T('Смени езика')); } }, h('span', { class: 'sl' }, name), h('i', { class: 'dot' })); return b; }), h('p', { class: 'snote' }, T('При смяна играта се зарежда наново.'))],
+      account: () => {
+        const pass = h('input', { class: 'inp', type: 'password', maxLength: 100, autocomplete: 'current-password', 'aria-label': T('Парола'), onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); ask(); } } }), note = h('p', { class: 'snote', role: 'alert' });
+        const ask = () => { const p = pass.value; if (p.length < 4) { note.textContent = T('Напиши паролата си.'); pass.focus(); return; } note.textContent = '';
+          ctx.confirm(T('Да изтриеш ли завинаги акаунта си и всичките си герои в официалния свят? Няма връщане.'), async () => { pass.value = ''; try { await actions.eraseAccount(p); } catch { ctx.toast(T('Няма връзка със сървъра. Нищо не е изтрито.'), 'error'); } }, T('Изтрий завинаги')); };
+        return [h('h5', null, T('Изтриване на акаунта')), h('p', { class: 'snote' }, T('Изтриват се акаунтът ти в официалния свят, всичките му герои, вещите и златото им. Героите в другите ти светове остават.')),
+          h('p', { class: 'snote' }, T('Резервните копия на сървъра се сменят с нови и старите си отиват най-много до 30 дни. Изтритият акаунт не се връща от тях.')),
+          row(T('Парола'), T('Същата, с която влизаш.'), pass, 'label'), note, h('div', { class: 'acts end' }, btn(T('Изтрий акаунта'), ask, 'red', 'trash'))];
+      },
     };
 
     /** Връща само този раздел, както е бил в началото. */

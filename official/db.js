@@ -113,7 +113,8 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
   }
   await open();
   let erased = joinErased(last.world.has('erased') ? JSON.parse(last.world.get('erased')) : [], readErased(dir)), forget = []; // forget: изтрити, които още не са записани в базата
-  const world = toWorld(last); if (world) for (const a of dropErased(world, erased)) forget.push(a.key); // върната отвън стара база
+  const load = () => { const d = toWorld(last); return d && { d, out: dropErased(d, erased) }; };
+  for (const a of load()?.out || []) forget.push({ key: a.key }); // върната отвън стара база
   let key = last.world.has('heroKey') ? JSON.parse(last.world.get('heroKey')) : null;
   if (!key) { key = randomBytes(32).toString('hex'); const s = JSON.stringify(key); await c.query("INSERT INTO world VALUES ('heroKey', $1::json)", [s]); last.world.set('heroKey', s); }
 
@@ -123,8 +124,8 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
       try {
         if (!c) await open(); // след прекъсване: чете наново, защото не се знае дали последното е стигнало
         if (rows.forget.length) rows.world.set('erased', JSON.stringify(rows.erased));
-        await tx(c, '', () => writeRows(c, last, rows, rows.forget)); last = rows; badAt = 0;
-        if (rows.forget.length) { forget = forget.filter((k) => !rows.forget.includes(k)); try { writeErased(dir, rows.erased); } catch (e) { console.error('Списъкът на изтритите не се записа до базата:', e.message); } }
+        await tx(c, '', () => writeRows(c, last, rows, rows.forget.map((f) => f.key))); last = rows; badAt = 0;
+        if (rows.forget.length) { forget = forget.filter((f) => !rows.forget.includes(f)); try { writeErased(dir, rows.erased); } catch (e) { console.error('Списъкът на изтритите не се записа до базата:', e.message); } }
       } catch (e) {
         const dead = c; c = null; dead?.end().catch(() => {}); pending ||= rows; badAt ||= Date.now();
         if (e.code === 'TAKEN' || Date.now() - badAt > LOST_MS) onLost(e);
@@ -135,9 +136,9 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
   const save = (data) => { if (data) pending = Object.assign(rowsOf(data), { forget: [...forget], erased }); return (running ||= drain().finally(() => { running = null; })); };
   return {
     hash, verify, heroUid: (h) => createHmac('sha256', key).update(`${h.id}|${h.created}`).digest('hex').slice(0, 32),
-    load: () => world, save,
+    load: () => load()?.d ?? null, save,
     /** Изтрит акаунт: със следващия запис си отива и историята му, в същата транзакция. */
-    forget(a) { erased = joinErased(erased, [[markOf(a), Date.now()]]); forget.push(a.key); },
+    forget(a) { erased = joinErased(erased, [[markOf(a), Date.now()]]); forget.push({ key: a.key }); },
     saveAsync: save,
     /** Чака започнатото; true, ако всичко е на диска. */
     async flush() { await running; if (pending) await save(); return true; },
@@ -164,7 +165,7 @@ export async function importWorld(url, { heroKey, erased: inside, ...data }, { r
       const rows = rowsOf(data); if (all.length) rows.world.set('erased', JSON.stringify(all)); if (heroKey) rows.world.set('heroKey', JSON.stringify(heroKey));
       await writeRows(c, old, rows);
     });
-    return { accounts: data.accounts.length, heroes: data.chars.length, skipped };
+    return { accounts: data.accounts.length, heroes: data.chars.length, ...(skipped ? { skipped } : {}) };
   } finally { await c.end().catch(() => {}); }
 }
 

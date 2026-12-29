@@ -351,6 +351,21 @@ const server = {
   'Дружината се разпусна.': 'The party has disbanded.', 'Няма такъв герой в играта.': 'There is no such hero in the game.', 'Не можеш да поканиш себе си.': 'You cannot invite yourself.', '{name} вече е в дружина.': '{name} is already in a party.', 'Само водачът кани.': 'Only the leader can invite.', 'Дружината е пълна.': 'The party is full.', '{name} вече обмисля друга покана.': '{name} is already considering another invitation.', 'Покани {name} в дружината.': 'You invited {name} to the party.',
   'Поканата е изтекла.': 'The invitation has expired.', 'Този, който те покани, вече не е в играта.': 'The one who invited you is no longer in the game.', '{name} отказа поканата.': '{name} declined the invitation.', 'Вече си в дружина.': 'You are already in a party.', 'Поканата вече не важи.': 'The invitation is no longer valid.', '{name} се присъедини към дружината.': '{name} joined the party.', 'Не си в дружина.': 'You are not in a party.', '{name} напусна дружината.': '{name} left the party.', 'Само водачът може да гони.': 'Only the leader can kick.', 'Няма такъв член.': 'There is no such member.', '{name} беше изгонен от дружината.': '{name} was kicked from the party.',
   'Говориш твърде бързо.': 'You are talking too fast.', 'Вече можеш да се биеш с други играчи.': 'You can now fight other players.', 'Вече си в мир с другите играчи.': 'You are now at peace with other players.',
+  'Акаунт': 'Account',
+  'Напиши паролата си.': 'Enter your password.',
+  'Да изтриеш ли завинаги акаунта си и всичките си герои в официалния свят? Няма връщане.': 'Delete your account and all your heroes in the official world forever? This cannot be undone.',
+  'Няма връзка със сървъра. Нищо не е изтрито.': 'No connection to the server. Nothing was deleted.',
+  'Изтрий завинаги': 'Delete forever',
+  'Изтриване на акаунта': 'Delete account',
+  'Изтриват се акаунтът ти в официалния свят, всичките му герои, вещите и златото им. Героите в другите ти светове остават.': 'This deletes your account in the official world with all its heroes, their items and gold. Heroes in your other worlds stay.',
+  'Резервните копия на сървъра се сменят с нови и старите си отиват най-много до 30 дни. Изтритият акаунт не се връща от тях.': 'The server replaces its backups with new ones and old ones are gone within 30 days at most. A deleted account is not restored from them.',
+  'Същата, с която влизаш.': 'The one you sign in with.',
+  'Изтрий акаунта': 'Delete account',
+  'Акаунтът ти е изтрит, но сървърът още го записва. Провери пак след няколко минути.': 'Your account is deleted, but the server is still saving the change. Check again in a few minutes.',
+  'Акаунтът ти и героите в него са изтрити от официалния свят. Влезеш ли пак, започваш отначало.': 'Your account and its heroes have been deleted from the official world. If you sign in again, you start from the beginning.',
+  'Акаунт се трие оттук само в официалния свят.': 'An account can be deleted here only in the official world.',
+  'Това е акаунтът на собственика и не се трие оттук.': 'This is the owner\'s account and cannot be deleted here.',
+  'Паролата не е вярна. Нищо не е изтрито.': 'Wrong password. Nothing was deleted.',
 };
 
 export default { ...ui, ...server };
