@@ -2,6 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.66', date: '2026-12-29',
+    added: [['Нови лица за героите: 16 различни за мъже и жени, възраст, която се вижда, и плъзгачи за чертите', 'New hero faces: 16 different ones for men and women, visible age and sliders for the features'], ['По дванайсет прически за мъже и жени, нови бради, обици, белези и цвят на очите', 'Twelve hairstyles each for men and women, new beards, earrings, marks and eye colours'], ['Качваш се на верандите и минаваш между колоните на сградите във всички градове', 'Climb onto porches and walk between the columns of buildings in every town']],
+    changed: [['Слънцето вече не заслепява', 'The sun no longer blinds you']] },
   { v: '0.3.65', date: '2026-12-29',
     added: [['Официалният сървър се обновява сам: играчите се предупреждават минута по-рано и се връщат сами', 'The official server updates itself: players are warned one minute ahead and return by themselves']] },
   { v: '0.3.64', date: '2026-12-29',

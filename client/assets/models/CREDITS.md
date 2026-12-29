@@ -18,3 +18,5 @@ The data used in this project was obtained from mocap.cs.cmu.edu. The database w
 Дрехите, оръжията, зверовете, змейовете, останалите чудовища и постройките се строят от собствен код в `client/js/render/`; човешките лица на част от чудовищата са преваяни от `human.bin`.
 
 CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
+Чертите на лицата (133 промени на формата в `human.bin`) са извлечени с `tools/lica/bake.py` от MakeHuman, https://github.com/makehumancommunity/makehuman, моделите и промените им са CC0 1.0.

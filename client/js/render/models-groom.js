@@ -80,6 +80,7 @@ export function groom(G, a, st, { B, HC, onHead }) {
         q = [HC[0] + x, HC[1] + y, HC[2] + z]; }
       if (q[1] < HC[1] - 0.085) { // под челюстта: по врата и раменете
         const b = smooth(HC[1] - 0.10, HC[1] - 0.22, q[1]); if (fore) { const zf = lerp(0.012, 0.118 + (f ? 0.018 : 0), smooth(HC[1] - 0.09, HC[1] - 0.29, q[1])), xf = lerp(0.078, 0.090, b); q[0] = lerp(q[0], HC[0] + sd * (xf + 0.026 * Math.sin(jt)), 0.45); q[2] = lerp(q[2], Math.max(q[2], HC[2] + zf + 0.022 * Math.cos(jt * 3.1)), 0.7); }
+        else if (p[2] - zc(q[1]) > 0.05 && k > 2) break; // предният кичур свършва до челюстта, вместо да прескочи назад
         else { const z0 = zc(q[1]), X = q[0] - HC[0], Z = Math.min(q[2] - z0, -0.012 * b), rr = lerp(0.078, 0.104, b) + lay, dd = Math.hypot(X, Z) || 1e-3, m = dd < rr ? rr / dd : 1; q[0] = HC[0] + X * m * (1 - 0.22 * smooth(0.6, 1, t)); q[2] = z0 + Z * m; } }
       dir[0] = q[0] - p[0]; dir[1] = q[1] - p[1]; dir[2] = q[2] - p[2]; const nl = Math.hypot(...dir) || 1; for (let j = 0; j < 3; j++) dir[j] /= nl; p = q; pts.push(p); if (frg && z0f(p, HC) && p[1] < HC[1] + 0.037 + 0.010 * Math.sin(jt * 5)) break; if (G0 && Math.hypot(p[0] - G0[0], p[1] - G0[1], p[2] - G0[2]) < 0.022) break;
     }
