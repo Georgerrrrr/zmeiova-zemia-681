@@ -11,7 +11,7 @@ import { T } from '../i18n/index.js';
 export const itemIcon = (id) => { const d = item(id); return ico(d.icon, d.color); };
 export function slotEl(st, o = {}) {
   const d = st && item(st.item), el = h(o.tag || 'button', { type: o.tag ? null : 'button', class: 'slot' + (o.cls ? ' ' + o.cls : ''), 'aria-label': d ? d.name + (st.qty > 1 ? ` ×${st.qty}` : '') : o.empty || T('Празно') });
-  if (d) { el.style.setProperty('--q', (QUALITY[d.quality || 0] || QUALITY[0]).color); el.classList.add('full', 'q' + quality(st.item)); el._item = st.item; el.append(itemIcon(st.item)); if (o.me && better(o.me, st.item)) { el.append(upMark()); el.setAttribute('aria-label', `${el.getAttribute('aria-label')}, ${T('По-добър от носения')}`); } if (st.qty > 1) el.append(h('b', { class: 'qty' }, st.qty)); } else if (o.ghost) el.append(ico(o.ghost, null, 'faint'));
+  if (d) { el.style.setProperty('--q', (QUALITY[d.quality || 0] || QUALITY[0]).color); el.classList.add('full', 'q' + quality(st.item)); el._item = st.item; el.append(itemIcon(st.item)); if (d.type === 'food' || d.type === 'potion') { el.classList.add(d.type === 'food' ? 'eat' : 'drink'); el.append(h('span', { class: 'usem', 'aria-hidden': 'true' }, ico(d.type === 'food' ? 'bread' : 'potion_red'))); } if (o.me && better(o.me, st.item)) { el.append(upMark()); el.setAttribute('aria-label', `${el.getAttribute('aria-label')}, ${T('По-добър от носения')}`); } if (st.qty > 1) el.append(h('b', { class: 'qty' }, st.qty)); } else if (o.ghost) el.append(ico(o.ghost, null, 'faint'));
   return el;
 }
 export const ghostOf = (id) => itemSlot(id);

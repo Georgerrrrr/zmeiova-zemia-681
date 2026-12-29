@@ -11,8 +11,9 @@ function guessQuality() {
   if (cores <= 2 || mem <= 4) return 'low';
   return matchMedia('(pointer: coarse)').matches ? 'low' : 'medium';
 }
+export const defaults = () => ({ quality: guessQuality(), volume: 0.8, music: 0.5, voice: 0.9, sensitivity: 1, brightness: 1, dynamicRes: true, lang: 'bg' });
 function loadSettings() {
-  const def = { quality: guessQuality(), volume: 0.8, music: 0.5, voice: 0.9, sensitivity: 1, brightness: 1, dynamicRes: true, lang: 'bg' };
+  const def = defaults();
   try { return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return def; }
 }
 export function saveSettings() { try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(state.settings)); } catch { /* без localStorage */ } }

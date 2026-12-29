@@ -495,6 +495,7 @@ export function buildCombat(world, deps) {
     const tgt = pickTarget(p, ab, tgtId ?? p.target);
     if (needsTarget(ab) && !tgt) return no(tx('Нямаш подходяща цел.'), 'no_target');
     if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !inRange(p, tgt, ab.range)) return no(tx('Целта е твърде далеч.'), 'range');
+    if (ab.minRange && tgt && tgt !== p && dist2d(p, tgt) < ab.minRange) return no(tx('Твърде близо си. Трябва ти засилка.'), 'cant');
     if (tgt && tgt !== p && modsOf(tgt).stealth && canAttack(p, tgt) && dist2d(p, tgt) > 5) return no(tx('Не виждаш целта.'), 'no_target');
     if (tgt && tgt !== p && (needsTarget(ab) || ab.target === 'ally') && !canSee(p, tgt)) return no(tx('Не виждаш целта.'), 'no_target');
     if (m.rooted && ab.effects.some((f) => f.kind === 'charge' || f.kind === 'blink')) return no(tx('Прикован си към земята.'), 'rooted');

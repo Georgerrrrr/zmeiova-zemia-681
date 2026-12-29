@@ -14,6 +14,7 @@ import { installAccounts, abilitiesOf, knowsAbility } from './accounts.js';
 import { installQuests } from './quests.js';
 import { installAdmin } from './admin.js';
 import { installHoro } from './horo.js';
+import { HORO_MS } from '../../shared/horo.js';
 import { installRide, RIDE_BUSY } from './ride.js';
 import { installDungeon } from './dungeon.js';
 import { inDungeon } from '../../shared/dungeons.js';
@@ -164,7 +165,7 @@ export function createGame({ storage, now }) {
   G.poiAt = (p) => { let best = null; for (const o of pois) if (within(p, o, o.radius) && (!best || o.radius < best.radius)) best = o; return best; };
   const respawnPoint = (p) => {
     let best = CITIES_[0], bd = Infinity;
-    for (const c of CITIES_) if (p.visited.includes(c.id) && dist2(p, c) < bd) { bd = dist2(p, c); best = c; }
+    for (const c of CITIES_) if (dist2(p, c) < bd) { bd = dist2(p, c); best = c; }
     return G.findSpot(best.x, best.z);
   };
 
@@ -179,7 +180,7 @@ export function createGame({ storage, now }) {
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
     inventory: (p) => p.inventory, bags: (p) => p.bags, baseSlots: (p) => p.baseSlots, breath: (p) => G.breathOf(p), equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, attacking: (p) => !!p.attacking, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
-    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : netCast(p.cast)), bind: (p) => G.homeOf(p), seen: (p) => p.seen || '', ride: (p) => p.ride || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
+    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : p.pick ? { ability: 'gather', start: p.pick.start, end: p.pick.end } : netCast(p.cast)), blessAt: (p) => (p.ring ? p.horoFrom + HORO_MS : 0), bind: (p) => G.homeOf(p), seen: (p) => p.seen || '', ride: (p) => p.ride || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
   };
   const SELF_KEYS = Object.keys(SELF);
   const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
@@ -190,7 +191,7 @@ export function createGame({ storage, now }) {
     const p = {
       id: world.newId(), kind: 'player', ...rest, session: s, dirtyKeys: new Set(), known: new Map(), questVer: 1, evFrom: 0,
       anim: 'idle', auras: (rest.auras || []).map((a) => ({ ...a })), cast: null, target: null, dead: false, combatUntil: 0, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0,
-      mounted: false, mountAt: 0, rested: false, dungeon: null, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, trade: null, tradeAsk: null, breathLeft: BREATH_MS * perk(rest.race, 'breath'), fallTop: null, riseBudget: 1, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
+      mounted: false, mountAt: 0, pick: null, rested: false, dungeon: null, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, trade: null, tradeAsk: null, breathLeft: BREATH_MS * perk(rest.race, 'breath'), fallTop: null, riseBudget: 1, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
     };
     p.knew = new Set(abilitiesOf(p).filter((a) => knowsAbility(p, a)));
     p.bar = p.bar.map((b) => (typeof b === 'string' && (b.startsWith('item:') ? G.itemOk(b.slice(5)) : knowsAbility(p, b)) ? b : null));
@@ -221,7 +222,7 @@ export function createGame({ storage, now }) {
     G.tradeStop(p); G.duelStop(p); world.ai.stopEscort?.(p); G.heroPack(p, true); s.player = null;
     if (p.dead || p.combatUntil <= world.now) return removePlayer(p);
     // бягство от бой: героят остава без стопанин и може да загине
-    p.session = NOBODY; p.linger = world.now + LINGER_MS; p.anim = 'idle'; p.mountAt = 0; p.sync = null;
+    p.session = NOBODY; p.linger = world.now + LINGER_MS; p.anim = 'idle'; p.mountAt = 0; p.pick = null; p.sync = null;
     s.send({ t: 'toast', ...tx('Героят ти е в бой и остава в света още {n} секунди.', { n: LINGER_MS / 1000 }), kind: 'error' });
   };
   /** Стопанинът се върна навреме: поема същия герой, както го е заварил. */
@@ -296,7 +297,7 @@ export function createGame({ storage, now }) {
     G.dismount(s.player);
     world.combat.cast(s.player, m.ability, typeof m.tgt === 'string' ? m.tgt : undefined);
   });
-  G.on('cancelCast', { state: 'game' }, (s) => { G.mountStop(s.player); world.combat.cancelCast(s.player); });
+  G.on('cancelCast', { state: 'game' }, (s) => { G.mountStop(s.player); G.pickStop(s.player); world.combat.cancelCast(s.player); });
   G.on('dodge', { state: 'game' }, (s, m) => {
     const p = s.player, before = p.dodgeUntil;
     world.combat.dodge(p, isNum(m.dx) ? m.dx : 0, isNum(m.dz) ? m.dz : 0);
@@ -459,7 +460,7 @@ export function createGame({ storage, now }) {
     world.dt = Math.min(0.25, Math.max(0.001, (t - (world.lastTick ?? t - 1000 / TICK_HZ)) / 1000)); world.lastTick = world.now = t; tickNo++;
     for (const e of world.entities.values()) grids.ents.put(e);
     safe('боя', world.combat.tick); safe('мобовете', world.ai.tick);
-    for (const p of [...world.players.values()]) safe('героя', () => { G.rideTick(p); G.mountTick(p); G.sheatheTick(p); });
+    for (const p of [...world.players.values()]) safe('героя', () => { G.rideTick(p); G.mountTick(p); G.pickTick(p); G.sheatheTick(p); });
     if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => { slowTick(p); G.defendTick(p); });
     if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); safe('подземията', G.dungeonTick); safe('снимките на героите', G.heroTick); }
     if (tickNo % (TICK_HZ * 10) === 0) safe('гробовете', G.graveTick);

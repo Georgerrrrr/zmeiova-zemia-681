@@ -500,9 +500,10 @@ test('трупът чака, докато има плячка, а мястото
 test('всички истински умения се изпълняват без грешка', () => {
   for (const ab of Object.values(ABILITIES)) if (!ab.common) {
     const w = makeWorld(realFlat, DAY_MS / 2, true), classId = ab.classId || 'warrior', p = hero(w, classId, 40, { race: ab.race || 'slav', hp: 0 }), q = hero(w, 'warrior', 40, { party: 2, x: 1, z: 3 });
-    const mobId = Object.values(MOBS).find((m) => !m.boss && m.behavior === 'hostile').id, m = w.ai.summon(mobId, 0, 2.5); m.hp = m.maxHp = 1e6; p.res = p.maxRes; p.hp = 100;
+    const mobId = Object.values(MOBS).find((m) => !m.boss && m.behavior === 'hostile').id, m = w.ai.summon(mobId, 0, ab.minRange ? ab.minRange + 3 : 2.5); m.hp = m.maxHp = 1e6; p.res = p.maxRes; p.hp = 100;
     const gains = ab.effects.every((f) => f.kind === 'resource'); if (gains) p.res = 0;
     if (ab.talent) { const t = Object.values(TALENTS).find((x) => x.grants === ab.id); if (!t) continue; p.talents = { ...p.talents, [t.id]: 1 }; }   // има ли талант за всяко такова умение, пази data.test
+    if (ab.minRange) { const z = m.z; m.z = p.z + 2.5; assert.equal(w.combat.cast(p, ab.id, m.id), false, ab.id + ' отблизо'); m.z = z; w.errors && (w.errors.length = 0); }
     if (ab.classId || ab.race) assert.equal(w.combat.cast(p, ab.id, ab.target === 'enemy' ? m.id : null), true, ab.id + ' ' + JSON.stringify(w.errors));
     else assert.equal(w.combat.useMobAbility(m, ab.id, q), true, ab.id);
     w.run(4000); assert.ok(w.of('cast').some((e) => e.ability === ab.id), ab.id + ' няма cast');

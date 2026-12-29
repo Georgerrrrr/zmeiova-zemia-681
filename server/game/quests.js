@@ -31,13 +31,19 @@ export function restoreQuests(raw) {
 
 export function installQuests(G) {
   const { world } = G;
-  const byGiver = new Map(), byTurnIn = new Map();
+  const byTurnIn = new Map();
   const push = (m, k, v) => { const a = m.get(k); if (a) a.push(v); else m.set(k, [v]); };
-  for (const q of Object.values(QUESTS)) { push(byGiver, q.giver, q); push(byTurnIn, q.turnIn || q.giver, q); }
+  for (const q of Object.values(QUESTS)) { push(byTurnIn, q.turnIn || q.giver, q); }
 
   const activeOf = (p, id) => p.quests.active.find((q) => q.id === id);
   const available = (p, q) => q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r));
-  G.offersOf = (p, npc) => (byGiver.get(npc) || []).filter((q) => available(p, q)).map((q) => q.id);
+  // В един град се предлагат най-много толкова поръки заедно с вече взетите от него: първо главната, после по ниво. Една винаги има.
+  const OFFERS = 3, cityOf = (q) => NPCS[q.giver]?.city, byCity = new Map(); for (const q of Object.values(QUESTS)) push(byCity, cityOf(q), q);
+  for (const l of byCity.values()) l.sort((a, b) => !!b.main - !!a.main || a.level - b.level);
+  G.offersOf = (p, npc) => {
+    const city = NPCS[npc]?.city, busy = p.quests.active.filter((a) => cityOf(QUESTS[a.id]) === city && !a.ready).length;
+    return (byCity.get(city) || []).filter((q) => available(p, q)).slice(0, Math.max(1, OFFERS - busy)).filter((q) => q.giver === npc).map((q) => q.id);
+  };
   G.turninsOf = (p, npc) => (byTurnIn.get(npc) || []).filter((q) => activeOf(p, q.id)?.ready).map((q) => q.id);
   G.questMark = (p, npc) => (G.turninsOf(p, npc).length ? '?' : G.offersOf(p, npc).length ? '!' : null);
 

@@ -1,5 +1,6 @@
 // Събиране, гробове и вързопи, олтари.
 import { STAMINA, INTERACT_RANGE, POIS_ } from './refs.js';
+import { PICK_MS } from '../../shared/constants.js';
 import { heightAt, waterAt, RESOURCE_NODES, NODE_TYPES } from '../../shared/world.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { MOBS } from '../../shared/data/mobs.js';
@@ -23,10 +24,17 @@ export function installGather(G) {
     for (const s of p.inventory) if (s) see(s.item);
     see(p.equipment.weapon?.item); return best;
   };
+  /** Брането с ръце трае: тръгнеш ли, удариш ли или те повалят, спира. */
+  G.pickStop = (p) => { if (p.pick) { p.pick = null; world.dirty(p, 'cast'); } };
+  G.pickTick = (p) => {
+    const k = p.pick; if (!k) return;
+    if (p.dead || p.cast || p.attacking || p.mounted || p.mountAt || down.has(k.node.id) || !within(p, k, 0.7)) return G.pickStop(p);
+    if (world.now >= k.end) { G.pickStop(p); world.emit({ k: 'nodeHit', node: k.node.id, by: p.id, hp01: 0 }, k.node.x, k.node.z); take(p, k.node, NODE_TYPES[k.node.type]); }
+  };
   G.on('gather', { state: 'game' }, (s, m) => {
     const p = s.player, now = world.now, node = isInt(m.node, 0, RESOURCE_NODES.length - 1) ? RESOURCE_NODES[m.node] : null, nt = node && NODE_TYPES[node.type];
     if (!nt || down.has(node.id)) return;
-    if (now < (p.nextGather || 0) || p.dodgeUntil > now) return;
+    if (now < (p.nextGather || 0) || p.dodgeUntil > now || p.pick?.node === node) return;
     if (!within(p, node, INTERACT_RANGE + (nt.radius || 0) + (node.type === 'fish_spot' ? 4 : 0)) || Math.abs(p.y - node.y) > 8) return s.error(tx('Твърде далеч е.'));
     if (world.combat?.modsOf(p)?.stunned) return;
     const tool = nt.tool ? G.bestTool(p, nt.tool) : null;
@@ -35,14 +43,18 @@ export function installGather(G) {
     if (nt.prof && nt.profLevel > 1 && G.profLevel(p, nt.prof) < nt.profLevel) return s.error(tx('Нужно е умение {level} по „{prof}“.', { level: nt.profLevel, prof: ['PROFESSIONS', nt.prof] }));
     if (p.stamina < STAMINA.gather) return s.error(tx('Нямаш дъх.'));
     p.nextGather = now + GATHER_MS; p.stamina -= STAMINA.gather;
-    G.dismount(p);
+    G.dismount(p); G.pickStop(p);
     let hp = 0;
     if (nt.tool) {
       const d = damage.get(node.id), max = nt.hp || 1, cur = d && now - d.at < NODE_HEAL_MS ? d.hp : max;
       hp = cur - (tool.damage || 1) * (1 + (nt.prof ? Math.max(0, G.profLevel(p, nt.prof)) : 0) * 0.01);
       world.emit({ k: 'nodeHit', node: node.id, by: p.id, hp01: Math.max(0, r2(hp / max)) }, node.x, node.z);
       if (hp > 0) { damage.set(node.id, { hp, at: now }); if (nt.prof) G.gainProf(p, nt.prof, 1); return; }
-    } else world.emit({ k: 'nodeHit', node: node.id, by: p.id, hp01: 0 }, node.x, node.z);
+    } else { world.combat.setAttack(p, false); p.pick = { node, x: p.x, z: p.z, start: now, end: now + PICK_MS }; world.dirty(p, 'cast'); return; }
+    take(p, node, nt);
+  });
+  function take(p, node, nt) {
+    const now = world.now;
     damage.delete(node.id); down.set(node.id, now + (nt.respawn || 120) * 1000);
     world.emitAll({ k: 'nodeDown', node: node.id });
     const items = G.rollLoot(nt.drops), xp = Math.ceil((nt.xp || 0) / 2);
@@ -52,7 +64,7 @@ export function installGather(G) {
     G.give(p, items); world.send(p, { t: 'loot', items, gold: 0, xp });
     if (nt.prof) G.gainProf(p, nt.prof, nt.xp || 1);
     world.gainXp(p, xp);
-  });
+  }
   G.nodeTick = () => {
     const now = world.now;
     for (const [id, at] of down) if (at <= now) {

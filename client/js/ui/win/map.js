@@ -23,7 +23,7 @@ const spots = () => ({
 const range = (i, half) => { const v = BORDER.map((p) => (p[i] + half) * SCALE); return [Math.min(...v) - 22, Math.max(...v) + 22]; }, BX = range(0, GEO.width / 2), BY = range(1, GEO.depth / 2); // докъдето се движи картата
 const SIZE = { city: 17, boss: 15, dungeon: 16, place: 12 };
 export default {
-  id: 'map', title: T('Карта на българските земи'), icon: 'map', cls: 'w-map',
+  id: 'map', title: T('Карта на българските земи'), icon: 'map', cls: 'w-map', resize: true,
   build(ctx) {
     const SPOTS = spots(), { state } = ctx, here = () => surfaceAt(state.pos.x, state.pos.z), cv = h('canvas', { class: 'mapcv', 'aria-label': T('Карта') }), me_ = h('canvas', { width: 72, height: 72, class: 'map-me', 'aria-hidden': 'true' }), wrap = h('div', { class: 'mapwrap' }, cv, me_), side = h('div', { class: 'mapside' }), body = h('div', { class: 'mapbody' }, wrap, side);
     const g = cv.getContext('2d'); let art = null, z = 1, cx = 0, cy = 0, vw = 0, vh = 0, dpr = 1, dirty = true, sel = null, hits = [], hot = null, fq = null, clear = 1, t0 = 0;
@@ -159,7 +159,7 @@ export default {
     // ---------- списък: легенда, филтри и места на едно ----------
     const GROUPS = [['quest', T('Поръки')], ['city', T('Градове')], ['boss', T('Страшилища')], ['dungeon', T('Подземия')], ['place', T('Забележителности')]];
     let shownSig = '';
-    const questRow = (q) => { const s = q.spots[0]; return h('button', { class: 'maprow' + (q.id === fq ? ' on' : ''), 'aria-pressed': String(q.id === fq), onclick: () => (q.id === fq ? select(null) : focus(q.id)) }, h('i', { class: 'qn' + (q.ready ? ' rd' : '') }, q.ready ? '?' : q.n), h('span', null, QUESTS[q.id].name, h('small', null, questNote(q))), s ? h('em', null, T('{n} м', { n: Math.round(s.d) })) : null); };
+    const questRow = (q) => { const s = q.spots[0]; return h('button', { class: 'maprow' + (q.id === fq ? ' on' : ''), 'aria-pressed': String(q.id === fq), onclick: () => (q.id === fq ? select(null) : focus(q.id)) }, h('i', { class: 'qn' + (q.ready ? ' rd' : '') }, q.ready ? '?' : '!'), h('span', null, QUESTS[q.id].name, h('small', null, questNote(q))), s ? h('em', null, T('{n} м', { n: Math.round(s.d) })) : null); };
     const spotRow = (s) => h('button', { class: 'maprow one' + (known(s) ? '' : ' unk') + (s.key === sel?.key ? ' on' : ''), onclick: () => go(s) }, h('span', null, s.name, s.modern !== s.name ? h('small', null, s.modern) : null), h('em', { title: T('Ниво {level}', { level: s.level }) }, s.level));
     function rows(t) {
       if (t === 'quest') { const H = questHelp(); return H.length ? H.map(questRow) : [h('p', { class: 'dim' }, T('Нямаш поръки. Потърси хора със знак „!“ над главата.'))]; }

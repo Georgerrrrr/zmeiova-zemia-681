@@ -107,7 +107,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     setDungeon(o) { dungeons.setDungeon(o); }, dungeons,
     /** Видовете възли или предмети за активните поръки: местата им светят над тревата. */
     setQuestNodes(set) { beacons.setWanted(set); },
-    setNodeAlive(id, alive) { flora.setAlive(id, alive); beacons.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, pickNode(ray, max = 30) { return flora.pick(ray, max); },
+    setNodeAlive(id, alive) { flora.setAlive(id, alive); beacons.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, fallOf: (id) => flora.fallOf(id), pickNode(ray, max = 30) { return flora.pick(ray, max); },
     setQuality, setView, sun, hemi, terrain, flora, towns, water, uniforms: U, textures: T, volume: () => (land.visible && U.uSea.value.x < 0.5 ? cascades.volume() : null), // обемна светлина само на „ултра“, навън и над водата
   };
 }

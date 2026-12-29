@@ -9,7 +9,7 @@ export function installHoro(G) {
   const { world } = G, rings = new Set();
   const publish = (R) => {
     R.r = ringRadius(R.list.length + 1); R.ver++;
-    R.list.forEach((p, slot) => { p.horo = { x: R.x, z: R.z, r: R.r, a0: R.a0, t0: R.t0, slot, n: R.list.length, still: R.still, yaw: R.still ? p.horoYaw : R.yaw, ver: R.ver }; world.dirty(p, 'horo'); });
+    R.list.forEach((p, slot) => { p.horo = { x: R.x, z: R.z, r: R.r, a0: R.a0, t0: R.t0, slot, n: R.list.length, still: R.still, yaw: R.still ? p.horoYaw : R.yaw, ver: R.ver }; world.dirty(p, 'horo', 'blessAt'); });
   };
   /** Равно и свободно ли е за кръг. */
   function fits(x, z, r) {
@@ -37,14 +37,14 @@ export function installHoro(G) {
   };
   G.horoStop = (p) => {
     const R = p.ring; if (!R) return;
-    p.ring = null; p.horo = null; world.dirty(p, 'horo'); R.list.splice(R.list.indexOf(p), 1);
+    p.ring = null; p.horo = null; world.dirty(p, 'horo', 'blessAt'); R.list.splice(R.list.indexOf(p), 1);
     if (p.anim === 'dance') p.anim = 'idle';
     if (R.list.length) publish(R); else rings.delete(R);
   };
   /** Изиграно докрай хоро: „Сила от хорото“ за всеки, и сам, и в компания. Натисне ли пак преди края, следващата минута носи нова сила. */
   function bless(p) {
     if (world.now - p.horoFrom < HORO_MS) return;
-    p.horoFrom = world.now;
+    p.horoFrom = world.now; world.dirty(p, 'blessAt');
     if (world.combat.addAura(p, p, BLESSING)) world.toast(p, tx('Хорото ти даде сила!'), 'info');
   }
   /** На всяка бавна проверка. */

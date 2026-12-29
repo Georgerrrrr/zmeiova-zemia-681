@@ -127,9 +127,9 @@ function plan(deps) {
   const pools = new Map();
   for (const { def, n, den } of wild.sort((a, b) => a.order - b.order)) {
     const key = def.regions.join(); let pool = pools.get(key); if (!pool) pools.set(key, (pool = def.regions.flatMap((r) => cells[r] || []))); if (!pool.length) continue;
-    const kind = kindOf(def); let best = null, bs = 0;
+    const kind = kindOf(def), shore = real && def.habitat === 'water' && pool.some((c) => c.wet < 30) ? (def.model.shape === 'crab' ? 22 : 45) : 0; let best = null, bs = 0; // водните създания не се отдалечават от водата
     for (let k = 0, seen = 0; k < 900 && (seen < 36 || !best); k++) {
-      const c = pool[Math.floor(rnd() * pool.length)]; if (den && c.d < DEN) continue;
+      const c = pool[Math.floor(rnd() * pool.length)]; if (den && c.d < DEN || shore && c.wet > shore) continue;
       if (kind === 'hostile' ? c.road < ROAD.hostile || c.out < 42 : c.road < ROAD.calm) continue;
       const x = c.x + (rnd() - 0.5) * GRID, z = c.z + (rnd() - 0.5) * GRID;
       if (roadDist(x, z) < ROAD[kind] || cityGap(x, z) < 20 || !dry(x, z) || regionAt(x, z) !== c.region) continue;
