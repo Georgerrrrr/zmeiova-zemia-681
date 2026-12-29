@@ -2,7 +2,7 @@
 import { state } from '../core/state.js';
 import { LANDS } from '../../shared/data/lands.js';
 import { OPEN_LANDS, FIRST_LAND, SHAPES, insideOf, nextLand, eraOf, outerEdges } from '../../shared/lands.js';
-import { BORDER, borderPath } from './mapart.js';
+import { BORDER } from './mapart.js';
 import { T } from '../i18n/index.js';
 
 /** Земите на героя: праща ги сървърът. */
@@ -25,22 +25,25 @@ export function centerOf(id) {
   return centers[id] = n ? { x: x / n, z: z / n } : { x: S[0][0], z: S[0][1] };
 }
 
-const line = (g, P, pts, first) => pts.forEach((p, i) => { const [x, y] = P(p[0], p[1]); if (i || !first) g.lineTo(x, y); else g.moveTo(x, y); });
-function area(g, P, ids) { g.beginPath(); for (const id of ids) { line(g, P, SHAPES[id], true); g.closePath(); } }
-/** Границата на група земи: линиите между тях и чуждото, и брегът или краят на света. styles: [[дебелина, цвят], …] */
-export function landBorder(g, P, ids, styles) {
-  if (!ids.length) return; const stroke = () => { for (const [w, c] of styles) { g.lineWidth = w; g.strokeStyle = c; g.stroke(); } };
-  g.lineJoin = g.lineCap = 'round';
-  g.save(); borderPath(g, P); g.clip(); g.beginPath(); for (const e of outerEdges(ids)) line(g, P, e, true); stroke(); g.restore();
-  g.save(); area(g, P, ids); g.clip(); borderPath(g, P); stroke(); g.restore();
+// Очертанията в данните са груби: тук страните им стават неравни, все по един и същ начин за двамата съседи.
+const rough = new Map(), rnd = (x, z, k) => { const v = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return v - Math.floor(v) - 0.5; };
+function side(a, b) {
+  const flip = a[0] > b[0] || a[0] === b[0] && a[1] > b[1]; if (flip) [a, b] = [b, a]; const key = a + '|' + b; let p = rough.get(key);
+  if (!p) { p = [a, b]; for (let k = 0; k < 6; k++) { const q = [p[0]]; for (let i = 1; i < p.length; i++) { const [ax, az] = p[i - 1], [bx, bz] = p[i], l = Math.hypot(bx - ax, bz - az); if (l > 90) { const m = rnd(ax + bx, az + bz, k) * 0.26; q.push([(ax + bx) / 2 - (bz - az) * m, (az + bz) / 2 + (bx - ax) * m]); } q.push(p[i]); } p = q; } rough.set(key, p); }
+  return flip ? [...p].reverse() : p;
 }
-/** Целият слой над релефа и мъглата. */
+const line = (g, P, pts, first) => pts.forEach((p, i) => { const [x, y] = P(p[0], p[1]); if (i || !first) g.lineTo(x, y); else g.moveTo(x, y); });
+function area(g, P, ids) { g.beginPath(); for (const id of ids) { SHAPES[id].forEach((a, i, S) => line(g, P, side(a, S[(i + 1) % S.length]), !i)); g.closePath(); } }
+/** Границата на група земи: линиите между тях и чуждото. Морето се рисува отгоре и я реже по брега. styles: [[дебелина, цвят], …] */
+export function landBorder(g, P, ids, styles) {
+  if (!ids.length) return; g.lineJoin = g.lineCap = 'round'; g.beginPath(); for (const e of outerEdges(ids)) line(g, P, side(...e), true);
+  for (const [w, c] of styles) { g.lineWidth = w; g.strokeStyle = c; g.stroke(); }
+}
+/** Целият слой над релефа и мъглата, под морето. */
 export function drawLands(g, P) {
-  const mine = lit(), n = ahead(), rest = OPEN_LANDS.filter((l) => !mine.includes(l.id)).map((l) => l.id);
-  g.save(); borderPath(g, P); g.clip();
-  if (rest.length) { area(g, P, rest); g.fillStyle = 'rgba(30,22,15,.68)'; g.fill(); }
-  if (n) { area(g, P, [n.id]); g.fillStyle = 'rgba(176,58,34,.2)'; g.fill(); }
-  g.restore();
-  if (n) landBorder(g, P, [n.id], [[4, 'rgba(24,14,6,.6)'], [1.6, '#e0623f']]);
+  const mine = lit(), n = ahead();
+  // всичко извън светлите земи е еднакво тъмно, докъдето стига картата
+  const S = g.canvas.width + g.canvas.height; g.save(); area(g, P, mine); g.rect(-S, -S, S * 3, S * 3); g.fillStyle = 'rgba(30,22,15,.62)'; g.fill('evenodd'); g.restore();
+  if (n) { area(g, P, [n.id]); g.fillStyle = 'rgba(176,58,34,.2)'; g.fill(); landBorder(g, P, [n.id], [[4, 'rgba(24,14,6,.6)'], [1.6, '#e0623f']]); }
   landBorder(g, P, mine, [[5, 'rgba(24,14,6,.6)'], [2.2, '#e8bf62']]);
 }

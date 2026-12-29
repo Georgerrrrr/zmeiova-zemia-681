@@ -6,7 +6,7 @@ import { REGIONS } from '../../../shared/constants.js';
 import { MOBS, NPCS, QUESTS, ITEMS } from '../../../shared/data/index.js';
 import { h, ico, fill, btn, store } from '../dom.js';
 import { drawSign, signEl, eyeEl, listEl, getMark, setMark } from '../mapsigns.js';
-import { mapArt, fogArt, takeFresh, borderPath, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO, BORDER } from '../mapart.js';
+import { mapArt, seaArt, fogArt, takeFresh, riverPaths, isSeen, RIVERS, MW, MH, SCALE, GEO, BORDER } from '../mapart.js';
 import { won, next, ahead, yearText, eraText, centerOf, drawLands } from '../maplands.js';
 import { OPEN_LANDS } from '../../../shared/lands.js';
 import { T, LANG } from '../../i18n/index.js';
@@ -69,10 +69,9 @@ export default {
       block(vw / 2, 22, 190, 34); // надписът с годината
       const [x0, y0] = P(-GEO.width / 2, -GEO.depth / 2), mw = MW * z, mh = MH * z, k = z / minZ(), mid = k > 1.35, near = k > 2, small = vw < 520;
       // краищата на картината се разтеглят до рамката: няма празни ивици
-      if (x0 > 0) g.drawImage(art, 0, 0, 1, MH, 0, y0, x0 + 1, mh); if (x0 + mw < vw) g.drawImage(art, MW - 1, 0, 1, MH, x0 + mw - 1, y0, vw - x0 - mw + 1, mh); if (y0 > 0) g.drawImage(art, 0, 0, MW, 1, x0, 0, mw, y0 + 1); if (y0 + mh < vh) g.drawImage(art, 0, MH - 1, MW, 1, x0, y0 + mh - 1, mw, vh - y0 - mh + 1);
-      g.drawImage(art, x0, y0, mw, mh); if (mid) { g.strokeStyle = '#5a8a9a'; riverPaths(g, P, SCALE * z * 0.8, 1); }
-      g.save(); borderPath(g, P); g.clip(); g.fillStyle = 'rgba(96,92,62,.2)'; g.fillRect(0, 0, vw, vh); g.drawImage(fogArt(clear), x0, y0, mw, mh); g.restore();
-      const show = (t) => !hide.has(t); if (show('land')) drawLands(g, P);
+      const lay = (c) => { const w = c.width, q = c.height; if (x0 > 0) g.drawImage(c, 0, 0, 1, q, 0, y0, x0 + 1, mh); if (x0 + mw < vw) g.drawImage(c, w - 1, 0, 1, q, x0 + mw - 1, y0, vw - x0 - mw + 1, mh); if (y0 > 0) g.drawImage(c, 0, 0, w, 1, x0, 0, mw, y0 + 1); if (y0 + mh < vh) g.drawImage(c, 0, q - 1, w, 1, x0, y0 + mh - 1, mw, vh - y0 - mh + 1); g.drawImage(c, x0, y0, mw, mh); };
+      lay(art); if (mid) { g.strokeStyle = '#5a8a9a'; riverPaths(g, P, SCALE * z * 0.8, 1); }
+      const show = (t) => !hide.has(t); g.drawImage(fogArt(clear), x0, y0, mw, mh); if (show('land')) drawLands(g, P); lay(seaArt());
       const on = (x, y, m = 30) => x > -m && y > -m && x < vw + m && y < vh + m, me = here(), [mx, my] = P(me.x, me.z), H = questHelp(), late = [], put = (s, x, y, r) => { block(x, y, r + 2); hits.push({ s, x, y, r }); };
       // областите са само за избраната поръка: къде живеят враговете ѝ или къде се събира търсеното
       const Q = fq && H.find((q) => q.id === fq);
