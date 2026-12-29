@@ -351,26 +351,93 @@ function blobShadows(scene) {
 }
 
 const topOf = (g) => { if (!g.boundingBox) g.computeBoundingBox(); return Math.min(3.2, g.boundingBox.max.y); };
-/** Преглед на героя в менюто. */
-export function createCharacterPreview(canvas, { hd = false } = {}) {
-  const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; r.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(27, 1, 0.1, 30);
-  s.add(new THREE.HemisphereLight('#dfe8ff', '#6a5238', 1.12)); const k = new THREE.DirectionalLight('#ffe9cc', 2.15); k.position.set(2.4, 2.6, 2.6); s.add(k); const rim = new THREE.DirectionalLight('#9cc0ff', 1.9); rim.position.set(-2.5, 2.5, -3); s.add(rim);
+/** Кадри за медальоните: височина на погледа, видими метри, ъгъл на главата. */
+const SHOTS = { bust: { y: 1.69, m: 0.48, yaw: 0.32 }, face: { y: 1.668, m: 0.315, yaw: 0.22 }, hair: { y: 1.665, m: 0.47, yaw: 0.62 }, beard: { y: 1.61, m: 0.33, yaw: 0.35 }, ear: { y: 1.645, m: 0.21, yaw: 1.05, x: 0.0 }, race: { y: 1.71, m: 0.50, yaw: 0.35 } };
+/** Къде гледа камерата: height е дял от ръста, m видимите метри между панелите, yaw накъде се обръща героят. */
+const FOCUS = { body: { m: 0, yaw: 0.35 }, face: { y: 1.655, m: 0.42, yaw: 0.2 }, hair: { y: 1.63, m: 0.55, yaw: 0.6 }, beard: { y: 1.61, m: 0.45, yaw: 0.32 }, ear: { y: 1.645, m: 0.36, yaw: 0.95 } };
+/**
+ * Преглед на героя със свой рендър. hd: материали с пълна резолюция; stage: сцената с юртите, меката камера и трите светлини (екраните с героите).
+ * Без stage платното е прозрачно, а камерата е постоянна: така работят малките прегледи в игровите прозорци.
+ */
+export function createCharacterPreview(canvas, { hd = false, stage = false } = {}) {
+  const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' }); r.toneMapping = stage ? THREE.CustomToneMapping : THREE.ACESFilmicToneMapping; r.toneMappingExposure = stage ? 1.45 : 1.1; r.setPixelRatio(Math.min(stage ? 2 : 1.5, devicePixelRatio || 1));
+  const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(27, 1, 0.1, 80), sb = stage ? new THREE.Scene() : s;
+  const light = (to, c, k, x, y, z) => { const l = new THREE.DirectionalLight(c, k); l.position.set(x, y, z); to.add(l); return l; };
+  if (stage) for (const to of [s, sb]) { // мек ключ отпред и отгоре, хладно допълване отсреща, залезът по ръба; броят светлини е един и същ, за да е общ и шейдърът
+    to.add(new THREE.HemisphereLight('#b9c4e6', '#7a5238', 0.80)); light(to, '#ffe4c6', 2.35, -1.9, 1.9, 2.5); light(to, '#b9caf2', 0.60, 2.6, 0.7, 2.2); light(to, '#ff9a55', to === s ? 3.4 : 1.8, 2.2, 1.5, -2.8);
+  } else { s.add(new THREE.HemisphereLight('#dfe8ff', '#6a5238', 1.12)); light(s, '#ffe9cc', 2.15, 2.4, 2.6, 2.6); light(s, '#9cc0ff', 1.9, -2.5, 2.5, -3); }
   if (hd) hdOwner(r);
-  let yaw = 0.35, o = null, raf = 0, last = performance.now(), gone = false, pend = null, want = null, drag = null, spin = 0, zoom = 0, near = 0; const ds = document.createElement('div'); void ds;
+  let yaw = 0.35, o = null, raf = 0, last = performance.now(), gone = false, want = null, flying = false, zoom = 0, near = 0, set3 = null, lost = false;
   const mk = () => ({ id: 'pv', e: {}, t: 0, seed: 1.3, sp: 0, anim: 'idle', yawS: 0, moveYaw: 0, yawRate: 0, accel: 0, vy: 0, phase: 0, idleRate: 1, wSwim: 0, wSit: 0, wRide: 0, wAir: 0, wMove: 0, wCombat: 0, wBlock: 0, wCast: 0, legYaw: 0, airT: 9, landT: 9, deadT: 0, combatT: 0, exert: 0.12, breath: 0, lean: 0, pitch: 0, look: 0, lookYaw: 0, lookP: 0, lookPitch: 0, cx: 0, cv: 0, cy: 0, sv: 0, blink: 1.5, act: null, cast: null });
   const lookOf = (p) => resolveLook({ ...p, player: !p.over }); // прегледите са на играчи, освен ако някой опише облика наготово
-  function apply(p) { const a = lookOf(p); if (o?.key === a.key) return; const pq = hd ? 1.35 : 0.9, k = a.key + '|pv' + pq; if (!cache.has(k) && order(k, { a }, pq, () => { if (!pend && want === p) pend = p; })) return; const g = geoOf(k, () => makeModel({ a }, pq)); g.refs++; if (!o) { o = mk(); o.h = makeSkinned(g.geo, humanDef, bodyMaterial, 2, 1); s.add(o.h.mesh); } else { o.gref.refs--; o.h.mesh.geometry = g.geo; } o.gref = g; o.key = a.key; o.M = { type: 'human', a, scale: 1 }; }
-  const dn = (e) => { drag = e.clientX; }, mv = (e) => { if (drag != null) { yaw += (e.clientX - drag) * 0.012; drag = e.clientX; } }, up = () => { drag = null; }; const wh = (e) => { e.preventDefault(); zoom = clamp(zoom - Math.sign(e.deltaY) * 0.2, 0, 1); }; canvas.addEventListener('wheel', wh, { passive: false }); canvas.addEventListener('pointerdown', dn); addEventListener('pointermove', mv); addEventListener('pointerup', up);
-  function loop(t) { if (gone) return; raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); if (dt < 0.015) return; last = t; if (pend && clips.idle && rdy) { try { apply(pend); } catch (e) { console.error(e); } pend = null; } if (!o) return; const w = canvas.clientWidth || 300, h = canvas.clientHeight || 400, pr = r.getPixelRatio(); if (Math.abs(canvas.width - w * pr) > 1 || Math.abs(canvas.height - h * pr) > 1) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); } const top = Math.max(2.02, topOf(o.h.mesh.geometry) + 0.06), d = Math.max(4.7, top * 2.33, 2.7 / Math.min(1, cam.aspect)); near = damp(near, zoom, 9, dt); { const e = near * near * (3 - 2 * near), fy = 1.68 * o.h.mesh.scale.y; /* колелцето: от цял ръст до лицето */ cam.position.set(0, lerp(top * 0.485 + 0.27, fy + 0.02, e), d * (1.02 / d) ** near); cam.lookAt(0, lerp(top * 0.485, fy, e), 0); } spin += dt; /* високите маски и рога се събират */ o.lookYaw = clamp(-yaw * 0.6, -0.5, 0.5); o.lookPitch = 0; animateHuman(o, dt); o.h.pose.solve(); o.h.flush(); o.h.mesh.rotation.y = yaw; try { bust(); } catch (e) { busts.shift(); o.h.mesh.visible = true; console.warn('Лице', e.message); } const ut = uni.uTime.value; uni.uTime.value = t / 1000; drawPreview(r, () => r.render(s, cam)); uni.uTime.value = ut; }
-  // ---------- лица за медальоните: по едно на кадър, със същия рендър, преди същинската картина ----------
-  const busts = [], camB = new THREE.PerspectiveCamera(20, 1, 0.1, 10); let shots = 0;
-  function bust() {
-    const j = busts[0]; if (!j || !o) return; const pq = j.p.q || 0.9, a = lookOf(j.p), k = a.key + '|pv' + pq; if (!cache.has(k) && order(k, { a }, pq, () => {})) return; busts.shift(); const gr = geoOf(k, () => makeModel({ a }, pq)), b = mk(); gr.refs++;
-    b.h = makeSkinned(gr.geo, humanDef, bodyMaterial, 2, 1); b.M = { type: 'human', a, scale: 1 }; animateHuman(b, 0.02); b.h.pose.solve(); b.h.flush(); b.h.mesh.rotation.y = 0.32; s.add(b.h.mesh); o.h.mesh.visible = false;
-    b.h.pose.sync?.(); const y = 1.69 * b.h.mesh.scale.y, n = Math.min(j.cv.width, canvas.width, canvas.height), pr = r.getPixelRatio(); camB.position.set(0, y + 0.02, 1.36); camB.lookAt(0, y, 0); if (j.p.full) { camB.position.set(0, 1.5, 7.2); camB.lookAt(0, 1.08, 0); }
-    r.setViewport(0, 0, n / pr, n / pr); drawPreview(r, () => r.render(s, camB)); const g = j.cv.getContext('2d'); g.clearRect(0, 0, j.cv.width, j.cv.height); g.drawImage(canvas, 0, canvas.height - n, n, n, 0, 0, j.cv.width, j.cv.height);
-    r.setViewport(0, 0, canvas.width / pr, canvas.height / pr); s.remove(b.h.mesh); b.h.dispose(); gr.refs--; o.h.mesh.visible = true; j.done?.(); shots++;
+  // ---------- моделът ----------
+  const PQ = hd ? 1.35 : 0.9;
+  /** Един модел в строеж наведнъж: докато се дърпа плъзгач, междинните заявки отпадат, а героят върви след ръката. */
+  function step() {
+    if (!want || flying) return; const a = lookOf(want), k = a.key + '|pv' + PQ; if (o?.key === a.key) { want = null; return; }
+    if (!cache.has(k) && order(k, { a }, PQ, () => { flying = false; })) { flying = true; return; }
+    want = null; const g = geoOf(k, () => makeModel({ a }, PQ)); g.refs++;
+    if (!o) { o = mk(); o.h = makeSkinned(g.geo, humanDef, bodyMaterial, 2, 1); s.add(o.h.mesh); } else { o.gref.refs--; o.h.mesh.geometry = g.geo; }
+    o.gref = g; o.key = a.key; o.M = { type: 'human', a, scale: 1 }; o.top = topOf(g.geo); canvas.dataset.model = strHash(a.key); for (const f of ready) f(a);
   }
-  let rdy = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded()]).then(() => { rdy = true; if (!gone) raf = requestAnimationFrame(loop); });
-  return { /** Рисува лицето на p в платното cv. */ bust(p, cv, done) { const i = busts.findIndex((j) => j.cv === cv); if (i >= 0) busts.splice(i, 1); busts.push({ p, cv, done }); }, set(p) { pend = want = { ...p }; }, dispose() { gone = true; cancelAnimationFrame(raf); canvas.removeEventListener('wheel', wh); canvas.removeEventListener('pointerdown', dn); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); if (o) { o.gref.refs--; o.h.dispose(); } if (hd) hdOwner('main', r); r.dispose(); r.forceContextLoss(); } }; // без това контекстът чака боклукчията и след ~15 отваряния браузърът убива картината на света
+  const ready = new Set();
+  // ---------- въртене и приближаване ----------
+  const ptr = new Map(); let pinch = 0, turnTo = null;
+  const dn = (e) => { ptr.set(e.pointerId, [e.clientX, e.clientY]); turnTo = null; pinch = 0; };
+  const mv = (e) => { const p = ptr.get(e.pointerId); if (!p) return; const dx = e.clientX - p[0]; p[0] = e.clientX; p[1] = e.clientY; if (ptr.size === 2) { const [a, b] = [...ptr.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (pinch) wheelBy((d - pinch) * 0.006); pinch = d; } else yaw += dx * 0.012; };
+  const up = (e) => { ptr.delete(e.pointerId); pinch = 0; };
+  const view = { y: 1, m: 2, l: 0, r: 0, t: 0, b: 0 }, goal = { name: 'body', m: 0, pad: { l: 0, r: 0, t: 0, b: 0 } }; let placed = false;
+  const bodyM = () => Math.max(2.02, (o?.top || 1.9) + 0.06) * 1.0;
+  function wheelBy(k) { if (!stage) { zoom = clamp(zoom + k, 0, 1); return; } const f = bodyM(); goal.m = clamp((goal.m || f) * Math.exp(-k * 1.1), 0.3, f); if (goal.m >= f * 0.999) goal.m = 0; }
+  const wh = (e) => { e.preventDefault(); wheelBy(-Math.sign(e.deltaY) * 0.2); };
+  canvas.addEventListener('wheel', wh, { passive: false }); canvas.addEventListener('pointerdown', dn); addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  /** Камерата на сцената: героят стои в средата на свободното място между панелите, а не под тях. */
+  function stageCam(w, h, dt) {
+    const k = placed ? 5.5 : 1e9, F = FOCUS[goal.name] || FOCUS.body, full = bodyM(), m = goal.m || full, sc = o.h.mesh.scale.y; placed = true;
+    for (const x of ['l', 'r', 't', 'b']) view[x] = damp(view[x], goal.pad[x], k, dt); view.m = damp(view.m, m, k, dt);
+    near = clamp((full - view.m) / (full - 0.55), 0, 1); const e = near * near * (3 - 2 * near), fw = Math.max(80, w - view.l - view.r), fh = Math.max(80, h - view.t - view.b);
+    view.y = damp(view.y, (F.y || FOCUS.face.y) * sc, k, dt); const y = lerp(full * 0.455, view.y, smooth(0.25, 0.95, e)), tn = Math.tan(cam.fov * Math.PI / 360);
+    const d = Math.max(view.m, lerp(full * 0.62, view.m * 0.92, e) * fh / fw) / (2 * tn) * h / fh; // тясно ли е мястото, мери ширината
+    cam.position.set(0, y + lerp(0.30, 0.015, e), d + lerp(0, 0.1, e)); cam.lookAt(0, y, 0); cam.setViewOffset(w, h, -(view.l - view.r) / 2, -(view.t - view.b) / 2, w, h);
+  }
+  function plainCam(dt) { const top = Math.max(2.02, o.top + 0.06), d = Math.max(4.7, top * 2.33, 2.7 / Math.min(1, cam.aspect)); near = damp(near, zoom, 9, dt); const e = near * near * (3 - 2 * near), fy = 1.68 * o.h.mesh.scale.y; cam.position.set(0, lerp(top * 0.485 + 0.27, fy + 0.02, e), d * (1.02 / d) ** near); cam.lookAt(0, lerp(top * 0.485, fy, e), 0); }
+  function loop(t) {
+    if (gone) return; raf = requestAnimationFrame(loop); const dt = Math.min(0.05, (t - last) / 1000); if (dt < 0.015) return; last = t; if (lost) return;
+    if (clips.idle && rdy) { try { step(); } catch (e) { want = null; console.error(e); } } const w = canvas.clientWidth, h = canvas.clientHeight; if (!o || !w || !h) return;
+    const pr = r.getPixelRatio(); if (Math.abs(canvas.width - w * pr) > 1 || Math.abs(canvas.height - h * pr) > 1) { r.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); }
+    if (stage) stageCam(w, h, dt); else plainCam(dt); if (turnTo != null) { yaw = damp(yaw, turnTo, 4.5, dt); if (Math.abs(yaw - turnTo) < 0.004) turnTo = null; }
+    o.lookYaw = clamp(-angd(yaw) * 0.6, -0.5, 0.5); o.lookPitch = 0; animateHuman(o, dt); o.h.pose.solve(); o.h.flush(); o.h.mesh.rotation.y = yaw;
+    try { bust(); } catch (e) { busts.shift(); console.warn('Лице', e.message); } set3?.update(t / 1000, near, cam, h * pr);
+    const ut = uni.uTime.value; uni.uTime.value = t / 1000; drawPreview(r, () => r.render(s, cam)); uni.uTime.value = ut;
+  }
+  // ---------- лица за медальоните: по едно на кадър, със същия рендър, преди същинската картина ----------
+  const busts = [], camB = new THREE.PerspectiveCamera(20, 1, 0.1, 10);
+  function bust() {
+    const j = busts[0]; if (!j || want || flying) return; const pq = j.p.q || 0.9, a = lookOf(j.p), k = a.key + '|pv' + pq; // героят на сцената е с предимство
+    if (!cache.has(k) && order(k, { a }, pq, () => {})) { const n = busts[1]; if (n) { const b = lookOf(n.p), q = n.p.q || 0.9; order(b.key + '|pv' + q, { a: b }, q, () => {}); } return; } busts.shift();
+    const gr = geoOf(k, () => makeModel({ a }, pq)), b = mk(), S1 = SHOTS[j.p.view] || SHOTS.bust; gr.refs++;
+    b.h = makeSkinned(gr.geo, humanDef, bodyMaterial, 2, 1); b.M = { type: 'human', a, scale: 1 }; animateHuman(b, 0.02); b.h.pose.solve(); b.h.flush(); b.h.mesh.rotation.y = S1.yaw; sb.add(b.h.mesh); const hid = !stage && o.h.mesh; if (hid) hid.visible = false;
+    try {
+      b.h.pose.sync?.(); const y = S1.y * b.h.mesh.scale.y, d = S1.m * 2.836, n = Math.min(j.cv.width, canvas.width, canvas.height), pr = r.getPixelRatio(); camB.position.set(S1.x || 0, y + 0.02, d); camB.lookAt(S1.x || 0, y, 0); if (j.p.full) { camB.position.set(0, 1.5, 7.2); camB.lookAt(0, 1.08, 0); }
+      r.setViewport(0, 0, n / pr, n / pr); drawPreview(r, () => r.render(sb, camB)); const g = j.cv.getContext('2d'); g.clearRect(0, 0, j.cv.width, j.cv.height); g.drawImage(canvas, 0, canvas.height - n, n, n, 0, 0, j.cv.width, j.cv.height);
+      r.setViewport(0, 0, canvas.width / pr, canvas.height / pr);
+    } finally { sb.remove(b.h.mesh); b.h.dispose(); gr.refs--; if (hid) hid.visible = true; if (gr.refs <= 0 && stage) { gr.geo.dispose(); cache.delete(k); } } // картинката остава, моделът ѝ не трябва повече
+    j.done?.();
+  }
+  const cl = (e) => { e.preventDefault(); lost = true; }, cr = () => { lost = false; if (set3) { set3.dispose(); mkStage(); } }; canvas.addEventListener('webglcontextlost', cl); canvas.addEventListener('webglcontextrestored', cr);
+  let rdy = false, mkStage = () => {}; const arena = stage ? import('../ui/stage.js').then((m) => { if (gone) return; mkStage = () => { set3 = m.createStage(r, s); }; mkStage(); }).catch((e) => console.warn('[ui] без сцена:', e.message)) : null;
+  Promise.all([clipsLoaded(), matsLoaded(), anatLoaded(), arena]).then(() => { rdy = true; if (!gone) raf = requestAnimationFrame(loop); });
+  return {
+    /** Рисува лицето на p в платното cv; p.view избира кадъра (SHOTS). */
+    bust(p, cv, done) { const i = busts.findIndex((j) => j.cv === cv); if (i >= 0) busts.splice(i, 1); busts.push({ p, cv, done }); },
+    /** Отказва чакащите картинки: избраното се е сменило или разделът е затворен. */
+    drop() { busts.length = 0; },
+    set(p) { want = { ...p }; },
+    /** Камерата отива на 'body', 'face', 'hair', 'beard' или 'ear' и обръща героя, както се вижда най-добре. */
+    focus(name) { const F = FOCUS[name]; if (!F || !stage) return; goal.name = name; goal.m = F.m; yaw = angd(yaw); turnTo = F.yaw; },
+    /** Колко пиксела заемат панелите от всяка страна. */
+    pad(p) { Object.assign(goal.pad, p); },
+    turn(a) { yaw += a; }, onReady(f) { ready.add(f); },
+    dispose() { gone = true; cancelAnimationFrame(raf); busts.length = 0; canvas.removeEventListener('wheel', wh); canvas.removeEventListener('pointerdown', dn); removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); canvas.removeEventListener('webglcontextlost', cl); canvas.removeEventListener('webglcontextrestored', cr); set3?.dispose(); if (o) { o.gref.refs--; o.h.dispose(); } if (hd) hdOwner('main', r); r.dispose(); r.forceContextLoss(); }, // без това контекстът чака боклукчията и след ~15 отваряния браузърът убива картината на света
+  };
 }
