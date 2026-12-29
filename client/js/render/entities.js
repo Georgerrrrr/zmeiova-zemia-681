@@ -354,7 +354,7 @@ function blobShadows(scene) {
 
 const topOf = (g) => { if (!g.boundingBox) g.computeBoundingBox(); return Math.min(3.2, g.boundingBox.max.y); };
 /** Кадри за медальоните: височина на погледа, видими метри, ъгъл на главата. */
-const SHOTS = { bust: { y: 1.69, m: 0.48, yaw: 0.32 }, face: { y: 1.645, m: 0.275, yaw: 0.22 }, hair: { y: 1.635, m: 0.42, yaw: 0.62 }, beard: { y: 1.60, m: 0.31, yaw: 0.35 }, ear: { y: 1.605, m: 0.15, yaw: 1.15 }, race: { y: 1.655, m: 0.42, yaw: 0.32 }, body: { y: 0.93, m: 2.06, yaw: 0.3 } };
+const SHOTS = { bust: { y: 1.69, m: 0.48, yaw: 0.32 }, face: { y: 1.645, m: 0.275, yaw: 0.22 }, hair: { y: 1.635, m: 0.42, yaw: 0.62 }, beard: { y: 1.60, m: 0.31, yaw: 0.35 }, ear: { y: 1.605, m: 0.15, yaw: 1.15 }, eyes: { y: 1.655, m: 0.21, yaw: 0 }, race: { y: 1.655, m: 0.42, yaw: 0.32 }, body: { y: 0.93, m: 2.06, yaw: 0.3 } };
 /** Къде гледа камерата: height е дял от ръста, m видимите метри между панелите, yaw накъде се обръща героят. */
 const FOCUS = { body: { m: 0, yaw: 0.35 }, face: { y: 1.642, m: 0.42, yaw: 0.2 }, hair: { y: 1.63, m: 0.55, yaw: 0.6 }, beard: { y: 1.60, m: 0.45, yaw: 0.32 }, ear: { y: 1.62, m: 0.32, yaw: 0.95 } };
 /**
