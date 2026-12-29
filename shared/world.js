@@ -352,7 +352,8 @@ function applyLakes(y, x, z) {
 const LINKS = [['ongal', 'noviodunum'], ['noviodunum', 'dorostol'], ['pliska', 'altar_madara'], ['altar_madara', 'pobiti_kamani'], ['pobiti_kamani', 'odesos'], ['pliska', 'camp_razboinici'], ['pliska', 'dorostol'], ['pliska', 'barrow_sveshtari'], ['barrow_sveshtari', 'prista'], ['dorostol', 'srebarna'],
   ['odesos', 'camp_pirati'], ['camp_pirati', 'altar_kaliakra'], ['odesos', 'mesemvria'], ['mesemvria', 'deultum'], ['deultum', 'beglik_tash'], ['beglik_tash', 'camp_nestinari'], ['deultum', 'camp_romei_south'], ['camp_romei_south', 'beroe'],
   ['camp_razboinici', 'zikideva'], ['zikideva', 'prista'], ['zikideva', 'storgozia'], ['zikideva', 'barrow_kazanlak'], ['barrow_kazanlak', 'beroe'], ['barrow_kazanlak', 'altar_botev'], ['beroe', 'philipopol'], ['philipopol', 'altar_trajan'], ['altar_trajan', 'serdika'],
-  ['storgozia', 'camp_avar'], ['camp_avar', 'bononia'], ['bononia', 'belogradchik'], ['storgozia', 'serdika'], ['serdika', 'vitosha'], ['serdika', 'pautalia'], ['pautalia', 'rila_lakes'], ['rila_lakes', 'altar_musala'], ['pautalia', 'vihren'], ['philipopol', 'altar_dyavolsko'], ['philipopol', 'perperikon']];
+  ['storgozia', 'camp_avar'], ['camp_avar', 'bononia'], ['bononia', 'belogradchik'], ['storgozia', 'serdika'], ['serdika', 'vitosha'], ['serdika', 'pautalia'], ['pautalia', 'rila_lakes'], ['rila_lakes', 'altar_musala'], ['pautalia', 'vihren'], ['philipopol', 'altar_dyavolsko'], ['philipopol', 'perperikon'],
+  ['ongal', 'ongal_pasishte'], ['ongal_pasishte', 'ongal_mogila'], ['ongal', 'ongal_ribari'], ['ongal_val', 'ongal_vishka']];
 export const ROADS = [];
 {
   const C = 16, W = Math.floor(GEO.width / C) + 1, H = Math.floor(GEO.depth / C) + 1, n = W * H, hh = new Float32Array(n), pen = new Float32Array(n), road = new Uint8Array(n);
@@ -613,6 +614,12 @@ const LUMPS = {
         off(p, 'woodpile', g - p.x - 11, -9, 0.2, 3, 1.6, 1.5); off(p, 'cart', g - p.x + 11, -10, 0.7, 2.2, 3.6, 1.6); off(p, 'campfire', g - p.x - 9, -15, 0, 2, 2, 1.2, RND);
         for (const s of [-1, 1]) off(p, 'horsetail', g - p.x + s * 6.5, -3, 0, 0.5, 0.5, 7, RND); break;
       }
+      case 'ongal_pasishte': ring(p, 'yurt', 4, 17, 7, 7, 4.2, RND, 0.4); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'horsetail', 5, -5, 0, 0.5, 0.5, 7, RND); off(p, 'haystack', -9, 3, 0, 3, 3, 2.6, RND); off(p, 'haystack', -10, -4, 0, 3, 3, 2.6, RND); ring(p, 'stakes', 9, 25, 6, 1, 1.8, {}, 0.1); break;
+      case 'ongal_mogila': off(p, 'barrow', 0, -9, 0, 16, 16, 5.8, { round: 1, r: 6.7 }); ring(p, 'menhir', 5, 11, 0.9, 0.8, 2.2, RND, 0.9); off(p, 'horsetail', 4, 3, 0, 0.5, 0.5, 6, RND); break;
+      case 'ongal_ribari': ring(p, 'zemlyanka', 4, 17, 6.5, 8.5, 4, {}, 0.8); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'drying', -7, -6, 0.3, 3.4, 0.8, 2.2); off(p, 'drying', 7, -7, -0.4, 3.4, 0.8, 2.2); off(p, 'boat', 21, -4, 0.3, 2, 5, 1); off(p, 'boat', 20, 6, -0.5, 2, 5, 1); off(p, 'barrels', -8, 4, 0, 2, 2, 1.4, RND); break;
+      case 'ongal_zasada': ring(p, 'tent', 3, 12, 4.5, 4.5, 3, {}, 0.5); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'woodpile', 6, 5, 0.7, 3, 1.6, 1.5); break;
+      case 'ongal_brod': for (const [i, x, z] of [[0, -9, 9], [1, -3, 12], [2, 5, 12]]) off(p, 'boat', x, z, 0.3 + i * 0.4, 2, 5, 1); off(p, 'woodpile', 9, -5, 0.2, 3, 1.6, 1.5); off(p, 'crates', -8, -6, 0.4, 2.4, 2, 1.8); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); break;
+      case 'ongal_oboz': for (const [x, z, r] of [[-9, -5, 0.4], [8, -8, 1.3], [-4, 10, 2.2], [13, 6, 0.1], [-15, 6, 1.7]]) off(p, 'cart', x, z, r, 2.2, 3.6, 1.6); ring(p, 'tent_red', 3, 17, 5, 5, 3.4, {}, 0.6); off(p, 'crates', 4, 3, 0.5, 2.4, 2, 1.8); off(p, 'barrels', -6, 1, 0, 2, 2, 1.4, RND); off(p, 'campfire', 1, -3, 0, 2, 2, 1.2, RND); break;
       case 'ongal_vishka': off(p, 'watchtower', 4, 6, 0, 3.6, 3.6, 9); off(p, 'campfire', -4, 2, 0, 2, 2, 1.2, RND); off(p, 'boat', 9, -7, 0.8, 2, 5, 1); ring(p, 'stakes', 5, 14, 6, 1, 1.8, {}, 0.6); break;
       case 'romei_stan': {
         ring(p, 'tent_red', 7, 13, 5, 5, 3.4, {}, 0.2); ring(p, 'tent_red', 9, 24, 5, 5, 3.4, {}, 0.5); off(p, 'eagle_standard', 0, -3, 0, 0.6, 0.6, 6, RND); off(p, 'campfire', 4, 4, 0, 2, 2, 1.2, RND); off(p, 'crates', -5, 5, 0.4, 2.4, 2, 1.8); ring(p, 'stakes', 18, 36, 7, 1, 1.8, {}, 0.1);
