@@ -1,4 +1,4 @@
-// Рисува картините на инсталатора (desktop/build/*.bmp) и на лаунчера (desktop/ui/runes.webp). Пуска се на ръка: node tools/installer-art.cjs; иска playwright и ImageMagick (convert).
+// Рисува картините на инсталатора (desktop/build/*.bmp). Пуска се на ръка: node tools/installer-art.cjs; иска playwright и ImageMagick (convert).
 const { chromium } = require('playwright'), fs = require('fs'), { execFileSync } = require('child_process'), OUT = fs.mkdtempSync(require('os').tmpdir() + '/') + '/'; const ROOT = require('path').join(__dirname, '..', 'desktop') + '/'; const icon = fs.readFileSync(ROOT + 'ui/icon.svg').toString('base64');
 let s = 681; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
 // прабългарски по вид знаци: само прави черти
@@ -12,7 +12,7 @@ const banner = page(560, 190, frame + `<div style="position:absolute;inset:0;dis
 const small = `<body style="margin:0"><div style="box-sizing:border-box;width:106px;height:28px;border:1px solid #38d9b4;background:#12302a;color:#9ff5df;font:14px/25px 'Noto Sans','DejaVu Sans',sans-serif;text-align:center">Промени…</div></body>`;
 const btn = (t, bg, bd, fg) => `<body style="margin:0;width:260px;height:52px"><div style="box-sizing:border-box;width:260px;height:52px;border:2px solid ${bd};background:${bg};color:${fg};font:700 19px/48px 'Noto Sans','DejaVu Sans',sans-serif;text-align:center">${t}</div></body>`;
 (async () => { const b = await chromium.launch(), shot = async (html, w, h, f, k = 1) => { const p = await b.newPage({ viewport: { width: w, height: h }, deviceScaleFactor: k }); await p.setContent(html); await p.evaluate(() => document.fonts.ready); await p.screenshot({ path: f }); await p.close(); };
-  await shot(banner, 560, 190, OUT + 'banner.png'); await shot(page(1600, 1000, ''), 1600, 1000, OUT + 'runes.png');
+  await shot(banner, 560, 190, OUT + 'banner.png');
   await shot(btn('Инсталирай', 'linear-gradient(#6ff0d2,#2fc7a3)', '#d6fff4', '#06231c'), 260, 52, OUT + 'b-install.png'); await shot(btn('Играй', 'linear-gradient(#ffe08a,#d79a30)', '#fff3c4', '#2a1204'), 260, 52, OUT + 'b-play.png'); await shot(small, 106, 28, OUT + 'b-change.png'); await b.close();
   for (const f of ['banner', 'b-install', 'b-play', 'b-change']) execFileSync('convert', [OUT + f + '.png', '-alpha', 'off', '-type', 'TrueColor', 'BMP3:' + ROOT + 'build/' + f + '.bmp']);
-  execFileSync('convert', [OUT + 'runes.png', '-quality', '55', ROOT + 'ui/runes.webp']); })();
+ })();

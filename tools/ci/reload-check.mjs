@@ -34,8 +34,8 @@ const play = async (p, name, a) => { await small(a); await p.waitForFunction(() 
 const inGame = (p, v) => p.evaluate((v) => window.__proba === v && __game.state.phase === 'game' && __game.state.me.name, v);
 try {
   let w; [app, w] = await open(DATA, 'proba');
-  await w.click('#hostOpen'); const port = await w.inputValue('#port'); await w.click('#hostForm .gold'); await w.waitForSelector('#hosting:not([hidden])', { timeout: 90000 }); const pg = app.waitForEvent('window'); await w.click('#enter'); const game = await pg; await play(game, 'Домакин', app); step('домакинът играе');
-  const address = process.env.LINK ? await until(async () => (await w.isVisible('#linkRow')) && w.textContent('#link'), 'линкът през Cloudflare е готов', 260000) : `127.0.0.1:${port}`;
+  await w.click('label:has(#modeHost)'); const pg = app.waitForEvent('window', { timeout: 90000 }); await w.click('#play'); const game = await pg; await play(game, 'Домакин', app); const port = new URL(game.url()).port; step('с едно „Играй“ домакинът е в света си');
+  const address = process.env.LINK ? await until(() => w.textContent('#link'), 'линкът през Cloudflare е готов', 260000) : `127.0.0.1:${port}`;
   const more = []; if (process.env.LINK) { // повреди ли се при Cloudflare публикуването на адреси, приятелят стига до същия линк през техен сървър направо: пътят е пак през интернет
     const host = new URL(address).hostname; if (await dns.resolve4(host).then((l) => l.length > 0, () => false)) step('адресът се намира от DNS'); else { const ip = (await dns.resolve4('trycloudflare.com'))[0]; more.push(`--host-resolver-rules=MAP ${host} ${ip}`); console.log('  ВНИМАНИЕ: Cloudflare не е публикувал адреса в DNS; влизам в същия линк през ' + ip); }
   }

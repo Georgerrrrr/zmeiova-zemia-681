@@ -2,103 +2,137 @@
 <html lang="bg">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; font-src 'self' file:">
 <title>681: Земя на змейове</title>
 <link rel="stylesheet" href="launcher.css">
 </head>
 <body>
-<header>
-  <img src="icon.svg" alt="" width="148" height="148">
-  <div><h1>681: Земя на змейове</h1><p>Лето 681. Хан Аспарух пази новата земя, а змейовете будуват.</p></div>
-</header>
-<div id="update" role="status" hidden><div><span id="updateText"></span><progress id="updateBar" max="100" value="0" hidden></progress></div><button class="gold" id="updateGo">Обнови</button></div>
-<p id="error" role="alert" hidden></p>
-<section id="signin" hidden>
-  <div class="tabs" role="group" aria-label="Акаунт"><button type="button" id="tabIn">Вход</button><button type="button" id="tabNew">Нов акаунт</button></div>
-  <form id="signForm">
-    <label for="accUser">Име</label>
-    <input id="accUser" autocomplete="username" maxlength="20" spellcheck="false">
-    <label for="accPass">Парола</label>
-    <input id="accPass" type="password" autocomplete="current-password" maxlength="100">
-    <label class="keep" id="keepRow"><input type="checkbox" id="accKeep" checked> Запомни ме на този компютър</label>
-    <button class="gold" id="signGo">Влез</button>
-  </form>
-  <p class="note" id="signNote"></p>
-</section>
-<main id="home" hidden>
-  <div class="who"><span>Влязъл си като <b id="accName"></b></span><button id="logout">Смени акаунта</button></div>
-  <button class="card" id="official"><b>Официален свят</b><span id="officialText">Един общ свят за всички. Героите там се създават и се пазят на сървъра.</span></button>
-  <button class="card" id="solo"><b>Играй сам</b><span>Светът е само твой и се пази на този компютър. Не иска интернет.</span></button>
-  <button class="card" id="hostOpen"><b>Пусни сървър за приятели</b><span>Приятелите от списъка долу влизат с едно натискане, другите с линк. Светът е същият като в „Играй сам“.</span></button>
-  <button class="card" id="joinOpen"><b>Влез в сървър</b><span>Приятел е пуснал сървър и ти е пратил линк.</span></button>
-</main>
-<section id="friends" hidden>
-  <div class="row"><h2>Приятели</h2><button id="friendLink" class="gold">Покани приятел</button></div>
-  <p id="friendCopied" role="status" hidden><b>Прати го на приятеля си</b> (Ctrl+V в чата). Той натиска „Приеми“ и сте приятели.</p>
-  <ul id="friendsList"></ul>
-  <form id="friendForm" class="row"><input id="friendName" placeholder="Или напиши името му в играта" aria-label="Име на приятел" maxlength="120" autocomplete="off" spellcheck="false"><button>Добави</button></form>
-  <p class="note" id="friendsText" role="status"></p>
-  <p class="note" id="friendsMe"></p>
-</section>
-<section id="join" hidden>
-  <h2>Влез в сървър</h2>
-  <form id="joinForm">
-    <label for="address">Линк от приятеля ти</label>
-    <div class="row"><input id="address" placeholder="https://….trycloudflare.com" autocomplete="off" spellcheck="false" list="recent"><button type="button" id="paste">Постави</button><button class="gold">Влез</button></div>
-    <datalist id="recent"></datalist>
-  </form>
-  <div id="recentList" class="row"></div>
-  <p class="note">Приятелят ти избира „Пусни сървър за приятели“, изчаква линка, натиска „Копирай линка“ и ти го праща. Можете да сте в различни домове и с различен интернет.</p>
-  <p class="note">Влизай само при хора, на които вярваш. Ако играта ти поиска парола в свят, където вече си играл, това е веднъж за този свят.</p>
-  <button class="back">Назад</button>
-</section>
-<section id="hostSetup" hidden>
-  <h2>Пусни сървър за приятели</h2>
-  <form id="hostForm">
-    <label for="port">Порт (остави го така, ако не знаеш какво е)</label>
-    <div class="row"><input id="port" inputmode="numeric" maxlength="5"><button class="gold">Пусни сървъра</button></div>
-  </form>
-  <p class="note">Ако Windows попита за достъп до мрежата, избери „Разреши“ за частни мрежи.</p>
-  <button class="back">Назад</button>
-</section>
-<section id="hosting" hidden>
-  <h2>Сървърът работи</h2>
-  <h3>Линк за приятелите</h3>
-  <p id="linkText" role="status">Правя линк…</p>
-  <div class="row" id="linkRow" hidden><code id="link"></code><button class="gold" id="copyLink">Копирай линка</button></div>
-  <button id="retryLink" hidden>Опитай пак</button>
-  <p class="note">Прати го в чата си. Приятелите го отварят в Chrome или Edge и играят, от която и да е мрежа, без да инсталират нищо. Важи, докато сървърът работи; следващия път линкът е нов, но героите остават. Давай го само на хора, които каниш: всеки с линка може да влезе.</p>
-  <div class="row"><button class="gold" id="enter">Влез в играта</button><button id="stop">Спри сървъра</button></div>
-  <details>
-    <summary>Сте в една и съща къща или искате друг начин</summary>
-    <p>В същата мрежа тези адреси са най-бързи:</p>
-    <ul id="addresses"></ul>
-    <p class="note">Другите начини през интернет са <b>Tailscale</b> (частна мрежа между вас) или пренасочване на TCP порт <b id="fwPort"></b> в рутера.</p>
+<div id="gledki" aria-hidden="true"><img alt=""><img alt=""></div>
+<div id="shade" aria-hidden="true"></div>
+<div id="app">
+  <header>
+    <img src="icon.svg" alt="" width="60" height="60">
+    <div class="name"><h1>681: Земя на змейове</h1><p>Лето 681. Змейовете будуват.</p></div>
+    <div class="me">
+      <div id="account" hidden><button class="chip" id="accOpen" aria-expanded="false" aria-controls="accMenu"><span id="accName"></span><i aria-hidden="true"></i></button><div id="accMenu" hidden><button id="logout">Смени акаунта</button></div></div>
+      <button class="chip" id="settingsOpen">Настройки</button>
+    </div>
+  </header>
+  <main>
+    <div id="left">
+      <div id="error" role="alert" hidden><span id="errorText"></span><button id="errorClose" aria-label="Скрий">×</button></div>
+      <section id="signin" class="panel" hidden>
+        <div class="seg" role="group" aria-label="Акаунт"><button type="button" id="tabIn">Вход</button><button type="button" id="tabNew">Нов акаунт</button></div>
+        <form id="signForm">
+          <label for="accUser">Име</label>
+          <input id="accUser" autocomplete="username" maxlength="20" spellcheck="false">
+          <label for="accPass">Парола</label>
+          <input id="accPass" type="password" autocomplete="current-password" maxlength="100">
+          <label class="check" id="keepRow"><input type="checkbox" id="accKeep" checked> Запомни ме на този компютър</label>
+          <button class="gold big" id="signGo">Влез</button>
+        </form>
+        <p class="note" id="signNote"></p>
+      </section>
+      <section id="home" hidden>
+        <form id="playForm">
+          <fieldset class="modes">
+            <legend class="sr">Как ще играеш</legend>
+            <label><input type="radio" name="mode" value="solo" id="modeSolo" checked><span>Сам</span></label>
+            <label><input type="radio" name="mode" value="host" id="modeHost"><span>С приятели</span></label>
+            <label><input type="radio" name="mode" value="official" id="modeOfficial" disabled><span>Официален свят <small id="soon">Скоро</small></span></label>
+          </fieldset>
+          <p id="modeText" role="status"></p>
+          <button class="gold big" id="play" data-do="play"><i id="playBar" aria-hidden="true"></i><span id="playText">Играй</span></button>
+        </form>
+        <div id="hosting" hidden>
+          <h2>Светът ти работи</h2>
+          <p id="linkText" role="status"></p>
+          <button class="gold big" id="enter">Влез пак</button>
+          <div class="row"><button class="line" id="copyLink">Копирай линка</button><button class="line" id="retryLink" hidden>Опитай пак</button><button class="line quiet" id="stop">Спри</button></div>
+          <code id="link" hidden></code>
+        </div>
+        <div id="join">
+          <p id="joinAsk">Имаш линк от приятел? <button type="button" class="link" id="joinOpen">Постави го тук</button></p>
+          <form id="joinForm" hidden>
+            <label for="address">Линк от приятеля ти</label>
+            <div class="row"><input id="address" placeholder="https://….trycloudflare.com" autocomplete="off" spellcheck="false" maxlength="2000" list="recent"><button class="gold">Влез</button><button type="button" class="line quiet" id="joinClose">Откажи</button></div>
+            <datalist id="recent"></datalist>
+          </form>
+        </div>
+      </section>
+      <div id="update" role="status" hidden><p id="updateText"></p><button class="line" id="updateGo" hidden>Обнови</button><button class="link" id="playAnyway" hidden>Играй сега</button></div>
+    </div>
+    <aside id="friends" class="panel" aria-labelledby="friendsTitle" hidden>
+      <h2 id="friendsTitle">Приятели</h2>
+      <ul id="friendsList"></ul>
+      <p class="note" id="friendsText" role="status"></p>
+      <button class="line" id="friendLink">Покани приятел</button>
+      <p id="friendCopied" role="status" hidden>Прати го на приятеля си с Ctrl+V. Натисне ли „Приеми“, сте приятели.</p>
+      <p class="more" id="friendMore"><button type="button" class="link" id="friendNameOpen">Добави по име</button><span id="friendsMe"></span></p>
+      <form id="friendForm" class="row" hidden><input id="friendName" placeholder="Името му в играта" aria-label="Име на приятел" maxlength="120" autocomplete="off" spellcheck="false"><button class="line">Добави</button></form>
+    </aside>
+  </main>
+  <footer>
+    <span id="version"></span>
+    <div id="slides"><span id="slideText"></span><fieldset id="dots"><legend class="sr">Снимки от играта</legend></fieldset></div>
+    <button class="link" id="newsOpen" hidden>Какво е ново</button>
+  </footer>
+</div>
+
+<div id="wake" hidden>
+  <div class="emblem"><svg viewBox="0 0 160 160" aria-hidden="true"><circle class="rail" cx="80" cy="80" r="74"/><circle class="arc" cx="80" cy="80" r="74" pathLength="300" stroke-dasharray="94 206"/><circle class="arc" cx="80" cy="80" r="74" pathLength="300" stroke-dasharray="94 206" stroke-dashoffset="-100"/><circle class="arc" cx="80" cy="80" r="74" pathLength="300" stroke-dasharray="94 206" stroke-dashoffset="-200"/></svg><svg class="spark" viewBox="0 0 160 160" aria-hidden="true"><circle cx="80" cy="80" r="74" pathLength="300" stroke-dasharray="16 284"/></svg><img src="icon.svg" alt="" width="112" height="112"></div>
+  <div role="status"><p id="wakeText"></p><p id="wakeStage"></p></div>
+  <p id="wakeTip"></p>
+  <p id="wakeSlow" role="status"></p>
+  <div id="sparks" aria-hidden="true"></div>
+</div>
+
+<dialog id="settings" aria-labelledby="settingsTitle">
+  <div class="head"><h2 id="settingsTitle">Настройки</h2><button data-close aria-label="Затвори">×</button></div>
+  <ul class="opts">
+    <li id="placeRow" hidden><span>Папка на играта<small id="placeShort"></small></span><button class="line" id="placeOpen">Премести</button></li>
+    <li><span>Папка със записите<small>Героите и светът ти са там</small></span><button class="line" id="saves">Отвори</button></li>
+  </ul>
+  <details id="expert">
+    <summary>За напреднали</summary>
+    <label class="check"><input type="checkbox" id="lan"> <span>Приятели в същата мрежа<small>За хора в една къща, които влизат с адрес вместо с линк. Windows може да попита за достъп до мрежата: избери „Разреши“.</small></span></label>
+    <div id="lanBox" hidden><p class="note" id="lanNote"></p><ul id="addresses"></ul></div>
+    <form id="portForm"><label for="port">Порт<small>Зает ли е, играта сама взима следващия свободен.</small></label><input id="port" inputmode="numeric" maxlength="5" autocomplete="off"><button class="line">Запази</button></form>
+    <p class="note" id="netText" role="status"></p>
   </details>
-  <p class="note">Дръж това приложение отворено, докато играете.</p>
-</section>
-<section id="reports" hidden>
-  <div class="row"><b id="repCount" role="status">Доклади: 0 чакат</b><button id="repOpen">Отвори папката</button><button id="repRun" hidden>Качи сега</button><button id="repSetup" aria-expanded="false">Свържи с GitHub</button></div>
+</dialog>
+<dialog id="place" aria-labelledby="placeTitle">
+  <div class="head"><h2 id="placeTitle">Папка на играта</h2><button data-close aria-label="Затвори">×</button></div>
+  <p class="note">Сега играта е тук:</p><code id="placeDir"></code>
+  <p class="note">Можеш да я преместиш в друга папка или на друг диск. Сваля се наново (около 500 MB), старата папка се изчиства и играта се пуска сама. Акаунтът, героите и световете ти не се пипат.</p>
+  <p id="placeText" role="status"></p><progress id="placeBar" max="100" value="0" hidden></progress>
+  <button class="gold" id="placeGo">Избери нова папка…</button>
+</dialog>
+<dialog id="leave" aria-labelledby="leaveTitle">
+  <h2 id="leaveTitle">Да спра ли света за всички?</h2>
+  <p id="leaveText"></p>
+  <div class="row"><button class="gold" id="leaveKeep" autofocus>Нека играят</button><button class="line" id="leaveStop">Спри света</button></div>
+</dialog>
+<dialog id="news" aria-labelledby="newsTitle"><div class="head"><h2 id="newsTitle">Какво е ново</h2><button id="newsClose" data-close aria-label="Затвори">×</button></div><div id="newsList" tabindex="0"></div></dialog>
+<dialog id="reports" aria-label="Доклади">
+  <div class="head"><h2 id="repCount" role="status">Доклади: 0 чакат</h2><button data-close aria-label="Затвори">×</button></div>
+  <div class="row"><button class="line" id="repOpen">Отвори папката</button><button class="line" id="repRun" hidden>Качи сега</button><button class="line" id="repSetup" aria-expanded="false">Свържи с GitHub</button></div>
   <p id="repText" class="note"></p>
   <form id="repForm" hidden>
     <p class="note">Прави се веднъж, само от домакина. Приятелите ти не правят нищо.</p>
     <label for="repRepo">Хранилище</label>
     <input id="repRepo" placeholder="име/хранилище" autocomplete="off" spellcheck="false" maxlength="200">
     <p class="note">Ключът е вид <b>fine-grained</b>, само за това хранилище (<b>Only select repositories</b>), с право <b>Contents: Read and write</b>.</p>
-    <div class="row"><button type="button" id="repNew">Направи ключ в GitHub</button></div>
+    <div class="row"><button type="button" class="line" id="repNew">Направи ключ в GitHub</button></div>
     <label for="repKey">Ключ</label>
     <input id="repKey" type="password" autocomplete="off" spellcheck="false" maxlength="300">
-    <div class="row"><button class="gold">Свържи</button><button type="button" id="repOff" hidden>Премахни ключа</button></div>
+    <div class="row"><button class="gold">Свържи</button><button type="button" class="line" id="repOff" hidden>Премахни ключа</button></div>
   </form>
-</section>
-<footer><span id="version"></span><span class="grow"></span><button id="newsOpen" hidden>Какво е ново</button><button id="placeOpen" hidden>Папка на играта</button><button id="saves">Папка със записите</button></footer>
-<dialog id="place" aria-labelledby="placeTitle"><div class="row"><h2 id="placeTitle">Папка на играта</h2><button id="placeClose" aria-label="Затвори">✕</button></div>
-  <p class="note">Сега играта е тук:</p><code id="placeDir"></code>
-  <p class="note">Можеш да я преместиш в друга папка или на друг диск. Сваля се наново (около 500 MB), старата папка се изчиства и играта се пуска сама. Акаунтът, героите и световете ти не се пипат.</p>
-  <p id="placeText" role="status"></p><progress id="placeBar" max="100" value="0" hidden></progress>
-  <button class="gold" id="placeGo">Избери нова папка…</button></dialog>
-<dialog id="news" aria-labelledby="newsTitle"><div class="row"><h2 id="newsTitle">Какво е ново</h2><button id="newsClose" aria-label="Затвори">✕</button></div><div id="newsList" tabindex="0"></div></dialog>
+</dialog>
 <div id="busy" hidden><p id="busyText"></p></div>
+<script src="gledki/spisak.js"></script>
+<script src="predania.js"></script>
+<script src="show.js"></script>
 <script src="launcher.js"></script>
 </body>
 </html>

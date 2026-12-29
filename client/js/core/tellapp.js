@@ -1,0 +1,2 @@
+// Дума към приложението (desktop/main.js): страницата няма друг достъп до него, затова то чете кратка смяна на адреса, както при екрана (fullscreen.js).
+export function tellApp(what) { const old = location.pathname + location.search + location.hash; if (/#(update|screen|friend|link)=/.test(old)) return; history.replaceState(history.state, '', '#' + what); setTimeout(() => history.replaceState(history.state, '', old)); }
