@@ -82,6 +82,7 @@ export function installHeroes(G, gone = []) {
   G.heroSend = (c) => send(G.online.get(c.user), c);
   /** Нова версия на живия герой, ако има промяна (force: при влизане и излизане, за да се запазят и мястото, и кръвта). */
   G.heroPack = (p, force) => {
+    if (p.bot) return;
     let c = G.toSave(p); const sig = sigOf(c); p.packSig ??= sig;
     if (force || sig !== p.packSig) { p.packSig = sig; p.rev = Math.min(REV_MAX, p.rev + 1); c = G.toSave(p); }
     G.heroSend(c);

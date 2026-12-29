@@ -2,7 +2,7 @@
 
 *Обновено на 29 декември 2026. The English text is below.*
 
-681: Земя на змейове е безплатна игра. В нея няма реклами, покупки, статистика или проследяване. Издател: „Земя на змейове“. Връзка с нас: **[ДА СЕ ПОПЪЛНИ: връзка]**.
+681: Земя на змейове е безплатна игра. В нея няма реклами, покупки, статистика или проследяване. Издател: „Земя на змейове“. Връзка с нас: zemya681@agentmail.to. Писмата до този адрес и адресът, от който пишеш, се пазят от услугата AgentMail (САЩ), за да ти отговорим. Можеш да поискаш да ги изтрием.
 
 ## Какво остава на твоя компютър
 - Името на акаунта, героите, твоите светове и настройките. Паролата не се пази: има само разбъркан отпечатък, по който тя се проверява. Избереш ли да те помни, ключът за вход се пази шифрован от системата.
@@ -23,6 +23,7 @@
 | Героите: име, вид, ниво, вещи, злато, поръки, място | докато не ги изтриеш |
 | История на героите (копие най-много веднъж на час и преди изтриване), за да поправим загуба | 30 дни |
 | Резервни копия на целия свят (на 6 часа, при пускане и при спиране) | последните 28, обикновено около седмица; докато сървърът работи, не повече от 30 дни |
+| Дневник в прозореца на сървъра: името на героя и часът, в който влиза и излиза. Вижда го само този, който държи сървъра | не се записва във файл; изчезва, когато прозорецът се затвори или редовете се изместят |
 | IP адресът: само в паметта, за да спираме налучкване на пароли, твърде много връзки и твърде много нови акаунти | до спирането или обновяването на сървъра |
 
 Приложението изпраща и героите от другите ти светове, но този сървър не ги приема и не ги пази. Чатът не се записва. Другите играчи виждат героя ти и каквото пишеш.
@@ -53,7 +54,7 @@
 
 *Updated on 29 December 2026.*
 
-681: Land of the Zmey is a free game. It has no ads, purchases, analytics or tracking. Publisher: „Земя на змейове“ (Land of the Zmey). Contact: **[TO BE FILLED IN: contact]**.
+681: Land of the Zmey is a free game. It has no ads, purchases, analytics or tracking. Publisher: „Земя на змейове“ (Land of the Zmey). Contact: zemya681@agentmail.to. Messages sent there, and the address you write from, are stored by the AgentMail service (USA) so that we can answer you. You can ask us to delete them.
 
 ## What stays on your computer
 - Your account name, heroes, your own worlds and settings. Your password is not stored: there is only a scrambled fingerprint used to check it. If you choose to be remembered, the sign-in key is stored encrypted by your system.
@@ -74,6 +75,7 @@ We run it, and the connection passes through Cloudflare. As soon as you open the
 | Heroes: name, looks, level, items, gold, quests, position | until you delete them |
 | Hero history (a copy at most once an hour and before deletion), so we can repair a loss | 30 days |
 | Backups of the whole world (every 6 hours, on start and on stop) | the last 28, usually about a week; while the server is running, no more than 30 days |
+| Log in the server window: the hero's name and the time it enters and leaves. Only the person running the server sees it | not written to a file; it is gone when the window is closed or the lines scroll out |
 | IP address: only in memory, to stop password guessing, too many connections and too many new accounts | until the server stops or updates |
 
 The app also sends the heroes from your other worlds, but this server does not accept or keep them. Chat is not recorded. Other players see your hero and what you write.
