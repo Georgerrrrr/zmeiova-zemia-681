@@ -1,6 +1,7 @@
 // Скелет без Object3D: кватерниони → матрици в моделно пространство → текстура с кости.
 // Нулевият „кокал" носи параметрите на героя (проблясък, оттенък, прозрачност), така всички делят един материал.
 import * as THREE from 'three';
+import { sitClip } from './models-sit.js';
 
 const dummy = new THREE.Bone(), I4 = new THREE.Matrix4();
 class FlatSkeleton extends THREE.Skeleton {
@@ -76,9 +77,22 @@ export const clipsLoaded = () => ready || (ready = getClips('').then(async (a) =
   if (a.H.clips.length < CLIPS) a = await getClips('?n=' + CLIPS, { cache: 'reload' }).catch(() => a);
   const { b, n, H } = a, all = new Int16Array(b, 4 + n);
   for (const c of H.clips) clips[c.n] = { name: c.n, frames: c.f, dur: c.d, loop: !!c.l, speed: Math.abs(c.v || 0), ds: c.ds || 0.6, hit: c.h || 0, data: all.subarray(c.o, c.o + c.f * 83) };
+  if (clips.sit) clips.sit = sitClip(clips.sit);
+  for (const n of ['idle', 'idleSk', 'wave']) if (clips[n]) straighten(clips[n]);
   clips.swim ||= clips.idle; clips.breast ||= clips.swim; clips.tread ||= clips.swim; // и без мрежа да има поза за водата
   return true;
 }).catch((e) => { console.warn('Анимациите не се заредиха, ползвам прости пози', e); return false; }));
+
+/** Записаната стойка в покой е със свити колене (около 27°). Сгъването в бедрото, коляното и глезена се смалява, а тазът се вдига, за да останат стъпалата на земята. */
+function straighten(c, keep = 0.3) {
+  const d = c.data, N = 32767, L1 = 0.43, L2 = 0.40, down = (x, z) => 1 - 2 * (x * x + z * z);
+  const leg = (o) => { const a = 3 + o * 4, b = a + 4; return (f) => { const x1 = d[f + a] / N, y1 = d[f + a + 1] / N, z1 = d[f + a + 2] / N, w1 = d[f + a + 3] / N, x2 = d[f + b] / N, y2 = d[f + b + 1] / N, z2 = d[f + b + 2] / N, w2 = d[f + b + 3] / N; return L1 * down(x1, z1) + L2 * down(w1 * x2 + x1 * w2 + y1 * z2 - z1 * y2, w1 * z2 + z1 * w2 + x1 * y2 - y1 * x2); }; }, L = leg(12), R = leg(16);
+  for (let i = 0; i < c.frames; i++) {
+    const f = i * 83, was = Math.max(L(f), R(f));
+    for (const b of [12, 13, 14, 16, 17, 18]) { const o = f + 3 + b * 4, x = d[o] / N * keep, r = 1 / Math.hypot(x, d[o + 1] / N, d[o + 2] / N, d[o + 3] / N); d[o] = x * r * N; for (let k = 1; k < 4; k++) d[o + k] *= r; }
+    d[f + 1] += (Math.max(L(f), R(f)) - was) * 8192;
+  }
+}
 
 /** Натрупва клип в acc (3 + 20*4 числа) с тегло w; маска: 0 всичко, 1 горна част, 2 долна. */
 export function addClip(acc, wsum, clip, time, w, mask = 0) {

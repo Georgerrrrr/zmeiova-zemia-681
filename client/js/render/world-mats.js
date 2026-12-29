@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { atmo, U } from './world-atmo.js';
 import { isHigh } from '../core/quality.js';
 import { buildHD } from './hd-mats.js';
-import { LEAF } from './world-tex.js';
+import { LEAF, TREE } from './world-tex.js';
 
 /** Градежи и скали. low: само цвят; иначе нормали от снимка и слаб блясък. Скалите и чимът се текстурират триизмерно, без шевове. */
 export function buildMaterial(T, quality, defines = {}) {
@@ -66,10 +66,10 @@ export function buildMaterial(T, quality, defines = {}) {
         material.specularStrength = clamp(bL * 1.6, 0.1, 1.0) * (lay == 9.0 ? 3.0 : lay == 2.0 ? 1.8 : 1.0); if (lay == 9.0) material.specularShininess = 38.0;`);
   }, 'build' + quality + JSON.stringify(m.defines));
 }
-const BARK = `#define BARK vec4(${[LEAF.bark[0], LEAF.bark[1], LEAF.bark[0] + LEAF.bark[2], LEAF.bark[1] + LEAF.bark[3]].map((v) => v.toFixed(5)).join(', ')})\n`; // кората в атласа
+const bark = (a, b) => `#define BARK vec4(${[a[0], a[1], b[0] + b[2], b[1] + b[3]].map((v) => v.toFixed(5)).join(', ')})\n`, BARK = bark(LEAF.bark, LEAF.bark), BARK_T = bark([0, 0], TREE.bark_pine); // кората в атласа
 /** Листа: сферични нормали, вятър, просветване срещу слънцето. */
 export function leafMaterial(atlas, quality, defines = {}) {
-  const m = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.4, side: THREE.DoubleSide, alphaToCoverage: quality !== 'low' }); // меки ръбове чрез MSAA
+  const m = new THREE.MeshLambertMaterial({ map: atlas, alphaTest: 0.4, side: THREE.DoubleSide, alphaToCoverage: quality !== 'low' }), tree = defines.TREE !== undefined; // меки ръбове чрез MSAA
   m.defines = isHigh(quality) ? { ...defines, CALM: 1 } : defines; // CALM: далечните стръкове и листа не искрят при движение
   return atmo(m, (s) => {
     s.uniforms.uLightDir = U.uLightDir; s.uniforms.uLightCol = U.uLightCol;
@@ -81,7 +81,10 @@ export function leafMaterial(atlas, quality, defines = {}) {
       #ifdef GRASS
         attribute vec4 iPos, iCol, iCell, aB; varying float vBl; uniform vec3 uCam; uniform vec2 uRad;
       #else
-        attribute vec4 aCol; attribute float aSway; attribute vec2 aInst;
+        attribute vec4 aCol; attribute float aSway; attribute vec3 aInst;
+        #ifdef TREE
+          uniform vec4 uFade; varying float vFd;
+        #endif
       #endif`)
       .replace('#include <uv_vertex>', `#ifdef GRASS
         vMapUv = iCell.xy + uv * iCell.zw;
@@ -115,17 +118,28 @@ export function leafMaterial(atlas, quality, defines = {}) {
         #else
           vec2 o = vec2(0.0);
         #endif
+        #ifdef TREE
+          float TREEFAR = 1.0 - smoothstep(14.0, 46.0, distance(o, uFade.xy)); // отдалеч листата не трептят поотделно
+        #else
+          const float TREEFAR = 1.0;
+        #endif
         if (aSway < 0.0) { float a = uTime * 0.8 + o.x, c = cos(a), sn = sin(a); transformed.xz = mat2(c, sn, -sn, c) * transformed.xz; transformed.y += max(0.0, sin(uTime * 0.7 + o.y)) * -aSway * 0.0; }
         else {
           float g = sin(uTime * 0.9 + o.x * 0.05 + o.y * 0.04) * 0.6 + sin(uTime * 2.1 + o.x) * 0.4; transformed.xz += vec2(0.24, 0.15) * g * uWind * aSway * aSway;
-          transformed += vec3(sin(uTime * 2.7 + position.y * 1.9 + o.x), sin(uTime * 3.3 + position.x * 2.1), cos(uTime * 2.3 + position.z * 1.7)) * 0.045 * uWind * min(aSway * 2.0, 1.0);
+          transformed += vec3(sin(uTime * 2.7 + position.y * 1.9 + o.x), sin(uTime * 3.3 + position.x * 2.1), cos(uTime * 2.3 + position.z * 1.7)) * 0.045 * uWind * min(aSway * 2.0, 1.0) * TREEFAR;
           float sh = uTime - aInst.x; if (sh >= 0.0 && sh < 0.8) transformed.xz += sin(sh * 34.0) * exp(-sh * 5.0) * 0.16 * (aSway + 0.12);
+          #ifdef TREE
+            { float e = mix(uFade.z, uFade.w, aInst.z); vFd = 1.0 - smoothstep(e - 8.0, e, distance(o, uFade.xy)); if (vFd <= 0.0) transformed = vec3(0.0); } // отвъд прага дървото е само плоскост
+          #endif
         }
       #endif`).replace('uniform vec3 uCam; uniform vec2 uRad;', 'uniform vec3 uCam; uniform vec2 uRad; uniform vec3 uFocusG;');
-    s.uniforms.uFocusG = U.uFocus; s.uniforms.uRad = m.userData.rad ??= { value: new THREE.Vector2(30, 40) };
+    if (tree) s.uniforms.uFade = m.userData.fade; s.uniforms.uFocusG = U.uFocus; s.uniforms.uRad = m.userData.rad ??= { value: new THREE.Vector2(30, 40) };
     if (defines.GRASS !== undefined) s.vertexShader = s.vertexShader.replace('wpA = instanceMatrix * wpA;', '');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying vec2 vQ; uniform vec3 uLightDir, uLightCol;\n#ifdef GRASS\nvarying float vBl;\n#endif\n#if defined(CALM) && defined(GRASS)\nvarying float vFar;\n#endif\n' + BARK)
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying vec2 vQ; uniform vec3 uLightDir, uLightCol;\n#ifdef GRASS\nvarying float vBl;\n#endif\n#if defined(CALM) && defined(GRASS)\nvarying float vFar;\n#endif\n' + (tree ? 'varying float vFd;\n#define EDGE vec2(0.12, 0.38)\n' + BARK_T : '#define EDGE vec2(0.06, 0.22)\n' + BARK))
       .replace('#include <map_fragment>', `#include <map_fragment>
+        #if defined(TREE) && defined(CALM)
+          sampledDiffuseColor = texture2D(map, vMapUv, -0.6); diffuseColor = sampledDiffuseColor; // листата остават отделни и по-надалеч
+        #endif
         #if defined(CALM) && defined(GRASS)
           diffuseColor.rgb = mix(diffuseColor.rgb, texture2D(map, vMapUv, 3.0).rgb, vFar);
         #endif
@@ -138,13 +152,22 @@ export function leafMaterial(atlas, quality, defines = {}) {
         #ifdef GRASS
           if (vBl < 0.5) { float bx = abs(vQ.x - 0.5) * 2.0; diffuseColor.a *= smoothstep(0.0, 0.16, vQ.y - bx * bx * 0.12 + 0.05); } // туфата е заоблена долу: без срязан ръб по земята
         #endif
+        #ifdef TREE
+          bool wood = vMapUv.y < BARK.w;
+        #endif
         #if defined(CALM) && !defined(GRASS)
-          if (vMapUv.x < BARK.x || vMapUv.x > BARK.z || vMapUv.y < BARK.y || vMapUv.y > BARK.w) diffuseColor.a *= smoothstep(0.06, 0.22, abs(dot(normalize(cross(dFdx(vWPos), dFdy(vWPos))), vWPos - cameraPosition)) / cd); // листна карта, гледана по ръба, не остава като трептяща черта
+          if (vMapUv.x < BARK.x || vMapUv.x > BARK.z || vMapUv.y < BARK.y || vMapUv.y > BARK.w) diffuseColor.a *= smoothstep(EDGE.x, EDGE.y, abs(dot(normalize(cross(dFdx(vWPos), dFdy(vWPos))), vWPos - cameraPosition)) / cd); // листна карта, гледана по ръба, не остава като трептяща черта
         #endif
         #ifdef ALPHA_TO_COVERAGE
           diffuseColor.a = clamp((diffuseColor.a - 0.42) / max(fwidth(diffuseColor.a), 0.02) + 0.5, 0.0, 1.0); if (diffuseColor.a < 0.02) discard;
+          #ifdef TREE
+            diffuseColor.a *= vFd; if (diffuseColor.a < 0.02) discard;
+          #endif
         #else
           if (diffuseColor.a < 0.42) discard; diffuseColor.a = 1.0;
+          #ifdef TREE
+            if (vFd < 0.5) discard;
+          #endif
         #endif
         if (cd < 3.6) { // листа пред самата камера: стопяват се меко през MSAA, без разпръснати точки по картината
           float nk = clamp((cd - 2.3) / 1.3, 0.0, 1.0);
@@ -154,8 +177,10 @@ export function leafMaterial(atlas, quality, defines = {}) {
             vec2 g2 = floor(gl_FragCoord.xy); if (fract((g2.x + g2.y * 0.5) * 0.5 + floor(g2.y * 0.5) * 0.25) * 0.94 + 0.03 > nk) discard;
           #endif
         }`)
-      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
-      .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;\n        #if defined(TREE) && defined(CALM)\n          if (wood && cd < 26.0) { // релеф на кората от яркостта ѝ\n            vec3 px = dFdx(vWPos), py = dFdy(vWPos), wn = inverseTransformDirection(normal, viewMatrix), r1 = cross(py, wn), r2 = cross(wn, px); float hk = 0.05 * (1.0 - cd / 26.0), h0 = dot(sampledDiffuseColor.rgb, vec3(0.4)); vec2 ux = dFdx(vMapUv), uy = dFdy(vMapUv); float hx = (dot(textureGrad(map, vMapUv + ux, ux, uy).rgb, vec3(0.4)) - h0) * hk, hy = (dot(textureGrad(map, vMapUv + uy, ux, uy).rgb, vec3(0.4)) - h0) * hk, dt = dot(px, r1);\n            normal = normalize((viewMatrix * vec4(normalize(abs(dt) * wn - sign(dt) * (hx * r1 + hy * r2)), 0.0)).xyz); }\n        #endif')
+      .replace('#include <lights_fragment_end>', tree ? /* glsl */`#include <lights_fragment_end>
+        if (!wood) { vec3 wn = inverseTransformDirection(normal, viewMatrix); float b = pow(max(dot(normalize(vWPos - cameraPosition), uLightDir), 0.0), 4.0), w = dot(wn, uLightDir) * 0.5 + 0.5, o = clamp(vC.g * 1.15, 0.15, 1.0); // листата пропускат светлина: меко към сянката, топло срещу слънцето; вътрешността остава тъмна
+          reflectedLight.directDiffuse += diffuseColor.rgb * uLightCol * o * (vec3(0.17, 0.20, 0.10) * w + vec3(0.92, 1.0, 0.36) * 0.62 * b); }` : `#include <lights_fragment_end>
         { float b = pow(max(dot(normalize(vWPos - cameraPosition), uLightDir), 0.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.04, 0.5) * uLightCol * (0.05 + 0.46 * b); }`); // просветване на листата срещу слънцето
   }, 'leaf' + quality + JSON.stringify(defines));
 }

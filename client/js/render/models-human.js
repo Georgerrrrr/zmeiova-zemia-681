@@ -14,7 +14,7 @@ import { wearAmulet } from './models-wear-arms.js';
 import { bodyOf, shapeBody, raceFace, skinPaint, features, tattoos, zmeyArms, raceGear, flowers } from './models-race.js';
 import { chestEpic, legsEpic, amuletEpic, capeEpic, wingsEpic } from './models-epic.js';
 import { scabbards } from './models-stow.js';
-import { weld, SHOULDER, PART, neckFit, renorm } from './models-skin.js';
+import { slim, ARMR, oval, weld, SHOULDER, PART, neckFit, renorm } from './models-skin.js';
 import { HANDUV } from './models-body-uv.js';
 import { weaponInHand, offhandInHand, headgear, stowed } from './models-gear.js';
 
@@ -54,13 +54,14 @@ const TM = [[0.84, .165, .128, -.008], [0.95, .160, .118, -.004], [1.02, .148, .
 const TF = [[0.84, .172, .134, -.010], [0.95, .164, .122, -.008], [1.02, .134, .098, .000], [1.10, .122, .092, .004], [1.20, .140, .102, .006], [1.30, .156, .108, .006], [1.38, .156, .094, -.002], [1.43, .138, .076, -.010], [1.468, .080, .060, -.013], [1.50, .046, .050, -.010], [1.58, .043, .047, .000]];
 /** Женски силует: по-тънка талия и по-закръглен ханш от анатомичната основа. */
 let kid = false; // дете: прав торс без талия, по-тесен
+const hip = (f, y) => 1 + (f ? 0.02 : -0.045) * smooth(0.99, 0.88, y); // тазът под последното измерено сечение
 const wsh = (f, y) => f ? 1 - 0.085 * Math.exp(-(((y - 1.115) / 0.085) ** 2)) + 0.055 * Math.exp(-(((y - 0.93) / 0.075) ** 2)) : 1;
 export function body(f, y) {
   if (kid) { f = false; if (anat()) { const r0 = torsoR(f, y, 0), r1 = torsoR(f, y, Math.PI), q = 0.84 * (1 + 0.07 * smooth(1.26, 1.05, y)); return [torsoR(f, y, Math.PI / 2) * q, (r0 + r1) / 2 * q, torsoZ(f, y) + (r0 - r1) / 2]; } }
-  if (anat()) { const q = wsh(f, y) * (1 + 0.10 * smooth(0.97, 0.86, y)), r0 = torsoR(f, y, 0), r1 = torsoR(f, y, Math.PI); return [torsoR(f, y, Math.PI / 2) * q, (r0 + r1) / 2 * q, torsoZ(f, y) + (r0 - r1) / 2]; }
+  if (anat()) { const q = wsh(f, y) * hip(f, y), r0 = torsoR(f, y, 0), r1 = torsoR(f, y, Math.PI); return [torsoR(f, y, Math.PI / 2) * q, (r0 + r1) / 2 * q, torsoZ(f, y) + (r0 - r1) / 2]; }
   const T = f ? TF : TM; let i = 0; while (i < T.length - 2 && T[i + 1][0] < y) i++; const a = T[i], b = T[i + 1], t = Math.min(1, Math.max(0, (y - a[0]) / (b[0] - a[0]))); return [lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)]; }
 /** Множител за сечението: от елипса към истинската форма (гърди, лопатки, гръбначна бразда). */
-export const bust = (f, y) => { if (kid || !anat()) return () => 1; const [rx, rz, cz] = body(f, y), z0 = torsoZ(f, y), k = wsh(f, y) * (1 + 0.10 * smooth(0.97, 0.86, y)); return (t) => { const x = Math.sin(t) * rx, z = Math.cos(t) * rz; const e = Math.hypot(x, z), ph = Math.atan2(x, z + cz - z0); return lerp(1, torsoR(f, y, ph) * k / e, 0.85); }; };
+export const bust = (f, y) => { if (kid || !anat()) return () => 1; const [rx, rz, cz] = body(f, y), z0 = torsoZ(f, y), k = wsh(f, y) * hip(f, y); return (t) => { const x = Math.sin(t) * rx, z = Math.cos(t) * rz; const e = Math.hypot(x, z), ph = Math.atan2(x, z + cz - z0); return lerp(1, torsoR(f, y, ph) * k / e, 0.85); }; };
 const wrinkle = (b, y, k) => (t) => b(t) * (1 + k * (0.020 * Math.sin(t * 7 + y * 31) * smooth(1.30, 1.08, y) + 0.030 * Math.exp(-(((y - 1.095) / 0.035) ** 2)) + 0.012 * Math.sin(t * 13 - y * 47)));
 /** Горна дреха: пръстени от y0 до y1 с дебелина d. */
 export function torso(G, f, y0, y1, d, o = {}) {
@@ -80,7 +81,7 @@ export function strap(G, f, pts, d, w, o = {}) { const P2 = [], n = G.q > 0.5 ? 
 /** Хоризонтална лента (бродерия, колан, кант) по тялото. */
 export function band(G, f, y, h, d, uvn = 6, bulge = 0, w) {
   const at = (yy, dd) => { const [rx, rz, cz] = body(f, Math.max(0.86, yy)); return { c: [0, yy, cz], rx: rx + dd, rz: rz + dd, t: [0, 1, 0], m: bust(f, yy) }; };
-  G.bone(w || (y < 0.9 ? skirtW : torsoW)).loft([{ ...at(y - h / 2, d - 0.008), v: 0 }, { ...at(y - h / 2 + 0.004, d + bulge * 0.7), v: 0.02 }, { ...at(y, d + bulge), v: 0.5 }, { ...at(y + h / 2 - 0.004, d + bulge * 0.7), v: 0.98 }, { ...at(y + h / 2, d - 0.008), v: 1 }], { n: 22, front: [0, 0, 1], uv: [uvn, 1] });
+  G.bone(w || (y < 0.9 ? skirtW : torsoW)).loft([{ ...at(y - h / 2, d - 0.008), v: 0 }, { ...at(y - h / 2 + 0.004, d + bulge * 0.7), v: 0.02 }, { ...at(y, d + bulge), v: 0.5 }, { ...at(y + h / 2 - 0.004, d + bulge * 0.7), v: 0.98 }, { ...at(y + h / 2, d - 0.008), v: 1 }], { n: y < 0.94 ? (G.q > 1.2 ? 40 : 26) : 22, front: [0, 0, 1], uv: [uvn, 1] });
 }
 /** Подгъв на пола: лента в полата на височина y1. */
 export function hem(G, f, yTop, y1, d, flare, h, uvn, o = {}) {
@@ -93,10 +94,12 @@ export const armPt = (s, t, off = [0, 0, 0]) => { const a = P['uarm' + s], b = P
 export const armW = (s, t) => { const k = smooth(0.82, 1.18, t), h = smooth(1.93, 2.06, t), sh = 1 - smooth(-0.10, 0.24, t); return [[B['uarm' + s], (1 - k) * (1 - sh)], [B['farm' + s], k * (1 - h)], [B['hand' + s], h], [B.chest, (1 - k) * sh]]; };
 /** Ръкав: list [[t, r, цвят?]] t: 0 рамо, 1 лакът, 2 китка */
 /** Рамо: заоблен делтоид, който влиза в торса. */
+export const shoDrop = (t, f) => 0.004 * (1 - smooth(0, 0.4, t)) + (0.080 * Math.max(0, -t) + 1.6 * Math.max(0, -t - 0.2) ** 2) * (f ? 1.05 : 1.0);
 export const SHO = SHOULDER;
 export function sleeve(G, s, list, o = {}) {
-  const top = kid ? 0 : 1, rk = (t) => 1 - (0.20 - 0.10 * smooth(0, 0.3, t)) * (1 - smooth(0.12, 0.55, t)) * top; // рамото е ниско и се влива във врата, без „буфан"
-  G.loft(list.map(([t, r, col, layer]) => ({ c: armPt(s, t, t < 0.5 ? [0, -0.022 * Math.max(0, 0.15 - t) / 0.5 - top * (0.026 * (1 - smooth(-0.05, 0.5, t)) + 0.05 * Math.max(0, -t - 0.12)), 0] : undefined), rx: r * rk(t), rz: r * (o.fz || 1) * (1 - (1 - rk(t)) * 0.6), m: o.mus ? (a) => o.mus(a, t) : o.wr ? (a) => 1 + o.wr * 0.045 * Math.sin(a * 3 + t * 23) * smooth(0.25, 0.6, t) : null, w: armW(s, t), col, layer })), { n: 12, front: [0, 0, 1], uv: o.uv || [2, 1], vlen: true, ...o });
+  if (G.q > 1.2 && !o.mus && list.length > 3) list = list.flatMap((q, i) => { const n = list[i + 1]; if (!n || q.length > 2 && q[2] !== undefined || q[0] > 0.4 || n[0] - q[0] < 0.09) return [q]; const a = list[i - 1] || q, b = list[i + 2] || n, u = (n[1] + q[1]) / 2 + (n[1] - b[1] + q[1] - a[1]) / 16; return [q, [(q[0] + n[0]) / 2, u]]; }); // отблизо рамото е обло и в профил
+  const f = !!cur?.f, S = (t) => Math.min(1, slim(f, t)), thick = (t, r) => Math.max(0, r * S(t) - ARMR[f ? 1 : 0](t)), rs = (t, r) => r * S(t) - 0.6 * smooth(0.02, -0.28, t) * thick(t, r), e = (t) => kid ? 0 : oval(t); // кройките са в стари мерки; тук ръката става истинска
+  G.loft(list.map(([t, r, col, layer]) => ({ c: armPt(s, t, t < 0.4 ? [0, -shoDrop(t, f) - 0.8 * smooth(0.02, -0.28, t) * thick(t, r), 0] : undefined), rx: rs(t, r) * (1 - e(t)), rz: rs(t, r) * (1 + e(t)) * (o.fz || 1), m: o.mus ? (a) => o.mus(a, t) : o.wr ? (a) => 1 + o.wr * 0.045 * Math.sin(a * 3 + t * 23) * smooth(0.25, 0.6, t) : null, w: armW(s, t), col, layer })), { n: 12, front: [0, 0, 1], uv: o.uv || [2, 1], vlen: true, ...o });
 }
 const TATC = lin('#1c2636');
 let handUV = null; // x, z и страна на всеки връх от дланта (tools/skin/body.py)
@@ -401,7 +404,7 @@ export function buildHuman(a, q = 1) {
   if (a.yoke) yoke(G, B); if (a.quiver) stowed(G, 'quiver', B, a); own(W?.weapon, () => { if (a.weapon) weaponInHand(G, a.weapon, B, humanDef); }); own(W?.offhand, () => { if (a.offhand) offhandInHand(G, a.offhand, B, humanDef); });
   if (K && a.hs && !kid) { neckFit(G, hd, K.top, (y, t) => { const [rx, rz, cz] = body(f, y), m = bust(f, y)(t), e = (y > 1.475 ? 0.6 : 1) * 0.003; return [Math.sin(t) * (rx + e) * m, cz + Math.cos(t) * (rz + e) * m]; }, 0, bd?.head); if (K.top) renorm(G, ...K.top, 1.46, 1.60); renorm(G, ...hd, 1.40, 1.545); } // основата на врата
   if (q > 0.7 && K?.bare) weld(G, [hd, ...K.bare]); // после: кожата на врата, раменете и торса се слива
-  if (bd) shapeBody(G, bd, lr); settle(G, hd); scabbards(G, a, B, humanDef); /* след телосложението: иначе ножницата се изкривява спрямо острието */ a.hs = null; cur = null; kid = false; return G;
+  if (bd) shapeBody(G, bd, lr, f); settle(G, hd); scabbards(G, a, B, humanDef); /* след телосложението: иначе ножницата се изкривява спрямо острието */ a.hs = null; cur = null; kid = false; return G;
 }
 function furCollar(G) { const pts = [[-0.085, 1.385, 0.125], [-0.135, 1.44, 0.075], [-0.150, 1.485, 0.0], [-0.095, 1.515, -0.075], [0, 1.525, -0.100], [0.095, 1.515, -0.075], [0.150, 1.485, 0.0], [0.135, 1.44, 0.075], [0.085, 1.385, 0.125]]; const N = pts.length - 1; G.bone(torsoW).tube(pts, 0.034, { n: 8, uv: [2, 6] }); G.tufts(44, (t, i) => { const q = t * N, k = Math.min(N - 1, Math.floor(q)), e = q - k, p = [0, 1, 2].map((j) => lerp(pts[k][j], pts[k + 1][j], e)), l = Math.hypot(p[0], p[2]) || 1, n = [p[0] / l, 0.35, p[2] / l]; return { p: [p[0] + n[0] * 0.018, p[1] + 0.02 - (i % 3) * 0.014, p[2] + n[2] * 0.018], d: [n[0] * 0.45, -0.75, n[2] * 0.45], n, l: 0.07, r: 0.022 }; }); }
 function hemTunic(G, f, c, T, sh, linen) { void linen; void sh; G.set(c, L.wool); torso(G, f, 0.94, 1.53, 0.012, { uv: [6, 8] }); skirt(G, f, 0.955, 0.58, 0.014, 0.075, { uv: [6, 8] }); G.set('#ffffff', L.shev3); hem(G, f, 0.955, 0.58, 0.014, 0.075, 0.06, 8); G.set(T.accent || '#5a1f5a', L.wool).bone(torsoW); for (const s of [1, -1]) G.sheet(1, 8, (u, v) => { const y = lerp(1.46, 1.05, v), [rx, rz, cz] = body(f, y), a = s * 0.42 + (u - 0.5) * 0.17; return [Math.sin(a) * (rx + 0.027), y, cz + Math.cos(a) * (rz + 0.027)]; }, { one: true }); G.set('#ffffff', L.shev3); band(G, f, 1.533, 0.03, 0.014, 3, 0.002); }
