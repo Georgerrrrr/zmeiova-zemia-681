@@ -98,8 +98,9 @@ export function createLogin(ctx) {
       if (busy) return; setBusy(true); setTimeout(() => setBusy(false), 8000); made = true; actions.createChar({ name: n, race: C.race, classId: C.classId, look: { ...C.look, tr: [...C.look.tr] } });
     }
     /** Героят по сегашния избор. В „Облик“ шапката е свалена, за да се вижда косата. */
-    function show(aim) { const eq = { ...(CLASSES[C.classId]?.startEquip || BARE) }; if (step === 2) { delete eq.head; if (aim !== 'body') { delete eq.weapon; delete eq.offhand; } } pv?.set({ classId: C.classId || 'none', race: C.race, look: C.look, equip: eq }); pv?.focus(aim); }
-    const ed = lookEditor({ C, pv, apply: (aim) => { mem[C.race + C.look.sex] = C.look; show(aim); } });
+    let seen = -1;
+    function show() { const eq = { ...(CLASSES[C.classId]?.startEquip || BARE) }; if (step === 2) { delete eq.head; delete eq.weapon; delete eq.offhand; } pv?.set({ classId: C.classId || 'none', race: C.race, look: C.look, equip: eq }); if (seen !== step) { seen = step; pv?.focus('body'); } /* цял герой при всяка нова стъпка; после приближава и върти само играчът */ }
+    const ed = lookEditor({ C, pv, apply: () => { mem[C.race + C.look.sex] = C.look; show(); } });
     const turnTo = (race, sex) => { if (race === C.race && sex === C.look.sex) return; mem[C.race + C.look.sex] = C.look; C.race = race; C.look = lookFor(race, sex); ed.forget(); if (!C.own && name.value) nameIt(); };
     const tileR = rk.map((k) => { const t = thumb(pv), face = h('i', { class: 'face' }), b = h('button', { type: 'button', class: 'pk', 'data-race': k, onclick: () => { onCall = false; turnTo(k, C.look.sex); paint(); } }, h('span', { class: 'medal' }, face, t.el), h('span', null, RACES[k].name)); return { k, t, b, face }; });
     const tileC = ck.map((k) => h('button', { type: 'button', class: 'pk', 'data-class': k, style: { '--cc': CLASSES[k].color }, onclick: () => { C.classId = k; onCall = true; msg.textContent = ''; paint(); } }, h('span', { class: 'medal cl' }, ico(CLASSES[k].icon)), h('span', { class: 'pb' }, h('b', null, CLASSES[k].name), h('small', null, ROLE[CLASSES[k].role]))));
@@ -130,7 +131,7 @@ export function createLogin(ctx) {
       const now = [prace, pclass, ed.el][step]; if (side.firstChild !== now) fill(side, now); info.hidden = step === 2; next.hidden = step === 2; born.hidden = nameBox.hidden = step !== 2; pv.drop();
       if (step === 0) { tileS.forEach((b, i) => on(b, 'mf'[i] === C.look.sex)); tileR.forEach(({ k, t, b, face }, i) => { on(b, k === C.race); face.style.backgroundPosition = `${i * 20}% ${C.look.sex === 'f' ? 100 : 0}%`; t.show({ classId: 'none', race: k, look: k === C.race ? C.look : lookFor(k, C.look.sex), equip: BARE, view: 'race' }); }); }
       if (step === 1) { tileC.forEach((b, i) => on(b, ck[i] === C.classId)); ed.warm(); }
-      if (step < 2) { about(); show('body'); } else { if (!name.value) nameIt(); ed.build(); show(ed.aim()); }
+      if (step < 2) { about(); show(); } else { if (!name.value) nameIt(); ed.build(); show(); }
       fit();
     }
     paintBar(); fill(el, langs, wrap); fill(wrap, stage, steps, head, side, info, foot); paint(); if (first && !met) welcome();
