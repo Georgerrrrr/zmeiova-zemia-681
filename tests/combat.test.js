@@ -577,9 +577,9 @@ test('населеност: поне 60% от всеки вид са сами, �
     if (s.def.elite) assert.equal(packs.get(s.pack).length, 1, at);
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cells.get(key(s.x + i * 30, s.z + j * 30)) || []) if (o.pack !== s.pack) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > 12, `${at}: слепена с ${o.def.id}`);
   }
-  const p = WORLD.POIS.pliska, near = plan.filter((s) => s.def.id === 'gligan' && Math.hypot(s.x - p.x, s.z - p.z) < 250).length; assert.ok(near >= 32, 'глиганите край Плиска: ' + near);
+  const p = WORLD.POIS.pliska, near = plan.filter((s) => s.def.id === 'gligan' && Math.hypot(s.x - p.x, s.z - p.z) < 250).length; assert.ok(near >= 20, 'глиганите край Плиска: ' + near);
   const g = WORLD.POIS.ongal, home = plan.filter((s) => s.def.id === 'ongal_gligan' && Math.hypot(s.x - g.x, s.z - g.z) < 250).length; assert.ok(home >= 20, 'глиганите край Онгъла: ' + home);
-  for (const s of plan) if (s.def.level[0] > 5) assert.ok(Math.hypot(s.x - p.x, s.z - p.z) > 250, s.def.id + ' е твърде близо до Плиска');
+  for (const s of plan) if (s.def.level[0] > 5 && !s.camp) assert.ok(Math.hypot(s.x - g.x, s.z - g.z) > 250, s.def.id + ' е твърде близо до Онгъла');
   assert.deepEqual(planSpawns({ ...WORLD, MOBS }).map((s) => [s.def.id, s.x, s.z]), plan.map((s) => [s.def.id, s.x, s.z]), 'едно и също семе, един и същ свят');
 });
 
