@@ -75,12 +75,13 @@ export const menu = {
         row(T('Как се играе'), null, btn(T('Помощ'), () => ctx.open('help', null, true), 'small'))],
       lang: () => [...LANGS.map(([k, name]) => { const b = h('button', { type: 'button', class: 'srow lng' + (k === LANG ? ' on' : ''), lang: k, 'aria-pressed': String(k === LANG), onclick: () => { if (k !== LANG) ctx.confirm(state.solo ? T('Играта ще се зареди наново. Героят ти е записан.') : T('Играта ще се зареди наново и ще трябва пак да влезеш. Героят ти е записан.'), () => actions.setLang(k), T('Смени езика')); } }, h('span', { class: 'sl' }, name), h('i', { class: 'dot' })); return b; }), h('p', { class: 'snote' }, T('При смяна играта се зарежда наново.'))],
       account: () => {
-        const pass = h('input', { class: 'inp', type: 'password', maxLength: 100, autocomplete: 'current-password', 'aria-label': T('Парола'), onkeydown: (e) => { if (e.key === 'Enter') { e.preventDefault(); ask(); } } }), note = h('p', { class: 'snote', role: 'alert' });
+        const pass = h('input', { class: 'inp', type: 'password', maxLength: 100, autocomplete: 'current-password', 'aria-label': T('Парола') }), note = h('p', { class: 'snote', role: 'alert' });
         const ask = () => { const p = pass.value; if (p.length < 4) { note.textContent = T('Напиши паролата си.'); pass.focus(); return; } note.textContent = '';
           ctx.confirm(T('Да изтриеш ли завинаги акаунта си и всичките си герои в официалния свят? Няма връщане.'), async () => { pass.value = ''; try { await actions.eraseAccount(p); } catch { ctx.toast(T('Няма връзка със сървъра. Нищо не е изтрито.'), 'error'); } }, T('Изтрий завинаги')); };
+        const go = btn(T('Изтрий акаунта'), null, 'red', 'trash'); go.type = 'submit';
         return [h('h5', null, T('Изтриване на акаунта')), h('p', { class: 'snote' }, T('Изтриват се акаунтът ти в официалния свят, всичките му герои, вещите и златото им. Героите в другите ти светове остават.')),
-          h('p', { class: 'snote' }, T('Резервните копия на сървъра се сменят с нови и старите си отиват най-много до 30 дни. Изтритият акаунт не се връща от тях.')),
-          row(T('Парола'), T('Същата, с която влизаш.'), pass, 'label'), note, h('div', { class: 'acts end' }, btn(T('Изтрий акаунта'), ask, 'red', 'trash'))];
+          h('p', { class: 'snote' }, T('Старите данни стоят в резервните копия на сървъра до 30 дни, докато той работи. Изтритият акаунт не се връща от тях.')),
+          h('form', { onsubmit: (e) => { e.preventDefault(); ask(); } }, row(T('Парола'), T('Същата, с която влизаш.'), pass, 'label'), note, h('div', { class: 'acts end' }, go))];
       },
     };
 
@@ -120,7 +121,7 @@ export const menu = {
       const a = document.activeElement, w = win(); if (!opened || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.modal') || !(a === document.body || w.contains(a))) return;
       const dir = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1, Tab: e.shiftKey ? -1 : 1 }[e.code]; if (!dir) { if (w.contains(a) && /^(Enter|NumpadEnter|Space)$/.test(e.code)) e.stopPropagation(); return; }
       e.stopPropagation(); const side = /Left|Right/.test(e.code), group = a.closest?.('[role=tablist],[role=radiogroup]');
-      if (side && a.type === 'range') return; // плъзгачът се мести сам
+      if (side && /^(range|password)$/.test(a.type)) return; // плъзгачът и писането се местят сами
       e.preventDefault(); if (side) { if (group) { const b = [...group.children]; b[(b.indexOf(a) + dir + b.length) % b.length].click(); } return; }
       const list = [...w.querySelectorAll('button,input')].filter((n) => n.tabIndex >= 0 && n.offsetParent && !n.closest('.wh')), all = e.code === 'Tab' ? [...w.querySelectorAll('.wh button')].filter((n) => n.offsetParent).concat(list) : list, i = all.indexOf(a);
       all[i < 0 ? (dir > 0 ? all.indexOf(list[0]) : all.length - 1) : (i + dir + all.length) % all.length]?.focus();

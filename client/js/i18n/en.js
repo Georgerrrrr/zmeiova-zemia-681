@@ -358,7 +358,7 @@ const server = {
   'Изтрий завинаги': 'Delete forever',
   'Изтриване на акаунта': 'Delete account',
   'Изтриват се акаунтът ти в официалния свят, всичките му герои, вещите и златото им. Героите в другите ти светове остават.': 'This deletes your account in the official world with all its heroes, their items and gold. Heroes in your other worlds stay.',
-  'Резервните копия на сървъра се сменят с нови и старите си отиват най-много до 30 дни. Изтритият акаунт не се връща от тях.': 'The server replaces its backups with new ones and old ones are gone within 30 days at most. A deleted account is not restored from them.',
+  'Старите данни стоят в резервните копия на сървъра до 30 дни, докато той работи. Изтритият акаунт не се връща от тях.': 'Old data stays in the server backups for up to 30 days while the server is running. A deleted account is not restored from them.',
   'Същата, с която влизаш.': 'The one you sign in with.',
   'Изтрий акаунта': 'Delete account',
   'Акаунтът ти е изтрит, но сървърът още го записва. Провери пак след няколко минути.': 'Your account is deleted, but the server is still saving the change. Check again in a few minutes.',
