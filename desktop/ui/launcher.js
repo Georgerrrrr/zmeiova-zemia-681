@@ -6,7 +6,7 @@ const TEXT = {
   official: 'Един общ свят за всички играчи. Героите ти там се пазят на сървъра.',
 };
 let people = null, hosting = null, update = null, link = null; // приятелите; работещият ни свят; обновяването; линкът
-let mode = 'solo', wanted = null, official = false; // избраният режим; запомненият от миналия път; пуснат ли е официалният свят
+let mode = 'solo', wanted = null, official = false, beat = 0; // избраният режим; запомненият от миналия път; пуснат ли е официалният свят
 
 /** Съобщенията стоят и над отворен прозорец, иначе не се виждат. */
 const modal = () => document.querySelector('dialog[open]');
@@ -36,10 +36,10 @@ function pick(m, keep) {
 }
 for (const id of ['modeSolo', 'modeHost', 'modeOfficial']) $(id).onchange = (e) => pick(e.target.value, true);
 async function askOfficial() {
-  const r = await api.official(); official = r.ok && r.on; $('modeOfficial').disabled = !official; $('soon').hidden = official;
+  const r = await api.official(); official = r.ok && r.on; $('modeOfficial').disabled = !official; $('soon').hidden = official; $('soon').textContent = r.ok && r.lost ? 'Няма връзка' : 'Не е пуснат';
   if (official && wanted === 'official' && mode !== 'official') pick('official'); else if (!official && mode === 'official') pick('solo');
 }
-askOfficial(); setInterval(() => { if (!document.hidden && !$('home').hidden) askOfficial(); }, 60e3);
+askOfficial(); setInterval(() => { if (!document.hidden && !$('home').hidden && (!official || ++beat % 4 === 0)) askOfficial(); }, 15e3); // изключеният бутон се проверява по-често
 function play() {
   if (mode === 'official') return enter('Отиваш в официалния свят…', api.joinOfficial, true).then((ok) => { if (!ok) { const t = $('errorText').textContent; askOfficial().then(() => fail(t)); } });
   return enter('Светът се събужда…', mode === 'host' ? api.host : api.solo);

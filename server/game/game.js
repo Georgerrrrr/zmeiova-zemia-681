@@ -17,7 +17,8 @@ import { installHoro } from './horo.js';
 import { HORO_MS } from '../../shared/horo.js';
 import { installRide, RIDE_BUSY } from './ride.js';
 import { installDungeon } from './dungeon.js';
-import { inDungeon } from '../../shared/dungeons.js';
+import { inDungeon, DUNGEON_X } from '../../shared/dungeons.js';
+import { FLY_SPEED, FLY_TOP } from '../../shared/constants.js';
 import { installItems, SADDLE } from './items.js';
 import { installGather } from './gather.js';
 import { installLoot } from './loot.js';
@@ -182,7 +183,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
     inventory: (p) => p.inventory, bags: (p) => p.bags, baseSlots: (p) => p.baseSlots, breath: (p) => G.breathOf(p), equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, attacking: (p) => !!p.attacking, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, lands: (p) => p.lands, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
-    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : p.pick ? { ability: 'gather', start: p.pick.start, end: p.pick.end } : netCast(p.cast)), blessAt: (p) => (p.ring ? p.horoFrom + HORO_MS : 0), bind: (p) => G.homeOf(p), seen: (p) => p.seen || '', ride: (p) => p.ride || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
+    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : p.pick ? { ability: 'gather', start: p.pick.start, end: p.pick.end } : netCast(p.cast)), blessAt: (p) => (p.ring ? p.horoFrom + HORO_MS : 0), bind: (p) => G.homeOf(p), seen: (p) => p.seen || '', ride: (p) => p.ride || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, fly: (p) => !!p.fly, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
   };
   const SELF_KEYS = Object.keys(SELF);
   const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
@@ -247,6 +248,11 @@ export function createGame({ storage, now, official = false, owner = null }) {
     if (p.sync) { // стари съобщения отпреди телепорта не важат
       if (Math.hypot(m.x - p.sync.x, m.z - p.sync.z) > SYNC_RADIUS) { if (t - p.sync.at > SYNC_MS) resync(p); return; }
       p.sync = null;
+    }
+    if (p.fly) { // админ (admin.js): скоростта е ограничена само колкото картата да смогва
+      const dt = Math.min(1, (t - p.lastMove) / 1000); p.budget = Math.min(FLY_SPEED, p.budget + FLY_SPEED * dt); p.lastMove = t; const d = Math.hypot(m.x - p.x, m.z - p.z);
+      if (d > p.budget + 2 || m.x > DUNGEON_X || !inBounds(m.x, m.z)) return resync(p);
+      p.budget -= d; p.x = m.x; p.z = m.z; p.y = Math.min(FLY_TOP, Math.max(m.y, heightAt(m.x, m.z))); p.yaw = wrapAngle(m.yaw); p.anim = 'idle'; p.airAt = 0; p.fallTop = null; grids.ents.put(p); return;
     }
     let anim = ANIMS.has(m.anim) ? m.anim : 'idle';
     if (p.mounted) anim = 'ride'; else if (anim === 'ride') anim = 'run';

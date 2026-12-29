@@ -68,10 +68,11 @@ export default {
       if (!art) { text(T('Писарят разгръща картата…'), vw / 2, vh / 2, 20, '#f3e3b8'); return; }
       block(vw / 2, 22, 190, 34); // надписът с годината
       const [x0, y0] = P(-GEO.width / 2, -GEO.depth / 2), mw = MW * z, mh = MH * z, k = z / minZ(), mid = k > 1.35, near = k > 2, small = vw < 520;
-      // краищата на картината се разтеглят до рамката: няма празни ивици
-      const lay = (c) => { const w = c.width, q = c.height; if (x0 > 0) g.drawImage(c, 0, 0, 1, q, 0, y0, x0 + 1, mh); if (x0 + mw < vw) g.drawImage(c, w - 1, 0, 1, q, x0 + mw - 1, y0, vw - x0 - mw + 1, mh); if (y0 > 0) g.drawImage(c, 0, 0, w, 1, x0, 0, mw, y0 + 1); if (y0 + mh < vh) g.drawImage(c, 0, q - 1, w, 1, x0, y0 + mh - 1, mw, vh - y0 - mh + 1); g.drawImage(c, x0, y0, mw, mh); };
+      // отвъд краищата картината продължава огледално до рамката, а на изток е само море: няма празни ивици и разтеглени черти
+      const lay = (c) => { for (const i of [-1, 0]) for (const j of [-1, 1, 0]) { if ((i < 0 && x0 <= 0) || (j < 0 && y0 <= 0) || (j > 0 && y0 + mh >= vh)) continue; g.save(); g.translate(x0, y0 + (j > 0 ? 2 * mh : 0)); g.scale(i ? -1 : 1, j ? -1 : 1); g.drawImage(c, 0, 0, mw, mh); g.restore(); } };
       lay(art); if (mid) { g.strokeStyle = '#5a8a9a'; riverPaths(g, P, SCALE * z * 0.8, 1); }
-      const show = (t) => !hide.has(t); g.drawImage(fogArt(clear), x0, y0, mw, mh); if (show('land')) drawLands(g, P); lay(seaArt());
+      const show = (t) => !hide.has(t); lay(fogArt(clear)); if (show('land')) drawLands(g, P); lay(seaArt());
+      if (x0 + mw < vw) { const e = x0 + mw, q = g.createLinearGradient(e - 60 * z, 0, e, 0); q.addColorStop(0, '#24414d00'); q.addColorStop(1, '#24414d'); g.fillStyle = q; g.fillRect(e - 60 * z, 0, 60 * z + 1, vh); g.fillStyle = '#24414d'; g.fillRect(e, 0, vw - e, vh); }
       const on = (x, y, m = 30) => x > -m && y > -m && x < vw + m && y < vh + m, me = here(), [mx, my] = P(me.x, me.z), H = questHelp(), late = [], put = (s, x, y, r) => { block(x, y, r + 2); hits.push({ s, x, y, r }); };
       // областите са само за избраната поръка: къде живеят враговете ѝ или къде се събира търсеното
       const Q = fq && H.find((q) => q.id === fq);

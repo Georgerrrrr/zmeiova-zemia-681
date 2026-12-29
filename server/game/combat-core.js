@@ -275,7 +275,7 @@ export function buildCombat(world, deps) {
   /** → {result, amount}. opts: school, ability, crit (true/false; иначе се хвърля), critAdd (добавка към шанса), threat (множител на умението), dot, noMods */
   function dealDamage(src, tgt, amount, opts = {}) {
     const none = { result: 'none', amount: 0 };
-    if (!tgt || tgt.dead || tgt.god || !(amount > 0) || tgt.state === 'return') return none;
+    if (!tgt || tgt.dead || tgt.god || tgt.fly || !(amount > 0) || tgt.state === 'return') return none;
     const { school = 'physical', ability = null, dot = false } = opts;
     src = src || tgt;
     const owner = ownerOf(src) || src;
