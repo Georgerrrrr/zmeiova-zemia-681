@@ -97,6 +97,7 @@ function plan(deps) {
   /** Разделя броя на вида: първо самотните, остатъкът на случайни групи; накрая всичко се разбърква. → [{n, den}] */
   const split = (def, camp) => {
     const top = Math.min(MAX_PACK, def.pack?.[1] || 1), list = []; let left = def.count;
+    if (def.behavior === 'escort') { for (; left > 0; left -= 4) list.push({ n: Math.min(4, left) }); return list; } // домашното стадо върви заедно
     if (top > 1) { for (let k = Math.ceil(left * (ALONE[0] + rnd() * (ALONE[1] - ALONE[0]))); k > 0; k--, left--) list.push({ n: 1 }); }
     while (left > 0) {
       const den = !camp && top > 3 && left > 3 && rnd() < 0.17, max = Math.min(top, left, camp ? 4 : 3); let n = den ? 4 : 1;
