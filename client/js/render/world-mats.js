@@ -146,7 +146,14 @@ export function leafMaterial(atlas, quality, defines = {}) {
         #else
           if (diffuseColor.a < 0.42) discard; diffuseColor.a = 1.0;
         #endif
-        if (cd < 3.6 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.23))) * 43758.5) > (cd - 2.3) / 1.3) discard;`)
+        if (cd < 3.6) { // листа пред самата камера: стопяват се меко през MSAA, без разпръснати точки по картината
+          float nk = clamp((cd - 2.3) / 1.3, 0.0, 1.0);
+          #ifdef ALPHA_TO_COVERAGE
+            diffuseColor.a *= nk; if (diffuseColor.a < 0.06) discard;
+          #else
+            vec2 g2 = floor(gl_FragCoord.xy); if (fract((g2.x + g2.y * 0.5) * 0.5 + floor(g2.y * 0.5) * 0.25) * 0.94 + 0.03 > nk) discard;
+          #endif
+        }`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float b = pow(max(dot(normalize(vWPos - cameraPosition), uLightDir), 0.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.04, 0.5) * uLightCol * (0.05 + 0.46 * b); }`); // просветване на листата срещу слънцето

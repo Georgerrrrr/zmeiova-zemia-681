@@ -123,7 +123,7 @@ function material(T, noiseTex, quality) {
       vec3 gF = col; float gk = 0.0; { gk = uGrassR.z * smoothstep(uGrassR.x, uGrassR.y, dist) * step(vTint.a, 0.5); if (gk > 0.0) { float tu = texture2D(uNoise, p * 0.17).g * 0.55 + nz.g * 0.45; col *= mix(1.0, GRASS_K * mix(0.80, 1.18, smoothstep(0.3, 0.7, tu)), gk); gF = col; } } // отвъд тревата: нейният цвят и туфи, за да няма ръб
       float h = lum * 0.5;
       float wF = clamp(leafy * 1.25 - 0.22 + (nz.g - 0.5) * 0.9 + (nz.a - 0.5) * 0.5, 0.0, 1.0);
-      if (wF > 0.01) { vec3 f = gt(p * 0.23, 5.0, dx * 0.23, dy * 0.23); f *= pow(max(dot(f, vec3(4.7)), 0.05), -0.45); wF = hb(wF, 1.0 - h) * (1.0 - far * 0.45); col = mix(col, f * (0.8 + 0.4 * nz.r), wF); bump = mix(bump, gn(p * 0.23, 5.0, dx * 0.23, dy * 0.23), wF); }
+      if (wF > 0.06) { vec3 f = gt(p * 0.23, 5.0, dx * 0.23, dy * 0.23); f *= pow(max(dot(f, vec3(4.7)), 0.05), -0.45); wF = hb(wF, 1.0 - h) * (1.0 - far * 0.45); col = mix(col, f * vec3(0.86, 1.06, 1.45) * (1.0 + (nz.r - 0.5) * 0.9), wF); bump = mix(bump, gn(p * 0.23, 5.0, dx * 0.23, dy * 0.23), wF); }
       if (vSplat.w > 0.01 && vTint.a < 0.5) { mat2 rt = mat2(0.92, -0.39, 0.39, 0.92); vec2 q = rt * p * 0.11, qa = rt * dx * 0.11, qb = rt * dy * 0.11; vec3 f = gt(q, 6.0, qa, qb); float k = smoothstep(0.0, 0.3, vSplat.w); col = mix(col, vSplat.w > 0.8 ? f : mix(col, f, 0.45), k); bump = mix(bump, transpose(rt) * gn(q, 6.0, qa, qb), k * 0.8); }
       if (gk > 0.0 && vSplat.w < 0.01) col = mix(col, gF, gk * 0.6 * wF);
       // високопланински тревник с камъни и сипеи
@@ -141,9 +141,9 @@ function material(T, noiseTex, quality) {
         #ifndef LOWQ
         d1 = mix(d1, gt(p.yx * 0.06, 1.0, dx.yx * 0.06, dy.yx * 0.06), 0.3 + far * 0.4);
         #endif
-        float dh = dot(d1, vec3(2.9)), rim; d1 *= pow(max(dh, 0.05), -0.42) * (0.80 + nz.r * 0.28 + nf.g * 0.24) * vec3(1.02, 1.0, 1.0); wD = clamp((wD - 0.12) * 1.35, 0.0, 1.0); rim = smoothstep(0.03, 0.3, wD) * (1.0 - smoothstep(0.4, 0.85, wD)); wD = hb(wD, 1.0 - h);
-        { float k = wear * mix(0.88, smoothstep(1.7, 0.7, dh), 0.5) * (1.0 - far * 0.35); d1 = mix(d1, mix(0.135, dot(d1, vec3(0.3, 0.6, 0.1)), 0.42) * (0.86 + 0.28 * nz.g) * vec3(1.30, 1.0, 0.66), k * 0.85); bump *= 1.0 - 0.5 * k; } // утъпкано: прах пълни ниското
-        col = mix(col, d1, wD) * (1.0 - 0.20 * rim); bump = mix(bump, gn(p * 0.27, 1.0, dx * 0.27, dy * 0.27) * (1.0 - 0.5 * wear), wD); }
+        float dh = dot(d1, vec3(2.9)), rim; d1 *= pow(max(dh, 0.05), -0.42) * (1.02 + (nz.r - 0.5) * 1.1 + (nf.g - 0.5) * 0.9) * vec3(1.02, 1.0, 1.0); wD = clamp((wD - 0.12) * 1.35, 0.0, 1.0); rim = smoothstep(0.03, 0.3, wD) * (1.0 - smoothstep(0.4, 0.85, wD)); wD = hb(wD, 1.0 - h);
+        { float k = wear * mix(0.88, smoothstep(1.7, 0.7, dh), 0.5) * (1.0 - far * 0.35); d1 = mix(d1, mix(0.135, dot(d1, vec3(0.3, 0.6, 0.1)), 0.42) * (1.0 + (nz.g - 0.5) * 1.1 + (nf.r - 0.5) * 0.6) * vec3(1.36, 1.0, 0.60), k * 0.85); bump *= 1.0 - 0.5 * k; } // утъпкано: прах пълни ниското
+        col = mix(col, d1, wD) * (1.0 - 0.20 * rim - 0.30 * wD * (1.0 - wear) * smoothstep(0.50, 0.60, nz.r * 0.6 + nz.a * 0.4)); bump = mix(bump, gn(p * 0.27, 1.0, dx * 0.27, dy * 0.27) * (1.0 - 0.5 * wear), wD); }
       if (vTint.a > 0.5 && vSplat.w > 0.02) { float wP = hb(clamp(vSplat.w * 1.3 - 0.15 + (nz.r - 0.5) * 0.5, 0.0, 1.0), 0.5); vec3 q = gt(p * 0.36, 7.0, dx * 0.36, dy * 0.36); col = mix(col, q * vec3(1.03, 0.97, 0.88) * (0.82 + 0.35 * nz.g), wP); bump = mix(bump, gn(p * 0.36, 7.0, dx * 0.36, dy * 0.36) * 1.2, wP); gSpec = max(gSpec, wP * 0.25); }
       gNW = nW + vec3(bump.x, 0.0, bump.y) * nearK * 0.9;
       float wood = leafy * smoothstep(30.0, 60.0, vWPos.y); col = mix(col, vec3(0.040, 0.062, 0.026) * (0.55 + 1.1 * nf.g), wood * smoothstep(90.0, 260.0, dist) * 0.72); /* отдалеч склонът се слива в гора */
