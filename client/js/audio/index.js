@@ -115,7 +115,7 @@ export function createAudio() {
     bus.master.connect(comp).connect(trim).connect(clip).connect(ctx.destination); bus.voice.connect(clip); bus.out = clip;
     music = createMusic({ ctx, out: bus.music, pool });
     signals = createSignals({ ctx, bank, dry: bus.dry, sfx: bus.sfx, L, spatial, getState: () => lastState });
-    ambient = createAmbience({ ctx, out: bus.amb, bank, playAt: (n2, p, g) => play(n2, p, { gain: g, ref: 30 }), getListener: () => L, getState: () => lastState, quality: () => quality });
+    ambient = createAmbience({ ctx, out: bus.amb, bank, playAt: (n2, p, g) => (n2 === 'kaval_far' && !music.info().resting ? null : play(n2, p, { gain: g, ref: 30 })) /* далечният кавал е в друг тон: само докато музиката мълчи */, getListener: () => L, getState: () => lastState, quality: () => quality });
     if (amb) ambience(amb); applyVolumes(); if (depth) submerge(depth, true);
     PREWARM.reduce((p, n2) => p.then(() => bank.get(n2, 0)), Promise.resolve());
     timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); signals.tick(!amb?.region); if (amb?.region) { events.quests(lastState); warm(); } if (amb?.region) events.travel(lastState, L, voice.status().speaking); if (depth && ctx.currentTime > bubbleAt) { bubbleAt = ctx.currentTime + 1.6 + Math.random() * 3.2; play('bubbles', null, { gain: 0.5 + Math.random() * 0.4 }); } }, 250); timer?.unref?.();
@@ -134,11 +134,12 @@ export function createAudio() {
     amb = a; if (!ctx) return; ambient.set(a); const now = ctx.currentTime;
     if (!a?.region) { music.set('title'); return; }
     if (a.boss) { music.set('boss'); combatOff = now; return; }
+    if (a.siege) { music.set('siege'); combatOff = now; return; } // щурмът на вала: една тема, без прескачане към обикновения бой
     if (a.combat) { music.set('combat'); combatOff = now; return; }
     if (a.horo) { music.set('horo', 0, a.horo); return; } // функция: секунди от началото на хорото
     if (now - combatOff < 5) return; // кратко задържане след бой
     here = placeMusic({ x: L.x, z: L.z, region: a.region, night: a.night, inTown: a.inTown }, here);
-    music.set(here.theme, /^(combat|horo|boss|title)/.test(music.info().want) ? 0 : here.delay);
+    music.set(here.theme, /^(combat|siege|horo|boss|title)/.test(music.info().want) ? 0 : here.delay);
   }
 
   // по-стари версии пазеха избрана от играча песен за хорото; вече свири само мелодията от играта
