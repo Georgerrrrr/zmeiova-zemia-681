@@ -383,6 +383,12 @@ const actions = {
   createChar: (c) => net.send({ t: 'createChar', ...c }), deleteChar: (charId) => net.send({ t: 'deleteChar', charId }),
   enter: (charId) => { audio.resume(); net.send({ t: 'enter', charId }); }, leave: () => net.send({ t: 'leave' }),
   logout() { net.close(); setPhase('login'); },
+  /** Изтрива акаунта в официалния свят. Паролата се пита отново; от приложението към сървъра тръгва само ключът, изведен от нея. */
+  async eraseAccount(pass) {
+    const A = window.__account; if (!A) return net.send({ t: 'deleteAccount', sure: true, pass });
+    const { id } = await fetch('./world', { cache: 'no-store', signal: AbortSignal.timeout(10000) }).then((r) => r.json()), { worldKey } = await import('./core/accountkey.js');
+    net.send({ t: 'deleteAccount', sure: true, app: worldKey(A.user, pass, String(id)) });
+  },
   /** Изход от играта: приложението затваря прозореца и се връща в началния екран; браузърът отива на входа (соло: при героите). */
   exit() {
     if (navigator.userAgent.includes('Electron')) { let gone = false; const out = () => { if (gone) return; gone = true; net.close(); location.hash = 'exit'; setTimeout(() => window.close(), 9000); }; if (state.phase !== 'game') return out(); bus.on('msg:chars', () => setTimeout(out, 50)); setTimeout(out, 2000); net.send({ t: 'leave' }); return; } // последната снимка на героя идва преди 'chars'; приложението следи за #exit и затваря прозореца

@@ -157,7 +157,7 @@ export function installAccounts(G) {
     const o = G.owner?.(); s.owner = !!o && acc.key === o.name.normalize('NFC').toLowerCase() && !!acc.app && !acc.pass && acc.created <= o.at && o.fits(s.ownerKey);
     const tk = token(); tokens.set(tk, acc.key);
     if (tokens.size > 5000) tokens.delete(tokens.keys().next().value);
-    s.send({ t: 'authOk', token: tk, chars: summary(acc) });
+    s.send({ t: 'authOk', token: tk, chars: summary(acc), ...(G.official ? { official: true } : {}) });
   }
   /** Жетон → ключ на акаунта, ако точно сега е влязъл (за POST /report). */
   G.userOf = (tk) => { const k = tokens.get(tk); return k !== undefined && online.has(k) ? k : null; };
@@ -205,6 +205,33 @@ export function installAccounts(G) {
     if (acc && held(s, key)) return s.error(WAIT, 'rate');
     if (!acc || !storage.verify(m.pass, acc.pass)) { if (acc) miss(key); return s.error(tx('Грешно име или парола.'), 'auth'); }
     login(s, bind(acc));
+  });
+
+  /** Акаунтът на собственика (sobstvenik.txt) не се трие от играта, дори да не е влязъл с втория си ключ. */
+  const isOwner = (acc) => { const o = G.owner?.(); return !!o && acc.key === o.name.normalize('NFC').toLowerCase(); };
+  /** Официален свят: играчът трие своя акаунт завинаги. Трие се само акаунтът, в който е влязъл, и само с паролата му (или ключа от нея), със същите граници като входа.
+   *  Отговорът тръгва чак когато базата е записала изтриването. */
+  G.on('deleteAccount', { state: 'any', dead: true }, (s, m) => {
+    const acc = s.account; if (!acc) return s.error(tx('Първо влез в акаунта си.'));
+    if (!G.official) return s.error(tx('Акаунт се трие оттук само в официалния свят.'), 'erase');
+    if (m.sure !== true) return;
+    if (failed.size > 5000) failed.clear();
+    let b = failed.get(s.ip); if (!b) failed.set(s.ip, b = bucket(1, 15));
+    if (!b(world.now)) return s.error(tx('Твърде много опити. Изчакай малко и пробвай пак.'), 'rate');
+    if (isOwner(acc)) return s.error(tx('Това е акаунтът на собственика и не се трие оттук.'), 'erase');
+    if (wrong.get(acc.key)?.until > world.now) return s.error(WAIT, 'rate'); // тук и познатият адрес чака: отворена чужда игра не е вход
+    const app = typeof m.app === 'string' && /^[0-9a-f]{64}$/.test(m.app) ? m.app : null, pass = typeof m.pass === 'string' && m.pass.length >= 4 && m.pass.length <= 100 ? m.pass : null;
+    if (!(app && acc.app ? storage.verify(app, acc.app) : pass && acc.pass ? storage.verify(pass, acc.pass) : false)) { miss(acc.key); return s.error(tx('Паролата не е вярна. Нищо не е изтрито.'), 'erase'); }
+    if (s.player) G.leaveWorld(s);
+    const uids = [];
+    for (const id of [...acc.chars]) {
+      const live = G.byChar.get(id); if (live) G.removePlayer(live); // останал в света заради бой
+      const c = chars.get(id); if (!c) continue; uids.push(c.uid); G.partyForget(id); G.dropHero(c); G.goneHeroes.delete(c.uid);
+    }
+    accounts.delete(acc.key); wrong.delete(acc.key); for (const [k, v] of tokens) if (v === acc.key) tokens.delete(k);
+    G.logout(s); storage.forget?.({ key: acc.key, created: acc.created });
+    const bye = (late) => { s.send({ t: 'accountGone', ...(late ? { late: true } : {}) }); s.drop(); }; // late: базата се бави; изтриването чака следващия запис
+    Promise.resolve().then(() => G.save(true)).then(() => bye(false), (e) => { console.error('Изтриването още не е записано:', e.message); bye(true); });
   });
 
   G.on('createChar', { state: 'account' }, (s, m) => {

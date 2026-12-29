@@ -233,6 +233,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
     p.session = s; s.player = p; p.linger = 0; p.known = new Map(); p.lastMove = world.now; p.airAt = 0;
     G.partyEnter(p); welcome(s, p);
   };
+  G.removePlayer = removePlayer;
   function removePlayer(p) {
     G.horoStop(p); if (p.linger) G.heroPack(p, true); // какво е станало, докато е бил без стопанин
     G.chars.set(p.charId, G.toSave(p)); G.dungeonLost(p);
@@ -517,7 +518,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
     };
   }
   /** save(true): във фонов режим, ако хранилището го умее. */
-  const save = (background) => (background && storage.saveAsync ? storage.saveAsync(snapshotData()) : storage.save(snapshotData()));
+  const save = (background) => (background && storage.saveAsync ? storage.saveAsync(snapshotData()) : storage.save(snapshotData())); G.save = save;
 
   if (stamped) save(); // номерата на героите са на диска, преди някой да ги е видял
   return { connect, tick, save, world, worldId: G.meta.worldId, userOf: G.userOf, closeAll() { for (const p of world.players.values()) safe('снимките на героите', () => G.heroPack(p, true)); for (const s of [...sessions]) s.drop(); } };

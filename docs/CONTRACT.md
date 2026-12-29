@@ -124,6 +124,7 @@ altar {poi}                                   // призовава боса с�
 quest {op:'accept'|'complete'|'abandon',id}   mobAreas {mobs:[mobId ≤24]}   // пита къде живеят, за помощника на картата
 vendor {npc,op:'buy'|'sell',item?|inv?,qty}
 travel {npc,to:cityId}   mount {on}   learnProf {npc,prof}   forgetProf {prof}   talent {id | ids:[по една точка на място, всичко или нищо]}   resetTalents {}   setBar {bar:[abilityId|'item:<id>'|null × 10 или 20]}   respawn {}
+deleteAccount {sure:true, pass | app}   // само официалният свят, §28; отговор accountGone {late?} и затваряне
 admin {op,…}   // проба: само s.admin (домакинът по местен адрес или играта сам) или s.owner (собственикът на официалния свят, sobstvenik.txt); виж server/game/admin.js; welcome носи admin:bool
 chat {ch:'say'|'world'|'party'|'whisper',text,to?}   emote {id:'wave'|'dance'|'cheer'|'bow'|'sit'}   // dance: 60 s право хоро; E player.horo = {x,z,r,a0,t0,slot,n,still,yaw,ver} или null, такт и места в shared/horo.js
 friend {id,code}   // код от лаунчера за друг играч → friendAsk {from,code}
@@ -410,3 +411,10 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 
 ## 27. Заглавки на страницата
 `server/index.js` дава с всеки файл строга CSP (`pagePolicy`): само свои файлове, без `unsafe-inline`, без `eval`, връзка само към своя сървър, никой не може да сложи играта в рамка. Вграденият `<script>`, `<style>` и importmap в `client/index.html` минават по отпечатък, смятан от файла; нов вграден код там не иска нищо, но атрибути `style="…"`/`onclick="…"` в HTML и външни адреси се спират. Стил се слага през `el.style`. Приложението (`insertCSS`, `executeJavaScript`) не се влияе. Соло изданието (`tools/build-solo.mjs`) няма сървър и тази защита не важи там.
+
+## 28. Изтриване на акаунт (официален свят)
+- `authOk` носи `official:true`; тогава в Настройки има раздел „Акаунт“ (`client/js/ui/win/misc.js`, `actions.eraseAccount`).
+- `deleteAccount {sure:true, pass}` или `{sure:true, app}` (`server/game/accounts.js`). Трие се САМО акаунтът на сесията; други полета не се четат. За акаунт от приложението страницата извежда ключа за света от наново написаната парола (`client/js/core/accountkey.js`, същата сметка като `desktop/accounts.js`). Границите са на входа: общата кофа за адреса и чакането след 10 грешни, но тук чака и познат адрес. Акаунтът от `sobstvenik.txt` се отказва винаги; за да се изтрие, собственикът първо го маха от файла.
+- Изтриват се: акаунтът, героите (и този в света, дори насред бой), имената им, гробовете, дължимите вързопи, мястото в дружината, жетоните за вход. В базата: редовете в `accounts` и `heroes` и цялата `hero_history` на акаунта, в една транзакция. `accountGone` тръгва след записа; `late:true` значи, че базата се бави и изтриването чака следващия запис.
+- Списък `erased`: отпечатък на името и мига на създаване, и кога (без име). Стои в `world.erased`, в резервните копия и в `save-official/iztriti.json`. По него `importWorld` и пускането върху стара база махат изтритите (`dropErased`). Ново име със същите букви е друг акаунт и остава. Копие, пренесено на нов компютър без `iztriti.json`, знае само изтритите преди него: пренасяй и файла.
+- Резервните копия не се пренаписват: последните 28, но не по-стари от 30 дни (при работещ сървър около седмица). Не се пипат докладите (F2) и списъкът с приятели.

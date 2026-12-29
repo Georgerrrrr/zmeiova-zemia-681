@@ -60,3 +60,27 @@ test('официален свят: един адрес не заема всич�
   const reg = (ip, i) => { const log = [], c = g.connect((m) => log.push(m), { ip }); t += 1100; g.tick(); c.receive({ t: 'auth', mode: 'app', app: 'a'.repeat(64), appUser: 'igrach' + i }); c.close(); return log.some((m) => m.t === 'authOk'); };
   for (let i = 0; i < 10; i++) assert.ok(reg('1.1.1.1', i)); assert.ok(!reg('1.1.1.1', 10)); assert.ok(reg('1.1.1.1', 3), 'старият акаунт влиза'); assert.ok(reg('2.2.2.2', 11)); t += 865e5; assert.ok(reg('1.1.1.1', 12), 'на другия ден');
 });
+
+test('официален свят: играчът трие само своя акаунт, с парола и ясно „да“; собственикът е пазен', async () => {
+  const clock = { t: 1.7e12 }, forgot = [], st = { json: null, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, forget: (a) => forgot.push(a), hash: (p) => p, verify: (a, b) => a === b }, K = (c) => c.repeat(64);
+  let own = null; const mk = (official = true) => createGame({ storage: st, now: () => clock.t, official, owner: () => own }); let g = mk();
+  const join = (auth, ip = 'dom') => { const log = [], x = { closed: false }, c = g.connect((m) => log.push(JSON.parse(JSON.stringify(m))), { ip, close: () => { x.closed = true; } }), send = (m) => { clock.t += 1100; g.tick(); c.receive(m); }; send({ t: 'auth', ...auth }); return Object.assign(x, { log, send, of: (t) => log.filter((m) => m.t === t), chars: () => log.findLast((m) => m.chars).chars, err: () => log.findLast((m) => m.t === 'error') }); };
+  const pass = 'tri-dumi-tuk1', reg = (user) => ({ mode: 'register', user, pass }), soon = () => new Promise((r) => setTimeout(r, 5)), saved = () => { g.save(); return JSON.parse(st.json); };
+  const guest = join({ mode: 'nishto' }); guest.send({ t: 'deleteAccount', sure: true, pass }); assert.ok(guest.err(), 'без вход няма какво да се трие');
+  const a = join(reg('krum')), b = join(reg('boris')); hero(a, 'Крум'); hero(a, 'Втори'); hero(b, 'Борис'); const tok = a.of('authOk')[0]; assert.equal(tok.official, true);
+  a.send({ t: 'enter', charId: a.chars()[0].id }); b.send({ t: 'enter', charId: b.chars()[0].id }); a.send({ t: 'party', op: 'invite', name: 'Борис' }); b.send({ t: 'party', op: 'accept' }); assert.ok(b.of('party').at(-1).members);
+  const p = [...g.world.players.values()].find((q) => q.name === 'Крум'), whole = () => { const d = saved(); return d.accounts.length === 2 && d.chars.length === 3; };
+  for (const m of [{ pass }, { sure: true }, { sure: 1, pass }, { sure: true, pass: 'greshna-parola' }, { sure: true, pass: { length: 9 } }, { sure: true, pass: ['x'], app: K('a') }, { sure: true, pass, user: 'boris', key: 'boris' }].slice(0, 6)) a.send({ t: 'deleteAccount', ...m }); await soon(); assert.ok(whole()); assert.equal(a.closed, false); assert.ok(a.err().msg);
+  p.combatUntil = clock.t + 60000; a.send({ t: 'deleteAccount', sure: true, pass, user: 'boris', account: 'boris' }); await soon(); // и насред бой; чуждото име не значи нищо
+  assert.equal(a.of('accountGone').length, 1); assert.ok(a.closed); const d = saved(); assert.deepEqual(d.accounts.map((x) => x.key), ['boris']); assert.deepEqual(d.chars.map((x) => x.name), ['Борис']); assert.deepEqual(forgot.map((x) => x.key), ['krum']);
+  assert.ok(!/крум|krum|втори/i.test(st.json), 'нищо негово не остава в записа'); assert.equal(b.of('party').at(-1).members, null); assert.equal(b.closed, false); assert.ok(![...g.world.players.values()].some((q) => q.name === 'Крум'));
+  assert.ok(join({ mode: 'token', token: tok.token }).err(), 'жетонът не важи'); assert.ok(join({ mode: 'login', user: 'krum', pass }).err()); g = mk(); assert.ok(join({ mode: 'login', user: 'krum', pass }).err(), 'и след рестарт');
+  const again = join(reg('krum')); assert.deepEqual(again.chars(), []); hero(again, 'Крум'); assert.equal(again.chars().length, 1, 'името е свободно');
+  // акаунт от приложението: ключът от паролата за този свят
+  const app = join({ mode: 'app', app: K('a'), appUser: 'Asen' }); app.send({ t: 'deleteAccount', sure: true, app: K('b') }); app.send({ t: 'deleteAccount', sure: true, pass: K('a') }); assert.equal(app.closed, false); app.send({ t: 'deleteAccount', sure: true, app: K('a') }); await soon(); assert.ok(app.closed);
+  // собственикът
+  const o = join({ mode: 'app', app: K('c'), appUser: 'Stopan' }); own = { name: 'stopan', at: clock.t, fits: () => false }; o.send({ t: 'deleteAccount', sure: true, app: K('c') }); await soon(); assert.equal(o.closed, false); assert.match(o.err().msg, /собственика/); assert.ok(saved().accounts.some((x) => x.key === 'stopan')); own = null;
+  // налучкване: след 10 грешни и вярната чака, макар адресът да е познат
+  const t = join(reg('tervel'), 'drug'); for (let i = 0; i < 10; i++) t.send({ t: 'deleteAccount', sure: true, pass: 'greshna' + i }); t.send({ t: 'deleteAccount', sure: true, pass }); assert.equal(t.err().code, 'rate'); await soon(); assert.equal(t.closed, false); clock.t += 61000; t.send({ t: 'deleteAccount', sure: true, pass }); await soon(); assert.ok(t.closed);
+  g = mk(false); const f = join(reg('priyatel')); f.send({ t: 'deleteAccount', sure: true, pass }); await soon(); assert.equal(f.closed, false, 'в свят на приятел не важи');
+});

@@ -24,7 +24,7 @@ export const state = {
   serverTime() { return Date.now() + this.timeOffset; },
   targetId: null, hover: null, near: null,
   isTouch: matchMedia('(pointer: coarse)').matches, settings: loadSettings(),
-  pos: { x: 0, y: 0, z: 0, yaw: 0 }, solo: false,
+  pos: { x: 0, y: 0, z: 0, yaw: 0 }, solo: false, official: false, // official: официалният свят (сървърът го казва при входа)
   heroPacks: Object.create(null), heroGone: [], heroMine: [], heroWorld: '', heroVer: 0, // снимки на моите герои по uid; приложението ги чете и ги носи в другите светове
 };
 export function setPhase(p) { if (state.phase !== p) { state.phase = p; bus.emit('phase', p); } }

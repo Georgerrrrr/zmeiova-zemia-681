@@ -1,7 +1,9 @@
 // Записът на официалния свят в PostgreSQL. За играта изглежда като server/storage.js; пишат се само променените редове.
 // Всяко записване е една транзакция: предмет, минал от герой на герой, никога не остава и при двамата, нито изчезва.
 import pg from 'pg';
-import { createHmac, randomBytes } from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { createStorage } from '../server/storage.js';
 
 const LOCK = 681681, LOST_MS = 120e3;
@@ -36,7 +38,23 @@ async function upgrade(c) {
   for (let n = at; n < STEPS.length; n++) await tx(c, '', async () => { await c.query(STEPS[n]); await c.query('INSERT INTO steps (n) VALUES ($1)', [n + 1]); });
 }
 const PAST = "INSERT INTO hero_history (uid, hero, account, name, level, gold, gone, data) SELECT coalesce(h.data->>'uid', h.id), h.id, h.account, h.name, h.level, h.gold, $2, h.data FROM heroes h WHERE h.id = ANY($1::text[])";
-const PRIVATE = new Set(['epoch', 'heroKey']); // служебни редове, не са част от света
+const PRIVATE = new Set(['epoch', 'heroKey', 'erased']); // служебни редове, не са част от света
+
+// Изтрити от самите играчи акаунти: само отпечатък (без име) и кога. Старо резервно копие не ги връща. Ново име със същите букви е друг акаунт: различава ги мигът на създаване.
+const ERASED = 'iztriti.json', markOf = (a) => createHash('sha256').update(`681|${a.key}|${a.created}`).digest('hex');
+const cleanErased = (l) => (Array.isArray(l) ? l : []).filter((e) => Array.isArray(e) && /^[0-9a-f]{64}$/.test(e[0]) && Number.isFinite(e[1])).map(([h, at]) => [h, at]);
+const joinErased = (...lists) => [...new Map(lists.flatMap(cleanErased))];
+/** Списъкът стои и до базата, за да важи и ако самата база се загуби. */
+export function readErased(dir) { try { return cleanErased(JSON.parse(fs.readFileSync(path.join(dir, ERASED), 'utf8'))); } catch { return []; } }
+export function writeErased(dir, list) { const f = path.join(dir, ERASED); fs.writeFileSync(f + '.tmp', JSON.stringify(list), { mode: 0o600 }); fs.renameSync(f + '.tmp', f); }
+/** Маха от света изтритите акаунти с всичко тяхно. → махнатите акаунти */
+export function dropErased(d, erased) {
+  const marks = new Set(erased.map((e) => e[0])), out = marks.size ? d.accounts.filter((a) => marks.has(markOf(a))) : []; if (!out.length) return out;
+  const keys = new Set(out.map((a) => a.key)), ids = new Set(d.chars.filter((h) => keys.has(h.user)).map((h) => h.id));
+  d.accounts = d.accounts.filter((a) => !keys.has(a.key)); d.chars = d.chars.filter((h) => !ids.has(h.id));
+  if (Array.isArray(d.graves)) d.graves = d.graves.filter((g) => !ids.has(g?.owner)); for (const k of ['falls', 'refunds']) if (Array.isArray(d[k])) d[k] = d[k].filter((e) => !ids.has(e?.[0]));
+  return out;
+}
 
 const connect = async (url) => { const c = new pg.Client({ connectionString: url, connectionTimeoutMillis: 8000, query_timeout: 30000, keepAlive: true }); c.on('error', () => {}); await c.connect(); return c; };
 const tx = async (c, how, fn) => { await c.query('BEGIN' + how); try { const r = await fn(); await c.query('COMMIT'); return r; } catch (e) { await c.query('ROLLBACK').catch(() => {}); throw e; } };
@@ -57,8 +75,8 @@ function toWorld(rows) {
   o.chars = [...rows.heroes.values()].map((s) => JSON.parse(s)).sort((a, b) => parseInt(a.id.slice(1), 10) - parseInt(b.id.slice(1), 10));
   return o;
 }
-/** Само разликата между записаното и новото. → брой редове */
-async function writeRows(c, old, rows) {
+/** Само разликата между записаното и новото. forget: имена на изтрити акаунти, чиято история също се трие. → брой редове */
+async function writeRows(c, old, rows, forget = []) {
   const diff = (t) => [...rows[t]].filter(([k, v]) => old[t].get(k) !== v), lost = (t) => [...old[t].keys()].filter((k) => !rows[t].has(k) && !(t === 'world' && PRIVATE.has(k)));
   let n = 0;
   for (const [t, key] of [['world', 'key'], ['accounts', 'key'], ['heroes', 'id']]) {
@@ -74,6 +92,7 @@ async function writeRows(c, old, rows) {
       ON CONFLICT (id) DO UPDATE SET account = excluded.account, name = excluded.name, race = excluded.race, class = excluded.class, level = excluded.level, gold = excluded.gold, data = excluded.data, updated = now()`, p);
     if (t === 'heroes') await c.query(PAST + " AND NOT EXISTS (SELECT 1 FROM hero_history x WHERE x.uid = coalesce(h.data->>'uid', h.id) AND NOT x.gone AND x.at > now() - interval '1 hour')", [p[0], false]);
   }
+  if (forget.length) await c.query('DELETE FROM hero_history WHERE account = ANY($1::text[])', [forget]);
   return n;
 }
 
@@ -93,6 +112,9 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
     } catch (e) { await n.end().catch(() => {}); throw e; }
   }
   await open();
+  let erased = joinErased(last.world.has('erased') ? JSON.parse(last.world.get('erased')) : [], readErased(dir)), forget = []; // forget: изтрити, които още не са записани в базата
+  const load = () => { const d = toWorld(last); return d && { d, out: dropErased(d, erased) }; };
+  for (const a of load()?.out || []) forget.push({ key: a.key }); // върната отвън стара база
   let key = last.world.has('heroKey') ? JSON.parse(last.world.get('heroKey')) : null;
   if (!key) { key = randomBytes(32).toString('hex'); const s = JSON.stringify(key); await c.query("INSERT INTO world VALUES ('heroKey', $1::json)", [s]); last.world.set('heroKey', s); }
 
@@ -101,7 +123,9 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
       const rows = pending; pending = null;
       try {
         if (!c) await open(); // след прекъсване: чете наново, защото не се знае дали последното е стигнало
-        await tx(c, '', () => writeRows(c, last, rows)); last = rows; badAt = 0;
+        if (rows.forget.length) rows.world.set('erased', JSON.stringify(rows.erased));
+        await tx(c, '', () => writeRows(c, last, rows, rows.forget.map((f) => f.key))); last = rows; badAt = 0;
+        if (rows.forget.length) { forget = forget.filter((f) => !rows.forget.includes(f)); try { writeErased(dir, rows.erased); } catch (e) { console.error('Списъкът на изтритите не се записа до базата:', e.message); } }
       } catch (e) {
         const dead = c; c = null; dead?.end().catch(() => {}); pending ||= rows; badAt ||= Date.now();
         if (e.code === 'TAKEN' || Date.now() - badAt > LOST_MS) onLost(e);
@@ -109,10 +133,13 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
       }
     }
   }
-  const save = (data) => { if (data) pending = rowsOf(data); return (running ||= drain().finally(() => { running = null; })); };
+  const save = (data) => { if (data) pending = Object.assign(rowsOf(data), { forget: [...forget], erased }); return (running ||= drain().finally(() => { running = null; })); };
   return {
     hash, verify, heroUid: (h) => createHmac('sha256', key).update(`${h.id}|${h.created}`).digest('hex').slice(0, 32),
-    load: () => toWorld(last), save, saveAsync: save,
+    load: () => load()?.d ?? null, save,
+    /** Изтрит акаунт: със следващия запис си отива и историята му, в същата транзакция. */
+    forget(a) { erased = joinErased(erased, [[markOf(a), Date.now()]]); forget.push({ key: a.key }); },
+    saveAsync: save,
     /** Чака започнатото; true, ако всичко е на диска. */
     async flush() { await running; if (pending) await save(); return true; },
     async close() { if (closed) return; closed = true; try { await running; } catch { /* вече е съобщено */ } const n = c; c = null; await n?.end().catch(() => {}); },
@@ -122,22 +149,23 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
 /** Целият свят като JSON (вида на world.json) + тайната на героите; чете се в един миг, без да спира играта. null = празна база. */
 export async function exportWorld(url) {
   const c = await connect(url);
-  try { const rows = await tx(c, ' ISOLATION LEVEL REPEATABLE READ READ ONLY', () => readRows(c)), d = toWorld(rows); return d && { ...d, heroKey: JSON.parse(rows.world.get('heroKey')) }; }
+  try { const rows = await tx(c, ' ISOLATION LEVEL REPEATABLE READ READ ONLY', () => readRows(c)), d = toWorld(rows); return d && { ...d, heroKey: JSON.parse(rows.world.get('heroKey')), ...(rows.world.has('erased') ? { erased: JSON.parse(rows.world.get('erased')) } : {}) }; }
   catch (e) { if (e.code === '42P01') return null; throw e; } finally { await c.end().catch(() => {}); }
 }
-/** Внася свят в базата. replace: заменя каквото има; без него пълна база се отказва. */
-export async function importWorld(url, { heroKey, ...data }, { replace = false } = {}) {
+/** Внася свят в базата. replace: заменя каквото има; без него пълна база се отказва. Изтритите от самите играчи акаунти (в базата, в копието и в erased) не се връщат. */
+export async function importWorld(url, { heroKey, erased: inside, ...data }, { replace = false, erased = [] } = {}) {
   if (!data.version || !Array.isArray(data.accounts) || !Array.isArray(data.chars)) throw new Error('Това не е запис на света.');
-  const c = await connect(url);
+  let skipped = 0; const c = await connect(url);
   try {
     if (!(await c.query('SELECT pg_try_advisory_lock($1) AS ok', [LOCK])).rows[0].ok) throw new Error('Първо спри сървъра.');
     await upgrade(c);
     await tx(c, '', async () => {
       const old = await readRows(c); if (old.world.has('version') && !replace) throw new Error('В базата вече има свят. За да го замениш, добави --replace.');
-      const rows = rowsOf(data); if (heroKey) rows.world.set('heroKey', JSON.stringify(heroKey));
+      const all = joinErased(old.world.has('erased') ? JSON.parse(old.world.get('erased')) : [], inside, erased); skipped = dropErased(data, all).length;
+      const rows = rowsOf(data); if (all.length) rows.world.set('erased', JSON.stringify(all)); if (heroKey) rows.world.set('heroKey', JSON.stringify(heroKey));
       await writeRows(c, old, rows);
     });
-    return { accounts: data.accounts.length, heroes: data.chars.length };
+    return { accounts: data.accounts.length, heroes: data.chars.length, ...(skipped ? { skipped } : {}) };
   } finally { await c.end().catch(() => {}); }
 }
 
