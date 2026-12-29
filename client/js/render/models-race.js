@@ -2,7 +2,7 @@
 import { mix, shade, smooth, lerp } from './models-geo.js';
 import { L } from './models-mat.js';
 import { horn } from './models-sculpt.js';
-import { armRelief, armSkin, denser, TATG } from './models-skin.js';
+import { armRelief, armSkin, denser, TATG, PART } from './models-skin.js';
 import { armPt, armW, body, band, sleeve, strap, torsoW, skirtW, onHead, HC, B, TAILJ } from './models-human.js';
 
 /** k ръст, sh раменни стави навън, w/d ширина и дълбочина на торса, arm/leg дебелина, head глава, neck врат. */
@@ -26,7 +26,7 @@ export function shapeBody(G, b, lr) {
     let tw = 0, cw = 0, l = 0, r = 0; for (let j = 0; j < 4; j++) { const w = sw[v * 4 + j]; if (!w) continue; const i = si[v * 4 + j]; if (i === aL || i === aL + 1) l += w; else if (i === aR || i === aR + 1) r += w; else if (torsoB.has(i)) tw += w; else if (capeB.has(i)) cw += w; }
     if (tw + cw + l + r < 0.02) continue; const o = v * 3, x = p[o], y = p[o + 1], z = p[o + 2]; let dx = 0, dy = 0, dz = 0;
     if (tw + cw > 0) { const g = 1 - smooth(1.40, 1.50, y), W = tw + cw;
-      if (lr.own ? lr.own.some((q) => v >= q[0] && v < q[1]) : v >= lr[0] && v < lr[1]) { const s = x > 0 ? 0.1 : -0.1, q = (b.leg - 1) * smooth(0.04, 0.16, y); dx += (x - s) * q * W; dz += (z + 0.005) * q * W; }
+      if (lr.own ? lr.own.some((q) => v >= q[0] && v < q[1]) : v >= lr[0] && v < lr[1]) { const s = x > 0 ? 0.1 : -0.1, q = (b.leg - 1) * smooth(0.04, 0.16, y); const h = smooth(0.60, 0.86, y); dx += lerp((x - s) * q, x * (b.w - 1), h) * W; dz += lerp((z + 0.005) * q, z * (b.d - 1), h) * W; } // бедрото се влива в ханша, вместо да остане по-тясно от него
       else { dx += x * (b.w - 1) * g * W; dz += z * (b.d - 1) * g * W; if (cw > 0) dz -= 0.12 * (b.d - 1) * cw * (1 - g); } }
     for (const [w, A] of [[l, ax[0]], [r, ax[1]]]) if (w > 0) { const ex = x - A.o[0], ey = y - A.o[1], ez = z - A.o[2], t = Math.max(0, ex * A.d[0] + ey * A.d[1] + ez * A.d[2]), q = (b.arm - 1) * w * (1 - 0.7 * smooth(0.82, 1.02, t / A.l)); dx += (ex - A.d[0] * t) * q; dy += (ey - A.d[1] * t) * q; dz += (ez - A.d[2] * t) * q; }
     p[o] = x + dx; p[o + 1] = y + dy; p[o + 2] = z + dz;
@@ -97,7 +97,7 @@ export function features(G, a) {
 /** Голи ръце с татуировки (траки): шарките са боядисани ленти по кожата. */
 export function tattoos(G, a, k) {
   if (G.q > 0.9) { // отблизо: върху мускулите, със сечението на самата кожа; TATG казва на шейдъра, че е мастило, а не плат
-    const R = armSkin(k); for (const s of ['L', 'R']) for (const [t0, t1, uv] of [[0.34, 0.62, [2, 1]], [0.70, 0.80, [3, 0.5]], [1.14, 1.60, [2, 1.4]]]) { G.set(a.skin, L.shev3, TATG); sleeve(G, s, [[t0, R(t0) + 0.0014], ...denser([[t0, 0], [t1, 0]], 0.045).slice(1, -1).map(([t]) => [t, R(t) + 0.0014]), [t1, R(t1) + 0.0014]], { uv, vlen: false, n: G.q > 1.2 ? 22 : 16, mus: armRelief(a.f ? 0.32 : 0.85, s === 'L' ? 1 : -1) }); } return;
+    const R = armSkin(k); for (const s of ['L', 'R']) for (const [t0, t1, uv] of [[0.34, 0.62, [2, 1]], [0.70, 0.80, [3, 0.5]], [1.14, 1.60, [2, 1.4]]]) { G.set(a.skin, L.shev3, TATG, PART.arm); sleeve(G, s, [[t0, R(t0) + 0.0014], ...denser([[t0, 0], [t1, 0]], 0.045).slice(1, -1).map(([t]) => [t, R(t) + 0.0014]), [t1, R(t1) + 0.0014]], { uv, vlen: false, n: G.q > 1.2 ? 22 : 16, mus: armRelief(a.f ? 0.32 : 0.85, s === 'L' ? 1 : -1) }); } return;
   }
   for (const s of ['L', 'R']) { G.set(mix(a.skin, '#ffffff', 0.10), L.shev3, 0.05); sleeve(G, s, [[0.34, .0655 * k], [0.46, .0628 * k], [0.62, .0580 * k]], { uv: [2, 1], vlen: false }); sleeve(G, s, [[0.70, .0562 * k], [0.80, .0520 * k]], { uv: [3, 0.5], vlen: false }); sleeve(G, s, [[1.14, .0522 * k], [1.25, .0548 * k], [1.42, .0508 * k], [1.60, .0450 * k]], { uv: [2, 1.4], vlen: false }); }
 }
