@@ -1,5 +1,6 @@
 // Собствена PostgreSQL в папката на записа: без инсталиране, само за този компютър. На нает сървър се ползва DATABASE_URL.
 import fs from 'node:fs';
+import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createRequire } from 'node:module';
@@ -45,8 +46,14 @@ export async function startLocal(dir, port = 5681) {
     fs.renameSync(tmp, data);
   }
   const url = `postgresql://zmei:${fs.readFileSync(keyFile, 'utf8').trim()}@127.0.0.1:${port}/postgres`; let started = false, busy = null, off = false;
+  /** Убита насила под Windows, базата оставя свои деца: държат порта, но не отговарят, и новата не тръгва. Махат се само децата на умрелия процес от postmaster.pid. */
+  const sweep = async () => {
+    if (!win) return; let pid = 0; try { pid = parseInt(fs.readFileSync(path.join(data, 'postmaster.pid'), 'utf8'), 10); } catch { return; } if (!(pid > 0)) return;
+    await new Promise((ok) => { const p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `if (-not (Get-Process -Id ${pid} -ErrorAction Ignore)) { Get-CimInstance Win32_Process -Filter "Name='postgres.exe' AND ParentProcessId=${pid}" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction Ignore } }`], { stdio: 'ignore', windowsHide: true, timeout: 20000 }); p.on('error', ok); p.on('exit', ok); });
+  };
   const up = async () => {
     if (!(await run('pg_ctl', ['status', '-D', data], log))) return false; // работи; ако е останала от затворен прозорец, се ползва тя
+    await sweep();
     const opt = `-p ${port} -c listen_addresses=127.0.0.1${win ? '' : ' -c unix_socket_directories='}`;
     if (await run('pg_ctl', ['start', '-w', '-t', '60', '-D', data, '-l', path.join(dir, 'postgres.log'), '-o', opt], log)) fail(`Базата не тръгна (порт ${port}).`);
     return true;
@@ -54,5 +61,7 @@ export async function startLocal(dir, port = 5681) {
   started = await up();
   /** Пуска базата пак, ако е спряла. → дали е трябвало */
   const ensure = () => (off ? Promise.resolve(false) : busy ||= up().finally(() => { busy = null; }));
-  return { url, started, ensure, stop: async () => { off = true; await busy?.catch(() => {}); return run('pg_ctl', ['stop', '-w', '-m', 'fast', '-D', data], log); } };
+  /** Отговаря ли наистина: отворен порт не стига. Пращаме въпроса на PostgreSQL за SSL и чакаме един знак. */
+  const alive = () => new Promise((ok) => { const c = net.connect(port, '127.0.0.1', () => c.write(Buffer.from('0000000804d2162f', 'hex'))), end = (v) => { c.destroy(); ok(v); }; c.on('data', () => end(true)); c.on('error', () => end(false)); c.on('close', () => ok(false)); c.setTimeout(5000, () => end(false)); });
+  return { url, started, alive, ensure, stop: async () => { off = true; await busy?.catch(() => {}); return run('pg_ctl', ['stop', '-w', '-m', 'fast', '-D', data], log); } };
 }

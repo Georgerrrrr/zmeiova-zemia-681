@@ -8,6 +8,7 @@ export const NEWS = [
     changed: [['Нов начален екран: избираш „Сам“ или „С приятели“ и натискаш „Играй“, а линкът за приятелите се прави сам', 'New start screen: choose to play alone or with friends and press Play, the link for friends makes itself'],
       ['Докато светът се събужда, гледаш рисувани картини от играта с кратки съвети и предания', 'While the world wakes up you see paintings of the game with short tips and tales'],
       ['На слаб компютър светът на домакина се връща по-сигурно след обновяване', 'On slower computers the host\'s world comes back more reliably after an update'],
+      ['Смени ли официалният свят линка си, докато играеш, виждаш съобщение и се връщаш сам в същия герой', 'If the official world changes its link while you play, you see a message and return to the same hero by yourself'],
       ['Слънцето вече не заслепява', 'The sun no longer blinds you'],
       ['Поръките с дар за олтар и „само нощем“ показват какво ти трябва и кога се стъмва', 'Quests with an altar offering or “only at night” now show what you need and when night falls'],
       ['Гетските поръки се взимат и предават в Доростол', 'The Getae quests are now taken and turned in at Dorostol'],

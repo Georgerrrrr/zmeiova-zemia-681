@@ -3,7 +3,6 @@
 // Z681_HOME: папка с версиите (boot.mjs); с нея сървърът се обновява сам. TUNNEL: къде е cloudflared.
 // DATABASE_URL (нает сървър; празно = собствена база в папката на записа), DB_PORT (5681).
 import fs from 'node:fs';
-import net from 'node:net';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fork } from 'node:child_process';
@@ -41,9 +40,8 @@ async function main() {
   }
   if (home) setInterval(update, LOOK_MS), setTimeout(update, 15e3);
   // Спре ли базата (затворен процес, антивирус), вдига се пак; играта чака до две минути и записва всичко.
-  const alive = () => new Promise((ok) => { const c = net.connect(new URL(url).port, '127.0.0.1', () => { c.destroy(); ok(true); }); c.on('error', () => ok(false)); c.setTimeout(3000, () => { c.destroy(); ok(false); }); });
-  let sick = false; const heal = async () => { if (!local || stopping || await alive() || stopping) return; if (!sick) console.error('Базата е спряла. Пускам я пак...'); try { await local.ensure(); sick = false; console.log('Базата пак работи.'); } catch (e) { if (!sick) console.error(e.message); sick = true; } };
-  if (local) setInterval(heal, 3000);
+  let sick = false; const heal = async () => { if (!local || stopping || await local.alive() || stopping) return; if (!sick) console.error('Базата е спряла. Пускам я пак...'); try { await local.ensure(); sick = false; console.log('Базата пак работи.'); } catch (e) { if (!sick) console.error(e.message); sick = true; } };
+  if (local) { let on = false; setInterval(async () => { if (on) return; on = true; await heal(); on = false; }, 3000); }
   const run = () => {
     if (next) { before = now; now = next; next = null; crashes = 0; clean(home, [now.version, before.version]).catch(() => {}); console.log(`Версия ${now.version}.`); }
     const from = Date.now(); child = fork(path.join(now.dir, 'official', 'run.js'), [], { env: { ...env, DATABASE_URL: url, SAVE_DIR: dir, PORT: port, HOST: env.HOST || '127.0.0.1' }, stdio: 'inherit' });
