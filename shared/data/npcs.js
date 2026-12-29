@@ -53,7 +53,7 @@ const LIST = [
   N('kozhuhar_kubiar', 'Кубиар', 'Майстор на лъкове и юзди', 'dorostol', 'trainer', 'bulgar', 'm', 'ranger', 'Лъкът се прави за една година. Счупва се за един глупак.', { beard: 2, trains: ['woodcarving', 'leatherworking'] }),
   travel('vodach_dorostol', 'Кубрата', 'dorostol', 'bulgar', 'f', 'Качвай се, докато конят е в настроение.'),
   // ===== Сексагинта Приста =====
-  N('knyaz_slavun', 'Славун', 'Княз на северите', 'prista', 'quest', 'slav', 'm', 'warrior', 'Ханът ни остави земята и ни даде дума. Ще видим коя тежи повече.', { beard: 3, pitch: 0.82 }),
+  N('knyaz_slavun', 'Ратимир', 'Княз на северите', 'prista', 'quest', 'slav', 'm', 'warrior', 'Ханът ни остави земята и ни даде дума. Ще видим коя тежи повече.', { beard: 3, pitch: 0.82 }),
   N('bilyarka_vida', 'Вида', 'Билкарка', 'prista', 'trainer', 'slav', 'f', 'priest', 'Не настъпвай това. То лекува тъкмо настъпено.', { ...GREY, pitch: 1.05, hair: 4, trains: ['alchemy', 'tailoring'] }),
   N('targovets_kalist', 'Калист', 'Търговец по реката', 'prista', 'vendor', 'romei', 'm', 'rogue', 'Дошло е от Рим, минало е през три пожара. Затова е евтино.', { vendor: sell(...BASIC, 'honey', 'copper_ingot', 'reed', 'potion_heal_2', 'cape_2', ...weapons(2), ...armor(2)) }),
   travel('vodach_prista', 'Борил', 'prista', 'slav', 'm', 'Керванът тръгва, щом се качиш.'),
@@ -74,7 +74,7 @@ const LIST = [
   N('targovka_elena', 'Елена', 'Търговка', 'zikideva', 'vendor', 'romei', 'f', 'priest', 'Качвай се по стръмното, долу няма нищо хубаво.', { vendor: sell(...BASIC, 'honey', 'iron_ore', 'potion_heal_2', 'potion_res_2', 'elixir_swift', 'cape_3', ...weapons(3), ...armor(3)) }),
   travel('vodach_zikideva', 'Живко', 'zikideva', 'slav', 'm', 'Пътят е стръмен, но конят го знае.'),
   // ===== Месемврия =====
-  N('letopisets_teofan', 'Теофан', 'Летописец', 'mesemvria', 'quest', 'romei', 'm', 'priest', 'Пиша, че нов народ е дошъл отвъд Дунав. Помогни ми да го напиша вярно.', { hair: 0, beard: 2 }),
+  N('letopisets_teofan', 'Теофил', 'Летописец', 'mesemvria', 'quest', 'romei', 'm', 'priest', 'Пиша, че нов народ е дошъл отвъд Дунав. Помогни ми да го напиша вярно.', { hair: 0, beard: 2 }),
   N('alhimik_evdokia', 'Евдокия', 'Алхимичка', 'mesemvria', 'trainer', 'romei', 'f', 'mage', 'Не вдишвай дълбоко. Всъщност, не вдишвай.', { trains: ['alchemy', 'runes'] }),
   N('targovets_fotii', 'Фотий', 'Морски търговец', 'mesemvria', 'vendor', 'romei', 'm', 'rogue', 'Законно е. Почти всичко.', { vendor: sell(...BASIC, 'honey', 'fish_soup', 'iron_ore', 'potion_heal_2', 'potion_stamina', 'cape_2', ...weapons(2), ...offhands(3)) }),
   travel('vodach_mesemvria', 'Калина', 'mesemvria', 'slav', 'f', 'Покрай морето е най-красиво. И най-ветровито.'),
@@ -95,7 +95,7 @@ const LIST = [
   N('targovets_lav', 'Лъв', 'Търговец на едро', 'philipopol', 'vendor', 'romei', 'm', 'rogue', 'На седемте хълма всичко се продава. Освен хълмовете.', { vendor: sell(...BASIC, 'honey', 'iron_ingot', 'banitsa', 'potion_heal_3', 'potion_res_2', 'rune_storm', 'cape_4', ...weapons(4), ...offhands(4), ...small(4, 'shoulders', 'wrist', 'hands', 'waist', 'feet')) }),
   travel('vodach_philipopol', 'Епифан', 'philipopol', 'romei', 'm', 'Сердика, Берое, Онгъла? Казвай.'),
   // ===== Сердика =====
-  N('kavhan_mavar', 'Кавхан Мавър', 'Дясна ръка на хана', 'serdika', 'quest', 'bulgar', 'm', 'warrior', 'Говоря от името на хана. А той не обича да чака.', { beard: 3, pitch: 0.78 }),
+  N('kavhan_mavar', 'Боила Тарбан', 'Дясна ръка на хана', 'serdika', 'quest', 'bulgar', 'm', 'warrior', 'Говоря от името на хана. А той не обича да чака.', { beard: 3, pitch: 0.78 }),
   N('zmeyova_nevesta', 'Марена', 'Змейова невяста', 'serdika', 'quest', 'zmey', 'f', 'mage', 'Девет години живях в гнездото. Не го мразя. Но трябва да бъде спрян.', { hair: 5, pitch: 0.95 }),
   N('lechitel_urban', 'Урбан', 'Лечител при топлите извори', 'serdika', 'trainer', 'romei', 'm', 'priest', 'Топла вода, чиста превръзка и по-малко геройства.', { beard: 2, trains: ['alchemy', 'runes', 'tailoring'] }),
   N('targovets_serd', 'Дентур', 'Търговец при форума', 'serdika', 'vendor', 'thracian', 'm', 'berserker', 'Купи две неща, третото пак се плаща.', { vendor: sell(...BASIC, 'honey', 'edelweiss', 'potion_heal_3', 'potion_heal_4', 'potion_res_3', 'kurban', 'rune_wrath', ...armor(4), ...weapons(4)) }),

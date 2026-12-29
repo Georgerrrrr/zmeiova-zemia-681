@@ -55,15 +55,17 @@ jobs:
         shell: bash
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
+          # заседнало качване се прекъсва и се опитва пак (0.3.62 вися над 20 минути)
+          up() { local n; for n in 1 2 3; do /usr/bin/timeout -k 10 420 gh release upload windows "$@" --clobber && return 0; echo "качването не мина, опит $n: $*"; sleep 10; done; return 1; }
           f=$(ls dist/desktop/*-instalator.exe); cp "$f" Zemia-na-zmeiove-instalator.exe
           gh release view windows >/dev/null 2>&1 || gh release create windows --title "681: Земя на змейове за Windows" --notes "Свали файла, който завършва на instalator.exe, и го пусни."
-          gh release upload windows Zemia-na-zmeiove-instalator.exe --clobber
+          up Zemia-na-zmeiove-instalator.exe
           # за обновяването от самата игра; latest.yml е последен, за да не сочи към още некачен файл
-          gh release upload windows "$f" "$f.blockmap" --clobber
-          gh release upload windows dist/desktop/latest.yml --clobber
+          up "$f" "$f.blockmap"
+          up dist/desktop/latest.yml
           # бързото обновяване: първо пакетът, накрая списъкът, който сочи към него
-          gh release upload windows dist/quick/*.pack --clobber
-          gh release upload windows dist/quick/igra.json --clobber
+          up dist/quick/*.pack
+          up dist/quick/igra.json
           gh release view windows --json assets --jq '[.assets[]|select(.name|test("^igra-.*[.]pack$"))]|sort_by(.createdAt)|.[:-2][].name' | tr -d '\r' | while read -r n; do gh release delete-asset windows "$n" --yes; done
           # пазят се последните две версии; малките .blockmap остават, за да се тегли само разликата
           gh release view windows --json assets --jq '[.assets[]|select(.name|test("^Zemia-na-zmeiove-[0-9].*-instalator[.]exe$"))]|sort_by(.createdAt)|.[:-2][].name' | tr -d '\r' | while read -r n; do gh release delete-asset windows "$n" --yes; done

@@ -157,7 +157,7 @@ const TRAVELERS = [
   traveler('putnik_kalinka', 'Калинка от хорото', 4, 'ludogorie', ['#c03028', '#f6efe0'], { sex: 'f', kid: true, scale: 0.68 }),
   traveler('putnik_vardan', 'Вардан Търговеца', 6, 'coast', ['#6a3a6a', '#d8b24a'], { race: 'romei' }),
   traveler('putnik_prokopii', 'Прокопий Писаря', 9, 'coast', ['#5a4a3a', '#efe6d2'], { race: 'romei' }),
-  traveler('putnik_kuber', 'Кубер, раненият багатур', 13, 'thrace', ['#8a8a88', '#a02a2a'], { race: 'bulgar', weapon: 'sword' }, { speed: 3, dps: 0.7, armor: 10 }),
+  traveler('putnik_kuber', 'Кубан, раненият багатур', 13, 'thrace', ['#8a8a88', '#a02a2a'], { race: 'bulgar', weapon: 'sword' }, { speed: 3, dps: 0.7, armor: 10 }),
   traveler('putnik_ruzha', 'Ружа, булката', 15, 'strandzha', ['#e8e0d0', '#c0202a'], { race: 'thracian', sex: 'f' }),
 ];
 const boss = (id, name, L, region, shape, colors, loot, offering, scale, abilities, o = {}) =>
