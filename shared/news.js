@@ -2,6 +2,12 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.68', date: '2026-12-30',
+    added: [['Картата расте с теб: спечелените земи светят, следващата е в червено, останалите са тъмни', 'The map grows with you: lands you have won are lit, the next one is red, the rest are dark'],
+      ['Всяка земя има година и владетел, а дневникът казва кое е от изворите и кое е измислено', 'Every land has a year and a ruler, and the quest log tells what comes from the sources and what is invented']],
+    changed: [['Днешните граници вече не се виждат на картата', 'Present-day borders no longer show on the map'],
+      ['Неспечелена земя не те спира, но играта те предупреждава, ако враговете там са над нивото ти', 'A land you have not won does not stop you, but the game warns you if its enemies are above your level']],
+    fixed: [['Линкът за приятели чака по-дълго, когато Cloudflare откаже нов адрес, вместо да удължава отказа', 'The friends link waits longer when Cloudflare refuses a new address instead of prolonging the refusal']] },
   { v: '0.3.67', date: '2026-12-29',
     added: [['Нов герой по нов начин: кратко посрещане, шестте рода в кръг около героя и направо в света', 'A new way to create a hero: a short welcome, the six kins in a circle around your hero, then straight into the world'],
       ['Нови лица за героите: 16 различни за мъже и жени, възраст, която се вижда, и плъзгачи за чертите', 'New hero faces: 16 different ones for men and women, visible age and sliders for the features'], ['По дванайсет прически за мъже и жени, нови бради, обици, белези и цвят на очите', 'Twelve hairstyles each for men and women, new beards, earrings, marks and eye colours'], ['Качваш се на верандите и минаваш между колоните на сградите във всички градове', 'Climb onto porches and walk between the columns of buildings in every town']],
