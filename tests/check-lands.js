@@ -28,7 +28,7 @@ export function checkLands({ LANDS, QUESTS, HISTORY, NPCS, POIS, en, MAX_LEVEL, 
     const who = `земя „${l.id}“`, w = QUESTS[l.win[0]], later = open.find((o) => order(o) > order(l) && QUESTS[o.win[0]].level < w.level);
     if (!w.main) say(who, `печели се с „${w.id}“, а тя не е от главната сага`);
     if (landOf(w)?.id !== l.id) say(who, `печели се с „${w.id}“, а тя е към „${landOf(w)?.id}“`);
-    if (later && !l.late) say(who, `печели се на ниво ${w.level}, след по-късната „${later.id}“ (${QUESTS[later.win[0]].level}): пренареди нивата или обясни в late`);
+    if (later && !l.late) say(who, `печели се на ниво ${w.level}, след по-късната „${later.id}“ (${QUESTS[later.win[0]].level}): пренареди нивата или сложи late: true с бележка защо`);
     if (!later && l.late) say(who, 'нивата вече следват историята: махни late');
   }
   const twice = new Map(); for (const l of open) for (const id of l.win) { if (twice.has(id)) say(`земя „${l.id}“`, `поръката „${id}“ вече печели „${twice.get(id)}“`); twice.set(id, l.id); }
@@ -38,7 +38,7 @@ export function checkLands({ LANDS, QUESTS, HISTORY, NPCS, POIS, en, MAX_LEVEL, 
     if (l.levels && (q.level < l.levels[0] || q.level > l.levels[1])) say(who, `ниво ${q.level} е извън нивата на „${l.id}“ (${l.levels.join('–')})`);
     for (const r of q.requires || []) { const o = Object.hasOwn(QUESTS, r) ? landOf(QUESTS[r]) : null; if (!Object.hasOwn(QUESTS, r)) say(who, `иска поръка „${r}“, която я няма`); else if (o && order(o) > order(l) && !l.late) say(who, `иска „${r}“ от по-късната земя „${o.id}“`); }
   }
-  for (const id in HISTORY) { if (!Object.hasOwn(QUESTS, id)) say(`история „${id}“`, 'няма такава поръка'); if (!text(HISTORY[id])) say(`история „${id}“`, 'празна бележка'); if (!text(en.HISTORY?.[id])) say(`история „${id}“`, 'липсва английски (shared/data/en/lands.js)'); }
+  for (const id in HISTORY) { if (!Object.hasOwn(QUESTS, id)) say(`история „${id}“`, 'няма такава поръка'); if (!text(HISTORY[id].text)) say(`история „${id}“`, 'празна бележка'); if (!text(en.HISTORY?.[id]?.text)) say(`история „${id}“`, 'липсва английски (shared/data/en/lands.js)'); }
   for (const p of Object.values(POIS)) { const l = at(p.x, p.z)[0]; if (!l) say(`място „${p.id}“`, 'не е в никоя земя'); else if (p.level > 1 && (p.level < l.levels[0] || p.level > l.levels[1])) say(`място „${p.id}“`, `ниво ${p.level} е извън нивата на „${l.id}“ (${l.levels.join('–')})`); }
   for (let n = 1; n <= MAX_LEVEL; n++) if (!open.some((l) => l.levels[0] <= n && n <= l.levels[1])) say(`ниво ${n}`, 'няма земя за него');
   // очертанията: всяка точка от света е в точно една земя, а съседите имат общи върхове (иначе на картата остава шев)

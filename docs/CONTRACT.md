@@ -61,7 +61,7 @@ createWorldRenderer({scene, renderer, camera, quality:'low'|'medium'|'high'}) �
 ```
 Рисува и статичното по POIS: 13 селища според `style` (юрти и дървен палат в Плиска, крепостни стени и бани в Сердика/Филипопол, пристан в Одесос...), олтари, могили, лагери, Мадара с Конника, Побитите камъни, Белоградчишки скали, Беглик Таш, езера. Растителност по област: житни поля и макове в Мизия, рози и лавандула в Тракия, букови гори в Балкана, дъбрави в Странджа, ели и сняг в Рила. Видимост до хоризонта: планинските силуети се виждат отдалеч. Цел: 60 fps на интегрирана графика (InstancedMesh, LOD, ≤250 draw calls). Осветлението (sun/hemi/ambient) е единствено тук.
 
-## 2. Данни: `shared/data/{races,classes,professions,abilities,auras,items,recipes,mobs,npcs,quests,pieces,talents,voice}.js`, `index.js` ре-експортва всичко
+## 2. Данни: `shared/data/{races,classes,professions,abilities,auras,items,recipes,mobs,npcs,quests,pieces,talents,voice,lands,history}.js`, `index.js` ре-експортва всичко. Поръките са по области в `quests/*.js`, `quests.js` ги събира
 Всяко е обект по id, като id-то е и вътре: `RACES, CLASSES, PROFESSIONS, ABILITIES, AURAS, ITEMS, RECIPES, MOBS, NPCS, QUESTS, PIECES, TALENTS, VOICE`. `icon` навсякъде е **id на икона** (низ; виж ICONS в §6), `color` е '#rrggbb'.
 ```js
 RACE   {id,name,desc,icon,trait:{name,desc},stats:{ключове от deriveStats},prof?:{id:+бонус},look:{skins:['#'],hairColors:['#'],feature?:'horns'|'glow'|'none',eye?:'#'},abilityId?}
@@ -148,7 +148,7 @@ SELF {id,charId,name,race,classId,mounted,visited:[cityIds],profs:{profId:{level
      blessAt: кога хорото дава сила (0, ако не играе). ABILITY.minRange: най-малко разстояние до целта (w_charge, b_leap). Клиентът има и цели 'life:N' (минувачи): те са само на екрана, към сървъра не се пращат.
      offersOf: в един град най-много 3 поръки заедно с взетите оттам, главната е първа. Конска поща: 30 м/с, три пъти скоростта на собствения кон.
       inventory:[40×null|{item,qty}],equipment:{slot:null|{item}},foods:[{item,until}],cooldowns:{abilityId|'item:<id>':until},gcdUntil,
-      quests:{active:[{id,progress:[n…],ready:bool}],done:[ids]},talents:{id:rank},talentPoints,bar:[10],auras:[{aura,until,stacks}],cast:null|{ability,start,end},bind:null|{x,y,z},graves:[[x,z]…] (къде е паднал героят, до 30 мин; [x,z,1] = чакаща торба),pvp,target}
+      quests:{active:[{id,progress:[n…],ready:bool}],done:[ids]},lands:[ids на спечелените земи],talents:{id:rank},talentPoints,bar:[10],auras:[{aura,until,stacks}],cast:null|{ability,start,end},bind:null|{x,y,z},graves:[[x,z]…] (къде е паднал героят, до 30 мин; [x,z,1] = чакаща торба),pvp,target}
 ENT  {id,kind:'player'|'mob'|'npc'|'grave',name,x,y,z,yaw,anim(+'dead'),hp,maxHp,level,auras,cast,target,
       player: race,classId,look,mounted,equip:{slot:itemId},res,maxRes,pvp,guildless | mob: mob:mobDefId,boss?,elite? | npc: npc:npcDefId, quest?:'!'|'?' (само за този играч) | grave: owner}
 look {hair:0-5,hairColor,skin:'#',beard:0-3,sex:'m'|'f',face?:0-11,age?:0-2}   (с face чертите зависят само от рода, face и age; без него, при старите герои, от целия look)
@@ -398,3 +398,12 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 - **Гледки:** `desktop/ui/gledki/spisak.js` {file, bg, en}: снимка = webp файл (до 250 KB) + ред. Сменят се на 9 сек, стоят при скрит прозорец и `prefers-reduced-motion`; липсващ файл се прескача.
 - **Светът се събужда:** `desktop/ui/show.js` + `predania.js` (съвети на двата езика: сменят се с клавишите и правилата в играта). Етапите са истински: събитие `stage` 1 сървърът, 2 прозорецът на играта, 3 страницата ѝ. `ui/boot.css` се вкарва в страницата на играта и `#boot` продължава със същата снимка.
 - Езикът на надписите под гледките и на съветите идва от последната игра (`prefs.lang`); останалото в началния екран е на български.
+
+## 26. Земи и граница на героя. При разлика с по-горе важи този раздел
+Как се добавя: `docs/КАК-СЕ-ДОБАВЯ.md`. Проверката на данните е `tests/check-lands.js`.
+- **Данни:** `LANDS` (`shared/data/lands.js`): `{id,name,year,about?,ruler,levels:[от,до],win:[поръки],outline:[[lon,lat]…],planned?,late?,history,invented}`. Редът е редът на историята. `win`: стига една; първата е сегашната, следващите са стари. `planned` няма терен и не се показва. `late`: нивата още не следват историята.
+- `HISTORY` (`shared/data/history.js`): `{id на поръка, text}`; каквото го няма там, е измислено. `QUEST.land?` мести поръка към друга земя; без него земята е тази на града на даващия.
+- **Сметки:** `shared/lands.js` (без съдържание): `landAt(x,z)`, `landOfQuest(q)`, `questOrder`, `sourceOf(id)`, `landsWon(done)`, `nextLand(won)`, `eraOf(won)`, `isRisky(land,won,level)`, `SHAPES` (очертания в метри), `outerEdges(ids)`.
+- **Сървър:** `server/game/lands.js`. Само той определя `p.lands`: при влизане `restoreLands(запис, изпълнени)`, след предадена поръка `G.landsCheck(p)` (съобщение `toast` с `v: {land: ['LANDS', id], year}`, kind `boss`). Клиентът няма съобщение, с което да я смени.
+- **Запис:** `lands: [ids]` в записа и в снимката на героя. Спечеленото остава и след промяна в таблицата. Запис без полето е стар: смята се от поръките, а първата земя се дава, ако героят е изпълнил поръка извън нея. Донесен герой (`cleanHero`) се смята наново от поръките; от написаното в него важи най-много първата земя.
+- **Карта:** `client/js/ui/maplands.js`. `BORDER` е краят на света за ходене, не граница на държава, и не се рисува. Светли са спечелените и първата земя, следващата е очертана в червено, останалото е тъмно. Неспечелена земя не спира героя; започва ли над нивото му, предупреждава го веднъж.

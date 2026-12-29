@@ -20,7 +20,7 @@ export const landOfQuest = (q) => (q.land ? LANDS[q.land] : (() => { const c = P
 /** Поръките по реда на историята: по земя, вътре по ниво, после по реда в данните. */
 export const questOrder = Object.fromEntries(Object.values(QUESTS).map((q, i) => ({ q, i, l: LAND_LIST.indexOf(landOfQuest(q)) })).sort((a, b) => a.l - b.l || a.q.level - b.q.level || a.i - b.i).map(({ q }, n) => [q.id, n]));
 /** Какво казват изворите за поръката; '' = измислена е. */
-export const sourceOf = (id) => (Object.hasOwn(HISTORY, id) ? HISTORY[id] : '');
+export const sourceOf = (id) => (Object.hasOwn(HISTORY, id) ? HISTORY[id].text : '');
 
 const inOrder = (ids) => LAND_LIST.filter((l) => ids.has(l.id)).map((l) => l.id);
 /** Спечелените земи според изпълнените поръки. */

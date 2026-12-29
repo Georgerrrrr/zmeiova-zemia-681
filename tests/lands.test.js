@@ -26,7 +26,7 @@ test('проверката казва ясно какво е сбъркано', 
   broken((d) => { d.QUESTS.q_gligani.level = 30; }, /поръка „q_gligani“: ниво 30 е извън нивата на „pliska“/);
   broken((d) => { d.QUESTS.q_fire.land = 'luna'; }, /поръка „q_fire“: няма земя „luna“/);
   broken((d) => { d.QUESTS.q_gligani.requires = ['q_vampires']; }, /поръка „q_gligani“: иска „q_vampires“ от по-късната земя/);
-  broken((d) => { d.HISTORY.q_x = 'x'; }, /история „q_x“: няма такава поръка/);
+  broken((d) => { d.HISTORY.q_x = { id: 'q_x', text: 'x' }; }, /история „q_x“: няма такава поръка/);
 });
 test('всяко място е в земята си, поръките вървят по историята', () => {
   const at = (id) => landAt(POIS[id].x, POIS[id].z).id;
