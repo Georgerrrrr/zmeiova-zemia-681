@@ -3,6 +3,10 @@ main = "priyateli-worker.js"
 compatibility_date = "2026-06-01"
 workers_dev = true
 
+# Публичният код на официалния сървър (save-official/kod-na-sarvara.txt). Не е таен; без него никой не може да обяви официален свят.
+[vars]
+OFFICIAL_KEY = ""
+
 [[durable_objects.bindings]]
 name = "ZALA"
 class_name = "Zala"

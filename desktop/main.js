@@ -124,7 +124,7 @@ async function reloadGame() {
 /** Играта е затворена: включва сваленото, а нов лаунчер се пуска наново сам. */
 const idle = () => { if (!server) coolDown(); if (relaunch && !gameWin && !server) { app.relaunch(); app.quit(); return; } updater.settle(); updater.check(); };
 // Приятелите и пряката връзка с тях. Скритият прозорец се отваря чак при нужда.
-const FRIENDS_WEB = 'https://priyateli-681.zmeiova-zemia.workers.dev/p/';
+const FRIENDS_WEB = 'https://priyateli-681.zmeiova-zemia.workers.dev/p/', OFFICIAL = process.env.Z681_OFFICIAL || 'https://priyateli-681.zmeiova-zemia.workers.dev/official';
 let pal = ''; // покана за приятел, с която е пусната играта
 let friends = null, hidden = null, waiting = [];
 /** Към играта: има списък с приятели (менюто върху играч) или код за покана, който страницата праща на другия играч. */
@@ -279,6 +279,16 @@ handle('joinFriend', async (id) => {
   await enterBy(link); return { way: 'link' };
 }, true);
 handle('join', (address) => enterBy(address), true);
+/** Официалният свят: адресът му се сменя, затова всеки път се пита постоянната страница. → https адрес или null */
+async function officialAt() {
+  const r = await net.fetch(OFFICIAL, { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status));
+  const { url } = await r.json(); return typeof url === 'string' && /^https:\/\/[a-z0-9.-]+\.trycloudflare\.com$/.test(url) ? url : null;
+}
+handle('official', async () => ({ on: !!(await officialAt().catch(() => null)) }));
+handle('joinOfficial', async () => {
+  let url; try { url = await officialAt(); } catch (e) { throw new Error('Няма връзка с интернет или страницата не отговаря. Опитай пак след малко.', { cause: e }); }
+  if (!url) throw new Error('Официалният свят в момента не е пуснат. Опитай пак по-късно.'); await enterBy(url);
+}, true);
 async function enterBy(address) {
   signed();
   const origin = serverOrigin(address);

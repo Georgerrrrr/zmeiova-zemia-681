@@ -24,11 +24,11 @@ export async function backup(url, dir, at = new Date(), keep = KEEP) {
 
 async function main() {
   const env = process.env, dir = path.resolve(env.SAVE_DIR || path.join(ROOT, 'save-official')), port = env.PORT || '8681';
-  let child = null, stopping = false, quick = 0, tunnel = null;
+  let child = null, stopping = false, quick = 0, tunnel = null, news = null;
   console.log(`Официален свят. Папка: ${dir}\nПускам базата данни...`);
   const local = env.DATABASE_URL ? null : await startLocal(dir, +(env.DB_PORT || 5681)), url = env.DATABASE_URL || local.url;
   const copy = () => backup(url, dir).then((f) => f && console.log(`Резервно копие: ${f}`), (e) => console.error('Резервното копие не успя:', e.message));
-  const end = async (code) => { tunnel?.stop(); if (code === 0) await copy(); if (code === 0 || local?.started) await local?.stop(); process.exit(code); };
+  const end = async (code) => { await news?.stop(); tunnel?.stop(); if (code === 0) await copy(); if (code === 0 || local?.started) await local?.stop(); process.exit(code); };
   const run = () => {
     const from = Date.now(); child = fork(path.join(ROOT, 'official', 'run.js'), [], { env: { ...env, DATABASE_URL: url, SAVE_DIR: dir, PORT: port, HOST: env.HOST || '127.0.0.1' }, stdio: 'inherit' });
     child.on('exit', (code) => {
@@ -43,8 +43,13 @@ async function main() {
   for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => { stopping = true; if (child && process.platform !== 'win32') child.kill(s); });
   await copy(); setInterval(copy, EVERY_MS); run();
   if (env.LINK === '1') {
-    const { openTunnel } = await import('../desktop/tunnel.js'), bin = path.join(ROOT, 'desktop', 'bin', process.platform === 'win32' ? 'win/cloudflared.exe' : 'linux/cloudflared');
-    tunnel = openTunnel({ bin, port: +port, log: path.join(dir, 'link.log'), onState: (s) => console.log(s.state === 'ready' ? `\n  ЛИНК ЗА ПРИЯТЕЛИ: ${s.url}\n` : s.state === 'failed' ? 'Линкът не стана. Играта на този компютър работи.' : 'Правя линк за приятели...') });
+    const { openTunnel } = await import('../desktop/tunnel.js'), { createAnnouncer } = await import('./objava.js'), bin = path.join(ROOT, 'desktop', 'bin', process.platform === 'win32' ? 'win/cloudflared.exe' : 'linux/cloudflared');
+    const open = () => { if (!stopping) tunnel = openTunnel({ bin, port: +port, log: path.join(dir, 'link.log'), onState: (s) => {
+      console.log(s.state === 'ready' ? `\n  ЛИНК ЗА ПРИЯТЕЛИ: ${s.url}\n` : s.state === 'failed' ? 'Линкът не стана. Играта на този компютър работи. Опитвам пак след минута.' : 'Правя линк за приятели...');
+      if (s.state === 'ready') news.set(s.url); else news.set(null);
+      if (s.state === 'failed') setTimeout(() => tunnel?.retry(), 60e3);
+    } }); };
+    news = createAnnouncer({ dir, ...(env.OFFICIAL_URL ? { where: env.OFFICIAL_URL } : {}), onDead: () => { tunnel?.stop(); open(); } }); open();
   }
 }
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch((e) => { console.error(e.message); process.exit(1); });
