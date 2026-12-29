@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { spawnSync } from 'node:child_process';
 import pg from 'pg';
 import { createGame } from '../server/game/game.js';
 import { openDb, exportWorld, importWorld, overview, heroHistory, restoreHero, readErased, STEPS } from './db.js';
@@ -91,6 +92,20 @@ test('изтрит от играча акаунт: няма го в базата
   // стара база, върната цяла: чисти се при пускане
   const file = path.join(dir, 'iztriti.json'); await sql("DELETE FROM world WHERE key = 'erased'"); assert.equal((await importWorld(url, copy(), { replace: true })).skipped, undefined); assert.ok((await sql("SELECT 1 FROM heroes WHERE name = 'Изтрий'")).length); assert.ok(fs.existsSync(file));
   w = await world(); assert.ok(w.join('iztriy', 'login').log.some((m) => m.t === 'error')); await w.g.save(); await w.db.close(); await gone();
+});
+
+test('повреден списък на изтритите: сървърът го поправя от базата, внасянето спира', async () => {
+  const file = path.join(dir, 'iztriti.json'), one = ['a'.repeat(64), 5], two = ['b'.repeat(64), 6], err = console.error, aside = () => fs.readdirSync(dir).filter((n) => n.startsWith('iztriti.json.povreden-')), inDb = async () => (await exportWorld(url)).erased || [];
+  const base = (await inDb()).length, start = async () => { const w = await world(); await w.g.save(); await w.db.close(); }; console.error = () => {};
+  try {
+    const good = readErased(dir); fs.writeFileSync(file, JSON.stringify([...good, one])); await start(); assert.ok(readErased(dir).some((e) => e[0] === one[0]), 'каквото е само във файла, остава');
+    await sql("UPDATE world SET data = $1::json WHERE key = 'erased'", [JSON.stringify([...good, two])]); let n = 0;
+    for (const bad of ['', '{"a":', '{}', 'null', '[["къс",1]]', '[5]']) { fs.writeFileSync(file, bad); assert.throws(() => readErased(dir), { code: 'ERASED' }); await start(); assert.ok(readErased(dir).some((e) => e[0] === two[0]), 'възстановен от базата'); assert.ok(++n && aside().length >= 1); }
+    fs.writeFileSync(file, '[[');
+    const run = () => { const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'import.js'), path.join(dir, 'няма.json.gz'), '--replace'], { env: { ...process.env, SAVE_DIR: dir, DATABASE_URL: url }, encoding: 'utf8' }); return [r.status, r.stderr]; };
+    const f = await backup(url, dir, new Date(3.1e12)); fs.renameSync(f, path.join(dir, 'няма.json.gz')); const was = JSON.stringify(plain(await exportWorld(url))), [code, say] = run(); assert.equal(code, 1); assert.match(say, /повреден[\s\S]*Нищо не е внесено/); assert.equal(JSON.stringify(plain(await exportWorld(url))), was);
+    fs.rmSync(file); await start(); assert.ok(readErased(dir).some((e) => e[0] === two[0]), 'липсващ файл се прави наново'); assert.equal(run()[0], 0, 'с цял списък внася'); assert.ok((await inDb()).length > base);
+  } finally { console.error = err; }
 });
 
 test('историята над 30 дни се чисти и докато сървърът работи', async () => {

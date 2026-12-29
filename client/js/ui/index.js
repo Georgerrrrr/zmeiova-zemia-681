@@ -30,7 +30,7 @@ export function createUI({ root, state, bus, net, actions }) {
   root.classList.add('ui'); if (state.isTouch) root.classList.add('is-touch');
   const wins = {}, open = new Set(), layer = h('div', { class: 'wins' }); let z = 10, pending = new Set(), modal = null;
   const small = () => innerWidth < 760 || innerHeight < 480;
-  const ctx = { root, state, bus, net, actions, open: openW, toggle, close, closeAll, isOpen: (id) => open.has(id), confirm, askQty,
+  const ctx = { root, state, bus, net, actions, open: openW, toggle, close, closeAll, isOpen: (id) => open.has(id), confirm, sheet, askQty,
     toast: (t, k) => hud.toast(t, k), hudDirty: () => hud.dirtyTrack(), sfx(n) { try { actions.audio?.ui?.(n); } catch { /* без звук */ } },
     bar: () => Array.from({ length: 20 }, (_, i) => state.me?.bar?.[i] ?? null),
     setBar(b) { state.me.bar = b; net.send({ t: 'setBar', bar: b }); mark(['bar']); },
@@ -99,6 +99,12 @@ export function createUI({ root, state, bus, net, actions }) {
     modal?.(); const prev = document.activeElement, done = (v) => { bg.remove(); modal = null; prev?.focus?.(); if (v) onOk(); }, ok = btn(okText, () => done(true), danger ? 'red' : 'gold');
     const bg = h('div', { class: 'modal', role: 'alertdialog', 'aria-modal': 'true', onpointerdown: (e) => { if (e.target === bg) done(false); }, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Escape') done(false); if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') done(true); if (e.key === 'Tab') { const f = [...bg.querySelectorAll('button,input')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); } } }, h('div', { class: 'win-mini' }, content, h('div', { class: 'acts end' }, btn(T('Отказ'), () => done(false)), ok)));
     root.append(bg); modal = () => done(false); (bg.querySelector('input') || ok).focus();
+  }
+  /** Прозорец със свое съдържание и само „Затвори“; работи и преди влизането в света. */
+  function sheet(title, content) {
+    modal?.(); const prev = document.activeElement, done = () => { bg.remove(); modal = null; prev?.focus?.(); };
+    const bg = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': title, onpointerdown: (e) => { if (e.target === bg) done(); }, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Escape') done(); if (e.key === 'Tab') { const f = [...bg.querySelectorAll('button,input')], i = f.indexOf(document.activeElement); e.preventDefault(); f[(i + (e.shiftKey ? f.length - 1 : 1)) % f.length].focus(); } } }, h('div', { class: 'win-mini sheet' }, content, h('div', { class: 'acts end' }, btn(T('Затвори'), done, 'small'))));
+    root.append(bg); modal = done; bg.querySelector('input')?.focus();
   }
   function confirm(text, fn, okText = T('Да'), icon) { dialog(h('p', null, icon ? itemSlot(icon) : null, text), fn, okText, true); }
   function askQty(title, max, val, fn) { let v = Math.max(1, val); const n = h('b', { class: 'n' }, v), i = h('input', { type: 'range', min: 1, max, value: v, 'aria-label': T('Брой'), oninput: () => { v = +i.value; n.textContent = v; } }); dialog(h('div', null, h('p', null, title), h('div', { class: 'buy' }, i, n)), () => fn(v), T('Готово')); }

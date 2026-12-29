@@ -13,6 +13,7 @@ import path from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { openTunnel } from './tunnel.js';
 import { createFriends } from './friends.js';
+import { pruneReports } from '../server/reports.js';
 import { createDirect } from './direct.js';
 import { DEFAULT_PORT, lanAddresses, serverOrigin, pickPort, noAnswer, INVITE, inviteFrom, friendFrom } from './net-util.js';
 
@@ -306,6 +307,8 @@ handle('friendAdd', async (name) => { const code = friendFrom([name]), r = code 
 handle('friendLink', async () => { const r = await friends.code(); if (r.error) throw new Error(r.error); const url = FRIENDS_WEB + r.code; clipboard.writeText(url); return url; });
 handle('friendAccept', (id) => { friends.accept(Number(id)); });
 handle('friendDrop', (id) => { friends.drop(Number(id)); });
+handle('friendsErase', async () => { const r = await friends.erase(); if (r.error) throw new Error(r.error); });
+handle('friendsBack', () => { signed(); friends.back(); });
 handle('mode', (m) => { if (MODES.includes(m)) writePrefs({ mode: m }); });
 handle('solo', async () => { signed(); const s = await startWorld('solo', DEFAULT_PORT); await openGame(`http://127.0.0.1:${s.port}`); }, true);
 /** С приятели: светът тръгва и домакинът влиза веднага; линкът се прави на заден план и идва в играта. */
@@ -404,7 +407,9 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); shell.open
     const { REPORT_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
     reports = createReports({ dir: REPORTS, vault, receiver: receiverUrl(REPORT_URL), api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
     const { FRIENDS_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
-    friends = createFriends({ url: process.env.Z681_FRIENDS || (app.isPackaged ? FRIENDS_URL : ''), me: () => accounts.forFriends(), onState: (s) => { launcher?.webContents.send('friends', s); tellFriendly(); }, onRtc: (m) => direct.letter(m) }); if (pal) friends.use(pal); friends.start(); powerMonitor.on('resume', () => setTimeout(() => friends.start(), 3000)); app.on('browser-window-focus', () => friends.wake());
+    friends = createFriends({ url: process.env.Z681_FRIENDS || (app.isPackaged ? FRIENDS_URL : ''), me: () => accounts.forFriends(), onState: (s) => { launcher?.webContents.send('friends', s); tellFriendly(); }, onRtc: (m) => direct.letter(m),
+      left: () => (readPrefs().friendsLeft || []).includes(accounts.current()?.key), setLeft: (on) => { const k = accounts.current()?.key; if (k) writePrefs({ friendsLeft: [...(readPrefs().friendsLeft || []).filter((x) => x !== k), ...(on ? [k] : [])].slice(-20) }); } }); if (pal) friends.use(pal); friends.start(); powerMonitor.on('resume', () => setTimeout(() => friends.start(), 3000)); app.on('browser-window-focus', () => friends.wake());
+    const old = () => pruneReports(REPORTS); old(); setInterval(old, 6 * 3600e3).unref?.(); // над 90 дни
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
     if (movable && !path.resolve(GAME).startsWith(path.resolve(shellApp.home))) try { settleHome({ home: shellApp.home, installed: INSTALLED }); } catch (e) { console.error('[папка]', e.message); }
     fs.rm(path.join(DATA, 'instalator'), { recursive: true, force: true }, () => {});

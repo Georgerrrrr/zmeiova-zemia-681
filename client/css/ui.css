@@ -454,3 +454,8 @@ a{color:var(--gold2)}
 }
 /* какво иска целта: дар за олтара и „само нощем“ */
 .objs .need{font-size:14px;margin-left:14px}.objs .need.now,.objs .need.now .ico{color:#2b4a86}.tq .need{padding-left:9px}.tq .need:not(.done){color:#d9cda9}.tq .need.now{color:#bcd3ff}
+/* Акаунтът преди влизане в света */
+.win-mini.sheet{width:min(560px,100%);max-height:calc(100dvh - 32px);overflow:auto}.win-mini.sheet p.snote{display:block;padding:6px 0!important}.win-mini.sheet form{display:grid;gap:8px}.topbar .btn[hidden],.langs2 .btn[hidden]{display:none}
+.front>.topbar:has(~.create),.front>.topbar:has(~.select){grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:auto}
+.front>.langs2{position:absolute;right:16px;top:14px;z-index:5;display:flex;gap:8px;align-items:center}
+@media(max-width:760px){.front>.topbar:has(~.create){grid-auto-flow:column}.front:has(>.create)>.langs2{right:8px;top:auto;bottom:calc(8px + env(safe-area-inset-bottom))}.front:has(>.create)>.langs2>.langs{display:none}}

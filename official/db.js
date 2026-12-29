@@ -44,8 +44,23 @@ const PRIVATE = new Set(['epoch', 'heroKey', 'erased']); // служебни р�
 const ERASED = 'iztriti.json', markOf = (a) => createHash('sha256').update(`681|${a.key}|${a.created}`).digest('hex');
 const cleanErased = (l) => (Array.isArray(l) ? l : []).filter((e) => Array.isArray(e) && /^[0-9a-f]{64}$/.test(e[0]) && Number.isFinite(e[1])).map(([h, at]) => [h, at]);
 const joinErased = (...lists) => [...new Map(lists.flatMap(cleanErased))];
-/** Списъкът стои и до базата, за да важи и ако самата база се загуби. */
-export function readErased(dir) { try { return cleanErased(JSON.parse(fs.readFileSync(path.join(dir, ERASED), 'utf8'))); } catch { return []; } }
+/** Списъкът стои и до базата, за да важи и ако самата база се загуби. Няма файл = няма изтрити; нечетимият файл е грешка, а не празен списък. */
+export function readErased(dir) {
+  const f = path.join(dir, ERASED); let raw; try { raw = fs.readFileSync(f, 'utf8'); } catch (e) { if (e.code === 'ENOENT') return []; throw Object.assign(new Error(`Списъкът на изтритите акаунти не се чете: ${f} (${e.code || e.message})`), { code: 'ERASED' }); }
+  let l; try { l = JSON.parse(raw.replace(/^\uFEFF/, '')); } catch { /* не е JSON */ } const ok = cleanErased(l);
+  if (!Array.isArray(l) || ok.length !== l.length) throw Object.assign(new Error(`Списъкът на изтритите акаунти е повреден: ${f}`), { code: 'ERASED' });
+  return ok;
+}
+/** При пускане: обединява файла със списъка от базата и го записва наново. Повреденият остава настрана под друго име. */
+function mendErased(dir, inDb) {
+  const f = path.join(dir, ERASED); let own = [], safe = true;
+  try { own = readErased(dir); } catch (e) {
+    console.error(`${e.message}. Ползвам списъка от базата (${inDb.length}).`); const to = `${f}.povreden-${Date.now()}`;
+    try { fs.renameSync(f, to); console.error(`Повреденият файл е запазен като ${to}.`); } catch (x) { safe = false; console.error('Повреденият файл не можа да се премести и не го пипам:', x.message); }
+  }
+  const all = joinErased(inDb, own); if (safe && (all.length !== own.length || !fs.existsSync(f)) && all.length) try { writeErased(dir, all); } catch (e) { console.error('Списъкът на изтритите не се записа до базата:', e.message); }
+  return all;
+}
 export function writeErased(dir, list) { const f = path.join(dir, ERASED); fs.writeFileSync(f + '.tmp', JSON.stringify(list), { mode: 0o600 }); fs.renameSync(f + '.tmp', f); }
 /** Маха от света изтритите акаунти с всичко тяхно. → махнатите акаунти */
 export function dropErased(d, erased) {
@@ -114,7 +129,7 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
     } catch (e) { await n.end().catch(() => {}); throw e; }
   }
   await open();
-  let erased = joinErased(last.world.has('erased') ? JSON.parse(last.world.get('erased')) : [], readErased(dir)), forget = []; // forget: изтрити, които още не са записани в базата
+  let erased = mendErased(dir, last.world.has('erased') ? cleanErased(JSON.parse(last.world.get('erased'))) : []), forget = []; // forget: изтрити, които още не са записани в базата
   const load = () => { const d = toWorld(last); return d && { d, out: dropErased(d, erased) }; };
   for (const a of load()?.out || []) forget.push({ key: a.key }); // върната отвън стара база
   let key = last.world.has('heroKey') ? JSON.parse(last.world.get('heroKey')) : null;
