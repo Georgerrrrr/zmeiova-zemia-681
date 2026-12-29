@@ -68,9 +68,9 @@ async function main() {
     const open = () => { if (stopping) return; if (at) { tunnel = openFixed({ bin, port: +port, dir, at, onState: (s) => {
       console.log(s.state === 'ready' ? 'Постоянният адрес работи.' : 'Отварям постоянния адрес...'); news.set(s.state === 'ready' ? s.url : null);
     } }); return; } tunnel = openTunnel({ bin, port: +port, log: path.join(dir, 'link.log'), waitMs: 180e3 /* Cloudflare понякога показва адреса чак след две минути */, onState: (s) => {
-      console.log(s.state === 'ready' ? `\n  ЛИНК ЗА ПРИЯТЕЛИ: ${s.url}\n` : s.state === 'failed' ? 'Линкът не стана. Играта на този компютър работи. Опитвам пак след минута.' : 'Правя линк за приятели...');
+      console.log(s.state === 'ready' ? `\n  ЛИНК ЗА ПРИЯТЕЛИ: ${s.url}\n` : s.state === 'failed' ? `Линкът не стана. Играта на този компютър работи. Опитвам пак след ${s.busy ? '10 минути' : 'минута'}.` : 'Правя линк за приятели...');
       if (s.state === 'ready') news.set(s.url); else news.set(null);
-      if (s.state === 'failed') setTimeout(() => tunnel?.retry(), 60e3);
+      if (s.state === 'failed') setTimeout(() => tunnel?.retry(), s.busy ? 600e3 : 60e3);
     } }); };
     news = createAnnouncer({ dir, ...(env.OFFICIAL_URL ? { where: env.OFFICIAL_URL } : {}), onDead: () => { tunnel?.stop(); open(); } }); open();
   }

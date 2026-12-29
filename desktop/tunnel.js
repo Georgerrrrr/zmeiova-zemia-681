@@ -72,8 +72,8 @@ export function openTunnel({ bin, port, onState, waitMs = 50000, steady = 700, l
       say({ state: 'ready', url: st.url, unchecked: true }); // домашният DNS може да бави отговора, а за приятелите линкът да работи
     };
     p.stdout.on('data', read); p.stderr.on('data', read);
-    const again = () => { if (proc !== p) return; proc = null; if (stopped) return; if (++tries > 4) return say({ state: 'failed' }); timer = setTimeout(run, 2000 * tries); };
-    p.on('error', again); p.on('exit', again);
+    const again = () => { if (proc !== p) return; proc = null; if (stopped) return; const busy = /failed with status 429/.test(text); /* Cloudflare: твърде много нови линкове; бързите опити само удължават отказа */ if (busy || ++tries > 4) return say({ state: 'failed', busy }); timer = setTimeout(run, 2000 * tries); };
+    p.on('error', again); p.on('close', again);
   }
   run();
   return { retry() { if (!proc && !stopped) { clearTimeout(timer); tries = dead = 0; run(); } }, stop() { stopped = true; clearTimeout(timer); proc?.kill(); proc = null; } };

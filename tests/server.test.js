@@ -372,6 +372,10 @@ test('линк за приятели: адресът се разпознава �
     fs.writeFileSync(bin, `#!/bin/sh\n[ "$1" = --config ] && [ -f "$2" ] || exit 1; if [ ! -f "${mark}" ]; then touch "${mark}"; exit 1; fi\nprintf "https://a-b-c.trycl" >&2; sleep 0.2; echo "oudflare.com" >&2; echo "Registered tunnel connection" >&2; exec sleep 30\n`, { mode: 0o755 });
     let t, asked = 0; const url = await new Promise((ok, no) => { t = openTunnel({ bin, port: 1, waitMs: 1200, exists: async () => { if (asked++ < 3) throw new Error('ENOTFOUND'); return true; } /* първият адрес не се появява: иска нов */, check: async () => true, onState: (s) => { if (s.state === 'ready') ok(s.url); if (s.state === 'failed') no(new Error('failed')); } }); }); assert.equal(url, 'https://a-b-c.trycloudflare.com'); t.stop();
   }
+  if (process.platform !== 'win32') { // Cloudflare отказва заради много нови линкове: без бързи повторения
+    const no = path.join(dir, 'cf429'), n = path.join(dir, 'broi'); fs.writeFileSync(no, `#!/bin/sh\necho x >> "${n}"; echo "quick tunnel provisioning failed with status 429" >&2; exit 1\n`, { mode: 0o755 });
+    const s = await new Promise((ok) => openTunnel({ bin: no, port: 1, onState: (q) => q.state !== 'starting' && ok(q) })); assert.deepEqual(s, { state: 'failed', busy: true }); assert.equal(fs.readFileSync(n, 'utf8').trim().split('\n').length, 1);
+  }
   const none = await new Promise((ok) => openTunnel({ bin: path.join(dir, 'nyama'), port: 1, onState: (s) => s.state !== 'starting' && ok(s.state) })); assert.equal(none, 'failed'); fs.rmSync(dir, { recursive: true, force: true });
 });
 
