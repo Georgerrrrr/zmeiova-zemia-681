@@ -3,10 +3,10 @@ import { kill, collect, escort, visit, carry, Q, inLand } from './kit.js';
 import { PATHS } from '../paths.js';
 
 export default [
-  Q('q_odesos', 9, 'Солен вятър', 'boila_telets>kapitan_diza', ['q_dorostol'], [carry('kapitan_diza', 'Рогът на речната стража')], 0.25, '',
+  Q('q_odesos', 11, 'Солен вятър', 'boila_telets>kapitan_diza', ['q_dorostol'], [carry('kapitan_diza', 'Рогът на речната стража')], 0.25, '',
     'Свърши ли тук, пътят ти е на югоизток, към морето. В Одесос старата Диза знае всеки кораб и всяка лъжа по брега. Занеси ѝ този рог: два пъти изсвири ли, моите хора слизат по реката. Ханът иска и морето да е наше.',
     'Ханът иска морето? Да си го вземе. Само че първо трябва да попита онези, които вече живеят в него.', true),
-  Q('q_salt', 9, 'Каменната гора', 'solar_velko', [], [visit('pobiti_kamani'), collect('salt', 6)], 0.45, 'pastarma:3',
+  Q('q_salt', 11, 'Каменната гора', 'solar_velko', [], [visit('pobiti_kamani'), collect('salt', 6)], 0.45, 'pastarma:3',
     'Край пътя стърчат камъни, побити сякаш от великан. Мини през тях за късмет, после събери сол по брега. Месо без сол е само спомен за месо.',
     'Бяла, едра, хубава. Ето ти сушено месо. Вече знаеш защо трае.'),
   Q('q_shtipan', 12, 'Камъкът, който ходи', 'solar_velko', ['q_salt'], [kill('shtipan', 1)], 0.5, 'pastarma:4 potion_heal_2:2',
@@ -18,7 +18,7 @@ export default [
   Q('q_e_vardan', 11, 'Стока за кервана', 'kapitan_diza', ['q_odesos'], [escort('kapitan_diza', 'putnik_vardan', 'pobiti_kamani', PATHS.q_e_vardan, [0.45, 'pirat', 2], [0.8, 'pirat', 1])], 0.6, 'bag_10 potion_heal_2:2',
     'Вардан носи стока за кервана, който чака при побитите камъни. Пиратите надушват пълен вързоп по-добре от кучета. Изпрати го дотам. Извадят ли ножове, застани отпред. Той ще се скрие зад теб, честен човек е.',
     'Керванът тръгна пълен, а Вардан още те хвали. Каза, че половината печалба е твоя. Е, добре, не половината.'),
-  Q('q_feathers', 10, 'Пера за стрели', 'kozhar_grod', [], [collect('feather', 8), collect('finewood', 4)], 0.35, 'horn:2 leather:4',
+  Q('q_feathers', 11, 'Пера за стрели', 'kozhar_grod', [], [collect('feather', 8), collect('finewood', 4)], 0.35, 'horn:2 leather:4',
     'Лък без стрели е пръчка с връв. Донеси ми пера от морски орел и здраво дърво от бреза или бук.',
     'Прави, леки, хубави. Орелът не го ли беше яд?'),
   Q('q_pirates', 13, 'Чуждо знаме', 'kapitan_diza', ['q_vodnici'], [kill('pirat', 8), kill('kapitan_kosta', 1)], 0.65, 'potion_heal_2:2',
@@ -37,7 +37,7 @@ export default [
   inLand('pliska', Q('q_lamya', 17, 'Трите гърла', 'letopisets_teofan', ['q_chronicle'], [kill('boss_lamya', 1)], 0.7, 'gift_lamya:2 potion_heal_2:4',
     'При нос Тиризис ламя затиска изворите и иска по мома за глътка вода. Остави на олтара пет черни перли от водниците и тя ще излезе. Не стой пред главите ѝ, нито до опашката.',
     'Водата тече! Ще пиша, че е било чудо. Ти ще знаеш, че е било работа.', true)),
-  Q('q_crabs', 9, 'Щипки по солниците', 'solar_velko', [], [kill('rak', 8), collect('crab_shell', 4)], 0.5, 'potion_heal_1:4',
+  Q('q_crabs', 11, 'Щипки по солниците', 'solar_velko', [], [kill('rak', 8), collect('crab_shell', 4)], 0.5, 'potion_heal_1:4',
     'Раците излязоха на солниците и режат въжетата, все едно им плащат. Махни осем и ми остави черупките: стрити, те белят солта.',
     'Тихо стана. Чак сега чувам колко е шумно морето.'),
   Q('q_pearls', 12, 'Сълзите на водника', 'kapitan_diza', ['q_vodnici'], [collect('black_pearl', 4), collect('reed', 6)], 0.45, 'potion_heal_2:3',

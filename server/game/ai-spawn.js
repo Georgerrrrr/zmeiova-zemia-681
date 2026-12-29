@@ -29,12 +29,12 @@ function plan(deps) {
   const rnd = mulberry(WORLD_SEED ^ 0x681), int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const pois = Object.values(POIS), cities = pois.filter((p) => p.kind === 'city'), altars = pois.filter((p) => p.kind === 'altar');
   const start = cities.find((c) => c.start) || cities[0] || { x: 0, z: 0, radius: 60 };
+  const cradle = regionAt(start.x, start.z), NEAR = 1.5;
   const dry = (x, z) => isWalkable(x, z) && !inSafeZone(x, z) && waterAt(x, z) - heightAt(x, z) < 0.25;
   const cityGap = (x, z) => { let d = 1e9; for (const c of cities) d = Math.min(d, Math.hypot(c.x - x, c.z - z) - c.radius); return d; };
-  /** Ниво на мястото: около столицата расте на пръстени, другаде идва от близките места. */
-  const levelOf = (x, z, region) => {
-    for (const c of cities) if (c.level === 1 && region === regionAt(c.x, c.z)) { const d = Math.hypot(x - c.x, z - c.z), near = (c === start ? 1 : 3.2) + (d - c.radius - 40) / 95; if (c === start || d < 600) return clamp(near, 1, 5); } // около първите два града нивото расте на пръстени; в Плиска героят идва от Онгъла на ниво 4–5
-    let s = 0, w = 0; for (const p of pois) if (p.level) { const k = 1 / (1 + ((p.x - x) ** 2 + (p.z - z) ** 2) / 1e4) ** 1.5; s += p.level * k; w += k; } return w ? s / w : 1;
+  /** Ниво на мястото: идва от близките места; до първия стан е 1 и расте навън, за да започне новият герой с най-слабите. */
+  const levelOf = (x, z) => {
+    let s = 0, w = 0; for (const p of pois) if (p.level) { const k = 1 / (1 + ((p.x - x) ** 2 + (p.z - z) ** 2) / 1e4) ** 1.5; s += p.level * k; w += k; } const near = 1 + Math.max(0, Math.hypot(x - start.x, z - start.z) - start.radius - 40) / 30; return Math.min(near, w ? s / w : 1);
   };
 
   // ---------- клетки ----------
@@ -54,12 +54,12 @@ function plan(deps) {
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = px(i), z = pz(j); if (real ? !WORLD.inBounds(x, z) : !dry(x, z)) continue;   // стръмното и заетото се отсяват при самото място, тук би струвало секунди
     const out = cityGap(x, z); if (out < 24) continue;
-    if (pois.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'altar' ? p.radius + 28 : camps.has(p.id) ? p.radius + 30 : 0))) continue;
+    if (pois.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'altar' ? p.radius + 28 : camps.has(p.id) ? p.radius + 30 : p.hub ? p.radius + 34 : 0))) continue;
     const y = heightAt(x, z); if (real && waterAt(x, z) - y >= 0.25) continue;
     const region = regionAt(x, z), d = human[j * W + i], home = Math.hypot(x - start.x, z - start.z) - start.radius;
     // гъсто край пътища, градове и места за поръки; рядко в дивото и по голите върхове
     const dens = clamp(1.1 - (d - 60) / 280, 0.35, 1) * (d < 60 ? 2.4 : 1) * (y > 130 ? 0.6 : 1) * (home < 330 ? 1.6 : 1);
-    (cells[region] ||= []).push({ x, z, region, y, d, out, road: roadDist(x, z), wet: water[j * W + i], wood: forestAt(x, z), dens: Math.sqrt(dens), lvl: levelOf(x, z, region) });
+    (cells[region] ||= []).push({ x, z, region, y, d, out, road: roadDist(x, z), wet: water[j * W + i], wood: forestAt(x, z), dens: Math.sqrt(dens), lvl: levelOf(x, z) });
   }
   for (const l of Object.values(cells)) { const s = l.map((c) => c.y).sort((a, b) => a - b); for (const c of l) { let a = 0, b = s.length; while (a < b) { const m = (a + b) >> 1; if (s[m] < c.y) a = m + 1; else b = m; } c.high = a / s.length; } }
   /** Колко вида си обича мястото, 0..1. */
@@ -131,6 +131,7 @@ function plan(deps) {
     const kind = kindOf(def), shore = real && def.habitat === 'water' && pool.some((c) => c.wet < 30) ? (def.model.shape === 'crab' ? 22 : 45) : 0; const strong = def.level[0] > 5; let best = null, bs = 0; // силните не се заселват край първите градове; водните създания не се отдалечават от водата
     for (let k = 0, seen = 0; k < 900 && (seen < 36 || !best); k++) {
       const c = pool[Math.floor(rnd() * pool.length)]; if (den && c.d < DEN || shore && c.wet > shore) continue;
+      if (real && c.region === cradle && c.lvl !== clamp(c.lvl, def.level[0] - NEAR, def.level[1] + NEAR)) continue; // в началната земя новият герой не среща силни врагове до стана
       if (kind === 'hostile' ? c.road < ROAD.hostile || c.out < 42 : c.road < ROAD.calm) continue;
       const x = c.x + (rnd() - 0.5) * GRID, z = c.z + (rnd() - 0.5) * GRID;
       if (roadDist(x, z) < ROAD[kind] || cityGap(x, z) < 20 || strong && young.some((p) => Math.hypot(p.x - x, p.z - z) < 260) || regionAt(x, z) !== c.region) continue;

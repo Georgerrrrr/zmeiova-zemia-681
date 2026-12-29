@@ -13,7 +13,7 @@ const XP = (L) => 18 + 10 * L;
 const drop = (text) => text.split(' ').filter(Boolean).map((p) => { const [item, chance, q = '1'] = p.split(':'), [min, max = min] = q.split('-').map(Number); return { item, chance: +chance, min, max }; });
 
 /** Чанти: падат навсякъде по малко, в Лудогорие (първата област) много по-често, големите са от елити и босове. */
-const NOVICE_BAGS = { ongal_gligan: 'bag_6:0.1 bag_8:0.04', ongal_valk: 'bag_6:0.1 bag_8:0.05', ongal_smok: 'bag_6:0.08 bag_8:0.03', ongal_razuznavach: 'bag_6:0.12 bag_8:0.05', ongal_stratiot: 'bag_6:0.1 bag_8:0.06', ongal_kentarh: 'bag_10:0.5 bag_12:0.3', ongal_kosuta: 'bag_6:0.03', gligan: 'bag_6:0.1 bag_8:0.04', valk: 'bag_6:0.1 bag_8:0.06 bag_10:0.02', stopan: 'bag_8:0.08 bag_10:0.03', nava: 'bag_8:0.08 bag_10:0.04', karakondzhulche: 'bag_8:0.1 bag_10:0.06 bag_12:0.01',
+const NOVICE_BAGS = { ongal_gligan: 'bag_6:0.1 bag_8:0.04', ongal_valk: 'bag_6:0.1 bag_8:0.05', ongal_smok: 'bag_6:0.08 bag_8:0.03', ongal_razuznavach: 'bag_6:0.12 bag_8:0.05', ongal_stratiot: 'bag_6:0.1 bag_8:0.06', ongal_kentarh: 'bag_10:0.5 bag_12:0.3', ongal_kosuta: 'bag_6:0.03', ongal_orel: 'bag_6:0.05', ongal_elen: 'bag_6:0.05', ongal_edinak: 'bag_8:0.08 bag_10:0.02', ongal_sekach: 'bag_8:0.08 bag_10:0.02', ongal_podpalvach: 'bag_6:0.1 bag_8:0.06', ongal_konnik: 'bag_8:0.1 bag_10:0.04', ongal_dezertyor: 'bag_8:0.1 bag_10:0.04', gligan: 'bag_6:0.1 bag_8:0.04', valk: 'bag_6:0.1 bag_8:0.06 bag_10:0.02', stopan: 'bag_8:0.08 bag_10:0.03', nava: 'bag_8:0.08 bag_10:0.04', karakondzhulche: 'bag_8:0.1 bag_10:0.06 bag_12:0.01',
   razboinik: 'bag_6:0.14 bag_8:0.12 bag_10:0.06 bag_12:0.02', kosuta: 'bag_6:0.03', voivoda_dragul: 'bag_10:0.5 bag_12:0.35 bag_16:0.05', krivozub: 'bag_10:0.6 bag_12:0.3 bag_16:0.05', boss_karakondzhul: 'bag_12:0.6 bag_16:0.15' };
 const bagsOf = (id, human, o) => NOVICE_BAGS[id] || (o.behavior === 'escort' ? '' : o.boss ? 'bag_12:0.5 bag_16:0.4' : o.elite ? 'bag_10:0.35 bag_12:0.25 bag_16:0.05' : human ? 'bag_8:0.04 bag_10:0.03 bag_12:0.012' : 'bag_6:0.02 bag_8:0.015 bag_10:0.008');
 
@@ -67,26 +67,33 @@ function smallLoot(m) {
     ...(m.dungeon ? [] : pick('blue', m.elite ? 0.25 : 0.01 * rarity(m.count), BLUES.find(([to]) => (m.level[0] + m.level[1]) / 2 <= to)[1]))];
 }
 
-/** Онгъл: първата земя, нива 1–5. Ромеите стоят само при Дунав; щурмът на вала вика същите (ai-defend). */
+/** Онгъл: началната земя, нива 1–10. На север от вала са зверове за 1–6, при реката ромеи за 4–9, отвъд Дунав е за 8–10. Щурмът на вала вика същите ромеи (ai-defend). */
 const ONGAL = [
   mob('ongal_kosuta', 'Лиманска кошута', [1, 2], ['ongal'], 20, 'deer', ['#b07c44', '#f0e4cc'], 'meat:1:1-2 hide:0.9 horn:0.08', { habitat: 'open', ...passive, hp: 0.46, dps: 0.4, speed: 5, xp: 0.6 }),
   mob('ongal_gligan', 'Лимански глиган', [1, 2], ['ongal'], 44, 'boar', ['#4e3e30', '#8a7458'], 'meat:0.9:1-2 hide:0.8 fang:0.15 bone:0.4', { ...neutral, dps: 0.74, respawn: 35, model: { scale: 0.85 } }),
   mob('ongal_valk', 'Тръстиков вълк', [1, 3], ['ongal'], 26, 'wolf', ['#8a8468', '#d0c8ac'], 'hide:0.7 wool:0.7:1-2 fang:0.3 meat:0.4 bone:0.3', { pack: PACK, habitat: 'forest', dps: 1.05, as: 1.7, speed: 6.2 }),
-  mob('ongal_smok', 'Блатен смок', [1, 3], ['ongal'], 16, 'drake', ['#4a6a4a', '#b8b060'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4 reed:0.4:1-2', { pack: SOLO, habitat: 'water', ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
-  mob('ongal_razuznavach', 'Ромейски съгледвач', [1, 2], ['ongal'], 8, 'humanoid', ['#6a5a3a', '#a03a2a'], 'bread:0.3 linen:0.35 feather:0.5:1-2 thread:0.3', { pack: SOLO, poi: ['ongal_vishka'], aggro: 10, hp: 0.85, dps: 0.85, armor: 4, model: { weapon: 'dagger' } }),
-  mob('ongal_stratiot', 'Стратиот на Константин', [1, 2], ['ongal'], 14, 'humanoid', ['#a02a2a', '#d8b860'], 'bread:0.3 leather:0.3 copper_ore:0.4:1-2 linen:0.3', { poi: ['romei_stan'], aggro: 10, armor: 6, model: { weapon: 'sword' } }),
-  mob('ongal_kentarh', 'Кентарх Мариан', [2, 2], ['ongal'], 1, 'humanoid', ['#b82a2a', '#f0d070'], 'sword_2:0.3 heavy_head_2:0.25 copper_ingot:1:2-3 potion_heal_1:0.6:1-2', { poi: ['romei_stan'], elite: true, hp: 2.4, dps: 1.3, as: 2.4, armor: 8, model: { weapon: 'sword', scale: 1.12 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
+  mob('ongal_orel', 'Лимански орел', [2, 3], ['ongal'], 14, 'eagle', ['#5e4a34', '#efe8d8'], 'feather:1:1-2 meat:0.3', { pack: SOLO, habitat: 'open', ...neutral, hp: 0.85, as: 1.6, speed: 7, respawn: 45 }),
+  mob('ongal_smok', 'Блатен смок', [2, 3.5], ['ongal'], 20, 'drake', ['#4a6a4a', '#b8b060'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4 reed:0.4:1-2', { pack: SOLO, habitat: 'water', ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
+  mob('ongal_elen', 'Рогат елен', [2.5, 4], ['ongal'], 20, 'deer', ['#7a5230', '#e8d8b8'], 'horn:0.7 meat:1:1-3 hide:0.9 bone:0.6', { pack: SOLO, habitat: 'forest', ...neutral, hp: 0.9, dps: 0.85, speed: 6, model: { scale: 1.12 } }),
+  mob('ongal_edinak', 'Вълк единак', [4, 5.5], ['ongal'], 9, 'wolf', ['#5c5a56', '#b8b0a0'], 'hide:0.9 wool:0.8:1-2 fang:0.5 meat:0.5 bone:0.4', { pack: SOLO, habitat: 'forest', as: 1.7, speed: 6.2, model: { scale: 1.08 } }),
+  mob('ongal_sekach', 'Дунавски секач', [4, 5.5], ['ongal'], 9, 'boar', ['#3a2c22', '#6e5a44'], 'meat:1:1-3 hide:0.9:1-2 fang:0.4 bone:0.5', { pack: SOLO, habitat: 'open', ...neutral, dps: 0.95, model: { scale: 1.05 } }),
+  mob('ongal_razuznavach', 'Ромейски съгледвач', [2.5, 3.5], ['ongal'], 8, 'humanoid', ['#6a5a3a', '#a03a2a'], 'bread:0.3 linen:0.35 feather:0.5:1-2 thread:0.3', { pack: SOLO, poi: ['ongal_vishka'], aggro: 10, hp: 0.85, dps: 0.85, armor: 4, model: { weapon: 'dagger' } }),
+  mob('ongal_podpalvach', 'Ромейски подпалвач', [3, 4], ['ongal'], 9, 'humanoid', ['#4a4238', '#c05a20'], 'bread:0.3 linen:0.35 resin:0.4 thread:0.3', { pack: SOLO, poi: ['ongal_trastika'], aggro: 10, hp: 0.9, dps: 0.9, armor: 4, model: { weapon: 'axe' } }),
+  mob('ongal_stratiot', 'Стратиот на Константин', [4, 5], ['ongal'], 14, 'humanoid', ['#a02a2a', '#d8b860'], 'bread:0.3 leather:0.3 copper_ore:0.4:1-2 linen:0.3', { poi: ['romei_stan'], aggro: 10, armor: 6, model: { weapon: 'sword' } }),
+  mob('ongal_konnik', 'Конник без кон', [4, 5.5], ['ongal'], 7, 'humanoid', ['#8a3028', '#c8a858'], 'bread:0.3 leather:0.5 copper_ore:0.4:1-2 linen:0.3', { pack: HERD, habitat: 'open', aggro: 11, armor: 6, model: { weapon: 'sword' } }),
+  mob('ongal_dezertyor', 'Ромейски дезертьор', [4.5, 5.5], ['ongal'], 12, 'humanoid', ['#6a4a3a', '#9a8a6a'], 'bread:0.4 leather:0.4 copper_ore:0.4:1-2 thread:0.3', { poi: ['ongal_oboz'], aggro: 10, armor: 5, model: { weapon: 'axe' } }),
+  mob('ongal_kentarh', 'Кентарх Мариан', [5, 5], ['ongal'], 1, 'humanoid', ['#b82a2a', '#f0d070'], 'sword_2:0.3 heavy_head_2:0.25 copper_ingot:1:2-3 potion_heal_1:0.6:1-2', { poi: ['romei_stan'], elite: true, xp: 0.6, hp: 1.3, dps: 0.7, as: 2.4, armor: 8, model: { weapon: 'sword', scale: 1.12 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
 ];
 // Водачите в главната история (Драгул, Едноухия, Леонтий, змеиците) са по силите на сам герой едно ниво над поръката; страничните искат приятел (tests/data.test.js).
 const LUDOGORIE = [
-  mob('kosuta', 'Кошута', [1, 3], ['ludogorie'], 26, 'deer', ['#a8743c', '#f0e4cc'], 'meat:1:1-2 hide:0.9 horn:0.08', { habitat: 'forest', ...passive, hp: 0.48, dps: 0.4, speed: 5, xp: 0.6 }),
-  mob('gligan', 'Млад глиган', [1, 3], ['ludogorie'], 62, 'boar', ['#5a4030', '#8a6a50'], 'meat:0.9:1-2 hide:0.8 fang:0.15 bone:0.4', { ...neutral, dps: 0.78, respawn: 40, model: { scale: 0.85 } }),
-  mob('valk', 'Сив вълк', [2, 4], ['ludogorie'], 34, 'wolf', ['#7a7a78', '#c8c4bc'], 'hide:0.7 wool:0.7:1-2 fang:0.3 meat:0.4 bone:0.3', { pack: PACK, habitat: 'forest', dps: 1.1, as: 1.7, speed: 6.2 }),
-  mob('stopan', 'Смок стопанин', [3, 5], ['ludogorie'], 14, 'drake', ['#5a7a3a', '#d8c860'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4', { pack: SOLO, habitat: 'open', ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
-  mob('nava', 'Нава', [3, 5], ['ludogorie'], 18, 'wraith', ['#a8a0d0', '#e8e4ff'], 'navi_dust:0.8:1-2 feather:0.5:1-2 bone:0.2', { pack: SOLO, habitat: 'forest', night: true, hp: 0.85, dps: 0.9, range: 2.6, model: { scale: 0.8 }, abilities: ab(['mob_shadowbolt', 9]) }),
-  mob('karakondzhulche', 'Караконджулче', [4, 5], ['ludogorie'], 20, 'karakondzhul', ['#4a3a4a', '#a05a3a'], 'karakondzhul_claw:0.6 wool:0.6:1-2 bone:0.4 honey:0.1', { habitat: 'forest', night: true, as: 1.8, model: { scale: 0.7 }, abilities: ab(['mob_howl', 12, 0.5]) }),
-  mob('razboinik', 'Разбойник', [3, 5], ['ludogorie'], 14, 'humanoid', ['#6a4a30', '#8a2a20'], 'bread:0.25 leather:0.3 copper_ore:0.4:1-2 thread:0.3:1-2', { pack: PACK, poi: ['camp_razboinici'], aggro: 9, armor: 6, model: { weapon: 'axe' } }),
-  mob('voivoda_dragul', 'Войводата Драгул', [5, 5], ['ludogorie'], 1, 'humanoid', ['#4a3020', '#b8862a'], 'axe_2:0.35 copper_ingot:1:2-4 potion_heal_1:0.6:1-2 heavy_head_2:0.25', { poi: ['camp_razboinici'], elite: true, xp: 0.6, hp: 1.3, dps: 0.7, as: 2.4, armor: 8, model: { weapon: 'axe', scale: 1.15 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
+  mob('kosuta', 'Кошута', [5, 6], ['ludogorie'], 26, 'deer', ['#a8743c', '#f0e4cc'], 'meat:1:1-2 hide:0.9 horn:0.08', { habitat: 'forest', ...passive, hp: 0.48, dps: 0.4, speed: 5, xp: 0.6 }),
+  mob('gligan', 'Млад глиган', [5, 6], ['ludogorie'], 62, 'boar', ['#5a4030', '#8a6a50'], 'meat:0.9:1-2 hide:0.8 fang:0.15 bone:0.4', { ...neutral, dps: 0.78, respawn: 40, model: { scale: 0.85 } }),
+  mob('valk', 'Сив вълк', [5.5, 6.5], ['ludogorie'], 34, 'wolf', ['#7a7a78', '#c8c4bc'], 'hide:0.7 wool:0.7:1-2 fang:0.3 meat:0.4 bone:0.3', { pack: PACK, habitat: 'forest', dps: 1.1, as: 1.7, speed: 6.2 }),
+  mob('stopan', 'Смок стопанин', [5.5, 6.5], ['ludogorie'], 14, 'drake', ['#5a7a3a', '#d8c860'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4', { pack: SOLO, habitat: 'open', ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
+  mob('nava', 'Нава', [5.5, 7], ['ludogorie'], 18, 'wraith', ['#a8a0d0', '#e8e4ff'], 'navi_dust:0.8:1-2 feather:0.5:1-2 bone:0.2', { pack: SOLO, habitat: 'forest', night: true, hp: 0.85, dps: 0.9, range: 2.6, model: { scale: 0.8 }, abilities: ab(['mob_shadowbolt', 9]) }),
+  mob('karakondzhulche', 'Караконджулче', [6, 7], ['ludogorie'], 20, 'karakondzhul', ['#4a3a4a', '#a05a3a'], 'karakondzhul_claw:0.6 wool:0.6:1-2 bone:0.4 honey:0.1', { habitat: 'forest', night: true, as: 1.8, model: { scale: 0.7 }, abilities: ab(['mob_howl', 12, 0.5]) }),
+  mob('razboinik', 'Разбойник', [5.5, 7], ['ludogorie'], 14, 'humanoid', ['#6a4a30', '#8a2a20'], 'bread:0.25 leather:0.3 copper_ore:0.4:1-2 thread:0.3:1-2', { pack: PACK, poi: ['camp_razboinici'], aggro: 9, armor: 6, model: { weapon: 'axe' } }),
+  mob('voivoda_dragul', 'Войводата Драгул', [6.5, 6.5], ['ludogorie'], 1, 'humanoid', ['#4a3020', '#b8862a'], 'axe_2:0.35 copper_ingot:1:2-4 potion_heal_1:0.6:1-2 heavy_head_2:0.25', { poi: ['camp_razboinici'], elite: true, xp: 0.6, hp: 1.3, dps: 0.7, as: 2.4, armor: 8, model: { weapon: 'axe', scale: 1.15 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
 ];
 const COAST = [
   mob('rak', 'Скален рак', [4, 6], ['coast'], 26, 'crab', ['#c8603a', '#f0c8a0'], 'crab_shell:0.8 meat:0.6 salt:0.5:1-2', { habitat: 'water', ...neutral, hp: 1.05, dps: 0.9, speed: 4, armor: 8, abilities: ab(['mob_pinch', 9]) }),
@@ -141,7 +148,7 @@ const RILA = [
 ];
 // Именувани елити: един на света, със своя плячка (u_*). Искат приятел или две нива отгоре.
 const ELITES = [
-  mob('krivozub', 'Кривозъб', [5, 5], ['ludogorie'], 1, 'boar', ['#3a2a20', '#c8b8a0'], 'u_krivozub_fang:0.4 meat:1:3-6 hide:1:2-4 fang:1:1-3', { ...neutral, poi: ['srebarna'], elite: true, hp: 2.4, dps: 1.35, as: 2.2, armor: 7, model: { scale: 1.35 }, abilities: ab(['mob_gore', 11], ['mob_slam', 13]) }),
+  mob('krivozub', 'Кривозъб', [7, 7], ['ludogorie'], 1, 'boar', ['#3a2a20', '#c8b8a0'], 'u_krivozub_fang:0.4 meat:1:3-6 hide:1:2-4 fang:1:1-3', { ...neutral, poi: ['srebarna'], elite: true, hp: 2.4, dps: 1.35, as: 2.2, armor: 7, model: { scale: 1.35 }, abilities: ab(['mob_gore', 11], ['mob_slam', 13]) }),
   mob('shtipan', 'Щипан Вековния', [7, 7], ['coast'], 1, 'crab', ['#8a4a3a', '#d8d0b8'], 'u_shtipan_shield:0.4 crab_shell:1:3-5 black_pearl:0.8:1-2 salt:1:3-6', { ...neutral, poi: ['pobiti_kamani'], elite: true, hp: 2.6, dps: 1.35, as: 2.4, speed: 4.2, armor: 11, model: { scale: 2 }, abilities: ab(['mob_pinch', 8], ['mob_slam', 12]) }),
   mob('sivogriva', 'Сивогрива', [9, 9], ['danube'], 1, 'wolf', ['#d0ccc4', '#8a8a88'], 'u_sivogriva_cape:0.4 thick_hide:1:2-4 wool:1:3-6 fang:1:2-4', { habitat: 'open', elite: true, hp: 2.5, dps: 1.35, as: 1.7, speed: 6.4, model: { scale: 1.4 }, abilities: ab(['mob_bite', 9], ['mob_howl', 13, 0.6]) }),
   mob('kriva_lapa', 'Кривата лапа', [12, 12], ['balkan'], 1, 'bear', ['#2e2018', '#a88a60'], 'u_lapa_head:0.4 thick_hide:1:3-5 honey:1:2-4 meat:1:4-8', { ...neutral, poi: ['altar_botev'], elite: true, hp: 2.7, dps: 1.35, as: 2.4, armor: 7, model: { scale: 1.45 }, abilities: ab(['mob_claw', 9], ['mob_slam', 12], ['mob_howl', 15, 0.4]) }),
@@ -152,9 +159,10 @@ const ELITES = [
 // Пътници за ескорт: не се раждат сами (count 0), вика ги world.ai.startEscort. model.sex/kid/race са за облика.
 const traveler = (id, name, L, region, colors, model, o = {}) => mob(id, name, [L, L], [region], 0, 'humanoid', colors, '', { behavior: 'escort', aggro: 0, leash: 400, speed: 3.4, hp: 3.2, dps: 0.35, armor: 6, xp: 0, gold: [0, 0], ...o, model: { weapon: 'unarmed', race: 'slav', sex: 'm', ...model } });
 const TRAVELERS = [
-  traveler('putnik_irna', 'Ирна с покъщнината', 2, 'ongal', ['#a8583a', '#e8d8b0'], { race: 'bulgar', sex: 'f' }),
-  traveler('putnik_kulin', 'Кулин Каменоделеца', 3, 'ludogorie', ['#8a7a60', '#c8b890'], { race: 'bulgar' }),
-  traveler('putnik_kalinka', 'Калинка от хорото', 4, 'ludogorie', ['#c03028', '#f6efe0'], { sex: 'f', kid: true, scale: 0.68 }),
+  traveler('putnik_irna', 'Ирна с покъщнината', 5, 'ongal', ['#a8583a', '#e8d8b0'], { race: 'bulgar', sex: 'f' }),
+  traveler('putnik_malka', 'Малка с кошницата', 3, 'ongal', ['#c8b080', '#a03028'], { sex: 'f', kid: true, scale: 0.68 }),
+  traveler('putnik_kulin', 'Кулин Каменоделеца', 5.5, 'ludogorie', ['#8a7a60', '#c8b890'], { race: 'bulgar' }),
+  traveler('putnik_kalinka', 'Калинка от хорото', 6, 'ludogorie', ['#c03028', '#f6efe0'], { sex: 'f', kid: true, scale: 0.68 }),
   traveler('putnik_vardan', 'Вардан Търговеца', 6, 'coast', ['#6a3a6a', '#d8b24a'], { race: 'romei' }),
   traveler('putnik_prokopii', 'Прокопий Писаря', 9, 'coast', ['#5a4a3a', '#efe6d2'], { race: 'romei' }),
   traveler('putnik_kuber', 'Кубан, раненият багатур', 13, 'thrace', ['#8a8a88', '#a02a2a'], { race: 'bulgar', weapon: 'sword' }, { speed: 3, dps: 0.7, armor: 10 }),
@@ -163,7 +171,7 @@ const TRAVELERS = [
 const boss = (id, name, L, region, shape, colors, loot, offering, scale, abilities, o = {}) =>
   mob(id, name, [L, L], [region], 0, shape, colors, loot, { boss: true, hp: 13, dps: 2.1, as: 2.4, range: 4, speed: 5.8, aggro: 25, leash: 60, armor: 7, offering, abilities, ...o, model: { scale, ...o.model } });
 const BOSSES = [
-  boss('boss_karakondzhul', 'Караконджулът', 5, 'ludogorie', 'karakondzhul', ['#3a2a3a', '#c8502a'], 'trophy_karakondzhul:1 e_kk_mask:0.34 e_kk_staff:0.34 e_kk_mace:0.34 navi_dust:1:4-8 copper_ingot:1:3-6', { item: 'karakondzhul_claw', qty: 5 }, 1.9,
+  boss('boss_karakondzhul', 'Караконджулът', 7, 'ludogorie', 'karakondzhul', ['#3a2a3a', '#c8502a'], 'trophy_karakondzhul:1 e_kk_mask:0.34 e_kk_staff:0.34 e_kk_mace:0.34 navi_dust:1:4-8 copper_ingot:1:3-6', { item: 'karakondzhul_claw', qty: 5 }, 1.9,
     ab(['boss_kk_stomp', 9], ['boss_kk_ride', 15], ['boss_kk_breath', 19], ['boss_kk_call', 34, 0.6]), { hp: 9.5, dps: 1.1 }),
   boss('boss_lamya', 'Триглавата ламя', 9, 'coast', 'lamya', ['#3a6a4a', '#d8c050'], 'trophy_lamya:1 e_lamya_shield:0.34 e_lamya_bow:0.34 e_lamya_cape:0.34 venom:1:3-6 iron_ingot:1:4-8', { item: 'black_pearl', qty: 5 }, 2.2,
     ab(['boss_lamya_breath', 15], ['boss_lamya_tail', 19], ['boss_lamya_thirst', 26, 0.5]), { hp: 11, dps: 1.8 }),
