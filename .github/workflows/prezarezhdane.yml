@@ -21,6 +21,7 @@ jobs:
       - run: cd desktop; npx electron-builder --win dir --publish never "-c.extraMetadata.version=0.3.90"
       - run: npm install --no-save --no-package-lock playwright-core
       - name: Проба с линк през Cloudflare
+        timeout-minutes: 17
         env: { LINK: '1', FRIENDS: '3', LIMIT: '900000' }
         run: node tools/ci/reload-check.mjs
       - uses: actions/upload-artifact@v4

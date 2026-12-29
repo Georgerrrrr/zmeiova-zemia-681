@@ -19,7 +19,7 @@ const ROAM = { hostile: 7, calm: 9, camp: 3 };           // колко се от
 const USED = ['MOBS', 'POIS', 'regionAt', 'isWalkable', 'inSafeZone', 'roadDist', 'heightAt', 'waterAt', 'forestAt']; let last = null;
 /** Разполагането зависи само от света и семето: за същия свят се смята веднъж. Всеки получава свои копия на местата. */
 export function planSpawns(deps) {
-  if (!last || USED.some((k) => last.deps[k] !== deps[k])) last = { deps: Object.fromEntries(USED.map((k) => [k, deps[k]])), plan: plan(deps) };
+  if (!last || USED.some((k) => last.deps[k] !== deps[k])) last = { deps: Object.fromEntries(USED.map((k) => [k, deps[k]])), plan: WORLD.sparsely(() => plan(deps)) };
   return last.plan.map((s) => ({ ...s }));
 }
 function plan(deps) {
@@ -52,10 +52,11 @@ function plan(deps) {
   const camps = new Set(Object.values(MOBS).flatMap((m) => (m.count > 0 && m.poi) || []));
   const cells = {};
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
-    const x = px(i), z = pz(j); if (!dry(x, z)) continue;
+    const x = px(i), z = pz(j); if (real ? !WORLD.inBounds(x, z) : !dry(x, z)) continue;   // стръмното и заетото се отсяват при самото място, тук би струвало секунди
     const out = cityGap(x, z); if (out < 24) continue;
     if (pois.some((p) => Math.hypot(p.x - x, p.z - z) < (p.kind === 'altar' ? p.radius + 28 : camps.has(p.id) ? p.radius + 30 : 0))) continue;
-    const region = regionAt(x, z), y = heightAt(x, z), d = human[j * W + i], home = Math.hypot(x - start.x, z - start.z) - start.radius;
+    const y = heightAt(x, z); if (real && waterAt(x, z) - y >= 0.25) continue;
+    const region = regionAt(x, z), d = human[j * W + i], home = Math.hypot(x - start.x, z - start.z) - start.radius;
     // гъсто край пътища, градове и места за поръки; рядко в дивото и по голите върхове
     const dens = clamp(1.1 - (d - 60) / 280, 0.35, 1) * (d < 60 ? 2.4 : 1) * (y > 130 ? 0.6 : 1) * (home < 330 ? 1.6 : 1);
     (cells[region] ||= []).push({ x, z, region, y, d, out, road: roadDist(x, z), wet: water[j * W + i], wood: forestAt(x, z), dens: Math.sqrt(dens), lvl: levelOf(x, z, region) });
@@ -124,17 +125,17 @@ function plan(deps) {
   for (const def of live.filter((d) => !atOf(d).length)) {
     for (const { n, den } of split(def, false)) wild.push({ def, n, den, order: (def.elite ? 0 : def.night ? 2 : 1) + (def.behavior === 'hostile' ? rnd() * 0.6 : 0.2 + rnd() * 0.79) });
   }
-  const pools = new Map();
+  const pools = new Map(), young = cities.filter((c) => c.level === 1);
   for (const { def, n, den } of wild.sort((a, b) => a.order - b.order)) {
     const key = def.regions.join(); let pool = pools.get(key); if (!pool) pools.set(key, (pool = def.regions.flatMap((r) => cells[r] || []))); if (!pool.length) continue;
-    const kind = kindOf(def), shore = real && def.habitat === 'water' && pool.some((c) => c.wet < 30) ? (def.model.shape === 'crab' ? 22 : 45) : 0; let best = null, bs = 0; // водните създания не се отдалечават от водата
+    const kind = kindOf(def), shore = real && def.habitat === 'water' && pool.some((c) => c.wet < 30) ? (def.model.shape === 'crab' ? 22 : 45) : 0; const strong = def.level[0] > 5; let best = null, bs = 0; // силните не се заселват край първите градове; водните създания не се отдалечават от водата
     for (let k = 0, seen = 0; k < 900 && (seen < 36 || !best); k++) {
       const c = pool[Math.floor(rnd() * pool.length)]; if (den && c.d < DEN || shore && c.wet > shore) continue;
       if (kind === 'hostile' ? c.road < ROAD.hostile || c.out < 42 : c.road < ROAD.calm) continue;
       const x = c.x + (rnd() - 0.5) * GRID, z = c.z + (rnd() - 0.5) * GRID;
-      if (roadDist(x, z) < ROAD[kind] || cityGap(x, z) < 20 || !dry(x, z) || regionAt(x, z) !== c.region) continue;
+      if (roadDist(x, z) < ROAD[kind] || cityGap(x, z) < 20 || strong && young.some((p) => Math.hypot(p.x - x, p.z - z) < 260) || regionAt(x, z) !== c.region) continue;
       const free = room(x, z, kind); if (free < 0) continue; seen++;
-      const s = free * c.dens * likes(def, c) ** 0.6; if (s > bs && VIEWS.every(([a, b]) => crowd(x + a, z + b) + n <= CROWD)) { bs = s; best = { x, z, c }; }
+      const s = free * c.dens * likes(def, c) ** 0.6; if (s > bs && dry(x, z) && VIEWS.every(([a, b]) => crowd(x + a, z + b) + n <= CROWD)) { bs = s; best = { x, z, c }; }
     }
     if (best) settle(def, n, best.x, best.z, { den, region: best.c.region, level: best.c.lvl + rnd() * 2.4 - 1.2 });
   }

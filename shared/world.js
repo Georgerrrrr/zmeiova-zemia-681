@@ -415,7 +415,7 @@ const raw = (x, z) => { const y = applyLakes(applyPads(applyRiver(applyRoad(natu
 // Мрежата на терена в рендера ползва същата решетка и същия диагонал: краката стъпват точно по нея.
 export const HCELL = 2, HTILE = 32;
 const TS = HCELL * HTILE, TW = GEO.width / TS, TH = Math.ceil(GEO.depth / TS), TV = HTILE + 1;
-const TILES = new Array(TW * TH).fill(null);
+const TILES = new Array(TW * TH).fill(null); let lean = false;
 /** Плочка (HTILE+1)² височини, ред по z. */
 export function heightTile(i, j) {
   const k = j * TW + i; let t = TILES[k]; if (t) return t;
@@ -429,7 +429,7 @@ export function heightAt(x, z) {
   if (x > DUNGEON_X) return 0; // подземията са равни, на кота 0
   const gx = (x - X0) / TS, gz = (z - Z0) / TS;
   if (!(gx >= 0 && gz >= 0 && gx < TW && gz < TH)) return isSea(x, z) ? -26 : 8;
-  const i = gx | 0, j = gz | 0, t = TILES[j * TW + i] || heightTile(i, j), fx = (gx - i) * HTILE, fz = (gz - j) * HTILE;
+  const i = gx | 0, j = gz | 0; let t = TILES[j * TW + i]; if (!t) { if (lean) return heightOnce(x, z); t = heightTile(i, j); } const fx = (gx - i) * HTILE, fz = (gz - j) * HTILE;
   let a = fx | 0, b = fz | 0; if (a >= HTILE) a = HTILE - 1; if (b >= HTILE) b = HTILE - 1;
   const q = b * TV + a; return tri(t[q], t[q + 1], t[q + TV], t[q + TV + 1], fx - a, fz - b);
 }
@@ -438,6 +438,8 @@ export function heightOnce(x, z) {
   const fx = (x - X0) / HCELL, fz = (z - Z0) / HCELL, i = Math.floor(fx), j = Math.floor(fz), x0 = X0 + i * HCELL, z0 = Z0 + j * HCELL;
   return tri(raw(x0, z0), raw(x0 + HCELL, z0), raw(x0, z0 + HCELL), raw(x0 + HCELL, z0 + HCELL), fx - i, fz - j);
 }
+/** Докато върви fn, heightAt не бака нови плочки: за редки точки по целия свят (разполагане на зверовете). Височините са същите. */
+export function sparsely(fn) { const was = lean; lean = true; try { return fn(); } finally { lean = was; } }
 /** Груба височина за далечен терен. */
 export const heightRaw = raw;
 export function waterAt(x, z) {

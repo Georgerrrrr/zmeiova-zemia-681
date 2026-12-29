@@ -8,6 +8,7 @@ import { buildDefend } from './ai-defend.js';
 import { buildChase } from './ai-chase.js';
 import { steer } from './dungeon-nav.js';
 import { DUNGEON_X } from '../../shared/dungeons.js';
+import { sparsely } from '../../shared/world.js';
 
 export const WAKE_RADIUS = 150;
 const SLEEP_RADIUS = 165, SCAN_MS = 500, THINK_MS = 200, CORPSE_MS = 10000;
@@ -60,7 +61,7 @@ export function buildAI(world, combat, deps) {
   function spawnAll() {
     if (slots.length) return slots.length;
     night = nightAt(world.now);
-    for (const s of planSpawns(deps)) { s.e = null; s.respawnAt = 0; slots.push(s); if (!s.def.night || night) fill(s); else vacant.add(s); }
+    const plan = planSpawns(deps); sparsely(() => { for (const s of plan) { s.e = null; s.respawnAt = 0; slots.push(s); if (!s.def.night || night) fill(s); else vacant.add(s); } });
     return slots.length;
   }
   const respawnMs = (def) => (def.respawn ? def.respawn * 1000 : def.elite ? between(240000, 360000) : between(75000, 130000));
