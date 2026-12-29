@@ -1,6 +1,7 @@
 // Строител на геометрия: примитиви с цвят, слой текстура и излъчване, слети в един буфер.
 import * as THREE from 'three';
-import { BUILD_LAYERS } from './world-tex.js';
+import { rng, clamp } from '../../shared/noise.js';
+import { BUILD_LAYERS, LEAF, TREE } from './world-tex.js';
 
 const L = Object.fromEntries(BUILD_LAYERS.map((n, i) => [n, i]));
 const _c = new THREE.Color(), _v = new THREE.Vector3(), _n = new THREE.Vector3(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _t = new THREE.Vector3();
@@ -110,3 +111,97 @@ export class GB {
 GB.fine = true; // на ниско качество скалите се строят с по-малко стени
 /** Слепени икосаедри за скалите: върхове и индекси. */
 const ICO = [0, 1, 2, 3].map((d) => { const g = new THREE.IcosahedronGeometry(1, d), a = g.attributes.position, H = new Map(), p = [], i = []; for (let k = 0; k < a.count; k++) { const v = [a.getX(k), a.getY(k), a.getZ(k)], s = v.map((q) => Math.round(q * 1000)).join(); if (!H.has(s)) { H.set(s, p.length); p.push(v); } i.push(H.get(s)); } g.dispose(); return { p, i }; });
+
+// ---------- листна геометрия и дървета
+const TAU = Math.PI * 2;
+export class Leaf {
+  constructor(map = LEAF) { this.map = map; this.p = []; this.n = []; this.u = []; this.c = []; this.s = []; this.i = []; }
+  v(x, y, z, nx, ny, nz, u, v, k, s) { const l = Math.hypot(nx, ny, nz) || 1; this.p.push(x, y, z); this.n.push(nx / l, ny / l, nz / l); this.u.push(u, v); const q = Array.isArray(k) ? k : [k, k, k]; this.c.push(...q); this.s.push(s); return this.s.length - 1; }
+  /** Карта с текстура: център c, оси a (ширина) и b (височина), нормалата идва отвън. */
+  card(cell, c, a, b, nf, k, s) { const U0 = this.map[cell]; const f = (sa, sb, u, v) => { const x = c[0] + a[0] * sa + b[0] * sb, y = c[1] + a[1] * sa + b[1] * sb, z = c[2] + a[2] * sa + b[2] * sb, n = nf(x, y, z); return this.v(x, y, z, n[0], n[1], n[2], U0[0] + u * U0[2], U0[1] + v * U0[3], typeof k === 'function' ? k(x, y, z) : k, typeof s === 'function' ? s(x, y, z) : s); }; const i = f(-0.5, -0.5, 0, 0); f(0.5, -0.5, 1, 0); f(0.5, 0.5, 1, 1); f(-0.5, 0.5, 0, 1); this.i.push(i, i + 1, i + 2, i, i + 2, i + 3); }
+  tube(pts, n = 6, cell = 'bark', tint = 1, sw = 0) { // стъбло с кора: UV в плътна част на атласа (кората се рисува с цвят по върховете)
+    const b0 = this.s.length, U0 = this.map[cell]; let len = 0; pts.forEach(([x, y, z, r], j) => { if (j) len += Math.hypot(x - pts[j - 1][0], y - pts[j - 1][1], z - pts[j - 1][2]); const V = Math.abs((len * 0.32 + 1) % 2 - 1); for (let i = 0; i <= n; i++) { const a = i / n * TAU, s = Math.sin(a), c = Math.cos(a), k = Array.isArray(tint) ? tint.map((q) => q * (0.85 + 0.3 * ((i * 7 + j * 3) % 5) / 4)) : tint; this.v(x + s * r, y, z + c * r, s, 0.1, c, U0[0] + U0[2] * (0.03 + 0.94 * i / n), U0[1] + U0[3] * (0.03 + 0.94 * V), k, typeof sw === 'function' ? sw(y) : sw); } });
+    for (let j = 0; j < pts.length - 1; j++) for (let i = 0; i < n; i++) { const k = b0 + j * (n + 1) + i, q = k + n + 1; this.i.push(k, k + 1, q + 1, k, q + 1, q); }
+  }
+  /** Клон или дънер с истинско напречно сечение по посоката си. pts: [x,y,z,r]; tint(y, i); roots = колко излизат корените. */
+  limb(pts, n, cell, { tint = 1, sw = 0, roots = 0, v0 = 0, vs = 0.34, a0 = 0 } = {}) {
+    const b0 = this.s.length, U0 = this.map[cell], m = pts.length, T = new THREE.Vector3(), A = new THREE.Vector3(1, 0, 0), B = new THREE.Vector3(); let len = v0;
+    for (let j = 0; j < m; j++) { const p = pts[j], q0 = pts[Math.max(0, j - 1)], q1 = pts[Math.min(m - 1, j + 1)]; T.set(q1[0] - q0[0], q1[1] - q0[1], q1[2] - q0[2]).normalize(); A.addScaledVector(T, -A.dot(T)); if (A.lengthSq() < 0.01) { A.set(0, 0, 1).addScaledVector(T, -T.z); } A.normalize(); B.crossVectors(T, A); if (j) len = Math.min(len + Math.hypot(p[0] - q0[0], p[1] - q0[1], p[2] - q0[2]) * vs, Math.floor(len + 1.001)); const V = Math.abs((len + 1) % 2 - 1), /* кората се обръща само на пръстен, иначе би се размазала */ f = roots * clamp(1 - p[1] / 1.15, 0, 1) ** 2.2;
+      for (let i = 0; i <= n; i++) { const a = a0 + i / n * TAU, lobe = i % 2 ? 0 : 0.7 + 0.5 * Math.sin((i % n) * 2.7 + a0 * 5), r = p[3] * (1 + f * lobe), c = Math.cos(a), s = Math.sin(a), nx = A.x * c - B.x * s, ny = A.y * c - B.y * s, nz = A.z * c - B.z * s, k = (typeof tint === 'function' ? tint(p[1], p) : tint), d = f && i % 2 ? 1 - 0.25 * Math.min(1, f * 2) : 1; this.v(p[0] + nx * r, p[1] + ny * r, p[2] + nz * r, nx, ny + 0.12, nz, U0[0] + U0[2] * i / n, U0[1] + U0[3] * V, Array.isArray(k) ? k.map((q) => q * d) : k * d, typeof sw === 'function' ? sw(p[1]) : sw); } }
+    for (let j = 0; j < m - 1; j++) for (let i = 0; i < n; i++) { const k = b0 + j * (n + 1) + i, q = k + n + 1; this.i.push(k, k + 1, q + 1, k, q + 1, q); }
+  }
+  /** Отсечен край на труп: светло дърво с нормала по оста d. */
+  disc(o, d, r, n, cell, k) { const U0 = this.map[cell], T = new THREE.Vector3(...d).normalize(), A = new THREE.Vector3(Math.abs(T.y) > 0.9 ? 1 : 0, Math.abs(T.y) > 0.9 ? 0 : 1, 0).cross(T).normalize(), B = new THREE.Vector3().crossVectors(T, A), at = (x, y, q) => this.v(o[0] + (A.x * x + B.x * y) * r, o[1] + (A.y * x + B.y * y) * r, o[2] + (A.z * x + B.z * y) * r, T.x, T.y, T.z, U0[0] + U0[2] * (0.5 + x * 0.1), U0[1] + U0[3] * (0.5 + y * 0.1), k.map((v) => v * q)), c = at(0, 0, 0.8); for (let i = 0; i < n; i++) at(Math.sin(i / n * TAU), Math.cos(i / n * TAU), 1); for (let i = 0; i < n; i++) this.i.push(c, c + 1 + (i + 1) % n, c + 1 + i); }
+  /** Клонка с листа: тръгва от o по d, увисва (droop) и е прегъната по дължината (fold). seg части по дължина. */
+  spray(cell, o, d, side, len, w, { droop = 0, fold = 0, seg = 1, lift = 0 }, nf, kf, sf) {
+    const U0 = this.map[cell], b0 = this.s.length, rows = fold ? 3 : 2; for (let j = 0; j <= seg; j++) { const t = j / seg, y = -droop * t * t * len + lift * Math.max(0, t - 0.6) * len; for (let i = 0; i < rows; i++) { const v = i / (rows - 1), e = (v - 0.5) * w, f = fold ? -Math.abs(v - 0.5) * 2 * fold * w : 0, x = o[0] + d[0] * len * t + side[0] * e, Y = o[1] + d[1] * len * t + side[1] * e + y + f, z = o[2] + d[2] * len * t + side[2] * e, n = nf(x, Y, z); this.v(x, Y, z, n[0], n[1], n[2], U0[0] + U0[2] * t, U0[1] + U0[3] * v, kf(x, Y, z, t), sf(x, Y, z)); } }
+    for (let j = 0; j < seg; j++) for (let i = 0; i < rows - 1; i++) { const k = b0 + j * rows + i, q = k + rows; this.i.push(k, q, q + 1, k, q + 1, k + 1); }
+  }
+  build() { const g = new THREE.BufferGeometry(), n = this.s.length, N = new Int8Array(n * 4), C = new Uint8Array(n * 4); for (let k = 0; k < n; k++) for (let q = 0; q < 3; q++) { N[k * 4 + q] = this.n[k * 3 + q] * 127; C[k * 4 + q] = clamp(Math.sqrt(Math.max(this.c[k * 3 + q], 0) * 0.5) * 255, 0, 255); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.BufferAttribute(N, 4, true)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.u, 2)); g.setAttribute('aCol', new THREE.BufferAttribute(C, 4, true)); g.setAttribute('aSway', new THREE.Float32BufferAttribute(this.s, 1)); g.setIndex(this.i); g.computeBoundingBox(); return g; }
+}
+
+const lerp = (a, b, t) => a + (b - a) * t, along = (P, y) => { let i = 1; while (i < P.length - 1 && P[i][1] < y) i++; const a = P[i - 1], b = P[i], t = clamp((y - a[1]) / (b[1] - a[1]), 0, 1); return [0, 1, 2, 3].map((q) => lerp(a[q], b[q], t)); };
+const V3 = () => new THREE.Vector3(), Yup = new THREE.Vector3(0, 1, 0);
+/** Листата на корона: букети около краищата на клоните. cl: [x,y,z,r,сплескване]; C: център и полуоси на цялата корона. */
+function foliage(L, R, cl, C, { cell, n, size, H, tint, spray = 0.42, hang = 0.12, flat = 0, sway = 1, tipW = 0.8 }) {
+  const tot = cl.reduce((s, c) => s + c[3] ** 2, 0), sf = (x, y, z) => (0.12 + 0.88 * clamp(y / H, 0, 1)) * sway, w = V3(), A = V3(), B = V3(), D = V3();
+  for (const [X, Y, Z, r, ry = 0.78] of cl) {
+    const m = Math.max(3, Math.round(n * r * r / tot)), a0 = R() * TAU;
+    const nf = (x, y, z) => [(x - X) / r * 0.85 + (x - C[0]) / C[3] * 0.7, (y - Y) / r * 0.85 + (y - C[1]) / C[4] * 0.6 + 0.3, (z - Z) / r * 0.85 + (z - C[2]) / C[3] * 0.7];
+    for (let i = 0; i < m; i++) {
+      const t = (i + 0.5) / m, yy = 1 - t * 1.72, q = Math.sqrt(Math.max(0, 1 - yy * yy)), a = a0 + i * 2.39996 + R() * 0.5, d = [Math.sin(a) * q, yy, Math.cos(a) * q], hue = 0.9 + R() * 0.2, warm = (R() - 0.5) * 0.12, S = size * (0.82 + R() * 0.4);
+      const kf = (x, y, z) => { const e = Math.hypot((x - C[0]) / C[3], (y - C[1]) / C[4], (z - C[2]) / C[3]), k = 1.72 * (0.5 + 0.5 * clamp((e - 0.2) / 0.7, 0, 1)) * (0.72 + 0.4 * clamp((y - Y) / (r * ry), -1, 1)) * (0.88 + 0.16 * clamp((y - C[1]) / C[4], -1, 1)) * hue; return [k * tint[0] * (1 + warm), k * tint[1], k * tint[2] * (1 - warm)]; };
+      if ((i * 0.618 + 0.3) % 1 < spray) { // клонка навън: накъсва силуета
+        D.set(d[0], d[1] * (1 - flat) * (d[1] > 0 ? 0.4 : 0.8) - hang * (0.4 + R()), d[2]).normalize(); A.crossVectors(D, Yup); if (A.lengthSq() < 0.02) A.set(1, 0, 0); A.normalize().applyAxisAngle(D, (R() - 0.5) * (flat ? 1.1 : 2.6)); const l = S * 1.12, e = r * 1.16 - l * 0.7; L.spray(cell + '_s', [X + d[0] * e, Y + d[1] * e * ry, Z + d[2] * e], [D.x, D.y, D.z], [A.x, A.y, A.z], l, S * tipW, { droop: hang * 0.5 }, nf, kf, sf);
+      } else {
+        const rr = r * (0.5 + R() * 0.34); w.set(d[0] + (R() - 0.5) * 0.8, d[1] * 0.8 + flat * 1.6 + (R() - 0.5) * 0.8, d[2] + (R() - 0.5) * 0.8).normalize(); A.crossVectors(Yup, w); if (A.lengthSq() < 0.01) A.set(1, 0, 0); A.normalize(); B.crossVectors(w, A); const g = R() * TAU, c = Math.cos(g) * S, s = Math.sin(g) * S;
+        L.card(cell, [X + d[0] * rr, Y + d[1] * rr * ry, Z + d[2] * rr], [A.x * c + B.x * s, A.y * c + B.y * s, A.z * c + B.z * s], [B.x * c - A.x * s, B.y * c - A.y * s, B.z * c - A.z * s], nf, kf, sf);
+      }
+    }
+  }
+}
+/** Широколистно или бор: дънер с корени, който се разклонява; букетите листа стоят в краищата на клоните. */
+function crownTree(o, q) {
+  const L = new Leaf(TREE), R = rng(o.seed), sw = (y) => clamp(y / o.H, 0, 1) * 0.9, P = o.trunk, cl = [], bt = (y) => { const k = 1 - 0.42 * clamp((y - o.dark) / 2.2, 0, 1) - 0.22 * clamp(1 - y / 0.6, 0, 1); return o.bark[1].map((v) => v * k); };
+  L.limb(P, o.sides ? Math.min(o.sides, q.sides) : q.sides, o.bark[0], { tint: bt, sw, roots: o.roots, a0: R() * 6, vs: o.vs }); let az = R() * TAU;
+  for (const [cnt, y0, y1, reach, e0, e1, cr, sub, ry] of o.rings) for (let i = 0; i < cnt; i++) {
+    const f = (i + 0.5) / cnt, ff = (i * 0.618 + 0.2) % 1; az += o.gold ? 2.39996 : TAU / cnt; const a = az + (R() - 0.5) * 0.5, S = along(P, lerp(y0, y1, o.gold ? f : ff)), re = reach * (0.84 + R() * 0.3), E = [S[0] * 0.6 + Math.sin(a) * re, lerp(e0, e1, o.gold ? f : (i * 0.618 + 0.6) % 1), S[2] * 0.6 + Math.cos(a) * re], r0 = Math.min(S[3] * 0.72, 0.05 + re * o.thick), bend = o.bend, wob = (R() - 0.5) * 0.24 * re;
+    const at = (t) => { const h = lerp(t, t * t, bend); return [lerp(S[0], E[0], t) + Math.cos(a) * wob * Math.sin(t * 3.1), lerp(S[1], E[1], h), lerp(S[2], E[2], t) - Math.sin(a) * wob * Math.sin(t * 3.1), r0 * (1 - 0.78 * t)]; }, p = q.seg > 2 ? [0, 0.3, 0.64, 0.98].map(at) : [0, 0.5, 0.98].map(at); p[0][3] *= 1.25;
+    if (q.limbs || i % 2 === 0) L.limb(p, q.lim, o.bark[0], { tint: bt, sw, vs: 0.5, v0: i }); cl.push([E[0], E[1], E[2], cr * (0.88 + R() * 0.26), ry]);
+    for (let k = 0; k < sub; k++) { const s = (k + i) % 2 ? 1 : -1, M = at(0.52 + R() * 0.12), b = a + s * (0.75 + R() * 0.3), l = re * 0.52, e = [M[0] + Math.sin(b) * l, M[1] + l * (o.rise ?? 0.62) + 0.2, M[2] + Math.cos(b) * l, 0.02]; if (q.limbs) L.limb([M, e], 3, o.bark[0], { tint: bt, sw, vs: 0.5 }); cl.push([e[0], e[1], e[2], cr * (0.72 + R() * 0.2), ry]); } }
+  for (const c of o.extra || []) cl.push(c); if (q.limbs) for (const [y, a, l] of o.stubs || []) { const S = along(P, y); L.limb([[S[0], y, S[2], 0.045], [S[0] + Math.sin(a) * l, y + l * 0.12, S[2] + Math.cos(a) * l, 0.012]], 3, o.bark[0], { tint: o.bark[1].map((v) => v * 0.7), sw }); }
+  foliage(L, R, cl, o.crown, { ...o.leaf, n: Math.round(o.leaf.n * q.k), size: o.leaf.size * q.z, H: o.H }); return L.build();
+}
+/** Смърч: клоните вървят спираловидно, увисват и се вдигат на върха; никакви равни етажи. */
+function spruceTree(q) {
+  const L = new Leaf(TREE), R = rng(33), H = 14.5, sw = (y) => clamp(y / H, 0, 1) * 0.8, bt = (y) => { const k = (0.78 - 0.3 * clamp((y - 0.8) / 1.5, 0, 1)); return [k * 0.98, k * 0.92, k * 0.88]; }; L.limb([[0, -1.1, 0, 0.62], [0, 0.05, 0, 0.44], [0.02, 0.9, 0, 0.33], [0.05, H * 0.5, 0.03, 0.2], [0, H * 0.96, 0, 0.03]], q.sides, 'bark_pine', { tint: bt, sw, roots: 0.7 });
+  const n = Math.round(124 * q.k); for (let i = 0; i < n; i++) {
+    const k = Math.pow((i + 0.5) / n, 0.86), y = lerp(1.15, H - 0.75, k), env = 3.5 * Math.pow(1 - k, 0.8) + 0.42, a = i * 2.39996 + (R() - 0.5) * 0.5, len = env * (0.76 + R() * 0.36) * (1 + 0.1 * Math.sin(a * 2 + 1)), s = Math.sin(a), c = Math.cos(a), up = lerp(-0.2, 0.5, k * k) + (R() - 0.5) * 0.12, w = Math.max(0.62, len * (0.6 + R() * 0.1)) * q.z, hue = 0.88 + R() * 0.24;
+    L.spray('spruce', [s * 0.05, y, c * 0.05], [s, up, c], [c, (R() - 0.5) * 0.3, -s], len, w, { droop: lerp(0.42, 0.12, k), fold: 0.26, seg: q.k > 0.7 && k < 0.3 ? 2 : 1, lift: 0.3 }, (x, yy, z) => [x / env, 0.42 + (yy - y) * 0.5, z / env], (x, yy, z, t) => { const v = 1.66 * (0.54 + 0.56 * Math.pow(t, 0.8)) * (0.8 + 0.3 * k) * hue; return [v * 1.02, v * 1.02, v * 0.88]; }, (x, yy, z) => sw(yy) + 0.05); }
+  { const m = Math.round(16 * q.k); for (let i = 0; i < m; i++) { const k = (i + 0.4) / m, y = lerp(2.6, H - 2, k), a = i * 2.39996 + 1, r = 1.7 * Math.pow(1 - k, 0.8) + 0.4, s = Math.sin(a), c = Math.cos(a); L.spray('spruce_s', [0, y, 0], [s * 0.62, -0.78, c * 0.62], [c, 0, -s], r * 1.7, r * 1.7, {}, (x, yy, z) => [x, 0.3, z], (x, yy, z) => { const v = 0.4 + 0.3 * Math.hypot(x, z) / r; return [v * 0.95, v, v * 0.95]; }, (x, yy) => sw(yy)); } } // тъмна вътрешност: стволът не прозира като прът
+  for (const a of [0.4, 1.97]) L.spray('spruce_s', [0, H - 1.7, 0], [0, 1, 0], [Math.cos(a), 0, Math.sin(a)], 1.9, 0.95, {}, (x, y, z) => [x, 0.6, z], () => [1.0, 1.06, 0.96], () => 0.85); return L.build();
+}
+function deadTree(q) {
+  const L = new Leaf(TREE), R = rng(9), sw = (y) => clamp(y / 7, 0, 1) * 0.4, col = [0.98, 0.95, 0.9], T = [[0, -0.9, 0, 0.5], [0, 0.05, 0, 0.36], [0.06, 1.1, 0.04, 0.25], [-0.1, 2.5, 0.12, 0.2], [0.12, 3.9, 0, 0.15], [0.02, 5.2, -0.16, 0.09], [0.22, 6.4, -0.1, 0.02]]; L.limb(T, q.sides, 'bark_oak', { tint: (y) => col.map((v) => v * (1 - 0.25 * clamp(1 - y, 0, 1))), sw, roots: 0.9, a0: 1 }); let az = 1;
+  const N = q.k > 0.7 ? 8 : 6; for (let i = 0; i < N; i++) { az += 2.39996 + (R() - 0.5) * 0.5; const y = 2.1 + i / N * 3.4, S = along(T, y), l = (2.3 - i * 0.17) * (0.8 + R() * 0.4), at = (t, j = 0) => [S[0] + Math.sin(az + j) * l * t, y + l * (0.28 * t + 0.62 * t * t), S[2] + Math.cos(az + j) * l * t, S[3] * 0.62 * (1 - t * 0.85)], p = [at(0), at(0.36, 0.22), at(0.7, -0.12), at(1, 0.14)]; L.limb(p, q.lim, 'bark_oak', { tint: col, sw, vs: 0.6 });
+    for (const [t, s] of [[1, 1], [2, -1], ...(q.limbs ? [[2, 0.6]] : [])]) { const M = p[t], b = az + s * (0.8 + R() * 0.4), e = l * (0.5 - t * 0.09); L.limb([[M[0], M[1], M[2], M[3] * 0.7], [M[0] + Math.sin(b) * e * 0.5, M[1] + e * 0.22, M[2] + Math.cos(b) * e * 0.5, M[3] * 0.42], [M[0] + Math.sin(b + 0.3) * e, M[1] + e * (0.5 + R() * 0.4), M[2] + Math.cos(b + 0.3) * e, 0.008]], 3, 'bark_oak', { tint: col, sw, vs: 0.6 }); } } return L.build();
+}
+/** Храст: няколко стъбла и купчинки листа до земята, същият строеж като короните. */
+function shrub(cell, w, h, n, seed, tint, size, stems = 3, flat = 0) {
+  const L = new Leaf(TREE), R = rng(seed), cl = [[0, h * 0.31, 0, w * 0.33, h * 0.5 / w / 0.33]]; for (let i = 0; i < (n > 20 ? 4 : 2); i++) { const a = i * 1.7 + R(), q = w * 0.27; cl.push([Math.sin(a) * q, h * (0.18 + (i % 3) * 0.14), Math.cos(a) * q, w * 0.17, 0.95]); }
+  for (let i = 0; i < Math.min(stems, cl.length - 1); i++) { const c = cl[i + 1]; L.limb([[0, -0.2, 0, 0.05], [c[0] * 0.8, c[1] * 1.1, c[2] * 0.8, 0.012]], 3, 'bark_oak', { tint: 0.6, sw: 0.1 }); }
+  foliage(L, R, cl, [0, h * 0.2, 0, w * 0.5, h * 0.75], { cell: cell, n, size, H: h * 2.2, tint, spray: TREE[cell + '_s'] ? 0.3 : 0, hang: -0.1, flat, sway: 0.5 }); return L.build();
+}
+/** Моделите на дърветата и храстите за дадено ниво. */
+export function treeGeos(level) {
+  const q = { low: { k: 0.5, z: 1.32, sides: 6, lim: 3, seg: 2, limbs: false }, medium: { k: 0.54, z: 1.28, sides: 7, lim: 3, seg: 2, limbs: true }, high: { k: 1, z: 1, sides: 10, lim: 4, seg: 3, limbs: true } }[level], b = (n) => Math.round(n * (level === 'high' ? 1 : 0.42)), z = level === 'high' ? 1 : 1.42;
+  return {
+    tree_oak: crownTree({ seed: 3, H: 9.5, dark: 3, roots: 0.6, bark: ['bark_oak', [1.1, 1.04, 0.94]], thick: 0.055, bend: 0.35, trunk: [[0, -1.1, 0, 0.72], [0, 0.05, 0, 0.56], [0.03, 0.8, 0.02, 0.44], [-0.08, 2.4, 0.06, 0.37], [0.12, 4.2, -0.05, 0.26], [0.02, 6.4, 0.1, 0.1]], rings: [[5, 2.3, 3.1, 3.35, 4.3, 5.5, 1.4, 1], [4, 3.4, 4.4, 2.05, 6.3, 7.1, 1.4, 1], [2, 4.8, 5.6, 0.9, 7.9, 8.3, 1.3, 0]], crown: [0, 5.3, 0, 4.7, 3.9], leaf: { cell: 'oak', n: 205, size: 1.75, tint: [0.92, 0.93, 0.78], spray: 0.36, hang: 0.1 } }, q),
+    tree_beech: crownTree({ seed: 7, H: 12, dark: 3.4, roots: 0.55, vs: 0.36, bark: ['bark_beech', [1.02, 0.94, 0.82]], thick: 0.045, bend: 0.1, rise: 0.9, trunk: [[0, -1.1, 0, 0.6], [0, 0.05, 0, 0.45], [0.02, 0.8, 0, 0.35], [0.1, 3, -0.05, 0.29], [-0.04, 6.4, 0.08, 0.17], [0.06, 9.8, 0, 0.05]], rings: [[5, 2.9, 4.2, 2.55, 4.7, 6.0, 1.25, 1], [4, 4.6, 6.2, 2.15, 7.0, 8.2, 1.3, 1], [3, 6.6, 8.2, 1.25, 9.1, 10.1, 1.15, 0]], extra: [[0.05, 10.9, 0, 1.0, 1.05]], crown: [0, 7.0, 0, 3.7, 5.0], leaf: { cell: 'beech', n: 205, size: 1.62, tint: [0.90, 0.93, 0.80], spray: 0.4, hang: 0.16 } }, q),
+    tree_birch: crownTree({ seed: 12, H: 10, dark: 6.5, gold: true, roots: 0.5, vs: 0.8, sides: 8, bark: ['bark_birch', [1.02, 0.98, 0.90]], thick: 0.03, bend: -0.1, rise: 0.1, trunk: [[0, -0.9, 0, 0.3], [0, 0.05, 0, 0.22], [0.02, 0.6, 0, 0.17], [0.09, 1.75, 0.02, 0.152], [0.15, 2.9, 0.05, 0.138], [0.12, 4.1, 0.08, 0.12], [0.05, 5.4, 0.11, 0.1], [0.03, 7, 0.1, 0.075], [0.1, 9.4, 0, 0.02]], rings: [[14, 2.9, 8.2, 1.18, 3.9, 8.9, 0.86, 0, 1.15]], extra: [[0.1, 9.45, 0, 0.66, 1.2]], crown: [0.06, 6.2, 0.05, 2.15, 4.4], leaf: { cell: 'birch', n: 165, size: 1.24, tint: [1.06, 1.08, 0.86], spray: 0.62, hang: 1.15, tipW: 0.62 } }, q),
+    tree_pine: crownTree({ seed: 21, H: 12.5, dark: 7.5, gold: true, roots: 0.6, bark: ['bark_pine', [1.12, 1.03, 0.94]], thick: 0.035, bend: 0.5, rise: 0.25, trunk: [[0, -1.1, 0, 0.5], [0, 0.05, 0, 0.39], [0.02, 0.8, 0, 0.31], [0.22, 4.2, 0.1, 0.25], [0.05, 8, 0.2, 0.17], [0.22, 11.6, 0.05, 0.05]], rings: [[6, 5.5, 8.2, 2.5, 6.4, 9.0, 1.18, 1, 0.5], [6, 8.4, 11, 1.7, 9.6, 11.4, 1.08, 0, 0.55]], extra: [[0.2, 12.0, 0.05, 0.95, 0.6]], stubs: [[3.4, 1, 0.8], [4.3, 3.6, 1.1], [5.0, 5.4, 0.9]], crown: [0.1, 8.6, 0.1, 3.5, 4.2], leaf: { cell: 'pine', n: 165, size: 1.55, tint: [0.94, 1.0, 1.04], spray: 0.45, hang: -0.12, flat: 0.55 } }, q),
+    tree_spruce: spruceTree(q), tree_dead: deadTree(q),
+    bush_berry: shrub('berry', 1.75, 1.4, b(34), 5, [1.3, 1.24, 1.05], 0.66 * z), herb_rose: shrub('rose', 1.55, 1.3, b(30), 8, [1.4, 1.34, 1.25], 0.6 * z), x_shrub: shrub('beech', 1.95, 1.75, b(36), 16, [0.95, 0.95, 0.76], 0.72 * z), x_klek: shrub('pine', 2.7, 1.25, b(36), 14, [0.95, 1, 0.86], 0.88 * z, 3, 0.25),
+  };
+}
