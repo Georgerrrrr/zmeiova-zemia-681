@@ -796,7 +796,7 @@ export function forestAt(x, z) {
     add(type, x, z, 0.9 + R() * 0.5); n++;
   }
   // Онгъл: каквото искат поръките, расте до хората, които го искат
-  near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]);
+  near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_zasada, [['tree_oak', 16, 19, 46], ['tree_birch', 12, 19, 50]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]);
 }
 export function nodesNear(x, z, r) {
   const o = [], r2 = r * r, i0 = Math.max(0, Math.floor((x - r - X0) / NC)), i1 = Math.min(NW - 1, Math.floor((x + r - X0) / NC)), j0 = Math.max(0, Math.floor((z - r - Z0) / NC)), j1 = Math.min(Math.ceil(GEO.depth / NC) - 1, Math.floor((z + r - Z0) / NC));
