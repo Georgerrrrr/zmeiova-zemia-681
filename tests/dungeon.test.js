@@ -29,8 +29,8 @@ function setup(storage = memory()) {
     c.of = (t) => c.log.filter((m) => m.t === t); c.err = () => c.of('error').at(-1)?.msg; c.clear = () => { c.log.length = 0; return c; };
     c.events = (k) => c.of('ev').flatMap((m) => m.list).filter((e) => e.k === k);
     c.self = () => Object.assign({}, ...c.of('self')).dungeon;
-    c.send({ t: 'auth', mode: 'register', user: 'user' + n, pass: 'tayna1' });
-    if (!c.of('authOk').length) c.send({ t: 'auth', mode: 'login', user: 'user' + n, pass: 'tayna1' });
+    c.send({ t: 'auth', mode: 'register', user: 'user' + n, pass: 'tri-dumi-tuk1' });
+    if (!c.of('authOk').length) c.send({ t: 'auth', mode: 'login', user: 'user' + n, pass: 'tri-dumi-tuk1' });
     if (!c.of('authOk')[0].chars.length) c.send({ t: 'createChar', name, race: 'bulgar', classId: 'warrior', look: {} });
     const id = (c.of('chars').at(-1) || c.of('authOk')[0]).chars[0].id; c.send({ t: 'enter', charId: id });
     c.p = [...world.players.values()].find((p) => p.name === name); assert.ok(c.p, c.err());

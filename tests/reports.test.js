@@ -94,7 +94,7 @@ test('доклад: останките от спрян запис се чист�
 test('доклад през истинския сървър: само с жетон на влязъл играч', async (t) => {
   const saveDir = fs.mkdtempSync(path.join(os.tmpdir(), 'z681-rep-')), srv = await startServer({ port: 0, host: '127.0.0.1', saveDir }), log = []; t.after(async () => { await srv.close(); fs.rmSync(saveDir, { recursive: true, force: true }); });
   const ws = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`); ws.on('message', (m) => log.push(JSON.parse(m))); await new Promise((r) => ws.on('open', r));
-  ws.send(JSON.stringify({ t: 'auth', mode: 'register', user: 'dokladchik', pass: 'tayna1' })); await until(() => log.some((m) => m.t === 'authOk')); const { token } = log.find((m) => m.t === 'authOk');
+  ws.send(JSON.stringify({ t: 'auth', mode: 'register', user: 'dokladchik', pass: 'tri-dumi-tuk1' })); await until(() => log.some((m) => m.t === 'authOk')); const { token } = log.find((m) => m.t === 'authOk');
   const post = (tk) => fetch(`http://127.0.0.1:${srv.port}/report`, { method: 'POST', headers: tk ? { 'x-681-token': tk } : {}, body: JSON.stringify(good()) });
   assert.equal((await post()).status, 401); assert.equal((await post('f'.repeat(48))).status, 401);
   const r = await (await post(token)).json(); assert.ok(r.ok); assert.ok(fs.existsSync(path.join(saveDir, 'reports', r.id, 'shot.jpg')));

@@ -2,6 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.68', date: '2026-12-30',
+    changed: [['По-защитени акаунти: новите пароли са поне 8 знака, лесните не се приемат, а налучкването се бави', 'Safer accounts: new passwords need at least 8 characters, easy ones are refused and guessing is slowed down'],
+      ['Официалният свят вече не може да бъде претоварен от един човек', 'One person can no longer overload the official world']] },
   { v: '0.3.67', date: '2026-12-30',
     changed: [['Официалният свят вече има постоянен адрес: влизаш по-сигурно и връзката не се сменя, докато играеш', 'The official world now has a permanent address: joining is more reliable and the connection does not change while you play'],
       ['Собственикът на официалния свят има админ панел, а всички останали не', 'The owner of the official world has an admin panel and nobody else does']] },

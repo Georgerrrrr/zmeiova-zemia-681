@@ -204,6 +204,7 @@ async function openGame(origin, guest = false, official = false) {
   const who = accounts.current()?.key; if (!who) throw new Error('Първо влез в акаунта си.'); stage(2);
   // Номерът на света: по него се прави ключът за вход. По-стар свят го няма и там се влиза на ръка, както досега.
   let me = null, world = null; try { const r = await session.defaultSession.fetch(origin + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (r.ok) me = accounts.forWorld(world = String((await r.json()).id), !guest); } catch { /* стар свят */ }
+  if (official && me) try { const k = fs.readFileSync(path.join(DATA, 'sobstvenik.key'), 'utf8').trim(); if (/^[0-9a-f]{64}$/.test(k)) me.owner = k; } catch { /* само собственикът на официалния свят го има */ }
   if (guest) assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets'));
   const look0 = await bootLook(); gameGuest = guest; gameOfficial = official; const win = gameWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: DARK, show: false,

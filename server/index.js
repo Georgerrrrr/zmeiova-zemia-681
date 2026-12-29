@@ -13,7 +13,7 @@ import { createGame } from './game/game.js';
 import { createReports } from './reports.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const SAVE_MS = 30e3, MAX_MSG = 32 * 1024, MAX_CONN = 300, MAX_BUFFER = 8 * 1024 * 1024;
+const SAVE_MS = 30e3, MAX_MSG = 32 * 1024, MAX_CONN = 300, MAX_PER_IP = 12, MAX_BUFFER = 8 * 1024 * 1024;
 /** През тунела всички идват от този компютър; истинският адрес е в заглавката и се вярва само на местна връзка. */
 export const clientIp = (req) => { const a = req.socket.remoteAddress || ''; return /^(::ffff:)?127\.|^::1$/.test(a) && typeof req.headers['cf-connecting-ip'] === 'string' ? req.headers['cf-connecting-ip'].slice(0, 45) : a; };
 /** Админ е само домакинът: от същия компютър, по местен адрес, не през тунел или прокси и не от чужда страница. ADMIN=off го изключва.
@@ -121,6 +121,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
   wss.on('connection', (ws, req) => {
     ws.on('error', () => {}); // счупена връзка: следва 'close'
     if (wss.clients.size > MAX_CONN) return ws.close(1013, 'full');
+    ws.from = clientIp(req); if (official) { let n = 0; for (const c of wss.clients) if (c.from === ws.from) n++; if (n > MAX_PER_IP) return ws.close(1013, 'full'); } // един адрес не може да заеме целия свят; цяла къща пак се събира
     ws.host = isHost(req); ws.silent = 0; ws.on('pong', () => { ws.silent = 0; });
     const conn = game.connect((o) => {
       if (ws.readyState !== ws.OPEN) return;

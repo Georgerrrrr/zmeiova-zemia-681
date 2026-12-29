@@ -29,7 +29,7 @@ function join(game, app, user, mode = 'register', clock = null) {
   c.sync = () => { if (clock) clock.t += 1100; for (const h of app.heroes.values()) c.send({ t: 'heroBring', hero: h }); return c.send({ t: 'heroSync', gone: [...app.gone] }); };
   c.enter = (name) => { const id = c.chars().find((x) => x.name === name).id; c.send({ t: 'enter', charId: id }); c.p = [...game.world.players.values()].find((p) => p.name === name); assert.ok(c.p, name); return c; };
   c.make = (name, classId = 'warrior') => c.send({ t: 'createChar', name, race: 'bulgar', classId });
-  c.send({ t: 'auth', mode, user, pass: 'tayna1' }); assert.ok(c.last('authOk'), c.last('error')?.msg); if (app) c.sync(); return c;
+  c.send({ t: 'auth', mode, user, pass: 'tri-dumi-tuk1' }); assert.ok(c.last('authOk'), c.last('error')?.msg); if (app) c.sync(); return c;
 }
 const phone = () => ({ heroes: new Map(), gone: new Set() });
 const wood = Object.values(ITEMS).find((i) => i.type === 'material' && i.stack >= 20).id, Q = Object.keys(QUESTS);
@@ -106,7 +106,7 @@ test('стар запис получава постоянни номера; ис
     const open = async () => { const ws = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`), log = []; ws.on('message', (d) => log.push(JSON.parse(d))); await new Promise((ok, no) => { ws.on('open', ok); ws.on('error', no); }); return { ws, log, send: (m) => ws.send(JSON.stringify(m)), wait: async (f) => { for (let i = 0; i < 200; i++) { const m = log.find(f); if (m) return m; await new Promise((r) => setTimeout(r, 25)); } throw new Error('няма отговор'); } }; };
     const bag = Object.values(ITEMS).filter((i) => i.type === 'bag').sort((a, b) => b.slots - a.slots)[0].id, longest = Object.keys(ITEMS).sort((a, b) => b.length - a.length)[0];
     const hero = { v: 1, uid: 'b'.repeat(32), rev: 7, name: 'Крум', race: 'bulgar', classId: 'warrior', level: 20, baseSlots: 40, bags: Array(5).fill({ item: bag }), inventory: Array(120).fill({ item: longest, qty: 1 }), seen: 'A'.repeat(4096), quests: { done: Q.slice(0, 60), active: Q.slice(60).map((id) => ({ id, progress: [0] })) } };
-    let c = await open(); c.send({ t: 'auth', mode: 'register', user: 'mreja', pass: 'tayna1' }); await c.wait((m) => m.t === 'authOk'); c.send({ t: 'heroBring', hero }); c.send({ t: 'heroSync', gone: [] }); const ch = (await c.wait((m) => m.t === 'chars')).chars; assert.equal(ch[0].level, 40);
+    let c = await open(); c.send({ t: 'auth', mode: 'register', user: 'mreja', pass: 'tri-dumi-tuk1' }); await c.wait((m) => m.t === 'authOk'); c.send({ t: 'heroBring', hero }); c.send({ t: 'heroSync', gone: [] }); const ch = (await c.wait((m) => m.t === 'chars')).chars; assert.equal(ch[0].level, 40);
     c.send({ t: 'enter', charId: ch[0].id }); await c.wait((m) => m.t === 'welcome'); c.send({ t: 'leave' }); await c.wait((m) => m.t === 'chars' && m.chars !== ch);
     const pack = c.log.findLast((m) => m.t === 'heroPack').hero, size = Buffer.byteLength(JSON.stringify(pack)); assert.equal(pack.inventory.length, 120); assert.ok(size < 24000, 'снимката е ' + size); c.ws.close(); await srv.close();
     const f = path.join(dir, 'world.json'), d = JSON.parse(fs.readFileSync(f, 'utf8')); for (const x of d.chars) { delete x.uid; delete x.rev; } fs.writeFileSync(f, JSON.stringify(d)); srv = await startServer({ port: 0, saveDir: dir, host: '127.0.0.1' }); await srv.close();
@@ -141,7 +141,7 @@ test('ограничено по честота: старата версия не
   b.send({ t: 'heroBring', hero: newer }); B.clock.t += 1100; b.send({ t: 'heroSync' }); const w = b.last('heroWait'); assert.deepEqual(w.uids, [u]); assert.ok(w.ms >= 2000);
   b.send({ t: 'enter', charId: b.chars()[0].id }); assert.equal(b.last('error').code, 'stale'); assert.equal(B.W.players.size, 0);
   B.clock.t += w.ms; b.send({ t: 'heroBring', hero: newer }).send({ t: 'heroSync' }).enter('Крум'); assert.equal(b.p.gold, 777); b.close();
-  const log = [], c = B.game.connect((m) => log.push(clone(m)), { ip: '127.0.0.1' }); c.receive({ t: 'auth', mode: 'register', user: 'domakin', pass: 'tayna1' }); for (let i = 0; i < 140; i++) { B.clock.t += 20; c.receive({ t: 'heroBring', hero: { ...newer, uid: 'c'.repeat(32) } }); } B.clock.t += 1100; c.receive({ t: 'heroSync' }); assert.ok(!log.some((m) => m.t === 'heroWait'), 'домакинът няма ограничение');
+  const log = [], c = B.game.connect((m) => log.push(clone(m)), { ip: '127.0.0.1' }); c.receive({ t: 'auth', mode: 'register', user: 'domakin', pass: 'tri-dumi-tuk1' }); for (let i = 0; i < 140; i++) { B.clock.t += 20; c.receive({ t: 'heroBring', hero: { ...newer, uid: 'c'.repeat(32) } }); } B.clock.t += 1100; c.receive({ t: 'heroSync' }); assert.ok(!log.some((m) => m.t === 'heroWait'), 'домакинът няма ограничение');
   // Героят още е в света (бяга от бой): по-новото чака
   const d = B.join(app, 'moyat', 'login').enter('Крум'); d.p.combatUntil = B.clock.t + 1e6; d.close(); assert.ok(B.game.world.players.size); const e = B.join({ heroes: new Map([[u, { ...newer, rev: 5000, gold: 888 }]]), gone: new Set() }, 'moyat', 'login'); assert.ok(e.last('heroWait')); e.send({ t: 'enter', charId: e.chars()[0].id }); assert.equal(e.last('error').code, 'stale');
 });

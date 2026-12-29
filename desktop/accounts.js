@@ -3,6 +3,7 @@
 import { createHmac, randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { weakPass } from '../shared/parola.js';
 
 const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u, HEX = /^[0-9a-f]{64}$/, mac = (k, t) => createHmac('sha256', k).update(t).digest('hex');
 const same = (a, b) => { const x = Buffer.from(String(a)), y = Buffer.from(String(b)); return x.length === y.length && timingSafeEqual(x, y); };
@@ -37,6 +38,7 @@ export function createAccounts({ dir, saves, safeStorage, prefs, write }) {
       const a = list.find((x) => x.key === key), old = a ? null : home().accounts.find((x) => x.key === key);
       if (mode === 'register') {
         if (a || old) throw new Error('Вече има акаунт с това име на този компютър. Ако е твоят, избери „Вход“.');
+        const weak = weakPass(pass, user); if (weak) throw new Error(weak === 'short' ? 'Паролата трябва да е поне 8 знака.' : 'Тази парола се отгатва лесно. Избери друга, например три случайни думи.');
         const m = master(pass, key); return enter(add(key, user, m, false), m, keep);
       }
       if (a) { const m = master(pass, key); if (!same(mac(a.salt, m), a.check)) throw new Error('Грешна парола.'); return enter(a, m, keep); }

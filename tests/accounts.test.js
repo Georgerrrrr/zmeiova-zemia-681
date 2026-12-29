@@ -19,30 +19,30 @@ const H = (n, rev = 1, x = {}) => ({ uid: String(n).padStart(32, '0'), rev, name
 
 test('нов акаунт, грешна парола, запомняне, изход', () => {
   const a = app(); assert.equal(a.current(), null); assert.equal(a.forWorld('a'.repeat(32)), null);
-  assert.throws(() => a.login({ mode: 'login', user: 'Georgi', pass: 'tayna1' }), /няма акаунт/); assert.throws(() => a.login({ mode: 'register', user: 'a b', pass: 'tayna1' }), /Името/); assert.throws(() => a.login({}), /Въведи/);
-  a.login({ mode: 'register', user: 'Георги', pass: 'tayna1', keep: true }); const k = a.forWorld('a'.repeat(32)).key;
-  assert.ok(!fs.readFileSync(a.file, 'utf8').includes('tayna1')); assert.notEqual(k, a.forWorld('b'.repeat(32)).key, 'всеки свят има свой ключ'); assert.equal(a.forWorld('../x'), null);
+  assert.throws(() => a.login({ mode: 'login', user: 'Georgi', pass: 'tri-dumi-tuk1' }), /няма акаунт/); assert.throws(() => a.login({ mode: 'register', user: 'a b', pass: 'tri-dumi-tuk1' }), /Името/); assert.throws(() => a.login({}), /Въведи/);
+  a.login({ mode: 'register', user: 'Георги', pass: 'tri-dumi-tuk1', keep: true }); const k = a.forWorld('a'.repeat(32)).key;
+  assert.ok(!fs.readFileSync(a.file, 'utf8').includes('tri-dumi-tuk1')); assert.notEqual(k, a.forWorld('b'.repeat(32)).key, 'всеки свят има свой ключ'); assert.equal(a.forWorld('../x'), null);
   const b = app(a.dir); b.resume(); assert.equal(b.current().user, 'Георги'); assert.equal(b.forWorld('a'.repeat(32)).key, k);
-  b.logout(); const c = app(a.dir); c.resume(); assert.equal(c.current(), null); assert.throws(() => c.login({ mode: 'login', user: 'ГЕОРГИ', pass: 'druga1' }), /Грешна/); assert.throws(() => c.login({ mode: 'register', user: 'георги', pass: 'druga1' }), /Вече има/);
-  c.login({ mode: 'login', user: ' ГЕОРГИ ', pass: 'tayna1' }); assert.equal(c.forWorld('a'.repeat(32)).key, k); c.logout(); fs.writeFileSync(c.file, '{"acc'); c.save; const d = app(a.dir); assert.ok(d);
+  b.logout(); const c = app(a.dir); c.resume(); assert.equal(c.current(), null); assert.throws(() => c.login({ mode: 'login', user: 'ГЕОРГИ', pass: 'drugi-dumi-tam1' }), /Грешна/); assert.throws(() => c.login({ mode: 'register', user: 'георги', pass: 'drugi-dumi-tam1' }), /Вече има/);
+  c.login({ mode: 'login', user: ' ГЕОРГИ ', pass: 'tri-dumi-tuk1' }); assert.equal(c.forWorld('a'.repeat(32)).key, k); c.logout(); fs.writeFileSync(c.file, '{"acc'); c.save; const d = app(a.dir); assert.ok(d);
 });
 
 test('стар акаунт от своя свят влиза със същата парола и си вижда героите', () => {
   const a = app(), dir = path.join(a.dir, 'save'); let g = createGame({ storage: createStorage(dir), now: Date.now });
-  const old = join(g, { mode: 'register', user: 'Stariya', pass: 'tayna1' }); old.c.receive({ t: 'createChar', name: 'Крум', race: 'bulgar', classId: 'warrior' }); g.closeAll(); g.save();
+  const old = join(g, { mode: 'register', user: 'Stariya', pass: 'tri-dumi-tuk1' }); old.c.receive({ t: 'createChar', name: 'Крум', race: 'bulgar', classId: 'warrior' }); g.closeAll(); g.save();
   assert.throws(() => a.login({ mode: 'login', user: 'stariya', pass: 'greshna' }), /Грешна/); assert.throws(() => a.login({ mode: 'register', user: 'stariya', pass: 'greshna' }), /Вече има/);
-  a.login({ mode: 'login', user: 'stariya', pass: 'tayna1' }); assert.equal(a.current().user, 'Stariya');
+  a.login({ mode: 'login', user: 'stariya', pass: 'tri-dumi-tuk1' }); assert.equal(a.current().user, 'Stariya');
   g = createGame({ storage: createStorage(dir), now: Date.now }); const me = a.forWorld(g.worldId, true); assert.equal(me.own, true); assert.equal(a.forWorld(g.worldId).own, undefined);
   assert.equal(join(g, as(me)).err().code, 'link', 'own важи само за домакина'); const j = join(g, as(me), { admin: true }); assert.ok(j.ok()); assert.equal(j.log.find((x) => x.t === 'authOk').chars[0].name, 'Крум'); j.c.close();
-  assert.ok(join(g, as(a.forWorld(g.worldId))).ok(), 'вече свързан'); assert.ok(join(g, { mode: 'login', user: 'Stariya', pass: 'tayna1' }).ok(), 'и от браузър с паролата');
+  assert.ok(join(g, as(a.forWorld(g.worldId))).ok(), 'вече свързан'); assert.ok(join(g, { mode: 'login', user: 'Stariya', pass: 'tri-dumi-tuk1' }).ok(), 'и от браузър с паролата');
 });
 
 test('в чужд свят: нов акаунт сам, заето име с парола веднъж', () => {
-  const mem = createStorage(tmp()), g = createGame({ storage: mem, now: Date.now }), a = app(), b = app(); a.login({ mode: 'register', user: 'Boris', pass: 'tayna1' }); b.login({ mode: 'register', user: 'boris', pass: 'druga1' });
+  const mem = createStorage(tmp()), g = createGame({ storage: mem, now: Date.now }), a = app(), b = app(); a.login({ mode: 'register', user: 'Boris', pass: 'tri-dumi-tuk1' }); b.login({ mode: 'register', user: 'boris', pass: 'drugi-dumi-tam1' });
   const A = a.forWorld(g.worldId), B = b.forWorld(g.worldId); assert.ok(join(g, as(A)).ok()); assert.ok(join(g, as(A)).ok()); assert.equal(join(g, as(B)).err().code, 'link'); assert.ok(!join(g, { mode: 'login', user: 'boris', pass: 'undefined' }).ok());
-  assert.ok(!join(g, { ...as(B), mode: 'login', user: 'boris', pass: 'druga1' }).ok(), 'чужд акаунт не се взима'); assert.ok(join(g, { ...as(B), mode: 'register', user: 'boris2', pass: 'druga1' }).ok()); const again = join(g, as(B)); assert.ok(again.ok(), 'после влиза сам'); assert.ok(join(g, as(A)).ok());
+  assert.ok(!join(g, { ...as(B), mode: 'login', user: 'boris', pass: 'drugi-dumi-tam1' }).ok(), 'чужд акаунт не се взима'); assert.ok(join(g, { ...as(B), mode: 'register', user: 'boris2', pass: 'drugi-dumi-tam1' }).ok()); const again = join(g, as(B)); assert.ok(again.ok(), 'после влиза сам'); assert.ok(join(g, as(A)).ok());
   assert.ok(!join(g, { mode: 'app', app: 'x', appUser: 'boris' }).ok()); assert.ok(!join(g, { mode: 'app', app: A.key, appUser: {} }).ok());
-  join(g, { mode: 'register', user: 'Star', pass: 'tayna9' }); const s = app(); s.login({ mode: 'register', user: 'star', pass: 'tayna9' }); const S = s.forWorld(g.worldId); assert.equal(join(g, as(S)).err().code, 'link'); assert.ok(join(g, { ...as(S), mode: 'login', user: 'star', pass: 'tayna9' }).ok()); assert.ok(join(g, as(S)).ok());
+  join(g, { mode: 'register', user: 'Star', pass: 'tri-dumi-tuk9' }); const s = app(); s.login({ mode: 'register', user: 'star', pass: 'tri-dumi-tuk9' }); const S = s.forWorld(g.worldId); assert.equal(join(g, as(S)).err().code, 'link'); assert.ok(join(g, { ...as(S), mode: 'login', user: 'star', pass: 'tri-dumi-tuk9' }).ok()); assert.ok(join(g, as(S)).ok());
 });
 
 test('всеки акаунт вижда и носи само своите герои', () => {
@@ -54,4 +54,15 @@ test('всеки акаунт вижда и носи само своите ге�
 
 test('GET /world дава само номера на света', async () => {
   const s = await startServer({ port: 0, host: '127.0.0.1', saveDir: tmp() }); try { const r = await fetch(`http://127.0.0.1:${s.port}/world`); assert.deepEqual(Object.keys(await r.json()), ['id']); } finally { await s.close(); }
+});
+
+test('лесните пароли не стават, а налучкването от много адреси се бави, без да заключи собственика', async () => {
+  const { weakPass } = await import('../shared/parola.js'); for (const p of ['1234', '12345678', '87654321', 'qwertyuiop', 'aaaaaaaa', 'abcabcabc', 'parola123', 'Password1!', '19901231', 'ivancho12', 'обичам123']) assert.ok(weakPass(p, 'ivancho'), p);
+  for (const p of ['kon-reka-lampa', 'жълтата крава', 'x7Kd93mQ', 'Ivan4o_ot_Varna']) assert.equal(weakPass(p, 'ivancho'), null, p);
+  let t = 1.7e12; const { createGame } = await import('../server/game/game.js'), g = createGame({ storage: { load: () => null, save() {}, hash: (p) => p, verify: (a, b) => a === b }, now: () => t });
+  const go = (ip, m) => { const log = [], c = g.connect((x) => log.push(x), { ip }); t += 1100; g.tick(); c.receive({ t: 'auth', ...m }); c.close(); return log.find((x) => x.t === 'authOk') ? 'ok' : log.find((x) => x.t === 'error').code; };
+  const app = (k) => ({ mode: 'app', app: k.repeat(64), appUser: 'igrach' }); assert.equal(go('dom', app('a')), 'ok'); assert.equal(go('dom', { mode: 'register', user: 'nov', pass: 'parola123' }), 'auth');
+  for (let i = 0; i < 10; i++) assert.equal(go('x' + i, app('b')), 'link'); assert.equal(go('x99', app('b')), 'rate', 'друг адрес също чака'); assert.equal(go('dom', app('a')), 'ok', 'собственикът влиза от своя адрес');
+  for (let i = 0; i < 40; i++) { go('y' + i, app('b')); } let tries = 0; for (let i = 0; i < 60; i++) if (go('z' + i, app('b')) === 'link') tries++; assert.ok(tries <= 3, 'най-много опит в минута: ' + tries);
+  t += 61e3; assert.equal(go('nov', app('a')), 'ok', 'от нов адрес след минута');
 });

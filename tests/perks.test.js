@@ -14,7 +14,7 @@ function world(race, classId = 'warrior') {
   const clock = { t: 1_700_000_000_000 }, game = createGame({ storage: memory(), now: () => clock.t }), log = [];
   const conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'a', close() {} }), send = (m) => conn.receive(m);
   const make = (name) => send({ t: 'createChar', name, race, classId, look: {} });
-  send({ t: 'auth', mode: 'register', user: 'igrach', pass: 'tayna1' }); make('Кубрат');
+  send({ t: 'auth', mode: 'register', user: 'igrach', pass: 'tri-dumi-tuk1' }); make('Кубрат');
   const last = (t) => log.findLast((m) => m.t === t);
   send({ t: 'enter', charId: last('chars').chars[0].id }); const p = [...game.world.players.values()][0];
   const run = (ms) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; game.tick(); } };
@@ -52,7 +52,7 @@ test('родовете: цена, дъх, огън, кон; никой не е �
 });
 test('до десет героя', () => {
   const w = world('slav'); w.send({ t: 'leave' }); const g = world('slav'); assert.equal(MAX_CHARS, 10);
-  const h = createGame({ storage: memory(), now: () => 1_700_000_000_000 }), log = [], c = h.connect((o) => log.push(o), { ip: 'b', close() {} }); c.receive({ t: 'auth', mode: 'register', user: 'drug', pass: 'tayna1' });
+  const h = createGame({ storage: memory(), now: () => 1_700_000_000_000 }), log = [], c = h.connect((o) => log.push(o), { ip: 'b', close() {} }); c.receive({ t: 'auth', mode: 'register', user: 'drug', pass: 'tri-dumi-tuk1' });
   for (const x of 'абвгдежзиклм') c.receive({ t: 'createChar', name: 'Герой' + x, race: 'slav', classId: 'mage', look: {} });
   assert.equal(log.findLast((m) => m.t === 'chars').chars.length, 10); assert.ok(g);
 });

@@ -18,7 +18,7 @@ const plain = (d) => { const { heroKey, savedAt, ...o } = JSON.parse(JSON.string
 const clock = { t: 1.7e12 };
 async function world() {
   const db = await openDb(url, { dir }), g = createGame({ storage: db, now: () => clock.t, official: true }); await db.flush();
-  const join = (user, mode) => { const log = [], c = g.connect((m) => log.push(JSON.parse(JSON.stringify(m))), { ip: user }), send = (m) => { clock.t += 1100; g.tick(); c.receive(m); }; send({ t: 'auth', mode, user, pass: 'tayna1' }); return { log, send, chars: () => log.findLast((m) => m.chars).chars, close: () => c.close() }; };
+  const join = (user, mode) => { const log = [], c = g.connect((m) => log.push(JSON.parse(JSON.stringify(m))), { ip: user }), send = (m) => { clock.t += 1100; g.tick(); c.receive(m); }; send({ t: 'auth', mode, user, pass: 'tri-dumi-tuk1' }); return { log, send, chars: () => log.findLast((m) => m.chars).chars, close: () => c.close() }; };
   const enter = (c, name) => { c.send({ t: 'enter', charId: c.chars().find((x) => x.name === name).id }); return [...g.world.players.values()].find((p) => p.name === name); };
   return { db, g, join, enter };
 }

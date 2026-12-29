@@ -40,12 +40,12 @@ async function friend(addr, i) {
   ws.on('message', (d) => { const m = JSON.parse(d); if (m.t !== 'snap') c.log.push(m); for (const e of m.add || []) if (e.kind === 'player') c.players.add(e.name); if (m.t === 'party') c.party = m.members; });
   await new Promise((ok, no) => { ws.on('open', ok); ws.on('error', no); });
   const wait = async (f) => { for (let t = 0; t < 15000; t += 50) { const m = c.log.find(f); if (m) return m; await sleep(50); } throw new Error(c.name + ' не получи отговор'); };
-  c.send({ t: 'auth', mode: 'register', user: 'priatel' + i, pass: 'parola' + i }); await wait((m) => m.t === 'authOk');
+  c.send({ t: 'auth', mode: 'register', user: 'priatel' + i, pass: 'kon-reka-lampa' + i }); await wait((m) => m.t === 'authOk');
   c.send({ t: 'createChar', name: c.name, race: 'bulgar', classId: 'warrior' });
   c.send({ t: 'enter', charId: (await wait((m) => m.t === 'chars' && m.chars.length)).chars[0].id }); return c;
 }
 
-const signIn = async (w, fresh) => { await w.waitForSelector('#signin:not([hidden]), #home:not([hidden])', { timeout: 30000 }); if (await w.isVisible('#home')) return step('акаунтът е запомнен'); await w.click(fresh ? '#tabNew' : '#tabIn'); await w.fill('#accUser', 'domakin'); await w.fill('#accPass', 'parola123'); await w.click('#signGo'); await w.waitForSelector('#home:not([hidden])', { timeout: 30000 }); step(fresh ? 'нов акаунт' : 'вход в акаунта'); };
+const signIn = async (w, fresh) => { await w.waitForSelector('#signin:not([hidden]), #home:not([hidden])', { timeout: 30000 }); if (await w.isVisible('#home')) return step('акаунтът е запомнен'); await w.click(fresh ? '#tabNew' : '#tabIn'); await w.fill('#accUser', 'domakin'); await w.fill('#accPass', 'kon-reka-lampa'); await w.click('#signGo'); await w.waitForSelector('#home:not([hidden])', { timeout: 30000 }); step(fresh ? 'нов акаунт' : 'вход в акаунта'); };
 let { app, home } = await launch();
 step('приложението тръгва'); await sleep(800); await shot(home, '1-nachalo');
 try {

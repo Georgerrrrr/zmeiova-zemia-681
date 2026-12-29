@@ -30,7 +30,7 @@ async function comeBack() {
     if (roams && n && n % 6 === 0) bus.emit('msg:toast', { t: 'toast', kind: 'error', text: T('Още няма връзка. Сървърът прави нова, не затваряй играта: ще се върнеш сам.') });
     await wait(Math.min(1000 + n * 700, 5000)); if (back.until !== run || link) return;
     try { await open(back.server); } catch { continue; }
-    back.enter = inGame ? back.charId : null; net.send({ t: 'auth', mode: 'token', token: back.token }); return;
+    back.enter = inGame ? back.charId : null; net.send({ t: 'auth', mode: 'token', token: back.token, owner: window.__account?.owner }); return;
   }
   if (back.until === run && !link) lost(T('Връзката със сървъра прекъсна.'));
 }

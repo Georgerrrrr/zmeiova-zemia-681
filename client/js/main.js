@@ -378,7 +378,7 @@ const actions = {
   async login(mode, user, pass, server) {
     audio.resume(); if (server !== undefined) try { localStorage.setItem('z681.server', server || ''); } catch { /* */ }
     const A = window.__account; // от приложението: ключът важи само за този свят
-    try { await connect(server); net.send({ t: 'auth', mode, user, pass, ...(A ? { app: A.key, appUser: A.user, own: A.own } : {}) }); } catch (e) { bus.emit('msg:error', { t: 'error', msg: e.message }); }
+    try { await connect(server); net.send({ t: 'auth', mode, user, pass, ...(A ? { app: A.key, appUser: A.user, own: A.own, owner: A.owner } : {}) }); } catch (e) { bus.emit('msg:error', { t: 'error', msg: e.message }); }
   },
   createChar: (c) => net.send({ t: 'createChar', ...c }), deleteChar: (charId) => net.send({ t: 'deleteChar', charId }),
   enter: (charId) => { audio.resume(); net.send({ t: 'enter', charId }); }, leave: () => net.send({ t: 'leave' }),

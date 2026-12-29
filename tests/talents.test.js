@@ -163,7 +163,7 @@ function withProbe(fn) {
 function play(storage = memory(), mode = 'register') {
   const clock = { t: 1.7e12 }, game = createGame({ storage, now: () => clock.t }), log = [], conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'a' });
   const c = { log, game, storage, clock, send: (m) => { clock.t += 100; conn.receive(m); return c; }, last: (t) => log.findLast((m) => m.t === t), tick: (ms = 100) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; game.tick(); } } };
-  c.send({ t: 'auth', mode, user: 'talant', pass: 'tayna1' }); if (mode === 'register') c.send({ t: 'createChar', name: 'Проба', race: 'bulgar', classId: 'warrior' });
+  c.send({ t: 'auth', mode, user: 'talant', pass: 'tri-dumi-tuk1' }); if (mode === 'register') c.send({ t: 'createChar', name: 'Проба', race: 'bulgar', classId: 'warrior' });
   c.send({ t: 'enter', charId: (c.last('chars') || c.last('authOk')).chars[0].id }); [c.p] = game.world.players.values(); assert.ok(c.p); return c;
 }
 const learn = (c, id, n = 1) => { for (let i = 0; i < n; i++) c.send({ t: 'talent', id }); };

@@ -1,4 +1,5 @@
 // Акаунти, герои и преобразуване герой ↔ запис.
+import { weakPass } from '../../shared/parola.js';
 import { slotsOf, MAX_CHARS, INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, START_CITY, POIS_, MAX_LEVEL, PROF_MAX } from './refs.js';
 import { FACES, LOOK } from '../../shared/constants.js';
 import { RACES } from '../../shared/data/races.js';
@@ -141,12 +142,19 @@ export function installAccounts(G) {
     };
   };
 
+  /** Налучкване на един акаунт от много адреси: след 10 грешни опита поред следващите чакат до минута. Адрес, от който собственикът вече е влизал, не чака, за да не го заключи чужд човек. */
+  /** Официален свят: до 10 нови акаунта на ден от един адрес, за да не се пълни базата с празни. */
+  const born = new Map(), crowded = (s) => { if (!G.official) return false; if (born.size > 5000) for (const [k, v] of born) if (world.now - v.at > 864e5) born.delete(k); let b = born.get(s.ip); if (!b || world.now - b.at > 864e5) born.set(s.ip, b = { n: 0, at: world.now }); return ++b.n > 10; };
+  const wrong = new Map(), WAIT = tx('Твърде много грешни опити за този акаунт. Изчакай минута и пробвай пак.');
+  const held = (s, key) => { const w = wrong.get(key); return !!w && w.until > world.now && !accounts.get(key)?.seenFrom?.has(s.ip); };
+  const miss = (key) => { if (wrong.size > 5000) for (const [k, v] of wrong) if (v.until < world.now - 36e5) wrong.delete(k); const w = wrong.get(key) || { n: 0, until: 0 }; if (w.until && world.now - w.until > 36e5) w.n = 0; w.n++; w.until = w.n >= 10 ? world.now + Math.min(60e3, 5e3 * 2 ** Math.min(4, w.n - 10)) : world.now; wrong.set(key, w); };
   function login(s, acc) {
+    wrong.delete(acc.key); if (!acc.seenFrom) Object.defineProperty(acc, 'seenFrom', { value: new Set() }); /* само в паметта, не се записва */ acc.seenFrom.add(s.ip); if (acc.seenFrom.size > 8) acc.seenFrom.delete(acc.seenFrom.values().next().value);
     const old = online.get(acc.key);
     if (old && old !== s) { old.error(tx('Влязоха в акаунта ти от друго място.'), 'replaced'); old.drop(); }
     s.account = acc; online.set(acc.key, s);
     // Админ в официалния свят е само собственикът: акаунт от приложението (парола може да се налучка), направен преди да бъде вписан (иначе някой може да заеме името пръв)
-    const o = G.owner?.(); s.owner = !!o && acc.key === o.name.normalize('NFC').toLowerCase() && !!acc.app && !acc.pass && acc.created <= o.at;
+    const o = G.owner?.(); s.owner = !!o && acc.key === o.name.normalize('NFC').toLowerCase() && !!acc.app && !acc.pass && acc.created <= o.at && o.fits(s.ownerKey);
     const tk = token(); tokens.set(tk, acc.key);
     if (tokens.size > 5000) tokens.delete(tokens.keys().next().value);
     s.send({ t: 'authOk', token: tk, chars: summary(acc) });
@@ -160,20 +168,24 @@ export function installAccounts(G) {
     if (failed.size > 5000) failed.clear();
     let b = failed.get(s.ip); if (!b) failed.set(s.ip, b = bucket(1, 15)); // scrypt е нарочно бавен: без ограничение спира играта
     if (!b(world.now)) return s.error(tx('Твърде много опити. Изчакай малко и пробвай пак.'), 'rate');
-    if (m.mode === 'token') {
+    if (m.mode === 'token') { s.ownerKey = typeof m.owner === 'string' && /^[0-9a-f]{64}$/.test(m.owner) ? m.owner : null;
       const acc = typeof m.token === 'string' && accounts.get(tokens.get(m.token));
       if (!acc) return s.error(tx('Сесията е изтекла. Влез отново.'), 'auth');
       tokens.delete(m.token); return login(s, acc);
     }
+    s.ownerKey = typeof m.owner === 'string' && /^[0-9a-f]{64}$/.test(m.owner) ? m.owner : null; // вторият ключ на собственика, само от неговия компютър
     // Вход от приложението: ключ за точно този свят вместо парола. Стар акаунт с парола се свързва веднъж: сам в света на домакина, другаде след паролата му.
     const appKey = typeof m.app === 'string' && /^[0-9a-f]{64}$/.test(m.app) ? m.app : null, appUser = typeof m.appUser === 'string' && USER_RE.test(m.appUser) ? m.appUser.normalize('NFC').toLowerCase() : null;
     const bind = (a) => { if (appKey && appUser) { a.app = storage.hash(appKey); a.appUser = appUser; } return a; };
     if (m.mode === 'app') {
       if (!appKey || !appUser) return s.error(tx('Непознат вид вход.'), 'auth');
+      if (held(s, appUser)) return s.error(WAIT, 'rate');
       const acc = accounts.get(appUser), all = [acc, ...[...accounts.values()].filter((a) => a !== acc && a.appUser === appUser)].filter((a) => a?.app && a.appUser === appUser).slice(0, 4), hit = all.find((a) => storage.verify(appKey, a.app));
       if (hit) return login(s, hit);
       if (acc && s.admin && m.own === true && !acc.app) return login(s, bind(acc));
+      if (acc?.app) miss(appUser);
       if (acc) return s.error(tx('В този свят вече има акаунт {name}. Ако е твой, въведи паролата му веднъж. Ако не е, направи нов с друго име.', { name: acc.user }), 'link');
+      if (crowded(s)) return s.error(tx('От този адрес днес са направени твърде много акаунти. Опитай пак утре.'), 'rate');
       const a = bind({ key: appUser, user: m.appUser.normalize('NFC'), chars: [], created: world.now }); accounts.set(a.key, a); return login(s, a);
     }
     if (typeof m.user !== 'string' || typeof m.pass !== 'string') return s.error(tx('Въведи име и парола.'), 'auth');
@@ -183,12 +195,15 @@ export function installAccounts(G) {
     const acc = accounts.get(key);
     if (m.mode === 'register') {
       if (acc) return s.error(tx('Този акаунт вече съществува.'), 'auth');
+      const weak = weakPass(m.pass, user); if (weak) return s.error(weak === 'short' ? tx('Паролата трябва да е поне 8 знака.') : tx('Тази парола се отгатва лесно. Избери друга, например три случайни думи.'), 'auth');
+      if (crowded(s)) return s.error(tx('От този адрес днес са направени твърде много акаунти. Опитай пак утре.'), 'rate');
       const a = { key, user, pass: storage.hash(m.pass), chars: [], created: world.now };
       accounts.set(key, bind(a)); return login(s, a);
     }
     if (m.mode !== 'login') return s.error(tx('Непознат вид вход.'), 'auth');
     if (acc && !acc.pass) return s.error(tx('Този акаунт е направен от приложението. Влез от него.'), 'auth');
-    if (!acc || !storage.verify(m.pass, acc.pass)) return s.error(tx('Грешно име или парола.'), 'auth');
+    if (acc && held(s, key)) return s.error(WAIT, 'rate');
+    if (!acc || !storage.verify(m.pass, acc.pass)) { if (acc) miss(key); return s.error(tx('Грешно име или парола.'), 'auth'); }
     login(s, bind(acc));
   });
 
