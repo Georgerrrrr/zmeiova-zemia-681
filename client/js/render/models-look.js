@@ -26,7 +26,7 @@ function chestStyle(it, classId) {
   if (has(it, /mail|chain|ризниц|халк|плетен/)) return 'mail';
   if (has(it, /robe|мантия|роба|одея|расо|одежд|vestment/)) return 'robe';
   if (has(it, /fur|kozhuh|кожух|вълч|мечеш|козе|овч|sheep/)) return classId === 'berserker' ? 'kuker' : 'fur';
-  if (has(it, /leather|кожен|кожена|jerkin|елек|vest/)) return 'leather';
+  if (has(it, /leather|кожен|кожена|jerkin|елек|безръкавник|vest/)) return 'leather';
   if (has(it, /shirt|linen|риза|ленен|туника|tunic/)) return 'shirt';
   return { warrior: it && it.level >= 15 ? 'lamellar' : 'mail', berserker: 'kuker', mage: 'robe', priest: 'robe', ranger: 'leather', rogue: 'leather' }[classId] || 'shirt';
 }
@@ -110,7 +110,7 @@ export function resolveLook(s) {
   }
   if (ch && ch.id === 'e_strateg_mail') a.torso = { style: 'lamellar', col: '#f2cf7a', accent: '#5e1c52', ep: ch.id }; else if (ch && ch.id === 'e_vampir_coat') a.torso = { style: 'leather', col: '#33262a', accent: '#8a1018', ep: ch.id }; else if (ch && ch.id === 'e_dromihet_mail') a.torso = { style: 'lamellar', col: '#eab94a', accent: '#8a2418', ep: ch.id };
   if (lg && lg.id === 'e_vampir_shroud') a.legs = { ...a.legs, kind: 'poturi', col: '#a89f92', wrap: '#e8e2d6', cord: '#c01818', ep: lg.id };
-  if (cp) { const c = cp.color || RC[0], q = cp.quality || 0; a.cape = { col: c, trim: [L.shev1, L.shev2, L.shev3][hash(cp.id) % 3], fur: has(cp, /fur|кож|вълч|мечеш|козин|wolf|bear/) || q >= 2 ? '#c8b494' : null, hoodDown: has(cp, /ямурлук|hood/) }; if (q >= 3) a.cape.trim2 = L.rug; if (cp.icon === 'wings') a.cape = { wings: cp.color || '#a82a1a', col: cp.color || '#a82a1a', trim: L.scales }; }
+  if (cp) { const c = cp.color || RC[0], q = cp.quality || 0; a.cape = { col: c, trim: [L.shev1, L.shev2, L.shev3][hash(cp.id) % 3], fur: has(cp, /fur|кож|вълч|мечеш|козин|wolf|bear/) || q >= 2 ? '#c8b494' : null, hoodDown: has(cp, /ямурлук|гуня|hood/) }; if (q >= 3) a.cape.trim2 = L.rug; if (cp.icon === 'wings') a.cape = { wings: cp.color || '#a82a1a', col: cp.color || '#a82a1a', trim: L.scales }; }
   if (cp && cp.id === 'e_lamya_cape') a.cape = { col: '#2f7a48', layer: L.scales, back: '#3f8a50', jag: 0.13, uvs: 1.6, len: 0.98, ep: cp.id }; else if (cp && cp.id === 'q_founder_cape') a.cape = { col: '#a01420', back: '#5a0a12', fur: '#fbf6ea', hw: 0.235, trim: L.rug, ep: cp.id }; else if (cp && cp.id === 'e_zmey_wings') a.cape.ep = cp.id; else if (cp && cp.id === 'e_mornik_cape') a.cape = { col: '#3a9aa6', layer: L.linen, back: '#0e3a48', jag: 0.045, uvs: 1, len: 1.05, hw: 0.225, ep: cp.id };
   a.weapon = weaponSpec(wp, cls, !!of); if (of) a.offhand = (of.weapon && of.slot === 'weapon') || of.weapon ? weaponSpec(of, cls, true) : of.icon === 'bell' ? { kind: 'bell', col: of.color || '#b8842c', q: of.quality || 0, v: 0 } : of.icon === 'scroll' ? { kind: 'scroll', q: 0, v: 0 } : of.icon === 'amulet' ? null : { kind: 'shield', col: of.color || RC[2], q: of.quality || 0, v: hash(of.id) }; if (of && of.icon === 'amulet') a.amulet = { e_strateg_seal: 'ep', e_dromihet_ring: 'epRing', e_mornik_pearl: 'epPearl' }[of.id] || 'sun'; if (a.offhand && /^(e_lamya_shield|e_zmey_bells|q_treaty_amulet|e_zmeitsa_bells|e_zmeitsa_shield)$/.test(of.id)) a.offhand.ep = of.id;
   if (f && cls === 'none') a.beads = true; if (f && (cls === 'warrior' || cls === 'ranger')) a.beads = false;

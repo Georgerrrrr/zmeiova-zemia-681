@@ -439,3 +439,5 @@ a{color:var(--gold2)}
 .tiles{grid-template-columns:repeat(5,1fr);gap:5px}.tiles.wide,.tiles.tall{grid-template-columns:repeat(4,1fr)}.tiles.big{grid-template-columns:repeat(6,1fr)}.tile>span:last-child:not(.thumb){font-size:10.5px}.sw{width:28px;height:28px}
 .select>.plist{left:8px;right:8px;width:auto;top:auto;bottom:8px;max-height:36%}.cinfo{left:8px;right:8px;bottom:calc(36% + 14px);gap:5px}.cinfo h2{font-size:28px}.cc .medal{width:42px;height:42px}.cc.cc{padding:6px}.charlist{gap:5px}
 }
+/* какво иска целта: дар за олтара и „само нощем“ */
+.objs .need{font-size:14px;margin-left:14px}.objs .need.now,.objs .need.now .ico{color:#2b4a86}.tq .need{padding-left:9px}.tq .need:not(.done){color:#d9cda9}.tq .need.now{color:#bcd3ff}

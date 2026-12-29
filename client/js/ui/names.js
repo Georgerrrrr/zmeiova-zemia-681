@@ -5,7 +5,7 @@ import { T, LANG } from '../i18n/index.js';
 export const RES = { rage: { name: T('Гняв'), color: '#c8392b' }, mana: { name: T('Мана'), color: '#3f7fd6' }, energy: { name: T('Енергия'), color: '#e0bd3c' }, focus: { name: T('Съсредоточие'), color: '#d98436' } };
 export const SLOT = { weapon: T('Оръжие'), offhand: T('Лява ръка'), head: T('Глава'), neck: T('Врат'), shoulders: T('Рамене'), cape: T('Наметало'), chest: T('Гърди'), wrist: T('Китки'), hands: T('Ръце'), waist: T('Кръст'), legs: T('Крака'), feet: T('Стъпала'), ring: T('Пръстен'), trinket: T('Талисман'), ring1: T('Пръстен {n}', { n: 1 }), ring2: T('Пръстен {n}', { n: 2 }), trinket1: T('Талисман {n}', { n: 1 }), trinket2: T('Талисман {n}', { n: 2 }) };
 export { SLOT_ICON, DOLL } from './places.js';
-export const WEAPON = { sword: T('Меч'), axe: T('Брадва'), mace: T('Боздуган'), dagger: T('Кинжал'), staff: T('Тояга'), bow: T('Лък'), unarmed: T('Голи ръце') };
+export const WEAPON = { sword: T('Меч'), axe: T('Брадва'), mace: T('Палица'), dagger: T('Кинжал'), staff: T('Тояга'), bow: T('Лък'), unarmed: T('Голи ръце') };
 export const TYPE = { weapon: T('Оръжие'), armor: T('Снаряжение'), tool: T('Сечиво'), food: T('Храна'), potion: T('Отвара'), material: T('Суровина'), trophy: T('Трофей'), bag: T('Чанта'), misc: T('Разни') };
 export const TOOL = { axe: T('Брадва за сеч'), pickaxe: T('Кирка'), hammer: T('Чук') };
 export const STATION = { workbench: T('Работилница'), forge: T('Ковачница'), cooking: T('Огнище'), cauldron: T('Казан'), loom: T('Стан') };
