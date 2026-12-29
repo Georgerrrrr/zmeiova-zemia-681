@@ -107,7 +107,7 @@ export function leafMaterial(atlas, quality, defines = {}) {
           #ifdef CALM
             vFar = mix(0.5, 0.92, smoothstep(6.0, 34.0, d)) * soft; br = mix(br, 2.6, smoothstep(12.0, 42.0, d) * 0.85 * soft); // стрък, по-тесен от пиксел: светъл връх до тъмен корен би блещукал
           #endif
-          vC = iCol.rgb * iCol.rgb * br; if (bl > 0.5) vC = iCol.rgb * iCol.rgb * mix(vec3(1.12, 1.16, 0.62), vec3(1.0), far) * mix(mix(0.66, 0.82, far), mix(1.34, 1.02, far), uv.y) * (0.92 + 0.16 * fract(aB.w * 7.3 + a)); if (iCol.a > 0.5) vC = vec3(mix(0.55, 1.15, uv.y)); }
+          vC = iCol.rgb * iCol.rgb * br; if (bl > 0.5) { float dry = step(0.92, fract(aB.w * 5.1 + a * 3.7)) * (1.0 - far * 0.6); vec3 g0 = iCol.rgb * iCol.rgb; g0 = mix(g0, dot(g0, vec3(0.3, 0.6, 0.1)) * vec3(1.36, 1.16, 0.55), dry); vC = g0 * mix(vec3(1.06, 1.05, 0.84), vec3(1.0), far) * mix(mix(0.62, 0.84, far), mix(1.36, 1.06, far), uv.y) * (0.92 + 0.16 * fract(aB.w * 7.3 + a)); } /* тъмен корен, тук-там сух стрък */ if (iCol.a > 0.5) vC = vec3(mix(0.55, 1.15, uv.y)); }
       #else
         transformed = position; vC = aCol.rgb * aCol.rgb * 2.0 * (vec3(0.86) + vec3(0.30, 0.24, 0.16) * aInst.y);
         #ifdef USE_INSTANCING
@@ -132,7 +132,8 @@ export function leafMaterial(atlas, quality, defines = {}) {
         diffuseColor.rgb *= vC;
         #ifdef GRASS
           if (vBl > 0.5) diffuseColor = vec4(vC, 1.0);
-        #endif`)
+        #endif
+        diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.6, 0.1))), 0.24 * uNight); // на лунна светлина цветът бледнее`)
       .replace('#include <alphatest_fragment>', /* glsl */`float cd = distance(vWPos, cameraPosition); diffuseColor.a *= 1.0 + min(cd, 60.0) * 0.012;
         #ifdef GRASS
           if (vBl < 0.5) { float bx = abs(vQ.x - 0.5) * 2.0; diffuseColor.a *= smoothstep(0.0, 0.16, vQ.y - bx * bx * 0.12 + 0.05); } // туфата е заоблена долу: без срязан ръб по земята
@@ -145,7 +146,14 @@ export function leafMaterial(atlas, quality, defines = {}) {
         #else
           if (diffuseColor.a < 0.42) discard; diffuseColor.a = 1.0;
         #endif
-        if (cd < 3.6 && fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.99, 78.23))) * 43758.5) > (cd - 2.3) / 1.3) discard;`)
+        if (cd < 3.6) { // листа пред самата камера: стопяват се меко през MSAA, без разпръснати точки по картината
+          float nk = clamp((cd - 2.3) / 1.3, 0.0, 1.0);
+          #ifdef ALPHA_TO_COVERAGE
+            diffuseColor.a *= nk; if (diffuseColor.a < 0.06) discard;
+          #else
+            vec2 g2 = floor(gl_FragCoord.xy); if (fract((g2.x + g2.y * 0.5) * 0.5 + floor(g2.y * 0.5) * 0.25) * 0.94 + 0.03 > nk) discard;
+          #endif
+        }`)
       .replace('#include <normal_fragment_begin>', 'float faceDirection = 1.0; vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;')
       .replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
         { float b = pow(max(dot(normalize(vWPos - cameraPosition), uLightDir), 0.0), 3.0); reflectedLight.directDiffuse += diffuseColor.rgb * vec3(1.0, 1.04, 0.5) * uLightCol * (0.05 + 0.46 * b); }`); // просветване на листата срещу слънцето
