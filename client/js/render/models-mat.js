@@ -3,6 +3,7 @@
 import { kosi, kosiLoaded } from './models-kosi.js';
 import * as THREE from 'three';
 import { rnd } from './models-geo.js';
+import { PARTV, BODYG } from './models-skin.js';
 
 export const L = { plain: 0, wool: 1, shev1: 2, shev2: 3, mail: 4, lamellar: 5, fur: 6, leather: 7, sash: 8, wood: 9, scales: 10, hair: 11, metal: 12, stone: 13, bone: 14, rug: 15, thatch: 16, skin: 17, planks: 18, wall: 19, felt: 20, feather: 21, tiles: 22, shev3: 23,
   linen: 24, fleece: 25, bark: 26, hide: 27, strand: 28, furc: 29, web: 30,
@@ -88,7 +89,7 @@ function fillLayer(k, g, data, nd, hb, usePhoto = true) {
 const arr = (d, srgb) => { const t = new THREE.DataArrayTexture(d, S, S, LAYERS); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = srgb ? 4 : 2; t.needsUpdate = true; return t; };
 let MQ = 1; // 0 ниско: без релеф; 1 средно; 2 високо
 const NONE = new THREE.DataArrayTexture(new Uint8Array([128, 128, 128, 128]), 1, 1, 1); NONE.needsUpdate = true;
-export const uni = { uTime: { value: 0 }, uRim: { value: 1 }, uGhost: { value: new THREE.Vector4(0, 0, 0, 0) }, tDetail: { value: null }, tNorm: { value: NONE }, tHd: { value: NONE }, tHdN: { value: NONE }, tHair: { value: NONE }, uHd: { value: 0 }, tFaceA: { value: null }, tFaceC: { value: NONE }, tFaceN: { value: NONE }, uFace: { value: 0 } };
+export const uni = { uTime: { value: 0 }, uRim: { value: 1 }, uGhost: { value: new THREE.Vector4(0, 0, 0, 0) }, tDetail: { value: null }, tNorm: { value: NONE }, tHd: { value: NONE }, tHdN: { value: NONE }, tHair: { value: NONE }, uHd: { value: 0 }, tFaceA: { value: null }, tFaceC: { value: NONE }, tFaceN: { value: NONE }, uFace: { value: 0 }, tBody: { value: NONE }, uBody: { value: 0 } };
 export function detailTexture() {
   if (tex) return tex; S = MQ ? 512 : 256;
   const data = new Uint8Array(S * S * 4 * LAYERS), nd = MQ ? new Uint8Array(S * S * 4 * LAYERS) : null, cv = document.createElement('canvas'), hb = new Float32Array(S * S); cv.width = cv.height = S; const g = cv.getContext('2d', { willReadFrequently: true });
@@ -130,8 +131,19 @@ function faceWant(l) {
   const pile = async (n) => { const b = await get(n), s = b.width, k = b.height / s, d = new Uint8Array(s * s * 4 * k), c = document.createElement('canvas'); c.width = c.height = s; const g = c.getContext('2d', { willReadFrequently: true }); for (let i = 0; i < k; i++) { g.drawImage(b, 0, -i * s); d.set(g.getImageData(0, 0, s, s).data, i * s * s * 4); await new Promise((r) => setTimeout(r)); } b.close?.(); return set(new THREE.DataArrayTexture(d, s, s, k)); }; // слоевете са един под друг
   Promise.all([flat('a'), pile('c'), pile('n')]).then((T) => { if (l !== fl) { T.forEach((t) => t.dispose()); return; } [uni.tFaceA, uni.tFaceC, uni.tFaceN].forEach((k, i) => { const o = k.value; k.value = T[i]; if (o !== FLAT && o !== NONE) { o.dispose(); o.image.close?.(); } }); uni.uFace.value = 1; }).catch((e) => { if (l === fl) fl = uni.uFace.value ? 1 : 0; console.warn('Кожата на лицето остава обикновена', e.message); });
 }
+// ---------- кожата на тялото (tools/skin/body.py): два слоя, мъж и жена; цветът и наклонът са в една картинка ----------
+let bl = 0;
+function bodyWant(l) {
+  if (l === bl) return; bl = l; if (!l) { uni.uBody.value = 0; if (uni.tBody.value !== NONE) uni.tBody.value.dispose(); uni.tBody.value = NONE; return; }
+  const get = async (n) => { const r = await fetch(new URL(`../../assets/hd/body-${n}${l}.webp`, import.meta.url)); if (!r.ok) throw new Error('body ' + r.status); return createImageBitmap(await r.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' }); };
+  Promise.all([get('c'), get('n')]).then(async (P) => {
+    const w = P[0].width, h = w / 2, d = new Uint8Array(w * h * 8), c = document.createElement('canvas'); c.width = w; c.height = h / 4; const g = c.getContext('2d', { willReadFrequently: true });
+    for (let y = 0; y < h * 2; y += h / 4) { for (const [i, b] of P.entries()) { g.drawImage(b, 0, -y); const q = g.getImageData(0, 0, w, h / 4).data; for (let k = 0, o = y * w * 4 + i * 2; k < q.length; k += 4) { d[o + k] = q[k]; d[o + k + 1] = q[k + 1]; } } await new Promise((r) => setTimeout(r)); } // на части, за да не засече кадърът
+    P.forEach((b) => b.close?.()); if (l !== bl) return; const t = new THREE.DataArrayTexture(d, w, h, 2); t.minFilter = THREE.LinearMipmapLinearFilter; t.magFilter = THREE.LinearFilter; t.generateMipmaps = true; t.anisotropy = 8; t.needsUpdate = true; const o = uni.tBody.value; uni.tBody.value = t; uni.uBody.value = 1; if (o !== NONE) o.dispose();
+  }).catch((e) => { if (l === bl) bl = 0; console.warn('Кожата на тялото остава обикновена', e.message); });
+}
 /** Ниво на материала: 'low' без релеф, 'medium', 'high'. */
-export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2, ultra: 3 }[q] ?? 1; hdWant(Math.max(0, m - 1)); if (m > 1) faceWant(m - 1); if (m === MQ) return; const re = !m !== !MQ; MQ = m; if (tex && re) rebuild(); if (hairT) hairTex(); bodyMaterial.needsUpdate = ghostMaterial.needsUpdate = true; }
+export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2, ultra: 3 }[q] ?? 1; hdWant(Math.max(0, m - 1)); if (m > 1) faceWant(m - 1); bodyWant(Math.max(0, m - 1)); if (m === MQ) return; const re = !m !== !MQ; MQ = m; if (tex && re) rebuild(); if (hairT) hairTex(); bodyMaterial.needsUpdate = ghostMaterial.needsUpdate = true; }
 
 // ---------- HD материали (високо и ултра): снимки и релеф с 2-3 пъти по-висока резолюция, свалят се след тръгването ----------
 const HDL = [1, 20, 24, 7, 25, 26, 13, 12, 31, 32, 33, 2, 3, 23, 15, 8, 4, 5, 10, 17, 6, 27, 11]; // слой → място в HD масива; файлове chars-<слой>-{c,n}{1,2}.webp
@@ -201,10 +213,11 @@ const SKINL = /* glsl */`
 function patch(sh, ghost) {
   detailTexture(); Object.assign(sh.uniforms, uni); const hq = MQ > 0, HD = rich();
   sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
-    attribute vec4 aMat; flat varying float vTat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo; ${hq ? 'varying vec4 vBp; varying float vSh;' : ''} ${HD ? 'varying vec2 vFace; flat varying vec4 vEye;' : ''}`)
+    attribute vec4 aMat; flat varying float vTat; varying vec2 vDuv; varying vec3 vMt; flat varying float vLay; varying vec4 vFx; varying vec4 vTn; varying float vAo; ${hq ? 'varying vec4 vBp; varying float vSh;' : ''} ${HD ? 'varying vec2 vFace, vPart; flat varying vec4 vEye;' : ''}`)
     .replace('#include <color_vertex>', `#include <color_vertex>
     vColor.rgb *= vColor.rgb; vAo = vColor.a; vColor.a = 1.; vDuv = uv; vLay = aMat.x; vMt = vec3(aMat.y/255., aMat.z/255., 1.); vTat = 0.; vFx = vec4(0.); vTn = vec4(0.); ${hq ? 'vSh = floor(aMat.w / 8.); vBp = vec4(position, aMat.w - vSh * 8.);' : ''}
     ${HD ? 'vFace = vec2(0.); vEye = vec4(0.);' : ''} if (aMat.x == 17. && vMt.x > .48) { ${HD ? 'vFace = vec2(1., vMt.x * 2. - 1.);' : ''} vMt.x = .13; vTat = aMat.z == 1. ? 1. : 0.; if (vTat > 0.) vMt.y = 0.; } // лице
+    ${HD ? 'vPart = vec2(0.);' : ''} ${PARTV.replace('PTAT', L.shev3 + '.').replace('PSET', HD ? 'vPart = aMat.z > 5.5 ? vec2(5., (aMat.z - 6.) / 15.) : vec2(aMat.z - 1., 0.);' : '')}
     if (aMat.x > 33.5 && aMat.x < 39.5) { vLay = 0.; ${HD ? 'if (aMat.x < 34.5) { vec2 lo = mod(aMat.yz, 16.), hi = floor(aMat.yz / 16.); vEye = vec4(vec3(hi.x, lo.x, hi.y) / 15., lo.y + 1.); vEye.rgb *= vEye.rgb; }' : ''} if (aMat.x < 34.5) vMt.xy = vec2(1., 0.); }
     #ifdef USE_SKINNING
       { mat4 pm = getBoneMatrix(0.); vFx = pm[0]; vTn = pm[1]; vMt.z = pm[2].x; vMt.y *= pm[2].y; }
@@ -230,7 +243,7 @@ function patch(sh, ghost) {
       t = max(t, max(bar(vec2(0., y + .150), vec2(1., .0036), w), bar(vec2(0., y + .170), vec2(1., .0036), w))); t = max(t, bar(vec2(abs(fract(an * 4.5) - .5) - .25 + (y + .160) * 22., y + .160), vec2(.10, .0075), w)); return t;
     }
     float bayer4(vec2 p){ ivec2 i=ivec2(p)&3; int k=i.x+i.y*4; float m[16]=float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.); return (m[k]+.5)/16.; }
-    ${HD ? SKIN : ''} ${hq ? `varying vec4 vBp; varying float vSh;
+    ${hq ? 'varying vec4 vBp; varying float vSh;' : ''} ${HD ? SKIN + BODYG : ''} ${hq ? `
     // гънки: свободен плат, който виси от раменете и пояса и се набира в лакътя и кръста
     float folds(vec3 p) {
       float ax = abs(p.x), a = atan(p.x, p.z), arm = smoothstep(.0, .03, ax - .165 - max(0., 1.30 - p.y) * .75) * step(.62, p.y);
@@ -246,6 +259,7 @@ function patch(sh, ghost) {
     bool kosa = vLay > 39.5; float bl = kosa ? ${L.strand}. : vLay < 30.5 ? vLay : vLay < 31.5 ? ${L.linen}. : vLay < 32.5 ? ${L.leather}. : ${L.wool}.; ${HD ? `
     // Щом HD слоят е напълно на екрана, обикновеният не се чете; лицето чете своите карти вместо плочката
     bool skin = vLay == ${L.skin}., eyeB = vEye.w > .5; vec2 uvT = vDuv, gx = dFdx(vDuv), gy = dFdy(vDuv), fx = gx, fy = gy; vec3 bx = dFdx(vBp.xyz), by = dFdy(vBp.xyz); vec4 fA = vec4(.5, .5, 1., .5), fB = vec4(.5); vec3 fC = vec3(.73); float fw = 0., pw = 0.;
+    if (vPart.x > 1.5 && vPart.x < 2.5 && skin) { float q = 1. / max(1e-4, dot(vBp.xz, vBp.xz)); uvT = vec2(atan(vBp.x, vBp.z) * .095, vBp.y) * 5.9; gx = vec2((vBp.z * bx.x - vBp.x * bx.z) * q * .095, bx.y) * 5.9; gy = vec2((vBp.z * by.x - vBp.x * by.z) * q * .095, by.y) * 5.9; } // торсът продължава плочката на врата
     if (skin && vFace.x > .5) {
       fw = uFace * (1. - smoothstep(.47, .53, abs(vDuv.x))) * smoothstep(-.61, -.55, vDuv.y) * (1. - smoothstep(.42, .475, vDuv.y));
       if (fw > 0.) { vec2 w = (vDuv + vec2(.55, .62)) / 1.1; fA = textureGrad(tFaceA, w, gx / 1.1, gy / 1.1); }
@@ -272,6 +286,7 @@ ${HD ? `
       if (tile && fade > 0.) { vec3 T = a * gx.x + b * gy.x, B = a * gx.y + b * gy.y; float dd = max(dot(T, T), dot(B, B)); if (dd > 0.) { float k = faceDirection * inversesqrt(dd) * fade * (skin ? mix(1., 1.6, hw) * (1. - fw) * (1. - tat) : 1.); normal = normalize(normal + (T * nx.x + B * nx.y) * k); } }
       if (skin) { // кожа: порите и бръчките носят истински наклон, затова двете оси се мерят поотделно
         gK = 1; float man = step(1.5, vBp.w), age = vFace.y, lip = saturate(fA.a * 2. - 1.) * fw, oil = mix(.30, fB.b, pw); cav = mix(1., mix(1., fA.b, .6), fw) * mix(1., mix(.86, 1.04, nt.a), 1. - fw);
+        if (vPart.x > .5 && uBody > 0.) { bA = a; bB = b; vec3 bc = bodySkin(vBp.xyz, bx, by, vDuv, fx, fy); diffuseColor.rgb *= mix(bc, vec3(1.), tat * .5); normal = normalize(normal + bN * faceDirection * fade); }
         if (pw > 0.) { vec3 T = a * fx.x + b * fy.x, B = a * fx.y + b * fy.y; T *= inversesqrt(max(dot(T, T), 1e-20)); B *= inversesqrt(max(dot(B, B), 1e-20));
           vec2 sl = (fA.xy * 2. - 1.) * .55 * mix(mix(.44, .82, man) + .30 * age, .80, lip) * 1.5 * fw + (fB.xy * 2. - 1.) * 1.1 * pw; normal = normalize(normal + (T * sl.x + B * sl.y) * faceDirection * fade);
           float x = .1 * tan(vDuv.x / .55), ax = abs(x), y = vDuv.y * .2; // набола брада: косъмчета в порите, изчезват, щом станат по-малки от точка
