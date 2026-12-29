@@ -14,7 +14,9 @@ import rila from './quests/rila.js';
 
 /** Снаряжение по избор: две различни места (виж quest-gear.js). Всяка главна поръка дава такова или своя именна вещ, от страничните около половината; водачите и босовете след ниво 11 дават и синя вещ. */
 const GEAR = Object.entries({
-  // стъпало 3: първите пет допълват точно двойките от Онгъла, за да има винаги нещо ново
+  // Онгъл: ниските места от ongal-gear.js свършват на ниво 4, оттам нататък стъпало 3, а от ниво 7 междинното
+  q_on_nets: 'wrist offhand', q_on_malka: 'ring_b trinket_a', q_on_ships: 'head legs', q_on_reeds: 'hands feet', q_on_horn: 'weapon neck', q_on_siege: 'weapon cape', q_on_emperor: 'chest neck', q_on_riders: 'cape trinket_a', q_on_marian: 'ring_b trinket_b', q_on_deserters: 'offhand ring_a', q_on_danube: 'weapon chest',
+  // Плиска: първите допълват местата, които Онгълът не е дал за нива 7–10
   q_gligani: 'wrist offhand', q_fire: 'hands feet', q_meat: 'shoulders waist', q_khan: 'head legs', q_beacons: 'chest neck',
   q_wolves: 'cape trinket_a', q_loom: 'hands wrist', q_madara: 'ring_b trinket_b', q_bandits: 'weapon cape', q_dorostol: 'shoulders head', q_kk_hunt: 'trinket_a ring_a', q_dragul: 'offhand chest',
   q_kk_boss: 'weapon neck', q_krivozub: 'legs chest', q_bows: 'wrist shoulders', q_odesos: 'neck ring_b', q_feathers: 'trinket_b ring_a',

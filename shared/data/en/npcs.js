@@ -11,6 +11,12 @@ export default { NPCS: {
   sivin: N('Sivin', 'Caravan Merchant', 'I came with a full cart. I will leave with a full cart. You will help me with the part in between.'),
   korsis: guide('Korsis', 'My horses remember every ford from the Dnieper to here. I remember fewer.'),
   aruna: inn('Aruna', 'f', 'The yurt is narrow, but the heart of the clan is wide. Come in where it is warm.'),
+  chepa: N('Chepa', 'Keeper of the Herds', 'Do not walk behind the mare. In front of her is not wise either.'),
+  dobryan: N('Dobryan', 'Elder of the Fishermen', 'The water gives to the patient. To the hungry it gives only mud.'),
+  mlada: N('Mlada', 'Herbalist', 'Show me your tongue. Good. Now tell me why you have come.'),
+  turdan: N('Turdan', 'Bagatur of the Gate', 'The gate opens outward. For the enemy it does not open at all.'),
+  ilga: N('Ilga', 'Scout', 'You walked past two of mine. You did not see them, did you?'),
+  valko: N('Valko', 'Boatman at the Ford', 'The river is wide, and my mouth is wider. Tell me where to.'),
   // ===== Inns =====
   gostilnitsa_milena: inn("Milena", 'f', "Come in, come in! It is warm, the soup is on the fire, and your bed is already waiting."),
   gostilnik_agaton: inn("Agathon", 'm', "Sailor or landsman? No matter, both kinds sleep like stones under my roof."),

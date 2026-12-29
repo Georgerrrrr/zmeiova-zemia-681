@@ -795,6 +795,8 @@ export function forestAt(x, z) {
     if (boundaryDist(x, z) < 4 || crowded(x, z, 6)) continue; const w = waterAt(x, z), d = w - heightOnce(x, z); if (!(w > -1e3 && d > 2.4 && d < 9)) continue;
     add(type, x, z, 0.9 + R() * 0.5); n++;
   }
+  // Онгъл: каквото искат поръките, расте до хората, които го искат
+  near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]);
 }
 export function nodesNear(x, z, r) {
   const o = [], r2 = r * r, i0 = Math.max(0, Math.floor((x - r - X0) / NC)), i1 = Math.min(NW - 1, Math.floor((x + r - X0) / NC)), j0 = Math.max(0, Math.floor((z - r - Z0) / NC)), j1 = Math.min(Math.ceil(GEO.depth / NC) - 1, Math.floor((z + r - Z0) / NC));

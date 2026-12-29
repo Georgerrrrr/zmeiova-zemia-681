@@ -17,10 +17,10 @@ const WEAPONS = {
 export const ongalGear = (gear) => [
   ...Object.entries(SETS).flatMap(([slot, rows]) => rows.map(([name, desc, color], i) => gear(`on_${slot}_${FAMS[i]}`, FAMS[i], 1, 1, name, desc, { il: 1, slot, color, stats: { hp: 2, armor: 1 } }))),
   ...Object.entries(WEAPONS).map(([k, [name, desc, color]]) => gear(`on_${k}`, k, 1, 1, name, desc, { il: 1, color, stats: { power: 1 } })),
-  gear('on_cape', 'cape', 1, 1, 'Гуня от Онгъла', 'Осем дни на вала, и нито една капка вътре.', { il: 1, color: '#7a3a30', stats: { hp: 2 } }),
-  gear('on_neck', 'neck', 1, 1, 'Нанизът на Негавон', 'По един камък за всеки преброен кораб.', { il: 1, color: '#c8a860', stats: { hp: 2 } }),
+  gear('on_cape', 'cape', 1, 1, 'Гуня от Онгъла', 'Цяла пролет край табуните, и нито една капка вътре.', { il: 1, color: '#7a3a30', stats: { hp: 2 } }),
+  gear('on_neck', 'neck', 1, 1, 'Нанизът на Негавон', 'По един камък за всяка нощ на стража.', { il: 1, color: '#c8a860', stats: { hp: 2 } }),
   gear('on_trinket', 'trinket_b', 1, 1, 'Шепа пръст от Онгъла', 'Завързана в кърпа, за да не забравиш откъде тръгна.', { il: 1, color: '#8a6a44', stats: { hp: 3 } }),
-  gear('on_ring', 'ring_a', 1, 1, 'Брънка от конска юзда', 'Конят мина Дунав. Брънката остана за теб.', { il: 1, color: '#c0a070', stats: { hp: 2 } }),
+  gear('on_ring', 'ring_a', 1, 1, 'Брънка от конска юзда', 'Конят вече пасе на воля. Брънката остана за теб.', { il: 1, color: '#c0a070', stats: { hp: 2 } }),
 ];
 /** Кой какво носи: предложението е за класа, а не за рафта. */
 export const WEAR = { warrior: ['heavy', 'sword'], berserker: ['heavy', 'axe'], ranger: ['leather', 'bow'], rogue: ['leather', 'dagger'], mage: ['cloth', 'staff'], priest: ['cloth', 'staff'] };
