@@ -31,6 +31,8 @@ export function bestLook(race, sex) {
   return { sex, face: 0, age: 0, hair: 0, beard: 0, hairColor: R.hairColors[hairColor], skin: R.skins[skin], iris: 0, build: 0, ear: sex === 'f' ? 1 : 0, mark: 0, tr: new Array(LOOK.traits).fill(0), ...o };
 }
 
+const NATIVE = new Set(['zmey', 'samodiva']); // люспите и росата по лицето им са по рождение: „чисто лице“ няма
+
 // ---------- случаен облик ----------
 const R1 = Math.random, int = (n) => Math.floor(R1() * n), chance = (p) => R1() < p;
 /** Избор с тежести: { стойност: тежест }. */
@@ -46,11 +48,11 @@ export function randomLook(race, sex) {
   const R = RACES[race].look, L = LIKE[race], f = sex === 'f'; let face; do face = int(FACES); while (seen.includes(face)); seen = [...seen, face].slice(-8);
   const age = weigh({ 0: 6, 1: 3, 2: 1 }), tr = Array.from({ length: LOOK.traits }, () => (chance(0.55) ? weigh({ '-2': 1, '-1': 3, 1: 3, 2: 1 }) : 0));
   if (Math.abs(tr[0]) === 2 && tr[0] * tr[2] < 0) tr[2] = 0; if (tr[4] === 2 && tr[6] === 2) tr[6] = 1; if (tr[3] === 2) tr[2] = Math.max(0, tr[2]); if (f) { tr[2] = Math.min(1, tr[2]); tr[3] = Math.min(1, tr[3]); tr[6] = Math.min(1, tr[6]); } // без две крайности, които си пречат
-  const grey = (c) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v) < 28 && Math.max(...v) > 110; }, natural = race === 'samodiva' || race === 'zmey';
+  const grey = (c) => { const v = [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16)); return Math.max(...v) - Math.min(...v) < 28 && Math.max(...v) > 110; }, natural = NATIVE.has(race);
   const colors = Object.fromEntries(R.hairColors.map((c, i) => [i, natural ? 1 : grey(c) ? [0, 0.6, 5][age] : i < 3 ? 2 : 1])), skins = Object.fromEntries(R.skins.map((_, i) => [i, i < 4 ? 3 : i < 6 ? 2 : 1]));
   return {
     sex, face, age, hair: chance(0.72) ? L[sex][int(L[sex].length)] : int(LOOK.hair), beard: f ? 0 : weigh(L.beard), hairColor: R.hairColors[weigh(colors)], skin: R.skins[weigh(skins)], iris: weigh({ 0: 4, 1: 2, 2: 2, 3: 2, 4: 2, 5: 1 }),
-    build: weigh({ 0: 4, 1: 2, 2: 2, 3: 1 }), ear: f ? (chance(0.88) ? 1 + int(7) : 0) : chance(0.18) ? weigh({ 1: 4, 2: 1, 3: 1 }) : 0, mark: weigh(f ? { 0: 6, 1: 3, 4: 2, 5: 2, 6: 1 } : { 0: 6, 1: 3, 2: 1.5, 3: 1.5, 4: 1, 5: 0.7, 6: 1, 7: 0.7 }), tr,
+    build: weigh({ 0: 4, 1: 2, 2: 2, 3: 1 }), ear: f ? (chance(0.88) ? 1 + int(7) : 0) : chance(0.18) ? weigh({ 1: 4, 2: 1, 3: 1 }) : 0, mark: weigh(f ? { 0: 6, 1: NATIVE.has(race) ? 0 : 3, 4: 2, 5: 2, 6: 1 } : { 0: 6, 1: NATIVE.has(race) ? 0 : 3, 2: 1.5, 3: 1.5, 4: 1, 5: 0.7, 6: 1, 7: 0.7 }), tr,
   };
 }
 
@@ -84,9 +86,9 @@ export function lookEditor({ C, pv, apply }) {
 
   // всяка част е { el, sync(L) }: копчетата се правят веднъж, после само се отбелязват
   const head = (t, now) => h('h4', { class: 'lh' }, t, now);
-  function tiles(title, key, n, names, aim, shot, cls = '') {
-    const now = h('em'), T1 = Array.from({ length: n }, (_, i) => { const t = thumb(pv, cls ? 1.4 : 1), label = names ? names[i] : T('Лице {n}', { n: i + 1 }); return { t, b: h('button', { type: 'button', class: 'tile', 'data-k': key, 'data-v': i, 'aria-label': label, title: label, onclick: () => set(key, i, aim) }, t.el, names ? h('span', null, label) : null) }; });
-    return { el: h('section', null, title ? head(title, now) : null, h('div', { class: 'tiles ' + cls }, T1.map((x) => x.b))), sync(L) { T1.forEach(({ t, b }, i) => { b.classList.toggle('on', L[key] === i); b.setAttribute('aria-pressed', String(L[key] === i)); t.show(shot(i)); }); } };
+  function tiles(title, key, n, names, aim, shot, cls = '', skip = -1) {
+    const now = h('em'), T1 = Array.from({ length: n }, (_, i) => { const t = thumb(pv, cls ? 1.4 : 1), label = names ? names[i] : T('Лице {n}', { n: i + 1 }); return { t, b: h('button', { type: 'button', hidden: i === skip, class: 'tile', 'data-k': key, 'data-v': i, 'aria-label': label, title: label, onclick: () => set(key, i, aim) }, t.el, names ? h('span', null, label) : null) }; });
+    return { el: h('section', null, title ? head(title, now) : null, h('div', { class: 'tiles ' + cls }, T1.map((x) => x.b))), sync(L) { T1.forEach(({ t, b }, i) => { b.classList.toggle('on', L[key] === i); b.setAttribute('aria-pressed', String(L[key] === i)); if (!b.hidden) t.show(shot(i)); }); } };
   }
   function colors(title, key, list, aim, val = (i) => list[i]) {
     const B = list.map((c, i) => { const b = h('button', { type: 'button', class: 'sw', 'data-k': key, 'data-v': i, 'aria-label': `${title} ${i + 1}`, onclick: () => set(key, val(i), aim) }); b.style.background = c; return b; });
@@ -109,7 +111,7 @@ export function lookEditor({ C, pv, apply }) {
       face: () => [tiles('', 'face', FACES, null, 'face', (i) => ({ ...base({ face: i }), view: 'face' }), 'big'), seg(T('Години'), 'age', AGE[sex], 'face'), colors(T('Кожа'), 'skin', R.skins, 'face'), colors(T('Очи'), 'iris', R.eyes, 'face', (i) => i), traits()],
       hair: () => [colors(T('Цвят'), 'hairColor', R.hairColors, 'hair'), tiles('', 'hair', LOOK.hair, HAIR[sex], 'hair', (i) => ({ ...base({ hair: i }), view: 'hair' }), 'wide')],
       beard: () => [colors(T('Цвят'), 'hairColor', R.hairColors, 'beard'), tiles('', 'beard', LOOK.beard, BEARD, 'beard', (i) => ({ ...base({ beard: i }), view: 'beard' }), 'wide')],
-      deco: () => [tiles(sex === 'f' ? T('Обици') : T('Обица'), 'ear', LOOK.ear, EAR[sex], 'ear', (i) => ({ ...base({ ear: i, face: 0, age: 0, iris: 0 }), view: 'ear' })), tiles(T('Белези'), 'mark', LOOK.mark, MARK, 'face', (i) => ({ ...base({ mark: i }), view: 'face' }))],
+      deco: () => [tiles(sex === 'f' ? T('Обици') : T('Обица'), 'ear', LOOK.ear, EAR[sex], 'ear', (i) => ({ ...base({ ear: i, face: 0, age: 0, iris: 0 }), view: 'ear' })), tiles(T('Белези'), 'mark', LOOK.mark, MARK, 'face', (i) => ({ ...base({ mark: i }), view: 'face' }), '', NATIVE.has(C.race) ? 1 : -1)],
       body: () => [colors(T('Кожа'), 'skin', R.skins, 'body'), tiles(T('Телосложение'), 'build', LOOK.build, BUILD[sex], 'body', (i) => ({ ...base({ build: i, hair: C.look.hair, beard: C.look.beard, face: 0, age: 0, iris: 0 }), view: 'body' }), 'tall')],
     }[tab](); body.dataset.tab = tab; fill(body, parts.map((p) => p.el)); sync();
   }

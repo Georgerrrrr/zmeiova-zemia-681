@@ -416,7 +416,7 @@ export function createCharacterPreview(canvas, { hd = false, stage = false } = {
     const j = busts[0]; if (!j || want || flying) return; const pq = j.p.q || 0.9, a = lookOf(j.p), k = a.key + '|pv' + pq; // героят на сцената е с предимство
     if (!cache.has(k) && order(k, { a }, pq, () => {})) { const n = busts[1]; if (n) { const b = lookOf(n.p), q = n.p.q || 0.9; order(b.key + '|pv' + q, { a: b }, q, () => {}); } return; } busts.shift();
     const gr = geoOf(k, () => makeModel({ a }, pq)), b = mk(), S1 = SHOTS[j.p.view] || SHOTS.bust; gr.refs++;
-    b.h = makeSkinned(gr.geo, humanDef, bodyMaterial, 2, 1); b.M = { type: 'human', a, scale: 1 }; animateHuman(b, 0.02); b.h.pose.solve(); b.h.flush(); b.h.mesh.rotation.y = S1.yaw; sb.add(b.h.mesh); const hid = !stage && o.h.mesh; if (hid) hid.visible = false;
+    b.h = makeSkinned(gr.geo, humanDef, bodyMaterial, 2, 1); b.M = { type: 'human', a, scale: 1 }; animateHuman(b, 0.02); b.h.pose.solve(); b.h.flush(); b.h.mesh.rotation.y = S1 === SHOTS.ear && !a.f ? -S1.yaw : S1.yaw; /* мъжката обица е една, на другото ухо */ sb.add(b.h.mesh); const hid = !stage && o.h.mesh; if (hid) hid.visible = false;
     try {
       b.h.pose.sync?.(); const y = S1.y * b.h.mesh.scale.y, d = S1.m * 2.836, n = Math.min(j.cv.width, canvas.width, canvas.height), pr = r.getPixelRatio(); camB.position.set(S1.x || 0, y + 0.02, d); camB.lookAt(S1.x || 0, y, 0); if (j.p.full) { camB.position.set(0, 1.5, 7.2); camB.lookAt(0, 1.08, 0); }
       r.setViewport(0, 0, n / pr, n / pr); drawPreview(r, () => r.render(sb, camB)); const g = j.cv.getContext('2d'); g.clearRect(0, 0, j.cv.width, j.cv.height); g.drawImage(canvas, 0, canvas.height - n, n, n, 0, 0, j.cv.width, j.cv.height);
@@ -434,7 +434,7 @@ export function createCharacterPreview(canvas, { hd = false, stage = false } = {
     drop() { busts.length = 0; },
     set(p) { want = { ...p }; },
     /** Камерата отива на 'body', 'face', 'hair', 'beard' или 'ear' и обръща героя, както се вижда най-добре. */
-    focus(name) { const F = FOCUS[name]; if (!F || !stage) return; goal.name = name; goal.m = F.m; yaw = angd(yaw); turnTo = F.yaw; },
+    focus(name) { const F = FOCUS[name]; if (!F || !stage) return; goal.name = name; goal.m = F.m; yaw = angd(yaw); turnTo = name === 'ear' && (want?.look || o?.M.a && { sex: o.M.a.f ? 'f' : 'm' })?.sex !== 'f' ? -F.yaw : F.yaw; },
     /** Колко пиксела заемат панелите от всяка страна. */
     pad(p) { Object.assign(goal.pad, p); },
     turn(a) { yaw += a; }, onReady(f) { ready.add(f); },
