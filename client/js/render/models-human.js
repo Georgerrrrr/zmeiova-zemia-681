@@ -5,6 +5,7 @@ import { L } from './models-mat.js';
 import { RigDef, HB } from './models-rig.js';
 import { HR, anat, headShape, torsoR, torsoZ, lodOf } from './models-anat.js';
 import { hair, brows } from './models-hair.js';
+import { beard, earrings, markPaint } from './models-beard.js';
 import { genes, applyGenes, wrinkle as crease } from './models-face.js';
 import { yoke } from './models-yoke.js';
 import { dress, mark, CAPE } from './models-wear.js';
@@ -177,11 +178,11 @@ function childish(a) {
 let finerTop = null;
 function finer(A, hs) {
   const T = A.hi[0], p = hs.p, n = p.length / 3; if (!finerTop) { const M = new Map(), E = [], I = []; const mid = (a, b) => { const k = a < b ? a * 65536 + b : b * 65536 + a; let v = M.get(k); if (v === undefined) { v = n + E.length; E.push([a, b]); M.set(k, v); } return v; }; for (let i = 0; i < T.length; i += 3) { const a = T[i], b = T[i + 1], c = T[i + 2], x = mid(a, b), y = mid(b, c), z = mid(c, a); I.push(a, x, z, x, b, y, z, y, c, x, y, z); } finerTop = { E, I }; }
-  const { E, I } = finerTop, N = new Float32Array(n * 3), q = new Float32Array((n + E.length) * 3), lip = new Uint8Array(n + E.length), lid = new Uint8Array(n + E.length); q.set(p.subarray(0, n * 3)); lip.set(A.lip.subarray(0, n)); lid.set(A.lid.subarray(0, n));
+  const { E, I } = finerTop, N = new Float32Array(n * 3), q = new Float32Array((n + E.length) * 3), lip = new Uint8Array(n + E.length), lid = new Uint8Array(n + E.length); q.set(p.subarray(0, n * 3)); const q0 = hs.p0 && new Float32Array((n + E.length) * 3); q0?.set(hs.p0.subarray(0, n * 3)); lip.set(A.lip.subarray(0, n)); lid.set(A.lid.subarray(0, n));
   for (let i = 0; i < T.length; i += 3) { const a = T[i] * 3, b = T[i + 1] * 3, c = T[i + 2] * 3, ux = p[b] - p[a], uy = p[b + 1] - p[a + 1], uz = p[b + 2] - p[a + 2], vx = p[c] - p[a], vy = p[c + 1] - p[a + 1], vz = p[c + 2] - p[a + 2], x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; for (const k of [a, b, c]) { N[k] += x; N[k + 1] += y; N[k + 2] += z; } }
   for (let i = 0; i < N.length; i += 3) { const l = Math.hypot(N[i], N[i + 1], N[i + 2]) || 1; N[i] /= l; N[i + 1] /= l; N[i + 2] /= l; }
-  E.forEach(([a, b], j) => { const o = (n + j) * 3; a *= 3; b *= 3; const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], da = dx * N[a] + dy * N[a + 1] + dz * N[a + 2], db = dx * N[b] + dy * N[b + 1] + dz * N[b + 2], L1 = Math.hypot(dx, dy, dz), s = N[a] * N[b] + N[a + 1] * N[b + 1] + N[a + 2] * N[b + 2] > 0.3 && Math.abs(da) + Math.abs(db) < L1 ? 0.125 : 0; for (let k = 0; k < 3; k++) q[o + k] = (p[a + k] + p[b + k]) / 2 + s * (db * N[b + k] - da * N[a + k]); lip[n + j] = (lip[a / 3] + lip[b / 3]) >> 1; lid[n + j] = (lid[a / 3] + lid[b / 3]) >> 1; });
-  return { hi: [I], p: q, lip, lid };
+  E.forEach(([a, b], j) => { const o = (n + j) * 3; a *= 3; b *= 3; const dx = p[b] - p[a], dy = p[b + 1] - p[a + 1], dz = p[b + 2] - p[a + 2], da = dx * N[a] + dy * N[a + 1] + dz * N[a + 2], db = dx * N[b] + dy * N[b + 1] + dz * N[b + 2], L1 = Math.hypot(dx, dy, dz), s = N[a] * N[b] + N[a + 1] * N[b + 1] + N[a + 2] * N[b + 2] > 0.3 && Math.abs(da) + Math.abs(db) < L1 ? 0.125 : 0; for (let k = 0; k < 3; k++) q[o + k] = (p[a + k] + p[b + k]) / 2 + s * (db * N[b + k] - da * N[a + k]); if (q0) for (let k = 0; k < 3; k++) q0[o + k] = (hs.p0[a + k] + hs.p0[b + k]) / 2; lip[n + j] = (lip[a / 3] + lip[b / 3]) >> 1; lid[n + j] = (lid[a / 3] + lid[b / 3]) >> 1; });
+  return { hi: [I], p: q, p0: q0, lip, lid };
 }
 function lashes(G, a, eyP, er) { // мигли: тънка дъга по горния клепач, движи се с него
   const n = G.q > 0.75 ? 9 : 5, c1 = lin('#0d0908'); for (const s of [1, -1]) { const v0 = G.p.length / 3; for (let i = 0; i <= n; i++) { const t = i / n, an = lerp(-0.95, 1.0, t), sx = Math.sin(an), up = Math.cos(an * 1.2), R0 = er * 1.05, y = -0.0030 + up * 0.0066, r1 = Math.sqrt(Math.max(0, R0 * R0 - y * y)), L1 = (0.0016 + 0.0030 * smooth(0.25, 1, t)) * smooth(0, 0.2, t); for (const e of [0, 1]) { const v = G.vert(HC[0] + s * (eyP[0] + sx * r1 * 0.92 + e * L1 * sx * 0.9), HC[1] + eyP[1] + y + e * L1 * (0.55 + 0.25 * t), HC[2] + eyP[2] + Math.cos(an) * r1 + 0.0010 + e * L1 * 0.75, 0, 0, c1, B.lids); G.n[v * 3] = 0; G.n[v * 3 + 1] = 0.4; G.n[v * 3 + 2] = 0.9; } } for (let i = 0; i < n; i++) { const q = v0 + i * 2; s > 0 ? G.quad(q, q + 2, q + 3, q + 1) : G.quad(q, q + 1, q + 3, q + 2); } }
@@ -192,11 +193,13 @@ function mouth(T, p) {
   let r = mouthC.get(T); if (r) return r; const M = new Set(); for (let i = 0; i < T.length; i += 3) for (let k = 0; k < 3; k++) M.add(T[i + k] * 65536 + T[i + (k + 1) % 3]);
   r = []; for (const e of M) { const a = Math.floor(e / 65536), b = e % 65536; if (M.has(b * 65536 + a)) continue; if ([a, b].every((v) => Math.abs(p[v * 3]) < 0.045 && p[v * 3 + 1] < -0.045 && p[v * 3 + 1] > -0.085 && p[v * 3 + 2] > 0.05)) r.push(a, b); } mouthC.set(T, r); return r;
 }
+/** Разгъвка по лицето преди чертите: шейдърът чете от нея къде са ноздрите, устните и клепачите (models-mat.js). */
+const faceU = (x, z) => 0.55 * (Math.atan(x / 0.1) + Math.sign(x) * Math.max(0, 0.05 - z) * 8);
 function head(G, a) {
   const { f, skin, hairC, eye, race } = a; const [cx, cy, cz] = HC, hs = a.hs; G.bone(B.head); const sk = lin(skin), lip = mix(skin, f ? '#a82a34' : '#8c4038', f ? 0.62 - 0.35 * (a.age || 0) : 0.34), blush = f ? mix(skin, '#e0705c', 0.26) : mix(skin, '#c23a28', 0.30), dk = shade(sk, 0.62), hc = lin(hairC); const old = a.age || 0;
   const eyP = hs ? hs.eye : [0.0312, 0.008, 0.086], er = hs ? hs.er : 0.0155; const ew = (s) => B[s > 0 ? 'eyeL' : 'eyeR'];
   if (hs) {
-    const A0 = anat(), A = G.q > 1.2 ? finer(A0, hs) : A0, T = A.hi[lodOf(G.q)], p = A.p || hs.p, v0 = G.p.length / 3, i0 = G.i.length; let mx = 0; for (let i = 0; i < T.length; i++) mx = Math.max(mx, T[i]); G.set(skin, L.skin, 0.13); const bald = a.style === 4 && !a.covers;
+    const A0 = anat(), A = G.q > 1.2 ? finer(A0, hs) : A0, T = A.hi[lodOf(G.q)], p = A.p || hs.p, U = A.p0 || hs.p0 || p, v0 = G.p.length / 3, i0 = G.i.length; let mx = 0; for (let i = 0; i < T.length; i++) mx = Math.max(mx, T[i]); G.set(skin, L.skin, 0.13); const bald = a.style === 4 && !a.covers;
     for (let i = 0; i <= mx; i++) {
       const x = p[i * 3], y = p[i * 3 + 1], z = p[i * 3 + 2], ax = Math.abs(x), lp = A.lip[i] / 255, ld = A.lid[i] / 255, fr = smooth(0.0, 0.06, z); let c = sk;
       const ck = Math.exp(-(((ax - 0.042) / 0.018) ** 2) - (((y + 0.030) / 0.020) ** 2)) * fr, ns = Math.exp(-((ax / 0.016) ** 2) - (((y + 0.034) / 0.014) ** 2)) * smooth(0.10, 0.12, z), ear = smooth(0.072, 0.082, ax) * smooth(0.05, 0.02, Math.abs(y)); c = mix(c, blush, Math.min(1, ck * (f ? 0.55 : 0.75) + ns * (f ? 0.3 : 0.6) + ear * 0.5));
@@ -204,7 +207,7 @@ function head(G, a) {
       if (!f && !a.kid && y < -0.02 && z > -0.02) { const j = smooth(-0.022, -0.055, y + (ax - 0.05) * 0.5) * smooth(-0.155, -0.12, y) * (1 - lp); c = mix(c, hc, j * (a.beard >= 2 ? 0.72 : a.stubble ? 0.24 : 0.12)); }
       if (lp > 0.45) { const m = smooth(0.45, 0.85, lp) * smooth(0.034, 0.024, ax) * smooth(0.016, 0.010, Math.abs(y + 0.0625)); c = mix(c, lip, m); }
       const hl = 0.066 - smooth(0.03, 0.075, ax) * 0.045 + smooth(0.05, -0.05, z) * -0.11, sc = smooth(hl - 0.004, hl + 0.014, y) * smooth(0.105, 0.085, z + (y - 0.07) * 0.2); if (y > -0.09 && sc > 0) c = mix(c, hc, sc * (bald ? 0.30 : a.covers === 'full' ? 0.5 : 0.92));
-      c = skinPaint(a, c, x, y, z, ax); const wr = crease(old, x, y, z, eyP); if (wr > 0.02) c = mix(c, dk, wr * 0.75); const w = ld > 0.02 && z > 0.05 ? [[B.lids, ld], [B.head, 1 - ld]] : y < -0.10 ? torsoWN(x, cy + y) : B.head; const vl = cy + y; G.vert(cx + x, vl, cz + z - wr * 0.0011, Math.atan2(x, z) * 0.55, y * 5, c, w);
+      if (!a.mark) c = skinPaint(a, c, x, y, z, ax); else { if (/zmey|samodiva/.test(race)) c = skinPaint(a, c, x, y, z, ax); c = markPaint(a.mark, c, U[i * 3], U[i * 3 + 1], z, Math.abs(U[i * 3]), eyP); } const wr = crease(old, x, y, z, eyP); if (wr > 0.02) c = mix(c, dk, wr * 0.75); const w = ld > 0.02 && z > 0.05 ? [[B.lids, ld], [B.head, 1 - ld]] : y < -0.10 ? torsoWN(x, cy + y) : B.head; const vl = cy + y; G.vert(cx + x, vl, cz + z - wr * 0.0011, faceU(U[i * 3], U[i * 3 + 2]), U[i * 3 + 1] * 5, c, w);
     }
     for (let i = 0; i < T.length; i += 3) G.tri(v0 + T[i], v0 + T[i + 1], v0 + T[i + 2]); G.finish(v0, i0);
     if (f || a.kid) for (let i = 0; i <= mx; i++) { // омекотени сенки: нормалите клонят към гладката форма на главата
@@ -226,21 +229,9 @@ function head(G, a) {
   if (f && hs && G.q > 0.6) { G.set('#0d0908', L.plain, 0.05); lashes(G, a, eyP, er); }
   // вежди: косъмчета върху костта
   brows(G, a, eyP, (x, y) => hs ? hs.front(x, y) : 0.09, { B, HC });
-  if (f && race !== 'zmey' && !a.temple) for (const s of [1, -1]) { G.bone(B.head).set('#d8a83a', L.metal, 0.9); G.torus([cx + s * 0.080, cy - 0.046, cz - 0.012], 0.011, 0.0020, { n: 10, m: 4, ax: 'x' }); }
   features(G, a);
 }
 const torsoWN = (x, y) => { const nk = smooth(1.470, 1.585, y); return [[B.head, nk], [B.chest, 1 - nk]]; };
-function beard(G, a) {
-  const { hairC, beard: b } = a; if (!b || a.f) return; const [cx, cy, cz] = HC, R = rnd(77), fz = (x, y) => a.hs ? a.hs.front(x, y) : 0.098, lo = G.q < 0.45, tone = () => shade(hairC, 0.88 + R() * 0.26); G.bone(B.head).set(hairC, L.strand, 0.22);
-  // мустак: от браздата под носа навън и надолу
-  for (const s of [1, -1]) for (let i = 0; i < (lo ? 2 : 4); i++) { const x0 = 0.002 + i * 0.006, y0 = -0.0445 - i * 0.001, p = [cx + s * x0, cy + y0, cz + fz(s * x0, y0) + 0.003]; lock(G, p, G.nrm(s * (0.80 + 0.1 * i), b === 1 ? -0.62 : -0.72, -0.30), G.nrm(s * 0.30, 0.25, 1), (b === 1 ? 0.066 : 0.050) * (a.race === 'bulgar' ? 1.32 : 1), a.race === 'bulgar' ? 0.025 : 0.020, 0.007, { col: tone(), g: 0.35 }); }
-  if (b < 2) return; const big = a.race === 'slav' ? 1.55 : 1, len = (b === 3 ? 0.165 : 0.062) * big, W = (x, y) => { const t = smooth(cy - 0.13, cy - 0.30, y) * 0.75; return [[B.head, 1 - t], [B.chest, t]]; };
-  // брада: редове кичури по челюстта, от бузите към брадичката
-  const rows = lo ? 2 : G.q > 0.75 ? 6 : 4, per = lo ? 7 : G.q > 0.75 ? 17 : 11; for (let r = 0; r < rows; r++) for (let i = 0; i < per; i++) { const u = (i + (r & 1) * 0.5) / (per - 0.5) * 2 - 1, ph = u * 1.38, k = Math.cos(ph), t = r / Math.max(1, rows - 1), th = lerp(lerp(1.72, 2.06, smooth(1.2, 0.45, Math.abs(ph))), 2.42, t) + (R() - 0.5) * 0.10, p = onHead(a, ph, th, r ? 0.002 : 0.0045), nn = dirH(ph, Math.min(2.0, th)); if (Math.abs(ph) < 0.32 && th < 2.12) continue; const l = (0.030 + len * (0.10 + 0.90 * k * k * k) * (0.45 + 0.55 * t)) * (0.85 + R() * 0.4); lock(G, p, G.nrm(nn[0] * 0.20 - u * 0.24, -1, nn[2] * (0.30 + 0.15 * t)), G.nrm(nn[0], 0.05, nn[2] + 0.2), l + 0.02, per > 11 ? 0.031 : 0.040, 0.007 + 0.004 * t, { col: tone(), g: 0.05, w: W }); }
-  if (G.q > 0.6) { // горен край: ситни косми по плавна линия вместо отрязани кичури
-    const n = G.q > 0.75 ? 72 : 44; for (let i = 0; i < n; i++) { const u = i / (n - 1) * 2 - 1, ph = u * 1.40, ap = Math.abs(ph); if (ap < 0.30) continue; const top = lerp(1.74, 2.08, smooth(1.2, 0.45, ap)); for (let k = 0; k < 2; k++) { const t1 = top + 0.055 - k * 0.05 + R() * 0.03, a0 = onHead(a, ph, t1, 0.0085 - k * 0.003), a1 = onHead(a, ph * 1.03, t1 - 0.13, 0.0012); lock(G, a0, G.nrm(a1[0] - a0[0], a1[1] - a0[1], a1[2] - a0[2]), dirH(ph, Math.min(2, t1)), 0.018 + R() * 0.010, 0.017, 0.0004, { col: tone(), g: 0, w: W, k: 1 }); } } }
-  { G.set(shade(hairC, 0.55), L.hair, 0.1).bone(W); const l = len * 0.72; G.loft([{ c: [cx, cy - 0.098, cz + 0.070], rx: 0.046, rz: 0.030 }, { c: [cx, cy - 0.120 - l * 0.3, cz + 0.082], rx: 0.038, rz: 0.026 }, { c: [cx, cy - 0.125 - l * 0.7, cz + 0.090], rx: 0.026, rz: 0.017 }, { c: [cx, cy - 0.13 - l, cz + 0.092], r: 0.003 }], { n: 9, front: [0, 0, 1] }); }
-}
 
 // ---- облекло ----
 /** Змейови криле на гърба: кокали и ципа, леко мърдат с костите на плаща. */
@@ -358,7 +349,7 @@ export function buildHuman(a, q = 1) {
   if (a.pendari) { // наниз от жълтици: два реда на гърдите
     const n0 = G.q > 0.7 ? 13 : 8; for (let r = 0; r < 2; r++) { const n = n0 - r * 2; for (let i = 0; i < n; i++) { const an = lerp(-0.95 + r * 0.2, 0.95 - r * 0.2, i / (n - 1)), k = Math.cos(an * 1.25), y = 1.468 - r * 0.052 - k * (0.040 + r * 0.030), [rx, rz, cz] = body(f, Math.min(1.44, y)), m = bust(f, Math.min(1.44, y))(an), e = y > 1.44 ? 0.012 - (y - 1.44) * 1.1 : 0.030; G.set(i % 2 ? '#e8b844' : '#d8a030', L.metal, 0.98).bone(torsoW).at(Math.sin(an) * (rx + e) * m * 0.88, y, cz + Math.cos(an) * (rz + e) * m, -0.15, an).coin([0, 0, 0], 0.0125 + r * 0.002); if (r && i === (n >> 1)) G.coin([0, -0.024, 0.001], 0.020); G.pop(); } } }
   if (a.marten) for (const s of ['L']) { G.set('#ffffff', L.wool); sleeve(G, s, [[1.95, .036], [1.965, .046], [1.98, .046], [1.995, .036]], { uv: [1, 1] }); G.set('#c01818', L.wool); sleeve(G, s, [[1.99, .036], [2.0, .043], [2.015, .036]], { uv: [1, 1] }); }
-  hair(G, a, { B, HC, onHead, lock }); beard(G, a);
+  hair(G, a, { B, HC, onHead, lock }); beard(G, a, { B, HC, onHead }); earrings(G, a, { B, HC });
   own(W?.cape, () => { if (a.cape && a.cape.ep === 'e_zmey_wings') wingsEpic(G); else if (a.cape && a.cape.wings) wings(G, a.cape); else if (a.cape) cape(G, { ...(CAPE[a.cape.id] || a.cape), tail: a.race === 'zmey', oz: K ? Math.max(0.012, K.E.th) : { lamellar: 0.034, mail: 0.030, fur: 0.036, kuker: 0.062 }[T.style] || 0.012 }); }); if (a.hood && !W) hood(G, a.hood);
   if (a.head) own(W?.head, () => { if (!W || !wearHead(G, a, W.head)) headgear(G, a.head, a, { HC, HR: HR.map((v) => v + 0.006), cap, B, bell }); });
   if (a.coins && !a.covers) { const n = G.q > 0.7 ? 15 : 9; for (let i = 0; i < n; i++) { const an = lerp(-1.15, 1.15, i / (n - 1)), th = 1.02 + 0.10 * Math.cos(an * 1.2) - 0.02, q = onHead(a, an, th, 0.0125); G.set(i % 2 ? '#e8b844' : '#dca838', L.metal, 0.98).bone(B.head).at(q[0], q[1], q[2], 0.25, an).coin([0, 0, 0], 0.0095).pop(); } G.set('#8e1f1a', L.wool); G.tube(Array.from({ length: 17 }, (_, i) => { const an = lerp(-Math.PI, Math.PI, i / 16); return onHead(a, an, lerp(0.98, 1.35, smooth(1.2, 2.6, Math.abs(an))), 0.0165); }), 0.0045, { n: 5 }); }

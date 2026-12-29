@@ -209,7 +209,7 @@ function patch(sh, ghost) {
           gd = min(1., abs(dt2) * .75 / max(length(gd), 1e-9)) * gd; normal = normalize(abs(dt2) * normal - gd); cav *= 1. + h * .13 * dist; }
         float dirt = smoothstep(.40, .0, vBp.y + gr * .35) * .5; diffuseColor.rgb *= metal ? 1. + gr * .35 : skin ? 1. + gr * .06 : 1. + gr * .30; if (!skin) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.085, .062, .042), dirt * (metal ? .3 : 1.));
         if (skin && vBp.y > 1.52 && vBp.z > .03 && dist > 0.) { // лице: ноздри, устна цепка, бръчка край устата, клепачи, набола брада
-          vec3 f = vBp.xyz - vec3(${FACE.join(',')}); float ax = abs(f.x), man = step(1.5, vBp.w), d = 0.;
+          vec2 f = vec2(.1 * tan(vDuv.x / .55), vDuv.y * .2); float ax = abs(f.x), man = step(1.5, vBp.w), d = 0.;
           vec2 n0 = vec2(ax - .0085, f.y + .0452) / vec2(.0042, .0028); d += .62 * exp(-dot(n0, n0));
           float ln = exp(-pow((f.y + mix(.0590, .0625, man) + ax * ax * 3.) / .0011, 2.)) * smoothstep(.027, .020, ax); d += .60 * ln;
           vec2 a0 = vec2(.0165, -.036), ab = vec2(.0135, -.030), pa = vec2(ax, f.y) - a0; float hh = clamp(dot(pa, ab) / dot(ab, ab), 0., 1.); d += (.10 + .10 * man) * exp(-pow(length(pa - ab * hh) / .0032, 2.)) * (1. - hh * .6);

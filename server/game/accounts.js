@@ -1,6 +1,6 @@
 // Акаунти, герои и преобразуване герой ↔ запис.
 import { slotsOf, MAX_CHARS, INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, START_CITY, POIS_, MAX_LEVEL, PROF_MAX } from './refs.js';
-import { FACES } from '../../shared/constants.js';
+import { FACES, LOOK } from '../../shared/constants.js';
 import { RACES } from '../../shared/data/races.js';
 import { CLASSES } from '../../shared/data/classes.js';
 import { ITEMS } from '../../shared/data/items.js';
@@ -57,12 +57,13 @@ const keepsAura = (a) => { const d = own(AURAS, a?.aura); return !!d && d.durati
 export function sanitizeLook(raw, race) {
   const l = raw && typeof raw === 'object' ? raw : {}, opt = RACES[race]?.look || {};
   return {
-    hair: isInt(l.hair, 0, 5) ? l.hair : 0,
+    hair: isInt(l.hair, 0, LOOK.hair - 1) ? l.hair : 0,
     hairColor: hex(l.hairColor) ? l.hairColor : opt.hairColors?.[0] || '#3a2a1c',
     skin: hex(l.skin) ? l.skin : opt.skins?.[0] || '#e0b592',
-    beard: isInt(l.beard, 0, 3) ? l.beard : 0,
+    beard: isInt(l.beard, 0, LOOK.beard - 1) ? l.beard : 0,
     sex: l.sex === 'f' ? 'f' : 'm',
-    ...(isInt(l.face, 0, FACES - 1) ? { face: l.face, age: isInt(l.age, 0, 2) ? l.age : 0 } : {}), // старите герои нямат номер на лице и пазят своето
+    ...(isInt(l.face, 0, FACES - 1) ? { face: l.face, ...Object.fromEntries(['age', 'build', 'ear', 'mark', 'iris'].map((k) => [k, isInt(l[k], 0, LOOK[k] - 1) ? l[k] : 0])),
+      ...(Array.isArray(l.tr) && l.tr.length === LOOK.traits && l.tr.every((v) => isInt(v, -LOOK.amp, LOOK.amp)) && l.tr.some(Boolean) ? { tr: [...l.tr] } : {}) } : {}), // старите герои нямат номер на лице и пазят своето
   };
 }
 

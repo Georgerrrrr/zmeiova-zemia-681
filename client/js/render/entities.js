@@ -354,7 +354,7 @@ const topOf = (g) => { if (!g.boundingBox) g.computeBoundingBox(); return Math.m
 /** Преглед на героя в менюто. */
 export function createCharacterPreview(canvas, { hd = false } = {}) {
   const r = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.1; r.setPixelRatio(Math.min(1.5, devicePixelRatio || 1)); const s = new THREE.Scene(), cam = new THREE.PerspectiveCamera(27, 1, 0.1, 30);
-  s.add(new THREE.HemisphereLight('#dfe8ff', '#6a5238', 1.5)); const k = new THREE.DirectionalLight('#ffe6c0', 2.6); k.position.set(2, 3, 3.5); s.add(k); const rim = new THREE.DirectionalLight('#8ab8ff', 1.6); rim.position.set(-2.5, 2.5, -3); s.add(rim);
+  s.add(new THREE.HemisphereLight('#dfe8ff', '#6a5238', 1.12)); const k = new THREE.DirectionalLight('#ffe9cc', 2.15); k.position.set(2.4, 2.6, 2.6); s.add(k); const rim = new THREE.DirectionalLight('#9cc0ff', 1.9); rim.position.set(-2.5, 2.5, -3); s.add(rim);
   if (hd) hdOwner(r);
   let yaw = 0.35, o = null, raf = 0, last = performance.now(), gone = false, pend = null, want = null, drag = null, spin = 0, zoom = 0, near = 0; const ds = document.createElement('div'); void ds;
   const mk = () => ({ id: 'pv', e: {}, t: 0, seed: 1.3, sp: 0, anim: 'idle', yawS: 0, moveYaw: 0, yawRate: 0, accel: 0, vy: 0, phase: 0, idleRate: 1, wSwim: 0, wSit: 0, wRide: 0, wAir: 0, wMove: 0, wCombat: 0, wBlock: 0, wCast: 0, legYaw: 0, airT: 9, landT: 9, deadT: 0, combatT: 0, exert: 0.12, breath: 0, lean: 0, pitch: 0, look: 0, lookYaw: 0, lookP: 0, lookPitch: 0, cx: 0, cv: 0, cy: 0, sv: 0, blink: 1.5, act: null, cast: null });

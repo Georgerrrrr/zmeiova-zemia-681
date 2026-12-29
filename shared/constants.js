@@ -71,4 +71,6 @@ export const PROF_MAX = 100;             // макс. ниво на профес
 export const MAIN_PROFS = 2;             // колко занаята (kind:'craft') може да учи герой; събирателските и готварството са за всички
 
 /** Колко лица има за избор във всеки род и пол. */
-export const FACES = 12;
+export const FACES = 16;
+/** Облик на героя: по колко избора има за всяка черта; traits са плъзгачи от −3 до 3 (models-face.js TRAITS). */
+export const LOOK = { hair: 12, beard: 8, age: 3, build: 4, ear: 8, mark: 8, iris: 6, traits: 12, amp: 3 };
