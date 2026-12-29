@@ -13,7 +13,7 @@ const H = (x, z) => heightRaw(refl(x, HX - 0.01), refl(z, HZ - 0.01));
 
 // ---------- цвят на земята по области (sRGB 0..1), замъглен по границите
 //               лудогорие   море       дунав      балкан     тракия     странджа   родопи     рила       дъно
-const TINT = ['#5c773a', '#687640', '#757742', '#4d6e36', '#767342', '#486834', '#4b6b36', '#586c3b', '#6f6a4c'].map((c) => { const q = new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace); return [q.r, q.g, q.b]; });
+const TINT = ['#5c773a', '#687640', '#757742', '#4d6e36', '#767342', '#486834', '#4b6b36', '#586c3b', '#6f6a4c', '#667a3c'].map((c) => { const q = new THREE.Color().setStyle(c, THREE.LinearSRGBColorSpace); return [q.r, q.g, q.b]; });
 const TC = 16, TNX = Math.ceil(WORLD_W / TC) + 1, TNZ = Math.ceil(WORLD_D / TC) + 1, TMAP = new Float32Array(TNX * TNZ * 3);
 {
   for (let j = 0, k = 0; j < TNZ; j++) for (let i = 0; i < TNX; i++, k += 3) { const c = TINT[regionIndexAt(-HX + i * TC, -HZ + j * TC)]; TMAP[k] = c[0]; TMAP[k + 1] = c[1]; TMAP[k + 2] = c[2]; }

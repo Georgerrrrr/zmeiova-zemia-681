@@ -1,6 +1,10 @@
 // English lines for VOICE. Same ids as ../voice.js: <prefix>_<when>_<n>. Written to be spoken aloud.
 const L = {
   // ===== Important people =====
+  n_asparuh_ongal: { greet: ['You are watching the river. So am I, since spring.', 'Come. In a bundle, every arrow is needed.', 'Your horse is tired. You less so, I hope.'], quest: ['This I ask of you, not of the warband.', 'Listen well, I will say it once.'], bye: ['Keep the reins short.'], idle: ['They are lighting fires across the water. Let them count ours.', 'My father died in peace. Peace he did not leave me.'] },
+  n_tamira: { greet: ['Tread softly, the children are asleep.', 'Put a stick on the fire and speak.', 'I knew you by your steps. They are ours now.'], quest: ['I have work, and my legs are old.'], bye: ['The fire will wait for you.'], idle: ['Burn, burn. There is only a little road left.'] },
+  n_negavon: { greet: ['Keep your head below the reeds.', 'I heard you from afar. Work on that.', 'Water carries voices. Speak low.'], quest: ['I need another pair of eyes.'], bye: ['Walk with the wind.'], idle: ['Oars again. Or my heart.', 'The frogs went silent. Someone is passing.'] },
+  n_ohsun: { greet: ['Mind the rope!', 'Post against post, and not a finger between.', 'If you are going to stand there, hold something.'], bye: ['Close it behind you.'], idle: ['One more row. And one more.'] },
   // ===== Innkeepers =====
   n_gostilnitsa_milena: { greet: ["Wipe your boots. Then tell me everything.", "Back again! So my soup must be good."], vendor: ["Wipe your boots. Then tell me everything.", "Back again! So my soup must be good."], bye: ["The door is unlocked. For you, always."] },
   n_gostilnik_agaton: { greet: ["The beds here do not sway. Most of them.", "Salt on your clothes, sand in your boots. Welcome!"], vendor: ["The beds here do not sway. Most of them.", "Salt on your clothes, sand in your boots. Welcome!"], bye: ["Fair winds!"] },

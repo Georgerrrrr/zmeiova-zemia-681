@@ -2,6 +2,8 @@
 import { INTERACT_RANGE, POIS_ } from './refs.js';
 import { QUESTS } from '../../shared/data/quests.js';
 import { MOBS } from '../../shared/data/mobs.js';
+import { ITEMS } from '../../shared/data/items.js';
+import { NPCS } from '../../shared/data/npcs.js';
 import { own, isInt, within } from './util.js';
 import { countItem, exchange } from './inventory.js';
 import { tx } from './text.js';
@@ -9,8 +11,10 @@ import { tx } from './text.js';
 export const MAX_ACTIVE = 20;
 const ESCORT_SHARE = 60;
 const need = (o) => o.count || 1;
+/** Предметите за избор на този клас или null. */
+const picksOf = (p, q) => q.rewards?.choice?.[p.classId]?.filter((id) => own(ITEMS, id)) || null;
 
-const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e' }; // събирането се смята от раницата
+const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e', defend: 'd' }; // събирането се смята от раницата
 const keyOf = (o) => (LETTER[o.kind] ? LETTER[o.kind] + ':' + (o.mob ?? o.poi ?? o.npc) : '-');
 export const questKeys = (id) => QUESTS[id].objectives.map(keyOf);
 /** Целите отпреди записът да ги помни сам (версия 1): по тях старият напредък намира мястото си. */
@@ -76,6 +80,14 @@ export function installQuests(G) {
     }
   };
 
+  // --- отбрана: вълните са на мобовете (ai-defend), напредъкът е тук
+  G.defendTick = (p) => {
+    if (p.dead || p.ride || p.dungeon) return;
+    for (const a of p.quests.active) if (!a.ready) QUESTS[a.id].objectives.forEach((o, i) => { if (o.kind === 'defend' && a.progress[i] < need(o) && within(p, POIS_[o.poi], POIS_[o.poi].radius)) world.ai?.startDefend?.(a.id, o, i, a.progress[i]); });
+  };
+  world.defendDone = (who, D) => { for (const p of who) { const a = activeOf(p, D.id); if (!a) continue; a.progress[D.at] = Math.min(need(D.o), a.progress[D.at] + 1); world.dirty(p, 'quests'); G.refreshQuests(p); if (a.progress[D.at] >= need(D.o)) { world.toast(p, tx('Валът удържа!'), 'boss'); world.emit({ k: 'siege', on: false }, p.x, p.z); } else world.toast(p, tx('Отблъснахте ги. Поеми дъх, идат пак.'), 'quest'); } };
+  world.defendNote = (who, what, D) => { for (const p of who) { if (what === 'start') world.toast(p, tx('Рогът на стражата! Ромеите идат към портата.'), 'boss'); else world.toast(p, tx('Вълна {n} от {all}', { n: D.wave + 1, all: D.o.waves.length }), 'boss'); } if (who.length) world.emit({ k: 'siege', on: true, n: D.wave + 1 }, D.c.x, D.c.z); };
+
   /** Къде живее всеки вид: групите се смятат веднъж, местата не се менят. За помощника на картата. */
   const mobAreas = new Map();
   function areaOf(id) {
@@ -116,14 +128,15 @@ export function installQuests(G) {
       if (!nearNpc(p, turnIn)) return s.error(tx('Върни се при {npc}.', { npc: ['NPCS', turnIn] }));
       G.refreshQuests(p, true);
       if (!a.ready) return s.error(tx('Задачата още не е изпълнена.'));
-      const items = (q.rewards?.items || []).filter((r) => G.itemOk(r.item));
+      const picks = picksOf(p, q); if (picks?.length && !isInt(m.pick, 0, picks.length - 1)) return s.error(tx('Първо избери наградата си.'));
+      const items = [...(q.rewards?.items || []).filter((r) => G.itemOk(r.item)), ...(picks?.length ? [{ item: picks[m.pick], qty: 1 }] : [])];
       const err = exchange(p.inventory, q.objectives.filter((o) => o.kind === 'collect').map((o) => ({ item: o.item, qty: need(o) })), items);
       if (err) return s.error(err === 'space' ? tx('Нямаш място в раницата за наградата.') : tx('Липсват ти предмети.'));
       p.quests.active.splice(p.quests.active.indexOf(a), 1); p.quests.done.push(q.id); p.questVer++;
       const gold = q.rewards?.gold || 0, xp = q.rewards?.xp || 0;
       p.gold += gold; world.dirty(p, 'gold', 'quests'); G.invChanged(p);
       world.send(p, { t: 'loot', items, gold, xp }); world.toast(p, tx('Изпълнена: {quest}', { quest: ['QUESTS', q.id] }), 'quest');
-      world.gainXp(p, xp); G.sendNpc(p, G.npcByDef.get(turnIn));
+      world.gainXp(p, xp); if (q.ride && !p.dead && G.rideStart(p, NPCS[turnIn].city, q.ride)) return; G.sendNpc(p, G.npcByDef.get(turnIn));
     } else if (m.op === 'abandon') {
       const a = activeOf(p, q.id);
       if (!a) return; world.ai?.stopEscort?.(p, q.id);

@@ -3,6 +3,25 @@ const Q = (name, text, done) => ({ name, text, done });
 /** Какво носиш по поръката, по ред на целите. */
 const CARRY = { q_dorostol: ['A bundle of arrows from Pliska'], q_odesos: ['The horn of the River Watch'], q_severi: ['Bread and salt from the Khan'], q_chronicle: ['The journal of One-Ear'], q_tribes: ['The oath of the Severi', 'The oath of the Severi'], q_treaty: [null, 'A copy of the treaty'], q_serdika: ['Ashes from the Throat'] };
 const out = { QUESTS: {
+  // ===== Ongal =====
+  q_on_hands: Q('New Hands',
+    'You came alive, that is a good beginning. Look at this fire: we have carried it from the land of the Khan\'s father for weeks, ember by ember. There are children around it, and the pot is empty. Boars are rooting in the meadows by the liman. Bring us supper. Five will do.',
+    'Do you hear? They have gone quiet. That is the sound of fed children. Choose something for your hands or for your feet. Nobody goes bare here.'),
+  q_on_wall: { ...Q('The Rampart',
+    'Did you see how one enters our land? From one place. Water on the left, water on the right, and one rampart between them. Ohsun is building it, and he no longer sleeps. Gather fallen branches and take them to him at the gate, south along the road.',
+    'Branches? Hand them over, there is a hole that needs them. Now turn around and look. A lake, a lake, and us in the middle. Whoever wants the children must pass this gate. Take something from my chests, you have earned it.'), objectives: [{ what: 'Wood from fallen branches' }, {}] },
+  q_on_ships: Q('Ships in the River',
+    'Last night I heard oars. Many oars. Southeast of the gate we keep a watchtower above the Danube, but since morning nobody has waved to me from it. Go, stand on the bank and count the masts for me. If you meet men in Roman cloaks, they are counting too. Us.',
+    'Seven in this bend alone? Then it is true. Emperor Constantine has come himself, with an army by land and a fleet by river. Well. At least we no longer have to guess. Sit, drink some water, and then go to the Khan.'),
+  q_on_siege: Q('The Days Behind the Rampart',
+    'I heard what is in the river. We will not beg them and we will not run. My father taught us: arrow by arrow we are broken, the bundle does not break. The rampart is our bundle. Stand at the gate with the others and meet them. When they come out of the mist, stay standing for as long as I do.',
+    'For three days they dared not strike us with all their strength, and where they tried, you were there. I saw you from the hill. Choose: an edge for your hand, or a cloak for the nights on the rampart. And do not fall asleep yet.'),
+  q_on_emperor: Q('The Emperor Has Left',
+    'Listen, for I did not believe it either. The Emperor\'s legs pain him, and he has sailed with five ships to the baths at Mesemvria. And his horsemen decided that he is fleeing! They shout it from tent to tent. Their camp is falling apart by itself. Open the gate, go, and help it fall apart faster.',
+    'Sore legs and one bad word. An army that does not trust its leader is already beaten. Remember it, one day you too will lead people. Take this. Now it is our turn to march.'),
+  q_on_danube: Q('Beyond the Danube',
+    'They run south, and we follow them. But not with horsemen alone. Land is taken with swords and held with hearths. This is Irna, her whole house is in one bundle. Lead her across the ford to the old stones of Noviodunum. There our first hearth beyond the Danube will stand.',
+    'You are wet to the waist and laughing. Good. Irna is already lighting a fire on the far side, you can see it from here. And the Khan sends word: the warband is to the south, by a plain that has no name yet. Mount up. The horse knows the road, you watch the land. Everything you see lies ahead of us.'),
   // ===== Ludogorie =====
   q_fire: { ...Q('By the Fire',
     'New people arrive hungry and empty-handed. Go out past the rampart, pick raspberries from the bushes, and gather some fallen branches. The fire never asks where you are from.',

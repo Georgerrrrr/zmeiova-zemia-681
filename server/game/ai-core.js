@@ -4,6 +4,7 @@ import { dist2d, clamp, yawTo, bodyRadius, structureAt } from './combat-util.js'
 import { planSpawns } from './ai-spawn.js';
 import { startBoss, thinkBoss } from './ai-boss.js';
 import { buildEscort } from './ai-escort.js';
+import { buildDefend } from './ai-defend.js';
 import { buildChase } from './ai-chase.js';
 import { steer } from './dungeon-nav.js';
 import { DUNGEON_X } from '../../shared/dungeons.js';
@@ -26,6 +27,7 @@ export function buildAI(world, combat, deps) {
   const vacant = new Set();              // места без жив обитател: чакат тялото, срока си или нощта
   let awake = [], nextScan = 0, last = null, night = null;
   const ctx = { world, combat, deps, rnd, between, moveToward, summonAdds, addThreat, threatList, roamers };
+  const defend = buildDefend(ctx, { make, engage, drop, roamers });
   const escort = buildEscort(ctx, { make, engage, drop, roamers, awakeList: () => awake });
 
   // ---------- създаване ----------
@@ -417,11 +419,12 @@ export function buildAI(world, combat, deps) {
       awake.push(e);
     }
   }
+  let nextDefend = 0;
   function tick() {
     const now = world.now, dt = last == null ? 0.05 : clamp((now - last) / 1000, 0, 0.25);
     last = now;
     if (now >= nextScan) { nextScan = now + SCAN_MS; scan(); }
-    chase.tick();
+    chase.tick(); if (now >= nextDefend) { nextDefend = now + 250; defend.tick(); }
     for (let i = 0; i < awake.length; i++) {
       const e = awake[i]; if (e.dead || e.dashUntil > now || world.entities.get(e.id) !== e) continue;
       const thinking = now >= e._think; if (thinking) e._think = now + THINK_MS;
@@ -436,5 +439,5 @@ export function buildAI(world, combat, deps) {
     }
   }
 
-  return { tick, spawnAll, lairs, settle, calmLair, dropLair, addsOf, petsOf, bringPets, summon, summonFor, startEscort: escort.start, stopEscort: escort.stop, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
+  return { tick, spawnAll, lairs, settle, calmLair, dropLair, addsOf, petsOf, bringPets, summon, summonFor, startEscort: escort.start, startDefend: defend.start, defending: defend.live, stopEscort: escort.stop, onDamaged, onHeal, onTaunt, onStealth, onOwnerHurt, onDeath, slots, get awake() { return awake; }, get isNight() { return night; } };
 }

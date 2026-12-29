@@ -1,7 +1,7 @@
 // NPC и търговци. Стоят в полукръг около площада на всяко селище, с лице към центъра.
 import { byId } from './util.js';
 import { POIS } from '../geo.js';
-import { INNS } from '../world.js';
+import { INNS, isWalkable } from '../world.js';
 import { ITEMS } from './items.js';
 /** Цена при търговец: материали и храна 2×, екипировка 2×, поне 2 злато. */
 const sell = (...ids) => ids.map((item) => ({ item, price: Math.max(2, Math.round(ITEMS[item].value * 2)) }));
@@ -23,6 +23,14 @@ const travel = (id, name, city, race, sex, greeting, o) => N(id, name, 'Керв
 const inn = (id, name, city, race, sex, classId, greeting, o) => N(id, name, sex === 'f' ? 'Стопанка на странноприемницата' : 'Стопанин на странноприемницата', city, 'inn', race, sex, classId, greeting, { vendor: sell(...FARE), ...o });
 
 const LIST = [
+  // ===== Онгъл, лято 680. Освен хана хората са измислени; имената следват прабългарски надписи или са по техен образец. =====
+  N('asparuh_ongal', 'Хан Аспарух', 'Син на Кубрат', 'ongal', 'quest', 'bulgar', 'm', 'warrior', 'Баща ми остави един сноп стрели и петима синове. Аз нося своята стрела дотук.', { hair: 3, beard: 3, pitch: 0.75, rate: 0.9 }),
+  N('tamira', 'Тамира', 'Пазителка на огъня', 'ongal', 'quest', 'bulgar', 'f', 'priest', 'Този огън гори откакто тръгнахме. Не аз го пазя, той пази нас.', { hair: 5, hairColor: '#b8b0a4', pitch: 0.95, rate: 0.94 }),
+  N('negavon', 'Негавон', 'Първи съгледвач', 'ongal', 'quest', 'bulgar', 'm', 'ranger', 'Тихо. Първо виж, после говори. Така се живее дълго край голяма река.', { hair: 2, beard: 1 }),
+  N('ohsun', 'Охсун', 'Майстор на вала', 'ongal', 'trainer', 'bulgar', 'm', 'warrior', 'Дърво, пръст и сол по челото. Друго за един вал не трябва.', { beard: 3, trains: ['woodcarving', 'leatherworking', 'smithing'], at: [-6, 101], yaw: 0.5 }),
+  N('sivin', 'Сивин', 'Търговец от керваните', 'ongal', 'vendor', 'bulgar', 'm', 'rogue', 'Дойдох с пълна кола. Ще си тръгна с пълна кола. Ти ще ми помогнеш по средата.', { beard: 2, vendor: sell(...BASIC, 'axe_flint', 'pickaxe_flint', ...weapons(1), ...offhands(1), ...armor(1)) }),
+  travel('korsis', 'Корсис', 'ongal', 'bulgar', 'm', 'Конете ми помнят всеки брод от Днепър дотук. Аз помня по-малко.'),
+  inn('aruna', 'Аруна', 'ongal', 'bulgar', 'f', 'ranger', 'Юртата е тясна, но сърцето на рода е широко. Влизай на топло.', { hair: 4 }),
   // ===== Плиска =====
   N('asparuh', 'Хан Аспарух', 'Владетел на българите', 'pliska', 'quest', 'bulgar', 'm', 'warrior', 'Стъпи по-близо. Земята под теб вече е наша и аз искам да знам кой ще я пази.', { hair: 3, beard: 3, pitch: 0.75, rate: 0.9 }),
   N('boyana', 'Бояна', 'Пазителка на огнището', 'pliska', 'quest', 'slav', 'f', 'priest', 'Добре дошъл край огъня. Гладен ли си, или само изгубен?', { hair: 4 }),
@@ -113,18 +121,24 @@ const LIST = [
   inn('gostilnik_velizar', 'Велизар', 'serdika', 'slav', 'm', 'berserker', 'Леглото е твърдо, супата е гъста, сънят е дълбок. Какво повече ти трябва?', { beard: 3 }),
   inn('gostilnitsa_bozhana', 'Божана', 'pautalia', 'slav', 'f', 'ranger', 'Планината взема силите, а аз ги връщам. Ела до огнището.', { hair: 4 }),
 ];
-// Подреждане: дъга от 270° около площада; най-важните срещу входа (юг), водачът накрая.
+// Подреждане: около площада, най-важните срещу входа (юг), водачът накрая; разстоянията и погледите са неравни, както стоят живи хора. at: [x, z] = свое място.
 const seat = {};
 for (const n of LIST) {
+  if (n.at) { [n.x, n.z] = n.at; delete n.at; continue; }
   const at = n.role === 'inn' && INNS.find((q) => q.city === n.city); if (!at) { (seat[n.city] ||= []).push(n); continue; }
   n.x = Math.round((at.keeper.x - POIS[n.city].x) * 100) / 100; n.z = Math.round((at.keeper.z - POIS[n.city].z) * 100) / 100; n.yaw = Math.round(at.keeper.yaw * 1000) / 1000;
 }
+const dice = (text) => { let h = 2166136261; for (const c of text) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 for (const city in seat) {
-  const list = seat[city], r = Math.min(16, POIS[city].radius * 0.26);
+  const list = seat[city], c = POIS[city], r0 = Math.min(16, c.radius * 0.26), put = [];
   list.forEach((n, i) => {
-    const a = Math.PI + (list.length > 1 ? i / (list.length - 1) - 0.5 : 0) * Math.PI * 1.5;
-    n.x = Math.round(Math.sin(a) * r * 10) / 10; n.z = Math.round(Math.cos(a) * r * 10) / 10;
-    n.yaw = Math.round(Math.atan2(-n.x, -n.z) * 1000) / 1000;
+    const base = Math.PI + (list.length > 1 ? i / (list.length - 1) - 0.5 : 0) * Math.PI * 1.5;
+    for (let k = 0; k < 40; k++) { // първото свободно от няколко близки места
+      const a = base + (dice(n.id + 'a' + k) - 0.5) * 0.55, r = r0 * (0.72 + dice(n.id + 'r' + k) * 0.55), x = Math.round(Math.sin(a) * r * 10) / 10, z = Math.round(Math.cos(a) * r * 10) / 10;
+      const open = [[0, 0], [1.2, 0], [-1.2, 0], [0, 1.2], [0, -1.2]].every(([u, v]) => isWalkable(c.x + x + u, c.z + z + v)) && put.every((q) => Math.hypot(q[0] - x, q[1] - z) > 3.4);
+      if (open || k === 39) { n.x = x; n.z = z; break; }
+    }
+    put.push([n.x, n.z]); n.yaw = Math.round((Math.atan2(-n.x, -n.z) + (dice(n.id + 'y') - 0.5) * 1.1) * 1000) / 1000;
   });
 }
 export const NPCS = byId(LIST);

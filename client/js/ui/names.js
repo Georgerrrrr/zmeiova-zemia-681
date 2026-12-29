@@ -31,6 +31,7 @@ export function objective(o) {
     case 'visit': return { text: T('Стигни до: ') + poiName(o.poi), icon: 'road', n: 1 };
     case 'talk': return { text: o.carry ? T('Занеси на {name}: {what}', { name: own(NPCS, o.npc)?.name || o.npc, what: o.carry }) : T('Говори с ') + (own(NPCS, o.npc)?.name || o.npc), icon: 'talk', n: 1 };
     case 'escort': return { text: T('Преведи {name} до {poi}', { name: own(MOBS, o.mob)?.name || own(NPCS, o.npc)?.name || '', poi: poiName(o.to) }), icon: 'person', n: 1 };
+    case 'defend': return { text: T('Удръж: {poi}', { poi: poiName(o.poi) }), icon: 'shield', n: o.count || 1 };
     default: return { text: '', icon: 'quest', n: 1 };
   }
 }

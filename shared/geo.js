@@ -8,6 +8,9 @@ const P = (id, name, modern, kind, lon, lat, radius, extra) => [id, { id, name, 
 export const POIS = Object.fromEntries([
   // --- селища (безопасна зона = radius); style: bulgar (юрти, вал, дърво), slav (землянки, плетове), roman (камък, крепостни стени), port
   P('ongal', 'Онгъл', 'край Рени', 'city', 28.48, 45.43, 70, { style: 'bulgar', level: 1, start: true }),
+  P('ongal_val', 'Валът на Онгъла', 'Валът на Онгъла', 'landmark', 28.4816, 45.3666, 26, { level: 2 }),
+  P('ongal_vishka', 'Стражницата над Дунав', 'Стражницата над Дунав', 'landmark', 28.5696, 45.3380, 28, { level: 2 }),
+  P('romei_stan', 'Ромейският стан', 'Ромейският стан', 'camp', 28.5572, 45.2890, 40, { level: 3 }),
   P('noviodunum', 'Новиодунум', 'Исакча', 'landmark', 28.46, 45.262, 34, { level: 4 }),
   P('pliska', 'Плиска', 'Плиска', 'city', 27.12, 43.39, 70, { style: 'bulgar', level: 1 }),
   P('odesos', 'Одесос', 'Варна', 'city', 27.87, 43.21, 55, { style: 'port', level: 9 }),

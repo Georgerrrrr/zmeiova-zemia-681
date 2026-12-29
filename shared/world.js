@@ -267,7 +267,7 @@ const poly1 = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < 
     let r;
     if (lon > 27.95 && lat > 45.02) r = 9;
     else if (lon > 26.75 && lat < 42.49) r = 5;
-    else if (D_SEA[k] < 250 + noise2(x0 / 60, z0 / 60) * 30 && lat > 42.4) r = 1;
+    else if (D_SEA[k] < 500 + noise2(x0 / 60, z0 / 60) * 30 && lat > 42.4) r = 1;
     else if (lat > poly1(north, lon)) r = lon < 26.2 ? 2 : 0;
     else if (lat > poly1(south, lon)) r = 3;
     else if (lon < 23.84 && lat > poly1(rho, lon) || lon < 23.72) r = 7;
@@ -596,6 +596,25 @@ const LUMPS = {
   for (const p of POI_LIST) {
     if (p.kind === 'altar') off(p, 'altar', 0, -5, 0, 3, 2, 1.5, { boss: p.boss });
     switch (p.id) {
+      case 'ongal_val': { // палисада през целия провлак между двете езера; портата е на пътя
+        let g = p.x, bd = 1e9; for (let x = p.x - 40; x < p.x + 40; x += 0.5) { const d = roadDist(x, p.z); if (d < bd) { bd = d; g = x; } }
+        for (const s of [-1, 1]) for (let k = 0, x = g + s * 9.2; k < 30; k++, x += s * 9) {
+          if (isSea(x + s * 4, p.z) && isSea(x - s * 4, p.z)) break;
+          add(p, 'palisade', x, p.z, 0, 9.3, 0.9, 4.4, { v: hash2(k, s + 2, 5) }); add(p, 'stakes', x, p.z + 6.5, 0, 7, 1, 1.8);
+          if (k % 4 === 1) add(p, 'watchtower', x, p.z - 3.6, 0, 3.6, 3.6, 9, { v: hash2(k, s + 2, 6) });
+        }
+        add(p, 'gate_palisade', g, p.z, 0, 8.8, 2.1, 7.6, { boxes: [[-4.2, 0, 2.6, 3], [4.2, 0, 2.6, 3]], v: 0.4 });
+        off(p, 'woodpile', g - p.x - 11, -9, 0.2, 3, 1.6, 1.5); off(p, 'cart', g - p.x + 11, -10, 0.7, 2.2, 3.6, 1.6); off(p, 'campfire', g - p.x - 9, -15, 0, 2, 2, 1.2, RND);
+        for (const s of [-1, 1]) off(p, 'horsetail', g - p.x + s * 6.5, -3, 0, 0.5, 0.5, 7, RND); break;
+      }
+      case 'ongal_vishka': off(p, 'watchtower', 4, 6, 0, 3.6, 3.6, 9); off(p, 'campfire', -4, 2, 0, 2, 2, 1.2, RND); off(p, 'boat', 9, -7, 0.8, 2, 5, 1); ring(p, 'stakes', 5, 14, 6, 1, 1.8, {}, 0.6); break;
+      case 'romei_stan': {
+        ring(p, 'tent_red', 7, 13, 5, 5, 3.4, {}, 0.2); ring(p, 'tent_red', 9, 24, 5, 5, 3.4, {}, 0.5); off(p, 'eagle_standard', 0, -3, 0, 0.6, 0.6, 6, RND); off(p, 'campfire', 4, 4, 0, 2, 2, 1.2, RND); off(p, 'crates', -5, 5, 0.4, 2.4, 2, 1.8); ring(p, 'stakes', 18, 36, 7, 1, 1.8, {}, 0.1);
+        const D = RIVER_PATHS.find((r) => r.id === 'danube'), at = D.p.reduce((b, q, i) => (Math.hypot(q[0] - p.x, q[1] - p.z) < Math.hypot(D.p[b][0] - p.x, D.p[b][1] - p.z) ? i : b), 0); // флотът стои на котва по течението
+        for (const [k, side] of [[-9, 5], [-5, -5], [-1, 6], [3, -4], [7, 5], [11, -5], [15, 4]]) { const a = D.p[at + k], b = D.p[at + k + 1], L = Math.hypot(b[0] - a[0], b[1] - a[1]), ux = (b[0] - a[0]) / L, uz = (b[1] - a[1]) / L; add(p, 'ship', a[0] - uz * side, a[1] + ux * side, Math.atan2(ux, uz) + (k % 4 ? 0 : PI), 5, 17, 9, { v: hash2(k + 20, 1, 1), boxes: [[0, 0, 4.4, 15]] }); }
+        break;
+      }
+      case 'noviodunum': ring(p, 'ruin_wall', 9, 23, 9, 1.4, 4.6, {}, 0.2); ring(p, 'column', 6, 11, 1, 1, 5, RND, 0.4); off(p, 'arch', 0, -16, 0, 12, 3, 9, { boxes: [[-4.3, 0, 3.4, 3], [4.3, 0, 3.4, 3]] }); break;
       case 'altar_madara': off(p, 'madara_cliff', -21, 0, PI / 2, 56, 12, 26, { boxes: [[0, -3, 61, 10], [1, 5.2, 54, 6.8]] }); ring(p, 'menhir', 9, 12, 1.4, 1, 3, RND, 0.35); off(p, 'horsetail', -11, -6, 0, 0.5, 0.5, 7, RND); off(p, 'horsetail', -11, 6, 0, 0.5, 0.5, 7, RND); off(p, 'campfire', 0, 3, 0, 2, 2, 1.2, RND); break;
       case 'altar_kaliakra': ring(p, 'ruin_wall', 7, 15, 6, 1.2, 4, {}, 0.3); ring(p, 'column', 6, 9.5, 1, 1, 4.5, RND, 0.2); off(p, 'bones', 7, 4, 0.6, 5, 3, 1.6, { solid: 0 }); break;
       case 'altar_botev': ring(p, 'menhir', 8, 11.5, 1.5, 1.1, 5, RND, 0.2); off(p, 'cairn', 9, 8, 0, 3, 3, 3, RND); off(p, 'horsetail', -7, 5, 0, 0.5, 0.5, 7, RND); break;

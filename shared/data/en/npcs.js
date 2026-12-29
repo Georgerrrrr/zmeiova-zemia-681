@@ -3,6 +3,14 @@ const N = (name, title, greeting) => ({ name, title, greeting });
 const guide = (name, greeting) => N(name, 'Caravans and Horses for Hire', greeting);
 const inn = (name, sex, greeting) => N(name, sex === 'f' ? 'Mistress of the Inn' : 'Master of the Inn', greeting);
 export default { NPCS: {
+  // ===== Ongal =====
+  asparuh_ongal: N('Khan Asparuh', 'Son of Kubrat', 'My father left one bundle of arrows and five sons. I have carried my arrow this far.'),
+  tamira: N('Tamira', 'Keeper of the Fire', 'This fire has burned since we set out. I do not guard it. It guards us.'),
+  negavon: N('Negavon', 'First Scout', 'Quiet. Look first, speak later. That is how you live long beside a great river.'),
+  ohsun: N('Ohsun', 'Master of the Rampart', 'Wood, earth, and salt on your brow. A rampart needs nothing else.'),
+  sivin: N('Sivin', 'Caravan Merchant', 'I came with a full cart. I will leave with a full cart. You will help me with the part in between.'),
+  korsis: guide('Korsis', 'My horses remember every ford from the Dnieper to here. I remember fewer.'),
+  aruna: inn('Aruna', 'f', 'The yurt is narrow, but the heart of the clan is wide. Come in where it is warm.'),
   // ===== Inns =====
   gostilnitsa_milena: inn("Milena", 'f', "Come in, come in! It is warm, the soup is on the fire, and your bed is already waiting."),
   gostilnik_agaton: inn("Agathon", 'm', "Sailor or landsman? No matter, both kinds sleep like stones under my roof."),

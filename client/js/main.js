@@ -8,13 +8,14 @@ import { net, connect, setSnapSink } from './core/net.js';
 import { interp, dashAt } from './core/interp.js';
 import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
+import { createIntro } from './core/intro.js';
 import { step, groundAt } from './core/physics.js';
 import { horoPose } from '../shared/horo.js';
 import { rideRoute, ridePose } from '../shared/ride.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
 import { clearLine } from '../shared/los.js';
-import { heightAt, waterAt, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, POIS, STATIONS } from '../shared/world.js';
+import { heightAt, waterAt, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, POIS, START_CITY, STATIONS } from '../shared/world.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -415,9 +416,20 @@ const live = new Set();
 bus.on('entAdd', (e) => { if (live.has(e.id)) ents.remove(e.id); live.add(e.id); ents.spawn(e); if (e.dead) e.anim = 'dead'; });
 bus.on('entUpd', (u) => ents.patch(u.id, u));
 bus.on('entDel', (id) => { live.delete(id); ents.remove(id); interp.remove(id); });
-let myId = null, downSeen = new Set();
+/** Нов герой в първия град вижда началото веднъж: камерата идва откъм реката над вала. */
+const intro = createIntro({ root: $('ui'), camera, path: () => {
+  const c = home, v = POIS.ongal_val, s = POIS.romei_stan, up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z];
+  return { eye: [up(s.x + 85, s.z + 95, 26), up(s.x + 5, s.z + 62, 17), up(s.x - 55, s.z - 30, 24), up(v.x + 14, v.z + 34, 15), up(v.x + 4, v.z - 45, 19), [0, 0, 0]], look: [up(s.x, s.z + 40, 4), up(s.x - 70, s.z + 5, 4), up(v.x, v.z, 4), up(v.x, v.z - 25, 5), up(c.x, c.z, 5), [0, 0, 0]] };
+} });
+bus.on('enter', () => {
+  const m = me(), key = 'introSeen'; if (m.level > 1 || m.xp || m.quests?.done?.length || m.quests?.active?.length || Math.hypot(state.pos.x - home.x, state.pos.z - home.z) > 90 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  let seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch { /* без памет */ } if (seen.includes(m.name)) return;
+  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start();
+});
+let siege = 0, myId = null, downSeen = new Set();
 bus.on('reset', () => { for (const id of live) ents.remove(id); live.clear(); interp.clear(); if (myId != null) ents.remove(myId); for (const id of downSeen) world.setNodeAlive(id, true); downSeen.clear(); });
 bus.on('enter', () => { myId = me().id; downSeen = new Set(state.nodesDown); });
+bus.on('ev:siege', (e) => { siege = e.on ? now() + 120e3 : 0; });
 bus.on('ev:nodeDown', (e) => { downSeen.add(e.node); world.setNodeAlive(e.node, false); }); bus.on('ev:nodeUp', (e) => { downSeen.delete(e.node); world.setNodeAlive(e.node, true); });
 bus.on('ev:nodeHit', (e) => world.hitNode(e.node));
 bus.on('ev', (e) => {
@@ -472,8 +484,8 @@ bus.on('msg:duel', (m) => { if (state.ents.has(m.with.id)) ents.patch(m.with.id,
 bus.on('msg:duelEnd', (m) => { if (state.ents.has(m.with.id)) ents.patch(m.with.id, { duel: false }); setAttack(false); });
 bus.on('ev:boss', (e) => speak({ who: 'mob', def: e.mob, when: e.phase > 1 ? 'boss_phase' : 'aggro', pos: state.ents.get(e.id) }));
 
-// ---------- меню: камерата обикаля Плиска ----------
-const home = POIS.pliska || Object.values(POIS)[0]; let menuT = 0;
+// ---------- меню: камерата обикаля първия стан ----------
+const home = POIS[START_CITY] || Object.values(POIS)[0]; let menuT = 0;
 let shot = false; actions.menuShot = (on) => { shot = on; };
 function menuCamera(dt) {
   menuT += dt;
@@ -498,11 +510,12 @@ function frame(t) {
     updatePlayer(dt); portalStep(t); gatherTick(); signals();
     interp.update(dt, state.serverTime(), (id, x, y, z, yaw, sp, t) => { const e = state.ents.get(id); if (e) ents.setTransform(id, x, y, z, yaw, e.dead ? 'dead' : (t.dash ? (t.dash.leap ? 'jump' : 'sprint') : e.anim) || 'idle', sp); }, heightAt);
     updateCamera(dt); focus = state.pos;
+    if (intro.on) { const c = camera.position, f = new THREE.Vector3(0, 0, -6).applyQuaternion(camera.quaternion).add(c); if (intro.update(dt, { eye: [c.x, c.y, c.z], look: [f.x, f.y, f.z] })) focus = { x: camera.position.x, y: camera.position.y, z: camera.position.z }; }
     audio.setListener({ x: body.x, y: body.y, z: body.z, yaw: cam.yaw, anim, mounted: me().mounted });
     if (t > slow) {
       slow = t + 200;
       const n = findNear(); if (n?.id !== state.near?.id || n?.label !== state.near?.label) { state.near = n; bus.emit('nearInteract', n); }
-      const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
+      const f = K.dayFraction(timeMs); let boss = siege > now(); for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
       world.setQuestNodes?.(wantedNodes()); if (!state.isTouch) hoverCursor();
       const hr = nearHoro();
       audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });

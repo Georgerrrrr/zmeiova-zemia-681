@@ -2,6 +2,7 @@
 // Допълнителни полета извън договора (за рендер и рецепти): family, tier (1..5), armorClass.
 import { byId } from './util.js';
 import { accessories } from './accessories.js';
+import { ongalGear } from './ongal-gear.js';
 import { stretch } from '../scale.js';
 
 const TIER_IL = [1, 2, 6, 10, 14, 18];
@@ -464,7 +465,7 @@ const MISC = [
   mat('saddle_horse', 'Оседлан степен кон', 'saddle', '#8a5f34', 20, 'Нисък, рошав и неуморим. Викаш го и идва. Иска ниво 9.', { type: 'misc', quality: 2, stack: 1, level: 5 }),
   mat('martenitsa', 'Бяло-червен конец', 'thread', '#e0404a', 1, 'Вързан от Аспарух на крака на сокола. Носи здраве.', { type: 'misc', quality: 1, stack: 5 }),
 ];
-const ALL = [...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...NAMED, ...DUNGEON, ...REWARD, ...accessories(gear, ladder), ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...BAGS, ...LEGACY, ...MISC];
+const ALL = [...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...NAMED, ...DUNGEON, ...REWARD, ...accessories(gear, ladder), ...ongalGear(gear), ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...BAGS, ...LEGACY, ...MISC];
 // дотук level е мястото по кривата на силата; оттук нататък е нивото, което играчът вижда
 for (const it of ALL) it.level = stretch(it.level);
 export const ITEMS = byId(ALL);

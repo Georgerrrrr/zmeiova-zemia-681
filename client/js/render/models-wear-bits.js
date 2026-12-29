@@ -51,6 +51,9 @@ const onArm = (K, t, r, af, an = 0) => { const { G } = K; for (const s of SIDES)
 
 /** Редките и епичните дребни части: свои мотиви (m), силует на раменете (sil), плат (c, c2, ly, x), височина на ботуша (y1). */
 export const RARE = {
+  on_hands_heavy: { m: ['nail'], c: '#a07a50' }, on_hands_leather: { m: ['claw'], c: '#7f7a48', ly: L.suede }, on_hands_cloth: { m: ['flame'], c: '#b8683c' }, on_feet_heavy: { m: ['nail'], c: '#6a4e36', y1: 0.3 }, on_feet_leather: { m: ['disc'], c: '#6f7a44', ly: L.suede, y1: 0.36 }, on_feet_cloth: { m: ['knot'], c: '#c8b48a', ly: L.wool },
+  on_shoulders_heavy: { m: ['disc'], sil: 'crest', c: '#8f7352' }, on_shoulders_leather: { m: ['wolf'], x: 'fur', sil: 0, c: '#8a8880' }, on_shoulders_cloth: { m: ['knot'], sil: 0, c: '#b03a30', c2: '#e8d8b0', ly: L.wool }, on_waist_heavy: { m: ['tamga'], c: '#80603c' }, on_waist_leather: { m: ['disc'], c: '#6e5232' }, on_waist_cloth: { m: ['knot'], c: '#a83c34', ly: L.wool },
+  on_neck: { m: ['gem'], mc: '#c8a860' },
   m_ram_shoulders: { m: ['nail'], sil: 'horn', c: '#5a626c' }, m_wolf_shoulders: { m: ['wolf'], x: 'fur', sil: 0, c: '#7c7468' }, m_edelweiss_shawl: { m: ['flower'], mc: '#ffffff', sil: 'plume', c: '#dfe8f4', c2: '#8fb0d8' }, u_ispolin_shoulders: { m: ['gem'], sil: 'blade', c: '#a8d4f0', c2: '#e8f8ff', gl: 1 }, u_zmeitsa_shawl: { m: ['flame'], sil: 0, c: '#f0b088', c2: '#a83c20', ly: L.brocade },
   e_hala_shoulders: { m: ['bolt'], sil: 'crest', c: '#4a6a9a' }, e_strateg_shoulders: { m: ['feather'], sil: 'wing', c: '#e8d8b0', c2: '#6a1a4a' }, e_zmeitsa_shoulders: { m: ['scale'], sil: 'wing', c: '#8a2a1a', ly: L.scales, gl: 0.7 },
   m_falconer_bracer: { m: ['claw'], c: '#8a5a30' }, m_martenitsa_cuffs: { m: ['knot'], mc: '#ffffff', c: '#d02a34', c2: '#ffffff', ly: L.wool }, u_dragul_bracers: { m: ['tamga'], c: '#8a5430', ly: L.metal, gl: 0.8 }, u_mornik_cuffs: { m: ['shell'], c: '#2f8a80', c2: '#7ad8d0' },
