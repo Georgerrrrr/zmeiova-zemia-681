@@ -206,13 +206,13 @@ export function createHud(ctx) {
     setShown(popEl, true); const r = at.getBoundingClientRect(), W = popEl.offsetWidth, h_ = popEl.offsetHeight, x = r.left - W - 8 > 4 ? r.left - W - 8 : Math.min(innerWidth - W - 4, r.right + 8); popEl.style.left = Math.max(4, x) + 'px'; popEl.style.top = Math.max(4, Math.min(innerHeight - h_ - 4, r.top)) + 'px';
   }
   // ---------- какво е това под мишката ----------
-  const wt = h('div', { class: 'wtip', hidden: true }); let hov = null, hovSig = '', mxy = [0, 0];
+  const wt = h('div', { class: 'wtip', hidden: true }); let hov = null, hovSig = '', mxy = null;
   const wtAt = () => { const W = wt.offsetWidth, h_ = wt.offsetHeight, x = mxy[0] + 20, y = mxy[1] + 22; wt.style.transform = `translate(${Math.round(x + W > innerWidth - 4 ? mxy[0] - W - 12 : x)}px,${Math.round(y + h_ > innerHeight - 4 ? mxy[1] - h_ - 12 : y)}px)`; };
   addEventListener('pointermove', (e) => { mxy = [e.clientX, e.clientY]; if (!wt.hidden) wtAt(); }, true);
   const TOOLS = { axe: T('Трябва ти брадва'), pickaxe: T('Трябва ти кирка') };
   bus.on('hover', (o) => { hov = o; hoverR(); });
   function hoverR() {
-    if (!hov || state.isTouch || state.phase !== 'game') { hovSig = ''; return setShown(wt, false); }
+    if (!hov || !mxy || state.isTouch || state.phase !== 'game') { hovSig = ''; return setShown(wt, false); }
     const e = hov.ent, m = state.me, t = hov.def, P = e?.kind === 'mob' && !e.escort ? progressOf({ mob: e.mob }) : hov.node ? progressOf({ node: hov.node.type }) : [], need = t?.tool && !(m.inventory || []).some((s) => s && item(s.item).tool?.kind === t.tool);
     const sig = JSON.stringify([e?.id, e?.dead, e?.loot, e?.level, hov.node?.id, need, P.map((p) => [p.k, p.name])]); if (sig !== hovSig) {
       hovSig = sig; const d = e?.kind === 'mob' ? pick(MOBS, e.mob) : e?.kind === 'npc' ? pick(NPCS, e.npc) : null, bad = d && e.kind === 'mob' && !e.escort && d.behavior === 'hostile';
