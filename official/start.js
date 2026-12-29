@@ -64,7 +64,7 @@ async function main() {
   await copy(); setInterval(copy, EVERY_MS); run();
   if (env.LINK === '1') {
     const { openTunnel } = await import('../desktop/tunnel.js'), { createAnnouncer } = await import('./objava.js'), bin = env.TUNNEL || path.join(ROOT, 'desktop', 'bin', process.platform === 'win32' ? 'win/cloudflared.exe' : 'linux/cloudflared');
-    const open = () => { if (!stopping) tunnel = openTunnel({ bin, port: +port, log: path.join(dir, 'link.log'), onState: (s) => {
+    const open = () => { if (!stopping) tunnel = openTunnel({ bin, port: +port, log: path.join(dir, 'link.log'), waitMs: 180e3 /* Cloudflare понякога показва адреса чак след две минути */, onState: (s) => {
       console.log(s.state === 'ready' ? `\n  ЛИНК ЗА ПРИЯТЕЛИ: ${s.url}\n` : s.state === 'failed' ? 'Линкът не стана. Играта на този компютър работи. Опитвам пак след минута.' : 'Правя линк за приятели...');
       if (s.state === 'ready') news.set(s.url); else news.set(null);
       if (s.state === 'failed') setTimeout(() => tunnel?.retry(), 60e3);

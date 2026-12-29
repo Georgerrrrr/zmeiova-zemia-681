@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 export const WHERE = 'https://priyateli-681.zmeiova-zemia.workers.dev/official';
-const BEAT_MS = 4 * 60e3, MISS = 3;
+const BEAT_MS = 45e3, MISS = 3; // мъртъв линк се сменя след около две минути
 
 /** Ключът на този сървър: прави се веднъж. → {key, code} */
 export function serverKey(dir) {

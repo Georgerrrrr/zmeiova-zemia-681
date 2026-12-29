@@ -12,6 +12,7 @@ const run = (...a) => spawn(exe, a, { env, stdio: 'ignore' }); fs.mkdirSync('dis
 try {
   // server-check спира насила; базата му може да е останала на друг порт
   ps(`& '${path.join(kit, 'node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe')}' status -D none 2>$null; Get-Process postgres -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore`); await sleep(1500);
+  const c = spawn('cmd.exe', ['/c', 'ping -n 15 127.0.0.1 >nul'], { detached: true, stdio: 'ignore' }); await until(() => /cmd|Terminal/.test(windows()), 'пробата наистина вижда черен прозорец', 12e3); try { execFileSync('taskkill', ['/T', '/F', '/PID', String(c.pid)], { stdio: 'ignore' }); } catch { /* свършил е */ } await sleep(1500);
   const before = windows(); p = run('--skrito'); p.on('exit', () => { gone = true; });
   await until(up, 'тръгва скрито'); await sleep(2000); const w = windows(); if (w !== before) throw new Error('НЕ МИНА: видим прозорец: ' + w); console.log('✓ няма нито един видим прозорец');
   run(); await until(() => /Zemia681/.test(windows()), 'второто пускане само показва прозореца', 15e3); await sleep(1500);
