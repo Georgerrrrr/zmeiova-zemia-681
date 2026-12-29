@@ -33,7 +33,7 @@ export function mapArt() {
     const img = g.getImageData(0, 0, MW, MH), px = img.data, wet = new ImageData(MW, MH), wp = wet.data, o = [0, 0, 0], kx = (nx - 1) / (MW - 1), kz = (nz - 1) / (MH - 1);
     const at = (fx, fz) => { const x = Math.min(nx - 2, fx | 0), z = Math.min(nz - 2, fz | 0), a = fx - x, b = fz - z, i = z * nx + x; return (dem[i] * (1 - a) + dem[i + 1] * a) * (1 - b) + (dem[i + nx] * (1 - a) + dem[i + nx + 1] * a) * b; };
     const rim = toMap(Math.max(...BORDER.map((p) => p[0])), 0)[0] - 4; // източно от последната суша е само море
-    let t = performance.now();
+    let t = performance.now(), slice = 9; // на бавен компютър кадърът е дълъг: порцията расте с него, иначе картата се чака с десетки секунди
     for (let y = 0; y < MH; y++) {
       for (let x = 0; x < MW; x++) {
         const i = (y * MW + x) * 4, fx = x * kx, fz = y * kz, e = at(fx, fz), inside = px[i] / 255, east = x > MW * 0.72;
@@ -47,7 +47,7 @@ export function mapArt() {
         }
         px[i + 3] = 255;
       }
-      if (performance.now() - t > 9) { await new Promise((r) => setTimeout(r)); t = performance.now(); }
+      if (performance.now() - t > slice) { const w = performance.now(); await new Promise((r) => setTimeout(r)); t = performance.now(); slice = Math.min(120, Math.max(9, (t - w) * 0.7)); }
     }
     g.putImageData(img, 0, 0);
     { const [x, y] = toMap(POIS.rila_lakes.x, POIS.rila_lakes.z), r = 46, c2 = document.createElement('canvas'); c2.width = c2.height = r * 2; const q = c2.getContext('2d'); q.filter = 'blur(12px)'; q.drawImage(c, x - r, y - r, r * 2, r * 2, 0, 0, r * 2, r * 2); q.filter = 'none'; q.globalCompositeOperation = 'destination-in'; const m = q.createRadialGradient(r, r, r * 0.6, r, r, r); m.addColorStop(0, '#000'); m.addColorStop(1, '#0000'); q.fillStyle = m; q.fillRect(0, 0, r * 2, r * 2); g.drawImage(c2, x - r, y - r); } // изравненото около езерата да не личи като кутия

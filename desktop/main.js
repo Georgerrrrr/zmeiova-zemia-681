@@ -335,10 +335,11 @@ handle('joinFriend', async (id) => {
 handle('join', (address) => enterBy(address), true);
 /** Официалният свят: адресът му се сменя, затова всеки път се пита постоянната страница. → https адрес или null */
 async function officialAt() {
-  const r = await net.fetch(OFFICIAL, { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status));
+  const ask = async (get) => { const r = await get(OFFICIAL, { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (!r.ok) throw new Error(String(r.status)); return r; };
+  const r = await ask((u, o) => net.fetch(u, o)).catch((e) => { console.error('[официален свят]', e.message); return ask(fetch); }); // при някои мрежи единият път е спрян, а другият минава
   const { url } = await r.json(); return typeof url === 'string' && (/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(url) || (process.env.Z681_OFFICIAL && /^http:\/\/127\.0\.0\.1:\d+$/.test(url))) ? url : null;
 }
-handle('official', async () => ({ on: !!(await officialAt().catch(() => null)) }));
+handle('official', async () => { try { return { on: !!(await officialAt()) }; } catch (e) { console.error('[официален свят]', e.message); return { on: false, lost: true }; } });
 handle('joinOfficial', async () => {
   let url; try { url = await officialAt(); } catch (e) { throw new Error('Няма връзка с интернет или страницата не отговаря. Опитай пак след малко.', { cause: e }); }
   if (!url) throw new Error('Официалният свят в момента не е пуснат. Опитай пак по-късно.'); await enterBy(url, true);

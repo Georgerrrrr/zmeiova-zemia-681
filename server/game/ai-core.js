@@ -134,7 +134,7 @@ export function buildAI(world, combat, deps) {
     for (const [id, n] of mob.threat) { const e = actor(id); if (!e) mob.threat.delete(id); else if (valid(mob, e)) out.push([e, n]); }
     return out.sort((a, b) => b[1] - a[1]);
   }
-  const valid = (mob, e) => combat.canAttack(mob, e) && !inSafeZone(e.x, e.z) && !combat.modsOf(e).stealth && dist2d(e, mob.spawn) < leashOf(mob) + 25 && (!mob.lair || mob.lair.holds(mob, e));
+  const valid = (mob, e) => !e.fly && combat.canAttack(mob, e) && !inSafeZone(e.x, e.z) && !combat.modsOf(e).stealth && dist2d(e, mob.spawn) < leashOf(mob) + 25 && (!mob.lair || mob.lair.holds(mob, e));
   const leashOf = (mob) => mob.leash || mob.def.leash || (mob.def.boss ? 45 : 40);
   const roleK = (src) => (deps.CLASSES?.[src.classId]?.role === 'tank' ? 1.3 : 1);
 
@@ -244,7 +244,7 @@ export function buildAI(world, combat, deps) {
     const aggro = e._slot?.camp ? Math.min(def.aggro, CAMP_AGGRO) : def.aggro;
     let best = null, bd = Infinity;
     for (const p of world.players.values()) {
-      if (p.dead) continue;
+      if (p.dead || p.fly) continue;
       const d = dist2d(p, e); if (d > aggro * 1.4 + 2 || Math.abs(p.y - e.y) > 12) continue;
       let r = clamp(aggro + (e.level - p.level) * 0.4, aggro * 0.35, aggro * 1.4);
       if (p.anim === 'walk' || p.anim === 'sit') r *= 0.8;
