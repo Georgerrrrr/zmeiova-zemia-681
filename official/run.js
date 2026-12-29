@@ -3,13 +3,15 @@ import { startServer } from '../server/index.js';
 import { openDb } from './db.js';
 
 const env = process.env; let srv = null, db = null, stopping = false;
-async function stop(code) {
+async function stop(code, again = false) {
   if (stopping) return; stopping = true;
-  for (let i = 0; ; i++) try { if (i) await db?.save(); else await srv?.close(); break; } catch (e) { // базата може да се върне след малко
+  for (let i = 0; ; i++) try { if (i) await db?.save(); else await srv?.close(again); break; } catch (e) { // базата може да се върне след малко
     console.error('Записът не успя:', e.message); if (i >= 5) { code = 1; break; } await new Promise((r) => setTimeout(r, 1500));
   }
-  await db?.close(); console.log(code ? 'Спрян.' : 'Светът е записан.'); process.exit(code);
+  await db?.close(); console.log(again ? 'Светът е записан. Тръгва новата версия.' : code ? 'Спрян.' : 'Светът е записан.'); process.exit(code);
 }
+// Нова версия: без играчи веднага, иначе след минута и с предупреждение. Играчите се връщат сами.
+process.on('message', (m) => { if (m?.t !== 'again' || stopping || !srv) return; if (!srv.stats().players) return stop(75, true); srv.tell('Сървърът се обновява след минута. Ще се върнеш сам, героят ти е записан.'); setTimeout(() => stop(75, true), +(env.Z681_WARN_MS || 60e3)); });
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(0));
 process.on('uncaughtException', (e) => { console.error('Неочаквана грешка:', e); stop(1); });
 try {

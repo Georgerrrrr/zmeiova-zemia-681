@@ -45,6 +45,13 @@ jobs:
           git checkout client/js/main.js
           node tools/pack-update.mjs dist/update/win-unpacked/resources/game dist/update
           node tools/ci/update-check.mjs
+      - name: Официалният сървър, пускане, обновяване и връщане
+        shell: bash
+        run: |
+          npm --prefix official ci
+          node tools/server-zip.mjs dist/Zemia681-server
+          (cd dist && 7z a -tzip -mx=5 -bso0 Oficialen-sarvar.zip Zemia681-server)
+          node tools/ci/server-check.mjs dist/Zemia681-server
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: snimki, path: dist/ci/*, retention-days: 14, if-no-files-found: ignore }
@@ -64,6 +71,7 @@ jobs:
           up "$f" "$f.blockmap"
           up dist/desktop/latest.yml
           # бързото обновяване: първо пакетът, накрая списъкът, който сочи към него
+          up dist/Oficialen-sarvar.zip
           up dist/quick/*.pack
           up dist/quick/igra.json
           gh release view windows --json assets --jq '[.assets[]|select(.name|test("^igra-.*[.]pack$"))]|sort_by(.createdAt)|.[:-2][].name' | tr -d '\r' | while read -r n; do gh release delete-asset windows "$n" --yes; done

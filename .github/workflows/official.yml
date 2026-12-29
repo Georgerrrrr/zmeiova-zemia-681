@@ -3,7 +3,7 @@ name: Официален сървър (Windows)
 on:
   workflow_dispatch:
   push:
-    paths: ['official/**', 'official-server.bat', 'server/storage.js', '.github/workflows/official.yml']
+    paths: ['official/**', 'official-server.bat', 'server/storage.js', 'tools/server-zip.mjs', 'tools/ci/server-check.mjs', 'desktop/quick.js', '.github/workflows/official.yml']
 concurrency: { group: official, cancel-in-progress: true }
 permissions: { contents: read }
 jobs:
@@ -49,3 +49,15 @@ jobs:
           Get-CimInstance Win32_Process | Where-Object Name -in node.exe, cmd.exe, postgres.exe | ForEach-Object { $_.CommandLine }
           EndNode 'start\.js|run\.js'; Get-Process postgres -ErrorAction Ignore | Stop-Process -Force -ErrorAction Ignore
           if (-not $a -or $a -ne $b -or $a -ne $c) { exit 1 }; exit 0
+  gotova-papka:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci --omit=dev
+      - run: npm --prefix official ci
+      - run: node desktop/fetch-tunnel.mjs
+      - run: node tools/server-zip.mjs "C:\Моят сървър"
+      - run: node tools/ci/server-check.mjs "C:\Моят сървър"

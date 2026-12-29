@@ -2,6 +2,8 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.65', date: '2026-12-29',
+    added: [['Официалният сървър се обновява сам: играчите се предупреждават минута по-рано и се връщат сами', 'The official server updates itself: players are warned one minute ahead and return by themselves']] },
   { v: '0.3.64', date: '2026-12-29',
     added: [['Бутон „Официален свят“ в началния екран: един общ свят за всички, а героите се пазят на сървъра', 'An “Official world” button on the home screen: one shared world for everyone, with heroes kept on the server']],
     changed: [['Нови имена на герои: Теофил, Ратимир, Кубан и боила Тарбан', 'New names for characters: Theophilus, Ratimir, Kuban and Boila Tarban'], ['Нови записи на гласовете за 144 реплики', 'New voice recordings for 144 lines']] },

@@ -146,6 +146,8 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
   return {
     port: real, urls: { local: `http://localhost:${real}`, lan: lan.map((a) => `http://${a}:${real}`) },
     save: () => game.save(),
+    /** Съобщение до всички играчи. */
+    tell(text) { for (const p of game.world.players.values()) game.world.system(p, { text }); },
     stats() { // време на tick в ms
       const a = Array.from(times.subarray(0, Math.min(n, times.length))).sort((x, y) => x - y), at = (q) => a[Math.min(a.length - 1, Math.floor(a.length * q))] || 0;
       return { ticks: n, avg: a.reduce((x, y) => x + y, 0) / (a.length || 1), p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1), players: game.world.players.size, entities: game.world.entities.size };
