@@ -145,13 +145,15 @@ export function installAccounts(G) {
     const old = online.get(acc.key);
     if (old && old !== s) { old.error(tx('Влязоха в акаунта ти от друго място.'), 'replaced'); old.drop(); }
     s.account = acc; online.set(acc.key, s);
+    // Админ в официалния свят е само собственикът: акаунт от приложението (парола може да се налучка), направен преди да бъде вписан (иначе някой може да заеме името пръв)
+    const o = G.owner?.(); s.owner = !!o && acc.key === o.name.normalize('NFC').toLowerCase() && !!acc.app && !acc.pass && acc.created <= o.at;
     const tk = token(); tokens.set(tk, acc.key);
     if (tokens.size > 5000) tokens.delete(tokens.keys().next().value);
     s.send({ t: 'authOk', token: tk, chars: summary(acc) });
   }
   /** Жетон → ключ на акаунта, ако точно сега е влязъл (за POST /report). */
   G.userOf = (tk) => { const k = tokens.get(tk); return k !== undefined && online.has(k) ? k : null; };
-  G.logout = (s) => { if (s.account && online.get(s.account.key) === s) online.delete(s.account.key); s.account = null; };
+  G.logout = (s) => { if (s.account && online.get(s.account.key) === s) online.delete(s.account.key); s.account = null; s.owner = false; };
 
   G.on('auth', { state: 'any' }, (s, m) => {
     if (s.player) return s.error(tx('Вече си в играта.'));

@@ -38,3 +38,16 @@ test('официален свят: и местният компютър не е 
     assert.equal(!!w.admin, !official); ws.close(); await s.close(); fs.rmSync(dir, { recursive: true });
   }
 });
+
+test('официален свят: админ панел има само собственикът', () => {
+  const K = (c) => c.repeat(64), clock = { t: 1.7e12 }, st = { load() { return null; }, save() {}, hash: (p) => p, verify: (a, b) => a === b }; let own = null;
+  const g = createGame({ storage: st, now: () => clock.t, official: true, owner: () => own });
+  const go = (auth, name) => { const log = [], c = g.connect((m) => log.push(JSON.parse(JSON.stringify(m))), { ip: 'i' + clock.t }), send = (m) => { clock.t += 1100; g.tick(); c.receive(m); };
+    send({ t: 'auth', ...auth }); if (name) send({ t: 'createChar', name, race: 'bulgar', classId: 'warrior', look: {} }); const ch = log.findLast((m) => m.chars)?.chars[0]; if (ch) send({ t: 'enter', charId: ch.id });
+    const p = ch && [...g.world.players.values()].find((q) => q.name === ch.name), w = log.find((m) => m.t === 'welcome'); if (p) { const was = p.level; send({ t: 'admin', op: 'level', level: was + 5 }); const up = p.level > was; send({ t: 'leave' }); c.close(); return { shown: w.admin, can: up }; } c.close(); return null; };
+  const app = (u, k) => ({ mode: 'app', app: K(k), appUser: u }), none = { shown: false, can: false }, yes = { shown: true, can: true };
+  assert.deepEqual(go(app('Stopan', 'a'), 'Аспарух'), none, 'още не е вписан'); own = { name: 'stopan', at: clock.t };
+  assert.deepEqual(go(app('Stopan', 'a')), yes); assert.deepEqual(go(app('Gost', 'b'), 'Крум'), none); assert.equal(go(app('Stopan', 'c')), null, 'чужд ключ за същото име');
+  own = { name: 'drug', at: clock.t }; assert.deepEqual(go(app('Drug', 'd'), 'Омуртаг'), none, 'името е заето след вписването');
+  go({ mode: 'register', user: 'parola', pass: 'tayna1' }, 'Кардам'); own = { name: 'parola', at: clock.t }; assert.deepEqual(go({ mode: 'login', user: 'parola', pass: 'tayna1' }), none, 'акаунт с парола не става');
+});

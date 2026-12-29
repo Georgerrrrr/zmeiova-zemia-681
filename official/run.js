@@ -1,4 +1,6 @@
 // Самият сървър на играта върху базата. Пуска го start.js и го вдига пак, ако падне.
+import fs from 'node:fs';
+import path from 'node:path';
 import { startServer } from '../server/index.js';
 import { openDb } from './db.js';
 
@@ -14,9 +16,11 @@ async function stop(code, again = false) {
 process.on('message', (m) => { if (m?.t !== 'again' || stopping || !srv) return; if (!srv.stats().players) return stop(75, true); srv.tell('Сървърът се обновява след минута. Ще се върнеш сам, героят ти е записан.'); setTimeout(() => stop(75, true), +(env.Z681_WARN_MS || 60e3)); });
 for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(0));
 process.on('uncaughtException', (e) => { console.error('Неочаквана грешка:', e); stop(1); });
+// Собственикът: името на акаунта му в sobstvenik.txt. Чете се при всеки вход, без рестарт. Само той има админ панел.
+const owner = () => { try { const f = path.join(env.SAVE_DIR, 'sobstvenik.txt'), name = fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, '').trim(); return name ? { name, at: fs.statSync(f).mtimeMs } : null; } catch { return null; } };
 try {
   db = await openDb(env.DATABASE_URL, { dir: env.SAVE_DIR, onLost: (e) => { console.error('Базата не отговаря, спирам, за да не се губи игра:', e.message); stop(1); } });
-  srv = await startServer({ port: +env.PORT, host: env.HOST, saveDir: env.SAVE_DIR, storage: db, saveMs: 10e3, official: true });
+  srv = await startServer({ port: +env.PORT, host: env.HOST, saveDir: env.SAVE_DIR, storage: db, saveMs: 10e3, official: true, owner });
   await srv.save(); // новият свят е в базата веднага: номерът му не бива да се смени при ранен срив
   console.log(`Сървърът работи: http://localhost:${srv.port}`); process.send?.('ready');
   setInterval(() => { const s = srv.stats(); console.log(`${new Date().toLocaleTimeString('bg')} играчи ${s.players}, такт ${s.p95.toFixed(1)} от 50 ms, памет ${Math.round(process.memoryUsage().rss / 1e6)} MB`); }, 300e3).unref();

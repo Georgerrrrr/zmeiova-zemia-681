@@ -87,7 +87,7 @@ export function installAdmin(G) {
     },
   };
   G.on('admin', { state: 'game', dead: true }, (s, m) => {
-    if (!s.admin) return s.error(tx('Това е само за домакина на света.'));
+    if (!s.admin && !s.owner) return s.error(tx('Това е само за домакина на света.'));
     const fn = typeof m.op === 'string' && own(OPS, m.op); if (!fn) return;
     if (s.player.dead && m.op !== 'heal') revive(s.player);
     fn(s, s.player, m);

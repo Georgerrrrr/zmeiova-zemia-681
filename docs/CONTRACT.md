@@ -124,7 +124,7 @@ altar {poi}                                   // призовава боса с�
 quest {op:'accept'|'complete'|'abandon',id}   mobAreas {mobs:[mobId ≤24]}   // пита къде живеят, за помощника на картата
 vendor {npc,op:'buy'|'sell',item?|inv?,qty}
 travel {npc,to:cityId}   mount {on}   learnProf {npc,prof}   forgetProf {prof}   talent {id | ids:[по една точка на място, всичко или нищо]}   resetTalents {}   setBar {bar:[abilityId|'item:<id>'|null × 10 или 20]}   respawn {}
-admin {op,…}   // проба: само s.admin (домакинът по местен адрес или играта сам); виж server/game/admin.js; welcome носи admin:bool
+admin {op,…}   // проба: само s.admin (домакинът по местен адрес или играта сам) или s.owner (собственикът на официалния свят, sobstvenik.txt); виж server/game/admin.js; welcome носи admin:bool
 chat {ch:'say'|'world'|'party'|'whisper',text,to?}   emote {id:'wave'|'dance'|'cheer'|'bow'|'sit'}   // dance: 60 s право хоро; E player.horo = {x,z,r,a0,t0,slot,n,still,yaw,ver} или null, такт и места в shared/horo.js
 friend {id,code}   // код от лаунчера за друг играч → friendAsk {from,code}
 party {op:'invite'|'accept'|'decline'|'leave'|'kick',name?}   pvp {on}   ping {c}

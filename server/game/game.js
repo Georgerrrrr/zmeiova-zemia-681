@@ -38,7 +38,7 @@ const REFUND_MS = 365 * 24 * 3600e3;   // вързопът със старите
 const SYNC_RADIUS = 3, SYNC_MS = 1000; // след телепорт чакаме клиента да потвърди мястото
 
 /** official: официален свят. Героите живеят само тук: донесени от играча не се приемат и снимки не се пращат. */
-export function createGame({ storage, now, official = false }) {
+export function createGame({ storage, now, official = false, owner = null }) {
   const data = storage.load() || {};
   const grids = { ents: new Grid(32) };
   const handlers = new Map(), sessions = new Set();
@@ -69,7 +69,7 @@ export function createGame({ storage, now, official = false }) {
 
   const NOBODY = { send() {}, error() {} }; // сесия на герой, чийто играч си е тръгнал
   const G = {
-    world, storage, grids, official, npcByDef: new Map(), byChar: new Map(), refunds: new Map(),
+    world, storage, grids, official, owner: official ? owner : null, /* () → {name, at} | null */ npcByDef: new Map(), byChar: new Map(), refunds: new Map(),
     accounts: new Map(), chars: new Map(), names: new Map(), meta: { nextChar: data.nextChar || 1, worldId: HEX_UID(data.worldId) ? data.worldId : newUid() }, // worldId: по него приложението помни какво е отговорил играчът за този свят
     on: (t, opts, fn) => handlers.set(t, { ...opts, fn }),
   };
@@ -214,7 +214,7 @@ export function createGame({ storage, now, official = false }) {
   };
   function welcome(s, p) {
     p.evFrom = events.length; p.dirtyKeys.clear();
-    s.send({ t: 'welcome', id: p.id, time: world.now, you: { ...selfOf(p), yaw: p.yaw }, down: [...G.down.keys()], structs: [], online: world.players.size, admin: s.admin });
+    s.send({ t: 'welcome', id: p.id, time: world.now, you: { ...selfOf(p), yaw: p.yaw }, down: [...G.down.keys()], structs: [], online: world.players.size, admin: s.admin || s.owner });
   }
   const pickXYZ = ({ x, y, z }) => ({ x, y, z });
   G.leaveWorld = (s) => {
@@ -477,7 +477,7 @@ export function createGame({ storage, now, official = false }) {
   function connect(send, meta = {}) {
     const flood = bucket(60, 150); let strikes = 0, errAt = 0, errMsg = '';
     const s = {
-      ip: meta.ip || 'local', admin: meta.admin === true, account: null, player: null, closed: false, roams: false, stale: new Map(), sent: new Map(), // sent: uid → rev, който собственикът вече има
+      ip: meta.ip || 'local', admin: meta.admin === true, owner: false, account: null, player: null, closed: false, roams: false, stale: new Map(), sent: new Map(), // sent: uid → rev, който собственикът вече има
       send(o) { if (!s.closed) try { send(o); } catch (e) { warn('пращането', e); } },
       error({ text: msg, k, v }, code) { // еднакви грешки не заливат клиента
         if (msg === errMsg && world.now - errAt < 400) return; errMsg = msg; errAt = world.now;
