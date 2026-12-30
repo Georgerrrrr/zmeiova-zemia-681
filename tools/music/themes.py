@@ -540,3 +540,41 @@ def siege():
         S('0o 0o 0o 0o', perc='O . . . . . . . / D . . D . . D s', dr='throat', comp=[('spic', '0 . . 0 . . 0 .')], dyn=.7, fill='D s s D x x x x', hits=[(2.5, 'Y', .5)]),
         S(A, ('A', 'gaida', dict(octv=12)), ('A', 'gadulka'), ('H', 'trombone', dict(octv=-24, v=.8)), perc=p2, comp=[('spic', o), ('tambura', 'B u u F u u c u')], bass='R . . R . . R .', dr='reed', dyn=1.),
         S(L, ('L', 'women', dict(octv=0)), ('L', 'men', dict(octv=-12, v=.8)), ('A', 'gadulka', dict(v=.8)), perc=p2, comp=[('spic', o)], bass='arco', pad='brass:.7', dyn=1., fill='O x x O x x O .')], ph, room='hall', rit=1.0, wet=.6)
+
+
+# ---------- първите 30 минути: песента на змейчето ----------
+# Една и съща мелодия в двете теми: 0 2 4 2 | 5 4 | 2 4 1 2 | 0 и отговорът ѝ. От мотива на играта са скокът към квинтата и слизането до дома.
+PESEN = {
+    'A': '0 - 2 - 4 - 2 | 5 - 4 - - - - | 2 - 4 - 1 - 2 | 0 - - - - - - | 0 - 2 - 4 - 2 | 5 - 7 - - - - | 5 - 4 - 2 - 1 | 0 - - - - - -',
+    'A2': '0 - 2 - 4 - 2 | 5 - 4 - - - - | 5 - 4 - 2 - 1 | 0 - - - - - -',
+    'B': '4 - 5 - 7 - - | 6 - 5 - 4 - - | 3 - 4 - 5 - 3 | 4 - - - - - - | 4 - 5 - 7 - - | 8 - 7 - 5 - - | 7 - 5 - 4 - 1 | 2 - - - - - -',
+    'L': '0 - - - - - - | 5 - - - 4 - - | 4 - - - - - - | 2 - - - - - - | 0 - - - - - - | 5 - - - 7 - - | 4 - - - 1 - - | 0 - - - - - -',
+    'r': '. . . . . . . | . . . . 4 5 7 | . . . . . . . | . . 4 - 2 - - | . . . . . . . | . . . . 7 8 9 | . . . . . . . | . . 4 - 7 - -',
+    'z': '. . . . . . . | . . 4 - 5 - 4'}
+PA = '0 3 4 0 0 3 4 0'
+
+
+@theme
+def izlyupvane():
+    """Излюпването: шепот на арфа, докато черупката пука (до 3,7 сек), после кавалът запява песента му. Сол миксолидийски, 7/8 (2+2+3)."""
+    h, h2 = '0 . 2 . 4 . 3', '0 . 2 3 4 3 2'
+    return Piece('izlyupvane', .222, [2, 2, 3], 'mixo', 67, [
+        S('0o 0o', comp=[('harp', '0 . . . 2 . . / 0 . 2 . 4 . 3')], pad='girls', dyn=.24),
+        S(PA, ('A', 'kaval', dict(octv=12)), comp=[('harp', h)], pad='low', dyn=.42, breath=1),
+        S('0 3 4 0', ('A2', 'gadulka', dict(octv=0, v=.8)), ('A2', 'girls', dict(octv=0, v=.7)), comp=[('harp', h2, .8)], pad='str', bass='arco', dyn=.44)], dict(PESEN), rit=1.3, orn=.12, room='glade')
+
+
+@theme
+def polet():
+    """Полетът на гърба на змеицата: каца (0 до 5 сек), отлепя се, издига се над вала, широко над Дунав, връща се тихо до огъня."""
+    h, t, t2 = '0 . 2 3 4 3 2', 'B . c u B c u', 'B u c u F c u'; p1, p2, p3 = 'd . . . d . .', 'D . t . D . s', 'D . t s D t s'
+    return Piece('polet', .1565, [2, 2, 3], 'mixo', 67, [
+        S('0o 0o 0o 0o 4', perc='B . . . . . . / B . . . d . .', pad='trem', dyn=.34, dr='reed:.5', fill='D . x . x s x'),
+        S(PA, ('A', 'kaval', dict(octv=12)), comp=[('harp', h)], pad='str', perc=p1, bass='R . . . F . .', dyn=.5),
+        S(PA, ('A', 'gadulka', dict(var=True)), ('r', 'kaval', dict(octv=12, v=.7)), comp=[('tambura', t), ('harp', h, .7)], pad='str', perc=p2, bass='R . . . F . r', dyn=.62, fill='D . t s x,x x x'),
+        S('0 3 6 4 0 3 4 2', ('B', 'gadulka', dict(var=True)), ('B', 'women', dict(v=.8)), comp=[('tambura', t2)], pad='horns', perc=p3, bass='R . . . F . r', dyn=.76, fill='D . x . x,s x x'),
+        S(PA, ('A', 'women'), ('A', 'gaida', dict(octv=12, v=.85)), ('L', 'horn', dict(octv=-12, v=.9)), comp=[('tambura', t2)], pad='str', perc=p3, bass='R . R . F . r', dyn=.92, dr='reed', fill='O . x . O x x'),
+        S('0 3 6 4 0 3 4 0', ('L', 'kaval', dict(octv=12)), comp=[('harp', h)], pad='girls', bass='arco', dyn=.44, breath=1),
+        S('0 3 6 4 0 3 4 2', ('B', 'fiddle', dict(octv=0)), ('B', 'kaval', dict(octv=0, v=.7)), comp=[('tambura', t), ('harp', h, .7)], pad='str', perc=p2, bass='R . . . F . r', dyn=.7, fill='D . t s x,x x x'),
+        S(PA, ('A', 'gaida', dict(octv=12, var=True)), ('A', 'gadulka'), ('L', 'women', dict(v=.6)), comp=[('tambura', t2)], pad='horns', perc=p3, bass='R . R . F . r', dyn=.95, dr='reed', fill='O . d . . . .'),
+        S('0 3 4 0', ('A2', 'kaval', dict(octv=12)), comp=[('harp', h)], pad='low', bass='arco', dyn=.36)], dict(PESEN), rit=1.25, orn=.18)

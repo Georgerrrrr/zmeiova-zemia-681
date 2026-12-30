@@ -18,7 +18,8 @@ function walkAt(path, speed, t) {
 }
 
 /** free: сцена без камера, играчът остава свободен; run(ents) я пуска. start/stop(ents), tick(dt, t, ents), after() след края. day може да липсва: тогава часът е обичайният.
- * Сцена: { len, day: [от, до], lines: [[от, до, текст]…], eye, look: [[x,y,z]…], cast: [{ e, path, speed, yaw, anim, at }…] }; последната точка на камерата е обичайната зад героя. */
+ * Сцена: { len, day: [от, до], lines: [[от, до, текст]…], eye, look: [[x,y,z]…], cast: [{ e, path, speed, yaw, anim, at }…] }; последната точка на камерата е обичайната зад героя.
+ * shots: [{ to, eye, look, ks, ease }…] вместо eye и look: няколко кадъра с рязане; hold: часът остава на сцената докрай (после го държи поръката). */
 export function createIntro({ root, camera, ents, ground, onEnd }) {
   let t = -1, box = null, line = null, S = null, shown = -1;
   const skip = (e) => { if (t < 0) return; e?.preventDefault?.(); e?.stopPropagation?.(); end(); };
@@ -39,12 +40,12 @@ export function createIntro({ root, camera, ents, ground, onEnd }) {
     },
     end, get day() { return S?.day ? S.day : false; }, get at() { return t; }, set at(v) { t = v; },
     /** Часът на сцената; накрая небето догонва истинския. */
-    time(ms, day) { const at = (S.day[0] + (S.day[1] - S.day[0]) * smooth(clamp(t / (S.len - 3.5)))) * day, left = ((ms % day) - at + 2 * day) % day; return ms - left * (1 - smooth(clamp((t - S.len + 3.3) / 3.1))); },
+    time(ms, day) { if (S.hold) return ms - ((ms % day) - (S.day[0] + (S.day[1] - S.day[0]) * smooth(clamp(t / S.len))) * day + 2 * day) % day; const at = (S.day[0] + (S.day[1] - S.day[0]) * smooth(clamp(t / (S.len - 3.5)))) * day, left = ((ms % day) - at + 2 * day) % day; return ms - left * (1 - smooth(clamp((t - S.len + 3.3) / 3.1))); },
     /** Връща true, докато камерата е нейна. goal = къде би стояла обичайната камера сега. */
     update(dt, goal) {
       if (t < 0) return false; t += Math.min(dt, 0.05); if (t >= S.len) { end(); return false; }
-      const k = ease(t / S.len, S.ease), { eye, look } = S; eye[eye.length - 1] = goal.eye; look[look.length - 1] = goal.look; play(); S.tick?.(Math.min(dt, 0.05), t, ents);
-      camera.position.set(...along(eye, k, S.ks)); camera.lookAt(...along(look, k, S.ks));
+      const n = S.shots ? S.shots.findIndex((c) => t < c.to) : -1, C = S.shots ? S.shots[n] : S, t0 = n > 0 ? S.shots[n - 1].to : 0, k = ease((t - t0) / ((C.to || S.len) - t0), C.ease), { eye, look } = C; if (!S.shots || n === S.shots.length - 1) { eye[eye.length - 1] = goal.eye; look[look.length - 1] = goal.look; } play(); S.tick?.(Math.min(dt, 0.05), t, ents);
+      camera.position.set(...along(eye, k, C.ks)); camera.lookAt(...along(look, k, C.ks));
       const i = S.lines.findIndex(([a, b]) => t >= a && t < b); if (i !== shown) { shown = i; if (i >= 0) line.textContent = S.lines[i][2]; line.classList.toggle('on', i >= 0); }
       return true;
     },

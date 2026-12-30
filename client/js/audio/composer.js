@@ -189,6 +189,11 @@ function chordOf(T, phrase, b) {
   return k === 3 || k === 5 ? 3 : k === 6 || k === 1 ? -1 : 0;
 }
 
+// песента на змейчето: една мелодия, нежна при излюпването и широка в полета (записите: tools/music/themes.py)
+const PESEN = { A: ['0 - 2 - 4 - 2 | 5 - 4 - - - - | 2 - 4 - 1 - 2 | 0 - - - - - -', '0 - 2 - 4 - 2 | 5 - 7 - - - - | 5 - 4 - 2 - 1 | 0 - - - - - -'], B: ['4 - 5 - 7 - - | 6 - 5 - 4 - - | 3 - 4 - 5 - 3 | 4 - - - - - -'] };
+THEMES.izlyupvane = { p: 0.2, m: [2, 2, 3], scale: 'mixo', root: 67, loud: 0.06, wet: 0.4, drone: '', ph: PESEN, perc: ['', '', 'd . . . . . .'], form: [['A', 'kaval', '', 0, 1, ''], ['A', 'gadulka', '', 0, 1, 'choir']] };
+THEMES.polet = { p: 0.155, m: [2, 2, 3], scale: 'mixo', root: 67, loud: 0.075, wet: 0.34, drone: 'gaida', ph: PESEN, perc: ['', 'd . . . d . .', 'D . t . D . s', 'D . t s D t s'], form: [['-', '', '', 1, 1, 'bass'], ['A', 'kaval', '', 1, 1, ''], ['A', 'kaval', 'gadulka', 1, 1, 'choir'], ['B', 'gadulka', '', 2, 1, 'horn'], ['A', 'gaida', 'gadulka', 2, 1, 'choir']] };
+
 export function themeInfo(name) { const T = THEMES[name]; return T ? { bar: T.p * T.m.reduce((a, b) => a + b, 0), blocks: T.form.length } : null; }
 
 /**

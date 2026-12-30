@@ -133,7 +133,37 @@ def build(root):
     return B
 
 
-if __name__ == '__main__':
+def build_gm():
+    """Резервна банка само от MuseScore_General (MIT): когато VCSL и VSCO-2-CE не са под ръка. Използване: python3 bank.py --gm <файл .pkl>. С нея са „izlyupvane“ и „polet“."""
+    S = lambda p, lo, hi, step=3, vel=84, sec=4: gm(p, range(lo, hi, step), vel, sec); B = {}
+    def P(p, lo, hi, vel=88, sec=4):  # дърпани: височина, която наистина звучи, и един и същ връх
+        out = []
+        for n in range(lo, hi, 2):
+            x = gm(p, [n], vel, sec)[0][1]; k = min(len(x), 6000); x = x.copy(); x[-k:] *= np.linspace(1, 0, k)[:, None]; out.append((float(n), (x / np.abs(x).max() * .5).astype(np.float32)))
+        return out
+    mono = lambda L: [(m, x.mean(1, keepdims=True)) for m, x in L]
+    B['flute'] = mono(S(73, 60, 97)); B['recorder'] = mono(S(74, 60, 97)); B['violin'] = mono(S(40, 55, 90, 3, 100)); B['violinp'] = mono(S(40, 55, 90, 3, 60)); B['oboe'] = mono(S(68, 58, 90)); B['saxello'] = mono(S(109, 58, 90))
+    B['bassoon'] = mono(S(70, 36, 66)); B['violins'] = S(48, 58, 90); B['violas'] = S(48, 50, 74); B['celli'] = S(48, 36, 62); B['trem'] = S(44, 38, 64); B['bass'] = S(43, 28, 52); B['horn'] = S(60, 40, 72, 3, 92)
+    B['aah'] = gm(52, range(43, 85, 3)); B['ooh'] = gm(53, range(43, 85, 3)); B['harp'] = P(46, 40, 92); B['tambura'] = mono(P(106, 44, 84, 84, 3)); B['pizz'] = P(45, 28, 56, 92, 2)
+    def D(note, vels=(70, 84, 98), prog=None, sec=2):
+        out = []
+        for v in vels: x = (drumhit(note, v, sec) if prog is None else gm(prog, [note], v, sec)[0][1]).copy(); k = min(len(x), 6000); x[-k:] *= np.linspace(1, 0, k)[:, None]; out.append((x / np.abs(x).max() * .5).astype(np.float32))
+        return out
+    B['P'] = {'mal': D(48, prog=116), 'malp': D(52, (50, 58, 66), 116), 'bd': D(41, prog=116), 'bdf': D(38, (104, 112, 120), 116), 'timp': D(43, prog=47), 'stk': D(37), 'rim': D(31), 'sn': D(43), 'tom': D(47), 'frame': D(64), 'framem': D(62), 'shake': D(70, sec=1), 'tamb': D(54, sec=1)}
+    return B
+
+
+def drumhit(note, vel, sec):
+    """Един удар от стандартния комплект (канал 10)."""
+    import struct
+    with tempfile.TemporaryDirectory() as d:
+        t = int(sec * 960); ev = b'\x00\x99' + bytes([note, vel, 0x80 | t >> 7, t & 127]) + b'\x89' + bytes([note, 0]) + b'\x83\x00\xff\x2f\x00'
+        open(d + '/a.mid', 'wb').write(b'MThd' + struct.pack('>IHHH', 6, 0, 1, 480) + b'MTrk' + struct.pack('>I', len(ev)) + ev)
+        subprocess.run(['fluidsynth', '-ni', '-q', '-R', '0', '-C', '0', '-g', '0.8', '-r', str(SR), '-F', d + '/a.wav', SF, d + '/a.mid'], check=True, capture_output=True); return trim(load(d + '/a.wav'))[:int(sec * SR)]
+
+
+if __name__ == '__main__' and sys.argv[1] == '--gm': pickle.dump(build_gm(), open(sys.argv[2], 'wb'), protocol=4)
+elif __name__ == '__main__':
     B = build(sys.argv[1]); pickle.dump(B, open(sys.argv[2], 'wb'), protocol=4)
     for k, v in B.items():
         if k == 'P': print({a: len(b) for a, b in v.items()})
