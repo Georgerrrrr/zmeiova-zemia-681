@@ -1,8 +1,10 @@
 // Сцените от историята на Онгъла. Изворите: Теофан и Никифор разказват за флота, укреплението, заминаването на императора и бягството; хората в сцените са измислени.
 import { T } from '../i18n/index.js';
-import { POIS, heightAt } from '../../shared/world.js';
+import { POIS, TOWN_LAYOUT, heightAt } from '../../shared/world.js';
 import { OGAN } from '../../shared/nachalo.js';
 import { bus, state } from './state.js';
+import { landingNow } from './kacane.js';
+import { torch } from '../render/entities-scena.js';
 
 const up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z], END = [0, 0, 0];
 const roman = (mob = 'ongal_stratiot') => ({ kind: 'mob', mob, level: 8 });
@@ -10,6 +12,10 @@ const FOLK = [['bulgar', 'm', 'warrior'], ['bulgar', 'f', 'ranger'], ['bulgar', 
 const ARMED = [{ weapon: 'sword_1', offhand: 'shield_1', chest: 'leather_chest_1', legs: 'leather_legs_1', head: 'leather_head_1' }, { weapon: 'bow_1', chest: 'leather_chest_1', legs: 'leather_legs_1' }];
 const HOME = [{ chest: 'cloth_chest_1', legs: 'cloth_legs_1', feet: 'cloth_feet_1', cape: 'cape_1' }, { chest: 'start_quilt', legs: 'start_pants', feet: 'start_shoes' }, { chest: 'start_robe', legs: 'on_legs_cloth', feet: 'start_shoes', cape: 'on_cape' }, { chest: 'start_goatskin', legs: 'leather_legs_1', feet: 'leather_feet_1' }]; // хора на път: ничий не е въоръжен
 const man = (i, o) => { const [race, sex, classId] = FOLK[i % FOLK.length]; return { kind: 'player', race, classId, look: { sex, face: i % 4, hair: 1 + i % 5, beard: sex === 'm' ? 1 + i % 3 : 0, hairColor: WEAR[i % 2] && ['#2f2119', '#3b281c', '#6a4a30'][i % 3], skin: '#e3b48f' }, equip: {}, ...o }; };
+
+/** Железните кошове с огън по вала (render/world-nachalo.js ги строи на същите места). */
+const BASKETS = TOWN_LAYOUT.filter((p) => p.poi === 'ongal_val' && p.t === 'palisade' && Math.round((p.x - POIS.ongal_val.x + 900) / 9) % 2 === 0).map((p) => ({ x: p.x + 4.4, y: heightAt(p.x + 4.4, p.z - 0.75) + 5.6, z: p.z - 0.75 }));
+const cry = (name, pos, o) => { try { globalThis.__game?.audio?.play?.(name, pos, o); } catch { /* без звук */ } };
 
 export const SCENES = {
   /** Нощ над реката, зора над вала, утро при огъня. */
@@ -68,44 +74,49 @@ export const SCENES = {
     };
   },
   // ---------- първите 30 минути: измислица върху истинската обсада ----------
-  /** Нощ. Рогът, огньовете по вала, ромеите с факли отдолу; камерата слиза при героя. */
+  /** Нощ. Отвън, между ромеите: факлите им вървят нагоре, а огньовете по вала избухват един след друг. После отвътре: назад през портата, до героя. */
   n_nachalo() {
-    const v = POIS.ongal_val, p = state.pos, F = [-30, -20, -10, 10, 20, 30]; let lit = 0, blown = 0;
+    const v = POIS.ongal_val, p = state.pos, low = state.settings?.quality === 'low', N = low ? 6 : 12, v0 = Math.max(0, heightAt(v.x, v.z)); let rang = 0;
+    const F = BASKETS.slice().sort((a, b) => Math.abs(a.x - v.x) - Math.abs(b.x - v.x)), at = (x, z, h) => up(v.x + x, v.z + z, h), mid = [(v.x + p.x) / 2, p.y + 2.5, (v.z + p.z) / 2];
     return {
-      len: 9, day: [0.915, 0.93], lines: [[0.5, 3.2, T('Рогът! Ромеите са под вала.')], [4, 7, T('Огньовете пламнаха един след друг.')]],
-      eye: [up(v.x + 34, v.z + 58, 9), up(v.x + 20, v.z + 34, 6), up(v.x - 6, v.z + 12, 8.5), up(v.x - 2, v.z - 16, 7), END],
-      look: [up(v.x, v.z + 4, 3), up(v.x - 6, v.z, 4), up(v.x + 4, v.z - 14, 2), [p.x, p.y + 1.4, p.z], END],
+      len: 9, day: [0.925, 0.93], hold: true, lines: [[0.5, 3.4, T('Рогът! Ромеите са под вала.')], [4.9, 7.6, T('Портата е отворена. Някой трябва да застане на нея.')]],
+      shots: [
+        { to: 4.3, ease: 0.2, eye: [at(1.2, 66, 1.2), at(0.8, 63.5, 1.3), at(0, 60, 1.7), at(-0.6, 56, 2.4)], look: [at(-2, 20, 6), at(-1, 8, 5), at(1, 2, 4.5), at(1, 0, 4.5)] },
+        { to: 9, ease: 0.16, eye: [at(0.4, 13, 2.5), at(0, 6, 2.3), at(0, 0.5, 2.3), mid, END], look: [at(3, 46, 0.6), at(1, 40, 1.2), at(0, 30, 2), [v.x, v0 + 2.2, v.z + 14], END], ks: [0, 0.22, 0.44, 0.72, 1] },
+      ],
       cast: [
-        ...F.map((x, i) => ({ e: man(i, { equip: ARMED[i % 2] }), x: v.x + x + 1.6, z: v.z + 1.4, yaw: 0 })),
-        ...Array.from({ length: 10 }, (_, i) => ({ e: roman(i % 3 ? 'ongal_stratiot' : 'ongal_podpalvach'), path: [[v.x - 22 + i * 5.2, v.z + 62 + (i % 3) * 5], [v.x - 14 + i * 3.4, v.z + 22 + (i % 2) * 3]], speed: 4.6, at: 0.2 + (i % 4) * 0.35 })),
-        ...[0, 1, 2].map((i) => ({ e: man(i + 2, { equip: ARMED[i % 2] }), path: [[p.x - 5 + i * 5, p.z - 12 - i * 2], [v.x - 5 + i * 5, v.z - 2.5]], speed: 5, at: 3 + i * 0.4 })),
+        ...Array.from({ length: N }, (_, i) => { const s = i & 1 ? 1 : -1, r = i >> 1, x = s * (2.3 + (r % 3) * 2.1 + (r > 2 ? 0.9 : 0)), z = 55 + r * 2.2 + (i % 3) * 0.5; return { e: roman(i % 4 ? 'ongal_stratiot' : 'ongal_podpalvach'), path: [[v.x + x * 1.3, v.z + z], [v.x + x, v.z + 24 + r * 2.6]], speed: 4.3 + (i % 3) * 0.15, at: 0, rest: 'idle' }; }),
+        ...[[-2.7, -1.6], [2.8, -1.9]].map(([x, z], i) => ({ e: man(i * 2, { equip: ARMED[i] }), x: v.x + x, z: v.z + z, yaw: 0 })),
+        ...[0, 1].map((i) => ({ e: man(i * 2, { equip: ARMED[1 - i] }), path: [[p.x - 3.4 + i * 6.4, p.z - 9 - i * 3], [v.x - 3.4 + i * 7, v.z - 3.4]], speed: 5, at: 5.2 + i * 0.5 })),
       ],
       tick(dt, t, ents) {
-        const V = ents.vfx, R = Math.random; if (!blown && t > 0.25) { blown = 1; try { globalThis.__game?.audio?.play?.('boss_spawn', null, { gain: 0.8 }); } catch { /* без звук */ } }
-        lit = Math.min(F.length, Math.floor((t - 0.7) / 0.42) + 1); for (let i = 0; i < lit; i++) { const x = v.x + F[i], z = v.z + 1.2, y = Math.max(0, heightAt(x, z)) + 0.2, a = Math.min(1, (t - 0.7 - i * 0.42) * 2); for (let n = dt * 24 + R(); n >= 1; n--) V.emit(x + (R() - 0.5) * 0.8, y + 0.1, z + (R() - 0.5) * 0.8, 0.15, 1.2 + R() * 1.4, 0, V.SP.flame, R() < 0.5 ? '#ff7a24' : '#ffb84a', (0.6 + R() * 0.5) * a, 0.12, 0.6 + R() * 0.5, { a: 0.85 }); if (R() < dt * 5) V.emit(x, y + 1, z, 0.4, 2, 0, V.SP.glow, '#ffb060', 0.09, 0.03, 1.8, {}); if (R() < dt * 2) V.emit(x, y + 1, z, 0, 0, 0, V.SP.glow, '#ff8a30', 3.4, 3.8, 0.7, { a: 0.20 }); }
-        if (t > 1.6 && R() < dt * 4.5) { const x = v.x + (R() - 0.5) * 50, z = v.z + 46, y = Math.max(0, heightAt(x, z)) + 1.6; for (let k = 0; k < 5; k++) V.emit(x, y - k * 0.12, z + k * 0.3, (R() - 0.5) * 0.4, 13.2, -24, V.SP.flame, k ? '#ff8a30' : '#ffd080', 0.34 - k * 0.05, 0.12, 2.3, { g: 10.5 }); } // запалени стрели
-        for (let i = 0; i < 10; i += 2) { const o = ents._ents.get('scena' + (F.length + i)); if (o && R() < dt * 26) { const g = o.g.position; V.emit(g.x + 0.35, g.y + 2.1, g.z, 0, 0.9, 0, V.SP.flame, '#ff9a3c', 0.34, 0.08, 0.45, { a: 0.9 }); } }
-        if (lit) ents.stage.light(v.x + F[Math.min(lit, 3)], Math.max(0, heightAt(v.x, v.z)) + 3, v.z + 3, 60, '#ff8a3c');
+        const V = ents.vfx, R = Math.random, k = low ? 0.5 : 1;
+        F.forEach((b, i) => { const a = t - 0.9 - i * 0.3; if (a < 0) return; const w = Math.exp(-a * 0.9), y = b.y; if (i >= rang) { rang = i + 1; if (i % 3 === 0) cry('hit_fire', b, { gain: 0.7 }); V.emit(b.x, y + 0.5, b.z, 0, 0, 0, V.SP.glow, '#ff9a40', 2, 9, 0.5, { a: 0.5 }); for (let n = 0; n < 14 * k; n++) V.emit(b.x, y, b.z, (R() - 0.5) * 3, 2 + R() * 4, (R() - 0.5) * 3, V.SP.glow, '#ffb060', 0.12, 0.03, 1.2 + R(), { g: 2.5 }); }
+          for (let n = dt * 30 * k * w + R(); n >= 1; n--) V.emit(b.x + (R() - 0.5) * 0.5, y + 0.1, b.z + (R() - 0.5) * 0.5, 0.3, 2.2 + R() * 2, 0, V.SP.flame, R() < 0.5 ? '#ff7a24' : '#ffb84a', 0.9 + 1.3 * w, 0.2, 0.55 + R() * 0.4, { a: 0.85 }); });
+        for (let i = 0; i < N; i++) if (i % 3 !== 2) torch(ents, 'scena' + i, dt * k); const A = ents._ents.get('scena0')?.g.position; if (t < 4.3 && A) ents.stage.light(v.x, A.y + 2.6, A.z - 1, 34 * (0.9 + 0.1 * Math.sin(t * 23)), '#ff9548'); else ents.stage.light(v.x + 1, v0 + 3.4, v.z + 1.5, 30, '#ff8a3c');
       },
       stop(ents) { ents.stage.dark(); },
     };
   },
-  /** Змеицата минава ниско над главите. Камерата остава на играча. */
-  n_zmeitsa: () => ({ free: true, run: (ents) => ents.stage.flyby() }),
+  /** Змеицата минава ниско над главите. Камерата остава на играча: сцената само я побутва нагоре. */
+  n_zmeitsa: () => ({ free: true, run: (ents) => ents.stage.flyby(ents) }),
   /** Излюпването, през рамото на героя: първото лице, което змейчето вижда, е неговото. */
   n_izlyupvane() {
-    const y = Math.max(0, heightAt(OGAN.x, OGAN.z)), p = state.pos; let a = Math.atan2(p.x - OGAN.x, p.z - OGAN.z); if (Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 0.6) a = 0.5; const at = (d, h, w = 0) => [OGAN.x + Math.sin(a + w) * d, Math.max(y, heightAt(OGAN.x + Math.sin(a + w) * d, OGAN.z + Math.cos(a + w) * d)) + h, OGAN.z + Math.cos(a + w) * d], c = (h) => [OGAN.x, y + h, OGAN.z];
+    const y = Math.max(0, heightAt(OGAN.x, OGAN.z)), p = state.pos; let a = Math.atan2(p.x - OGAN.x, p.z - OGAN.z); if (Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 0.6) a = 4.7; a = (a + Math.PI * 2) % (Math.PI * 2); if (a < 4.2 || a > 6.0) a = a > 1.95 && a < 4.2 ? 4.2 : 6.0; /* откъм юртите огънят е нисък и нищо не закрива яйцето */ const at = (d, h, w = 0) => [OGAN.x + Math.sin(a + w) * d, Math.max(y, heightAt(OGAN.x + Math.sin(a + w) * d, OGAN.z + Math.cos(a + w) * d)) + h, OGAN.z + Math.cos(a + w) * d], c = (h) => [OGAN.x, y + h, OGAN.z];
     return {
-      len: 9, day: [0.80, 0.83], lines: [], ease: 0.05, ks: [0, 0.16, 0.36, 0.56, 0.84, 1],
-      eye: [at(2.6, 1.15, 0.75), at(1.75, 0.62, 0.62), at(1.45, 0.50, 0.42), at(1.28, 0.42, 0.20), at(1.36, 0.44, 0.10), END], look: [c(0.30), c(0.24), c(0.26), c(0.29), c(0.30), END],
+      len: 9, day: [0.82, 0.84], hold: true, lines: [], ease: 0.05, ks: [0, 0.16, 0.36, 0.56, 0.84, 1],
+      eye: [at(2.5, 1.05, 0.7), at(1.75, 0.66, 0.55), at(1.35, 0.52, 0.38), at(1.12, 0.46, 0.16), at(1.30, 0.44, 0.04), END], look: [c(0.32), c(0.28), c(0.30), c(0.42), c(0.36), END],
       tick: (dt, t, ents) => ents.setSelfHidden?.(state.me?.id, t < 8),
       start: (ents) => { ents.setSelfHidden?.(state.me?.id, true); ents.stage.hatch({ yaw: a, tint: state.me?.zmeyche?.tint | 0 }); }, stop: (ents) => { ents.stage.hatchEnd(); ents.setSelfHidden?.(state.me?.id, false); },
       after: () => { if (state.me?.zmeyche && !state.me.zmeyche.name) bus.emit('zmeycheIme'); },
     };
   },
-  /** Змеицата каца до героя и навежда крило; щом я възседне, камерата се връща зад него. */
+  /** Змеицата каца до героя и навежда крило; той тича до него и се качва, после камерата застава зад тях. */
   n_polet() {
-    const p = state.pos, yaw = p.yaw || 0, at = (f, s, h) => up(p.x + Math.sin(yaw) * f + Math.cos(yaw) * s, p.z + Math.cos(yaw) * f - Math.sin(yaw) * s, h);
-    return { len: 7.2, lines: [[4.6, 6.8, T('Дръж се здраво.')]], eye: [at(7, 9, 1.6), at(8.5, 7.5, 1.5), at(8, 5, 1.8), at(2, 9, 3.2), END], look: [at(-6, 0, 9), at(-1, 0, 4), at(1, 0, 3), at(0, 0, 3.4), END] };
+    const L = landingNow(state.pos), P = L.from, S = Math.sin(L.yaw), C = Math.cos(L.yaw), side = (P.x - L.x) * C - (P.z - L.z) * S > 0 ? 1 : -1, d = Math.hypot(P.x - L.x, P.z - L.z) || 1, ux = (P.x - L.x) / d, uz = (P.z - L.z) / d;
+    const at = (f, s, h) => up(L.x + S * f + C * s * side, L.z + C * f - S * s * side, h), by = (k, w, h) => up(P.x + ux * k - uz * w, P.z + uz * k + ux * w, h);
+    return { len: 7.4, lines: [[4.7, 7, T('Дръж се здраво.')]], shots: [
+      { to: 2.95, ease: 0.2, eye: [by(4.6, 1.6, 1.5), by(4.9, 1.8, 1.4), by(5.2, 2.1, 1.3)], look: [at(-24, 0, 22), at(-8, 0, 9), at(0, 0, 4)] },
+      { to: 7.4, ease: 0.16, eye: [at(10.5, 12, 1.5), at(11, 12.5, 1.6), at(4, 18, 4), END], look: [at(1, 2, 2.4), at(1, 0, 3.2), at(2, 0, 5), END], ks: [0, 0.42, 0.68, 1] }] };
   },
 };

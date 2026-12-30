@@ -18,11 +18,12 @@ import { loot } from './win/loot.js';
 import { report } from './win/report.js';
 import { trade } from './win/trade.js';
 import { look, inspect } from './win/look.js';
+import { ime } from './win/ime.js';
 import { createPlayerMenu } from './playermenu.js';
 import map from './win/map.js';
 import { T } from '../i18n/index.js';
 
-const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, news, credits, map, admin, report, look, inspect].map((d) => [d.id, d]));
+const DEFS = Object.fromEntries([inventory, character, crafting, professions, quests, talents, spells, npc, loot, trade, social, menu, help, news, credits, map, admin, report, look, inspect, ime].map((d) => [d.id, d]));
 const PAIR = new Set(['inventory>character', 'character>inventory', 'inventory>loot', 'loot>inventory', 'character>loot', 'loot>character', 'inspect>inventory', 'inventory>inspect', 'talents>character', 'character>talents']); // тези могат да стоят отворени заедно
 
 export function createUI({ root, state, bus, net, actions }) {
@@ -86,7 +87,7 @@ export function createUI({ root, state, bus, net, actions }) {
     const x = Math.max(4, (innerWidth - A.width - B.width - 8) / 2); at(a, x, A.top); at(b, Math.max(innerWidth - B.width - x, 4), B.top);
   }
   function openW(id, o, swap) {
-    if (!DEFS[id] || state.phase !== 'game' || id === 'menu' && hud.layout.busy || id === 'admin' && !state.admin) return; const w = wins[id] || make(id), d = w.d; if (swap) close('menu', true);
+    if (!DEFS[id] || state.phase !== 'game' || id === 'menu' && hud.layout.busy || id === 'admin' && !state.admin || id === 'ime' && !state.me?.zmeyche) return; const w = wins[id] || make(id), d = w.d; if (swap) close('menu', true);
     if (!open.has(id)) { w.at = null; for (const k of [...open]) if ((small() && !w.d.float) || !PAIR.has(id + '>' + k)) { if (d.over || DEFS[k].over && id !== 'menu') continue; close(k, true); } open.add(id); w.el.hidden = false; w.el.style.zIndex = ++z; root.classList.add('has-win'); w.api.open?.(o); place(w); if (id === 'talents' || id === 'character') sideBySide(); w.el.classList.remove('in'); void w.el.offsetWidth; w.el.classList.add('in'); ctx.sfx(w.d.snd || 'open'); } else w.api.open?.(o);
   }
   function close(id, quiet) { if (!open.delete(id)) return; const w = wins[id]; ctx.tips.hide(); if (id === 'loot') shut = { id: w.api.id, t: performance.now() }; w.el.hidden = true; w.api.close?.(); root.classList.toggle('has-win', open.size > 0); if (w.el.contains(document.activeElement)) document.activeElement.blur(); if (!quiet && !w.d.snd) ctx.sfx('close'); }

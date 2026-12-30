@@ -13,6 +13,7 @@ import { createIntro } from './core/intro.js';
 import { SCENES } from './core/sceni.js';
 import { shownTime } from './core/chas.js';
 import { poletPose } from '../shared/polet.js';
+import { landingNow, shiftAt, poletCam, KAC } from './core/kacane.js';
 import { step, groundAt } from './core/physics.js';
 import { horoPose, nearHit, HIT_WINDOW } from '../shared/horo.js';
 import { rideRoute, ridePose } from '../shared/ride.js';
@@ -126,11 +127,14 @@ function runRide(dt, r) {
   ents.setTransform(me().id, p.x, p.y, p.z, p.yaw, anim, speedNow); lastMove = 0; lastSent = '';
 }
 /** Полет на змеицата: мястото е чиста функция на времето (shared/polet.js). */
+let kac = null;
 function runPolet(dt, r) {
-  const q = poletPose(srvNow() - r.t0), p = state.pos; dash = dodge = null; attacking = false; stopGather(); if (state.follow) follow(null);
-  Object.assign(body, { x: q.x, y: q.y, z: q.z, vx: 0, vz: 0, vy: 0, grounded: true, swimming: false, under: false }); p.x = q.x; p.y = q.y; p.z = q.z; turnTo(q.yaw, dt * 5); speedNow = q.speed; anim = 'ride'; state.poletPose = q;
-  if (!input.dragging() && now() - lookedAt > 2500) { let d = (p.yaw - cam.yaw) % (Math.PI * 2); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; cam.yaw += d * Math.min(1, dt * 1.4); cam.pitch += (0.32 - cam.pitch) * Math.min(1, dt); }
-  ents.setTransform(me().id, p.x, p.y, p.z, p.yaw, anim, speedNow); lastMove = 0; lastSent = '';
+  const p = state.pos, t = (srvNow() - r.t0) / 1000; if (kac?.t0 !== r.t0) { kac = { t0: r.t0, L: t < KAC.run ? landingNow(p) : null }; if (kac.L) p.yaw = kac.L.yaw; } // влязъл по средата няма кацане
+  const q = poletPose(t * 1000), k = kac.L ? shiftAt(t) : 0, foot = kac.L && t < KAC.climb, busy = input.dragging() || now() - lookedAt < 2500; dash = dodge = null; attacking = false; stopGather(); if (state.follow) follow(null);
+  if (k) { q.x += kac.L.dx * k; q.y += kac.L.dy * k; q.z += kac.L.dz * k; }
+  Object.assign(body, { x: q.x, y: q.y, z: q.z, vx: 0, vz: 0, vy: 0, grounded: true, swimming: false, under: false }); p.x = q.x; p.y = q.y; p.z = q.z; turnTo(q.yaw, dt * 5); speedNow = q.speed; anim = foot ? (t > KAC.run ? 'run' : 'idle') : 'ride'; state.poletPose = q; state.kacane = kac.L;
+  const c = poletCam(t); state.poletDist = busy ? 0 : c.dist; if (!busy) { let d = (p.yaw + c.yaw - cam.yaw) % (Math.PI * 2); if (d > Math.PI) d -= 2 * Math.PI; if (d < -Math.PI) d += 2 * Math.PI; cam.yaw += d * Math.min(1, dt * 1.1); cam.pitch += (c.pitch - cam.pitch) * Math.min(1, dt); }
+  ents.setTransform(me().id, p.x, p.y, p.z, p.yaw, anim, foot && t > KAC.run ? 5.5 : speedNow); lastMove = 0; lastSent = '';
 }
 /** Тичане само напред: спира с напред, назад или със същия клавиш. */
 let autoRun = false;
@@ -163,7 +167,7 @@ function runFly(dt) {
 function updatePlayer(dt) {
   const m = me(), typing = ui.isTyping();
   if (m.ride && !m.dead) return runRide(dt, m.ride); route = null;
-  if (m.polet && !m.dead) return runPolet(dt, m.polet); state.poletPose = null;
+  if (m.polet && !m.dead) return runPolet(dt, m.polet); state.poletPose = state.kacane = null;
   if (m.fly && !m.dead) return runFly(dt);
   if (dash && !m.dead) return runDash(dt);
   if (dash) { Object.assign(body, { x: dash.tx, y: heightAt(dash.tx, dash.tz), z: dash.tz }); dash = null; }
@@ -233,7 +237,7 @@ const eye = new THREE.Vector3();
 /** Скалата над и край пещерата: камерата не влиза в нея. */
 const rocky = (x, z, y) => { const c = caveUnder(x, z, 3); return !!c && c.top < 1e3 && y < c.top + 0.3 && (c.d > -0.35 || y > c.roof - 0.35); };
 function updateCamera(dt) {
-  const cart = !!me().ride; cam.dist += ((me().polet ? Math.max(cam.want, 15) : cart ? Math.max(cam.want, 10) : cam.want) - cam.dist) * Math.min(1, dt * 10);
+  const cart = !!me().ride; cam.dist += ((me().polet ? state.poletDist || Math.max(cam.want, 13) : cart ? Math.max(cam.want, 10) : cam.want) - cam.dist) * Math.min(1, dt * 10);
   const p = state.pos, h = cart ? 1.5 : me().mounted ? 2.5 : 1.75; cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
   const cp = Math.cos(cam.pitch), dx = -Math.sin(cam.yaw) * cp, dz = -Math.cos(cam.yaw) * cp, dy = Math.sin(cam.pitch);
   const off = Math.min(0.55, cam.dist * 0.06), sx = p.x - Math.cos(cam.yaw) * off, sz = p.z + Math.sin(cam.yaw) * off;
@@ -249,7 +253,7 @@ function updateCamera(dt) {
   const cw = waterAt(camera.position.x, camera.position.z), g = Math.max(footAt(camera.position.x, camera.position.z, camera.position.y), deep ? -1e9 : cw) + 0.3;
   if (deep && camera.position.y > cw - 0.25) camera.position.y = cw - 0.25; if (camera.position.y < g) camera.position.y = g;
   const sunk = deep ? Math.max(0.01, cw - camera.position.y) : 0; world.setUnderwater?.(sunk); if (!!sunk !== wet) { wet = !!sunk; audio.setUnderwater?.(wet); }
-  camera.lookAt(sx, cam.y, sz);
+  camera.lookAt(sx, cam.y, sz); if (!intro.on) ents.stage?.gaze(camera, dt, input.dragging() || now() - lookedAt < 1200);
   ents.setSelfHidden?.(me().id, camera.position.distanceTo(eye.set(p.x, cam.y - 0.2, p.z)) < 0.75 || Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 0.5 && camera.position.y < p.y + 1.9 && camera.position.y > p.y); // опре ли в главата, гледаш през очите му
 }
 
@@ -486,7 +490,14 @@ bus.on('self', (keys) => {
   if (id && !intro.on && !matchMedia('(prefers-reduced-motion:reduce)').matches && !(me().combatUntil > state.serverTime())) { ui.closeAll?.(); intro.start(SCENES[MOMENTS[id]]()); }
 });
 /** Сцени, които пуска сървърът: само за този играч (договорът, §30). */
-bus.on('ev:scena', (e) => { if (me() && !intro.on && Object.hasOwn(SCENES, e.id) && !matchMedia('(prefers-reduced-motion:reduce)').matches) { ui.closeAll?.(); intro.start(SCENES[e.id](e)); } });
+bus.on('ev:scena', (e) => {
+  if (!me() || !Object.hasOwn(SCENES, e.id)) return; const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if (calm || intro.on && e.id !== 'n_zmeitsa') { if (e.id === 'n_izlyupvane' && !me().zmeyche?.name) bus.emit('zmeycheIme'); return; } // без движение: само името
+  if (intro.on) intro.end(); if (e.id !== 'n_zmeitsa') ui.closeAll?.(); intro.start(SCENES[e.id](e));
+});
+bus.on('zmeycheIme', () => ui.open?.('ime'));
+/** Излязъл, преди да го кръсти: питаме пак, докато змеицата чака. */
+bus.on('enter', () => { const m = me(); if (m.zmeyche && !m.zmeyche.name && m.quests?.active?.some((a) => a.id === 'q_n_polet')) setTimeout(() => { if (me() && !me().zmeyche?.name && !me().polet) bus.emit('zmeycheIme'); }, 2500); });
 /** Думите на поръка без разговор: надпис и глас. */
 bus.on('ev:duma', (e) => { const q = Object.hasOwn(QUESTS, e.q) && QUESTS[e.q], text = q && q[e.f === 'done' ? 'done' : 'text'], n = q && NPCS[q.giver]; if (typeof text !== 'string') return; setTimeout(() => { try { audio.say?.(text, { sex: n.look?.sex }); } catch { /* без звук */ } bus.emit('subtitle', { text, name: n.name, dur: 1500 + text.length * 70 }); }, e.f === 'done' ? 0 : 5000); });
 let siege = 0, myId = null, downSeen = new Set();
