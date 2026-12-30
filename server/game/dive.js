@@ -25,6 +25,7 @@ export function installDive(G) {
     const at = world.now, dt = Math.min(1000, at - (p.breathAt ?? at)), before = G.breathOf(p); p.breathAt = at;
     if (p.dead) p.breathLeft = breathMs(p);
     else if (!G.isUnder(p)) p.breathLeft = Math.min(breathMs(p), p.breathLeft + dt * REFILL);
+    else if (G.reedBreath(p)) p.breathLeft = Math.min(breathMs(p), p.breathLeft + dt);
     else if (p.breathLeft > 0) p.breathLeft = Math.max(0, p.breathLeft - dt);
     else { p._hpAcc = -p.maxHp * 0.05; world.combat.dealDamage(p, p, p.maxHp * DROWN * dt / 1000, { school: 'nature', dot: true, noMods: true }); } // без дъх кръвта не се възстановява
     if (G.breathOf(p) !== before) world.dirty(p, 'breath');

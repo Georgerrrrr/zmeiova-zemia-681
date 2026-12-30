@@ -2,6 +2,9 @@
 import { byId } from './util.js';
 import { gearChoice } from './quest-gear.js';
 import ongal from './quests/ongal.js';
+import rodove from './quests/ongal-rodove.js';
+import veregava from './quests/veregava.js';
+import { when } from '../starts.js';
 import ludogorie from './quests/ludogorie.js';
 import coast from './quests/coast.js';
 import danube from './quests/danube.js';
@@ -16,6 +19,8 @@ import rila from './quests/rila.js';
 const GEAR = Object.entries({
   // Онгъл: ниските места от ongal-gear.js свършват на ниво 4, оттам нататък стъпало 3, а от ниво 7 междинното
   q_on_nets: 'wrist offhand', q_on_malka: 'ring_b trinket_a', q_on_ships: 'head legs', q_on_reeds: 'hands feet', q_on_horn: 'weapon neck', q_on_siege: 'weapon cape', q_on_emperor: 'chest neck', q_on_riders: 'cape trinket_a', q_on_marian: 'ring_b trinket_b', q_on_deserters: 'offhand ring_a', q_on_dol: 'waist wrist', q_on_danube: 'weapon chest',
+  // Верегава: местата вървят както в Онгъла
+  ...when('veregava', { q_ver_naves: 'wrist offhand', q_ver_vazhe: 'head legs', q_ver_dah: 'hands feet', q_ver_vitan: 'weapon neck', q_ver_stena: 'weapon cape', q_ver_lupin: 'ring_b trinket_b', q_ver_duma: 'waist wrist', q_ver_koli: 'weapon chest' }),
   // Плиска: първите допълват местата, които Онгълът не е дал за нива 7–10
   q_gligani: 'wrist offhand', q_fire: 'hands feet', q_meat: 'shoulders waist', q_khan: 'head legs', q_beacons: 'chest neck',
   q_wolves: 'cape trinket_a', q_loom: 'hands wrist', q_madara: 'ring_b trinket_b', q_bandits: 'weapon cape', q_dorostol: 'shoulders head', q_kk_hunt: 'trinket_a ring_a', q_dragul: 'offhand chest',
@@ -33,5 +38,5 @@ const GEAR = Object.entries({
   q_ice_halas: 'chest legs', q_white_wolf: 'shoulders hands', q_veil: 'neck head', q_stroil: 'feet waist', q_rosina: 'charm trinket_b', q_giants_ice: 'weapon offhand', q_nest: 'wrist trinket_a', q_zmey: 'blue weapon',
 });
 /** Нова област = нов файл в quests/ и едно име тук. */
-export const QUESTS = byId([...ongal, ...ludogorie, ...coast, ...danube, ...dungeons, ...balkan, ...thrace, ...strandzha, ...rhodope, ...rila]);
+export const QUESTS = byId([...ongal, ...rodove, ...veregava, ...ludogorie, ...coast, ...danube, ...dungeons, ...balkan, ...thrace, ...strandzha, ...rhodope, ...rila]);
 for (const [id, slots] of GEAR) QUESTS[id].rewards.choice = gearChoice(QUESTS[id].level, slots);

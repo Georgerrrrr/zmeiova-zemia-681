@@ -18,7 +18,8 @@ import { createRobbers } from './core/razboynici.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
 import { clearLine } from '../shared/los.js';
-import { heightAt, waterAt, inBounds, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, RESOURCE_NODES, POIS, START_CITY, STATIONS } from '../shared/world.js';
+import { heightAt, waterAt, inBounds, colliderAt, boulderAt, regionAt, landscapeAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, RESOURCE_NODES, POIS, START_CITY, STATIONS } from '../shared/world.js';
+import { startOf } from '../shared/starts.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -241,7 +242,7 @@ function updateCamera(dt) {
 
 // ---------- действия ----------
 const casting = { moveSent: false };
-const hostile = (e) => e && !e.dead && e.anim !== 'dead' && (e.kind === 'mob' ? !e.escort && MOBS[e.mob]?.behavior !== 'escort' && (MOBS[e.mob]?.behavior !== 'passive' || e.id === state.targetId) : e.kind === 'player' && state.duel?.with.id === e.id ? srvNow() >= state.duel.start : e.kind === 'player' && e.pvp && me().pvp && !state.party?.some((q) => q.id === e.id));
+const hostile = (e) => e && !e.dead && e.anim !== 'dead' && (e.kind === 'mob' ? !e.escort && !MOBS[e.mob]?.ally && MOBS[e.mob]?.behavior !== 'escort' && (MOBS[e.mob]?.behavior !== 'passive' || e.id === state.targetId) : e.kind === 'player' && state.duel?.with.id === e.id ? srvNow() >= state.duel.start : e.kind === 'player' && e.pvp && me().pvp && !state.party?.some((q) => q.id === e.id));
 const dist = (e) => Math.hypot(e.x - body.x, e.z - body.z);
 let tabSeen = [];
 let tabAt = 0;
@@ -458,9 +459,9 @@ bus.on('entDel', (id) => { live.delete(id); ents.remove(id); interp.remove(id); 
 /** Нов герой в първия град вижда началото веднъж (sceni.js). */
 const intro = createIntro({ root: $('ui'), camera, ents, ground: heightAt });
 bus.on('enter', () => {
-  const m = me(), key = 'introSeen'; if (m.level > 1 || m.xp || m.quests?.done?.length || m.quests?.active?.length || Math.hypot(state.pos.x - home.x, state.pos.z - home.z) > 90 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
+  const m = me(), key = 'introSeen', first = POIS[startOf(m).id]; if (m.level > 1 || m.xp || m.quests?.done?.length || m.quests?.active?.length || Math.hypot(state.pos.x - first.x, state.pos.z - first.z) > 90 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   let seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch { /* без памет */ } if (seen.includes(m.name)) return;
-  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start(SCENES.nachalo());
+  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start(SCENES[startOf(m).intro]());
 });
 /** Големите мигове: сцена, щом героят приеме поръката. */
 const MOMENTS = { q_on_emperor: 'imperator', q_on_danube: 'preminavane' }; let hadQuests = null;
@@ -581,7 +582,7 @@ function frame(t) {
       const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
       world.setQuestNodes?.(wantedNodes()); if (!state.isTouch) hoverCursor();
       const hr = nearHoro();
-      audio.ambience({ horo: hr && Object.assign(() => (srvNow() - hr.t0) / 1000, { kind: hr.kind || 0 }), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
+      audio.ambience({ horo: hr && Object.assign(() => (srvNow() - hr.t0) / 1000, { kind: hr.kind || 0 }), region: landscapeAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
     }
   } else menuCamera(dt);
   camera.updateMatrixWorld();

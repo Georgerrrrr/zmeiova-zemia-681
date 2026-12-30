@@ -120,6 +120,13 @@ test('движение: честното минава, измамата се в�
   assert.ok(far < 85, 'бързане ' + far); assert.ok(world);
 });
 
+test('в града се виждат всичките му хора, и от единия край до другия', async () => {
+  const { CITIES } = await import('../shared/world.js'), { client, run, world } = setup(), a = client().enter('grad681', 'Радан');
+  for (const c of CITIES) {
+    const all = [...world.entities.values()].filter((e) => e.kind === 'npc' && e.def.city === c.id).map((e) => e.id); assert.ok(all.length > 3, c.id);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { a.at(c.x + dx * (c.radius - 2), c.z + dz * (c.radius - 2)); run(300); assert.deepEqual(all.filter((id) => !a.p.known.has(id)), [], `${c.id}: липсват хора`); }
+  }
+});
 test('снимки: добавяне, разлики, излизане от обсег', () => {
   const { client, run } = setup(), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел', 'mage');
   a.at(wild.x, wild.z); b.at(wild.x + 5, wild.z); a.clear(); run(300);
@@ -614,7 +621,7 @@ test('странноприемници: стопанинът прави дом, 
 test('конска поща: вози по пътя между всички градове, никой не я закача, слиза в града', async () => {
   const { CITIES, heightAt, isSea } = await import('../shared/world.js'), { rideRoute, ridePose, RIDE_SPEED } = await import('../shared/ride.js'); assert.equal(RIDE_SPEED, SPEED.mount * 3);
   for (const x of CITIES) for (const y of CITIES) if (x !== y) { const R = rideRoute({ from: x.id, to: y.id, x: x.x + 10, z: x.z, t0: 0 }); assert.ok(R && R.total > 300 && R.ms < 480e3, `${x.id} → ${y.id}`); }
-  { const R = rideRoute({ from: 'pliska', to: 'serdika', x: CITIES[0].x + 10, z: CITIES[0].z, t0: 0 }); let o = ridePose(R, 0); for (let t = 50; t <= R.ms; t += 50) { const q = ridePose(R, t), d = Math.hypot(q.x - o.x, q.z - o.z); assert.ok(d < 2.9, 'без скокове'); assert.ok(Math.abs(q.y - o.y) < 3, 'без пропадане'); o = q; } }
+  { const R = rideRoute({ from: 'pliska', to: 'serdika', x: POIS.pliska.x + 10, z: POIS.pliska.z, t0: 0 }); let o = ridePose(R, 0); for (let t = 50; t <= R.ms; t += 50) { const q = ridePose(R, t), d = Math.hypot(q.x - o.x, q.z - o.z); assert.ok(d < 2.9, 'без скокове'); assert.ok(Math.abs(q.y - o.y) < 3, 'без пропадане'); o = q; } }
   const { run, client, game, storage, world } = setup(), a = client().enter('pytnik1', 'Пътник'); a.p.visited.push('odesos'); a.p.gold = 500;
   const g = [...world.entities.values()].find((e) => e.kind === 'npc' && e.def.role === 'travel' && e.def.city === 'pliska'); a.at(g.x + 1, g.z); a.send({ t: 'travel', npc: g.id, to: 'odesos' }); assert.ok(a.p.ride && a.p.mounted);
   const x0 = a.p.x, z0 = a.p.z; run(9000); assert.ok(Math.hypot(a.p.x - x0, a.p.z - z0) > 80); a.send({ t: 'attack', on: true }); a.send({ t: 'mount', on: false }); a.send({ t: 'move', x: x0, y: 0, z: z0, yaw: 0, anim: 'run' }); assert.ok(a.p.ride && Math.hypot(a.p.x - x0, a.p.z - z0) > 80);

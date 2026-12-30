@@ -1,8 +1,11 @@
 // English quests. text is spoken by the giver, done by whoever takes the quest in.
+import rodove from './quests-rodove.js';
+import veregava from './quests-veregava.js';
 const Q = (name, text, done) => ({ name, text, done });
 /** Какво носиш по поръката, по ред на целите. */
 const CARRY = { q_dorostol: ['A bundle of arrows from Pliska'], q_odesos: ['The horn of the River Watch'], q_severi: ['Bread and salt from the Khan'], q_chronicle: ['The journal of One-Ear'], q_tribes: ['The oath of the Severi', 'The oath of the Severi'], q_treaty: [null, 'A copy of the treaty'], q_serdika: ['Ashes from the Throat'] };
 const out = { QUESTS: {
+  ...veregava, ...rodove,
   // ===== Ongal =====
   q_on_hands: Q('New Hands',
     'You came alive, that is a good beginning. Look at this fire: we have carried it from the land of the Khan\'s father for weeks, ember by ember. There are children around it, and the pot is empty. Boars are rooting in the meadows by the liman. Bring us supper. Five will do.',

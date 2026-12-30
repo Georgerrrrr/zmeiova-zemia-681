@@ -1,0 +1,13 @@
+// English names of the first gear from Veregava (data/veregava-gear.js).
+import { when } from '../../starts.js';
+export default when('veregava', {
+  ve_hands_heavy: ["Ploughman's Gloves", 'Their palms are harder than the plough.'], ve_hands_leather: ["Honey Hunter's Gloves", 'Still sticky with wild honey.'], ve_hands_cloth: ['Woolen Gloves of the Clan', 'Knitted at one hearth by three hands.'],
+  ve_feet_heavy: ['Shoes for a Stone Road', 'The pass knows them.'], ve_feet_leather: ["Scout's Moccasins", 'The twig beneath them does not snap.'], ve_feet_cloth: ['Footwraps with Red Thread', 'The thread guards against the evil eye and the cold.'],
+  ve_shoulders_heavy: ['Oaken Shoulders', 'Bark from the same oak that guards the gate.'], ve_shoulders_leather: ['Bearskin Shoulders', 'The bear was old. You are not.'], ve_shoulders_cloth: ["Dobromira's Kerchief", 'It smells of savory and smoke.'],
+  ve_waist_heavy: ["Guard's Belt", 'It has room for a horn and a crust of bread.'], ve_waist_leather: ['Rope Belt from the Pass', 'It holds a man over a chasm. It has been tested.'], ve_waist_cloth: ['Woven Belt with Diamonds', 'Every diamond is a sown field.'],
+  ve_head_heavy: ["Watchman's Helmet", 'Made from a ploughshare, and it can become one again.'], ve_head_leather: ['Hood of Forest Moss', 'The forest counts you as its own.'], ve_head_cloth: ['Wreath of Dry Herbs', 'The bees still look for it.'],
+  ve_legs_heavy: ["Spearman's Leggings", 'The knee is patched after every gathering.'], ve_legs_leather: ['Thicket Leggings', 'The thorns give up first.'], ve_legs_cloth: ['Linen Trousers of the Clan', 'Bleached by the river for three summers.'],
+  ve_chest_heavy: ['Tanned Hide Breastplate', 'Tanned in oak bark, and as hard as it.'], ve_chest_leather: ["Scout's Jerkin", 'With nothing on it that rattles.'], ve_chest_cloth: ['Embroidered Shirt from the Pass', 'The road is stitched on its breast.'],
+  ve_sword: ["Sword of Ratimir's Father", 'It is short. It has always been long enough.'], ve_axe: ["Woodcutter's Axe from Veregava", 'It splits oak in the morning and guards the gate at night.'], ve_staff: ['Hazel from the Sacred Grove', 'It is cut only after asking.'], ve_dagger: ["Honey Hunter's Knife", 'It reaches the honey even where it should not.'], ve_bow: ['Yew Bow from Haemus', 'It grew slowly, so it strikes far.'],
+  ve_cape: ["Shepherd's Cloak from Haemus", 'Two people and a lamb fit under it.'], ve_neck: ['String of Boar Tusks', 'One for every field saved.'], ve_trinket: ['Ember from the Signal Fire', 'It has gone out, but it remembers the three times.'], ve_ring: ['Ring from the Common Cauldron', 'Whoever wears it has a place by the fire.'],
+});

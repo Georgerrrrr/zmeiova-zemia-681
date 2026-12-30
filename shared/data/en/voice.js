@@ -1,5 +1,18 @@
 // English lines for VOICE. Same ids as ../voice.js: <prefix>_<when>_<n>. Written to be spoken aloud.
+import { when } from '../../starts.js';
 const L = {
+  // ===== Veregava =====
+  ...when('veregava', {
+    n_ratimir_mlad: { greet: ['Stand here and listen. This is the pass.', 'My father stood on this very stone.', 'Your spear is straight. Good.'], quest: ['The clan is watching you. So am I.', 'I have work, and it will not wait.'], bye: ['Come back by the path.'], idle: ['Two fires are burning. We need a third.'] },
+    n_dobromira: { greet: ['Come in, the wind is following you.', 'Eat first, then tell me.', 'I knew you when you were this small.'], quest: ['My legs remember the road, but they do not want it.'], bye: ['The fire stays lit.'], idle: ['One pot for everyone. That is how a clan is kept.'] },
+    n_hoten: { greet: ['Do not step there, that is a track.', 'I heard you all the way from the ford.', 'Speak low, the forest is listening.'], quest: ['I saw something, and I do not like it.'], bye: ['Eyes open, mouth shut.'], idle: ['A broken branch. No beast did that.'] },
+    n_saban: { greet: ['Step out of the shade, let me see you.', 'Your water is sweet. Ours was salty.', 'My horse remembers you.'], quest: ['I have work for two hands that do not scare easily.'], bye: ['May your stirrup be light.'], idle: ['A foreign forest. The trees are watching.'] },
+    n_vitan: { greet: ['Quiet. Here they can hear even thoughts.', 'I know your shoes.'], quest: ['The rope will hold a little longer. Then it will not.'], bye: ['If you see Radenka, tell her to eat.'], idle: ['One more knot. One more.'] },
+    n_radota: { greet: ['Hold the other end, since you are here.', 'Dry wood sings. Wet wood is silent.'], bye: ['Mind your fingers.'], idle: ['Measure twice. Cut once.'] },
+    n_nezhka: { greet: ['Salt, honey, thread. And gossip, but that is a gift.', 'Touch, look, then pay.'], vendor: ['You have a good eye.', 'This came here on somebody\'s back.'], bye: ['Come by again!'] },
+    n_stoimir: { greet: ['The horse likes you. I am still thinking.'], bye: ['Hold on tight.'] },
+    n_lyubitsa: { greet: ['Come in, the straw is dry.', 'The pot is boiling. Sit down.'], vendor: ['Come in, the straw is dry.', 'The pot is boiling. Sit down.'], bye: ['Your bed will be waiting.'] },
+  }),
   // ===== Important people =====
   n_asparuh_ongal: { greet: ['You are watching the river. So am I, since spring.', 'Come. In a bundle, every arrow is needed.', 'Your horse is tired. You less so, I hope.'], quest: ['This I ask of you, not of the warband.', 'Listen well, I will say it once.'], bye: ['Keep the reins short.'], idle: ['They are lighting fires across the water. Let them count ours.', 'My father died in peace. Peace he did not leave me.'] },
   n_chepa: { greet: ['Quiet, the foal is asleep.', 'Give me your hand to sniff. Yes, the horse will.', 'You smell of smoke. They do not like it.'], quest: ['One job, and it is for someone fast.'], bye: ['Watch where you step.'], idle: ['Eighty-three. Or I counted them twice again.'] },
@@ -10,6 +23,10 @@ const L = {
   n_valko: { greet: ['Climb in! Ah, you are on foot.', 'You are dry. That can be mended.', 'My brother rows, I talk. We are used to it.'], quest: ['I have a wet job.'], bye: ['Hold on to the rope!'], idle: ['Up to the waist. To the shoulder, if you are short.'] },
   n_eshach: { greet: ['Shut the gate behind you.', 'Come in. The wind is outside, we are inside.', 'I heard you from the hill.'], quest: ['The wall wants hands. You have two.'], bye: ['Watch the north.'], idle: ['It creaks. Not the gate, my knee.'] },
   n_dena: { greet: ['Have you seen a white goat?', 'Sit. Whoever climbs up here has earned a seat.', 'You are tall. Can you see my goats?'], quest: ['I have an argument that I must lose fairly.'], bye: ['It blows on the ridge. Hold on to your hat.'], idle: ['Seventeen. Eighteen. I have counted that one already.'] },
+  n_zvinitsa: { greet: ['I knew you by your saddle.', 'The fire burns. So all is well.'], quest: ['The clan has work for you.'], bye: ['Go with Tangra.'], idle: ['The wind knows whose banner it is.'] },
+  n_velislava: { greet: ['Come, speak our language to me.', 'Nine nights on the road. And I am still thinking.'], quest: ['I need one of our own.'], bye: ['Keep your word.'], idle: ['One knot is us.'] },
+  n_mukatral: { greet: ['Sit. It is flat here, you will not fall.', 'You speak with an accent. A good accent.'], quest: ['Help an old man.'], bye: ['May the mountain be with you.'], idle: ['My grandmother knew this whole song.'] },
+  n_yuliana: { greet: ['Quiet. It is a habit of mine.', 'I will not write you down, do not fear.'], quest: ['I have an account to settle.'], bye: ['Do not sign anything!'], idle: ['Seventeen people and one donkey.'] },
   n_tamira: { greet: ['Tread softly, the children are asleep.', 'Put a stick on the fire and speak.', 'I knew you by your steps. They are ours now.'], quest: ['I have work, and my legs are old.'], bye: ['The fire will wait for you.'], idle: ['Burn, burn. There is only a little road left.'] },
   n_negavon: { greet: ['Keep your head below the reeds.', 'I heard you from afar. Work on that.', 'Water carries voices. Speak low.'], quest: ['I need another pair of eyes.'], bye: ['Walk with the wind.'], idle: ['Oars again. Or my heart.', 'The frogs went silent. Someone is passing.'] },
   n_ohsun: { greet: ['Mind the rope!', 'Post against post, and not a finger between.', 'If you are going to stand there, hold something.'], bye: ['Close it behind you.'], idle: ['One more row. And one more.'] },

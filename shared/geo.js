@@ -2,10 +2,13 @@
 // Реалната карта на България в мащаб 1:60; имената са от епохата (681 г.), modern = днешното име.
 import { GEO } from './geodata.js';
 import { wallR } from './town-walls.js';
+import { DEFAULT_START, when } from './starts.js';
 export { GEO, BORDER, RIVERS } from './geodata.js';
 export const project = (lon, lat) => ({ x: (lon - GEO.lon0) * GEO.kx, z: -(lat - GEO.lat0) * GEO.kz });
 export const unproject = (x, z) => ({ lon: GEO.lon0 + x / GEO.kx, lat: GEO.lat0 - z / GEO.kz });
 const P = (id, name, modern, kind, lon, lat, radius, extra) => [id, { id, name, modern, kind, ...project(lon, lat), radius, ...extra }];
+/** Място по игрови координати (малките места около начално село). */
+const at = (id, name, kind, x, z, radius, extra) => [id, { id, name, modern: name, kind, x, z, radius, ...extra }];
 export const POIS = Object.fromEntries([
   // --- селища (безопасна зона = radius); style: bulgar (юрти, вал, дърво), slav (землянки, плетове), roman (камък, крепостни стени), port
   P('ongal', 'Онгъл', 'край Рени', 'city', 28.48, 45.43, 70, { style: 'bulgar', level: 1, start: true }),
@@ -62,8 +65,20 @@ export const POIS = Object.fromEntries([
   P('rila_lakes', 'Самодивските езера', 'Седемте рилски езера', 'landmark', 23.33, 42.21, 32, { level: 38 }),
   P('vihren', 'Вихрен', 'връх Вихрен', 'landmark', 23.40, 41.77, 22, { level: 38 }),
   P('vitosha', 'Скомброс', 'Витоша', 'landmark', 23.28, 42.56, 25, { level: 36 }),
+  // --- начала на другите родове: има ги само когато са включени (data/starts.js). Стоят последни, за да не местят нищо друго
+  ...when('veregava', [P('veregava', 'Верегава', 'Ришкият проход', 'city', 26.92, 42.97, 42, { style: 'slav', level: 1, start: true }),
+    at('ver_ogan', 'Сигналният огън', 'landmark', 1274, 702, 16, { level: 1 }),
+    at('ver_koliba', 'Колибата на Витан', 'landmark', 1558, 634, 15, { level: 2 }),
+    at('ver_skala', 'Гледната скала', 'landmark', 1320, 434, 14, { level: 3 }),
+    at('ver_saban', 'Станът на Сабан', 'landmark', 1486, 384, 28, { level: 4, hub: true }),
+    at('ver_pateka', 'Долчината на въжетата', 'landmark', 1188, 600, 22, { level: 5 }),
+    at('ver_salove', 'Саловете на Лупин', 'landmark', 1290, 816, 24, { level: 6 }),
+    at('ver_vir', 'Тихият вир', 'landmark', 1526, 808, 13, { level: 6 }),
+    at('ver_garlo', 'Гърлото на прохода', 'landmark', 1420, 768, 20, { level: 7 }),
+    at('ver_kolnik', 'Колникът', 'landmark', 1390, 460, 13, { level: 9 }),]),
 ]);
 export const CITIES = Object.values(POIS).filter((p) => p.kind === 'city');
-export const START_CITY = 'ongal';
+/** Първият стан: началото по подразбиране и гледката в менюто. Къде е започнал един герой казва startOf (shared/starts.js). */
+export const START_CITY = DEFAULT_START;
 /** Градът, в чиито стени е точката, или null. Къде е стената казва town-walls.js. */
 export function townAt(x, z) { for (const c of CITIES) { const dx = x - c.x, dz = z - c.z, d = dx * dx + dz * dz; if (d < (c.radius + 3) ** 2 && d <= wallR(c, Math.atan2(dx, dz)) ** 2) return c; } return null; }

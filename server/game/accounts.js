@@ -1,6 +1,6 @@
 // Акаунти, герои и преобразуване герой ↔ запис.
 import { weakPass } from '../../shared/parola.js';
-import { slotsOf, MAX_CHARS, INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, START_CITY, POIS_, MAX_LEVEL, PROF_MAX } from './refs.js';
+import { slotsOf, MAX_CHARS, INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, POIS_, cleanStart, startOf, giverFor, startForRace, MAX_LEVEL, PROF_MAX } from './refs.js';
 import { FACES, LOOK } from '../../shared/constants.js';
 import { RACES } from '../../shared/data/races.js';
 import { CLASSES } from '../../shared/data/classes.js';
@@ -88,18 +88,18 @@ export function installAccounts(G) {
   G.sendChars = (s, changed) => { const l = summary(s.account), sig = JSON.stringify(l); if (changed && sig === s.charsSig) return; s.charsSig = sig; s.send({ t: 'chars', chars: l }); };
 
   function newChar(acc, { name, race, classId, look }) {
-    const cls = CLASSES[classId], city = POIS_[START_CITY], inv = new Array(BASE_SLOTS).fill(null), equipment = {};
+    const cls = CLASSES[classId], begin = startOf({ start: startForRace(race) }), city = POIS_[begin.id], inv = new Array(BASE_SLOTS).fill(null), equipment = {};
     for (const s of EQUIP_SLOTS) equipment[s] = own(ITEMS, cls.startEquip?.[s]) ? { item: cls.startEquip[s] } : null;
     for (const { item, qty } of cls.startItems || []) addItem(inv, item, qty);
-    const spot = G.findSpot(city.x, city.z), first = Object.values(NPCS).find((n) => n.city === START_CITY && n.id === Object.values(QUESTS)[0].giver); // гледа към първия човек с работа за него
+    const spot = G.findSpot(city.x, city.z), first = own(NPCS, giverFor(race)); // гледа към първия човек с работа за него
     const c = {
       id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), gear: 100, scale: MAX_LEVEL, level: 1, xp: 0, gold: 10,
       hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: first ? Math.atan2(city.x + first.x - spot.x, city.z + first.z - spot.z) : 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
-      quests: { active: [], done: [] }, talents: {}, talentVer: TALENT_VER, bar: new Array(BAR_SIZE).fill(null), visited: [START_CITY], discovered: [START_CITY],
+      quests: { active: [], done: [] }, talents: {}, talentVer: TALENT_VER, bar: new Array(BAR_SIZE).fill(null), visited: [begin.id], discovered: [begin.id], start: begin.id,
       profs: startProfs(), pvp: false, created: world.now,
     };
     abilitiesOf(c).filter((a) => knowsAbility(c, a) && !ABILITIES[a].common).slice(0, 9).forEach((a, i) => { c.bar[i] = a; });
-    c.bar[9] = 'home'; c.home = START_CITY;
+    c.bar[9] = 'home'; c.home = begin.home;
     return c;
   }
 
@@ -109,7 +109,7 @@ export function installAccounts(G) {
   const withHome = (bar, c) => { if (c.home === undefined && !bar.includes('home')) { let i = bar.lastIndexOf(null, 9); if (i < 0) i = bar.indexOf(null); if (i >= 0) bar[i] = 'home'; } return bar; };
   /** Записан герой → чиста, проверена обвивка за E player. */
   function fromSave(c) {
-    const now = world.now, equipment = {}, talents = c.talentVer === TALENT_VER ? cleanTalents(c.talents, c.classId, c.level) : {}, profs = startProfs();
+    const now = world.now, start = cleanStart(c.start, c.race), equipment = {}, talents = c.talentVer === TALENT_VER ? cleanTalents(c.talents, c.classId, c.level) : {}, profs = startProfs();
     for (const s of EQUIP_SLOTS) { const it = own(ITEMS, c.equipment?.[s]?.item); equipment[s] = it && slotsOf(it.slot).includes(s) ? { item: it.id } : null; }
     for (const id in c.profs || {}) if (own(PROFESSIONS, id) && isInt(c.profs[id]?.level, 0, PROF_MAX)) profs[id] = { level: c.profs[id].level, xp: Math.max(0, c.profs[id].xp | 0) };
     const cooldowns = {};
@@ -124,7 +124,7 @@ export function installAccounts(G) {
       x: c.x, y: c.y, z: c.z, yaw: c.yaw || 0, baseSlots, bags, inventory, equipment, talents, profs, cooldowns,
       foods: (c.foods || []).filter((f) => own(ITEMS, f.item)?.food && f.left > 0).map((f) => ({ item: f.item, until: now + f.left })),
       quests: { active: restoreQuests(c.quests?.active), done: done.filter((id) => own(QUESTS, id)) }, oldDone: done.filter((id) => !own(QUESTS, id)),
-      bar: secondRow(c.bar, withHome(Array.from({ length: BAR_SIZE }, (_, i) => c.bar?.[i] ?? null), c), c), home: own(POIS_, c.home)?.kind === 'city' ? c.home : START_CITY, seen: typeof c.seen === 'string' && SEEN.test(c.seen) ? c.seen : '',
+      bar: secondRow(c.bar, withHome(Array.from({ length: BAR_SIZE }, (_, i) => c.bar?.[i] ?? null), c), c), home: own(POIS_, c.home)?.kind === 'city' ? c.home : startOf({ start }).home, start, seen: typeof c.seen === 'string' && SEEN.test(c.seen) ? c.seen : '',
       visited: (c.visited || []).filter((id) => own(POIS_, id)), discovered: new Set((c.discovered || []).filter((id) => own(POIS_, id))), pvp: !!c.pvp,
       auras: (Array.isArray(c.auras) ? c.auras : []).filter((a) => keepsAura(a) && a.left > 0).map((a) => ({ aura: a.aura, until: now + Math.min(a.left, AURAS[a.aura].duration * 1000), stacks: isInt(a.stacks, 1, AURAS[a.aura].maxStacks || 1) ? a.stacks : 1, src: null, nextTick: 0 })),
       savedHp: c.hp, savedRes: c.res, wasDead: !!c.dead, created: c.created,
@@ -137,7 +137,7 @@ export function installAccounts(G) {
       id: p.charId, uid: p.uid, rev: p.rev, made: p.made, trueName: p.trueName, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, gear: r2(p.gear), scale: MAX_LEVEL, level: p.level, xp: p.xp, gold: p.gold,
       hp: Math.round(p.hp), res: Math.round(p.res), dead: p.dead, x: r2(at.x), y: r2(at.y), z: r2(at.z), yaw: r2(p.yaw), baseSlots: p.baseSlots, bags: p.bags, inventory: p.inventory, equipment: p.equipment,
       foods: p.foods.map((f) => ({ item: f.item, left: f.until - now })), cooldowns, quests: { active: p.quests.active.map((q) => ({ id: q.id, progress: q.progress, keys: questKeys(q.id) })), done: [...p.quests.done, ...p.oldDone] },
-      auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, talentVer: TALENT_VER, bar: p.bar, home: p.home, seen: p.seen,
+      auras: p.auras.filter((a) => keepsAura(a) && a.until > now).map((a) => ({ aura: a.aura, left: a.until - now, stacks: a.stacks || 1 })), talents: p.talents, talentVer: TALENT_VER, bar: p.bar, home: p.home, start: p.start, seen: p.seen,
       visited: p.visited, discovered: [...p.discovered], profs: p.profs, pvp: p.pvp, created: p.created,
     };
   };

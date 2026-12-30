@@ -20,6 +20,8 @@ export const Q = (id, level, name, who, requires, objectives, weight, items, tex
 /** Поръка, която по историята е към друга земя, а не към тази на даващия (id от data/lands.js). */
 export const inLand = (land, q) => Object.assign(q, { land });
 /** Отбрана на място срещу вълни: waves = [[[моб, брой], …], …], dir = откъде идват (0 = юг). Напредъкът е брой отбити вълни. */
+/** Гмуркане: главата трябва да е под водата край мястото. dx, dz са от средата му; с предмета reed в раницата дъхът стига, докато си плитко. */
+export const dive = (poi, dx, dz, r) => ({ kind: 'dive', poi, dx, dz, r, reed: 'reed' });
 export const defend = (poi, dir, ...waves) => ({ kind: 'defend', poi, dir, waves, count: waves.length });
 /** Награда по избор: един от два предмета за класа. extra: { ride: град } = след предаването конете те водят дотам. */
 export const choose = (q, slots, extra) => Object.assign(q, { rewards: { ...q.rewards, choice: choiceFor(...slots) } }, extra);

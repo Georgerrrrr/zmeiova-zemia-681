@@ -8,6 +8,7 @@ import { clearLine } from '../shared/los.js';
 import { planSpawns } from '../server/game/ai-spawn.js';
 import { DAY_MS, STAMINA, SPEED, slotsOf } from '../shared/constants.js';
 import * as DATA from '../shared/data/index.js';
+const { QUESTS } = DATA;
 import * as WORLD from '../shared/world.js';
 import { deriveStats, armorReduction, mobDamageAt, mobHpAt, DEFENSE_CAP, HORO_BLESSING } from '../shared/formulas.js';
 import { buildPathfinder } from '../server/game/ai-path.js';
@@ -581,6 +582,15 @@ test('населеност: поне 60% от всеки вид са сами, �
   const g = WORLD.POIS.ongal, home = plan.filter((s) => s.def.id === 'ongal_gligan' && Math.hypot(s.x - g.x, s.z - g.z) < 250).length; assert.ok(home >= 20, 'глиганите край Онгъла: ' + home);
   for (const s of plan) if (s.def.level[0] > 5 && !s.camp) assert.ok(Math.hypot(s.x - g.x, s.z - g.z) > 250, s.def.id + ' е твърде близо до Онгъла');
   assert.deepEqual(planSpawns({ ...WORLD, MOBS }).map((s) => [s.def.id, s.x, s.z]), plan.map((s) => [s.def.id, s.x, s.z]), 'едно и също семе, един и същ свят');
+});
+
+test('леговища: търсените животни са на групи, първите са далеч от края на света, нощем и денем на едно място', () => {
+  const plan = planSpawns({ ...WORLD, MOBS }), homes = new Map(); for (const s of plan) if (s.home) homes.set(s.home, [...(homes.get(s.home) || []), s]);
+  assert.ok(plan.filter((s) => !s.home && !s.camp && !s.def.elite).length < plan.length * 0.03, 'пръснати сами');
+  for (const id of new Set(Object.values(QUESTS).flatMap((q) => q.objectives).filter((o) => o.kind === 'kill').map((o) => o.mob))) {
+    const l = plan.filter((s) => s.def.id === id && !s.camp); if (!l.length || l[0].def.elite) continue; /* в лагерите враговете и без това са заедно */ const best = Math.max(...l.map((s) => l.filter((q) => Math.hypot(q.x - s.x, q.z - s.z) < 90).length)); assert.ok(best >= Math.min(8, l.length), `${id}: най-много ${best} наблизо`);
+  }
+  for (const id of ['ongal_valk', 'ongal_gligan', 'ongal_kosuta']) { const l = homes.get(id + ':0'), x = l.reduce((n, s) => n + s.x, 0) / l.length, z = l.reduce((n, s) => n + s.z, 0) / l.length; assert.ok(WORLD.boundaryDist(x, z) > 140, `${id}: първото леговище е на ${Math.round(WORLD.boundaryDist(x, z))} м от края`); assert.ok(l.length >= 10); }
 });
 
 test('далечните същества спят, а идването на играч ги буди', () => {

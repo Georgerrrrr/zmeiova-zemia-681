@@ -6,6 +6,7 @@ import { WORLD_SEED, HEIGHT_SCALE } from './constants.js';
 import { GEO, BORDER, RIVERS, DEM_B64 } from './geodata.js';
 import { POIS, project } from './geo.js';
 import { RELIEF } from './podkova-relief.js';
+import { OPEN_STARTS, isOpen, when } from './starts.js';
 import { rng, hash2, noise2, fbm, ridged, clamp, lerp, smooth } from './noise.js';
 export { POIS, CITIES, START_CITY } from './geo.js';
 export { BORDER, RIVERS } from './geodata.js';
@@ -308,7 +309,14 @@ const poly1 = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < 
     if (LIMAN[k]) LIMAN[k] = r + 1; if (!SEA[k]) REG[k] = r;
   }
 }
-export const regionAt = (x, z) => { const q = x > DUNGEON_X && dungeonAt(x, z); if (q) { const p = POIS[q.d.at]; return KEYS[REG[gi(p.x, p.z)]]; } const k = gi(x, z); return KEYS[REG[k] === 8 && LIMAN[k] ? LIMAN[k] - 1 : REG[k]]; };
+// Малки начални области около селищата на родовете (STARTS.zone): име, нива и врагове са техни, а земята, гората и музиката остават на областта, в която лежат.
+const ZONED = OPEN_STARTS.filter((s) => s.zone), ZONE = ZONED.length ? new Uint8Array(N) : null;
+ZONED.forEach((s, n) => { const p = POIS[s.id]; for (let k = 0; k < N; k++) { const x = X0 + k % NX * CELL, z = Z0 + ((k / NX) | 0) * CELL; if (REG[k] !== 8 && Math.hypot(x - p.x, z - p.z) < s.zone + noise2(x / 60, z / 60) * 14) ZONE[k] = n + 1; } });
+const nameOf = (x, z) => { const k = gi(x, z); return ZONE?.[k] ? ZONED[ZONE[k] - 1].id : KEYS[REG[k] === 8 && LIMAN[k] ? LIMAN[k] - 1 : REG[k]]; };
+/** Областта на играта: име, нива и врагове. */
+export const regionAt = (x, z) => { const q = x > DUNGEON_X && dungeonAt(x, z); if (q) { const p = POIS[q.d.at]; return nameOf(p.x, p.z); } return nameOf(x, z); };
+/** Голямата област по вид: мъгла, звуци и музика. Различава се от regionAt само в малките начални области. */
+export const landscapeAt = (x, z) => { const q = x > DUNGEON_X && dungeonAt(x, z), p = q ? POIS[q.d.at] : { x, z }; return KEYS[REG[gi(p.x, p.z)]]; };
 export const regionIndexAt = (x, z) => REG[gi(x, z)];
 export const REGION_KEYS = KEYS;
 
@@ -388,7 +396,7 @@ const LINKS = [['ongal', 'noviodunum'], ['noviodunum', 'dorostol'], ['pliska', '
   ['odesos', 'camp_pirati'], ['camp_pirati', 'altar_kaliakra'], ['odesos', 'mesemvria'], ['mesemvria', 'deultum'], ['deultum', 'beglik_tash'], ['beglik_tash', 'camp_nestinari'], ['deultum', 'camp_romei_south'], ['camp_romei_south', 'beroe'],
   ['camp_razboinici', 'zikideva'], ['zikideva', 'prista'], ['zikideva', 'storgozia'], ['zikideva', 'barrow_kazanlak'], ['barrow_kazanlak', 'beroe'], ['barrow_kazanlak', 'altar_botev'], ['beroe', 'philipopol'], ['philipopol', 'altar_trajan'], ['altar_trajan', 'serdika'],
   ['storgozia', 'camp_avar'], ['camp_avar', 'bononia'], ['bononia', 'belogradchik'], ['storgozia', 'serdika'], ['serdika', 'vitosha'], ['serdika', 'pautalia'], ['pautalia', 'rila_lakes'], ['rila_lakes', 'altar_musala'], ['pautalia', 'vihren'], ['philipopol', 'altar_dyavolsko'], ['philipopol', 'perperikon'],
-  ['ongal', 'ongal_pasishte'], ['ongal_pasishte', 'ongal_mogila'], ['ongal', 'ongal_ribari'], ['ongal_val', 'ongal_vishka']];
+  ['ongal', 'ongal_pasishte'], ['ongal_pasishte', 'ongal_mogila'], ['ongal', 'ongal_ribari'], ['ongal_val', 'ongal_vishka'], ...when('veregava', [['veregava', 'pliska'], ['veregava', 'ver_garlo'], ['veregava', 'ver_ogan']])];
 export const ROADS = [];
 {
   const C = 16, W = Math.floor(GEO.width / C) + 1, H = Math.floor(GEO.depth / C) + 1, n = W * H, hh = new Float32Array(n), pen = new Float32Array(n), road = new Uint8Array(n);
@@ -418,7 +426,11 @@ export const ROADS = [];
     let p = []; for (let k = t; k >= 0; k = from[k]) { p.push([X0 + (k % W) * C, Z0 + ((k / W) | 0) * C]); road[k] = 1; if (k === s) break; }
     p.reverse(); p[0] = [A.x, A.z]; p[p.length - 1] = [B.x, B.z];
     p = relax(resample(relax(resample(p, 8), 3), 5), 2);
-    ROADS.push({ from: a, to: b, p });
+    let into = null; if (ZONED.some((s) => s.id === a)) { // пътят от включено начало се влива в стар път към същия град: улиците, портите и къщите там не мърдат
+      let cut = null; for (let i = 0; i < p.length && !cut; i++) for (const r of ROADS) if (r.from === b || r.to === b) { const j = r.p.findIndex((q) => Math.hypot(q[0] - p[i][0], q[1] - p[i][1]) < 5); if (j >= 0) { cut = [...p.slice(0, i), ...(r.to === b ? r.p.slice(j) : r.p.slice(0, j + 1).reverse())]; into = { road: r, j, n: i }; break; } }
+      if (cut) p = cut;
+    }
+    ROADS.push({ from: a, to: b, p, ...(into && { into }) }); // into: от точка n нататък това е старият път
   }
   for (const r of ROADS) {
     let h = r.p.map((q) => applyRiver(natural(q[0], q[1]), q[0], q[1])); h = smoothArr(h, 7); h = smoothArr(h, 5);
@@ -431,12 +443,13 @@ export const ROADS = [];
       const ea = flatR(POIS[r.from]) + 4, eb = flatR(POIS[r.to]) + 4; h = h.map((_, i) => { const a = Math.max(0, D[i] - ea) * S, b = Math.max(0, all - D[i] - eb) * S; return clamp(clamp((lo[i] + up[i]) / 2, pa - a, pa + a), pb - b, pb + b); });
     }
     const city = POIS[r.from].kind === 'city' && POIS[r.to].kind === 'city';
+    if (r.into) { const d = r.into.road.w[r.into.j] - h[r.into.n]; h = h.map((v, i) => v + d * smooth(r.into.n - 24, r.into.n, i)); } // двата пътя се срещат на една височина
     r.w = h; r.hw = r.p.map(() => (city ? 2.4 : 1.7)); r.dep = 0;
-    let inside = false; r.p.forEach((q) => { const c = RV.at(q[0], q[1]) && RV.e < 0; if (c && !inside && RV.dep < 3) { const s = RV.segs[RV.seg]; fords.push({ x: s.ax + s.dx * RV.t, z: s.az + s.dz * RV.t, w: RV.w, hw: RV.hw }); } inside = c; });
+    let inside = false; (r.into ? r.p.slice(0, r.into.n) : r.p).forEach((q) => { const c = RV.at(q[0], q[1]) && RV.e < 0; if (c && !inside && RV.dep < 3) { const s = RV.segs[RV.seg]; fords.push({ x: s.ax + s.dx * RV.t, z: s.az + s.dz * RV.t, w: RV.w, hw: RV.hw }); } inside = c; });
   }
 }
 export const FORDS = fords;
-const RD = rasterize(ROADS, 26);
+const RD = rasterize(ROADS.map((r) => (r.into ? { ...r, p: r.p.slice(0, r.into.n + 1) } : r)), 26);
 /** Метри до ръба на най-близкия път (отрицателно = върху пътя); 99 ако е далеч. */
 export const roadDist = (x, z) => { if (x >= DUNGEON_X) return 99; const e = RD.at(x, z) ? RD.e : 99; return byPath(x, z) ? Math.min(e, PATH.e) : e; };
 function applyRoad(y, x, z) {
@@ -445,6 +458,20 @@ function applyRoad(y, x, z) {
   const b = clamp(Math.abs(y - w) * 1.5, 4, 24);
   return e <= 0 ? w : e >= b ? y : lerp(w, y, smooth(0, b, e));
 }
+/** Краят на света по суша е от природата: висок отвесен бряг (по Долния Дунав е льосов), а не невидима стена. Полегата пета, после скат от около 70 градуса, който не се изкачва; горе е равно и крие далечното. Реки, езера и море минават през него. */
+const EDGE = 30;
+const edgeW = (x, z, b) => b + noise2(x / 17, z / 17) * 3.4 + noise2(x / 5.3 + 7, z / 5.3) * 0.9; // неравната линия на брега
+/** Има ли тук бряг: 0 в реки, езера и до морето, 1 на сушата. */
+function edgeK(x, z) {
+  let k = smooth(4, 26, seaDist(x, z)); if (k <= 0) return 0;
+  if (RV.at(x, z)) k *= smooth(3, 14, RV.e); const L = lakesNear(x, z); if (L) for (const l of L) k *= smooth(1.04, 1.3, lakeAt(l, x, z)); return k;
+}
+function applyEdge(y, x, z) {
+  const b = boundaryDist(x, z); if (b > EDGE || b < -900) return y; const k = edgeK(x, z); if (k <= 0) return y; const w = edgeW(x, z, b);
+  return y + k * (smooth(27, 13, w) * 2.4 + smooth(14.5, 6, w) * (15 + noise2(x / 70 + 3, z / 70) * 5) + smooth(5, -14, w) * 2);
+}
+/** Скатът на крайния бряг: героят опира в него и не се катери нито косо, нито със скокове. */
+export function edgeWall(x, z) { const b = boundaryDist(x, z); return b < 18 && b > -900 && edgeW(x, z, b) < 12.2 && edgeK(x, z) > 0.3; }
 
 // ------------------------------------------------------------------ Изходи: порта има там, където път пресича стената; ако не стигат за големината, се отваря още една и от нея тръгва пътека до най-близкия път
 /** Пътеки от портите и улички в градовете: {city, p, w, hw}. Отделно са от ROADS, за да не местят ресурсите и конската поща. */
@@ -478,7 +505,7 @@ function pathsAround(c, keep) {
 }
 for (const c of POI_LIST) if (c.kind === 'city') {
   const Rw = c.radius - 5, own = TOWN_PLANS[c.id], gates = [], off = (x, z) => Math.hypot(x, z) - wallR(c, Math.atan2(x, z)); // разстояние до стената, + е навън
-  for (const r of ROADS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], da = off(a[0] - c.x, a[1] - c.z), db = off(b[0] - c.x, b[1] - c.z); if (da * db < 0) { let t = da / (da - db), g = 0; for (let k = 0; k < 4; k++) { const x = a[0] + (b[0] - a[0]) * t - c.x, z = a[1] + (b[1] - a[1]) * t - c.z, L = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) || 1; t = clamp(t - (Math.sqrt(x * x + z * z) - wallR(c, Math.atan2(x, z))) / L * (db > da ? 1 : -1), 0, 1); g = Math.atan2(x, z); } const m = gates.findIndex((q) => turn(q, g) < 11 / Rw); if (m < 0) gates.push(g); else gates[m] = Math.atan2(Math.sin(gates[m]) + Math.sin(g), Math.cos(gates[m]) + Math.cos(g)); } }
+  for (const r of ROADS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], da = off(a[0] - c.x, a[1] - c.z), db = off(b[0] - c.x, b[1] - c.z); if (da * db < 0) { let t = da / (da - db), g = 0; for (let k = 0; k < 4; k++) { const x = a[0] + (b[0] - a[0]) * t - c.x, z = a[1] + (b[1] - a[1]) * t - c.z, L = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) || 1; t = clamp(t - (Math.sqrt(x * x + z * z) - wallR(c, Math.atan2(x, z))) / L * (db > da ? 1 : -1), 0, 1); g = Math.atan2(x, z); } const m = gates.findIndex((q) => turn(q, g) < 11 / Rw); if (m < 0) gates.push(g); else if (!ZONED.some((q) => q.id === r.from)) /* пътят от включено начало не мести портите */ gates[m] = Math.atan2(Math.sin(gates[m]) + Math.sin(g), Math.cos(gates[m]) + Math.cos(g)); } }
   // посока към морето
   let sea = null; if (c.style === 'port') { let sx = 0, sz = 0; for (let a = 0; a < 72; a++) for (const e of [15, 35, 55, 80]) { const x = Math.sin(a * Math.PI / 36), z = Math.cos(a * Math.PI / 36); if (isSea(c.x + x * (c.radius + e), c.z + z * (c.radius + e))) { sx += x; sz += z; } } sea = Math.atan2(sx, sz); }
   const want = GRADOVE[c.id] ? 2 : exitsFor(c.radius); // начертаният на ръка град си има свои изходи
@@ -507,7 +534,7 @@ const VAL = { g: POIS.ongal_val.x, x: 0 };
   const X = VAL.x, r = ROADS.find((q) => q.from === 'ongal_val').p, near = r.reduce((a, q) => (q[1] > p.z + 16 && Math.hypot(q[0] - X, q[1] - p.z - 16) < Math.hypot(a[0] - X, a[1] - p.z - 16) ? q : a), r[r.length - 1]); // отвън до пътя за стражницата, отвътре до пътя за стана
   const line = relax(resample([[VAL.g, p.z - 34], [VAL.g + 30, p.z - 26], [X - 12, p.z - 20], [X, p.z - 12], [X, p.z + 12], near], 4), 2); addPath('ongal_val', line, smoothArr(line.map((q) => applyPads(applyRiver(applyRoad(natural(q[0], q[1]), q[0], q[1]), q[0], q[1]), q[0], q[1])), 4), 1.4); }
 /** Точната (небакната) височина. */
-const raw = (x, z) => { const y = applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
+const raw = (x, z) => { const y = applyEdge(applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
 
 // ------------------------------------------------------------------ heightAt: 2 м решетка, бакната на плочки при нужда.
 // Мрежата на терена в рендера ползва същата решетка и същия диагонал: краката стъпват точно по нея.
@@ -780,6 +807,16 @@ const LUMPS = {
       case 'ongal_dol': // тук бягащите са хвърлили всичко тежко
         for (const [x, z, r] of [[-7, -4, 0.8], [8, 5, 2.4]]) off(p, 'cart', x, z, r, 2.2, 3.6, 1.6); off(p, 'crates', 3, -8, 0.5, 2.4, 1.6, 1.6); off(p, 'barrels', -10, 6, 0, 2, 1.6, 1.3); off(p, 'campfire', 0, 1, 0, 2, 2, 1.2, RND); off(p, 'tent_red', -3, 12, 2.6, 5, 5, 3.4); break;
       case 'ongal_gledka': off(p, 'campfire', 3, 5, 0, 2, 2, 1.2, RND); off(p, 'horsetail', -4, -4, 0, 0.5, 0.5, 6, RND); break;
+      // Верегава
+      case 'ver_ogan': off(p, 'campfire', 0, 0, 0, 2.6, 2.6, 1.2, RND); off(p, 'woodpile', 5, 3, 0.6, 3, 1.6, 1.5); off(p, 'woodpile', -5, 4, -0.4, 3, 1.6, 1.5); off(p, 'watchtower', -3, -7, 0.4, 3.6, 3.6, 9); break;
+      case 'ver_koliba': off(p, 'zemlyanka', 0, -4, 0, 6.5, 8.5, 4, { v: 0.3 }); off(p, 'woodpile', 6, -2, 1.5, 3, 1.6, 1.5); off(p, 'st_workbench', -5, 3, 0.7, 2.3, 1.1, 1); off(p, 'campfire', 2, 6, 0, 2, 2, 1.2, RND); break;
+      case 'ver_skala': off(p, 'horsetail', 0, -4, 0, 0.5, 0.5, 6, RND); break;
+      case 'ver_saban': ring(p, 'yurt', 5, 18, 7, 7, 4.2, RND, 0.9); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'horsetail', 5, -4, 0, 0.5, 0.5, 7, RND); off(p, 'horsetail', -5, -4, 0, 0.5, 0.5, 7, RND); off(p, 'stable', 0, 10, Math.PI, 13, 7, 5); off(p, 'cart', -9, 6, 0.6, 2.2, 3.6, 1.6); off(p, 'haystack', 10, 7, 0, 3, 3, 2.6, RND); break;
+      case 'ver_pateka': ring(p, 'tent', 3, 14, 4.5, 4.5, 3, {}, 0.4); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'bones', 5, -6, 0, 2, 2, 0.4, { ...RND, solid: 0 }); off(p, 'crates', -5, 4, 0.5, 2.4, 2, 1.8); break;
+      case 'ver_salove': ring(p, 'tent', 3, 15, 4.5, 4.5, 3, {}, 0.2); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'crates', 5, 3, 0.5, 2.4, 2, 1.8); off(p, 'barrels', -5, 2, 0, 2, 2, 1.4, RND); ring(p, 'stakes', 5, 20, 6, 1, 1.8, {}, 0.7); off(p, 'boat', -18, 38.5, 1.4, 2, 5, 1); off(p, 'boat', -4, 37.5, 1.7, 2, 5, 1); break;
+      case 'ver_vir': off(p, 'idol', 0, -4, 0, 1.2, 1.2, 4, RND); break;
+      case 'ver_garlo': for (const x of [-14, -7, 7, 14]) off(p, 'stakes', x, 9, 0, 6, 1, 1.8); off(p, 'campfire', 6, -8, 0, 2, 2, 1.2, RND); off(p, 'cart', -8, -8, 0.7, 2.2, 3.6, 1.6); for (const s of [-1, 1]) off(p, 'horsetail', s * 5, 2, 0, 0.5, 0.5, 7, RND); break;
+      case 'ver_kolnik': off(p, 'cart', 5, 3, 0.9, 2.2, 3.6, 1.6); off(p, 'cart', -6, 2, -0.3, 2.2, 3.6, 1.6); off(p, 'campfire', 0, -5, 0, 2, 2, 1.2, RND); break;
       case 'ongal_vishka': off(p, 'watchtower', 4, 6, 0, 3.6, 3.6, 9); off(p, 'campfire', -4, 2, 0, 2, 2, 1.2, RND); off(p, 'boat', 9, -7, 0.8, 2, 5, 1); ring(p, 'stakes', 5, 14, 6, 1, 1.8, {}, 0.6); break;
       case 'romei_stan': {
         ring(p, 'tent_red', 7, 13, 5, 5, 3.4, {}, 0.2); ring(p, 'tent_red', 9, 24, 5, 5, 3.4, {}, 0.5); off(p, 'eagle_standard', 0, -3, 0, 0.6, 0.6, 6, RND); off(p, 'campfire', 4, 4, 0, 2, 2, 1.2, RND); off(p, 'crates', -5, 5, 0.4, 2.4, 2, 1.8); ring(p, 'stakes', 18, 36, 7, 1, 1.8, {}, 0.1);
@@ -957,6 +994,7 @@ export function forestAt(x, z) {
   }
   // Онгъл: каквото искат поръките, расте до хората, които го искат
   near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_zasada, [['tree_oak', 16, 19, 46], ['tree_birch', 12, 19, 50]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]); near(POIS.ongal_podkova, [['branch', 12, 20, 75], ['herb_sage', 5, 24, 90]]);
+  if (isOpen('veregava')) near(POIS.veregava, [...FIRST, ['reed', 14, 60, 240], ['mushroom', 8, 60, 160]]); if (isOpen('veregava')) { near(POIS.ver_salove, [['reed', 14, 20, 70]]); near(POIS.ver_vir, [['reed', 8, 10, 50], ['bush_berry', 6, 14, 70]]); near(POIS.ver_saban, [['branch', 8, 32, 80]]); }
   // „Подковата“: гъста смесена гора по гънките и дъното
   for (let n = 0, t = 0; n < 1000 && t < 30000; t++) { const x = PODKOVA.x + (R() * 2 - 1) * 200, z = PODKOVA.z + (R() * 2 - 1) * 130, u = R(), v = R(), s = 0.34 + R() * 0.24; if (u > (podkovaAt(x, z)?.wood || 0) - 0.03 || !free(x, z, 1) || crowded(x, z, 2.5)) continue; add(v < 0.52 ? 'tree_oak' : v < 0.76 ? 'tree_beech' : v < 0.95 ? 'tree_birch' : 'tree_dead', x, z, s); n++; }
   for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + 0.35, p = POIS.ongal_koli; for (const k of [-1, 1]) add('supply', p.x + Math.sin(a) * 11.3 + Math.cos(a) * k * 0.9, p.z + Math.cos(a) * 11.3 - Math.sin(a) * k * 0.9, 1); } // до колите с храната

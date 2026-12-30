@@ -1,5 +1,5 @@
 // Героите пътуват с играча: пълна снимка към собственика и приемане на донесени герои. Всичко донесено е враждебен вход и се сглобява наново, поле по поле.
-import { slotsOf, EQUIP_SLOTS, BASE_SLOTS, INV_SIZE, BAG_SLOTS, FOOD_SLOTS, MAX_LEVEL, PROF_MAX, START_CITY, POIS_, inBounds } from './refs.js';
+import { slotsOf, EQUIP_SLOTS, BASE_SLOTS, INV_SIZE, BAG_SLOTS, FOOD_SLOTS, MAX_LEVEL, PROF_MAX, POIS_, cleanStart, startOf, inBounds } from './refs.js';
 import { xpForLevel, profXpFor } from '../../shared/formulas.js';
 import { RACES, CLASSES, ITEMS, ABILITIES, AURAS, PROFESSIONS, QUESTS } from '../../shared/data/index.js';
 import { own, isInt, isNum, bucket, HEX_UID } from './util.js';
@@ -16,7 +16,7 @@ import { tx } from './text.js';
 export const MAX_HELD = 24;
 const PACK_MS = 20e3, GOLD_MAX = 1e6, REV_MAX = 1e9, GONE_MAX = 5000;
 // Какво пътува. Без id, акаунт и нищо от самия свят (гробове, дължими вързопи).
-const LASTING = ['name', 'race', 'classId', 'look', 'level', 'xp', 'gold', 'dead', 'baseSlots', 'bags', 'inventory', 'equipment', 'quests', 'lands', 'told', 'talents', 'talentVer', 'bar', 'home', 'seen', 'visited', 'discovered', 'profs', 'pvp', 'created'];
+const LASTING = ['name', 'race', 'classId', 'look', 'level', 'xp', 'gold', 'dead', 'baseSlots', 'bags', 'inventory', 'equipment', 'quests', 'lands', 'told', 'talents', 'talentVer', 'bar', 'home', 'start', 'seen', 'visited', 'discovered', 'profs', 'pvp', 'created'];
 const PASSING = ['hp', 'res', 'gear', 'x', 'y', 'z', 'yaw', 'foods', 'cooldowns', 'auras']; // менят се непрекъснато: сами по себе си не са повод за нова снимка
 
 /** Снимка 2 носи нивото с 50 нагоре: свят отпреди четиридесетте нива я отказва, вместо да я приеме със старата мярка и после да я върне за второ разтягане. */
@@ -35,7 +35,7 @@ export function cleanHero(raw, now, extra = []) {
   const r = { ...obj(raw) }; if (r.v === 2) { r.level = isInt(r.level, LIFT + 1, LIFT + MAX_LEVEL) ? r.level - LIFT : 0; r.scale = MAX_LEVEL; } else { delete r.scale; if (!isInt(r.level, 1, CURVE)) return null; stretchHero(r); }
   const name = typeof r.name === 'string' && r.name.length <= 40 ? r.name.trim().normalize('NFC') : '', cls = own(CLASSES, r.classId);
   if (!HEX_UID(r.uid) || !isInt(r.rev, 1, REV_MAX) || !NAME_RE.test(name) || !own(RACES, r.race) || !cls || !isInt(r.level, 1, MAX_LEVEL)) return null;
-  const level = r.level, spare = [];
+  const level = r.level, start = cleanStart(r.start, r.race), spare = [];
   const wearable = (it) => (it.level || 1) <= level && (!it.classes || it.classes.includes(cls.id)) && !(it.weapon && it.slot === 'weapon' && !cls.weapons.includes(it.weapon.kind));
   const equipment = {}, eq = obj(r.equipment);
   for (const s of EQUIP_SLOTS) {
@@ -58,9 +58,9 @@ export function cleanHero(raw, now, extra = []) {
   return {
     uid: r.uid, rev: r.rev, name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: r.race, classId: cls.id, scale: MAX_LEVEL, look: sanitizeLook(r.look, r.race), gear: isNum(r.gear) ? Math.max(0, Math.min(100, r.gear)) : 100, level,
     xp: level >= MAX_LEVEL ? 0 : clamp(r.xp, 0, xpForLevel(level) - 1), gold: clamp(r.gold, 0, GOLD_MAX), dead: r.dead === true, baseSlots, bags, inventory, equipment,
-    quests: { active, done }, lands: cleanLands(r.lands, done), told: cleanTold(r.told), talents: r.talentVer === TALENT_VER ? cleanTalents(obj(r.talents), cls.id, level) : {}, talentVer: TALENT_VER,
+    quests: { active, done }, lands: cleanLands(r.lands, done, start), told: cleanTold(r.told), talents: r.talentVer === TALENT_VER ? cleanTalents(obj(r.talents), cls.id, level) : {}, talentVer: TALENT_VER,
     bar: secondRow(r.bar, Array.from({ length: BAR_SIZE }, (_, i) => { const b = list(r.bar, BAR_SIZE)[i]; return typeof b === 'string' && (own(ABILITIES, b) || b.startsWith('item:') && own(ITEMS, b.slice(5))) ? b : null; }), { classId: cls.id, race: r.race, level }),
-    home: own(POIS_, r.home)?.kind === 'city' ? r.home : START_CITY, seen: typeof r.seen === 'string' && /^[A-Za-z0-9+/=_-]{0,4096}$/.test(r.seen) ? r.seen : '',
+    home: own(POIS_, r.home)?.kind === 'city' ? r.home : startOf({ start }).home, start, seen: typeof r.seen === 'string' && /^[A-Za-z0-9+/=_-]{0,4096}$/.test(r.seen) ? r.seen : '',
     visited: ids(r.visited, (id) => own(POIS_, id)?.kind === 'city'), discovered: ids(r.discovered, (id) => own(POIS_, id)), profs, pvp: r.pvp === true, created: clamp(r.created, 0, now),
     hp: isNum(r.hp) ? r.hp : null, res: isNum(r.res) ? r.res : null, x: at ? r.x : null, y: at && isNum(r.y) ? r.y : null, z: at ? r.z : null, yaw: isNum(r.yaw) ? r.yaw : 0,
     foods: left(r.foods, 'item', ITEMS, (d) => d.food?.duration || 0).slice(0, FOOD_SLOTS).map(({ d, t }) => ({ item: d.id, left: t })), cooldowns,

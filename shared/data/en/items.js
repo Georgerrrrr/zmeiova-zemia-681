@@ -1,4 +1,5 @@
 // English items. Ladders are listed by tier 1..5, as in ../items.js.
+import veregava from './items-veregava.js';
 import accessories from './accessories.js';
 import { midEnglish } from '../mid-gear.js';
 const out = { ...accessories, ...midEnglish() };
@@ -16,11 +17,12 @@ fam('chest', ['Bone Scale Armor', 'Cut from hooves, as the ancestors did on the 
 add({
   on_sword: ['Sword of the Rampart', 'It held the gate. Now it holds on to you.'], on_axe: ["Ohsun's Axe", 'It cut the posts. It cuts harder heads too.'],
   on_staff: ['Staff of Fire Willow', 'It grew by the liman and remembers the water.'], on_dagger: ['Reed Knife', 'Quiet, thin, and always at hand.'], on_bow: ['Steppe Bow', 'Short, curved and furious. Made for the saddle.'],
+  ...veregava,
   on_cape: ['Cloak from Ongal', 'A whole spring with the herds, and not one drop inside.'], on_neck: ["Negavon's String of Stones", 'One stone for every night on watch.'],
   on_trinket: ['A Handful of Ongal Earth', 'Tied in a cloth, so you do not forget where you set out from.'], on_ring: ['Bridle Ring', 'The horse now grazes free. The ring stayed with you.'],
 });
 add({
-  start_sword: ['Battered Short Sword', 'It survived Ongal, but not the whetstone.'],
+  start_sword: ['Battered Short Sword', 'It survived two wars, but not the whetstone.'],
   start_club: ['Knotty Club', 'Still smells of dogwood and spring.'],
   start_staff: ["Shepherd's Crook", 'It once herded a flock. Now it will herd trouble.'],
   start_bow: ["Child's Bow", 'Every child of the steppe learns on one of these.'],
@@ -39,7 +41,7 @@ add({
   start_vestment: ["Acolyte's White Shirt", 'Washed in spring water so many times that it shines on its own.'],
   start_gown: ['Gray Pupil\'s Robe', 'The sleeves are long, so nobody sees that the hands still tremble.'],
   start_jacket: ['Dark Short Coat', 'Cannot be seen at night. By day, better not seen at all.'],
-  start_shoes: ['Old Tsarvuli', 'They have stepped in every puddle from Ongal to here.'],
+  start_shoes: ['Old Tsarvuli', 'They have stepped in every puddle on the way here.'],
   start_belt: ['Rope Belt', 'It holds up the breeches. That is its whole job.'],
   start_cuffs: ['Worn Wristguards', 'The bowstring no longer stings quite so much.'],
   start_gloves: ['Fingerless Gloves', 'So you can feel another man\'s knot.'],

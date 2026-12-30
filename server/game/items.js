@@ -1,5 +1,5 @@
 // Раница, чанти, екипировка, храна и отвари, занаяти, таланти, търговци, пътуване, кон.
-import { slotFor, EQUIP_SLOTS, FOOD_SLOTS, STATION_RANGE, INTERACT_RANGE, PROF_MAX, MAIN_PROFS, MOUNT_CAST_MS, POIS_ } from './refs.js';
+import { slotFor, EQUIP_SLOTS, FOOD_SLOTS, STATION_RANGE, INTERACT_RANGE, PROF_MAX, MAIN_PROFS, MOUNT_CAST_MS, POIS_, startOf, giftRide } from './refs.js';
 import { talentPointsAt, TALENT_GATE, profXpFor } from '../../shared/formulas.js';
 import { ITEMS } from '../../shared/data/items.js';
 import { RECIPES } from '../../shared/data/recipes.js';
@@ -205,7 +205,9 @@ export function installItems(G) {
     if (!p.gear) { world.recalc(p); world.toast(p, tx('Снаряжението ти се износи. Поправи го при търговец.'), 'error'); }
     else if (was > GEAR_LOW && p.gear <= GEAR_LOW) world.toast(p, tx('Снаряжението ти се износва. Поправи го при търговец.'), 'info');
   };
-  G.travelList = (p, e) => p.visited.filter((c) => c !== e.def.city).map((to) => ({ to, cost: travelCost(POIS_[e.def.city], POIS_[to]) }));
+  /** Подарената първа конска поща: от началното селище, веднъж, след края на началната история. */
+  const giftOf = (p, e) => { const to = e.def.city === startOf(p).id && giftRide(p, p.quests.done, p.visited); return to ? [{ to, cost: 0 }] : []; };
+  G.travelList = (p, e) => p.visited.filter((c) => c !== e.def.city).map((to) => ({ to, cost: travelCost(POIS_[e.def.city], POIS_[to]) })).concat(giftOf(p, e));
   G.on('travel', { state: 'game' }, (s, m) => {
     const p = s.player, e = npcFor(s, m.npc, (d) => d.role === 'travel');
     if (!e) return;

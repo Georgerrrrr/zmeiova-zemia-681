@@ -2,6 +2,7 @@
 // Умения на мобове: щети = power * damage (виж abilities.js).
 import { byId } from './util.js';
 import { stretch } from '../scale.js';
+import { when } from '../starts.js';
 /** Живот и щети в секунда на обикновен моб на ниво L. */
 /** Десетте малки места правят героя с около 10% по-силен; враговете са вдигнати наполовина от това, за да издържа и герой само със старите шест. */
 const GEAR_HP = 1.03, GEAR_DPS = 1.06;
@@ -13,12 +14,12 @@ const XP = (L) => 18 + 10 * L;
 const drop = (text) => text.split(' ').filter(Boolean).map((p) => { const [item, chance, q = '1'] = p.split(':'), [min, max = min] = q.split('-').map(Number); return { item, chance: +chance, min, max }; });
 
 /** Чанти: падат навсякъде по малко, в Лудогорие (първата област) много по-често, големите са от елити и босове. */
-const NOVICE_BAGS = { ongal_gligan: 'bag_6:0.1 bag_8:0.04', ongal_valk: 'bag_6:0.1 bag_8:0.05', ongal_smok: 'bag_6:0.08 bag_8:0.03', ongal_razuznavach: 'bag_6:0.12 bag_8:0.05', ongal_stratiot: 'bag_6:0.1 bag_8:0.06', ongal_kentarh: 'bag_10:0.5 bag_12:0.3', ongal_kosuta: 'bag_6:0.03', ongal_orel: 'bag_6:0.05', ongal_elen: 'bag_6:0.05', ongal_edinak: 'bag_8:0.08 bag_10:0.02', ongal_sekach: 'bag_8:0.08 bag_10:0.02', ongal_podpalvach: 'bag_6:0.1 bag_8:0.06', ongal_begach: 'bag_8:0.1 bag_10:0.04', ongal_konnik: 'bag_8:0.1 bag_10:0.04', ongal_dezertyor: 'bag_8:0.1 bag_10:0.04', gligan: 'bag_6:0.1 bag_8:0.04', valk: 'bag_6:0.1 bag_8:0.06 bag_10:0.02', stopan: 'bag_8:0.08 bag_10:0.03', nava: 'bag_8:0.08 bag_10:0.04', karakondzhulche: 'bag_8:0.1 bag_10:0.06 bag_12:0.01',
+const NOVICE_BAGS = { ver_nadziratel: 'bag_8:0.1 bag_10:0.04', ver_lupin: 'bag_10:0.5 bag_12:0.3', ver_gligan: 'bag_6:0.1 bag_8:0.04', ver_valk: 'bag_6:0.1 bag_8:0.05', ver_smok: 'bag_6:0.08 bag_8:0.03', ver_kosuta: 'bag_6:0.03', ver_elen: 'bag_6:0.05', ver_skamar: 'bag_6:0.1 bag_8:0.06 bag_10:0.02', ver_mechka: 'bag_8:0.08 bag_10:0.02', ver_edinak: 'bag_8:0.08 bag_10:0.02', ongal_gligan: 'bag_6:0.1 bag_8:0.04', ongal_valk: 'bag_6:0.1 bag_8:0.05', ongal_smok: 'bag_6:0.08 bag_8:0.03', ongal_razuznavach: 'bag_6:0.12 bag_8:0.05', ongal_stratiot: 'bag_6:0.1 bag_8:0.06', ongal_kentarh: 'bag_10:0.5 bag_12:0.3', ongal_kosuta: 'bag_6:0.03', ongal_orel: 'bag_6:0.05', ongal_elen: 'bag_6:0.05', ongal_edinak: 'bag_8:0.08 bag_10:0.02', ongal_sekach: 'bag_8:0.08 bag_10:0.02', ongal_podpalvach: 'bag_6:0.1 bag_8:0.06', ongal_begach: 'bag_8:0.1 bag_10:0.04', ongal_konnik: 'bag_8:0.1 bag_10:0.04', ongal_dezertyor: 'bag_8:0.1 bag_10:0.04', gligan: 'bag_6:0.1 bag_8:0.04', valk: 'bag_6:0.1 bag_8:0.06 bag_10:0.02', stopan: 'bag_8:0.08 bag_10:0.03', nava: 'bag_8:0.08 bag_10:0.04', karakondzhulche: 'bag_8:0.1 bag_10:0.06 bag_12:0.01',
   razboinik: 'bag_6:0.14 bag_8:0.12 bag_10:0.06 bag_12:0.02', kosuta: 'bag_6:0.03', voivoda_dragul: 'bag_10:0.5 bag_12:0.35 bag_16:0.05', krivozub: 'bag_10:0.6 bag_12:0.3 bag_16:0.05', boss_karakondzhul: 'bag_12:0.6 bag_16:0.15' };
-const bagsOf = (id, human, o) => NOVICE_BAGS[id] || (o.behavior === 'escort' ? '' : o.boss ? 'bag_12:0.5 bag_16:0.4' : o.elite ? 'bag_10:0.35 bag_12:0.25 bag_16:0.05' : human ? 'bag_8:0.04 bag_10:0.03 bag_12:0.012' : 'bag_6:0.02 bag_8:0.015 bag_10:0.008');
+const bagsOf = (id, human, o) => NOVICE_BAGS[id] || (o.behavior === 'escort' || o.ally ? '' : o.boss ? 'bag_12:0.5 bag_16:0.4' : o.elite ? 'bag_10:0.35 bag_12:0.25 bag_16:0.05' : human ? 'bag_8:0.04 bag_10:0.03 bag_12:0.012' : 'bag_6:0.02 bag_8:0.015 bag_10:0.008');
 
 /** Населеност на дивото по области: числата в списъците са съотношения между видовете, това ги прави бройки в света. */
-const WILD = { ongal: 4, ludogorie: 5.5, coast: 4.1, danube: 10.9, balkan: 6.0, thrace: 10.5, strandzha: 4.9, rhodope: 8.6, rila: 6.2 };
+const WILD = { ongal: 4, veregava: 1, ludogorie: 5.5, coast: 4.1, danube: 10.9, balkan: 6.0, thrace: 10.5, strandzha: 4.9, rhodope: 8.6, rila: 6.2 };
 /** Самотници и стадни: най-голямата група. Четворки има само в лагери и бърлоги (ai-spawn.js). */
 const SOLO = [1, 2], HERD = [1, 3], PACK = [1, 4];
 function mob(id, name, level, regions, count, shape, colors, loot, o = {}) {
@@ -59,7 +60,7 @@ const BLUES = [
 /** Рядкост на вида спрямо сто създания по света: колкото по-малко са, толкова по-добра плячка (вълците 0.5, най-редките 5). */
 export const rarity = (count) => Math.min(5, Math.max(0.5, 100 / Math.max(1, count)));
 function smallLoot(m) {
-  if (m.behavior === 'escort' || m.behavior === 'passive' || m.dungeon && !m.elite && !m.boss) return [];
+  if (m.ally || m.behavior === 'escort' || m.behavior === 'passive' || m.dungeon && !m.elite && !m.boss) return [];
   const own = SPECIAL[m.id]; if (m.boss) return m.dungeon ? [] : pick('special', 0.45, own);
   const tier = TIER_FROM.filter((il) => il <= Math.max(2, m.level[1])).length, [body, ...jewels] = (CARRY[m.model.shape] || 'leather trinket_a').split(' ');
   const common = [...BODY.map((s) => `${body}_${s}_${tier}`), ...jewels.map((j) => `${j}_${tier}`)].join(' ');
@@ -87,6 +88,19 @@ const ONGAL = [
   mob('ongal_begach', 'Изостанал ромеец', [4.5, 5.5], ['ongal'], 9, 'humanoid', ['#7a4a34', '#a89868'], 'bread:0.4 leather:0.4 copper_ore:0.5:1-2 linen:0.3', { poi: ['ongal_dol'], aggro: 10, armor: 6, model: { weapon: 'sword' } }),
   mob('ongal_kobila', 'Кобила от дружината', [2, 3], ['ongal'], 6, 'horse', ['#6a4028', '#1e1610'], '', { behavior: 'escort', aggro: 0, pack: HERD, poi: ['ongal_podkova'], xp: 0, gold: [0, 0], speed: 6, model: { herd: true } }), // пасе край юртите в „Подковата“, никой не я бие
   mob('ongal_kentarh', 'Кентарх Мариан', [5, 5], ['ongal'], 1, 'humanoid', ['#b82a2a', '#f0d070'], 'sword_2:0.3 heavy_head_2:0.25 copper_ingot:1:2-3 potion_heal_1:0.6:1-2', { poi: ['romei_stan'], elite: true, xp: 0.6, hp: 1.3, dps: 0.6, as: 2.4, armor: 8, model: { weapon: 'sword', scale: 1.12 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
+];
+/** Верегава: началото на славяните, нива 1–10. До селото са зверовете за 1–4, край реката смоковете, навътре в гората скамарите, най-далеч мечките и единаците. */
+const VEREGAVA = [
+  mob('ver_kosuta', 'Горска кошута', [1, 2], ['veregava'], 7, 'deer', ['#a06a38', '#efe0c4'], 'meat:1:1-2 hide:0.9 horn:0.08', { habitat: 'open', ...passive, hp: 0.46, dps: 0.4, speed: 5, xp: 0.6 }),
+  mob('ver_gligan', 'Горски глиган', [1, 2], ['veregava'], 16, 'boar', ['#463628', '#80684c'], 'meat:0.9:1-2 hide:0.8 fang:0.15 bone:0.4', { ...neutral, dps: 0.74, respawn: 35, model: { scale: 0.85 } }),
+  mob('ver_valk', 'Вълк от прохода', [1, 3], ['veregava'], 16, 'wolf', ['#6e6a62', '#c4beb0'], 'hide:0.7 wool:0.7:1-2 fang:0.3 meat:0.4 bone:0.3', { habitat: 'forest', dps: 1.05, as: 1.7, speed: 6.2 }),
+  mob('ver_smok', 'Речен смок', [2, 3.5], ['veregava'], 9, 'drake', ['#3f5f52', '#a8b070'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4 reed:0.4:1-2', { pack: SOLO, habitat: 'water', ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
+  mob('ver_elen', 'Планински елен', [2.5, 4], ['veregava'], 9, 'deer', ['#6e4628', '#e0ceac'], 'horn:0.7 meat:1:1-3 hide:0.9 bone:0.6', { pack: SOLO, habitat: 'forest', ...neutral, hp: 0.9, dps: 0.85, speed: 6, model: { scale: 1.12 } }),
+  mob('ver_skamar', 'Скамар', [3, 4.5], ['veregava'], 14, 'humanoid', ['#4e4636', '#8a5a34'], 'bread:0.3 linen:0.35 leather:0.3 thread:0.3', { habitat: 'forest', aggro: 10, hp: 0.95, dps: 0.95, armor: 4, model: { weapon: 'axe' } }), // балканските разбойници от изворите (VI и VIII век)
+  mob('ver_nadziratel', 'Надзирател на Лупин', [4.5, 5.5], ['veregava'], 7, 'humanoid', ['#3e3630', '#7a3a2a'], 'copper_ore:0.5:1-2 leather:0.4 bread:0.3', { poi: ['ver_salove'], aggro: 8, armor: 5, model: { weapon: 'mace' } }),
+  mob('ver_lupin', 'Лупин', [5, 5], ['veregava'], 1, 'humanoid', ['#5a2a2a', '#c8a050'], 'axe_2:0.3 leather_chest_2:0.25 copper_ingot:1:2-3 potion_heal_1:0.6:1-2', { poi: ['ver_salove'], elite: true, xp: 0.6, hp: 1.25, dps: 0.52, as: 2.4, armor: 8, model: { weapon: 'axe', scale: 1.12 }, abilities: ab(['mob_slam', 10], ['mob_howl', 15, 0.4]) }),
+  mob('ver_mechka', 'Хемуска мечка', [4, 5.5], ['veregava'], 7, 'bear', ['#4a3422', '#8a6a48'], 'meat:1:1-3 hide:0.9:1-2 fang:0.4 bone:0.5', { pack: SOLO, habitat: 'forest', ...neutral, dps: 0.95 }),
+  mob('ver_edinak', 'Сив единак', [4, 5.5], ['veregava'], 7, 'wolf', ['#54524e', '#a8a298'], 'hide:0.9 wool:0.8:1-2 fang:0.5 meat:0.5 bone:0.4', { pack: SOLO, habitat: 'forest', as: 1.7, speed: 6.2, model: { scale: 1.08 } }),
 ];
 // Водачите в главната история (Драгул, Едноухия, Леонтий, змеиците) са по силите на сам герой едно ниво над поръката; страничните искат приятел (tests/data.test.js).
 const LUDOGORIE = [
@@ -163,6 +177,7 @@ const ELITES = [
 // Пътници за ескорт: не се раждат сами (count 0), вика ги world.ai.startEscort. model.sex/kid/race са за облика.
 const traveler = (id, name, L, region, colors, model, o = {}) => mob(id, name, [L, L], [region], 0, 'humanoid', colors, '', { behavior: 'escort', aggro: 0, leash: 400, speed: 3.4, hp: 3.2, dps: 0.35, armor: 6, xp: 0, gold: [0, 0], ...o, model: { weapon: 'unarmed', race: 'slav', sex: 'm', ...model } });
 const TRAVELERS = [
+  ...when('veregava', [mob('ver_konnik', 'Воин на Сабан', [3.5, 4.5], ['veregava'], 0, 'humanoid', ['#8a3a2e', '#caa05a'], '', { behavior: 'neutral', ally: true, aggro: 0, leash: 400, xp: 0, gold: [0, 0], hp: 0.8, dps: 0.3, armor: 8, model: { weapon: 'sword', race: 'bulgar', sex: 'm' } }), traveler('putnik_vitan', 'Витан', 5, 'veregava', ['#8a6a4a', '#d8c8a0'], {}), traveler('putnik_radenka', 'Раденка', 5, 'veregava', ['#b85a4a', '#efe0c0'], { sex: 'f', kid: true, scale: 0.68 })]),
   traveler('putnik_irna', 'Ирна с покъщнината', 5, 'ongal', ['#a8583a', '#e8d8b0'], { race: 'bulgar', sex: 'f' }),
   traveler('putnik_malka', 'Малка с кошницата', 3, 'ongal', ['#c8b080', '#a03028'], { sex: 'f', kid: true, scale: 0.68 }),
   traveler('putnik_kulin', 'Кулин Каменоделеца', 5.5, 'ludogorie', ['#8a7a60', '#c8b890'], { race: 'bulgar' }),
@@ -233,7 +248,7 @@ const DUNGEON = [
   lord('krepost', SUNK, true)('d_boss_mornik', 'Морникът', 17, 'troll', ['#3a7a80', '#b8f0e0'], 'black_pearl:1:4-8 dragonglass:1:3-6 silver_ingot:1:4-8 potion_heal_4:0.6:1-2', 'u_mornik_legs u_mornik_bow u_mornik_staff u_mornik_vest', 'e_mornik_trident e_mornik_cape e_mornik_pearl', 1.9,
     ab(['d_mornik_anchor', 10], ['d_mornik_wave', 14], ['d_mornik_whirl', 18], ['d_mornik_depths', 20], ['d_mornik_call', 36, 0.6])),
 ];
-const ALL = [...ONGAL, ...LUDOGORIE, ...COAST, ...DANUBE, ...BALKAN, ...THRACE, ...STRANDZHA, ...RHODOPE, ...RILA, ...ELITES, ...TRAVELERS, ...BOSSES, ...DUNGEON];
+const ALL = [...ONGAL, ...when('veregava', VEREGAVA), ...LUDOGORIE, ...COAST, ...DANUBE, ...BALKAN, ...THRACE, ...STRANDZHA, ...RHODOPE, ...RILA, ...ELITES, ...TRAVELERS, ...BOSSES, ...DUNGEON];
 /** Скоростите по-горе са спрямо тичане 6 м/с; героите вече тичат с 5, затова всички врагове се забавят със същия дял. */
 const PACE = 5 / 6;
 for (const m of ALL) { m.loot.push(...smallLoot(m)); m.speed = Math.round(m.speed * PACE * 100) / 100; }

@@ -1,6 +1,6 @@
 // Рендер на света: терен, вода, небе, светлина, мъгла, растителност, селища. Собственик: world-smith.
 import * as THREE from 'three';
-import { heightAt, regionAt, waterAt, innAt } from '../../shared/world.js';
+import { heightAt, landscapeAt, waterAt, innAt } from '../../shared/world.js';
 import { dayFraction } from '../../shared/constants.js';
 import { U, dayAt } from './world-atmo.js';
 import { baseQuality } from '../core/quality.js';
@@ -92,7 +92,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   const foc = new THREE.Vector3();
   return {
     update(dt, focus, timeMs) {
-      foc.set(focus.x, focus.y ?? heightAt(focus.x, focus.z), focus.z); region = regionAt(foc.x, foc.z);
+      foc.set(focus.x, focus.y ?? heightAt(focus.x, focus.z), focus.z); region = landscapeAt(foc.x, foc.z);
       U.uTime.value = (U.uTime.value + dt) % 36000; U.uFocus.value.copy(foc); U.uCam.value.copy(camera.position);
       if (dungeons.update(dt, foc)) { aim(foc); T.hd.update(dt, region); return; } // под земята горният свят не струва нищо
       light(foc, timeMs, dt); terrain.update(camera.position, q === 'low' ? 3 : 5); water.update(camera, foc, scene);

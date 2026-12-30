@@ -16,7 +16,25 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
     const c = POIS[o.poi]; live.set(id, { id, o, at, c, wave: Math.min(wave || 0, o.waves.length - 1), foes: [], next: world.now + DEFEND.first, seen: world.now, fighting: false });
     world.defendNote?.(team(live.get(id)), 'start', live.get(id));
   }
-  function stop(D) { for (const e of D.foes) if (!e.dead && world.entities.get(e.id) === e) drop(e); live.delete(D.id); }
+  const alive = (e) => !e.dead && world.entities.get(e.id) === e;
+  /** Свои бойци до защитниците: преди вълна from броят им се допълва. Ничия плячка, водят се на най-близкия герой. */
+  function help(D, who) {
+    const def = D.o.allies && D.wave >= (D.o.from || 0) && MOBS[D.o.allies[0]]; if (!def) return;
+    D.allies = (D.allies || []).filter(alive);
+    for (let i = D.allies.length; i < D.o.allies[1]; i++) {
+      const o = who[i % who.length], a = (D.o.dir || 0) + Math.PI + (i % 2 ? 0.7 : -0.7), x = o.x + Math.sin(a) * 5, z = o.z + Math.cos(a) * 5, ok = isWalkable(x, z);
+      const e = make(def, Math.max(def.level[0], Math.min(def.level[1], o.level)), ok ? x : o.x, ok ? z : o.z); e.owner = o.id; e.state = 'pet'; e.noReward = true; e.expires = world.now + 240000; roamers.add(e); world.add(e); D.allies.push(e);
+    }
+  }
+  /** Удрят най-близкия враг, а стопанинът им се сменя, ако е паднал или си е тръгнал. */
+  function lead(D, who, foes) {
+    if (!D.allies?.length || !who.length) return;
+    for (const e of D.allies) if (alive(e)) {
+      if (!who.some((p) => p.id === e.owner)) e.owner = who.reduce((a, b) => (dist2d(b, e) < dist2d(a, e) ? b : a)).id;
+      if (foes.length && !foes.some((f) => f.id === e.target)) e.target = foes.reduce((a, b) => (dist2d(b, e) < dist2d(a, e) ? b : a)).id;
+    }
+  }
+  function stop(D) { for (const e of D.allies || []) if (alive(e)) drop(e); for (const e of D.foes) if (!e.dead && world.entities.get(e.id) === e) drop(e); live.delete(D.id); }
 
   /** Идват откъм врага: една дъга пред мястото, вън от сигурната зона, и тръгват право към защитниците. */
   function send(D, who) {
@@ -41,12 +59,12 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
       if (D.fighting) {
         const left = D.foes.filter((e) => !e.dead && world.entities.get(e.id) === e);
         for (const e of left) if (who.length && e.state !== 'chase') { const p = who.reduce((a, b) => (dist2d(b, e) < dist2d(a, e) ? b : a)); if (combat.canAttack(e, p)) { e.state = 'idle'; e.threat.set(p.id, 1); engage(e, p, true); } }
-        if (left.length) continue;
+        lead(D, who, left); if (left.length) continue;
         D.fighting = false; D.foes = []; D.next = world.now + DEFEND.rest; D.wave++;
         world.defendDone?.(who, D);
-        if (!team(D).length) { live.delete(D.id); continue; }
+        if (!team(D).length) { for (const e of D.allies || []) if (alive(e)) e.expires = world.now + 8000; live.delete(D.id); continue; }
         D.wave = Math.min(D.wave, D.o.waves.length - 1);
-      } else if (who.length && world.now >= D.next) { D.fighting = true; world.defendNote?.(who, 'wave', D); send(D, who); if (!D.foes.length) { D.fighting = false; D.next = world.now + DEFEND.rest; } }
+      } else if (who.length && world.now >= D.next) { D.fighting = true; world.defendNote?.(who, 'wave', D); send(D, who); help(D, who); if (!D.foes.length) { D.fighting = false; D.next = world.now + DEFEND.rest; } }
     }
   }
   return { start, stop, tick, live };

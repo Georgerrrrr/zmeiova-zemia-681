@@ -1,17 +1,16 @@
 // Странноприемници (дом и връщане у дома) и конска поща между градовете.
 import { rideRoute, ridePose, ROB } from '../../shared/ride.js';
 import { INNS, heightAt, isWalkable, inSafeZone } from '../../shared/world.js';
-import { POIS_ } from './refs.js';
-import { START_CITY } from '../../shared/world.js';
+import { POIS_, startOf } from './refs.js';
 import { tx } from './text.js';
 
 /** Докато те возят, тези команди чакат да слезеш. */
 export const RIDE_BUSY = new Set(['attack', 'cast', 'use', 'mount', 'gather', 'interact', 'travel', 'bind', 'trade', 'duel', 'emote', 'dodge', 'craft', 'vendor', 'quest', 'lootOpen', 'lootTake', 'inspect', 'admin', 'dungeonEnter', 'dungeonLeave', 'altar']);
 
 export function installRide(G) {
-  const { world } = G, innOf = (city) => INNS.find((n) => n.city === city) || INNS.find((n) => n.city === START_CITY);
+  const { world } = G, innOf = (p) => INNS.find((n) => n.city === p.home) || INNS.find((n) => n.city === startOf(p).home);
   // ---------- дом
-  G.homeOf = (p) => { const n = innOf(p.home); return n ? { city: n.city, x: Math.round(n.x * 10) / 10, z: Math.round(n.z * 10) / 10 } : null; };
+  G.homeOf = (p) => { const n = innOf(p); return n ? { city: n.city, x: Math.round(n.x * 10) / 10, z: Math.round(n.z * 10) / 10 } : null; };
   G.on('bind', { state: 'game' }, (s, m) => {
     const p = s.player, e = G.npcFor(s, m.npc, (d) => d.role === 'inn'); if (!e) return;
     if (p.home === e.def.city) return s.error(tx('Тук вече ти е домът.'));
@@ -19,7 +18,7 @@ export function installRide(G) {
     world.toast(p, tx('{poi} вече е твоят дом. „Път към дома“ ще те връща тук.', { poi: ['POIS', p.home] }), 'level');
   });
   world.goHome = (p) => {
-    const n = innOf(p.home); if (!n) return; let x = n.spot.x, z = n.spot.z;
+    const n = innOf(p); if (!n) return; let x = n.spot.x, z = n.spot.z;
     for (let i = 0; i < 8; i++) { const a = Math.random() * 6.28, X = n.spot.x + Math.sin(a) * 0.8, Z = n.spot.z + Math.cos(a) * 0.8; if (isWalkable(X, Z)) { x = X; z = Z; break; } } // двама не се появяват един в друг
     world.emit({ k: 'homeGo', id: p.id, x: p.x, y: p.y, z: p.z }, p.x, p.z);
     p.yaw = n.spot.yaw; world.place(p, x, heightAt(x, z), z); world.emit({ k: 'homeCome', id: p.id }, x, z);

@@ -3,6 +3,7 @@
 import { byId } from './util.js';
 import { accessories } from './accessories.js';
 import { ongalGear } from './ongal-gear.js';
+import { veregavaGear } from './veregava-gear.js';
 import { midGear } from './mid-gear.js';
 import { stretch } from '../scale.js';
 
@@ -84,7 +85,7 @@ function gear(id, family, tier, quality, name, desc, o = {}) {
 const ladder = (base, family, rows, o) => rows.map(([name, desc], i) => gear(`${base}_${i + 1}`, family, i + 1, i ? 1 : 0, name, desc, o));
 
 const START = [
-  gear('start_sword', 'sword', 0, 0, 'Очукан къс меч', 'Преживял Онгъла, но не и точиларя.'),
+  gear('start_sword', 'sword', 0, 0, 'Очукан къс меч', 'Преживял две войни, но не и точиларя.'),
   gear('start_club', 'mace', 0, 0, 'Чепат кривак', 'Още мирише на дрян и на пролет.'),
   gear('start_staff', 'staff', 0, 0, 'Овчарска гега', 'С нея са пасли стадо. Сега ще пасе беди.', { legacy: true }),
   gear('start_bow', 'bow', 0, 0, 'Детски лък', 'С такъв се учи всяко дете от степта.'),
@@ -103,7 +104,7 @@ const START = [
   gear('start_vestment', 'cloth', 0, 0, 'Бяла риза на послушник', 'Прана в изворна вода толкова пъти, че сама свети.', { slot: 'chest' }),
   gear('start_gown', 'cloth', 0, 0, 'Сива ученическа дреха', 'Ръкавите са дълги, за да не се вижда, че ръцете още треперят.', { slot: 'chest' }),
   gear('start_jacket', 'leather', 0, 0, 'Тъмен къс кожух', 'Нощем не се вижда. Денем по-добре да не се вижда.', { slot: 'chest' }),
-  gear('start_shoes', 'cloth', 0, 0, 'Стари цървули', 'Стъпили са във всяка локва от Онгъла дотук.', { slot: 'feet' }),
+  gear('start_shoes', 'cloth', 0, 0, 'Стари цървули', 'Стъпили са във всяка локва по пътя дотук.', { slot: 'feet' }),
   gear('start_belt', 'cloth', 0, 0, 'Въжен пояс', 'Държи гащите. Това му е цялата работа.', { slot: 'waist' }),
   gear('start_cuffs', 'leather', 0, 0, 'Протрити накитници', 'Тетивата вече не щипе толкова.', { slot: 'wrist' }),
   gear('start_gloves', 'leather', 0, 0, 'Ръкавици без пръсти', 'За да усещаш чуждия възел.', { slot: 'hands' }),
@@ -466,7 +467,7 @@ const MISC = [
   mat('saddle_horse', 'Оседлан степен кон', 'saddle', '#8a5f34', 20, 'Нисък, рошав и неуморим. Викаш го и идва. Иска ниво 9.', { type: 'misc', quality: 2, stack: 1, level: 5 }),
   mat('martenitsa', 'Бяло-червен конец', 'thread', '#e0404a', 1, 'Вързан от Аспарух на крака на сокола. Носи здраве.', { type: 'misc', quality: 1, stack: 5 }),
 ];
-const ALL = [...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...NAMED, ...DUNGEON, ...REWARD, ...accessories(gear, ladder), ...ongalGear(gear), ...midGear(gear), ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...BAGS, ...LEGACY, ...MISC];
+const ALL = [...START, ...LADDERS, ...MASTER, ...BOSS, ...LEGEND, ...NAMED, ...DUNGEON, ...REWARD, ...accessories(gear, ladder), ...ongalGear(gear), ...veregavaGear(gear), ...midGear(gear), ...TOOLS, ...MATERIALS, ...TROPHIES, ...FOODS, ...POTIONS, ...BAGS, ...LEGACY, ...MISC];
 // дотук level е мястото по кривата на силата; оттук нататък е нивото, което играчът вижда
 for (const it of ALL) it.level = stretch(it.level);
 export const ITEMS = byId(ALL);

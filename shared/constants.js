@@ -12,6 +12,7 @@ export const TICK_HZ = 20;               // симулация
 export const SNAP_HZ = 10;               // снимки към клиента
 export const VIEW_RADIUS = 110;          // interest radius за същества
 export { MAX_LEVEL } from './scale.js';
+import { when } from './starts.js';
 export const INV_SIZE = 40;
 export const CHEST_SIZE = 24;
 export const PARTY_MAX = 5;
@@ -44,6 +45,7 @@ export function slotFor(equipment, it, ITEMS, want) {
   return worth(all[1]) < worth(all[0]) ? all[1] : all[0];
 }
 // Области (зони). Нивата са ориентир за мобове/ресурси.
+// Малките начални области на родовете ги има само когато са включени (data/starts.js); на вид са като областта, в която лежат.
 export const REGIONS = {
   ongal:     { name: 'Онгъл', sub: 'Първият стан, лето 680', level: [1, 10], color: '#8fb05a' },
   ludogorie: { name: 'Лудогорие', sub: 'Земята на Аспарух', level: [10, 13], color: '#6fae4a' },
@@ -55,6 +57,7 @@ export const REGIONS = {
   rhodope:   { name: 'Родопи', sub: 'Планината на Орфей', level: [30, 36], color: '#4a6f8a' },
   rila:      { name: 'Рила и Пирин', sub: 'Царството на змея', level: [34, 40], color: '#cfe0ee' },
   sea:       { name: 'Черно море', sub: 'Понт Евксински', level: [1, 40], color: '#2f6fa8' },
+  ...when('veregava', { veregava: { name: 'Верегава', sub: 'Старият проход под Хемус, лято 680', level: [1, 10], color: '#6f9a55' } }),
 };
 export const QUALITY = [
   { name: 'Обикновен', color: '#ffffff' },

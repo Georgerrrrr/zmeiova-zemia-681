@@ -314,7 +314,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
       if (o.call) callTick(o, dt);
       if (o.h && o.dist < 20 && o.M.a?.wear && (Q === 'high' || Q === 'ultra') && Math.random() < dt * 1.4) glint(o, p);
       if (o.h) {
-        sph.center.set(p.x, p.y + o.M.h * 0.5 * o.M.scale, p.z); sph.radius = o.M.r * 1.4 * o.M.scale + (o.ch ? 4 : o.mounted ? 1.2 : 0); const vis = fr.intersectsSphere(sph) && o.dist < 170; o.g.visible = (vis || o.dist < 30) && !(o.id === selfId && selfHidden);
+        sph.center.set(p.x, p.y + o.M.h * 0.5 * o.M.scale, p.z); sph.radius = o.M.r * 1.4 * o.M.scale + (o.ch ? 4 : o.mounted ? 1.2 : 0); const vis = fr.intersectsSphere(sph) && o.dist < (o.e.kind === 'npc' || o.e.kind === 'life' ? 260 : 170); o.g.visible = (vis || o.dist < 30) && !(o.id === selfId && selfHidden);
         const d = o.dist, near = Q === 'low' ? 0.6 : Q === 'high' || Q === 'ultra' ? 1.4 : 1; o.acc += dt; const step = !vis ? 0.3 : o.id === selfId || o.first ? 0 : d < 20 * near ? 0 : d < 38 * near ? 1 / 32 : d < 70 * near ? 1 / 16 : 1 / 8;
         const wl = o.id === selfId || d < 14 * near * crowd ? 0 : d > 17 * near * crowd ? 1 : o.lod; if (wl !== o.lod && o.lod >= 0 && !o.dirty && queue.length < 3) { const key = o.M.key + '|' + LODQ[Q][wl]; if (cache.has(key)) setLod(o, wl); else { o.dirty = true; queue.push(o); } }
         if (o.acc >= step - 0.004) {
