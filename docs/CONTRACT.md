@@ -443,7 +443,7 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 **Поръки** (`shared/data/quests/nachalo.js`): `q_n_rog > q_n_senkya > q_n_gnezdo > q_n_ogan > q_n_ime > q_n_polet > q_on_hands`; старите герои получават само `q_n_dar` от Тамира. Нови полета на QUEST:
 - `spine:true`: гръбнакът; само за герои, създадени с него. Стар герой ги няма и `requires` към тях не го спира. Отказът (`abandon`) ги започва отначало, вместо да ги махне.
 - `auto:true`: завършва сама, щом е готова; `next: id`: следващата идва веднага. `day: 0..1`: кой час показва екранът на този играч, докато поръката е активна (0 полунощ, 0.25 изгрев); сървърният час не се пипа.
-- Цели: `take {poi, sec, what}` (стой горе в гнездото sec секунди), `hatch {poi, dx, dz, r}`, `polet {poi, dx, dz, r}`; `defend` вече може да има `dx, dz, r, place` (място спрямо poi и името му), `after:true` (чак след предишните цели), `first` (ms до първата вълна), `say`.
+- Цели: `take {poi, sec, what}` (стой горе в гнездото sec секунди), `hatch {poi, dx, dz, r}`, `polet {poi, dx, dz, r}`; `defend` вече може да има `dx, dz, r, place` (място спрямо poi и името му), `after:true` (чак след предишните цели), `first` (ms до първата вълна), `xp` (дял от опита за враг), `loose` (зверовете наоколо остават), `say`, `scena` (събитие след последната вълна).
 - Местата са в `shared/nachalo.js`: `OGAN {x,z,r}` (крайният огън, на изток от юртите, вън от сигурната зона) и `PATEKA`.
 
 **Клиент**: часът на екрана, движението по полета и пускането на сцените от `ev:scena` в `client/js/main.js` ги прави server-core; `SCENES`, рисуването и прозорецът за име са на character-artist.
