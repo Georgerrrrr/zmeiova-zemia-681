@@ -62,7 +62,7 @@ function geo(low) {
     for (const s of [-1, 1]) bone(g, [[0, 0, s * 1.1 * k, 0.42 * k], [0.15, 0.06, s * 1.9 * k, 0.3 * k], [0.4, -0.1, s * 2.7 * k, 0.24 * k], [0.5, -0.5, s * 3.1 * k, 0.12 * k]], low ? 5 : 7); g.pop();
   }
   { // падналото ребро: горната му страна е там, където се стъпва
-    const F = FALLEN, dx = F.x1 - F.x, dz = F.z1 - F.z, pts = []; g.mat('marble', IVORY, 0.05, 0.4); for (let i = -2; i <= m + 1; i++) { const t = i / m, r = F.w * 0.56 * (1 - Math.max(0, t) * 0.12); pts.push([F.x + dx * t - X, F.y0 + (F.y1 - F.y0) * t - r * 0.9, F.z + dz * t - Z, r]); } bone(g, pts, n, 0.95);
+    const F = FALLEN, dx = F.x1 - F.x, dz = F.z1 - F.z, pts = []; g.mat('marble', IVORY, 0.05, 0.4); for (let i = -2; i <= m; i++) { const t = i / m, r = F.w * 0.56 * (1 - Math.max(0, t) * 0.12); pts.push([F.x + dx * t - X, F.y0 + (F.y1 - F.y0) * t - r * 0.9, F.z + dz * t - Z, r]); } bone(g, pts, n, 0.95);
     g.mat('marble', OLD, 0, 0.4); const e = [F.x1 - X, F.y1, F.z1 - Z]; for (const s of [-1, 1]) bone(g, [[e[0] + s * 2.6, -3, e[2] - 2.6, 0.75], [e[0] + s * 1.4, 1, e[2] - 1.7, 0.55], [e[0] + s * 0.4, F.y1 - 0.7, e[2] - 0.9, 0.42]], n); // стои на две кости от дъното
     clawMarks(g, F, dx, dz); nest(g, low, n);
   }
