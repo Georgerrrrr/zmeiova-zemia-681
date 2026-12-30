@@ -2,9 +2,15 @@
 
 Пакетът идва от `.github/workflows/store.yml` (artifact „Microsoft-Store“). Версията му е 1.3.N за игра 0.3.N.
 
-- **Category:** Games → Role playing. **Price:** Free. **Privacy policy:** https://github.com/Georgerrrrr/zmeiova-zemia-681/blob/main/docs/PRIVACY.md
+- **Category:** Games → Role playing. **Price:** Free. **Privacy policy:** https://priyateli-681.zmeiova-zemia.workers.dev/privacy
+- **Search terms (до 7):** RPG, fantasy, multiplayer, folklore, Bulgaria, medieval, open world
+- **Правила за поведение:** https://priyateli-681.zmeiova-zemia.workers.dev/rules (и в менюто на играта, и на началния екран)
+- **Възрастова оценка (IARC), вярно за играта:** фентъзи насилие без кръв; играчите си пишат свободно в чат и се виждат (да); имена от играчите (да); докладване и заглушаване (да); споделяне на местоположение (не); покупки, хазарт, реклами (не).
+- **Живо генериране с ИИ (11.16):** не. Гласовете и рисунките са направени предварително.
+- **Картинки:** `store/` в частното хранилище: 8 кадъра 1920×1080, плакат 1440×2160, квадрат 1080×1080, икона 300×300, широка картина 1920×1080.
+- **Други езици:** `docs/STORE-EZICI.md`.
 - **runFullTrust, защо:** The game is a packaged Win32 (Electron) desktop application. It needs full trust to run its local game server, which lets players host a world for their friends.
-- **Бележка за проверяващия:** Create any account name and password on the first screen (it is stored locally), then choose to play alone. No online account is needed. The optional "invite link" uses the bundled Cloudflare Tunnel client, started only when the player hosts a world for friends.
+- **Бележка за проверяващия:** The app opens in the language of Windows (English or Bulgarian); change it in Settings on the start screen. 1) On the start screen open "New account" and enter any name and password. The account is created on this computer, no email is asked. With internet access the app also registers the name with our friends list service. 2) To test without a server choose "Solo" and press "Play": a local world starts and works offline. 3) "Official world" is our shared online world. The first visit creates an account there with the same name; no second password is needed. If the button reads "Closed", that world is offline at the moment and everything else still works. 4) "With friends" starts a world on this computer and makes a temporary invite link with the bundled Cloudflare Tunnel client, which runs only in this mode. 5) Account deletion: click the account name on the start screen → "Delete account", or in the official world use Account on the hero screen. It needs the official world to be running. Players can write to each other in the text chat: click a player's name in the chat to mute or report them; the code of conduct is linked on the start screen and in the game menu. All speech is machine generated.
 
 ## Автоматично качване на новите версии
 Готово е в `.github/workflows/store.yml`, но **още не е пробвано истински**: иска излязла първа версия. Щом „Инсталатор за Windows“ издаде версия, тя сама се сглобява, пробва се и се праща за проверка от Microsoft. Работи само за безплатни игри (официалните указания от 12.11.2025).
@@ -20,31 +26,42 @@
 Тайните се въвеждат само там, никога в чат или файл. Client secret изтича и се подновява.
 
 ## English
-**Short:** A role-playing adventure in the lands of Bulgaria, year 681, alone or with friends.
+**Short:** A role-playing adventure in the lands of Bulgaria, year 681: in a shared online world, alone or with friends.
 
-The year is 681. Khan Asparuh has crossed the Danube and a new country is being born. Dragons, samodivi and kukeri still walk its mountains.
+The official world needs an internet connection and an account, which you can delete at any time while the world is running. It may be offline now and then; you can still play alone or with friends.
+
+The year is 681. Khan Asparuh has crossed the Danube and a new country is being born. Dragons, samodivi and karakondzhuls still haunt its mountains.
 
 Choose one of six peoples and six callings, explore a world shaped after the real map of Bulgaria, and grow from a barefoot newcomer into a hero in shining armour.
 
+- Three ways to play: the official online world shared by all players, a world of your own that works offline, or a world you host for your friends
 - Six classes with their own abilities and talents
-- Sixteen equipment slots, where every visible item changes how your hero looks
-- Dungeons and bosses from Bulgarian folklore
-- Crafting, gathering, building, mounts and town caravans
-- Play alone, or host a world and invite your friends
+- More than 150 quests, from the camp at Ongal to the dragon's nest on Musala
+- Sixteen equipment slots; the clothes, armour and weapons you wear are visible on your hero
+- Three dungeons, a cave to explore on foot, and bosses from Bulgarian folklore
+- Crafting, gathering, building, riding and carts between the towns
+- Four folk dances to join together, each with its own music and steps
 - Free, with no ads and no purchases
-- English and Bulgarian text and voices
+- Bulgarian and English text and machine-generated voices
 
 ## Български
-**Кратко:** Ролево приключение по българските земи през 681 година, сам или с приятели.
+**Кратко:** Ролево приключение по българските земи през 681 година: в общ свят онлайн, сам или с приятели.
 
-Годината е 681. Хан Аспарух е преминал Дунава и се ражда нова държава. В планините ѝ още бродят змейове, самодиви и кукери.
+Официалният свят иска интернет и акаунт, който можеш да изтриеш по всяко време, докато светът работи. Понякога той може да е спрян; тогава пак играеш сам или с приятели.
+
+Годината е 681. Хан Аспарух е преминал Дунава и се ражда нова държава. В планините ѝ още бродят змейове, самодиви и караконджули.
 
 Избери един от шест рода и шест призвания, обиколи свят по истинската карта на България и израсни от бос новак до герой в блестяща броня.
 
+- Три начина да играеш: в официалния свят онлайн, общ за всички играчи; в свой свят, който работи и без интернет; или в свят, който пускаш за приятели
 - Шест призвания със свои умения и таланти
-- Шестнайсет места за предмети; всяка дреха се вижда върху героя
-- Подземия и босове от българските предания
-- Занаяти, събиране, строеж, коне и кервани между градовете
-- Играй сам или пусни свят и покани приятели
+- Над 150 поръки, от стана в Онгъла до гнездото на змея на Мусала
+- Шестнайсет места за снаряжение; дрехите, броните и оръжията се виждат върху героя
+- Три подземия, пещера, в която влизаш пеша, и главатари от българските предания
+- Занаяти, събиране, строеж, езда и коли между градовете
+- Четири хора, на които се хващате заедно, всяко със своя музика и стъпки
 - Безплатна, без реклами и без покупки
-- Текст и гласове на български и английски
+- Текст и машинно създадени гласове на български и английски
+
+## Кадри
+Осем PNG 1920×1080, снети от самата игра без дорисуване. Седем са сцени от `tools/gledki.cjs` (`m_zmey`, `m_boy`, `m_ezda`, `m_nosht`, `m_pliska`, `m_peshtera`, `m_ezera`): истинският свят, модели и умения, а героите и камерата са подредени. Третият е от истински бой с видимия интерфейс.

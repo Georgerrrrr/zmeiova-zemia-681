@@ -169,7 +169,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
   setMatQuality(quality); let ready = false; Promise.all([clipsLoaded(), matsLoaded(), anatLoaded(), hairLoaded()]).then(() => { ready = true; });
   const chariots = createChariots({ geoOf, vfx, heightAt }), trails = createTrails(scene), later = []; const after = (s, f) => later.push({ t: time + s, f });
   /** Точка от кост в света. */
-  const wpt = (o, i, x, y, z, v) => { if (i === 'tool') v.set(x, y, z).applyMatrix4(o.tool.matrix); else o.h.pose.point(i, x, y, z, v); v.multiplyScalar(o.M.scale).add(o.h.mesh.position); const a = o.yawS, X = v.x, Z = v.z; v.x = X * C(a) + Z * S(a); v.z = -X * S(a) + Z * C(a); return v.add(o.g.position); };
+  const wpt = (o, i, x, y, z, v) => { if (!o.h) { v.copy(o.g.position); v.y += 1.4; return v; } /* тялото вече го няма, а ефектът още свети */ if (i === 'tool') v.set(x, y, z).applyMatrix4(o.tool.matrix); else o.h.pose.point(i, x, y, z, v); v.multiplyScalar(o.M.scale).add(o.h.mesh.position); const a = o.yawS, X = v.x, Z = v.z; v.x = X * C(a) + Z * S(a); v.z = -X * S(a) + Z * C(a); return v.add(o.g.position); };
   const abil = createAbilityFx({ scene, vfx, heightAt, quality, ents, wpt, after, now: () => time, self: () => selfId, shake: (s) => { shake = Math.max(shake, s); } });
   const blob = blobShadows(scene); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
 
