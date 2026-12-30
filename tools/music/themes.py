@@ -568,7 +568,7 @@ def izlyupvane():
 def polet():
     """Полетът на гърба на змеицата: каца (0 до 5 сек), отлепя се, издига се над вала, широко над Дунав, връща се тихо до огъня."""
     h, t, t2 = '0 . 2 3 4 3 2', 'B . c u B c u', 'B u c u F c u'; p1, p2, p3 = 'd . . . d . .', 'D . t . D . s', 'D . t s D t s'
-    return Piece('polet', .1565, [2, 2, 3], 'mixo', 67, [
+    return Piece('polet', .164, [2, 2, 3], 'mixo', 67, [
         S('0o 0o 0o 0o 4', perc='B . . . . . . / B . . . d . .', pad='trem', dyn=.34, dr='reed:.5', fill='D . x . x s x'),
         S(PA, ('A', 'kaval', dict(octv=12)), comp=[('harp', h)], pad='str', perc=p1, bass='R . . . F . .', dyn=.5),
         S(PA, ('A', 'gadulka', dict(var=True)), ('r', 'kaval', dict(octv=12, v=.7)), comp=[('tambura', t), ('harp', h, .7)], pad='str', perc=p2, bass='R . . . F . r', dyn=.62, fill='D . t s x,x x x'),

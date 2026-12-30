@@ -237,7 +237,7 @@ const eye = new THREE.Vector3();
 /** Скалата над и край пещерата: камерата не влиза в нея. */
 const rocky = (x, z, y) => { const c = caveUnder(x, z, 3); return !!c && c.top < 1e3 && y < c.top + 0.3 && (c.d > -0.35 || y > c.roof - 0.35); };
 function updateCamera(dt) {
-  const cart = !!me().ride; cam.dist += ((me().polet ? Math.max(cam.want, state.poletDist || 15) : cart ? Math.max(cam.want, 10) : cam.want) - cam.dist) * Math.min(1, dt * 10);
+  const cart = !!me().ride; cam.dist += ((me().polet ? state.poletDist || Math.max(cam.want, 13) : cart ? Math.max(cam.want, 10) : cam.want) - cam.dist) * Math.min(1, dt * 10);
   const p = state.pos, h = cart ? 1.5 : me().mounted ? 2.5 : 1.75; cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
   const cp = Math.cos(cam.pitch), dx = -Math.sin(cam.yaw) * cp, dz = -Math.cos(cam.yaw) * cp, dy = Math.sin(cam.pitch);
   const off = Math.min(0.55, cam.dist * 0.06), sx = p.x - Math.cos(cam.yaw) * off, sz = p.z + Math.sin(cam.yaw) * off;

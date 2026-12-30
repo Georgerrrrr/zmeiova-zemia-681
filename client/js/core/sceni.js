@@ -81,11 +81,11 @@ export const SCENES = {
     return {
       len: 9, day: [0.925, 0.93], hold: true, lines: [[0.5, 3.4, T('Рогът! Ромеите са под вала.')], [4.9, 7.6, T('Портата е отворена. Някой трябва да застане на нея.')]],
       shots: [
-        { to: 4.3, ease: 0.2, eye: [at(1.2, 63, 1.25), at(0.6, 56, 1.5), at(-0.4, 47, 2.1), at(-0.8, 39, 2.6)], look: [at(-2, 20, 6), at(-1, 8, 5), at(1, 2, 4.5), at(1, 0, 4.5)] },
+        { to: 4.3, ease: 0.2, eye: [at(1.2, 66, 1.2), at(0.8, 63.5, 1.3), at(0, 60, 1.7), at(-0.6, 56, 2.4)], look: [at(-2, 20, 6), at(-1, 8, 5), at(1, 2, 4.5), at(1, 0, 4.5)] },
         { to: 9, ease: 0.16, eye: [at(0.4, 17, 2.7), at(0, 7, 2.3), at(0, 0.5, 2.3), mid, END], look: [at(3, 46, 0.6), at(1, 40, 1.2), at(0, 30, 2), [v.x, v0 + 2.2, v.z + 14], END], ks: [0, 0.22, 0.44, 0.72, 1] },
       ],
       cast: [
-        ...Array.from({ length: N }, (_, i) => { const s = i & 1 ? 1 : -1, r = i >> 1, x = s * (2.3 + (r % 3) * 2.1 + (r > 2 ? 0.9 : 0)), z = 58 + r * 2.7 + (i % 3) * 0.5; return { e: roman(i % 4 ? 'ongal_stratiot' : 'ongal_podpalvach'), path: [[v.x + x * 1.3, v.z + z], [v.x + x, v.z + 24 + r * 2.6]], speed: 3.5 + (i % 3) * 0.15, at: 0, rest: 'idle' }; }),
+        ...Array.from({ length: N }, (_, i) => { const s = i & 1 ? 1 : -1, r = i >> 1, x = s * (2.3 + (r % 3) * 2.1 + (r > 2 ? 0.9 : 0)), z = 55 + r * 2.2 + (i % 3) * 0.5; return { e: roman(i % 4 ? 'ongal_stratiot' : 'ongal_podpalvach'), path: [[v.x + x * 1.3, v.z + z], [v.x + x, v.z + 24 + r * 2.6]], speed: 3.5 + (i % 3) * 0.15, at: 0, rest: 'idle' }; }),
         ...[[-2.7, -1.6], [2.8, -1.9]].map(([x, z], i) => ({ e: man(i * 2, { equip: ARMED[i] }), x: v.x + x, z: v.z + z, yaw: 0 })),
         ...[0, 1].map((i) => ({ e: man(i * 2, { equip: ARMED[1 - i] }), path: [[p.x - 3.4 + i * 6.4, p.z - 9 - i * 3], [v.x - 3.4 + i * 7, v.z - 3.4]], speed: 5, at: 5.2 + i * 0.5 })),
       ],
