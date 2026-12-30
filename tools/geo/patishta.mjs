@@ -1,6 +1,7 @@
-// Смята проходимите пътища на поръките за съпровождане → shared/data/paths.js. Пуска се след всяка промяна на света: node tools/geo/patishta.mjs
+// Смята проходимите пътища на поръките за съпровождане → shared/data/paths.js. Пуска се след всяка промяна на света, с включените начала: START_ON=slav node --import ./tests/starts-on.mjs tools/geo/patishta.mjs
 import fs from 'node:fs';
-const F = new URL('../../shared/data/paths.js', import.meta.url), LIST = { q_on_danube: ['asparuh_ongal', 'noviodunum'], q_on_malka: ['dobryan', 'ongal'], q_e_kulin: ['kolobar_irtish', 'altar_madara'], q_e_kalinka: ['ribar_nestor', 'srebarna'], q_e_vardan: ['kapitan_diza', 'pobiti_kamani'], q_e_prokopii: ['letopisets_teofan', 'deultum'], q_e_kuber: ['bagatur_onglal', 'barrow_kazanlak'], q_e_ruzha: ['nestinarka_stana', 'beglik_tash'] };
+import { isOpen } from '../../shared/starts.js';
+const F = new URL('../../shared/data/paths.js', import.meta.url), LIST = { ...(isOpen('veregava') ? { q_ver_vitan: ['vitan', 'veregava'], q_ver_koli: ['ratimir_mlad', 'ver_kolnik'] } : {}), q_on_danube: ['asparuh_ongal', 'noviodunum'], q_on_malka: ['dobryan', 'ongal'], q_e_kulin: ['kolobar_irtish', 'altar_madara'], q_e_kalinka: ['ribar_nestor', 'srebarna'], q_e_vardan: ['kapitan_diza', 'pobiti_kamani'], q_e_prokopii: ['letopisets_teofan', 'deultum'], q_e_kuber: ['bagatur_onglal', 'barrow_kazanlak'], q_e_ruzha: ['nestinarka_stana', 'beglik_tash'] };
 const head = '// Сглобява се от tools/geo/patishta.mjs. Проходими точки [x, z] от даващия до мястото.\nexport const PATHS = ';
 if (!fs.existsSync(F)) fs.writeFileSync(F, head + JSON.stringify(Object.fromEntries(Object.keys(LIST).map((k) => [k, [[0, 0]]]))) + ';\n');
 const W = await import('../../shared/world.js'), { NPCS } = await import('../../shared/data/npcs.js'), { buildPathfinder } = await import('../../server/game/ai-path.js');

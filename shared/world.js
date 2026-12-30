@@ -394,7 +394,7 @@ const LINKS = [['ongal', 'noviodunum'], ['noviodunum', 'dorostol'], ['pliska', '
   ['odesos', 'camp_pirati'], ['camp_pirati', 'altar_kaliakra'], ['odesos', 'mesemvria'], ['mesemvria', 'deultum'], ['deultum', 'beglik_tash'], ['beglik_tash', 'camp_nestinari'], ['deultum', 'camp_romei_south'], ['camp_romei_south', 'beroe'],
   ['camp_razboinici', 'zikideva'], ['zikideva', 'prista'], ['zikideva', 'storgozia'], ['zikideva', 'barrow_kazanlak'], ['barrow_kazanlak', 'beroe'], ['barrow_kazanlak', 'altar_botev'], ['beroe', 'philipopol'], ['philipopol', 'altar_trajan'], ['altar_trajan', 'serdika'],
   ['storgozia', 'camp_avar'], ['camp_avar', 'bononia'], ['bononia', 'belogradchik'], ['storgozia', 'serdika'], ['serdika', 'vitosha'], ['serdika', 'pautalia'], ['pautalia', 'rila_lakes'], ['rila_lakes', 'altar_musala'], ['pautalia', 'vihren'], ['philipopol', 'altar_dyavolsko'], ['philipopol', 'perperikon'],
-  ['ongal', 'ongal_pasishte'], ['ongal_pasishte', 'ongal_mogila'], ['ongal', 'ongal_ribari'], ['ongal_val', 'ongal_vishka'], ...when('veregava', [['veregava', 'pliska']])];
+  ['ongal', 'ongal_pasishte'], ['ongal_pasishte', 'ongal_mogila'], ['ongal', 'ongal_ribari'], ['ongal_val', 'ongal_vishka'], ...when('veregava', [['veregava', 'pliska'], ['veregava', 'ver_garlo'], ['veregava', 'ver_ogan']])];
 export const ROADS = [];
 {
   const C = 16, W = Math.floor(GEO.width / C) + 1, H = Math.floor(GEO.depth / C) + 1, n = W * H, hh = new Float32Array(n), pen = new Float32Array(n), road = new Uint8Array(n);
@@ -688,6 +688,16 @@ const LUMPS = {
       case 'ongal_dol': // тук бягащите са хвърлили всичко тежко
         for (const [x, z, r] of [[-7, -4, 0.8], [8, 5, 2.4]]) off(p, 'cart', x, z, r, 2.2, 3.6, 1.6); off(p, 'crates', 3, -8, 0.5, 2.4, 1.6, 1.6); off(p, 'barrels', -10, 6, 0, 2, 1.6, 1.3); off(p, 'campfire', 0, 1, 0, 2, 2, 1.2, RND); off(p, 'tent_red', -3, 12, 2.6, 5, 5, 3.4); break;
       case 'ongal_gledka': off(p, 'campfire', 3, 5, 0, 2, 2, 1.2, RND); off(p, 'horsetail', -4, -4, 0, 0.5, 0.5, 6, RND); break;
+      // Верегава
+      case 'ver_ogan': off(p, 'campfire', 0, 0, 0, 2.6, 2.6, 1.2, RND); off(p, 'woodpile', 5, 3, 0.6, 3, 1.6, 1.5); off(p, 'woodpile', -5, 4, -0.4, 3, 1.6, 1.5); off(p, 'watchtower', -3, -7, 0.4, 3.6, 3.6, 9); break;
+      case 'ver_koliba': off(p, 'zemlyanka', 0, -4, 0, 6.5, 8.5, 4, { v: 0.3 }); off(p, 'woodpile', 6, -2, 1.5, 3, 1.6, 1.5); off(p, 'st_workbench', -5, 3, 0.7, 2.3, 1.1, 1); off(p, 'campfire', 2, 6, 0, 2, 2, 1.2, RND); break;
+      case 'ver_skala': off(p, 'horsetail', 0, -4, 0, 0.5, 0.5, 6, RND); break;
+      case 'ver_saban': ring(p, 'yurt', 5, 18, 7, 7, 4.2, RND, 0.9); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'horsetail', 5, -4, 0, 0.5, 0.5, 7, RND); off(p, 'horsetail', -5, -4, 0, 0.5, 0.5, 7, RND); off(p, 'stable', 0, 10, Math.PI, 13, 7, 5); off(p, 'cart', -9, 6, 0.6, 2.2, 3.6, 1.6); off(p, 'haystack', 10, 7, 0, 3, 3, 2.6, RND); break;
+      case 'ver_pateka': ring(p, 'tent', 3, 14, 4.5, 4.5, 3, {}, 0.4); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'bones', 5, -6, 0, 2, 2, 0.4, { ...RND, solid: 0 }); off(p, 'crates', -5, 4, 0.5, 2.4, 2, 1.8); break;
+      case 'ver_salove': ring(p, 'tent', 3, 15, 4.5, 4.5, 3, {}, 0.2); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'crates', 5, 3, 0.5, 2.4, 2, 1.8); off(p, 'barrels', -5, 2, 0, 2, 2, 1.4, RND); ring(p, 'stakes', 5, 20, 6, 1, 1.8, {}, 0.7); off(p, 'boat', -4, -21, 1.4, 2, 5, 1); off(p, 'boat', 5, -23, 1.7, 2, 5, 1); break;
+      case 'ver_vir': off(p, 'idol', 0, -4, 0, 1.2, 1.2, 4, RND); break;
+      case 'ver_garlo': for (const x of [-14, -7, 7, 14]) off(p, 'stakes', x, 9, 0, 6, 1, 1.8); off(p, 'campfire', 6, -8, 0, 2, 2, 1.2, RND); off(p, 'cart', -8, -8, 0.7, 2.2, 3.6, 1.6); for (const s of [-1, 1]) off(p, 'horsetail', s * 5, 2, 0, 0.5, 0.5, 7, RND); break;
+      case 'ver_kolnik': off(p, 'cart', 5, 3, 0.9, 2.2, 3.6, 1.6); off(p, 'cart', -6, 2, -0.3, 2.2, 3.6, 1.6); off(p, 'campfire', 0, -5, 0, 2, 2, 1.2, RND); break;
       case 'ongal_vishka': off(p, 'watchtower', 4, 6, 0, 3.6, 3.6, 9); off(p, 'campfire', -4, 2, 0, 2, 2, 1.2, RND); off(p, 'boat', 9, -7, 0.8, 2, 5, 1); ring(p, 'stakes', 5, 14, 6, 1, 1.8, {}, 0.6); break;
       case 'romei_stan': {
         ring(p, 'tent_red', 7, 13, 5, 5, 3.4, {}, 0.2); ring(p, 'tent_red', 9, 24, 5, 5, 3.4, {}, 0.5); off(p, 'eagle_standard', 0, -3, 0, 0.6, 0.6, 6, RND); off(p, 'campfire', 4, 4, 0, 2, 2, 1.2, RND); off(p, 'crates', -5, 5, 0.4, 2.4, 2, 1.8); ring(p, 'stakes', 18, 36, 7, 1, 1.8, {}, 0.1);
@@ -865,7 +875,7 @@ export function forestAt(x, z) {
   }
   // Онгъл: каквото искат поръките, расте до хората, които го искат
   near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_zasada, [['tree_oak', 16, 19, 46], ['tree_birch', 12, 19, 50]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]); near(POIS.ongal_podkova, [['branch', 12, 20, 75], ['herb_sage', 5, 24, 90]]);
-  if (isOpen('veregava')) near(POIS.veregava, [...FIRST, ['reed', 10, 60, 240], ['mushroom', 6, 60, 160]]);
+  if (isOpen('veregava')) near(POIS.veregava, [...FIRST, ['reed', 14, 60, 240], ['mushroom', 8, 60, 160]]); if (isOpen('veregava')) { near(POIS.ver_salove, [['reed', 14, 20, 70]]); near(POIS.ver_vir, [['reed', 8, 10, 50], ['bush_berry', 6, 14, 70]]); near(POIS.ver_saban, [['branch', 8, 32, 80]]); }
   // „Подковата“: гъста смесена гора по гънките и дъното
   for (let n = 0, t = 0; n < 1000 && t < 30000; t++) { const x = PODKOVA.x + (R() * 2 - 1) * 200, z = PODKOVA.z + (R() * 2 - 1) * 130, u = R(), v = R(), s = 0.34 + R() * 0.24; if (u > (podkovaAt(x, z)?.wood || 0) - 0.03 || !free(x, z, 1) || crowded(x, z, 2.5)) continue; add(v < 0.52 ? 'tree_oak' : v < 0.76 ? 'tree_beech' : v < 0.95 ? 'tree_birch' : 'tree_dead', x, z, s); n++; }
   for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + 0.35, p = POIS.ongal_koli; for (const k of [-1, 1]) add('supply', p.x + Math.sin(a) * 11.3 + Math.cos(a) * k * 0.9, p.z + Math.cos(a) * 11.3 - Math.sin(a) * k * 0.9, 1); } // до колите с храната

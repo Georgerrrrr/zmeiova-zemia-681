@@ -37,7 +37,7 @@ ok('старият славянин остава в Онгъла', () => {
 });
 ok('пробните играчи', () => { const b = world(), a = enterHero(b, 'slav'); b.game.bots?.(a, 1); assert.equal(startOf(a).id, 'veregava'); });
 ok('подарената поща', () => {
-  STARTS.veregava.end = 'q_on_danube'; p.quests.done.push('q_on_danube'); p.gold = 0; const e = w.npc('stoimir'); w.send({ t: 'interact', id: e.id }); assert.deepEqual(w.last('npc').travel.find((t) => t.to === 'pliska'), { to: 'pliska', cost: 0 });
+  p.quests.done.push(STARTS.veregava.end); p.gold = 0; const e = w.npc('stoimir'); w.send({ t: 'interact', id: e.id }); assert.deepEqual(w.last('npc').travel.find((t) => t.to === 'pliska'), { to: 'pliska', cost: 0 });
   w.send({ t: 'travel', npc: e.id, to: 'pliska' }); assert.equal(p.ride?.to, 'pliska'); for (let i = 0; i < 200 && p.ride; i++) w.run(500); assert.ok(near(p, POIS.pliska, 70));
   const R = rideRoute({ from: 'veregava', to: 'pliska', x: V.x + 4, z: V.z, t0: 0 }); let was = null; for (let ms = 0; ms <= R.ms; ms += 250) { const q = ridePose(R, ms); if (was) assert.ok(Math.abs(q.y - was.y) < 6, `скок по пътя при ${Math.round(q.x)}, ${Math.round(q.z)}`); was = q; }
 });
@@ -50,7 +50,7 @@ ok('земите', () => {
 ok('враговете: слаби до селото, 1–10 в областта, силните са навън', () => {
   const plan = planSpawns({ ...WORLD, MOBS }), d = (s) => Math.hypot(s.x - V.x, s.z - V.z), mine = plan.filter((s) => s.def.regions.includes('veregava')); assert.ok(mine.length >= 70, 'малко врагове: ' + mine.length);
   for (const s of plan) { if (d(s) < 300) assert.ok(s.level <= 10 && s.def.regions.includes('veregava'), `${s.def.id} ${s.level} на ${Math.round(d(s))} м`); if (d(s) < 110) assert.ok(s.level <= 4, `${s.def.id} ${s.level} до селото`); }
-  for (const id of new Set(mine.map((s) => s.def.id))) assert.ok(mine.filter((s) => s.def.id === id).length >= 6, id);
+  for (const id of new Set(mine.map((s) => s.def.id))) assert.ok(MOBS[id].elite || mine.filter((s) => s.def.id === id).length >= 6, id);
   const l = mine.map((s) => s.level); assert.ok(Math.min(...l) === 1 && Math.max(...l) >= 9);
 });
 ok('хората са на достъпни места', () => { for (const role of ['quest', 'vendor', 'trainer', 'travel', 'inn']) assert.ok(Object.values(NPCS).some((x) => x.city === 'veregava' && x.role === role), role); for (const x of Object.values(NPCS)) if (x.city === 'veregava') assert.ok(WORLD.isWalkable(V.x + x.x, V.z + x.z), x.id); });

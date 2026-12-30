@@ -49,6 +49,8 @@ const LIST = [
     N('nezhka', 'Нежка', 'Търговка на сол', 'veregava', 'vendor', 'slav', 'f', 'rogue', 'Солта идва от морето, медът от гората. При мен се срещат.', { hair: 4, vendor: sell(...BASIC, 'axe_flint', 'pickaxe_flint', ...weapons(1), ...offhands(1), ...armor(1)) }),
     travel('stoimir', 'Стоимир', 'veregava', 'slav', 'm', 'Конят минава прохода и насън. Ти само се дръж.'),
     inn('lyubitsa', 'Любица', 'veregava', 'slav', 'f', 'priest', 'Покривът е нисък, но огънят е за всички. Влизай.', { hair: 5 }),
+    N('saban', 'Сабан', 'Багатур на Аспарух', 'ver_saban', 'quest', 'bulgar', 'm', 'warrior', 'Дойдохме за вода и паша. Ако намерим и приятели, още по-добре.', { beard: 2, hair: 3, pitch: 0.86 }),
+    N('vitan', 'Витан', 'Дърводелец', 'ver_salove', 'quest', 'slav', 'm', 'rogue', 'Говори тихо. И дръж ножа далеч от гъслата, ако я видиш.', { beard: 1, hair: 2 }),
   ]),
   // ===== Плиска =====
   N('asparuh', 'Хан Аспарух', 'Владетел на българите', 'pliska', 'quest', 'bulgar', 'm', 'warrior', 'Стъпи по-близо. Земята под теб вече е наша и аз искам да знам кой ще я пази.', { hair: 3, beard: 3, pitch: 0.75, rate: 0.9 }),

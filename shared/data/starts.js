@@ -21,7 +21,7 @@ export const KIN_START = {
 // intro   кое въведение вижда новият герой (client/js/core/sceni.js)
 export const STARTS = {
   ongal: { id: 'ongal', home: 'ongal', giver: 'tamira', land: 'ongal', end: 'q_on_danube', gift: 'pliska', intro: 'nachalo' },
-  veregava: { id: 'veregava', home: 'veregava', giver: 'ratimir_mlad', land: 'veregava', end: null, gift: 'pliska', zone: 330, intro: 'veregava' },
+  veregava: { id: 'veregava', home: 'veregava', giver: 'ratimir_mlad', land: 'veregava', end: 'q_ver_koli', gift: 'pliska', zone: 330, intro: 'veregava' },
 };
 /** Тук започва всеки, чийто род няма готова земя, и всеки герой отпреди родовете да имат свои начала. */
 export const DEFAULT_START = 'ongal';

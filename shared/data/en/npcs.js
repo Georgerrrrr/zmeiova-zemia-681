@@ -9,6 +9,8 @@ export default { NPCS: {
     ratimir_mlad: N('Ratimir', 'Prince of the Severi', 'My clan has guarded this pass for as long as anyone remembers. Now you guard it too.'),
     dobromira: N('Dobromira', 'Elder of the Clan', 'Sit by the hearth first. Bad news is best heard in the warmth.'),
     hoten: N('Hoten', 'Scout', 'There are strange tracks on the path. Yours I know. The others I do not.'),
+    saban: N('Saban', 'Bagatur of Asparuh', 'We came for water and pasture. If we find friends too, all the better.'),
+    vitan: N('Vitan', 'Carpenter', 'Speak quietly. And keep the knife away from the gusla, if you see it.'),
     radota: N('Radota', 'Carpenter and Leatherworker', 'An axe, patience and dry wood. I have two of the three.'),
     nezhka: N('Nezhka', 'Salt Merchant', 'Salt comes from the sea, honey from the forest. They meet at my stall.'),
     stoimir: guide('Stoimir', 'The horse can cross the pass in its sleep. You just hold on.'),

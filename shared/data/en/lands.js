@@ -1,4 +1,5 @@
 // English names and notes of the lands (shared/data/lands.js) and of what the sources say about the quests (shared/data/history.js).
+import { when } from '../../starts.js';
 const L = (name, ruler, history, invented) => ({ name, ruler, history, ...(invented ? { invented } : {}) });
 export default {
   LANDS: {
@@ -15,6 +16,12 @@ export default {
     aheloy: L('Acheloos and the Three Seas', 'Tsar Simeon', 'The battle of Acheloos is from 917. How far the state reached towards the seas is disputed.'),
   },
   HISTORY: {
+    ...when('veregava', {
+      q_ver_kopita: { text: 'The sources do not say when exactly the Bulgars reach the pass. The meeting with the Severi here is invented.' },
+      q_ver_vazhe: { text: 'The skamari are Balkan bandits known from Menander and Theophanes, but for other years. Lupin is invented.' },
+      q_ver_dah: { text: 'The military handbook Strategikon writes that the Slavs hide under water and breathe through hollow reeds.' },
+      q_ver_koli: { text: 'Theophanes writes that the Bulgars move the Severi east of the pass of Veregava. Whether they were allies or subjects is disputed.' },
+    }),
     q_on_wall: { text: 'The stronghold among marshes and rivers is described by Theophanes. Ohsun and the repair are invented.' },
     q_on_feathers: { text: 'Theophanes and Nikephoros write that Kubrat told his sons not to part. The bundle of arrows is a legend, also told of the Scythian king Skilurus.' },
     q_on_bread: { text: 'The sources speak of an alliance with the Slavs after the crossing of the Danube. These fishermen and the cup are invented.' },
