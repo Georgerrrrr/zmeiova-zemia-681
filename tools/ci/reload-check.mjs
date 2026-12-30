@@ -7,6 +7,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import dns from 'node:dns/promises';
 import http from 'node:http';
+import https from 'node:https';
 import os from 'node:os';
 import path from 'node:path';
 const require = createRequire(import.meta.url), { _electron } = (() => { try { return require('playwright-core'); } catch { return require('playwright'); } })();
@@ -35,15 +36,19 @@ const inGame = (p, v) => p.evaluate((v) => window.__proba === v && __game.state.
 try {
   let w; [app, w] = await open(DATA, 'proba');
   await w.click('label:has(#modeHost)'); const pg = app.waitForEvent('window', { timeout: 90000 }); await w.click('#play'); const game = await pg; await play(game, 'Домакин', app); const port = new URL(game.url()).port; step('с едно „Играй“ домакинът е в света си');
-  const address = process.env.LINK ? await until(() => w.textContent('#link'), 'линкът през Cloudflare е готов', 260000) : `127.0.0.1:${port}`;
-  const more = []; if (process.env.LINK) { // повреди ли се при Cloudflare публикуването на адреси, приятелят стига до същия линк през техен сървър направо: пътят е пак през интернет
-    const host = new URL(address).hostname; if (await dns.resolve4(host).then((l) => l.length > 0, () => false)) step('адресът се намира от DNS'); else { const ip = (await dns.resolve4('trycloudflare.com'))[0]; more.push(`--host-resolver-rules=MAP ${host} ${ip}`); console.log('  ВНИМАНИЕ: Cloudflare не е публикувал адреса в DNS; влизам в същия линк през ' + ip); }
+  let link = !!process.env.LINK, address = link ? await until(() => w.textContent('#link'), 'линкът през Cloudflare е готов', 260000) : `127.0.0.1:${port}`;
+  const more = []; if (link) { // повреди ли се при Cloudflare публикуването на адреси, приятелят стига до същия линк през техен сървър направо: пътят е пак през интернет
+    const host = new URL(address).hostname; if (await dns.resolve4(host).then((l) => l.length > 0, () => false)) step('адресът се намира от DNS'); else {
+      const ip = (await dns.resolve4('trycloudflare.com'))[0], code = () => new Promise((ok) => https.get({ host: ip, servername: host, headers: { host }, path: '/', timeout: 8000 }, (r) => { r.resume(); ok(r.statusCode); }).on('error', () => ok(0)).on('timeout', function () { this.destroy(); })); let c = 0; for (let i = 0; i < 5 && c !== 200; i++) { c = await code(); if (c !== 200) await sleep(3000); }
+      if (c === 530) { link = false; address = `127.0.0.1:${port}`; console.log('::warning title=Презареждане::Cloudflare не познава собствения си линк (530): авария при тях. Обновяването се проверява без линк.'); } // не е грешка на играта; другите проверки остават
+      else { more.push(`--host-resolver-rules=MAP ${host} ${ip}`); console.log('  ВНИМАНИЕ: Cloudflare не е публикувал адреса в DNS; влизам в същия линк през ' + ip); }
+    }
   }
   for (let i = 1; i <= FRIENDS; i++) {
     const name = 'Гостенин' + ['', 'а', 'ът'][i - 1], [a, gw] = await open(path.join(T, 'гост' + i), 'gostenin' + i, more); pals.push({ app: a, page: null, name });
     await gw.click('#joinOpen'); await gw.fill('#address', address); let page = null; a.on('window', (x) => { page = x; });
     for (let n = 0; n < 8 && !page; n++) { await gw.click('#joinForm .gold').catch(() => {}); for (let k = 0; k < 40 && !page; k++) await sleep(500); } // като човек: не стане ли, пак
-    must(page, 'приятел ' + i + ' отвори играта' + (process.env.LINK ? ' през линка' : '')); pals[i - 1].page = page; await play(page, name, a);
+    must(page, 'приятел ' + i + ' отвори играта' + (link ? ' през линка' : '')); pals[i - 1].page = page; await play(page, name, a);
   }
   step(`${FRIENDS} приятели играят, всеки от своето приложение`);
   publish(V[0]); const t0 = Date.now(); await until(() => game.locator('.appup .gold').isVisible(), 'известието излиза в играта само', 70000); console.log(`  след ${((Date.now() - t0) / 1000).toFixed(0)} сек`); for (const x of pals) await until(() => x.page.locator('.appup .gold').isVisible(), 'известието излиза и при ' + x.name, 70000); must(sent < 9e6, 'преди „Обнови“ не се тегли'); fs.mkdirSync('dist/ci', { recursive: true }); await game.screenshot({ path: 'dist/ci/izvestie.png' });
@@ -52,7 +57,7 @@ try {
   const t1 = Date.now(); await game.locator('.appup .gold').evaluate((b) => b.click()); must(await until(() => inGame(game, V[0]), 'след „Презареди“ е в играта с новата версия', 90000) === 'Домакин', JSON.stringify(await game.evaluate(() => ({ load: Math.round(performance.timing.loadEventEnd - performance.timing.navigationStart), now: Math.round(performance.now()), slow: performance.getEntriesByType('resource').sort((a, b) => b.duration - a.duration).slice(0, 5).map((x) => x.name.split('/').pop() + ' ' + Math.round(x.startTime) + '+' + Math.round(x.duration)), n: performance.getEntriesByType('resource').length }))) + ` същият герой, за ${((Date.now() - t1) / 1000).toFixed(0)} сек`);
   must(!game.isClosed() && app.windows().length === 2, 'същият прозорец'); await until(async () => (await w.textContent('#version')).includes(V[0]), 'лаунчерът показва новата версия');
   for (const x of pals) must(await until(() => inGame(x.page, V[0]), x.name + ' се върна сам, с новата версия', 90000) === x.name, `и със същия герой, до ${((Date.now() - t1) / 1000).toFixed(0)} сек след „Презареди“`);
-  if (process.env.LINK) must(await w.textContent('#link') === address && (await Promise.all(pals.map((x) => x.page.evaluate(() => location.origin)))).every((o) => o === address), 'линкът е същият и всички са през него');
+  if (link) must(await w.textContent('#link') === address && (await Promise.all(pals.map((x) => x.page.evaluate(() => location.origin)))).every((o) => o === address), 'линкът е същият и всички са през него');
   publish(V[1], true); await app.evaluate(({ app: a }) => a.emit('browser-window-focus')); await sleep(1000); await until(async () => { if (await game.locator('.appup .gold').isVisible()) return true; await sleep(5000); await app.evaluate(({ app: a }) => a.emit('browser-window-focus')); return false; }, 'второ известие'); await game.locator('.appup .gold').evaluate((b) => b.click()); await until(async () => /Презареди/i.test(await game.locator('.appup').innerText()), 'и счупената е свалена'); await game.locator('.appup .gold').evaluate((b) => b.click()); await sleep(1500);
   must(await until(() => inGame(game, V[0]), 'счупена нова версия: играта се връща към старата', 90000) === 'Домакин', 'със същия герой'); console.log('Обновяването по време на игра мина.');
 } catch (e) { why(e.message); process.exitCode = 1; for (const [i, p] of [...(app?.windows() || []), ...pals.flatMap((x) => x.app.windows())].entries()) await p.screenshot({ path: `dist/ci/greshka-${i}.png`, timeout: 8000 }).catch(() => {}); }

@@ -1,4 +1,5 @@
 // Боен двигател: умения, аури, автоатака, ресурси, стамина, претъркулване, блок, смърт. Без node/DOM зависимости.
+import { r2 } from './util.js';
 import { GCD_MS, STAMINA, DODGE, MELEE_RANGE } from '../../shared/constants.js';
 import { dist2d, clamp, angDiff, yawTo, bodyRadius, structureAt } from './combat-util.js';
 import { perk } from '../../shared/data/races.js';
@@ -559,7 +560,7 @@ export function buildCombat(world, deps) {
     if (tgt && tgt !== src) src.yaw = yawTo(src, tgt);
     const at = ab.area?.center === 'caster' || !tgt ? src : tgt;
     const point = { x: at.x, y: at.y, z: at.z, yaw: src.yaw, ox: src.x, oz: src.z };
-    const ev = { k: 'cast', src: src.id, ability: ab.id, tgt: tgt ? tgt.id : null, x: point.x, y: point.y, z: point.z, travel: 0 };
+    const ev = { k: 'cast', src: src.id, ability: ab.id, tgt: tgt ? tgt.id : null, x: r2(point.x), y: r2(point.y), z: r2(point.z), travel: 0 };
     if (ab.telegraph > 0) {
       const dur = Math.max(ab.telegraph, src.kind === 'mob' ? ab.castTime || 0 : 0) * 1000, r = ab.area?.radius ?? 3;
       const te = { k: 'telegraph', src: src.id, ability: ab.id, x: point.x, y: point.y, z: point.z, radius: r, dur, color: ab.color };

@@ -8,10 +8,10 @@ import path from 'node:path';
 import http from 'node:http';
 import WebSocket from 'ws';
 import { startServer } from '../server/index.js';
-import { createReports as createInbox, parseReport, ID_RE, MAX_BODY, MAX_ON_DISK } from '../server/reports.js';
+import { createReports as createInbox, parseReport, ID_RE, MAX_BODY, MAX_ON_DISK, pruneReports } from '../server/reports.js';
 import { createReports as createUploader, createVault, blobSha, repoName, apiFor, receiverUrl, DEFAULT_REPO } from '../desktop/reports.js';
 import { REPORT_URL } from '../shared/constants.js';
-import worker from '../cloud/doklad-worker.js';
+import worker, { prune } from '../cloud/doklad-worker.js';
 
 const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(3000, 7), Buffer.from([0xff, 0xd9])]);
 const tmp = (t) => { const d = fs.mkdtempSync(path.join(os.tmpdir(), 'z681-rep-')); t.after(() => fs.rmSync(d, { recursive: true, force: true })); return d; };
@@ -274,6 +274,22 @@ async function viaApp(t, b, g) {
   const box = await inbox(t), make = (o) => createUploader({ dir: box.dir, receiver: b.url, api: g.api, fetch, delays: [1, 1], vault: { load: () => null, save: () => true, clear() {} }, ...o });
   return { box, make, up: make(), sent: (id) => fs.existsSync(path.join(box.dir, id, 'sent')) };
 }
+test('90 дни: от папката и от хранилището си отиват само старите доклади', async (t) => {
+  const now = Date.UTC(2027, 2, 26, 12), old = '20261225-173011-000000aa', fresh = '20261227-000000-000000bb', d = fs.mkdtempSync(path.join(os.tmpdir(), 'r90-')); t.after(() => fs.rmSync(d, { recursive: true, force: true }));
+  for (const n of [old, fresh, 'moi-belezhki']) { fs.mkdirSync(path.join(d, n)); fs.writeFileSync(path.join(d, n, 'report.json'), '{}'); } assert.equal(await pruneReports(d, now), 1); assert.deepEqual(fs.readdirSync(d).sort(), [fresh, 'moi-belezhki']); assert.equal(await pruneReports(path.join(d, 'nyama')), 0);
+  // хранилището: само в паметта, никаква мрежа
+  const files = new Map([[`reporti/${old}/shot.jpg`, 1], [`reporti/${old}/report.json`, 1], [`reporti/${old}/belezhka.md`, 1], [`reporti/${fresh}/report.json`, 1], ['reporti/README.md', 1], ['reporti/stari/x.md', 1], ['razgovori/log.md', 1]]), gone = []; let priv = true, stop = 99; const real = globalThis.fetch; t.after(() => { globalThis.fetch = real; });
+  for (let i = 0; i < 12; i++) files.set(`reporti/20261101-0000${String(i).padStart(2, '0')}-000000cc/report.json`, 1);
+  let calls = 0; globalThis.fetch = async (u, o) => {
+    calls++; const at = decodeURIComponent(String(u).replace('https://api.github.com/repos/ivan/dokladi', '').replace(/^\/contents\//, '')), ok = (b, s = 200) => new Response(JSON.stringify(b), { status: s }); if (!at) return ok({ private: priv });
+    if (o.method === 'DELETE') { if (!stop--) return ok({}, 409); const b = JSON.parse(o.body); assert.ok(files.has(at) && b.sha === 's' + at); files.delete(at); gone.push(at); return ok({}); }
+    assert.equal(o.method, 'GET'); const kids = new Map(); for (const k of files.keys()) if (k.startsWith(at + '/')) { const [a, more] = k.slice(at.length + 1).split('/'); kids.set(a, { name: a, type: more ? 'dir' : 'file', sha: 's' + at + '/' + a }); } return kids.size ? ok([...kids.values()]) : ok({}, 404);
+  };
+  const cfg = { key: KEY, base: 'https://api.github.com/repos/ivan/dokladi' }; assert.equal(await prune(cfg, now), 10); assert.ok(calls <= 50, `${calls} заявки`); assert.ok(gone.every((x) => /^reporti\/20261101-/.test(x)), 'първо най-старите');
+  gone.length = 0; stop = 3; assert.equal(await prune(cfg, now), 2); assert.ok(files.has(`reporti/${old}/report.json`), 'спряло по средата'); stop = 99; assert.equal(await prune(cfg, now), 1); assert.equal(gone.at(-1), `reporti/${old}/report.json`); assert.equal(await prune(cfg, now), 0);
+  assert.deepEqual([...files.keys()].sort(), ['razgovori/log.md', 'reporti/README.md', `reporti/${fresh}/report.json`, 'reporti/stari/x.md'].sort()); priv = false; await assert.rejects(prune(cfg, now + 1e10)); assert.equal(files.size, 4);
+});
+
 test('приложение → приемник: без ключ, веднъж, „sent“ чак след успех', async (t) => {
   const g = await fakeGitHub(t), b = await receiver(t, g), a = await viaApp(t, b, g), { id } = await a.box.post(good());
   b.cut = 1; await Promise.all([a.up.run(), a.up.run()]); assert.ok(a.sent(id)); assert.equal(g.commits, 2, 'изгубеният отговор не прави втори доклад'); assert.ok(g.files.get(`reporti/${id}/shot.jpg`).equals(JPG));

@@ -4,10 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import zlib from 'node:zlib';
+import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { TICK_HZ } from '../shared/constants.js';
+import { pack } from '../shared/wire.js';
 import { createStorage } from './storage.js';
 import { createGame } from './game/game.js';
 import { createReports } from './reports.js';
@@ -58,11 +60,20 @@ export function resolveStatic(url) {
   return f.startsWith(dir + path.sep) ? f : null;
 }
 
+/** Правилата за страницата (CSP): само свои файлове и връзка само към своя сървър. Вграденото в index.html минава по отпечатък, който се смята от самия файл.
+ *  data:/blob: в снимките: екранът за зареждане на приложението (insertCSS), курсорите и снимката към доклада. Приложението вкарва своето (executeJavaScript, insertCSS) отвън и не му трябва изключение. */
+export function pagePolicy(html = '') {
+  const sums = (tag) => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(new RegExp(`<${tag}(?![^>]*\\ssrc=)[^>]*>([\\s\\S]*?)</${tag}>`, 'gi'))].map((m) => ` 'sha256-${createHash('sha256').update(m[1].replace(/\r\n?/g, '\n')).digest('base64')}'`).join('');
+  return `default-src 'none'; script-src 'self'${sums('script')}; style-src 'self'${sums('style')}; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self'; worker-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+}
+const SAFE = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' };
+
 function createStatic() {
+  const rules = new Map(), strict = pagePolicy(); // rules: страница → {tag, csp}
   const zipped = new Map(); // файл → {tag, body}
   const bare = /[\\/]client[\\/]js[\\/]render[\\/]models-[\w-]+\.js$/, THREE_URL = "from '/vendor/three/build/three.module.js'"; // models-worker.js ги зарежда в Worker, където import map не важи
   return async (req, res) => {
-    const head = { 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'cross-origin' };
+    const head = { ...SAFE, 'Content-Security-Policy': strict, 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' };
     const end = (code, h, body) => { res.writeHead(code, { ...head, ...h }); res.end(req.method === 'HEAD' ? undefined : body); };
     const text = (code, msg, h) => end(code, { 'Content-Type': 'text/plain; charset=utf-8', ...h }, msg);
     if (req.method !== 'GET' && req.method !== 'HEAD') return text(405, 'Само GET.', { Allow: 'GET, HEAD' });
@@ -72,9 +83,10 @@ function createStatic() {
     if (!st?.isFile()) return text(404, 'Няма такъв файл.');
     const ext = path.extname(file).slice(1).toLowerCase(), swap = bare.test(file), tag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}${swap ? 'w' : ''}"`;
     const read = async () => swap ? Buffer.from((await fs.promises.readFile(file, 'utf8')).replace("from 'three'", THREE_URL)) : fs.promises.readFile(file);
-    const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': CODE.has(ext) ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=86400' };
+    const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': CODE.has(ext) ? 'private, no-cache' /* без private Cloudflare го прави на „помни 4 часа“ и играчът остава със стария код */ : 'public, max-age=3600, stale-while-revalidate=86400' };
     const isText = TEXT.has(ext);
     if (isText) h.Vary = 'Accept-Encoding';
+    if (ext === 'html') { let r = rules.get(file); if (r?.tag !== tag) rules.set(file, r = { tag, csp: pagePolicy(await fs.promises.readFile(file, 'utf8')) }); h['Content-Security-Policy'] = r.csp; } // и при 304
     if (req.headers['if-none-match'] === tag) return end(304, h);
     if (isText && st.size > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) {
       let z = zipped.get(file);
@@ -107,13 +119,13 @@ const gameVersion = () => { try { return String(JSON.parse(fs.readFileSync(path.
 /** → {port, urls, stats(), guests(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
 /** Смята предварително скъпото (разполагането на враговете), без порт и без запис: после startServer в същия процес тръгва веднага. */
 export function warmUp() { createGame({ storage: { load: () => null, save() {} }, now: Date.now }); }
-export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects, official = false, owner = null, storage = null, saveMs = SAVE_MS } = {}) {
+export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects, official = false, owner = null, storage = null, saveMs = SAVE_MS, onPlayer = null, onTest = null, onLedger = null, onAlarm = null } = {}) {
   const files = createStatic(); let report = null, game = null, again = false; // again: сървърът тръгва пак веднага, играчите да се върнат сами
-  const serve = async (req, res) => (game && req.url.split('?', 1)[0] === '/world' ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }), void res.end(JSON.stringify({ id: game.worldId }))) : report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
+  const serve = async (req, res) => (game && req.url.split('?', 1)[0] === '/world' ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }), void res.end(JSON.stringify({ id: game.worldId, version }))) : report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
   const server = http.createServer((req, res) => { serve(req, res).catch((e) => { console.error('Заявка:', e.message); if (!res.headersSent) res.writeHead(500); res.end(); }); });
   // Първо портът, после светът: втори сървър върху същия запис не бива да тръгва.
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, () => { server.off('error', no); ok(); }); });
-  try { game = createGame({ storage: storage || createStorage(path.resolve(saveDir)), now: Date.now, official, owner }); await storage?.flush(); } catch (e) { server.close(); throw e; }
+  try { game = createGame({ storage: storage || createStorage(path.resolve(saveDir)), now: Date.now, official, owner, onPlayer, onTest, onLedger, onAlarm }); await storage?.flush(); } catch (e) { server.close(); throw e; }
   report = createReports({ dir: path.join(path.resolve(saveDir), 'reports'), userOf: game.userOf, version, onReport, collects });
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG, perMessageDeflate: false }); // всеки Origin е добре: няма бисквитки, входът е с парола
@@ -126,12 +138,13 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
     const conn = game.connect((o) => {
       if (ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > MAX_BUFFER) { console.log(`Връзка прекъсната: не смогва да приема (${game.world.players.size} играчи)`); return ws.terminate(); }
-      ws.send(JSON.stringify(o));
+      ws.send((ws.short && pack(o)) || JSON.stringify(o));
     }, { ip: clientIp(req), admin: !official && isHost(req), close: () => (again ? ws.close(1012, 'restart') : ws.close(4000, 'bye')) });
     ws.on('message', (raw, binary) => {
       ws.silent = 0;
       if (binary) return;
       let m; try { m = JSON.parse(raw); } catch { return; }
+      if (m?.t === 'wire') { ws.short = m.v === 1; return; } // приложението чете кратки снимки (shared/wire.js); който не каже, получава текст
       conn.receive(m);
     });
     ws.on('close', () => conn.close());
@@ -153,7 +166,7 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
     tell(text) { for (const p of game.world.players.values()) game.world.system(p, { text }); },
     stats() { // време на tick в ms
       const a = Array.from(times.subarray(0, Math.min(n, times.length))).sort((x, y) => x - y), at = (q) => a[Math.min(a.length - 1, Math.floor(a.length * q))] || 0;
-      return { ticks: n, avg: a.reduce((x, y) => x + y, 0) / (a.length || 1), p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1), players: game.world.players.size, entities: game.world.entities.size };
+      return { ticks: n, avg: a.reduce((x, y) => x + y, 0) / (a.length || 1), p50: at(0.5), p95: at(0.95), p99: at(0.99), max: at(1), players: game.world.players.size - game.bots(), bots: game.bots(), entities: game.world.entities.size };
     },
     close: (restart = false) => (closing ||= (async () => {
       again = restart;

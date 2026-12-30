@@ -5,6 +5,7 @@
 import { SR, rngOf, reverb, softLimit, biquad } from './dsp.js';
 import { play, drone, pluck, drum, mix } from './instruments.js';
 import { BEAT, STEPS } from '../../../shared/horo.js';
+import { composeRaven, ravenSec } from './horo-raven.js';
 
 const P = BEAT / 3, BAR = BEAT * 2, PB = STEPS.length / 2, HALF = PB * 2, LEAD = 0.03;
 export const HORO_SEC = HALF * 2 * BAR, HORO_COUNT = 12;
@@ -70,7 +71,11 @@ function level(b, target) { let s = 0, n = 0; for (let i = 0; i < b.length; i +=
 const GROOVE = [null, 'D . s d . s', 'D . t d . t', 'D s t D t t'], SOLO = ['D t t D t t', 'D . t t D t', 'D t D . D t', 'D D t D t t'];
 const HIT = { stamp: 1.25, jump: 1.45, kick: 0.9 };
 
+/** Дължина на откъса за всяко хоро и номерът му за рендирането: видът и поредният откъс в едно число. */
+export const horoSec = (kind) => (kind ? ravenSec(kind) : HORO_SEC), horoTrack = (kind, i) => kind * 1000 + i % 990;
+
 export function composeHoro(index = 0) {
+  if (index >= 1000) return composeRaven(Math.floor(index / 1000), index % 1000);
   const at = horoPart(index), rng = rngOf(681 + index * 7919), tr = LIFT[at], body = HORO_SEC, len = Math.ceil((body + 2) * SR);
   const L = new Float32Array(len), R = new Float32Array(len), send = new Float32Array(len), S = { lead: {}, third: {}, oct: {} }, chords = [[], [], []], bass = [], bag = [];
   const strum = new Float32Array(len), perc = new Float32Array(len), hands = new Float32Array(len);

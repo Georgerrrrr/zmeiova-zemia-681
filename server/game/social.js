@@ -39,6 +39,8 @@ export function installSocial(G) {
     if (pt.leader === id) pt.leader = pt.members.find(byChar);
     pushParty(pt);
   }
+  /** Изтрит герой: и дружината му го забравя. */
+  G.partyForget = (id) => { for (const pt of [...parties.values()]) if (pt.members.includes(id)) removeMember(pt, id); };
   G.partyTick = () => { for (const pt of parties.values()) pushParty(pt); };
   G.partyEnter = (p) => { p.party = null; for (const pt of parties.values()) if (pt.members.includes(p.charId)) { p.party = pt.id; pt.sig = null; } };
   G.partyLeaveWorld = (p) => { // вика се, след като героят вече не е в света

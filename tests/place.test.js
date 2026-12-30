@@ -34,3 +34,11 @@ test('изтеглените версии отиват до играта и се
   fs.mkdirSync(path.join(home, '0.3.55')); assert.ok(fs.existsSync(path.join(far, '0.3.55')));
   assert.equal(moveHome(home, null), true); assert.equal(fs.lstatSync(home).isSymbolicLink(), false); assert.equal(fs.readFileSync(path.join(home, 'bad.json'), 'utf8'), '{"version":"0.3.51"}'); assert.ok(fs.existsSync(path.join(far, '0.3.55')), 'старото място не се пипа през връзката');
 });
+
+test('лиманите и лагуните носят името на земята около тях, а морето остава море', async () => {
+  const { isSea, regionAt } = await import('../shared/world.js'), n = { sea: 0, land: 0 };
+  for (let x = -4000; x < 5000; x += 24) for (let z = -4600; z < 4600; z += 24) if (isSea(x, z)) n[regionAt(x, z) === 'sea' ? 'sea' : 'land']++;
+  assert.ok(n.sea > 5000 && n.land > 300, JSON.stringify(n)); const c = (await import('../shared/geo.js')).POIS.ongal; let wet = 0;
+  for (let x = -420; x <= 420; x += 12) for (let z = -300; z <= 420; z += 12) if (isSea(c.x + x, c.z + z)) { wet++; assert.notEqual(regionAt(c.x + x, c.z + z), 'sea', `край Онгъла пише Черно море при ${x}, ${z}`); }
+  assert.ok(wet > 50);
+});

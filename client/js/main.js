@@ -5,17 +5,20 @@ import { isHigh, baseQuality, lowerQuality, weakGpu, viewOf, VIEWS } from './cor
 import { actionFor, WINDOWS } from './core/keys.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
+import { worldKey } from './core/accountkey.js';
 import { interp, dashAt } from './core/interp.js';
 import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
 import { createIntro } from './core/intro.js';
+import { SCENES } from './core/sceni.js';
 import { step, groundAt } from './core/physics.js';
 import { horoPose } from '../shared/horo.js';
 import { rideRoute, ridePose } from '../shared/ride.js';
+import { createRobbers } from './core/razboynici.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
 import { clearLine } from '../shared/los.js';
-import { heightAt, waterAt, inBounds, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, POIS, START_CITY, STATIONS } from '../shared/world.js';
+import { heightAt, waterAt, inBounds, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, RESOURCE_NODES, POIS, START_CITY, STATIONS } from '../shared/world.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -134,13 +137,13 @@ function followTo() {
   return following ? { dx, dz, far: d > 9 } : null;
 }
 /** Летене на админ: напред е натам, накъдето гледа камерата; интервал нагоре, X или Ctrl надолу, Shift по-бързо. */
-const air = { x: 0, y: 0, z: 0 };
+const air = { x: 0, y: 0, z: 0 }, REST = 0.28; // REST: обичайният лек наклон на камерата надолу; с него се лети направо
 function runFly(dt) {
   const m = me(), typing = ui.isTyping(), a = typing ? { x: 0, y: 0, turn: 0 } : input.axis(), p = state.pos; dash = dodge = null; setAutoRun(false);
   if (a.turn) cam.yaw -= a.turn * 2 * dt; heading = cam.yaw;
-  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), cp = Math.cos(cam.pitch), low = Math.max(0, body.y - heightAt(body.x, body.z)), v = (!typing && (input.on('sprint') || input.held.sprint) ? 3 : 1) * Math.min(K.FLY_SPEED * 0.3, 14 + low * 0.25); // ниско е по-бавно, за да се разглежда
+  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), tilt = cam.pitch - REST, look = Math.sign(tilt) * Math.max(0, Math.abs(tilt) - 0.08), cp = Math.cos(look), low = Math.max(0, body.y - heightAt(body.x, body.z)), v = (!typing && (input.on('sprint') || input.held.sprint) ? 3 : 1) * Math.min(K.FLY_SPEED * 0.3, 14 + low * 0.25); // ниско е по-бавно, за да се разглежда
   const up = typing ? 0 : input.on('jump') ? 1 : input.on('down') || input.down('ControlLeft') || input.down('ControlRight') ? -1 : 0, f = Math.min(1, dt * 5);
-  air.x += ((s * cp * a.y - c * a.x) * v - air.x) * f; air.z += ((c * cp * a.y + s * a.x) * v - air.z) * f; air.y += ((-Math.sin(cam.pitch) * a.y + up) * v - air.y) * f;
+  air.x += ((s * cp * a.y - c * a.x) * v - air.x) * f; air.z += ((c * cp * a.y + s * a.x) * v - air.z) * f; air.y += ((-Math.sin(look) * a.y + up) * v - air.y) * f;
   const nx = body.x + air.x * dt, nz = body.z + air.z * dt; if (inBounds(nx, nz)) { body.x = nx; body.z = nz; } else air.x = air.z = 0;
   body.y = Math.min(K.FLY_TOP, Math.max(Math.max(heightAt(body.x, body.z), waterAt(body.x, body.z)) + 0.4, body.y + air.y * dt)); Object.assign(body, { vx: 0, vz: 0, vy: 0, ax: 0, az: 0, grounded: false, swimming: false, under: false, lift: 0 });
   Object.assign(p, { x: body.x, y: body.y, z: body.z }); turnTo(cam.yaw, dt * 10); speedNow = 0; strafe = 0; anim = 'idle'; ents.setTransform(m.id, p.x, p.y, p.z, p.yaw, anim, 0, 0);
@@ -397,11 +400,19 @@ const actions = {
   createChar: (c) => net.send({ t: 'createChar', ...c }), deleteChar: (charId) => net.send({ t: 'deleteChar', charId }),
   enter: (charId) => { audio.resume(); net.send({ t: 'enter', charId }); }, leave: () => net.send({ t: 'leave' }),
   logout() { net.close(); setPhase('login'); },
+  /** Изтрива акаунта в официалния свят. Паролата се пита отново; от приложението към сървъра тръгва само ключът, изведен от нея. */
+  async eraseAccount(pass) {
+    const A = window.__account; if (!A) return net.send({ t: 'deleteAccount', sure: true, pass });
+    const { id } = await fetch('./world', { cache: 'no-store', signal: AbortSignal.timeout(10000) }).then((r) => r.json());
+    net.send({ t: 'deleteAccount', sure: true, app: worldKey(A.user, pass, String(id)) });
+  },
   /** Изход от играта: приложението затваря прозореца и се връща в началния екран; браузърът отива на входа (соло: при героите). */
-  exit() {
-    if (navigator.userAgent.includes('Electron')) { let gone = false; const out = () => { if (gone) return; gone = true; net.close(); location.hash = 'exit'; setTimeout(() => window.close(), 9000); }; if (state.phase !== 'game') return out(); bus.on('msg:chars', () => setTimeout(out, 50)); setTimeout(out, 2000); net.send({ t: 'leave' }); return; } // последната снимка на героя идва преди 'chars'; приложението следи за #exit и затваря прозореца
+  exit(whole = false) {
+    if (navigator.userAgent.includes('Electron')) { let gone = false; const out = () => { if (gone) return; gone = true; net.close(); location.hash = whole ? 'quit' : 'exit'; if (whole) setTimeout(() => { location.hash = 'exit'; }, 8000); /* по-старо приложение не знае #quit */ setTimeout(() => window.close(), whole ? 15000 : 9000); }; if (state.phase !== 'game') return out(); bus.on('msg:chars', () => setTimeout(out, 50)); setTimeout(out, 2000); net.send({ t: 'leave' }); return; } // последната снимка на героя идва преди 'chars'; приложението следи за #exit и затваря прозореца
     if (state.solo) net.send({ t: 'leave' }); else actions.logout();
   },
+  /** Затваря цялото приложение. */
+  quit() { actions.exit(true); },
   /** За доклада (F2): какво се е случвало, без лични данни. */
   reportInfo() {
     const m = me() || {}, gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), t = state.ents.get(state.targetId);
@@ -444,23 +455,39 @@ const live = new Set();
 bus.on('entAdd', (e) => { if (live.has(e.id)) ents.remove(e.id); live.add(e.id); ents.spawn(e); if (e.dead) e.anim = 'dead'; });
 bus.on('entUpd', (u) => ents.patch(u.id, u));
 bus.on('entDel', (id) => { live.delete(id); ents.remove(id); interp.remove(id); });
-/** Нов герой в първия град вижда началото веднъж: камерата идва откъм реката над вала. */
-const intro = createIntro({ root: $('ui'), camera, path: () => {
-  const c = home, v = POIS.ongal_val, s = POIS.romei_stan, up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z];
-  return { eye: [up(s.x + 85, s.z + 95, 26), up(s.x + 5, s.z + 62, 17), up(s.x - 55, s.z - 30, 24), up(v.x + 14, v.z + 34, 15), up(v.x + 4, v.z - 45, 19), [0, 0, 0]], look: [up(s.x, s.z + 40, 4), up(s.x - 70, s.z + 5, 4), up(v.x, v.z, 4), up(v.x, v.z - 25, 5), up(c.x, c.z, 5), [0, 0, 0]] };
-} });
+/** Нов герой в първия град вижда началото веднъж (sceni.js). */
+const intro = createIntro({ root: $('ui'), camera, ents, ground: heightAt });
 bus.on('enter', () => {
   const m = me(), key = 'introSeen'; if (m.level > 1 || m.xp || m.quests?.done?.length || m.quests?.active?.length || Math.hypot(state.pos.x - home.x, state.pos.z - home.z) > 90 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   let seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch { /* без памет */ } if (seen.includes(m.name)) return;
-  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start();
+  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start(SCENES.nachalo());
+});
+/** Големите мигове: сцена, щом героят приеме поръката. */
+const MOMENTS = { q_on_emperor: 'imperator', q_on_danube: 'preminavane' }; let hadQuests = null;
+bus.on('enter', () => { hadQuests = new Set((me().quests?.active || []).map((q) => q.id)); });
+bus.on('self', (keys) => {
+  if (!keys.includes('quests') || !hadQuests) return; const on = (me().quests?.active || []).map((q) => q.id), id = on.find((q) => MOMENTS[q] && !hadQuests.has(q)); hadQuests = new Set(on);
+  if (id && !intro.on && !matchMedia('(prefers-reduced-motion:reduce)').matches && !(me().combatUntil > state.serverTime())) { ui.closeAll?.(); intro.start(SCENES[MOMENTS[id]]()); }
 });
 let siege = 0, myId = null, downSeen = new Set();
 bus.on('reset', () => { for (const id of live) ents.remove(id); live.clear(); interp.clear(); if (myId != null) ents.remove(myId); for (const id of downSeen) world.setNodeAlive(id, true); downSeen.clear(); });
 bus.on('enter', () => { myId = me().id; downSeen = new Set(state.nodesDown); });
+const robbers = createRobbers({ ents, ground: heightAt, now }); bus.on('ev:robbers', (e) => robbers.start(e)); bus.on('reset', () => robbers.clear());
 bus.on('ev:siege', (e) => { siege = e.on ? now() + 120e3 : 0; });
 bus.on('ev:nodeDown', (e) => { downSeen.add(e.node); world.setNodeAlive(e.node, false); treeFx(e.node); });
+/** Колата до взетите чували пламва: огън и черен дим около четвърт минута. */
+function blaze(n) {
+  const c = POIS.ongal_koli, d = Math.hypot(n.x - c.x, n.z - c.z) || 1, x = c.x + (n.x - c.x) * 9 / d, z = c.z + (n.z - c.z) * 9 / d, y = heightAt(x, z), R = Math.random, V = ents.vfx, until = now() + 14e3, low = S.quality === 'low' ? 2 : 1;
+  const iv = setInterval(() => {
+    if (now() > until || state.phase !== 'game') return clearInterval(iv); if (Math.hypot(body.x - x, body.z - z) > 140) return; const k = Math.min(1, (until - now()) / 4000);
+    for (let i = 0; i < 9 / low; i++) V.emit(x + (R() - 0.5) * 2.4, y + 0.6 + R() * 0.8, z + (R() - 0.5) * 2.4, (R() - 0.5) * 0.5, 1.6 + R() * 2.2, (R() - 0.5) * 0.5, V.SP.flame, R() < 0.5 ? '#ff7a1e' : '#ffb648', (0.7 + R() * 0.7) * k, 0.15, 0.6 + R() * 0.5, { g: -2, add: 1 });
+    for (let i = 0; i < 2 / low; i++) V.emit(x + (R() - 0.5) * 1.6, y + 2.4, z + (R() - 0.5) * 1.6, 0.6 + R() * 0.5, 1.8 + R(), 0.3, V.SP.smoke, '#2c2824', 0.8, 3.4, 2.6 + R() * 1.4, { add: 0, a: 0.5 * k });
+    V.emit(x + (R() - 0.5) * 2, y + 1.6, z + (R() - 0.5) * 2, (R() - 0.5) * 2, 3 + R() * 2, (R() - 0.5) * 2, V.SP.glow, '#ffc060', 0.1, 0.03, 1.4 + R(), { g: -0.6, add: 1 });
+  }, 70);
+}
 /** Листа и прах, когато дървото удари земята, и после, когато короната се разпилее. */
 function treeFx(id) {
+  if (RESOURCE_NODES[id]?.type === 'supply') return blaze(RESOURCE_NODES[id]);
   const f = world.fallOf?.(id); if (!f) return; const V = ents.vfx, R = Math.random, n = S.quality === 'low' ? 12 : 30, C = f.needles ? ['#4f6b3a', '#3d5a30'] : ['#8fae4a', '#b79a3c', '#6f9040'];
   const at = (k) => { const l = f.h * k; return [f.x + Math.sin(f.a) * l * Math.cos(f.up), f.y + 0.4 + l * Math.sin(f.up), f.z + Math.cos(f.a) * l * Math.cos(f.up)]; };
   const leaves = (m, up) => { if (!f.bare) for (let i = 0; i < m; i++) { const [x, y, z] = at(0.4 + R() * 0.6); V.emit(x + (R() - 0.5) * 3, y + R() * 1.4, z + (R() - 0.5) * 3, (R() - 0.5) * 2.4, up + R() * 1.8, (R() - 0.5) * 2.4, V.SP.leaf, C[(R() * C.length) | 0], 0.16, 0.1, 1.3 + R(), { g: 2.2, drag: 1.4, add: 0 }); } };
@@ -554,11 +581,11 @@ function frame(t) {
       const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
       world.setQuestNodes?.(wantedNodes()); if (!state.isTouch) hoverCursor();
       const hr = nearHoro();
-      audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
+      audio.ambience({ horo: hr && Object.assign(() => (srvNow() - hr.t0) / 1000, { kind: hr.kind || 0 }), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
     }
   } else menuCamera(dt);
   camera.updateMatrixWorld();
-  world.setDungeon?.(state.phase === 'game' && me()?.dungeon || null); world.update(dt, focus, timeMs); ents.update(dt, timeMs); ui.update(dt);
+  world.setDungeon?.(state.phase === 'game' && me()?.dungeon || null); world.update(dt, focus, timeMs); robbers.update(); ents.update(dt, timeMs); ui.update(dt);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 }
 function setView() { world.setView(VIEWS[viewOf(S)]); }

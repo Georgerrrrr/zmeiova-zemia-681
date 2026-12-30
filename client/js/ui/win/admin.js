@@ -27,7 +27,8 @@ export const admin = {
       fill(hero, btn(T('Максимален герой: ниво {level} и най-силните предмети', { level: MAX_LEVEL }), () => send('max'), 'gold big', 'star'),
         h('div', { class: 'admg' }, lv, btn(T('Най-силни предмети за нивото'), () => send('gear'), 'small', 'shield'), btn(T('Всички занаяти до 100'), () => send('profs'), 'small', 'anvil'), btn(T('+1000 злато'), () => send('gold'), 'small', 'coin'), btn(T('Излекувай / съживи'), () => send('heal'), 'small', 'heart'), btn(T('Убий целта'), () => send('kill'), 'small', 'sword'), btn(T('Открий цялата карта'), () => send('reveal'), 'small', 'map')),
         h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!me.god, onchange: (e) => send('god', { on: e.target.checked }) }), T('Безсмъртие: нищо не те наранява')),
-        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!me.fly, onchange: (e) => { send('fly', { on: e.target.checked }); ctx.close('admin'); } }), T('Летене: напред по погледа, интервал нагоре, X надолу, Shift по-бързо')));
+        h('label', { class: 'check' }, h('input', { type: 'checkbox', checked: !!me.fly, onchange: (e) => { send('fly', { on: e.target.checked }); ctx.close('admin'); } }), T('Летене: напред по погледа, интервал нагоре, X надолу, Shift по-бързо')),
+        h('div', { class: 'admg' }, ...[7, 20, 50].map((n) => btn(T('Пусни {n} пробни играчи', { n }), () => { send('bots', { n }); ctx.close('admin'); }, 'small', 'people')), btn(T('Махни пробните играчи'), () => send('bots', { n: 0 }), 'small')));
       const act = me.quests?.active || []; fill(qs, act.length ? act.map((a) => h('div', { class: 'rowb adm' }, h('span', { class: 'nm' }, QUESTS[a.id]?.name || a.id), a.ready ? h('small', { class: 'good' }, T('Готово')) : btn(T('Изпълни'), () => send('quest', { id: a.id }), 'small'))) : h('p', { class: 'dim' }, T('Нямаш приети поръки.')));
     }
     const lvl = (n) => T('Ниво {level}', { level: n });

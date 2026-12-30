@@ -9,6 +9,7 @@ import { isHigh } from '../core/quality.js';
 import { LEAF } from './world-tex.js';
 import { Leaf } from './world-flora.js';
 import { makeInn } from './world-inn.js';
+import { ownBuildings } from './world-towns-own.js';
 
 const PI = Math.PI, TAU = PI * 2;
 let PROPS = null;
@@ -44,6 +45,36 @@ const B = {
     g.push(0, 0.05, r * 0.94); g.mat('hide', big ? RED : '#9a5a34', 0, 0.4).box(1.35, 1.95, 0.1); g.mat('logs', '#7a5434'); g.box(0.2, 2.1, 0.32, -0.75, 0, 0).box(0.2, 2.1, 0.32, 0.75, 0, 0).box(1.9, 0.24, 0.4, 0, 2.02, 0); strip(g, 1.3, 0.34, 1.35, 0.06); g.pop();
     if (big) { post(g, r * 0.62, r * 0.98, 5.4, 0.08); flag(g, r * 0.62, 5.2, r * 0.98, 0.3, 1.6, 1.1, RED); }
   },
+  /** Юртата на хана: бяла, с навес на резбовани стълбове, два реда шевица и конски опашки на покрива. */
+  yurt_han(g, p, R) {
+    const r = p.w / 2, h = p.h, wh = h * 0.46; g.mat('planks', '#a78a68', 0, 0.35).cyl(r * 1.12, r * 1.12, 0.5, 24, 0, -0.1, 0);
+    g.push(0, 0.4, 0); B.yurt(g, { ...p, v: 0 }, R); g.mat('hide', RED, 0, 0.4).lathe([[r * 0.875, wh + (h - wh) * 0.345], [r * 0.72, wh + (h - wh) * 0.56], [r * 0.70, wh + (h - wh) * 0.6]], 20); band(g, r * 1.02, wh * 0.08, wh * 0.2, 24);
+    for (let i = 0; i < 12; i++) { const a = (i + 0.5) / 12 * TAU; if (Math.cos(a) > 0.86) continue; g.mat('logs', '#8e4a30', 0, 0.4).beam([Math.sin(a) * r * 1.03, 0, Math.cos(a) * r * 1.03], [Math.sin(a) * r * 1.0, wh, Math.cos(a) * r * 1.0], 0.13, 0.1, 6); }
+    for (const x of [-2.6, -1.3, 1.3, 2.6]) { const z = r + 2.6; g.mat('logs', '#8e4a30', 0, 0.4).cyl(0.17, 0.14, 3.3, 8, x, -0.3, z, { uv: 1 }); g.mat('planks', GOLD, 0, 0.6).box(0.42, 0.2, 0.42, x, 2.9, z); } g.mat('logs', '#7a3a26').box(6.4, 0.3, 0.34, 0, 3.1, r + 2.6);
+    g.mat('felt', '#ffffff', 0, 0.4); for (const [a, b] of [[0, 1], [1, 0]]) { const P = [[-3.2, 3.42, r + 2.9], [3.2, 3.42, r + 2.9], [2.9, 4.1, r * 0.92], [-2.9, 4.1, r * 0.92]]; g.quad(...(a < b ? P : [P[1], P[0], P[3], P[2]]).map((q) => (a < b ? q : [q[0], q[1] - 0.05, q[2]]))); }
+    g.push(0, 0, r + 2.84); strip(g, 6.4, 0.62, 2.82, 0.1); g.pop(); g.mat('planks', '#a8764a', 0, 0.4).box(6, 0.14, 2.8, 0, -0.16, r + 1.5);
+    for (const s of [1, -1]) { g.push(s * 3.2, 3.3, r + 2.7, 0, 0, s * -0.6); g.mat('logs', '#a8382a').box(0.2, 1.4, 0.3, 0, -0.1, 0, { t: 0.4 }); g.pop(); } // конски глави
+    g.pop();
+  },
+  /** Снопът на Кубрат: пет стрели от цели стволове, вързани с червен ремък. */
+  snop(g, p, R) {
+    const h = p.h; for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; g.mat('rockface', i % 2 ? '#c8c0b0' : '#b0a898', 0, 0.5).rock(0.42, 0.26, 0.36, rng(i + 9), { x: Math.sin(a) * 1.15, z: Math.cos(a) * 1.15, y: 0.1, det: 0 }); }
+    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.3, s = Math.sin(a), c = Math.cos(a), k = h * (0.94 + (i % 2) * 0.06), A = [s * 0.62, 0, c * 0.62], M = [s * 0.2, h * 0.46, c * 0.2], T = [s * 0.85, k, c * 0.85];
+      g.mat('bark', '#d8a878', 0, 0.5).beam(A, M, 0.12, 0.11, 7).beam(M, T, 0.11, 0.09, 7); const D = [T[0] - M[0], T[1] - M[1], T[2] - M[2]], q = (t) => M.map((v, j) => v + D[j] * t), W = i % 2 ? '#f4ead6' : RED;
+      for (const o of [0, 1.05, 2.1]) { const ux = Math.cos(a + o), uz = -Math.sin(a + o), b = q(0.74), e = q(0.98); g.mat('cloth', W, 0, 0.6); for (const n of [1, -1]) { const Q = [[b[0], b[1], b[2]], [b[0] + ux * 0.34 * 1, b[1] + 0.16, b[2] + uz * 0.34], [e[0] + ux * 0.34, e[1] + 0.12, e[2] + uz * 0.34], [e[0], e[1], e[2]]]; g.quad(...(n > 0 ? Q : [Q[1], Q[0], Q[3], Q[2]])); const Z = Q.map(([x, y, z], j) => (j === 1 || j === 2 ? [x - ux * 0.68, y, z - uz * 0.68] : [x, y, z])); g.quad(...(n > 0 ? Z : [Z[1], Z[0], Z[3], Z[2]])); } } }
+    g.mat('hide', RED, 0, 0.6).cyl(0.4, 0.4, 0.34, 12, 0, h * 0.46 - 0.17, 0); g.mat('marble', GOLD, 0.05).cyl(0.43, 0.43, 0.08, 12, 0, h * 0.46 - 0.04, 0); flag(g, 0.4, h * 0.44, 0.1, 0.5, 0.9, 0.24, RED);
+  },
+  /** Огънят, носен от земята на баща му на хана: каменен венец, голямо пламъче и съдът с въглените. */
+  ogan(g, p) {
+    for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; g.mat('rockface', i % 3 ? '#b8b0a6' : '#8c847c', 0, 0.5).rock(0.36, 0.34, 0.32, rng(i + 21), { x: Math.sin(a) * 1.62, z: Math.cos(a) * 1.62, y: 0.16, det: 0 }); } g.mat('rockface', '#4a4038', 0, 0.8).cyl(1.5, 1.5, 0.08, 16, 0, 0.02, 0);
+    for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; g.mat('bark', '#6a4a34').beam([Math.sin(a) * 1.15, 0.06, Math.cos(a) * 1.15], [-Math.sin(a) * 0.12, 1.35, -Math.cos(a) * 0.12], 0.12, 0.08, 6); } g.mat('rockface', '#ff5a14', 1, 1).cyl(0.95, 0.7, 0.14, 11, 0, 0.05, 0); fire(p, g, 0, 0.2, 0, 2.3); fire(p, g, 0.4, 0.15, 0.3, 1.3);
+    g.push(2.35, 0, -0.9); g.mat('marble', '#8a5a3a', 0, 0.6).lathe([[0.2, 0], [0.36, 0.2], [0.4, 0.42], [0.28, 0.6], [0.32, 0.68]], 12); g.mat('rockface', '#ff5a14', 1, 1).cyl(0.26, 0.26, 0.04, 9, 0, 0.6, 0); g.pop();
+  },
+  trupi(g, p) { g.push(0, 0.24, 0, 0, 0, PI / 2); g.mat('bark', '#8a6a50', 0, 0.6).cyl(0.24, 0.22, p.w, 9, 0, -p.w / 2, 0); g.pop(); if (p.x * 7 % 2 > 1) { g.mat('hide', '#a87850', 0, 0.6).box(0.9, 0.07, 0.56, 0.2, 0.44, 0); } },
+  /** Стойка с копия и щитове. */
+  stoyka(g, p) { for (const x of [-1.15, 1.15]) for (const s of [1, -1]) g.mat('logs', DWOOD).beam([x, 0, s * 0.35], [x, 1.25, 0], 0.06, 0.05, 5); g.beam([-1.3, 1.2, 0], [1.3, 1.2, 0], 0.05, 0.05, 5); for (let i = 0; i < 5; i++) { const x = -0.95 + i * 0.36; g.mat('logs', '#a8845c').beam([x, 0, 0.34], [x + 0.04, 2.25, -0.16], 0.03, 0.025, 5); g.mat('marble', '#aab0b4', 0, 1).beam([x + 0.04, 2.22, -0.155], [x + 0.046, 2.56, -0.23], 0.05, 0.005, 4); } g.push(0.98, 0.62, 0.3, 0, PI / 2 - 0.3, 0); g.mat('planks', RED, 0, 0.6).cyl(0.44, 0.44, 0.07, 16, 0, 0, 0); g.mat('marble', GOLD).cyl(0.12, 0.06, 0.14, 10, 0, 0.05, 0); g.pop(); },
+  /** Знакът на рода: прът с цветно платно и рога. */
+  rodov_znak(g, p) { const h = p.h, c = [RED, BLUE, '#3f7a42', GOLD][(p.v * 4) | 0]; g.mat('bark', '#d89a68', 0, 0.5).cyl(0.1, 0.07, h, 6, 0, 0, 0, { uv: 1 }); g.mat('logs', DWOOD).beam([-0.75, h - 0.5, 0], [0.75, h - 0.5, 0], 0.05, 0.05, 5); g.mat('marble', '#e8dcc0'); for (const s of [1, -1]) g.beam([0, h - 0.05, 0], [s * 0.42, h + 0.25, 0], 0.07, 0.05, 5).beam([s * 0.42, h + 0.25, 0], [s * 0.4, h + 0.75, 0], 0.05, 0.01, 5); g.mat('cloth', c, 0, 0.5); const Q = [[-0.62, h - 2.7, 0.02], [0.62, h - 2.7, 0.02], [0.62, h - 0.52, 0.02], [-0.62, h - 0.52, 0.02]]; g.quad(...Q); g.quad(Q[1], Q[0], Q[3], Q[2]); g.push(0, 0, 0); strip(g, 1.24, 0.3, h - 2.62, 0.04); strip(g, 1.24, 0.3, h - 2.62, -0.0, PI); g.pop(); },
   palace(g, p, R) { // дървен аул на хана: каменен цокъл, резбовани стълбове, шевица под стряхата
     const { w, d, h } = p, wh = h * 0.42; g.mat('ashlar', '#d8d0c0', 0, 0.25).box(w + 1, 1.1, d + 1, 0, -0.3, 0); g.push(0, 0.8, 0);
     g.mat('logs', '#d8b48a', 0, 0.3).box(w, wh, d - 2.4, 0, 0, -1.2, { top: false }); for (const x of [-0.5, -0.25, 0, 0.25, 0.5]) g.mat('logs', '#8e4a30', 0, 0.4).box(0.42, wh + 0.1, 0.42, x * w, 0, d / 2 - 0.25), g.mat('planks', GOLD, 0, 0.6).box(0.66, 0.24, 0.66, x * w, wh - 0.25, d / 2 - 0.25);
@@ -242,11 +273,12 @@ function fire(p, g, x, y, z, s, cap = 99) { if (!FX) return; _v.set(x, y, z).app
 /** Пламъче на свещ: само картинка, без близка светлина. */
 function candle(p, g, x, y, z, s) { if (!FX) return; _v.set(x, y, z).applyMatrix4(g.m); FX.candles.push([_v.x, _v.y, _v.z, s]); }
 function smoke(p, g, x, y, z) { if (!FX) return; _v.set(x, y, z).applyMatrix4(g.m); FX.smokes.push([_v.x, _v.y, _v.z, 1]); }
+Object.assign(B, ownBuildings({ B, door, win, strip, band, column, hall, fire, smoke, flag, post, prop, yi }));
 B.inn = makeInn({ prop, fire, candle, smoke, strip, win });
 /** Скални модели: вкопават се в склона. Число = до какъв радиус камъните им са отделни и лягат сами на земята; 0 = слепени в едно. */
 const ROCKY = { madara_cliff: 3, crag: 3, boulder: 0, menhir: 1, redrock: 0, stonepillar: 1, spike: 1.2, cave: 0, dolmen: 0, cairn: 0, barrow: 1, bed_stone: 0, throne: 0, ruin_wall: 1, embers: 1 };
 /** Видими само отблизо. Мангалите и огнищата не са тук: пламъкът им се вижда отдалеч. */
-const DETAIL = new Set(['stall', 'well', 'cart', 'crates', 'barrels', 'woodpile', 'drying', 'horsetail', 'bones', 'boat', 'stakes', 'st_workbench', 'st_forge', 'st_cooking', 'st_cauldron', 'st_loom']);
+const DETAIL = new Set(['amphorae', 'hives', 'channel', 'trupi', 'stoyka', 'rodov_znak', 'stall', 'well', 'cart', 'crates', 'barrels', 'woodpile', 'drying', 'horsetail', 'bones', 'boat', 'stakes', 'st_workbench', 'st_forge', 'st_cooking', 'st_cauldron', 'st_loom']);
 
 const FV = /* glsl */`attribute vec4 iP; attribute vec2 iK; uniform float uTime; varying vec2 vU; varying float vA; varying float vK, vH; varying vec3 vW; uniform vec4 uC0, uC1;
 void main(){ float h = fract(iP.x * 3.7 + iP.z * 1.3), k = iK.x, s = iP.w; vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - iP.xyz)); vec2 q = position.xy; vec3 w; vK = k;

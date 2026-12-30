@@ -565,7 +565,7 @@ test('населеност: поне 60% от всеки вид са сами, �
   const plan = planSpawns({ ...WORLD, MOBS }), packs = new Map(); for (const s of plan) packs.set(s.pack, [...(packs.get(s.pack) || []), s]);
   const n = [0, 0, 0, 0, 0]; for (const l of packs.values()) { assert.ok(l.length <= 4, `${l[0].def.id}: група от ${l.length}`); n[l.length]++; }
   assert.ok(n[1] / plan.length >= 0.66 && n[1] / plan.length < 0.85, `сами: ${(n[1] / plan.length * 100).toFixed(1)}% от всички`); assert.ok(n[2] > n[3] && n[3] > n[4] && n[4] > 0, 'групите: ' + n);
-  for (const id of new Set(plan.map((s) => s.def.id))) { const l = plan.filter((s) => s.def.id === id), one = l.filter((s) => packs.get(s.pack).length === 1).length; assert.ok(one / l.length >= 0.6, `${id}: сами са ${one} от ${l.length}`); }
+  for (const id of new Set(plan.map((s) => s.def.id))) { const l = plan.filter((s) => s.def.id === id), one = l.filter((s) => packs.get(s.pack).length === 1).length; if (l[0].def.model?.herd) continue; /* табунът пасе заедно и не се бие */ assert.ok(one / l.length >= 0.6, `${id}: сами са ${one} от ${l.length}`); }
   assert.ok(plan.length >= 2200, 'светът е пуст: ' + plan.length);
   const cells = new Map(), key = (x, z) => Math.floor(x / 30) * 1000 + Math.floor(z / 30); for (const s of plan) cells.set(key(s.x, s.z), [...(cells.get(key(s.x, s.z)) || []), s]);
   for (const s of plan) {

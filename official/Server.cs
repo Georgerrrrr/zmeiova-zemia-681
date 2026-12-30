@@ -45,6 +45,7 @@ class Server : Form {
 
   readonly string dir = Application.StartupPath, save, logFile, port = Environment.GetEnvironmentVariable("PORT") ?? "8681";
   readonly NotifyIcon tray = new NotifyIcon(); readonly TextBox log = new TextBox(); readonly Label head = new Label();
+  Button newer; readonly CheckBox self = new CheckBox(); volatile string found; DateTime pressed = DateTime.MinValue;
   readonly ToolStripMenuItem state = new ToolStripMenuItem(), auto = new ToolStripMenuItem("Тръгва с Windows"), link = new ToolStripMenuItem("Копирай линка за приятели");
   readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer(); readonly object gate = new object(); readonly List<string> fresh = new List<string>();
   readonly EventWaitHandle show, end; readonly bool hidden; readonly Dictionary<string, Icon> icons = new Dictionary<string, Icon>();
@@ -52,12 +53,14 @@ class Server : Form {
 
   public Server(bool hidden, EventWaitHandle show, EventWaitHandle end) {
     this.hidden = hidden; this.show = show; this.end = end; save = Path.Combine(dir, "save-official"); logFile = Path.Combine(save, "sarvar.log"); Directory.CreateDirectory(save);
-    Text = "681: официален сървър"; ClientSize = new Size(820, 460); MinimumSize = new Size(480, 300); StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10f);
+    Text = "681: официален сървър"; ClientSize = new Size(860, 460); MinimumSize = new Size(760, 300); StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10f);
     try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
     head.Dock = DockStyle.Top; head.Height = 44; head.Padding = new Padding(12, 0, 0, 0); head.TextAlign = ContentAlignment.MiddleLeft; head.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
     log.Multiline = true; log.ReadOnly = true; log.Dock = DockStyle.Fill; log.ScrollBars = ScrollBars.Vertical; log.BackColor = Color.FromArgb(28, 26, 24); log.ForeColor = Color.FromArgb(232, 224, 208); log.Font = new Font("Consolas", 10f); log.BorderStyle = BorderStyle.None; log.TabStop = false;
     FlowLayoutPanel row = new FlowLayoutPanel(); row.Dock = DockStyle.Bottom; row.Height = 48; row.Padding = new Padding(8, 7, 0, 0);
-    row.Controls.Add(Btn("Копирай кода", CopyCode)); row.Controls.Add(Btn("Скрий", delegate { HideIt(); })); row.Controls.Add(Btn("Спри сървъра", AskStop));
+    newer = Btn("Провери за нова версия", Renew); row.Controls.Add(newer);
+    self.Text = "Обновявай сам"; self.AutoSize = true; self.Margin = new Padding(8, 8, 8, 0); self.Checked = !File.Exists(Path.Combine(save, "rachno.txt")); row.Controls.Add(self);
+    self.CheckedChanged += delegate { try { string f = Path.Combine(save, "rachno.txt"); if (self.Checked) File.Delete(f); else File.WriteAllText(f, ""); } catch (Exception e) { Say("Не стана: " + e.Message); } }; row.Controls.Add(Btn("Копирай кода", CopyCode)); row.Controls.Add(Btn("Скрий", delegate { HideIt(); })); row.Controls.Add(Btn("Спри сървъра", AskStop));
     Controls.Add(log); Controls.Add(row); Controls.Add(head);
     ContextMenuStrip m = new ContextMenuStrip(); state.Enabled = false; m.Items.Add(state); m.Items.Add(new ToolStripSeparator());
     m.Items.Add("Покажи прозореца", null, delegate { ShowIt(); }); m.Items.Add("Копирай кода на сървъра", null, delegate { CopyCode(); });
@@ -74,6 +77,12 @@ class Server : Form {
   protected override void OnShown(EventArgs e) { base.OnShown(e); told = true; AskAuto(); }
 
   static Button Btn(string t, Action f) { Button b = new Button(); b.Text = t; b.AutoSize = true; b.Height = 32; b.Padding = new Padding(8, 0, 8, 0); b.Click += delegate { f(); }; return b; }
+  /** Има ли нова версия, бутонът я слага; няма ли, само проверява. Самата работа е в start.js: чете бележката obnovi.txt. */
+  void Renew() {
+    string v = found; if (p == null || stopping) return;
+    if (v != null && MessageBox.Show(this, "Да сложа ли версия " + v + " на сървъра? Ако има играчи, ще получат предупреждение и ще се върнат сами след минута.", Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+    try { File.WriteAllText(Path.Combine(save, "obnovi.txt"), v != null ? "obnovi" : "proveri"); pressed = DateTime.Now; } catch (Exception e) { Say("Не стана: " + e.Message); }
+  }
   /** Компютърът не заспива сам, докато сървърът работи. Екранът може да изгасва. */
   static void Awake(bool on) { SetThreadExecutionState(on ? 0x80000001u : 0x80000000u); }
 
@@ -81,18 +90,21 @@ class Server : Form {
     again = DateTime.MaxValue; string node = Path.Combine(dir, "node.exe");
     try {
       if (File.Exists(logFile) && new FileInfo(logFile).Length > 5000000) { File.Delete(logFile + ".star"); File.Move(logFile, logFile + ".star"); }
-      ProcessStartInfo i = new ProcessStartInfo(node, "boot.mjs"); i.WorkingDirectory = dir; i.UseShellExecute = false; i.CreateNoWindow = true; i.RedirectStandardOutput = i.RedirectStandardError = true; i.StandardOutputEncoding = i.StandardErrorEncoding = Encoding.UTF8;
+      ProcessStartInfo i = new ProcessStartInfo(node, "boot.mjs"); i.WorkingDirectory = dir; i.UseShellExecute = false; i.CreateNoWindow = true; i.RedirectStandardOutput = i.RedirectStandardError = true; i.EnvironmentVariables["Z681_BUTTON"] = "1"; i.StandardOutputEncoding = i.StandardErrorEncoding = Encoding.UTF8;
       p = new Process(); p.StartInfo = i; p.OutputDataReceived += Line; p.ErrorDataReceived += Line; p.Start(); p.BeginOutputReadLine(); p.BeginErrorReadLine();
     } catch (Exception e) { p = null; Say("Сървърът не може да тръгне: " + e.Message + " Разархивирай цялата папка и опитай пак."); again = DateTime.Now.AddSeconds(30); }
   }
   void Line(object s, DataReceivedEventArgs e) { if (e.Data != null) Say(e.Data); }
   void Say(string t) {
     Match m = Regex.Match(t, @"https://[a-z0-9-]+\.trycloudflare\.com"); if (m.Success) url = m.Value; else if (t.Contains("Правя линк") || t.Contains("Линкът не стана")) url = null;
+    m = Regex.Match(t, @"Има нова версия (\d+\.\d+\.\d+)"); if (m.Success) found = m.Groups[1].Value; else if (t.StartsWith("Свалена е версия") || t.StartsWith("Няма по-нова версия")) found = null;
     lock (gate) { fresh.Add(t); try { File.AppendAllText(logFile, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss ") + t + "\r\n", Encoding.UTF8); } catch { } }
   }
   void Beat() {
     string[] n; lock (gate) { n = fresh.ToArray(); fresh.Clear(); }
     if (n.Length > 0) { if (log.TextLength > 200000) log.Text = log.Text.Substring(100000); log.AppendText(string.Join("\r\n", n) + "\r\n"); }
+    string v = found, w = v != null ? "Обнови до " + v : "Провери за нова версия"; newer.Enabled = p != null && !stopping && DateTime.Now > pressed.AddSeconds(5);
+    if (newer.Text != w) { newer.Text = w; newer.Font = new Font(Font, v != null ? FontStyle.Bold : FontStyle.Regular); if (v != null) tray.ShowBalloonTip(8000, "Има нова версия " + v, "Отвори прозореца на сървъра и натисни „Обнови“.", ToolTipIcon.Info); }
     if (show.WaitOne(0)) ShowIt(); if (end.WaitOne(0)) Stop();
     if (p != null && p.HasExited) {
       int code = p.ExitCode; p.Dispose(); p = null; up = false; url = null;

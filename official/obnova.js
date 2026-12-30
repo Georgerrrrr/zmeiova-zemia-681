@@ -16,6 +16,11 @@ export function best(home) {
   for (const n of fs.existsSync(home) ? fs.readdirSync(home) : []) if (/^\d+\.\d+\.\d+$/.test(n) && n !== no && versionOf(path.join(home, n)) === n && fs.existsSync(path.join(home, n, 'official', 'start.js')) && (!r || newer(n, r.version))) r = { dir: path.join(home, n), version: n };
   return r;
 }
+/** Само пита коя е новата версия, без да тегли. → номерът или '' */
+export async function ask({ home, now, feed = process.env.Z681_FEED || FEED, get = fetch }) {
+  const r = await get(feed + 'igra.json', { cache: 'no-store', signal: AbortSignal.timeout(20e3) }); if (!r.ok) throw new Error('отговор ' + r.status);
+  const m = checkManifest(await r.json()); return m.files['official/start.js'] && m.version !== bad(home) && newer(m.version, now.version) ? m.version : '';
+}
 /** Една проверка. now: сегашната {dir, version} (без нея се тегли всичко). → {dir, version} на свалената нова или null */
 export async function look({ home, now = null, feed = process.env.Z681_FEED || FEED, get = fetch, onProgress }) {
   const r = await get(feed + 'igra.json', { cache: 'no-store', signal: AbortSignal.timeout(20e3) }); if (!r.ok) throw new Error('отговор ' + r.status);
