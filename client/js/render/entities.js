@@ -23,6 +23,7 @@ import { RESOURCE_NODES, NODE_TYPES, waterAt } from '../../../shared/world.js';
 import { createHoro, horoPoseBody } from './entities-horo.js';
 import { createLabels } from './entities-labels.js';
 import { createVfx } from './vfx.js';
+import { createEggs, carryPose } from './entities-yaytse.js';
 import { createZmeycheta } from './entities-zmeyche.js';
 import { createChariots } from './models-chariot.js';
 import { createAbilityFx } from './ability-fx.js';
@@ -120,7 +121,7 @@ function animateHuman(o, dt) {
   if (lf) legsApply(o, g, P, dt, g.w, o.ground, M.child ? 0.8 : 0); else legsFree(g, dt);
   if (hum && o.hw > 0.001 && !dead) horoPoseBody(o, P, dt, smooth(0, 1, o.hw), o.tMs); else if (o.hHid) { P.s[7] = P.s[11] = 1; o.hHid = false; }
   if (!hum) { P.t[1] *= k; if (M.float) wraithExtras(o, P, dt); else bipedExtras(o, P); }
-  else { humanExtras(o, P, dt, dead); if (M.a.kind === 'bow') bowPose(o, P, HI); stowPose(o, P, dt, dead); }
+  else { humanExtras(o, P, dt, dead); if (M.a.kind === 'bow') bowPose(o, P, HI); stowPose(o, P, dt, dead); if (o.e.nosi || o.wNosi > 0.02) { o.wNosi = damp(o.wNosi || 0, o.e.nosi && !dead && !o.act ? 1 : 0, 7, dt); carryPose(P, HI, o.wNosi); } }
 }
 /** Падналият ляга до земята: тялото слиза, а глезените и китките се повдигат, за да не потъват. */
 const LIMB = [[12, 14], [16, 18], [4, 6], [8, 10]];
@@ -172,7 +173,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
   /** Точка от кост в света. */
   const wpt = (o, i, x, y, z, v) => { if (!o.h) { v.copy(o.g.position); v.y += 1.4; return v; } /* тялото вече го няма, а ефектът още свети */ if (i === 'tool') v.set(x, y, z).applyMatrix4(o.tool.matrix); else o.h.pose.point(i, x, y, z, v); v.multiplyScalar(o.M.scale).add(o.h.mesh.position); const a = o.yawS, X = v.x, Z = v.z; v.x = X * C(a) + Z * S(a); v.z = -X * S(a) + Z * C(a); return v.add(o.g.position); };
   const abil = createAbilityFx({ scene, vfx, heightAt, quality, ents, wpt, after, now: () => time, self: () => selfId, shake: (s) => { shake = Math.max(shake, s); } });
-  const zmey = createZmeycheta({ scene, heightAt, vfx, ents, self: () => selfId }); zmey.setQuality(quality); const blob = blobShadows(scene); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
+  const zmey = createZmeycheta({ scene, heightAt, vfx, ents, self: () => selfId }); zmey.setQuality(quality); const eggs = createEggs({ scene, heightAt, vfx, ents, self: () => selfId }); eggs.setQuality(quality); const blob = blobShadows(scene); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
 
   function spawn(e) {
     if (ents.has(e.id)) remove(e.id); const seed = (strHash(e.id) % 997) / 997 * 7; const g = new THREE.Group(); g.position.set(e.x, e.y, e.z); g.rotation.y = e.yaw || 0; group.add(g); if (e.self) selfId = e.id;
@@ -339,16 +340,16 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
       }
       if (o.e.kind !== 'life' || target === o.id) labels.item(o, target === o.id); else if (o.isT) { o.isT = false; labels.drop(o); }
     }
-    horo.end(dt, timeMs); if (ready) zmey.update(dt, time, fr, blob, sph); blob.end(); const T = target && ents.get(target); if (T?.M) { const p = T.g.position, dead = T.anim === 'dead'; vfx.targetRing(!dead, p.x, p.y, p.z, Math.max(0.75, T.M.r * 0.62 * T.M.scale), hostileColor(T, ents.get(selfId))); } else vfx.targetRing(false);
+    horo.end(dt, timeMs); if (ready) { zmey.update(dt, time, fr, blob, sph); eggs.update(dt, cp, wpt, v3); } blob.end(); const T = target && ents.get(target); if (T?.M) { const p = T.g.position, dead = T.anim === 'dead'; vfx.targetRing(!dead, p.x, p.y, p.z, Math.max(0.75, T.M.r * 0.62 * T.M.scale), hostileColor(T, ents.get(selfId))); } else vfx.targetRing(false);
     labels.update(dt, selfId, ents.get(selfId)); trails.update(dt); abil.update(dt); vfx.update(dt); if (shake > 0) { shake = Math.max(0, shake - dt); const k = shake * 0.09; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; }
   }
   function pick(rc) { let best = null, bd = 1e9; const r = rc.ray; for (const o of ents.values()) { if (o.id === selfId || !o.g.visible || !o.M) continue; const p = o.g.position, h = o.M.h * o.M.scale + (o.mounted ? 0.9 : 0), w = Math.max(0.45, o.M.r * (o.M.type === 'beast' ? 0.6 : 0.38) * o.M.scale); v0.set(p.x, p.y + w * 0.5, p.z); v1.set(p.x, p.y + Math.max(w * 0.6, h - w * 0.4), p.z); let slack = w + o.dist * 0.004; const corpse = o.anim === 'dead', loot = corpse && o.e.loot; if (corpse) { const k = o.M.scale; slack = Math.max(loot ? 0.75 : 0.45, o.M.r * (loot ? 0.5 : 0.3) * k) + o.dist * (loot ? 0.012 : 0.004); if (o.h && o.M.type !== 'beast' && !o.M.float) { wpt(o, 3, 0, 0, 0, v0); wpt(o, 13, 0, 0, 0, v1); } else { v0.set(p.x, p.y + 0.35 * k, p.z); v1.set(p.x, p.y + 0.5 * k, p.z); slack *= 1.25; } } const d2 = r.distanceSqToSegment(v0, v1, v2, v3); if (d2 < slack * slack) { const d = v2.distanceTo(r.origin) + Math.sqrt(d2) * 1.5 + (corpse && !loot ? 2 : loot ? -0.6 : 0); if (d < bd) { bd = d; best = o.id; } } } return best; }
   return { setSelfHidden(id, on) { selfId = id ?? selfId; selfHidden = on; }, spawn, patch, remove, setTransform, event, update, pick, vfx, lifeOf: (id) => life.of(id), lifeTalk: (id, hero) => life.talk(id, hero),
     setTarget(id) { target = id ?? null; }, position(id) { const o = ents.get(id); return o ? o.g.position : null; },
     restore: hdRestore,
-    setQuality(q) { if (!LODQ[q] || q === Q) return; Q = q; setMatQuality(q); vfx.setQuality(q); zmey.setQuality(q); abil.setQuality(q); for (const o of ents.values()) if (o.M?.type !== 'grave') { o.dirty = true; o.lod = -1; if (!queue.includes(o)) queue.push(o); } },
+    setQuality(q) { if (!LODQ[q] || q === Q) return; Q = q; setMatQuality(q); vfx.setQuality(q); zmey.setQuality(q); eggs.setQuality(q); abil.setQuality(q); for (const o of ents.values()) if (o.M?.type !== 'grave') { o.dirty = true; o.lod = -1; if (!queue.includes(o)) queue.push(o); } },
     get health() { return { ...matHealth }; },
-    get stats() { let tris = 0; for (const o of ents.values()) if (o.h) tris += o.h.mesh.geometry.index.count / 3; return { count: ents.size, geos: cache.size, onSpot: api_sync.n, tris, queue: queue.length, fx: vfx.count }; }, zmeycheta: zmey, _ents: ents, _abil: abil };
+    get stats() { let tris = 0; for (const o of ents.values()) if (o.h) tris += o.h.mesh.geometry.index.count / 3; return { count: ents.size, geos: cache.size, onSpot: api_sync.n, tris, queue: queue.length, fx: vfx.count }; }, zmeycheta: zmey, eggs, _ents: ents, _abil: abil };
 }
 export function hostileColor(o, me) { if (o.e.kind === 'mob') { const b = MOBS[o.e.mob]?.behavior; return b === 'escort' ? '#58e070' : b === 'passive' ? '#f0e070' : b === 'neutral' && o.e.target !== me?.id ? '#ffd040' : '#ff4030'; } if (o.e.kind === 'player') return o.e.duel || o.e.pvp && me?.e.pvp ? '#ff4030' : '#4ade60'; return '#58e070'; }
 function blobShadows(scene) {
