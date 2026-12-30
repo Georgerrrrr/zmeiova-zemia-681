@@ -2,6 +2,11 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.77', date: '2026-12-30',
+    added: [['На брега при Рибарското селище лежат Змейските ребра: кости, по които се качваш, гнездо горе, раци долу и светла следа нощем', 'On the shore by the fishing village lie the Dragon Ribs: bones you can climb, a nest at the top, crabs below and a glowing trail at night'],
+      ['Две нови поръки и легендата за спящия змей', 'Two new quests and the legend of the sleeping dragon'],
+      ['Графиката и езикът на играта се избират и от настройките на началния екран', 'Graphics and game language can now be set from the launcher settings too']],
+    changed: [['Изборът на призвание е по-просторен: шест емблеми под героя, без претрупана лента горе', 'Choosing a calling has more room: six emblems beneath your hero and no crowded bar on top']] },
   { v: '0.3.76', date: '2026-12-31',
     added: [['На изток от Онгъла се издига Каменната глава: скала, на която можеш да се качиш', 'East of Ongal rises the Stone Head: a great rock you can climb'],
       ['Под нея има пещера, в която се влиза пеша: светещи гъби, подземно езеро, прилепи, малък главатар и скрито съкровище', 'Beneath it lies a cave you walk straight into: glowing mushrooms, an underground lake, bats, a small boss and a hidden treasure'],
