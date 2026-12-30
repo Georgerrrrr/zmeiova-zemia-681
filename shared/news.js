@@ -2,6 +2,19 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.73', date: '2026-12-30',
+    added: [['Официалният свят има второ, заключено копие извън компютъра на сървъра, за да не се губят герои', 'The official world has a second, locked copy outside the server computer, so heroes are not lost'],
+      ['Сървърът води дневник на златото и редките вещи и сам вдига тревога, ако нещо се появи отникъде', 'The server keeps a ledger of gold and rare items and raises an alert when something appears out of nowhere']],
+    changed: [['Големите битки товарят връзката почти два пъти по-малко', 'Large battles use almost half the traffic']] },
+  { v: '0.3.72', date: '2026-12-30',
+    added: [['„Затвори играта“ в менюто, при избора на герой и „Изход“ в началния екран', '“Exit game” in the menu and at hero selection, and “Exit” on the start screen'],
+      ['„Изтрий акаунта“ в началния екран, под името ти: отваря направо формата в официалния свят', '“Delete account” on the start screen, under your name: it opens the form in the official world right away'],
+      ['Прозорецът на официалния сървър има отметка „Обновявай сам“ и бутон „Обнови“', 'The official server window has an “update by itself” checkbox and an “Update” button']],
+    changed: [['Далечните поляни имат трева и цветя, а не гола зелена земя', 'Distant meadows have grass and flowers instead of bare green ground'],
+      ['Официалният свят тръгва по-бързо и товари по-малко връзката: всички файлове идват от твоя компютър, а движението на другите е около четири пъти по-кратко', 'The official world starts faster and uses less traffic: all files come from your computer, and other players’ movement is about four times shorter'],
+      ['Имената на хората в градовете се виждат от два пъти по-далеч, а героите се появяват облечени по-бързо', 'Names of townspeople show from twice as far, and characters appear dressed sooner']],
+    fixed: [['Влизаш ли в официалния свят след обновяване, вече виждаш новата версия, а не запомнена стара', 'After an update the official world now shows the new version instead of a remembered old one'],
+      ['Лиманите край Дунав и езерата край брега вече не се водят Черно море', 'The limans by the Danube and the coastal lakes are no longer called the Black Sea']] },
   { v: '0.3.71', date: '2026-12-30',
     added: [['Команда за чата /fly (или /лети): собственикът на света включва и спира летенето', 'Chat command /fly: the world owner turns flying on and off'],
       ['Можеш да изтриеш акаунта си от официалния свят: „Акаунт“ при избора на герой или в настройките', 'You can delete your account from the official world: “Account” at hero selection or in the settings'],

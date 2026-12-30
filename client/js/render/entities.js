@@ -37,14 +37,15 @@ const strHash = (s) => { let h = 7; for (const c of String(s)) h = (h * 31 + c.c
 // ---------- кеш на геометрии ----------
 const cache = new Map(), api_sync = { n: 0 }; let tick = 0;
 function geoOf(key, make) { let g = cache.get(key); if (!g) { api_sync.n++; g = { geo: make().build(), refs: 0, used: 0 }; cache.set(key, g); } g.used = ++tick; return g; }
-// Моделите се строят във фонова нишка (models-worker.js); няма ли я, по старому тук.
+// Моделите се строят във фонови нишки (models-worker.js), до три според процесора; няма ли ги, по старому тук.
+const CREW = Math.min(3, Math.max(1, Math.floor((globalThis.navigator?.hardwareConcurrency || 4) / 4)));
 let crew = null, noCrew = false; const orders = new Map(); let orderN = 0;
-const crewDown = () => { noCrew = true; crew?.terminate(); crew = null; for (const r of orders.values()) r.ok(); orders.clear(); };
+const crewDown = () => { noCrew = true; crew?.forEach((w) => w.terminate()); crew = null; for (const r of orders.values()) r.ok(); orders.clear(); };
 /** Поръчва модел. Връща false, ако трябва да се построи на място. done се вика, щом е в кеша. */
 function order(key, job, q, done) {
   if (noCrew || cache.has(key)) return false; for (const r of orders.values()) if (r.key === key) { const f = r.ok; r.ok = () => { f(); done?.(); }; return true; }
-  try { if (!crew) { crew = new Worker(new URL('./models-worker.js', import.meta.url), { type: 'module' }); if (anatRaw()) crew.postMessage({ anat: anatRaw(), kosi: kosiRaw() }); crew.onerror = (e) => { e.preventDefault(); console.warn('Моделите се строят на място', e.message || ''); crewDown(); }; crew.onmessage = ({ data }) => { const r = orders.get(data.id); if (!r) return; orders.delete(data.id); if (data.err) { console.warn('Модел', r.key, data.err); bad.add(r.key); } else if (!cache.has(r.key)) { const g = new THREE.BufferGeometry(); for (const [k, [a, n, z]] of Object.entries(data.A)) g.setAttribute(k, new THREE.BufferAttribute(a, n, z)); g.setIndex(new THREE.BufferAttribute(data.i, 1)); if (data.body) g.userData.body = data.body; cache.set(r.key, { geo: g, refs: 0, used: ++tick }); } r.ok(); }; } } catch { noCrew = true; return false; }
-  if (bad.has(key)) return false; const id = ++orderN; orders.set(id, { key, ok: done || (() => {}) }); crew.postMessage({ id, job, q }); return true;
+  try { if (!crew) { crew = Array.from({ length: CREW }, () => { const w = new Worker(new URL('./models-worker.js', import.meta.url), { type: 'module' }); if (anatRaw()) w.postMessage({ anat: anatRaw(), kosi: kosiRaw() }); w.onerror = (e) => { e.preventDefault(); console.warn('Моделите се строят на място', e.message || ''); crewDown(); }; w.onmessage = ({ data }) => { const r = orders.get(data.id); if (!r) return; orders.delete(data.id); if (data.err) { console.warn('Модел', r.key, data.err); bad.add(r.key); } else if (!cache.has(r.key)) { const g = new THREE.BufferGeometry(); for (const [k, [a, n, z]] of Object.entries(data.A)) g.setAttribute(k, new THREE.BufferAttribute(a, n, z)); g.setIndex(new THREE.BufferAttribute(data.i, 1)); if (data.body) g.userData.body = data.body; cache.set(r.key, { geo: g, refs: 0, used: ++tick }); } r.ok(); }; return w; }); } } catch { noCrew = true; return false; }
+  if (bad.has(key)) return false; const id = ++orderN; orders.set(id, { key, ok: done || (() => {}) }); crew[id % crew.length].postMessage({ id, job, q }); return true;
 }
 const bad = new Set();
 function trimCache(max = 140) { if (cache.size <= max) return; const a = [...cache].filter(([, g]) => g.refs <= 0).sort((x, y) => x[1].used - y[1].used); for (const [k, g] of a.slice(0, cache.size - max)) { g.geo.dispose(); cache.delete(k); } }
@@ -291,11 +292,11 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
     time += dt; frame++; for (let i = 0; i < later.length; i++) if (later[i].t <= time) { const f = later[i].f; later.splice(i--, 1); f(); }
     uni.uTime.value = time; void timeMs; const cp = camera.position; pm.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); fr.setFromProjectionMatrix(pm);
     if (ready && queue.length) {
-      queue.sort((a, b) => (b.id === selfId) - (a.id === selfId) || a.dist - b.dist); const t0 = performance.now();
+      queue.sort((a, b) => (b.id === selfId) - (a.id === selfId) || !!a.h - !!b.h || a.dist - b.dist); /* първо който още няма тяло */ const t0 = performance.now();
       for (let i = 0; i < queue.length && performance.now() - t0 < 4; i++) {
         const o = queue[i]; if (!o.dirty || !ents.has(o.id)) { queue.splice(i--, 1); continue; }
         const l = o.id === selfId || o.dist < 15.5 * (Q === 'low' ? 0.6 : Q === 'ultra' ? 1.9 : Q === 'high' ? 1.4 : 1) * crowd ? 0 : 1, q = LODQ[Q][l], key = o.M.key + '|' + q;
-        if (!cache.has(key) && !noCrew && !bad.has(key)) { if (orders.size < (o.id === selfId ? 3 : 2)) order(key, jobOf(o.M), q); continue; } // строи се отзад; дотогава стои старият модел
+        if (!cache.has(key) && !noCrew && !bad.has(key)) { if (orders.size < CREW * 2 + (o.id === selfId ? 1 : 0)) order(key, jobOf(o.M), q); continue; } // строи се отзад; дотогава стои старият модел
         queue.splice(i--, 1); try { setLod(o, l); } catch (err) { console.error('Модел', o.M?.key, err); o.dirty = false; }
       }
       trimCache();

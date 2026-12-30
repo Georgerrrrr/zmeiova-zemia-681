@@ -18,7 +18,7 @@ const sql = async (q, p) => { const c = new pg.Client(url); await c.connect(); t
 const plain = (d) => { const { heroKey, savedAt, erased, ...o } = JSON.parse(JSON.stringify(d)); return o; };
 const clock = { t: 1.7e12 };
 async function world() {
-  const db = await openDb(url, { dir }), g = createGame({ storage: db, now: () => clock.t, official: true }); await db.flush();
+  const db = await openDb(url, { dir }), g = createGame({ storage: db, now: () => clock.t, official: true, onLedger: (r) => db.note(r) }); await db.flush();
   const join = (user, mode) => { const log = [], c = g.connect((m) => log.push(JSON.parse(JSON.stringify(m))), { ip: user }), send = (m) => { clock.t += 1100; g.tick(); c.receive(m); }; send({ t: 'auth', mode, user, pass: 'tri-dumi-tuk1' }); return { log, send, chars: () => log.findLast((m) => m.chars).chars, close: () => c.close() }; };
   const enter = (c, name) => { c.send({ t: 'enter', charId: c.chars().find((x) => x.name === name).id }); return [...g.world.players.values()].find((p) => p.name === name); };
   return { db, g, join, enter };
@@ -64,7 +64,7 @@ test('копие и внасяне: същият свят, пълна база �
 
 test('история: стар свят се надгражда, изтрит герой се връща цял, другите не се пипат', async () => {
   // база от първата версия: без стъпки и без история
-  await sql('DROP VIEW hero_items, hero_quests'); await sql('DROP TABLE hero_history, steps');
+  await sql('DROP VIEW hero_items, hero_quests'); await sql('DROP TABLE hero_history, gold_log, steps');
   let w = await world(); assert.equal((await overview(url)).step, STEPS.length); const c = w.join('krum', 'login'), k = w.enter(c, 'Крум'); k.gold = 777; await w.g.save(true); k.gold = 5; await w.g.save(true);
   const h1 = await heroHistory(url, 'крум'); assert.deepEqual(h1.map((r) => r.gold), ['777'], 'едно копие на час, не при всеки запис');
   assert.ok((await sql("SELECT 1 FROM hero_items WHERE name = 'Крум' AND place = 'носи'")).length); await sql('SELECT * FROM hero_quests');
@@ -78,7 +78,7 @@ test('история: стар свят се надгражда, изтрит г
 });
 
 test('изтрит от играча акаунт: няма го в базата и историята, и старо копие не го връща', async () => {
-  const pass = 'tri-dumi-tuk1', gone = async () => { for (const t of ['accounts', 'heroes', 'hero_history', 'world']) assert.equal((await sql(`SELECT 1 FROM ${t} x WHERE x::text ~* 'iztriy|Изтрий'`)).length, 0, t); };
+  const pass = 'tri-dumi-tuk1', gone = async () => { for (const t of ['accounts', 'heroes', 'hero_history', 'gold_log', 'world']) assert.equal((await sql(`SELECT 1 FROM ${t} x WHERE x::text ~* 'iztriy|Изтрий'`)).length, 0, t); };
   let w = await world(); const a = w.join('iztriy', 'register'); a.send({ t: 'createChar', name: 'Изтрий', race: 'slav', classId: 'mage', look: {} }); await w.g.save(true); w.enter(a, 'Изтрий').gold = 9; await w.g.save(true); assert.ok((await heroHistory(url, 'Изтрий')).length);
   const others = (await sql('SELECT count(*)::int AS n FROM hero_history WHERE account <> $1', ['iztriy']))[0].n, old = await backup(url, dir, new Date(3e12)); assert.ok(others > 0);
   a.send({ t: 'deleteAccount', sure: true, pass }); for (let i = 0; i < 200 && !a.log.some((m) => m.t === 'accountGone'); i++) await new Promise((r) => setTimeout(r, 20)); // отговорът идва след записа

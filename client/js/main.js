@@ -406,10 +406,12 @@ const actions = {
     net.send({ t: 'deleteAccount', sure: true, app: worldKey(A.user, pass, String(id)) });
   },
   /** Изход от играта: приложението затваря прозореца и се връща в началния екран; браузърът отива на входа (соло: при героите). */
-  exit() {
-    if (navigator.userAgent.includes('Electron')) { let gone = false; const out = () => { if (gone) return; gone = true; net.close(); location.hash = 'exit'; setTimeout(() => window.close(), 9000); }; if (state.phase !== 'game') return out(); bus.on('msg:chars', () => setTimeout(out, 50)); setTimeout(out, 2000); net.send({ t: 'leave' }); return; } // последната снимка на героя идва преди 'chars'; приложението следи за #exit и затваря прозореца
+  exit(whole = false) {
+    if (navigator.userAgent.includes('Electron')) { let gone = false; const out = () => { if (gone) return; gone = true; net.close(); location.hash = whole ? 'quit' : 'exit'; if (whole) setTimeout(() => { location.hash = 'exit'; }, 8000); /* по-старо приложение не знае #quit */ setTimeout(() => window.close(), whole ? 15000 : 9000); }; if (state.phase !== 'game') return out(); bus.on('msg:chars', () => setTimeout(out, 50)); setTimeout(out, 2000); net.send({ t: 'leave' }); return; } // последната снимка на героя идва преди 'chars'; приложението следи за #exit и затваря прозореца
     if (state.solo) net.send({ t: 'leave' }); else actions.logout();
   },
+  /** Затваря цялото приложение. */
+  quit() { actions.exit(true); },
   /** За доклада (F2): какво се е случвало, без лични данни. */
   reportInfo() {
     const m = me() || {}, gl = renderer.getContext(), x = gl.getExtension('WEBGL_debug_renderer_info'), t = state.ents.get(state.targetId);

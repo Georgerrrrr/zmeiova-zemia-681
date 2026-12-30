@@ -12,6 +12,9 @@ const newCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map((b) =>
 const OFFICIAL_MS = 10 * 60e3, STALE = 150e3, SWEEP = 120e3;
 const hex = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
+// Копия на света: най-много 28, до 30 дни (изтрит акаунт не остава в тях), всяко до 60 MB на парчета по 1.5 MB
+const COPY = { size: 60e6, part: 1.5e6, keep: 28, days: 30, late: 600e3 }, COPY_RE = /^\d{4}-\d\d-\d\dT[\d-]{8}\.json\.gz\.z681$/;
+
 /** Отпечатъци на изтрито име: name го пази заето, owner познава само същия човек (името и ключа му заедно). */
 const marksOf = async (name, hash) => ({ name: await hex('681-ime|' + name.toLowerCase()), owner: await hex(`681-ime|${name.toLowerCase()}|${hash}`) });
 
@@ -20,11 +23,44 @@ export default {
     const at = new URL(req.url).pathname, code = at.startsWith('/p/') ? at.slice(3) : '';
     if (CODE_RE.test(code)) return new Response(page(code), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer' } });
     if (at === '/official') return env.ZALA.get(env.ZALA.idFromName('1')).fetch(req);
+    if (at === '/kopie' || at.startsWith('/kopie/')) return env.SKLAD.get(env.SKLAD.idFromName('1')).fetch(req);
     if (at !== '/ws') return new Response('681: услугата за приятели работи.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Само WebSocket.', { status: 426 });
     return env.ZALA.get(env.ZALA.idFromName('1')).fetch(req);
   },
 };
+
+/** Заключените копия на официалния свят. Качва ги само сървърът с ключа от OFFICIAL_KEY; чете ги само който знае кода за копията (от него идва пропускът). Самият код и съдържанието тук не се виждат. */
+export class Sklad {
+  constructor(state, env) {
+    this.officialKey = env?.OFFICIAL_KEY || ''; this.state = state; this.sql = state.storage.sql;
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS files (name TEXT PRIMARY KEY, size INTEGER NOT NULL, sum TEXT NOT NULL, pass TEXT NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS parts (name TEXT NOT NULL, n INTEGER NOT NULL, body BLOB NOT NULL, PRIMARY KEY (name, n));`);
+  }
+  q(sql, ...a) { return this.sql.exec(sql, ...a).toArray(); }
+  async fetch(req) {
+    const say = (o, status = 200) => Response.json(o, { status, headers: { 'Cache-Control': 'no-store' } }), url = new URL(req.url), name = decodeURIComponent(url.pathname.slice(7)), H = (k) => req.headers.get(k) || '';
+    const un = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16)), out = async (b) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('');
+    if (req.method === 'GET') { // Непознат пропуск и липсващо копие изглеждат еднакво
+      const pass = /^Bearer ([0-9a-f]{64})$/.exec(H('Authorization'))?.[1]; if (!pass) return say({ error: 'none' }, 404); const mark = await out(un(pass));
+      if (!name) { const l = this.q('SELECT name, size, at FROM files WHERE pass = ? ORDER BY name DESC', mark); return l.length ? say({ files: l }) : say({ error: 'none' }, 404); }
+      const f = this.q('SELECT size, sum FROM files WHERE name = ? AND pass = ?', name, mark)[0]; if (!f) return say({ error: 'none' }, 404);
+      const b = new Uint8Array(f.size); let i = 0; for (const p of this.sql.exec('SELECT body FROM parts WHERE name = ? ORDER BY n', name)) { b.set(new Uint8Array(p.body), i); i += p.body.byteLength; }
+      return new Response(b, { headers: { 'Content-Type': 'application/octet-stream', 'Cache-Control': 'no-store', 'X-Sum': f.sum } });
+    }
+    const size = +(H('Content-Length') || 1e9), at = +H('X-At'), sum = H('X-Sum'), pass = H('X-Pass'), sig = H('X-Sig'), now = Date.now();
+    if (req.method !== 'POST' || !COPY_RE.test(name) || !(size > 0 && size <= COPY.size) || !Number.isSafeInteger(at) || ![sum, pass].every((x) => /^[0-9a-f]{64}$/.test(x)) || !/^[0-9a-f]{128}$/.test(sig)) return say({ error: size > COPY.size ? 'size' : 'bad' }, 400);
+    if (!KEY_RE.test(this.officialKey)) return say({ error: 'key' }, 403); const key = await crypto.subtle.importKey('raw', un(this.officialKey), 'Ed25519', false, ['verify']);
+    if (!(await crypto.subtle.verify('Ed25519', key, un(sig), new TextEncoder().encode(`681-kopie|${name}|${sum}|${pass}|${at}`)))) return say({ error: 'key' }, 403);
+    if (Math.abs(now - at) > COPY.late) return say({ error: 'old' }, 409); if (this.q('SELECT 1 FROM files WHERE name = ?', name).length) return say({ ok: true, had: true });
+    const body = await req.arrayBuffer(); if (body.byteLength > COPY.size || await out(body) !== sum) return say({ error: 'sum' }, 400);
+    this.state.storage.transactionSync(() => {
+      for (let n = 0; n * COPY.part < body.byteLength; n++) this.q('INSERT INTO parts VALUES (?, ?, ?)', name, n, body.slice(n * COPY.part, (n + 1) * COPY.part)); this.q('INSERT INTO files VALUES (?, ?, ?, ?, ?)', name, body.byteLength, sum, pass, at);
+      const l = this.q('SELECT name, at FROM files ORDER BY name DESC'); for (const [i, f] of l.entries()) if (f.name !== name && (i >= COPY.keep || now - f.at > COPY.days * 864e5)) { this.q('DELETE FROM parts WHERE name = ?', f.name); this.q('DELETE FROM files WHERE name = ?', f.name); }
+    });
+    return say({ ok: true });
+  }
+}
 
 export class Zala {
   constructor(state, env) {

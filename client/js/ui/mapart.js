@@ -1,5 +1,5 @@
 // Рисува релефната карта (DEM, море, реки) в платно, което ползват голямата карта и миникартата.
-import { RIVER_PATHS, regionAt } from '../../../shared/world.js';
+import { RIVER_PATHS, isSea, regionAt } from '../../../shared/world.js';
 import { POIS } from '../../../shared/geo.js';
 import * as GD from '../../shared/geodata.js';
 import { store } from './dom.js';
@@ -67,7 +67,7 @@ let parts = null, seen = null, shown = null, seenKey = '', onChange = null, from
 function build() {
   if (parts) return parts;
   const land = new Uint8Array(N), by = {}, of = new Int16Array(N).fill(-1), list = [];
-  for (let i = 0; i < N; i++) if (inside(cellX(i), cellZ(i))) { const r = regionAt(cellX(i), cellZ(i)); if (r === 'sea') continue; land[i] = 1; (by[r] ||= []).push(i); }
+  for (let i = 0; i < N; i++) if (inside(cellX(i), cellZ(i))) { if (isSea(cellX(i), cellZ(i))) continue; const r = regionAt(cellX(i), cellZ(i)); land[i] = 1; (by[r] ||= []).push(i); }
   for (const region of Object.keys(by).sort()) {
     const C = by[region], n = Math.min(8, Math.max(3, Math.round(C.length / 26))), d2 = (a, b) => (cellX(a) - b[0]) ** 2 + (cellZ(a) - b[1]) ** 2;
     let S = [[cellX(C[0]), cellZ(C[0])]]; while (S.length < n) { let best = C[0], bd = -1; for (const c of C) { const d = Math.min(...S.map((s) => d2(c, s))); if (d > bd) { bd = d; best = c; } } S.push([cellX(best), cellZ(best)]); }

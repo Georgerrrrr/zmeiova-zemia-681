@@ -206,7 +206,8 @@ async function openGame(origin, guest = false, official = false) {
   // Номерът на света: по него се прави ключът за вход. По-стар свят го няма и там се влиза на ръка, както досега.
   let me = null, world = null; try { const r = await session.defaultSession.fetch(origin + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (r.ok) me = accounts.forWorld(world = String((await r.json()).id), !guest); } catch { /* стар свят */ }
   if (official && me) try { const k = fs.readFileSync(path.join(DATA, 'sobstvenik.key'), 'utf8').trim(); if (/^[0-9a-f]{64}$/.test(k)) me.owner = k; } catch { /* само собственикът на официалния свят го има */ }
-  if (guest) assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets'));
+  // Запомненото от по-стара версия се чисти веднъж след всяко обновяване: Cloudflare даваше на стария код живот 4 часа. Иначе остава, за да не се теглят моделите и картинките при всяко влизане.
+  if (guest) { if (readPrefs().cacheOf !== shellApp.version) { await session.defaultSession.clearCache().catch(() => {}); writePrefs({ cacheOf: shellApp.version }); } assets = useLocalAssets(session.defaultSession, origin, () => ({ dir: GAME, version: shellApp.version })); }
   const look0 = await bootLook(); gameGuest = guest; gameOfficial = official; const win = gameWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: DARK, show: false,
     webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
@@ -219,7 +220,7 @@ async function openGame(origin, guest = false, official = false) {
   const setScreen = (m) => { if (m !== 'window') whole = m; mode = m; writePrefs({ screen: m, screenWhole: whole }); if (win.isFullScreen() !== (m !== 'window')) win.setFullScreen(m !== 'window'); mouse.check(); tell(); };
   let whole = readPrefs().screenWhole === 'free' ? 'free' : 'full';
   win.webContents.on('did-finish-load', () => { tell(); tellLink(); tellUpdate(); tellFriendly(); }); win.on('enter-full-screen', mouse.check); win.on('leave-full-screen', mouse.check);
-  win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) return win.close(); const pal = /#friend=(ask|[a-z2-7]{20})$/.exec(url)?.[1]; if (pal) { askFriendly(pal); return; } if (url.endsWith('#link=retry')) { if (!gameGuest && hostInfo()) tunnel?.retry(); return; } const up = /#update=(\w+)$/.exec(url)?.[1]; if (up) { if (up === 'start') updater.check(true); else if (up === 'reload') reloadGame(); tellUpdate(); return; } const m = /#screen=(\w+)$/.exec(url)?.[1]; if (m === 'ask') tell(); else if (SCREENS.includes(m)) setScreen(m); }); // от менюто на играта
+  win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) return win.close(); if (url.endsWith('#quit')) { (server?.mode === 'host' && !guest ? guestsIn() : Promise.resolve(0)).catch(() => 0).then((n) => (n ? win.close() : app.quit())); return; } /* има ли гости, началният екран пита дали да спре света */ const pal = /#friend=(ask|[a-z2-7]{20})$/.exec(url)?.[1]; if (pal) { askFriendly(pal); return; } if (url.endsWith('#link=retry')) { if (!gameGuest && hostInfo()) tunnel?.retry(); return; } const up = /#update=(\w+)$/.exec(url)?.[1]; if (up) { if (up === 'start') updater.check(true); else if (up === 'reload') reloadGame(); tellUpdate(); return; } const m = /#screen=(\w+)$/.exec(url)?.[1]; if (m === 'ask') tell(); else if (SCREENS.includes(m)) setScreen(m); }); // от менюто на играта
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault()); // „Сигурен ли си" на страницата не бива да блокира затварянето
   win.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
@@ -229,7 +230,7 @@ async function openGame(origin, guest = false, official = false) {
   win.webContents.on('render-process-gone', (_e, d) => { if (!quitting && d.reason !== 'clean-exit') { crashed = true; dialog.showErrorBox('Играта спря', 'Прозорецът на играта се затвори неочаквано. Пробвай с по-ниско качество на графиката.'); win.destroy(); } });
   // Героите: дават се на страницата още преди входа и се четат обратно, докато се играе (heroes.js)
   if (guest) try { heroStore.keepCopy(); } catch (e) { console.error('[герои]', e.message); }
-  const heroes = heroStore.session(guest, origin, who), inPage = async (code) => win.webContents.mainFrame.executeJavaScript(code), hand = () => { heroes.reset(); inPage(give(heroStore.all(who))).catch(() => {}); if (me) inPage(giveAccount(me)).catch(() => {}); if (official) inPage(`window.__roams=1;${cameWith ? `sessionStorage.setItem('z681.again',${JSON.stringify(JSON.stringify({ id: cameWith, at: Date.now() }))})` : ''}`).catch(() => {}); };
+  const heroes = heroStore.session(guest, origin, who), inPage = async (code) => win.webContents.mainFrame.executeJavaScript(code), hand = () => { heroes.reset(); inPage(give(heroStore.all(who))).catch(() => {}); if (me) inPage(giveAccount(me)).catch(() => {}); if (official) inPage(`window.__roams=1;${wantAccount ? 'window.__wantAccount=1;' : ''}${cameWith ? `sessionStorage.setItem('z681.again',${JSON.stringify(JSON.stringify({ id: cameWith, at: Date.now() }))})` : ''}`).catch(() => {}); };
   const look = async () => { try { const j = await inPage(peek(heroes.ver())); if (j) heroes.note(j); } catch (e) { if (e.code) console.error('[герои]', e.message); /* иначе прозорецът се зарежда или се затваря */ } }, peeking = setInterval(look, 3000);
   win.webContents.on('did-navigate', () => { stage(3); if (look0) win.webContents.insertCSS(look0).catch(() => {}); });
   win.webContents.on('did-navigate', hand); win.webContents.on('dom-ready', hand);
@@ -241,7 +242,7 @@ async function openGame(origin, guest = false, official = false) {
       const url = await officialAt(); if (!url || url === origin) return;
       const r = await session.defaultSession.fetch(url + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (!r.ok || String((await r.json()).id) !== world) return; // само същият свят
       if (win.isDestroyed() || !(await inPage('!!window.__game?.net.waiting'))) return; // върнал се е сам
-      await look(); console.log('[линк] официалният свят е на нов адрес'); origin = url; cameWith = w.hero; assets?.off(); assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets')); await win.loadURL(origin + '/'); cameWith = null;
+      await look(); console.log('[линк] официалният свят е на нов адрес'); origin = url; cameWith = w.hero; assets?.off(); assets = useLocalAssets(session.defaultSession, origin, () => ({ dir: GAME, version: shellApp.version })); await win.loadURL(origin + '/'); cameWith = null;
     } catch { /* още няма връзка: пак след малко */ } finally { moving = false; }
   }, 4000) : null;
   let kept = null; const keep = keepHeroes = () => (kept ||= Promise.race([inPage(LEAVE).catch(() => {}).then(look), new Promise((r) => setTimeout(r, 6000))])); // на бавна машина страницата отговаря след секунди
@@ -343,10 +344,12 @@ async function officialAt() {
   const { url } = await r.json(); return typeof url === 'string' && (/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(url) || (process.env.Z681_OFFICIAL && /^http:\/\/127\.0\.0\.1:\d+$/.test(url))) ? url : null;
 }
 handle('official', async () => { try { return { on: !!(await officialAt()) }; } catch (e) { console.error('[официален свят]', e.message); return { on: false, lost: true }; } });
-handle('joinOfficial', async () => {
+let wantAccount = false; handle('quit', () => { launcher?.close(); });
+const toOfficial = async () => {
   let url; try { url = await officialAt(); } catch (e) { throw new Error('Няма връзка с интернет или страницата не отговаря. Опитай пак след малко.', { cause: e }); }
   if (!url) throw new Error('Официалният свят в момента не е пуснат. Опитай пак по-късно.'); await enterBy(url, true);
-}, true);
+};
+handle('joinOfficial', () => { wantAccount = false; return toOfficial(); }, true); handle('eraseAccount', () => { wantAccount = true; return toOfficial(); }, true);
 async function enterBy(address, official = false) {
   signed();
   const origin = serverOrigin(address);

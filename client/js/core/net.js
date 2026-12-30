@@ -3,6 +3,7 @@ import { state, bus, setPhase, setTarget } from './state.js';
 import { T, LANG, trMsg } from '../i18n/index.js';
 import { MOBS } from '../../shared/data/mobs.js';
 import { NPCS } from '../../shared/data/npcs.js';
+import { unpack } from '../../shared/wire.js';
 
 let link = null;         // {send(obj), close()}
 let snaps = null;        // приемник за снимките (interp)
@@ -49,9 +50,9 @@ async function open(server) {
     let ws; try { ws = new WebSocket(wsUrl(server)); } catch { fail(new Error(T('Невалиден адрес на сървър.'))); return; }
     // На слаба машина първото рисуване спира страницата за секунди: преди отказ даваме ход на вече дошлия отговор
     const timer = setTimeout(() => setTimeout(() => { if (ws.readyState === 1) return; link = null; ws.close(); fail(Object.assign(new Error(T('Сървърът не отговаря.')), { slow: true })); }, 1000), 20000);
-    let opened = false; ws.onopen = () => { opened = true; clearTimeout(timer); ok(); };
+    ws.binaryType = 'arraybuffer'; let opened = false; ws.onopen = () => { opened = true; clearTimeout(timer); ws.send('{"t":"wire","v":1}'); ok(); };
     ws.onerror = () => { clearTimeout(timer); if (ws.readyState !== 1 && link?.ws === ws && !opened) link = null; /* неуспешен опит не е ново прекъсване */ fail(new Error(T('Няма връзка със сървъра.'))); };
-    ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } receive(m); };
+    ws.onmessage = (e) => { let m; try { m = typeof e.data === 'string' ? JSON.parse(e.data) : unpack(e.data); } catch { return; } receive(m); };
     ws.onclose = (ev) => {
       if (link?.ws !== ws) return;
       link = null;

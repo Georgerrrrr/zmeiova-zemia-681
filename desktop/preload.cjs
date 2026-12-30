@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld('app681', {
   joinFriend: (id) => ipcRenderer.invoke('joinFriend', id),
   official: () => ipcRenderer.invoke('official'),
   joinOfficial: () => ipcRenderer.invoke('joinOfficial'),
+  eraseAccount: () => ipcRenderer.invoke('eraseAccount'),
+  quit: () => ipcRenderer.invoke('quit'),
   onFriends: (fn) => ipcRenderer.on('friends', (_e, s) => fn(s)),
   invited: () => ipcRenderer.invoke('invited'),
   onInvite: (fn) => ipcRenderer.on('invite', () => fn()),

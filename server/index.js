@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { TICK_HZ } from '../shared/constants.js';
+import { pack } from '../shared/wire.js';
 import { createStorage } from './storage.js';
 import { createGame } from './game/game.js';
 import { createReports } from './reports.js';
@@ -82,7 +83,7 @@ function createStatic() {
     if (!st?.isFile()) return text(404, 'Няма такъв файл.');
     const ext = path.extname(file).slice(1).toLowerCase(), swap = bare.test(file), tag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}${swap ? 'w' : ''}"`;
     const read = async () => swap ? Buffer.from((await fs.promises.readFile(file, 'utf8')).replace("from 'three'", THREE_URL)) : fs.promises.readFile(file);
-    const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': CODE.has(ext) ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=86400' };
+    const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': CODE.has(ext) ? 'private, no-cache' /* без private Cloudflare го прави на „помни 4 часа“ и играчът остава със стария код */ : 'public, max-age=3600, stale-while-revalidate=86400' };
     const isText = TEXT.has(ext);
     if (isText) h.Vary = 'Accept-Encoding';
     if (ext === 'html') { let r = rules.get(file); if (r?.tag !== tag) rules.set(file, r = { tag, csp: pagePolicy(await fs.promises.readFile(file, 'utf8')) }); h['Content-Security-Policy'] = r.csp; } // и при 304
@@ -118,13 +119,13 @@ const gameVersion = () => { try { return String(JSON.parse(fs.readFileSync(path.
 /** → {port, urls, stats(), guests(), close()} ; close() записва играта и освобождава порта. port: 0 = свободен порт. onReport(id): дошъл е доклад (F2). */
 /** Смята предварително скъпото (разполагането на враговете), без порт и без запис: после startServer в същия процес тръгва веднага. */
 export function warmUp() { createGame({ storage: { load: () => null, save() {} }, now: Date.now }); }
-export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects, official = false, owner = null, storage = null, saveMs = SAVE_MS, onPlayer = null, onTest = null } = {}) {
+export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save'), host = '0.0.0.0', version = gameVersion(), onReport, collects, official = false, owner = null, storage = null, saveMs = SAVE_MS, onPlayer = null, onTest = null, onLedger = null, onAlarm = null } = {}) {
   const files = createStatic(); let report = null, game = null, again = false; // again: сървърът тръгва пак веднага, играчите да се върнат сами
-  const serve = async (req, res) => (game && req.url.split('?', 1)[0] === '/world' ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }), void res.end(JSON.stringify({ id: game.worldId }))) : report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
+  const serve = async (req, res) => (game && req.url.split('?', 1)[0] === '/world' ? (res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }), void res.end(JSON.stringify({ id: game.worldId, version }))) : report && req.url.split('?', 1)[0] === '/report' ? report(req, res) : files(req, res));
   const server = http.createServer((req, res) => { serve(req, res).catch((e) => { console.error('Заявка:', e.message); if (!res.headersSent) res.writeHead(500); res.end(); }); });
   // Първо портът, после светът: втори сървър върху същия запис не бива да тръгва.
   await new Promise((ok, no) => { server.once('error', no); server.listen(port, host, () => { server.off('error', no); ok(); }); });
-  try { game = createGame({ storage: storage || createStorage(path.resolve(saveDir)), now: Date.now, official, owner, onPlayer, onTest }); await storage?.flush(); } catch (e) { server.close(); throw e; }
+  try { game = createGame({ storage: storage || createStorage(path.resolve(saveDir)), now: Date.now, official, owner, onPlayer, onTest, onLedger, onAlarm }); await storage?.flush(); } catch (e) { server.close(); throw e; }
   report = createReports({ dir: path.join(path.resolve(saveDir), 'reports'), userOf: game.userOf, version, onReport, collects });
 
   const wss = new WebSocketServer({ server, path: '/ws', maxPayload: MAX_MSG, perMessageDeflate: false }); // всеки Origin е добре: няма бисквитки, входът е с парола
@@ -137,12 +138,13 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
     const conn = game.connect((o) => {
       if (ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > MAX_BUFFER) { console.log(`Връзка прекъсната: не смогва да приема (${game.world.players.size} играчи)`); return ws.terminate(); }
-      ws.send(JSON.stringify(o));
+      ws.send((ws.short && pack(o)) || JSON.stringify(o));
     }, { ip: clientIp(req), admin: !official && isHost(req), close: () => (again ? ws.close(1012, 'restart') : ws.close(4000, 'bye')) });
     ws.on('message', (raw, binary) => {
       ws.silent = 0;
       if (binary) return;
       let m; try { m = JSON.parse(raw); } catch { return; }
+      if (m?.t === 'wire') { ws.short = m.v === 1; return; } // приложението чете кратки снимки (shared/wire.js); който не каже, получава текст
       conn.receive(m);
     });
     ws.on('close', () => conn.close());

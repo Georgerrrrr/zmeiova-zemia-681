@@ -28,8 +28,13 @@ export const STEPS = [
   CREATE VIEW hero_quests AS
     SELECT h.id AS hero, h.name, q AS quest, true AS done FROM heroes h, json_array_elements_text(h.data->'quests'->'done') q
     UNION ALL SELECT h.id, h.name, a->>'id', false FROM heroes h, json_array_elements(h.data->'quests'->'active') a;`,
+  // Дневник на златото и редките вещи (server/game/ledger.js). bad: какво не излиза; празно = обикновен ред.
+  `CREATE TABLE gold_log (id text PRIMARY KEY, at timestamptz NOT NULL, uid text NOT NULL, account text, name text NOT NULL, why text NOT NULL, gold bigint NOT NULL, sum bigint NOT NULL, items json, other text, bad text);
+  CREATE INDEX gold_log_name ON gold_log (name, at);
+  CREATE INDEX gold_log_at ON gold_log (at);
+  CREATE INDEX gold_log_bad ON gold_log (at) WHERE bad IS NOT NULL;`,
 ];
-const HISTORY_DAYS = 30, PRUNE_MS = 6 * 3600e3;
+const HISTORY_DAYS = 30, LOG_DAYS = 90, PRUNE_MS = 6 * 3600e3;
 /** Довежда базата до последната стъпка. База от по-нова игра не се пипа. */
 async function upgrade(c) {
   await c.query('CREATE TABLE IF NOT EXISTS steps (n int PRIMARY KEY, at timestamptz NOT NULL DEFAULT now())');
@@ -107,16 +112,22 @@ async function writeRows(c, old, rows, forget = []) {
       ON CONFLICT (id) DO UPDATE SET account = excluded.account, name = excluded.name, race = excluded.race, class = excluded.class, level = excluded.level, gold = excluded.gold, data = excluded.data, updated = now()`, p);
     if (t === 'heroes') await c.query(PAST + " AND NOT EXISTS (SELECT 1 FROM hero_history x WHERE x.uid = coalesce(h.data->>'uid', h.id) AND NOT x.gone AND x.at > now() - interval '1 hour')", [p[0], false]);
   }
-  if (forget.length) await c.query('DELETE FROM hero_history WHERE account = ANY($1::text[])', [forget]);
+  if (forget.length) for (const t of ['hero_history', 'gold_log']) await c.query(`DELETE FROM ${t} WHERE account = ANY($1::text[])`, [forget]);
   return n;
+}
+
+async function writeLog(c, l) {
+  for (let i = 0; i < l.length; i += 500) { const p = l.slice(i, i + 500), col = (k) => p.map((r) => r[k]);
+    await c.query('INSERT INTO gold_log (id, at, uid, account, name, why, gold, sum, items, other, bad) SELECT * FROM unnest($1::text[], $2::timestamptz[], $3::text[], $4::text[], $5::text[], $6::text[], $7::bigint[], $8::bigint[], $9::json[], $10::text[], $11::text[]) ON CONFLICT DO NOTHING', Array.from({ length: 11 }, (_, k) => col(k))); }
 }
 
 /** Отваря базата и я заключва за този сървър: втори върху същия свят не тръгва. onLost(e): записът не успява от две минути. */
 export async function openDb(url, { dir, onLost = () => {} } = {}) {
   const { hash, verify } = createStorage(dir);
+  const book = []; // редове за дневника на златото: влизат в същата транзакция като героите, за които се отнасят
   let c = null, last = null, epoch = 0, pending = null, running = null, badAt = 0, closed = false;
   /** Историята е за 30 дни и когато сървърът не спира със седмици. */
-  let prunedAt = 0; const prune = async (n) => { await n.query(`DELETE FROM hero_history WHERE at < now() - interval '${HISTORY_DAYS} days'`); prunedAt = Date.now(); };
+  let prunedAt = 0; const prune = async (n) => { await n.query(`DELETE FROM hero_history WHERE at < now() - interval '${HISTORY_DAYS} days'`); await n.query(`DELETE FROM gold_log WHERE at < now() - interval '${LOG_DAYS} days'`); prunedAt = Date.now(); };
   async function open() {
     const n = await connect(url);
     try {
@@ -141,7 +152,7 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
       try {
         if (!c) await open(); // след прекъсване: чете наново, защото не се знае дали последното е стигнало
         if (rows.forget.length) rows.world.set('erased', JSON.stringify(rows.erased));
-        await tx(c, '', () => writeRows(c, last, rows, rows.forget.map((f) => f.key))); last = rows; badAt = 0; if (Date.now() - prunedAt > PRUNE_MS) await prune(c).catch((e) => console.error('Старата история не се изчисти:', e.message));
+        await tx(c, '', async () => { await writeLog(c, book.slice(0, rows.book)); await writeRows(c, last, rows, rows.forget.map((f) => f.key)); }); book.splice(0, rows.book); if (pending) pending.book -= rows.book; last = rows; badAt = 0; if (Date.now() - prunedAt > PRUNE_MS) await prune(c).catch((e) => console.error('Старата история не се изчисти:', e.message));
         if (rows.forget.length) { forget = forget.filter((f) => !rows.forget.includes(f)); try { writeErased(dir, rows.erased); } catch (e) { console.error('Списъкът на изтритите не се записа до базата:', e.message); } }
       } catch (e) {
         const dead = c; c = null; dead?.end().catch(() => {}); pending ||= rows; badAt ||= Date.now();
@@ -150,13 +161,15 @@ export async function openDb(url, { dir, onLost = () => {} } = {}) {
       }
     }
   }
-  const save = (data) => { if (data) pending = Object.assign(rowsOf(data), { forget: [...forget], erased }); return (running ||= drain().finally(() => { running = null; })); };
+  const save = (data) => { if (data) pending = Object.assign(rowsOf(data), { forget: [...forget], erased, book: book.length }); return (running ||= drain().finally(() => { running = null; })); };
   return {
     hash, verify, heroUid: (h) => createHmac('sha256', key).update(`${h.id}|${h.created}`).digest('hex').slice(0, 32),
     load: () => load()?.d ?? null, save,
     /** Изтрит акаунт: със следващия запис си отива и историята му, в същата транзакция. */
     forget(a) { erased = joinErased(erased, [[markOf(a), Date.now()]]); forget.push({ key: a.key }); },
     saveAsync: save,
+    /** Ред от дневника; стига до базата със следващия запис. */
+    note(r, bad = null) { book.push([randomBytes(9).toString('base64url'), new Date(r.at).toISOString(), String(r.uid), r.account, r.name, r.why, Math.round(r.gold), Math.round(Number.isFinite(r.sum) ? r.sum : -1), JSON.stringify(r.items || {}), r.with || null, bad]); },
     /** Чака започнатото; true, ако всичко е на диска. */
     async flush() { await running; if (pending) await save(); return true; },
     async close() { if (closed) return; closed = true; try { await running; } catch { /* вече е съобщено */ } const n = c; c = null; await n?.end().catch(() => {}); },
@@ -199,6 +212,14 @@ export async function overview(url) {
 export async function heroHistory(url, name) {
   const c = await connect(url);
   try { await upgrade(c); return (await c.query('SELECT n::int, at, name, level, gold::text, gone FROM hero_history WHERE name = $1 ORDER BY hero_history.n DESC LIMIT 60', [name[0].toUpperCase() + name.slice(1).toLowerCase()])).rows; } finally { await c.end().catch(() => {}); }
+}
+/** Дневникът на златото: на един герой, само сигналите (bad) или кой колко е спечелил за денонощие (top). */
+export async function goldLog(url, { name = '', bad = false, top = false, limit = 60 } = {}) {
+  const c = await connect(url);
+  try {
+    await upgrade(c); if (top) return (await c.query("SELECT name, sum(gold)::text AS gold, count(*)::int AS n FROM gold_log WHERE at > now() - interval '1 day' AND gold > 0 AND why NOT IN ('trade', 'admin') GROUP BY uid, name ORDER BY sum(gold) DESC LIMIT 15")).rows;
+    return (await c.query(`SELECT l.at, l.name, l.why, l.gold::text, l.sum::text, l.items, l.bad, (SELECT h.name FROM heroes h WHERE h.data->>'uid' = l.other LIMIT 1) AS other FROM gold_log l WHERE ${bad ? 'bad IS NOT NULL' : 'l.name = $1'} ORDER BY l.at DESC LIMIT ${+limit}`, bad ? [] : [name[0].toUpperCase() + name.slice(1).toLowerCase()])).rows;
+  } finally { await c.end().catch(() => {}); }
 }
 /** Връща един герой към копие от историята; другите не се пипат. Сегашното му състояние първо влиза в историята. Сървърът трябва да е спрян. */
 export async function restoreHero(url, n) {

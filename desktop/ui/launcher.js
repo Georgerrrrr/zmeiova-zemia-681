@@ -124,6 +124,9 @@ $('signForm').onsubmit = async (e) => { e.preventDefault(); const r = await run(
 const menu = (on) => { $('accMenu').hidden = !on; $('accOpen').setAttribute('aria-expanded', String(on)); };
 $('accOpen').onclick = () => { menu($('accMenu').hidden); if (!$('accMenu').hidden) $('logout').focus(); };
 addEventListener('pointerdown', (e) => { if (!$('account').contains(e.target)) menu(false); }); $('account').onkeydown = (e) => { if (e.key === 'Escape') { menu(false); $('accOpen').focus(); } };
+$('quit').onclick = () => api.quit();
+// Акаунтът живее в официалния свят: влизаме там и формата за изтриване се отваря сама
+$('erase').onclick = () => { menu(false); enter('Отваряш акаунта си в официалния свят…', api.eraseAccount, true); };
 $('logout').onclick = async () => { menu(false); if (await run('', api.logout)) refresh(); };
 
 // Настройки

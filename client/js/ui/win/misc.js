@@ -87,6 +87,7 @@ export const menu = {
     }
     // ---------- изгледи ----------
     async function full() { const ok = await toggleFullscreen(); if (isFullscreen() && !ok) ctx.toast(T('Натисни F11 за цял екран, в който Esc отваря менюто.'), 'info'); }
+    const inApp = navigator.userAgent.includes('Electron');
     const item = (id, t, fn, k, cls = '') => h('button', { type: 'button', class: 'mi ' + cls, 'data-k': id, onclick: fn }, h('span', null, t), k && !state.isTouch ? h('kbd', null, k) : null);
     const go = (id, t, k, cls) => item(id, t, () => ctx.open(id, null, true), k, cls);
     function main() {
@@ -97,7 +98,7 @@ export const menu = {
         h('hr'), item('settings', T('Настройки'), () => show('settings', tab)), ctx.layout?.can() ? item('layout', T('Подреди екрана'), () => ctx.layout.start()) : null, go('help', T('Помощ'), keyName('help')), go('news', T('Какво е ново')), go('report', T('Докладвай проблем'), keyName('report')),
         h('hr'), canFullscreen() && !kicked ? item('full', isFullscreen() ? T('Излез от цял екран') : T('Цял екран'), full, 'F11') : null,
         item('leave', T('Смени героя'), () => { ctx.closeAll(); actions.leave(); }),
-        item('exit', T('Изход'), () => ctx.confirm(T('Да излезеш от света? Героят ти е записан.'), () => { ctx.closeAll(); (actions.exit || actions.logout)(); }, T('Изход'))),
+        item('exit', inApp ? T('Към началния екран') : T('Изход'), () => ctx.confirm(T('Да излезеш от света? Героят ти е записан.'), () => { ctx.closeAll(); (actions.exit || actions.logout)(); }, T('Изход'))), inApp ? item('quit', T('Затвори играта'), () => { ctx.closeAll(); actions.quit(); }) : null, // направо, без въпрос: героят се записва по пътя
         state.admin ? go('admin', T('Админ панел'), 'F8', 'adm') : null];
     }
     const settings = () => [h('div', { class: 'stabs', role: 'tablist', 'aria-label': T('Настройки') }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'data-k': k, class: k === tab ? 'on' : '', 'aria-selected': String(k === tab), tabIndex: k === tab ? 0 : -1, onclick: () => { tab = k; store.set('menuTab', k); show('settings', k); } }, t))), h('div', { class: 'spage', role: 'tabpanel' }, PAGES[tab](), RESET[tab] ? h('div', { class: 'srow sreset' }, h('button', { type: 'button', class: 'btn small', 'data-k': 'reset', onclick: () => ctx.confirm(T('Да върна ли настройките в този раздел както в началото?'), reset, T('Върни')) }, T('Върни по подразбиране'))) : null)];
