@@ -1,6 +1,8 @@
 // Сцените от историята на Онгъла. Изворите: Теофан и Никифор разказват за флота, укреплението, заминаването на императора и бягството; хората в сцените са измислени.
 import { T } from '../i18n/index.js';
 import { POIS, heightAt } from '../../shared/world.js';
+import { OGAN } from '../../shared/nachalo.js';
+import { bus, state } from './state.js';
 
 const up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z], END = [0, 0, 0];
 const roman = (mob = 'ongal_stratiot') => ({ kind: 'mob', mob, level: 8 });
@@ -64,5 +66,45 @@ export const SCENES = {
         ...Array.from({ length: 18 }, (_, i) => { const d = 19 - (i >> 1) * 2.6, k = (i & 1 ? 1.4 : -1.4) + ((i * 7) % 5 - 2) * 0.24; return { e: i % 6 === 1 ? { kind: 'mob', mob: 'putnik_irna', level: 1 } : i % 6 === 4 ? { kind: 'mob', mob: 'putnik_malka', level: 1 } : man(i + 1, { equip: HOME[i % HOME.length] }), path: [at(d, k), at(d + 96, k)], speed: 2.5 }; }),
       ],
     };
+  },
+  // ---------- първите 30 минути: измислица върху истинската обсада ----------
+  /** Нощ. Рогът, огньовете по вала, ромеите с факли отдолу; камерата слиза при героя. */
+  n_nachalo() {
+    const v = POIS.ongal_val, p = state.pos, F = [-30, -20, -10, 10, 20, 30]; let lit = 0, blown = 0;
+    return {
+      len: 9, day: [0.915, 0.93], lines: [[0.5, 3.2, T('Рогът! Ромеите са под вала.')], [4, 7, T('Огньовете пламнаха един след друг.')]],
+      eye: [up(v.x + 34, v.z + 58, 9), up(v.x + 20, v.z + 34, 6), up(v.x - 6, v.z + 12, 8.5), up(v.x - 2, v.z - 16, 7), END],
+      look: [up(v.x, v.z + 4, 3), up(v.x - 6, v.z, 4), up(v.x + 4, v.z - 14, 2), [p.x, p.y + 1.4, p.z], END],
+      cast: [
+        ...F.map((x, i) => ({ e: man(i, { equip: ARMED[i % 2] }), x: v.x + x + 1.6, z: v.z + 1.4, yaw: 0 })),
+        ...Array.from({ length: 10 }, (_, i) => ({ e: roman(i % 3 ? 'ongal_stratiot' : 'ongal_podpalvach'), path: [[v.x - 22 + i * 5.2, v.z + 62 + (i % 3) * 5], [v.x - 14 + i * 3.4, v.z + 22 + (i % 2) * 3]], speed: 4.6, at: 0.2 + (i % 4) * 0.35 })),
+        ...[0, 1, 2].map((i) => ({ e: man(i + 2, { equip: ARMED[i % 2] }), path: [[p.x - 5 + i * 5, p.z - 12 - i * 2], [v.x - 5 + i * 5, v.z - 2.5]], speed: 5, at: 3 + i * 0.4 })),
+      ],
+      tick(dt, t, ents) {
+        const V = ents.vfx, R = Math.random; if (!blown && t > 0.25) { blown = 1; try { globalThis.__game?.audio?.play?.('boss_spawn', null, { gain: 0.8 }); } catch { /* без звук */ } }
+        lit = Math.min(F.length, Math.floor((t - 0.7) / 0.42) + 1); for (let i = 0; i < lit; i++) { const x = v.x + F[i], z = v.z + 1.2, y = Math.max(0, heightAt(x, z)) + 0.2, a = Math.min(1, (t - 0.7 - i * 0.42) * 2); for (let n = dt * 24 + R(); n >= 1; n--) V.emit(x + (R() - 0.5) * 0.8, y + 0.1, z + (R() - 0.5) * 0.8, 0.15, 1.2 + R() * 1.4, 0, V.SP.flame, R() < 0.5 ? '#ff7a24' : '#ffb84a', (0.6 + R() * 0.5) * a, 0.12, 0.6 + R() * 0.5, { a: 0.85 }); if (R() < dt * 5) V.emit(x, y + 1, z, 0.4, 2, 0, V.SP.glow, '#ffb060', 0.09, 0.03, 1.8, {}); if (R() < dt * 2) V.emit(x, y + 1, z, 0, 0, 0, V.SP.glow, '#ff8a30', 3.4, 3.8, 0.7, { a: 0.20 }); }
+        if (t > 1.6 && R() < dt * 4.5) { const x = v.x + (R() - 0.5) * 50, z = v.z + 46, y = Math.max(0, heightAt(x, z)) + 1.6; for (let k = 0; k < 5; k++) V.emit(x, y - k * 0.12, z + k * 0.3, (R() - 0.5) * 0.4, 13.2, -24, V.SP.flame, k ? '#ff8a30' : '#ffd080', 0.34 - k * 0.05, 0.12, 2.3, { g: 10.5 }); } // запалени стрели
+        for (let i = 0; i < 10; i += 2) { const o = ents._ents.get('scena' + (F.length + i)); if (o && R() < dt * 26) { const g = o.g.position; V.emit(g.x + 0.35, g.y + 2.1, g.z, 0, 0.9, 0, V.SP.flame, '#ff9a3c', 0.34, 0.08, 0.45, { a: 0.9 }); } }
+        if (lit) ents.stage.light(v.x + F[Math.min(lit, 3)], Math.max(0, heightAt(v.x, v.z)) + 3, v.z + 3, 60, '#ff8a3c');
+      },
+      stop(ents) { ents.stage.dark(); },
+    };
+  },
+  /** Змеицата минава ниско над главите. Камерата остава на играча. */
+  n_zmeitsa: () => ({ free: true, run: (ents) => ents.stage.flyby() }),
+  /** Излюпването, през рамото на героя: първото лице, което змейчето вижда, е неговото. */
+  n_izlyupvane() {
+    const y = Math.max(0, heightAt(OGAN.x, OGAN.z)), p = state.pos; let a = Math.atan2(p.x - OGAN.x, p.z - OGAN.z); if (Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 0.6) a = 0.5; const at = (d, h, w = 0) => [OGAN.x + Math.sin(a + w) * d, Math.max(y, heightAt(OGAN.x + Math.sin(a + w) * d, OGAN.z + Math.cos(a + w) * d)) + h, OGAN.z + Math.cos(a + w) * d], c = (h) => [OGAN.x, y + h, OGAN.z];
+    return {
+      len: 9, day: [0.80, 0.83], lines: [], ease: 0.05, ks: [0, 0.16, 0.36, 0.56, 0.84, 1],
+      eye: [at(2.6, 1.15, 0.75), at(1.75, 0.62, 0.62), at(1.45, 0.50, 0.42), at(1.28, 0.42, 0.20), at(1.36, 0.44, 0.10), END], look: [c(0.30), c(0.24), c(0.26), c(0.29), c(0.30), END],
+      start: (ents) => { ents.setSelfHidden?.(state.me?.id, true); ents.stage.hatch({ yaw: a, tint: state.me?.zmeyche?.tint | 0 }); }, stop: (ents) => { ents.stage.hatchEnd(); ents.setSelfHidden?.(state.me?.id, false); },
+      after: () => { if (state.me?.zmeyche && !state.me.zmeyche.name) bus.emit('zmeycheIme'); },
+    };
+  },
+  /** Змеицата каца до героя и навежда крило; щом я възседне, камерата се връща зад него. */
+  n_polet() {
+    const p = state.pos, yaw = p.yaw || 0, at = (f, s, h) => up(p.x + Math.sin(yaw) * f + Math.cos(yaw) * s, p.z + Math.cos(yaw) * f - Math.sin(yaw) * s, h);
+    return { len: 7.2, lines: [[4.6, 6.8, T('Дръж се здраво.')]], eye: [at(7, 9, 1.6), at(8.5, 7.5, 1.5), at(8, 5, 1.8), at(2, 9, 3.2), END], look: [at(-6, 0, 9), at(-1, 0, 4), at(1, 0, 3), at(0, 0, 3.4), END] };
   },
 };

@@ -282,8 +282,8 @@ const ROCKY = { madara_cliff: 3, crag: 3, boulder: 0, menhir: 1, redrock: 0, sto
 /** Видими само отблизо. Мангалите и огнищата не са тук: пламъкът им се вижда отдалеч. */
 const DETAIL = new Set(['amphorae', 'hives', 'channel', 'trupi', 'stoyka', 'rodov_znak', 'stall', 'well', 'cart', 'crates', 'barrels', 'woodpile', 'drying', 'horsetail', 'bones', 'boat', 'stakes', 'st_workbench', 'st_forge', 'st_cooking', 'st_cauldron', 'st_loom']);
 
-const FV = /* glsl */`attribute vec4 iP; attribute vec2 iK; uniform float uTime; varying vec2 vU; varying float vA; varying float vK, vH; varying vec3 vW; uniform vec4 uC0, uC1;
-void main(){ float h = fract(iP.x * 3.7 + iP.z * 1.3), k = iK.x, s = iP.w; vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - iP.xyz)); vec2 q = position.xy; vec3 w; vK = k;
+const FV = /* glsl */`attribute vec4 iP; attribute vec2 iK; uniform float uTime, uNight; varying vec2 vU; varying float vA; varying float vK, vH; varying vec3 vW; uniform vec4 uC0, uC1;
+void main(){ float h = fract(iP.x * 3.7 + iP.z * 1.3), k = iK.x, s = iP.w < 0.0 ? -iP.w * uNight : iP.w; vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - iP.xyz)); vec2 q = position.xy; vec3 w; vK = k;
   if (k < 0.5) { float f = 0.86 + 0.2 * sin(uTime * 11.0 + h * 40.0 + iK.y * 2.0) + 0.1 * sin(uTime * 23.0 + h * 9.0); vec2 z = vec2(1.25 - iK.y * 0.2, (1.75 - iK.y * 0.4) * f) * s; float lean = sin(uTime * 7.0 + h * 20.0 + iK.y * 2.1) * 0.2 * q.y; w = iP.xyz + r * ((q.x + lean + (iK.y - 1.0) * 0.18) * z.x) + vec3(0.0, (q.y - 0.06) * z.y, 0.0); vA = 1.0; vU = vec2(q.x + 0.5, q.y); vH = h + iK.y * 0.37; }
   else { float t = fract(uTime * 0.07 + iK.y * 0.2 + h); float z = (0.7 + t * 2.8) * s; w = iP.xyz + vec3(t * t * 4.5, t * 7.5, t * t * 2.0) + r * (q.x * z) + vec3(0.0, (q.y - 0.5) * z, 0.0); vA = smoothstep(0.0, 0.15, t) * (1.0 - t) * 0.85; vU = uC1.xy + vec2(q.x + 0.5, q.y) * uC1.zw; }
   vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
@@ -321,7 +321,9 @@ export function createTowns({ scene, atlas, noiseTex, quality }) {
     for (const p of by.get(id)) if (p.t === 'samodiva_tree') { const m = new THREE.Mesh(blossomTree(0, 0, 0), leafMat); m.position.set(p.x, heightAt(p.x, p.z), p.z); m.castShadow = m.receiveShadow = true; m.name = 'blossom'; m.userData.leaf = true; scene.add(m); out.meshes.push(m); }
     return out;
   }
-  let fx_ = -1, fz_ = 1e9, near = [];
+  /** Пламъци и дим извън селищата (world-nachalo.js): fires [x, y, z, размер, сила на светлината, false], smokes [x, y, z, размер]. Отрицателен размер гори само нощем. */
+  const addFx = (id, o) => { built.set(id, { x: o.x, z: o.z, r: o.r, fx: { candles: [], ...o }, meshes: [] }); fz_ = 1e9; };
+  let fx_ = -1, fz_ = 1e9, near = [], left = by.size;
   function fires(x, z) { near = []; let n = 0; for (const b of built.values()) { if (Math.hypot(b.x - x, b.z - z) > 320) continue; const far = Math.hypot(b.x - x, b.z - z) - b.r > dview - 14; for (const f of b.fx.fires) { if (far && f[5]) continue; /* огнището му вече не се рисува */ near.push(f); for (let k = 0; k < 3 && n < MAX; k++, n++) { fP.array.set(f.slice(0, 4), n * 4); fK.array[n * 2] = 0; fK.array[n * 2 + 1] = k; } } if (Math.hypot(b.x - x, b.z - z) < 90) for (const f of b.fx.candles) if (n < MAX) { fP.array.set(f, n * 4); fK.array[n * 2] = 0; fK.array[n * 2 + 1] = 0; n++; } for (const f of b.fx.smokes) for (let k = 0; k < 5 && n < MAX; k++, n++) { fP.array.set(f, n * 4); fK.array[n * 2] = 1; fK.array[n * 2 + 1] = k; } } fg.instanceCount = n; fm.visible = n > 0; fP.needsUpdate = fK.needsUpdate = true; }
   const setQuality = (q, mats) => { hq = isHigh(q); for (const b of built.values()) for (const m of b.meshes) tagVariants(m.geometry, hq); if (mats) { mat = mats.town; leafMat = mats.leaf; for (const b of built.values()) for (const m of b.meshes) m.material = m.userData.leaf ? leafMat : mat; } Q = q; view = { low: 520, medium: 900, high: 1400 }[q] * Math.max(1, far ** 0.5); dview = { low: 80, medium: 140, high: 220 }[q] * far; nl = q === 'low' ? 0 : 2; lights.forEach((l) => { l.visible = nl > 0; }); };
   /** Най-близкият хан дава светлината си на шейдъра (INN_GLSL); връща го, ако героят е вътре. */
@@ -334,13 +336,13 @@ export function createTowns({ scene, atlas, noiseTex, quality }) {
   }
   setQuality(quality);
   return {
-    setQuality, setView(v) { far = v; setQuality(Q); fz_ = 1e9; },
+    addFx, setQuality, setView(v) { far = v; setQuality(Q); fz_ = 1e9; },
     update(cam, focus, first) {
-      if (PROPS && built.size < by.size) for (;;) { let id = null, bd = view + 60; for (const k of by.keys()) if (!built.has(k)) { const c = POIS[k], d = Math.hypot(c.x - focus.x, c.z - focus.z); if (d < bd) { bd = d; id = k; } } if (!id) break; built.set(id, build(id)); fz_ = 1e9; if (!first) break; } // най-близкото първо
+      if (PROPS && left > 0) for (;;) { let id = null, bd = view + 60; for (const k of by.keys()) if (!built.has(k)) { const c = POIS[k], d = Math.hypot(c.x - focus.x, c.z - focus.z); if (d < bd) { bd = d; id = k; } } if (!id) break; built.set(id, build(id)); left--; fz_ = 1e9; if (!first) break; } // най-близкото първо
       for (const b of built.values()) { const d = Math.max(0, Math.hypot(b.x - cam.x, b.z - cam.z) - b.r); for (const m of b.meshes) m.visible = d < (m.userData.detail ? dview : view); }
       if (Math.hypot(focus.x - fx_, focus.z - fz_) > 6) { fx_ = focus.x; fz_ = focus.z; fires(fx_, fz_); near.sort((a, b) => (a[0] - fx_) ** 2 + (a[2] - fz_) ** 2 - (b[0] - fx_) ** 2 - (b[2] - fz_) ** 2); }
       const here = room(focus); if (nl && here) lights.forEach((l, i) => { const P = U['uInnP' + i].value, t = U.uTime.value; l.position.set(P.x, P.y + (i ? 0.7 : 0.5), P.z); l.intensity = (i ? 3.2 : 6) * (0.93 + 0.07 * Math.sin(t * 11 + i * 3) + 0.05 * Math.sin(t * 27)); });
-      else if (nl) lights.forEach((l, i) => { const f = near[i]; const t = U.uTime.value; if (!f || Math.hypot(f[0] - focus.x, f[2] - focus.z) > 45) l.intensity = 0; else { l.position.set(f[0], f[1] + 0.8, f[2]); l.intensity = (f[4] < 99 ? f[4] * (0.25 + 0.75 * U.uNight.value) : 4 + 26 * U.uNight.value) * (0.9 + 0.1 * Math.sin(t * 13 + i * 3) + 0.06 * Math.sin(t * 29)); } });
+      else if (nl) lights.forEach((l, i) => { const f = near[i]; const t = U.uTime.value; if (!f || Math.hypot(f[0] - focus.x, f[2] - focus.z) > 45) l.intensity = 0; else { l.position.set(f[0], f[1] + 0.8, f[2]); l.intensity = (f[3] < 0 ? U.uNight.value : 1) * (f[4] < 99 ? f[4] * (0.25 + 0.75 * U.uNight.value) : 4 + 26 * U.uNight.value) * (0.9 + 0.1 * Math.sin(t * 13 + i * 3) + 0.06 * Math.sin(t * 29)); } });
     },
     stats: () => Object.fromEntries([...built].map(([k, v]) => [k, v.tris])),
   };

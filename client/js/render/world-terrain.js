@@ -1,4 +1,5 @@
 // Терен: дърво от плочки (CDLOD) с плавно преливане между нивата. Ниво 0 съвпада точно с heightAt.
+import { OGAN } from '../../shared/nachalo.js';
 import * as THREE from 'three';
 import { podkovaAt, PODKOVA, POIS, heightRaw, heightFar, caveUnder, heightTile, HTILE, HCELL, regionIndexAt, forestAt, seaDist, roadDist, riverDist, boundaryDist, poiAt, colliderAt, nodesNear, LAKES, lakeAt } from '../../shared/world.js';
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
@@ -68,6 +69,7 @@ export function groundAt(x, z, y, fine = true) {
   const rd = riverDist(x, z); if (rd < 5) { const s = smooth(3.4, 0.2, rd + n2 * 1.4 + Math.max(0, n1) * 3.4); G.sand = Math.max(G.sand, s * 0.75); }
   for (const l of LAKES) if (Math.abs(x - l.x) < l.rx * 1.3 && Math.abs(z - l.z) < l.rz * 1.3) { const s = smooth(1.12, 0.94, lakeAt(l, x, z)); if (s > 0) { G.sand = Math.max(G.sand, s); G.forest *= 1 - s; mix3(c, 0.52, 0.48, 0.38, s * 0.8); } } // езерното дъно е пясък и тиня, не трева
   let dirt = 0; G.pave = G.city = G.wear = 0; const ro = roadDist(x, z); if (ro < 3) dirt = smooth(1.1, -0.9, ro + n2 * 0.8); dirt = Math.max(dirt, stone * 0.42);
+  { const e = Math.hypot(x - OGAN.x, z - OGAN.z); if (e < 11) dirt = Math.max(dirt, smooth(8.5, 4.2, e + n2 * 2)); } // крайният огън: отъпкано наоколо
   const p = poiAt(x, z);
   if (p) {
     const d = Math.hypot(x - p.x, z - p.z) / p.radius, m = noise2(x / 6.5, z / 6.5) * 0.5 + 0.5;

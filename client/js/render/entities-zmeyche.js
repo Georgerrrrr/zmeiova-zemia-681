@@ -39,7 +39,8 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
   function dropHero() { if (!hero) return; scene.remove(hero.h.mesh); hero.h.dispose(); hero.g.dispose(); hero = null; }
   const drop = () => { dropHero(); want = -1; for (const f of flocks.values()) { scene.remove(f); f.free(); } flocks.clear(); };
   const ground = (x, z) => heightAt(x, z), wetAt = (x, z, g) => waterAt(x, z) > g + 0.22;
-  function make(o) { const seed = Math.abs(S(String(o.id).length * 7.3 + (o.seed || 0) * 3.1)), a = o.yawS + 1.9, p = o.g.position, x = p.x + S(a) * 1.1, z = p.z + C(a) * 1.1; return { x, y: ground(x, z), z, yaw: o.yawS, v: 0, idle: 0, joy: 0, side: seed > 0.5 ? 1 : -1, st: petState(seed), P: new Pose(D), acc: 9, moving: false, wake: 0 }; }
+  const from = new Map();
+  function make(o) { const F = from.get(o.id); if (F) { from.delete(o.id); return { x: F.x, y: ground(F.x, F.z), z: F.z, yaw: F.yaw, v: 0, idle: 0, joy: 1.5, side: 1, st: petState(0.4), P: new Pose(D), acc: 9, moving: false, wake: 0 }; } const seed = Math.abs(S(String(o.id).length * 7.3 + (o.seed || 0) * 3.1)), a = o.yawS + 1.9, p = o.g.position, x = p.x + S(a) * 1.1, z = p.z + C(a) * 1.1; return { x, y: ground(x, z), z, yaw: o.yawS, v: 0, idle: 0, joy: 0, side: seed > 0.5 ? 1 : -1, st: petState(seed), P: new Pose(D), acc: 9, moving: false, wake: 0 }; }
   /** Мозъкът: къде иска да бъде и какво му е. */
   function think(o, q, dt, time) {
     const p = o.g.position, st = q.st, dead = o.anim === 'dead', sp = o.sp, fast = o.mounted || o.e.polet || sp > 8.4; q.idle = sp > 0.4 || o.combatT > 0 || o.act && !o.act.c?.loop || o.cast ? 0 : q.idle + dt; q.joy = Math.max(0, q.joy - dt);
@@ -81,5 +82,7 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
     joy(id, s = 2.6) { const q = pets.get(id); if (q) { q.joy = Math.max(q.joy, s); q.idle = 0; } },
     /** Докато сцената го показва сама, обикновеното не се рисува. */
     hold(id, on) { if (on) hold.add(id); else hold.delete(id); },
+    /** Откъде да тръгне, щом сцената го пусне. */
+    place(id, x, z, yaw) { from.set(id, { x, z, yaw }); },
     setQuality(q) { if (LODQ[q] && q !== Q) { Q = q; drop(); } }, get stats() { let tris = 0, calls = 0; for (const f of flocks.values()) if (f.count) { calls++; tris += f.count * f.geometry.index.count / 3; } if (hero?.h.mesh.visible) { calls++; tris += hero.g.index.count / 3; } return { shown: draw.length, calls, tris }; }, dispose: drop };
 }
