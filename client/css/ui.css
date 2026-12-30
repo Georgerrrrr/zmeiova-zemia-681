@@ -485,3 +485,4 @@ a{color:var(--gold2)}
 /* на малък екран е лист в долния край: змейчето над него остава на показ */
 @media(max-width:759px),(max-height:479px){.win.w-ime:not(.w-loot){inset:auto 0 0 0!important;max-height:100%;width:auto!important}.w-ime .wh{margin-bottom:0}.imbody{gap:8px}}
 @media(max-height:479px){.win.w-ime:not(.w-loot){left:max(0px,calc(50vw - 330px))!important;right:max(0px,calc(50vw - 330px))!important}.imlist{grid-template-columns:repeat(6,1fr);gap:5px}.imname{min-height:38px;font-size:14px!important;padding:0 2px!important}.imtext{font-size:15px}.imbody{gap:6px}}
+.intro::before{content:'';position:absolute;inset:0;z-index:-1;background:#05060c;opacity:0;transition:opacity .9s}.intro.dark{opacity:1;transition:none}.intro.dark::before{opacity:1;transition:none}
