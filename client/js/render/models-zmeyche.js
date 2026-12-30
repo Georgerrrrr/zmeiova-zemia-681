@@ -18,11 +18,11 @@ export const TINTS = [
 ];
 
 // ---------- скелет ----------
-const DY = -0.115, HEAD = [0, 1.20 + DY, 0.47], EYE = [0.262, 0.045, 0.262], EYAW = 0.50, LOOK = 0.29, ER = 0.158, N = [], P = [], T = [], W0 = {}; const bone = (n, par, at) => { const p = par ? W0[par] : [0, 0, 0]; if (!/^(f[FR]|eye|l[ud][LR]$)/.test(n)) at[1] += DY; W0[n] = at; P.push(par ? N.indexOf(par) : -1); N.push(n); T.push(at.map((v, i) => v - p[i])); };
+export const DY = -0.115, HEAD = [0, 1.20 + DY, 0.47], EYE = [0.262, 0.045, 0.262], EYAW = 0.50, LOOK = 0.29, ER = 0.158, N = [], P = [], T = [], W0 = {}; const bone = (n, par, at) => { const p = par ? W0[par] : [0, 0, 0]; if (!/^(f[FR]|eye|l[ud][LR]$)/.test(n)) at[1] += DY; W0[n] = at; P.push(par ? N.indexOf(par) : -1); N.push(n); T.push(at.map((v, i) => v - p[i])); };
 bone('body', null, [0, 0.54, -0.18]); bone('chest', 'body', [0, 0.62, 0.20]); bone('neck', 'chest', [0, 0.84, 0.34]); bone('head', 'neck', [0, 1.02, 0.42]); bone('jaw', 'head', [0, 1.10, 0.52]);
 for (const [s, n] of [[1, 'L'], [-1, 'R']]) { const e = [s * EYE[0], HEAD[1] + EYE[1], HEAD[2] + EYE[2]]; bone('eye' + n, 'head', e); bone('lu' + n, 'head', e); bone('ld' + n, 'head', e); bone('ear' + n, 'head', [s * 0.36, 1.33, 0.34]); }
 for (const [s, n] of [[1, 'L'], [-1, 'R']]) { bone('wa' + n, 'chest', [s * 0.17, 0.90, 0.10]); bone('wb' + n, 'wa' + n, [s * 0.46, 1.02, -0.02]); }
-const FOOT = { FL: [0.235, 0.27], FR: [-0.235, 0.27], RL: [0.27, -0.36], RR: [-0.27, -0.36] };
+export const FOOT = { FL: [0.235, 0.27], FR: [-0.235, 0.27], RL: [0.27, -0.36], RR: [-0.27, -0.36] };
 for (const n in FOOT) { const [x, z] = FOOT[n], r = n[0] === 'R'; bone('u' + n, r ? 'body' : 'chest', [x * 0.92, r ? 0.46 : 0.50, z]); bone('f' + n, 'u' + n, [x, 0.17, z + 0.02]); }
 bone('t0', 'body', [0, 0.50, -0.58]); bone('t1', 't0', [0, 0.40, -0.84]); bone('t2', 't1', [0, 0.32, -1.08]); bone('t3', 't2', [0, 0.30, -1.30]);
 /** Очите гледат малко встрани: завъртането им в покой. */
@@ -31,7 +31,7 @@ export const zmeycheDef = new RigDef(N, P, T); const B = zmeycheDef.ix;
 
 // ---------- глава ----------
 /** Повърхността на главата по посока (phi около, el нагоре), в осите на главата. */
-function face(phi, el) {
+export function face(phi, el) {
   const ce = C(el), x = ce * S(phi), y = S(el), z = ce * C(phi); let X = x * 0.425, Y = y * 0.375, Z = z * 0.385;
   const a = Math.abs(phi), sn = gs(phi, 0, 0.62) * gs(el, -0.30, 0.44); Z += 0.185 * sn; X *= 1 - 0.10 * sn; // къса закръглена муцунка
   const ch = gs(a, 1.05, 0.42) * gs(el, -0.36, 0.34); X += Math.sign(phi) * 0.045 * ch; Y -= 0.012 * ch; Z += 0.02 * ch; // бузки
@@ -40,7 +40,7 @@ function face(phi, el) {
   return [X, Y, Z];
 }
 /** Линията на устата: усмивка, вирната в краищата. */
-const lip = (phi) => { const a = Math.min(1.25, Math.abs(phi)); return -0.50 + 0.44 * (a / 1.25) ** 1.9 + 0.045 * gs(phi, 0, 0.16); };
+export const lip = (phi) => { const a = Math.min(1.25, Math.abs(phi)); return -0.50 + 0.44 * (a / 1.25) ** 1.9 + 0.045 * gs(phi, 0, 0.16); };
 function eye(G, s, t, hi) {
   const n = s > 0 ? 'L' : 'R', at = W0['eye' + n], [i0, i1] = t.i, seg = hi ? 26 : 12; G.at(at[0], at[1], at[2], 0, s * LOOK, 0);
   // пръстени от зеницата навън; зеницата е висок овал, ирисът свети отдолу
@@ -56,7 +56,7 @@ function eye(G, s, t, hi) {
   lid('lu' + n, ER * 1.075, 1, shade(t.c, 0.92), shade(t.d, 0.55)); lid('ld' + n, ER * 1.05, -1, mix(t.c, t.b, 0.55), shade(t.d, 0.7)); G.pop();
 }
 /** Мек рогов израстък: заоблен, без остър връх. */
-const nub = (G, p, d, l, r, c0, c1, n) => { d = G.nrm(...d); G.loft((G.q < 0.4 ? [[-0.1, 1.05], [0.6, 0.85], [1, 0.02]] : [[-0.25, 1.05], [0.15, 1], [0.50, 0.88], [0.78, 0.66], [0.94, 0.36], [1, 0.02]]).map(([k, q]) => ({ c: [p[0] + d[0] * l * k, p[1] + d[1] * l * k + 0.12 * l * k * k, p[2] + d[2] * l * k], r: r * q, col: mix(c0, c1, smooth(0.1, 0.9, k)) })), { n }); };
+export const nub = (G, p, d, l, r, c0, c1, n) => { d = G.nrm(...d); G.loft((G.q < 0.4 ? [[-0.1, 1.05], [0.6, 0.85], [1, 0.02]] : [[-0.25, 1.05], [0.15, 1], [0.50, 0.88], [0.78, 0.66], [0.94, 0.36], [1, 0.02]]).map(([k, q]) => ({ c: [p[0] + d[0] * l * k, p[1] + d[1] * l * k + 0.12 * l * k * k, p[2] + d[2] * l * k], r: r * q, col: mix(c0, c1, smooth(0.1, 0.9, k)) })), { n }); };
 
 export function buildZmeyche(tint = 0, q = 1) {
   const G = new Geo(q), t = TINTS[tint] || TINTS[0], hi = q > 0.7, lo = q < 0.4, rn = rnd(17), { c, d, b, a } = t, dk = mix(c, d, 0.62), [hx, hy, hz] = HEAD;
