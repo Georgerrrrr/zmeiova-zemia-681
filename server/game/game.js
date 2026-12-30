@@ -43,7 +43,7 @@ const SYNC_RADIUS = 3, SYNC_MS = 1000; // след телепорт чакаме
 
 /** official: официален свят. Героите живеят само тук: донесени от играча не се приемат и снимки не се пращат. */
 /** onPlayer(вид 'in'|'out', име, пробен ли е, истински, пробни): за дневника на официалния сървър. */
-export function createGame({ storage, now, official = false, owner = null, onPlayer = null, onTest = null, onLedger = null, onAlarm = null }) {
+export function createGame({ storage, now, official = false, owner = null, onPlayer = null, onTest = null, onLedger = null, onAlarm = null, chance = Math.random }) {
   const ledger = onLedger ? createLedger({ now: () => world.now, write: onLedger, alarm: onAlarm || undefined }) : null; // само официалният свят
   const data = storage.load() || {};
   const grids = { ents: new Grid(32) };
@@ -74,7 +74,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
   };
 
   const NOBODY = { send() {}, error() {} }; // сесия на герой, чийто играч си е тръгнал
-  const G = {
+  const G = { chance,
     world, storage, grids, official, onTest, owner: official ? owner : null, /* () → {name, at} | null */ npcByDef: new Map(), byChar: new Map(), refunds: new Map(),
     accounts: new Map(), chars: new Map(), names: new Map(), meta: { nextChar: data.nextChar || 1, worldId: HEX_UID(data.worldId) ? data.worldId : newUid() }, // worldId: по него приложението помни какво е отговорил играчът за този свят
     on: (t, opts, fn) => handlers.set(t, { ...opts, fn }),

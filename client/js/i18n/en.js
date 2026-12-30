@@ -23,7 +23,7 @@ const ui = {
   'Изработва се. Суровината е {place}.': 'It is crafted. The raw material is {place}.',
   'Търси {place}.': 'Look {place}.',
   'Събираш…': 'Gathering…',
-  'Хоро: още малко до силата': 'Horo: strength is coming',
+  'Право хоро: още малко до силата': 'Pravo horo: strength is coming', 'Пайдушко хоро: още малко до силата': 'Paydushko horo: strength is coming', 'Ръченица: още малко до силата': 'Rachenitsa: strength is coming', 'Дайчово хоро: още малко до силата': 'Daychovo horo: strength is coming', 'Разбойници спряха коляската!': 'Robbers have stopped the cart!', 'Разбойниците ти взеха {n} злато и избягаха.': 'The robbers took {n} gold from you and ran off.',
   'Часът при теб. В света сега е нощ.': 'Your local time. It is night in the world now.',
   'Часът при теб. В света сега е ден.': 'Your local time. It is day in the world now.',
   'Клик: какво да правя': 'Click: what to do',

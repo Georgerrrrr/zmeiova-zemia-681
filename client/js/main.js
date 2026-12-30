@@ -14,6 +14,7 @@ import { SCENES } from './core/sceni.js';
 import { step, groundAt } from './core/physics.js';
 import { horoPose } from '../shared/horo.js';
 import { rideRoute, ridePose } from '../shared/ride.js';
+import { createRobbers } from './core/razboynici.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
 import { clearLine } from '../shared/los.js';
@@ -471,6 +472,7 @@ bus.on('self', (keys) => {
 let siege = 0, myId = null, downSeen = new Set();
 bus.on('reset', () => { for (const id of live) ents.remove(id); live.clear(); interp.clear(); if (myId != null) ents.remove(myId); for (const id of downSeen) world.setNodeAlive(id, true); downSeen.clear(); });
 bus.on('enter', () => { myId = me().id; downSeen = new Set(state.nodesDown); });
+const robbers = createRobbers({ ents, ground: heightAt, now }); bus.on('ev:robbers', (e) => robbers.start(e)); bus.on('reset', () => robbers.clear());
 bus.on('ev:siege', (e) => { siege = e.on ? now() + 120e3 : 0; });
 bus.on('ev:nodeDown', (e) => { downSeen.add(e.node); world.setNodeAlive(e.node, false); treeFx(e.node); });
 /** Колата до взетите чували пламва: огън и черен дим около четвърт минута. */
@@ -579,11 +581,11 @@ function frame(t) {
       const f = K.dayFraction(timeMs); let boss = false; for (const e of state.ents.values()) if (e.boss && !e.dead && dist(e) < 60) boss = true;
       world.setQuestNodes?.(wantedNodes()); if (!state.isTouch) hoverCursor();
       const hr = nearHoro();
-      audio.ambience({ horo: hr && (() => (srvNow() - hr.t0) / 1000), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
+      audio.ambience({ horo: hr && Object.assign(() => (srvNow() - hr.t0) / 1000, { kind: hr.kind || 0 }), region: regionAt(body.x, body.z), night: K.isNight(timeMs), combat: !!me().combat, siege: siege > now(), boss, inTown: inSafeZone(body.x, body.z), dayFraction: f });
     }
   } else menuCamera(dt);
   camera.updateMatrixWorld();
-  world.setDungeon?.(state.phase === 'game' && me()?.dungeon || null); world.update(dt, focus, timeMs); ents.update(dt, timeMs); ui.update(dt);
+  world.setDungeon?.(state.phase === 'game' && me()?.dungeon || null); world.update(dt, focus, timeMs); robbers.update(); ents.update(dt, timeMs); ui.update(dt);
   if (composer) composer.render(dt); else renderer.render(scene, camera);
 }
 function setView() { world.setView(VIEWS[viewOf(S)]); }
