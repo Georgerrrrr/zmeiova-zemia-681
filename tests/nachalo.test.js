@@ -1,0 +1,89 @@
+// Първите 30 минути: гръбнакът се изиграва сам и с друг, излизането никъде не заключва, името и записът са чисти, старите герои получават своето яйце.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CLASS, bot, make, spineRun } from './nachalo-kit.mjs';
+import { QUESTS } from '../shared/data/index.js';
+import { POIS, heightAt, inSafeZone, isWalkable, waterAt } from '../shared/world.js';
+import { OGAN, PATEKA, KACANE } from '../shared/nachalo.js';
+import { POLET, poletPose } from '../shared/polet.js';
+import { GNEZDO } from '../shared/rebra.js';
+import { cleanZmeyche, sofiaDay } from '../server/game/zmeyche.js';
+import { cleanHero } from '../server/game/heroes.js';
+import { shownTime } from '../client/js/core/chas.js';
+
+const RUNS = +process.env.RUNS || 1, ONLY = process.env.CLASS?.split(',') || CLASS, LINE = ['q_n_rog', 'q_n_senkya', 'q_n_gnezdo', 'q_n_ogan', 'q_n_ime', 'q_n_polet'];
+for (const c of ONLY) test(`гръбнакът сам: ${c}`, () => {
+  const l = Array.from({ length: RUNS }, (_, i) => spineRun(c, i + 1)); if (process.env.SHOW) for (const r of l) console.log(c, JSON.stringify(r));
+  for (const r of l) { assert.ok(r.end, 'спря на ' + r.at); assert.ok(r.hit > 0 && r.hit < 60, `първи удар ${r.hit}`); assert.ok(r.egg < 13 * 60 && r.baby < 25 * 60); assert.ok(r.level >= 3 && r.level <= 4, 'ниво ' + r.level); assert.equal(r.scenes, 4); }
+  assert.ok(l.filter((r) => !r.deaths).length >= l.length * 0.9, 'смърти');
+});
+
+const put = (w, p, x, z, y = heightAt(x, z)) => { w.world.place(p, x, y, z); p.sync = null; }, fresh = (c = 'warrior', user = 'igrach1') => { const w = make(); return { w, c: w.join(user, c) }; };
+const again = (w, user) => { w.game.save(); const n = make(w.store.json, w.clock); return { w: n, c: n.join(user, 'warrior', { old: true }) }; };
+/** Герой, поставен направо на поръка от гръбнака. */
+const at = (id, progress) => { const x = fresh(), { p } = x.c; p.quests.done = LINE.slice(0, LINE.indexOf(id)); p.quests.active = [{ id, progress, ready: false }]; x.w.run(100); return x; };
+
+test('новият герой: при вала, с приета поръка и сцена; отказът не го оставя без история', () => {
+  const { w, c } = fresh(), { p } = c; assert.deepEqual(p.quests.active.map((a) => a.id), ['q_n_rog']); assert.ok(Math.hypot(p.x - POIS.ongal_val.x, p.z - POIS.ongal_val.z) < 16 && isWalkable(p.x, p.z)); assert.deepEqual(c.scenes(), ['n_nachalo']);
+  const you = c.last('welcome').you; assert.deepEqual([you.zmeyche, you.yaytse, you.polet, you.ride], [null, null, null, null]);
+  p.quests.active[0].progress = [1]; c.send({ t: 'quest', op: 'abandon', id: 'q_n_rog' }); assert.deepEqual(p.quests.active.map((a) => [a.id, a.progress]), [['q_n_rog', [0]]]);
+  c.send({ t: 'quest', op: 'complete', id: 'q_n_rog', pick: 0 }); assert.ok(!p.quests.done.length);
+});
+test('бавна машина: враговете чакат първото движение, най-много 25 секунди', () => {
+  const { w, c } = fresh(); w.run(20000); assert.equal(w.world.ai.defending.size, 0); c.send({ t: 'move', x: c.p.x, y: c.p.y, z: c.p.z, yaw: 0, anim: 'idle' }); w.run(1000); assert.equal(w.world.ai.defending.size, 1);
+  const b = fresh(); b.w.run(27000); assert.equal(b.w.world.ai.defending.size, 1);
+});
+test('местата: крайният огън е вън от сигурната зона, полетът никъде не минава през земята и каца при Тамира', () => {
+  for (const o of [OGAN, PATEKA, KACANE]) assert.ok(isWalkable(o.x, o.z)); assert.ok(!inSafeZone(OGAN.x, OGAN.z) && !inSafeZone(PATEKA.x, PATEKA.z));
+  for (let t = 9000, o = poletPose(8950); t <= POLET.ms; t += 50) { const q = poletPose(t); if (t < 69000) assert.ok(q.y - Math.max(heightAt(q.x, q.z), waterAt(q.x, q.z)) > 6, 'ниско на ' + t); assert.ok(Math.hypot(q.x - o.x, q.y - o.y, q.z - o.z) < 2.5, 'скок на ' + t); o = q; }
+  const e = poletPose(POLET.ms); assert.ok(e.done && Math.hypot(e.x - KACANE.x, e.z - KACANE.z) < 0.5); for (const t of [NaN, -1e9, 1e12]) { const q = poletPose(t); if (t === t) assert.ok(Number.isFinite(q.x + q.y + q.z + q.yaw)); }
+});
+test('излизане по средата на всяка стъпка: поръката е там, където беше, и се довършва', () => {
+  for (const [id, pr] of [['q_n_rog', [1]], ['q_n_senkya', [1, 0]], ['q_n_gnezdo', [0]], ['q_n_ogan', [0, 0]], ['q_n_ogan', [1, 2]], ['q_n_ime', [0]], ['q_n_polet', [0]]]) {
+    const { w } = at(id, pr), b = again(w, 'igrach1'); assert.deepEqual(b.c.p.quests.active.map((a) => [a.id, a.progress]), [[id, pr]], id);
+  }
+  const { w, c } = at('q_n_senkya', [1, 1]); c.p.quests.active = []; const b = again(w, 'igrach1'); assert.ok(b.c.p.quests.active.length === 0); // от Охсун се взима наново
+  const e = [...b.w.world.entities.values()].find((x) => x.npc === 'ohsun'); put(b.w, b.c.p, e.x + 1, e.z); b.c.send({ t: 'interact', id: e.id }); assert.deepEqual(b.c.last('npc').offers, ['q_n_senkya']);
+  const g = at('q_n_ogan', [0, 0]); g.c.p.quests.done.push('q_n_ogan'); g.c.p.quests.active = []; assert.deepEqual(again(g.w, 'igrach1').c.p.quests.active.map((a) => a.id), ['q_n_ime'], 'запис между две поръки');
+});
+test('пълна чанта, смърт с яйцето и двама на гнездото', () => {
+  const { w, c } = at('q_n_gnezdo', [0]), d = w.join('igrach2', 'mage'); d.p.quests.done = LINE.slice(0, 2); d.p.quests.active = [{ id: 'q_n_gnezdo', progress: [0], ready: false }];
+  for (const x of [c, d]) { x.p.inventory.fill({ item: 'bread', qty: 1 }); put(w, x.p, GNEZDO.x, GNEZDO.z, GNEZDO.y); } w.run(1500); assert.equal(c.p.yaytse, null, 'иска миг горе'); w.run(3000);
+  for (const x of [c, d]) { assert.equal(x.p.yaytse, 'nosi'); assert.deepEqual(x.p.quests.active.map((a) => a.id), ['q_n_ogan']); }
+  w.world.combat.kill(c.p, [...w.world.entities.values()].find((e) => e.kind === 'mob')); w.run(2500); c.send({ t: 'respawn' }); w.run(1000); assert.equal(c.p.dead, false); assert.equal(c.p.yaytse, 'nosi', 'яйцето не се губи');
+  const low = at('q_n_gnezdo', [0]); put(low.w, low.c.p, GNEZDO.x, GNEZDO.z, waterAt(GNEZDO.x, GNEZDO.z) - 1); low.w.run(4000); assert.equal(low.c.p.yaytse, null, 'отдолу не се взима');
+});
+test('огънят не почва, преди яйцето да е стигнало до Тамира', () => { const { w, c } = at('q_n_ogan', [0, 0]); put(w, c.p, OGAN.x, OGAN.z); w.run(3000); assert.equal(w.world.ai.defending.size, 0); });
+test('излюпване, име и полет; прекъсната връзка в полета го брои', () => {
+  const { w, c } = at('q_n_ime', [0]), { p } = c; c.send({ t: 'zmeyche', op: 'name', name: 'Искра' }); assert.equal(c.last('error').code, 'zmeyche'); assert.equal(p.zmeyche, null);
+  put(w, p, OGAN.x, OGAN.z); w.run(4500); assert.ok(p.zmeyche); assert.ok(c.scenes().includes('n_izlyupvane')); const z = c.last('self').zmeyche || c.log.findLast((m) => m.zmeyche)?.zmeyche; assert.deepEqual(Object.keys(z).sort(), ['born', 'days', 'hide', 'name', 'stage', 'tint']); assert.equal(z.name, null);
+  for (const bad of ['', 'а', 'Искra', '<b>', 'x'.repeat(17), 'Две думи', 7, null, {}, ['Искра'], '__proto__', undefined, 'ш'.repeat(5000)]) { c.send({ t: 'zmeyche', op: 'name', name: bad }); assert.equal(p.zmeyche.name, null, String(bad).slice(0, 20)); }
+  for (const op of ['constructor', '__proto__', 5, null, {}]) c.send({ t: 'zmeyche', op });
+  w.run(20000); assert.ok(!p.ride, 'чака името'); c.send({ t: 'zmeyche', op: 'name', name: ' искра ' }); assert.equal(p.zmeyche.name, 'Искра'); c.send({ t: 'zmeyche', op: 'name', name: 'Друга' }); assert.equal(p.zmeyche.name, 'Искра', 'веднъж на ден');
+  w.run(1500); assert.ok(p.ride?.polet); assert.ok(c.scenes().includes('n_polet')); w.run(20000); assert.ok(p.y > heightAt(p.x, p.z) + 6); const mob = [...w.world.entities.values()].find((e) => e.kind === 'mob'); assert.ok(!w.world.combat.canAttack(mob, p));
+  const x = p.x; c.send({ t: 'move', x: 0, y: 0, z: 0, yaw: 0, anim: 'run' }); assert.equal(p.x, x); c.send({ t: 'attack', on: true }); assert.ok(!p.attacking);
+  c.conn.close(); const b = again(w, 'igrach1'), h = b.c.p; assert.ok(Math.hypot(h.x - KACANE.x, h.z - KACANE.z) < 2 && !h.ride); b.w.run(1000); assert.ok(h.quests.done.includes('q_n_polet')); assert.equal(h.zmeyche.name, 'Искра');
+  b.w.clock.t += 24 * 3600e3; b.c.send({ t: 'zmeyche', op: 'name', name: 'Друга' }); assert.equal(h.zmeyche.name, 'Друга'); b.c.send({ t: 'zmeyche', op: 'hide' }); assert.equal(h.zmeyche.hide, true);
+  const l = at('q_n_ime', [0]); put(l.w, l.c.p, OGAN.x, OGAN.z); l.w.run(6000); l.c.send({ t: 'zmeyche', op: 'later' }); l.w.run(16000); assert.ok(l.c.p.ride?.polet, '„После“ не спира полета');
+});
+test('другите виждат змейчето и яйцето; координатата z си остава число', () => {
+  const { w, c } = at('q_n_ime', [0]), d = w.join('igrach2', 'mage'); put(w, c.p, OGAN.x, OGAN.z); put(w, d.p, OGAN.x + 4, OGAN.z); w.run(5000); c.send({ t: 'zmeyche', op: 'name', name: 'Искра' }); w.run(500);
+  const seen = {}; for (const m of d.log) if (m.t === 'snap') for (const e of [...m.add, ...m.upd]) if (e.id === c.p.id) Object.assign(seen, e); assert.deepEqual(seen.zm, { n: 'Искра', c: c.p.zmeyche.tint, s: 0 }); assert.equal(typeof seen.z, 'number'); assert.equal(seen.nosi, false);
+  c.send({ t: 'zmeyche', op: 'hide' }); w.run(500); for (const m of d.log) if (m.t === 'snap') for (const e of m.upd) if (e.id === c.p.id) Object.assign(seen, e); assert.equal(seen.zm, null); assert.ok(!d.scenes().includes('n_izlyupvane'), 'сцената е само за единия');
+});
+test('двама заедно минават гръбнака и никой не остава назад', () => {
+  const w = make(), a = w.join('igrach1', 'warrior'), b = w.join('igrach2', 'priest'), A = bot(w, a, 'warrior'), B = bot(w, b, 'priest'); for (let i = 0; i < 24000 && !(A.done && B.done); i++) w.run(50, () => { A.step(); B.step(); }); assert.ok(A.done && B.done, [a, b].map((x) => x.p.quests.active.map((q) => q.id + q.progress)).join(' | '));
+});
+test('стар герой: историята му не спира, Тамира му дава яйцето веднъж', () => {
+  const { w } = fresh(); w.game.save(); const j = JSON.parse(w.store.json); Object.assign(j.chars[0], { level: 12, x: POIS.ongal.x, z: POIS.ongal.z, y: null, told: ['ongal10'], quests: { active: [], done: ['q_on_hands'] } }); delete j.chars[0].zmeyche;
+  const n = make(JSON.stringify(j), w.clock), c = n.join('igrach1', 'warrior', { old: true }), { p } = c; assert.equal(p.zmeyche, null); assert.deepEqual(c.scenes(), []); const T = [...n.world.entities.values()].find((e) => e.npc === 'tamira'); n.run(12000); assert.ok(c.log.some((m) => /нещо живо/.test(m.text || '')));
+  put(n, p, T.x + 1, T.z); c.send({ t: 'interact', id: T.id }); const { offers } = c.last('npc'); assert.ok(offers.includes('q_n_dar') && offers.includes('q_on_wall') && !offers.some((q) => QUESTS[q].spine)); c.send({ t: 'quest', op: 'accept', id: 'q_n_rog' }); c.send({ t: 'quest', op: 'accept', id: 'q_n_dar' }); assert.deepEqual(p.quests.active.map((a) => a.id), ['q_n_dar']);
+  put(n, p, GNEZDO.x, GNEZDO.z, GNEZDO.y); n.run(4000); assert.equal(p.yaytse, 'nosi'); put(n, p, OGAN.x, OGAN.z); n.run(5000); assert.ok(p.zmeyche && p.quests.done.includes('q_n_dar') && !p.quests.active.length); assert.equal(p.level, 12);
+  put(n, p, T.x + 1, T.z); c.send({ t: 'interact', id: T.id }); assert.ok(!c.last('npc').offers.includes('q_n_dar'));
+});
+test('записаното и донесеното змейче е чисто', () => {
+  const now = 1.7e12; for (const bad of [null, 7, 'x', [], {}, { tint: 6 }, { tint: -1 }, { tint: 1.5 }, { tint: '1' }]) assert.equal(cleanZmeyche(bad, now), null);
+  const z = cleanZmeyche({ tint: 3, name: '<b>', born: 9e99, stage: 50, days: NaN, lastDay: 'x', at: Infinity, hide: 1, power: 9 }, now); assert.deepEqual(z, { name: null, tint: 3, born: now, stage: 0, days: 1, lastDay: sofiaDay(now), at: 0, hide: false }); assert.equal(sofiaDay(Date.UTC(2026, 11, 30, 22, 30)), '2026-12-31');
+  assert.equal(cleanHero({ v: 2, uid: 'a'.repeat(32), rev: 1, name: 'Крум', race: 'bulgar', classId: 'warrior', level: 51, zmeyche: { tint: 2, name: 'Искра', born: 5 } }, now).zmeyche.name, 'Искра');
+});
+test('часът на екрана: нощ за поръката, после плавно към истинския', () => { const D = 1200e3, noon = D * 10.5, f = (ms) => (ms / D) % 1; assert.ok(Math.abs(f(shownTime(noon, D, 0.93, 1)) - 0.93) < 0.001); let v, o = 0.93; for (let t = 1.05; t < 30; t += 0.05) { v = f(shownTime(noon, D, null, t)); assert.ok(Math.abs(((v - o + 1.5) % 1) - 0.5) < 0.03); o = v; } assert.ok(Math.abs(v - 0.5) < 0.01); });

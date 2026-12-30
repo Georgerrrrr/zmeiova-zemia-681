@@ -9,7 +9,7 @@ import { NODE_TYPES, POIS, RESOURCE_NODES, heightAt } from '../shared/world.js';
 const ONGAL = Object.values(QUESTS).filter((q) => q.id.startsWith('q_on_')), PASS = 'tri-dumi-tuk1';
 function setup(json = null) {
   const store = { json, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p }, clock = { t: 1_700_000_000_000 };
-  const game = createGame({ storage: store, now: () => clock.t }), { world } = game, log = [], conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'x', close() {} }), last = (t) => log.findLast((m) => m.t === t);
+  const game = createGame({ spine: false, storage: store, now: () => clock.t }), { world } = game, log = [], conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'x', close() {} }), last = (t) => log.findLast((m) => m.t === t);
   const me = () => [...world.players.values()][0], send = (m) => { conn.receive(m); }, run = (ms) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; const p = me(); if (p && !p.dead) p.hp = p.maxHp; game.tick(); } };
   const at = (x, z) => { world.place(me(), x, heightAt(x, z), z); me().sync = null; run(100); }, npc = (id) => { const c = POIS[NPCS[id].city]; at(c.x + NPCS[id].x + 1, c.z + NPCS[id].z); };
   return { store, game, world, log, last, me, send, run, at, npc };
