@@ -98,6 +98,7 @@ export const SCENES = {
     return {
       len: 9, day: [0.80, 0.83], lines: [], ease: 0.05, ks: [0, 0.16, 0.36, 0.56, 0.84, 1],
       eye: [at(2.6, 1.15, 0.75), at(1.75, 0.62, 0.62), at(1.45, 0.50, 0.42), at(1.28, 0.42, 0.20), at(1.36, 0.44, 0.10), END], look: [c(0.30), c(0.24), c(0.26), c(0.29), c(0.30), END],
+      tick: (dt, t, ents) => ents.setSelfHidden?.(state.me?.id, t < 8),
       start: (ents) => { ents.setSelfHidden?.(state.me?.id, true); ents.stage.hatch({ yaw: a, tint: state.me?.zmeyche?.tint | 0 }); }, stop: (ents) => { ents.stage.hatchEnd(); ents.setSelfHidden?.(state.me?.id, false); },
       after: () => { if (state.me?.zmeyche && !state.me.zmeyche.name) bus.emit('zmeycheIme'); },
     };
