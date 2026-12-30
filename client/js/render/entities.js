@@ -23,6 +23,7 @@ import { RESOURCE_NODES, NODE_TYPES, waterAt } from '../../../shared/world.js';
 import { createHoro, horoPoseBody } from './entities-horo.js';
 import { createLabels } from './entities-labels.js';
 import { createVfx } from './vfx.js';
+import { createZmeycheta } from './entities-zmeyche.js';
 import { createChariots } from './models-chariot.js';
 import { createAbilityFx } from './ability-fx.js';
 import { tailPose } from './entities-tail.js';
@@ -171,7 +172,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
   /** Точка от кост в света. */
   const wpt = (o, i, x, y, z, v) => { if (!o.h) { v.copy(o.g.position); v.y += 1.4; return v; } /* тялото вече го няма, а ефектът още свети */ if (i === 'tool') v.set(x, y, z).applyMatrix4(o.tool.matrix); else o.h.pose.point(i, x, y, z, v); v.multiplyScalar(o.M.scale).add(o.h.mesh.position); const a = o.yawS, X = v.x, Z = v.z; v.x = X * C(a) + Z * S(a); v.z = -X * S(a) + Z * C(a); return v.add(o.g.position); };
   const abil = createAbilityFx({ scene, vfx, heightAt, quality, ents, wpt, after, now: () => time, self: () => selfId, shake: (s) => { shake = Math.max(shake, s); } });
-  const blob = blobShadows(scene); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
+  const zmey = createZmeycheta({ scene, heightAt, vfx, ents, self: () => selfId }); zmey.setQuality(quality); const blob = blobShadows(scene); const fr = new THREE.Frustum(), pm = new THREE.Matrix4(), sph = new THREE.Sphere();
 
   function spawn(e) {
     if (ents.has(e.id)) remove(e.id); const seed = (strHash(e.id) % 997) / 997 * 7; const g = new THREE.Group(); g.position.set(e.x, e.y, e.z); g.rotation.y = e.yaw || 0; group.add(g); if (e.self) selfId = e.id;
@@ -272,8 +273,8 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
       case 'respawn': { const o = ents.get(e.id); if (!o) break; revive(o); vfx.buff(feet(o), 'holy', '#ffe08a'); break; }
       case 'dodge': { const o = ents.get(e.id); if (!o?.M) break; action(o, 'roll', { full: true, fin: 0.04, fout: 0.12 }); if (e.dx || e.dz) o.rollYaw = Math.atan2(e.dx, e.dz); const p = o.g.position; vfx.smoke(p.x, p.y, p.z, 7, 0.9, '#b8a888'); break; }
       case 'telegraph': { const q = vfx.telegraph({ ...e, y: e.y ?? heightAt?.(e.x, e.z) ?? 0 }); q.src = e.src; for (let i = teles.length - 1; i >= 0; i--) if (teles[i].t >= teles[i].dur) teles.splice(i, 1); teles.push(q); break; }
-      case 'level': { const o = ents.get(e.id); if (!o?.M) break; const p = o.g.position; vfx.buff(feet(o), 'holy', '#ffd860', 1.25); vfx.strike(p.x, p.y, p.z, 'holy', '#ffd860', 1.6); vfx.nova(p.x, p.y, p.z, 4.5, 'holy', '#ffe9a0'); action(o, 'cheer'); o.e.level = e.level; o.lbl = true; break; }
-      case 'emote': { const o = ents.get(e.id); if (!o) break; const m = { wave: ['wave', {}], cheer: ['cheer', {}], bow: ['bowE', { full: true }] }[e.emote]; if (m) action(o, m[0], m[1]); break; }
+      case 'level': { const o = ents.get(e.id); if (!o?.M) break; const p = o.g.position; vfx.buff(feet(o), 'holy', '#ffd860', 1.25); vfx.strike(p.x, p.y, p.z, 'holy', '#ffd860', 1.6); vfx.nova(p.x, p.y, p.z, 4.5, 'holy', '#ffe9a0'); action(o, 'cheer'); zmey.joy(e.id, 4); o.e.level = e.level; o.lbl = true; break; }
+      case 'emote': { const o = ents.get(e.id); if (!o) break; const m = { wave: ['wave', {}], cheer: ['cheer', {}], bow: ['bowE', { full: true }] }[e.emote]; if (m) { action(o, m[0], m[1]); zmey.joy(e.id); } break; }
       case 'nodeHit': { const o = ents.get(e.by); if (!o?.M || o.M.type !== 'human') break; if (!TOOL[o.anim]) { const t = NODE_TYPES[RESOURCE_NODES[e.node]?.type]; o.toolF = { axe: 'chop', pickaxe: 'mine' }[t?.tool] || 'pick'; o.toolT = 1.0; } if (o.toolK && o.toolC) { const n = o.toolC.hit - o.toolP; o.toolN = n > 0.35 ? n - 0.7 : n < -0.35 ? n + 0.7 : n; } break; }
       case 'boss': { const o = ents.get(e.id); if (o?.M) { const p = o.g.position; vfx.nova(p.x, p.y, p.z, 9, 'shadow', '#a02a3a'); shake = 0.5; if (o.M.type === 'human') action(o, 'taunt'); } break; }
     }
@@ -338,20 +339,20 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
       }
       if (o.e.kind !== 'life' || target === o.id) labels.item(o, target === o.id); else if (o.isT) { o.isT = false; labels.drop(o); }
     }
-    horo.end(dt, timeMs); blob.end(); const T = target && ents.get(target); if (T?.M) { const p = T.g.position, dead = T.anim === 'dead'; vfx.targetRing(!dead, p.x, p.y, p.z, Math.max(0.75, T.M.r * 0.62 * T.M.scale), hostileColor(T, ents.get(selfId))); } else vfx.targetRing(false);
+    horo.end(dt, timeMs); if (ready) zmey.update(dt, time, fr, blob, sph); blob.end(); const T = target && ents.get(target); if (T?.M) { const p = T.g.position, dead = T.anim === 'dead'; vfx.targetRing(!dead, p.x, p.y, p.z, Math.max(0.75, T.M.r * 0.62 * T.M.scale), hostileColor(T, ents.get(selfId))); } else vfx.targetRing(false);
     labels.update(dt, selfId, ents.get(selfId)); trails.update(dt); abil.update(dt); vfx.update(dt); if (shake > 0) { shake = Math.max(0, shake - dt); const k = shake * 0.09; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; }
   }
   function pick(rc) { let best = null, bd = 1e9; const r = rc.ray; for (const o of ents.values()) { if (o.id === selfId || !o.g.visible || !o.M) continue; const p = o.g.position, h = o.M.h * o.M.scale + (o.mounted ? 0.9 : 0), w = Math.max(0.45, o.M.r * (o.M.type === 'beast' ? 0.6 : 0.38) * o.M.scale); v0.set(p.x, p.y + w * 0.5, p.z); v1.set(p.x, p.y + Math.max(w * 0.6, h - w * 0.4), p.z); let slack = w + o.dist * 0.004; const corpse = o.anim === 'dead', loot = corpse && o.e.loot; if (corpse) { const k = o.M.scale; slack = Math.max(loot ? 0.75 : 0.45, o.M.r * (loot ? 0.5 : 0.3) * k) + o.dist * (loot ? 0.012 : 0.004); if (o.h && o.M.type !== 'beast' && !o.M.float) { wpt(o, 3, 0, 0, 0, v0); wpt(o, 13, 0, 0, 0, v1); } else { v0.set(p.x, p.y + 0.35 * k, p.z); v1.set(p.x, p.y + 0.5 * k, p.z); slack *= 1.25; } } const d2 = r.distanceSqToSegment(v0, v1, v2, v3); if (d2 < slack * slack) { const d = v2.distanceTo(r.origin) + Math.sqrt(d2) * 1.5 + (corpse && !loot ? 2 : loot ? -0.6 : 0); if (d < bd) { bd = d; best = o.id; } } } return best; }
   return { setSelfHidden(id, on) { selfId = id ?? selfId; selfHidden = on; }, spawn, patch, remove, setTransform, event, update, pick, vfx, lifeOf: (id) => life.of(id), lifeTalk: (id, hero) => life.talk(id, hero),
     setTarget(id) { target = id ?? null; }, position(id) { const o = ents.get(id); return o ? o.g.position : null; },
     restore: hdRestore,
-    setQuality(q) { if (!LODQ[q] || q === Q) return; Q = q; setMatQuality(q); vfx.setQuality(q); abil.setQuality(q); for (const o of ents.values()) if (o.M?.type !== 'grave') { o.dirty = true; o.lod = -1; if (!queue.includes(o)) queue.push(o); } },
+    setQuality(q) { if (!LODQ[q] || q === Q) return; Q = q; setMatQuality(q); vfx.setQuality(q); zmey.setQuality(q); abil.setQuality(q); for (const o of ents.values()) if (o.M?.type !== 'grave') { o.dirty = true; o.lod = -1; if (!queue.includes(o)) queue.push(o); } },
     get health() { return { ...matHealth }; },
-    get stats() { let tris = 0; for (const o of ents.values()) if (o.h) tris += o.h.mesh.geometry.index.count / 3; return { count: ents.size, geos: cache.size, onSpot: api_sync.n, tris, queue: queue.length, fx: vfx.count }; }, _ents: ents, _abil: abil };
+    get stats() { let tris = 0; for (const o of ents.values()) if (o.h) tris += o.h.mesh.geometry.index.count / 3; return { count: ents.size, geos: cache.size, onSpot: api_sync.n, tris, queue: queue.length, fx: vfx.count }; }, zmeycheta: zmey, _ents: ents, _abil: abil };
 }
 export function hostileColor(o, me) { if (o.e.kind === 'mob') { const b = MOBS[o.e.mob]?.behavior; return b === 'escort' ? '#58e070' : b === 'passive' ? '#f0e070' : b === 'neutral' && o.e.target !== me?.id ? '#ffd040' : '#ff4030'; } if (o.e.kind === 'player') return o.e.duel || o.e.pvp && me?.e.pvp ? '#ff4030' : '#4ade60'; return '#58e070'; }
 function blobShadows(scene) {
-  const N = 90, c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(0.6, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+  const N = 130, c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31); g.addColorStop(0, 'rgba(0,0,0,.55)'); g.addColorStop(0.6, 'rgba(0,0,0,.28)'); g.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64);
   const m = new THREE.InstancedMesh(new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }), N); m.frustumCulled = false; m.renderOrder = 5; m.count = 0; scene.add(m); const M = new THREE.Matrix4(); let n = 0;
   return { begin() { n = 0; }, add(a, b, d, r) { if (n < N) { M.makeScale(r, 1, r); M.setPosition(a, b + 0.06, d); m.setMatrixAt(n++, M); } }, end() { m.count = n; m.visible = n > 0; if (n) m.instanceMatrix.needsUpdate = true; } };
 }

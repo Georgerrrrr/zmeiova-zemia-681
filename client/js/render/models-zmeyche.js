@@ -14,7 +14,7 @@ export const TINTS = [
   { c: '#2f6590', d: '#142f4e', b: '#e4e6d6', a: '#7cc4c8', i: ['#b0580e', '#ffb648'] }, // Дунав
   { c: '#c98f2c', d: '#6e3f12', b: '#f7e8c2', a: '#a3481f', i: ['#2e6e30', '#a5dc58'] }, // кехлибар
   { c: '#5f4a86', d: '#2b1e48', b: '#e6d6dc', a: '#cf86ac', i: ['#8a4a10', '#ffc85a'] }, // здрач
-  { c: '#cfc9ba', d: '#7f8894', b: '#f8f3e6', a: '#8db4c6', i: ['#1e6a94', '#7fdcf0'] }, // сняг
+  { c: '#e9e5da', d: '#9db4c8', b: '#f8f3e6', a: '#8db4c6', i: ['#1e6a94', '#7fdcf0'] }, // сняг
 ];
 
 // ---------- скелет ----------
@@ -56,7 +56,7 @@ function eye(G, s, t, hi) {
   lid('lu' + n, ER * 1.075, 1, shade(t.c, 0.92), shade(t.d, 0.55)); lid('ld' + n, ER * 1.05, -1, mix(t.c, t.b, 0.55), shade(t.d, 0.7)); G.pop();
 }
 /** Мек рогов израстък: заоблен, без остър връх. */
-const nub = (G, p, d, l, r, c0, c1, n) => { d = G.nrm(...d); G.loft([[-0.25, 1.05], [0.15, 1], [0.50, 0.88], [0.78, 0.66], [0.94, 0.36], [1, 0.02]].map(([k, q]) => ({ c: [p[0] + d[0] * l * k, p[1] + d[1] * l * k + 0.12 * l * k * k, p[2] + d[2] * l * k], r: r * q, col: mix(c0, c1, smooth(0.1, 0.9, k)) })), { n }); };
+const nub = (G, p, d, l, r, c0, c1, n) => { d = G.nrm(...d); G.loft((G.q < 0.4 ? [[-0.1, 1.05], [0.6, 0.85], [1, 0.02]] : [[-0.25, 1.05], [0.15, 1], [0.50, 0.88], [0.78, 0.66], [0.94, 0.36], [1, 0.02]]).map(([k, q]) => ({ c: [p[0] + d[0] * l * k, p[1] + d[1] * l * k + 0.12 * l * k * k, p[2] + d[2] * l * k], r: r * q, col: mix(c0, c1, smooth(0.1, 0.9, k)) })), { n }); };
 
 export function buildZmeyche(tint = 0, q = 1) {
   const G = new Geo(q), t = TINTS[tint] || TINTS[0], hi = q > 0.7, lo = q < 0.4, rn = rnd(17), { c, d, b, a } = t, dk = mix(c, d, 0.62), [hx, hy, hz] = HEAD;
@@ -74,7 +74,7 @@ export function buildZmeyche(tint = 0, q = 1) {
   G.bone(B.head).set(c, L.leather, 0.34).sheet(nu, nv, (u, v) => face(...up(u, v)), { one: true, uv: [5, 3], cf: (u, v) => { const [p, e] = up(u, v); return mix(cf(p, e), shade(d, 0.35), 0.95 * smooth(0.945, 1, v) * smooth(1.12, 0.98, Math.abs(p))); } });
   G.set(b, L.leather, 0.25).sheet(nu, (hi ? 9 : lo ? 4 : 5) / q, (u, v) => { const [p, e] = dn(u, v), q2 = face(p, e), k = 0.018 * jw(p) * smooth(0.0, 0.10, v); return [q2[0] * (1 - k), q2[1] - 0.004 * jw(p), q2[2] * (1 - k)]; }, { one: true, uv: [5, 1.4], cf: (u, v) => { const [p, e] = dn(u, v); return mix(cf(p, e), shade(d, 0.35), 0.95 * smooth(0.09, 0, v) * smooth(1.12, 0.98, Math.abs(p))); }, wf: (u, v) => { const w = jw((u - 0.5) * TAU) * smooth(1.0, 0.55, v); return [[B.jaw, w], [B.head, 1 - w]]; } });
   const mouth = (k, lift) => (u, v) => { const phi = (u - 0.5) * 2.7, q2 = face(phi, lip(phi)); return [q2[0] * v * k, q2[1] + lift * (1 - v), lerp(0.02, q2[2] * k, v)]; }, mu = (hi ? 12 : 6) / q;
-  G.set('#6e1f22', L.plain, 0.55).bone(B.head).sheet(mu, 3 / q, mouth(0.985, 0.05), { cf: (u, v) => mix('#3a0c10', '#9a4038', v) }); G.sheet(mu, 3 / q, mouth(0.965, -0.055), { wf: (u, v) => [[B.jaw, v], [B.head, 1 - v]], cf: (u, v) => mix('#3a0c10', '#a84a42', v) });
+  if (!lo) G.set('#6e1f22', L.plain, 0.55).bone(B.head).sheet(mu, 3 / q, mouth(0.985, 0.05), { cf: (u, v) => mix('#3a0c10', '#9a4038', v) }); G.bone(B.head).set('#6e1f22', L.plain, 0.55).sheet(mu, 3 / q, mouth(0.965, -0.055), { wf: (u, v) => [[B.jaw, v], [B.head, 1 - v]], cf: (u, v) => mix('#3a0c10', '#a84a42', v) });
   { const m = face(0, lip(0)); G.set('#d8747a', L.plain, 0.6).bone(B.jaw).ball([0, m[1] - 0.012, m[2] - 0.17], [0.105, 0.030, 0.150], { n: 12, h: 6 }); }
   if (!lo) for (const s of [1, -1]) { G.bone(B.head).set('#fff6de', L.bone, 0.6); const p = face(s * 0.34, lip(0.34) + 0.02); G.loft([[0.02, 0.020, -0.008], [-0.018, 0.013, -0.002], [-0.046, 0.002, -0.004]].map(([y, r, z]) => ({ c: [p[0], p[1] + y, p[2] + z], r })), { n: 7 }); } // две млечни зъбчета
   for (const s of [1, -1]) { const p = face(s * 0.13, -0.045); G.bone(B.head).set(shade(d, 0.35), L.plain, 0.3).at(p[0], p[1], p[2], 0.2, s * 0.6, s * -0.55); G.ball([0, 0, -0.002], [0.013, 0.021, 0.009], { n: hi ? 9 : 5, h: 5 }); G.pop(); } // ноздри
@@ -95,7 +95,7 @@ export function buildZmeyche(tint = 0, q = 1) {
   for (const n in FOOT) { const [x, z] = FOOT[n], s = Math.sign(x), rear = n[0] === 'R', bd = rear ? B.body : B.chest, U = B['u' + n], F = B['f' + n], k = rear ? 1.14 : 1;
     const K = [[x * 0.52, (rear ? 0.62 : 0.66) + DY, z, 0.10, 0.13, bd], [x * 0.86, (rear ? 0.50 : 0.53) + DY, z, 0.145, 0.18, [[bd, 0.5], [U, 0.5]]], [x * 0.99, 0.29, z + 0.005, 0.134, 0.155, U], [x, 0.18, z + 0.01, 0.112, 0.122, [[U, 0.45], [F, 0.55]]], [x, 0.095, z + 0.03, 0.128, 0.138, F], [x, 0.035, z + 0.035, 0.126, 0.138, F], [x, 0.004, z + 0.035, 0.07, 0.08, F]].map(([X, Y, Z, rx, rz, w]) => ({ c: [X, Y, Z], rx: rx * k, rz: rz * k, w }));
     G.set(c, L.scales, 0.28).loft(flowRings(K, hi ? 13 : lo ? 5 : 7, (r, i, e) => { r.cf = (an) => mix(skin(0.25 + 0.3 * S(an) * s, r.c[1] * 2 + x), b, 0); }), { n: hi ? 16 : lo ? 7 : 10, front: [0, 0, 1], uv: [6, 9], vlen: true, cap1: true }); G.bone(F);
-    for (let j = 0; j < 3; j++) { const o = (j - 1) * 0.40, tx = x + S(o) * 0.150 * k, tz = z + 0.060 + C(o) * 0.105 * k; G.set(mix(c, d, 0.25), L.leather, 0.3).ball([tx, 0.046, tz], [0.056 * k, 0.050, 0.068 * k], { n: hi ? 10 : 6, h: hi ? 7 : 4 }); if (!lo) { G.set('#f3e4c2', L.bone, 0.5); nub(G, [tx + S(o) * 0.035, 0.040, tz + C(o) * 0.040 * k], [S(o), -0.25, C(o)], 0.050, 0.018, '#c9a878', '#fff2d6', 6); } } }
+    for (let j = 0; j < 3 && !lo; j++) { const o = (j - 1) * 0.40, tx = x + S(o) * 0.150 * k, tz = z + 0.060 + C(o) * 0.105 * k; G.set(mix(c, d, 0.25), L.leather, 0.3).ball([tx, 0.046, tz], [0.056 * k, 0.050, 0.068 * k], { n: hi ? 10 : 6, h: hi ? 7 : 4 }); if (!lo) { G.set('#f3e4c2', L.bone, 0.5); nub(G, [tx + S(o) * 0.035, 0.040, tz + C(o) * 0.040 * k], [S(o), -0.25, C(o)], 0.050, 0.018, '#c9a878', '#fff2d6', 6); } } }
   // крилца: по две стави, заоблена ципа с три пръста
   for (const s of [1, -1]) { const n = s > 0 ? 'L' : 'R', A = W0['wa' + n], E = W0['wb' + n], wa = B['wa' + n], wb = B['wb' + n], M = (p, r, u) => [0, 1, 2].map((j) => lerp(p[j], r[j], u)), tips = [[E[0] + s * 0.36, E[1] + 0.20, E[2] - 0.14], [E[0] + s * 0.33, E[1] - 0.06, E[2] - 0.26], [E[0] + s * 0.14, E[1] - 0.22, E[2] - 0.32], [A[0] + s * 0.02, A[1] - 0.14, A[2] - 0.36]], from = [E, E, E, A], mid = M(A, E, 0.5);
     G.set(dk, L.leather, 0.3).tube([M(A, E, -0.25), A, mid, E], [0.052, 0.060, 0.046, 0.040], { n: hi ? 10 : 6, ws: [B.chest, [[B.chest, 0.4], [wa, 0.6]], wa, [[wa, 0.5], [wb, 0.5]]] }); G.bone(wb); nub(G, E, [s * 0.1, 0.8, 0.5], 0.075, 0.026, '#c9a878', '#fff2d6', 6);
@@ -111,4 +111,69 @@ export function restPose(P, { blink = 0, joy = 0, open = 0, tilt = 0.07 } = {}) 
   P.setE(B.head, -0.02, 0, tilt); P.setE(B.jaw, open * 0.5);
   for (const [s, n] of [[1, 'L'], [-1, 'R']]) { about(P, B['lu' + n], s, lerp(-0.98, 0.72, blink)); about(P, B['ld' + n], s, lerp(1.15, 0.15, joy)); P.setE(B['wa' + n], 0, s * 0.75, s * 0.35); P.setE(B['wb' + n], 0, s * 0.45, s * -0.25); P.setE(B['ear' + n], 0, 0, s * 0.10); }
   for (let i = 0; i < 4; i++) P.setE(B['t' + i], 0.03, 0.22, 0);
+}
+/** Състояние за позата; всичко е 0..1, освен t (сек), phase (дял от крачката) и ъглите на погледа. */
+export const petState = (seed = 0) => ({ t: seed * 9, seed, phase: 0, run: 0, fly: 0, sit: 0, sleep: 0, joy: 0, fear: 0, sad: 0, lookY: 0, lookP: 0, eyeY: 0, eyeP: 0, turn: 0, wag: 0, open: 0, blinkT: 1 + seed * 2, look: 0, gy: 0, gp: 0, tilt: 0 });
+const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
+/** Живото змейче: диша, мига, оглежда се; тича с тромави подскоци; лети; седи; радва се; спи свито. */
+export function zmeychePose(P, s, dt) {
+  P.reset(); s.t += dt; const t = s.t, sl = smooth(0, 1, s.sleep), aw = 1 - sl, sit = smooth(0, 1, s.sit) * aw * (1 - s.run) * (1 - s.fly), run = s.run * aw * (1 - s.fly), fly = s.fly, joy = s.joy * aw, fear = s.fear * aw, sad = s.sad * aw;
+  // --- поглед: очите стигат първи, главата след тях ---
+  s.look -= dt; if (s.look <= 0) { s.look = 0.9 + 2.8 * Math.abs(S(t * 37.7 + s.seed)); const wild = S(t * 91.3) > 0.1; s.gy = wild ? 0.75 * S(t * 53.1) : 0; s.gp = wild ? 0.22 * S(t * 23.7) : 0; s.tilt = S(t * 17.3) > 0.45 ? 0.30 * Math.sign(S(t * 71.9)) : 0; }
+  const free = (1 - run) * (1 - fly) * (1 - fear), wy = Math.max(-0.95, Math.min(0.95, s.lookY + s.gy * free * (1 - s.joy))) * aw, wp = Math.max(-0.55, Math.min(0.45, s.lookP + s.gp * free)) * aw; s.hy = damp(s.hy || 0, wy, 5.5, dt); s.hp = damp(s.hp || 0, wp, 5.5, dt); s.tl = damp(s.tl || 0, (s.tilt || 0) * free * aw, 5, dt);
+  const ey = Math.max(-0.42, Math.min(0.42, (wy - s.hy) * 0.9)), ep = Math.max(-0.30, Math.min(0.30, (wp - s.hp) * 0.9));
+  // --- мигане ---
+  s.blinkT -= dt; let bl = 0; if (s.blinkT < 0.17) { bl = S(Math.max(0, Math.min(1, 1 - s.blinkT / 0.17)) * Math.PI); if (s.blinkT <= 0) s.blinkT = Math.abs(S(t * 13.7)) < 0.18 ? 0.26 : 1.6 + 2.8 * Math.abs(S(t * 5.3)); }
+  const lid = Math.max(bl, sl, 0.22 * sad), happy = Math.max(joy * 0.85, 0.12 * sit);
+  // --- тяло ---
+  const br = S(t * lerp(lerp(3.0, 6.5, run), 1.5, sl)), hop = Math.abs(S(s.phase * Math.PI)), ph = s.phase * TAU, jh = joy * Math.abs(S(t * 7.4)), shiver = fear * 0.012 * S(t * 46);
+  P.t[0] += shiver; P.t[1] += 0.006 * br * (1 - run) - 0.075 * sit - 0.115 * sl - 0.05 * fear + run * (0.13 * hop - 0.03) + 0.34 * jh + fly * 0.05 * S(t * 11);
+  P.setE(B.body, -0.50 * sit + run * 0.17 * S(ph + 0.6) + fly * -0.10 - 0.16 * jh, run * 0.05 * S(ph * 0.5) + 0.5 * sl * 0, s.turn * -0.22 * run + joy * 0.09 * S(t * 3.7) + 0.10 * sl);
+  P.setE(B.chest, 0.10 * sit - run * 0.14 * S(ph + 0.6) + 0.10 * fear + 0.34 * sl, 0.45 * sl, 0); const k = 1 + 0.022 * br * (1 + 0.6 * sl); P.s[B.chest] = k; P.s[B.neck] = 1 / k; for (const n of ['uFL', 'uFR', 'waL', 'waR']) P.s[B[n]] = 1 / k;
+  P.setE(B.neck, 0.18 * sit + 0.16 * fear + 0.30 * sad + 1.12 * sl + 0.10 * run + s.hp * 0.35, 0.80 * sl + s.hy * 0.35, 0);
+  P.setE(B.head, -0.02 + 0.22 * sit - 0.03 * br * (1 - run) + run * 0.10 * S(ph - 0.7) + s.hp * 0.65 + 0.14 * sad + 0.10 * jh - 1.28 * sl - 0.12 * fear - 0.10 * fly, s.hy * 0.65 + 0.35 * sl, s.tl + joy * 0.14 * S(t * 3.7) + 0.20 * sl);
+  P.setE(B.jaw, 0.30 * Math.max(s.open, joy * (0.75 + 0.25 * S(t * 9)), run * 0.55, 0.0) * aw + 0.02 * sl * (1 + br), 0, 0);
+  for (const [sd, n] of [[1, 'L'], [-1, 'R']]) {
+    about(P, B['lu' + n], sd, lerp(-0.98 + 0.30 * sad - 0.18 * fear + ep * 0.6, lerp(0.78, 0.36, sl), lid)); about(P, B['ld' + n], sd, lerp(1.15, 0.10, Math.max(happy, sl * 0.80))); P.setE(B['eye' + n], ep, ey, 0);
+    P.setE(B['ear' + n], 0, sd * (0.35 * run + 0.75 * fear + 0.3 * fly), sd * (0.10 + 0.07 * S(t * 2.1 + sd) - 0.95 * sad - 0.35 * fear - 0.75 * sl + 0.22 * joy + run * 0.28 * S(ph + 1.2) + (bl > 0.5 ? 0.08 : 0)));
+    const flap = Math.max(fly, joy * 0.9, run * 0.35 * (S(t * 1.3 + s.seed) > 0 ? 1 : 0)), f = S(t * (fly > 0.5 ? 25 : 19)); P.setE(B['wa' + n], -0.1 * flap, sd * lerp(0.75, 0.05, flap), sd * (lerp(0.35, 0.18, flap) + 0.80 * flap * f - 0.35 * sl + 0.03 * br)); P.setE(B['wb' + n], 0, sd * lerp(0.45, 0.0, flap), sd * (-0.25 + 0.45 * flap * S(t * (fly > 0.5 ? 25 : 19) - 1.1)));
+  }
+  // --- лапи: тича на тромави подскоци, предните и задните почти по двойки ---
+  for (const [n, o, rear, sd] of [['FL', 0, 0, 1], ['FR', 0.13, 0, -1], ['RL', 0.50, 1, 1], ['RR', 0.61, 1, -1]]) {
+    const a = (s.phase + o) * TAU, sw = run * 0.85 * S(a), lift = run * Math.max(0, C(a)); let x = -sw, z = 0; x += rear ? -0.80 * sit : 0.42 * sit; x += (rear ? 0.55 : 0.35) * fly + (rear ? 0.12 : -0.35) * jh; x += rear ? -0.95 * sl : -1.42 * sl; z += sd * ((rear ? 0.18 : 0.02) * sit + 0.25 * sl);
+    P.setE(B['u' + n], x, 0, z); P.setE(B['f' + n], (rear ? 1.25 : 0.02) * sit * 1.04 + 0.55 * lift + 0.45 * fly + (rear ? 0.95 : 1.05) * sl * 0.9 + sw * 0.35, 0, -z); P.t[B['u' + n] * 3 + 1] += 0.05 * lift + 0.05 * sl; }
+  // --- опашка: маха от радост, спи увита около тялото ---
+  const wag = Math.max(joy, 0.35 * sit * (1 - sl), 0.16 * (1 - run)) * aw * (1 - fear), wr = lerp(3.2, 12, joy); for (let i = 0; i < 4; i++) { const u = i + 1; P.setE(B['t' + i], [0.46, 0.06, -0.05, -0.08][i] * sit - 0.05 * u * joy + run * 0.10 * S(ph - u * 0.8) + (i ? -0.05 : 0.22) * fear + 0.04 * sl, 0.16 * (1 - run) * aw + (0.10 + 0.13 * u) * wag * S(t * wr - u * 0.7) + 0.72 * sl + s.turn * 0.2 * run, 0); }
+}
+
+// ---------- яйцето ----------
+const EN = 7, eR = 0.50, eH = 0.68; const eN = ['cup', 'heart'], eP = [-1, 0], eT = [[0, eH, 0], [0, 0, 0]]; for (let i = 0; i < EN; i++) { eN.push('s' + i); eP.push(0); eT.push([0, 0.22, 0]); }
+/** Кости: чашка, сърце (светлината вътре) и седем парчета от горната половина. */
+export const eggDef = new RigDef(eN, eP, eT); const E = eggDef.ix;
+/** Точка по черупката: долу по-широка, горе заострена; леки грапавини. */
+const shell = (phi, el, k = 1) => { const y = S(el), ce = C(el), w = eR * ce * (1 - 0.13 * y - 0.03 * y * y) * (1 + 0.010 * S(phi * 5 + el * 7) * S(phi * 3 - el * 9)); return [S(phi) * w * k, eH + y * eH * k, C(phi) * w * k]; };
+export function buildEgg(tint = 0, q = 1) {
+  const G = new Geo(q), t = TINTS[tint] || TINTS[0], hi = q > 0.7, rn = rnd(91 + tint), base = mix(mix(t.c, '#8a7c68', 0.42), t.d, 0.25), glow = mix(t.i[1], '#ff8a2a', 0.45);
+  const spots = Array.from({ length: 34 }, () => [rn() * TAU, -1.1 + rn() * 2.4, 0.05 + rn() * 0.11]), col = (phi, el) => { let v = mix(base, mix(t.c, t.a, 0.35), 0.45 * smooth(-0.7, 1.3, el)); for (const [a, b, r] of spots) { let d = Math.abs(phi - a) % TAU; d = Math.min(d, TAU - d) * C(el); v = mix(v, t.d, 0.62 * smooth(r, r * 0.55, Math.hypot(d, el - b))); } return v; };
+  const jag = (phi) => 0.10 + 0.13 * (Math.abs(((phi / TAU * EN * 2) % 1 + 1) % 1 - 0.5) * 4 - 1) * (0.6 + 0.4 * S(phi * 2 + 1)), nrm = (phi, el) => { const a = shell(phi, el), b = shell(phi + 0.01, el), c = shell(phi, el + 0.01); const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return G.nrm(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); };
+  const part = (nu, nv, at, bone) => { for (const k of [1, 0.945]) { const v0 = G.p.length / 3, i0 = G.i.length; G.bone(bone).set(base, k === 1 ? L.stone : L.bone, k === 1 ? 0.42 : 0.2, 0, 1); const AT = [];
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [p, e] = at(i / nu, j / nv); AT.push([p, e]); const x = shell(p, e, k); G.vert(x[0], x[1], x[2], p / TAU * 3, e * 1.1, k === 1 ? col(((p % TAU) + TAU) % TAU, e) : mix('#efe2c4', '#c99a6a', 0.35)); }
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const A = v0 + j * (nu + 1) + i; if (k === 1) G.quad(A, A + 1, A + nu + 2, A + nu + 1); else G.quad(A, A + nu + 1, A + nu + 2, A + 1); } G.finish(v0, i0); AT.forEach(([p, e], i) => { const n = Math.abs(e) > 1.5 ? [0, Math.sign(e), 0] : nrm(p, e); G._sn(v0 + i, k === 1 ? n : n.map((x) => -x)); }); } };
+  // меридианите на парчетата са назъбени: съседните делят един и същ ръб
+  const side = (i, e) => i / EN * TAU + 0.10 * S(e * 9 + (i % EN) * 2.1) * smooth(1.45, 1.0, e) * smooth(0.24, 0.5, e), nu = hi ? 56 : 28;
+  part(nu, hi ? 16 : 8, (u, v) => { const p = u * TAU; return [p, lerp(-1.5707, jag(p), v)]; }, E.cup);
+  for (let i = 0; i < EN; i++) part(hi ? 8 : 4, hi ? 12 : 6, (u, v) => { const p0 = lerp(i, i + 1, u) / EN * TAU, e = lerp(jag(p0), 1.5707, v); return [lerp(side(i, e), side(i + 1, e), u) , e]; }, E['s' + i]);
+  // жилки: тръгват отдолу и се разклоняват нагоре; пулсират чрез множителя на светенето
+  const vein = (p, e, dir, len, r, dep) => { const pts = [], ws = [], rs = [], n = hi ? 9 : 5; for (let i = 0; i <= n; i++) { const x = shell(p, e, 1.004); pts.push(x); const f = ((p % TAU) + TAU) % TAU; ws.push(e < jag(f) ? E.cup : E['s' + Math.min(EN - 1, Math.floor(f / TAU * EN))]); rs.push(r * (1 - 0.75 * i / n)); if (dep && i && i % 3 === 0 && rn() < 0.85) vein(p, e, dir + (rn() < 0.5 ? 1 : -1) * (0.6 + rn() * 0.5), len * 0.55, r * 0.6, dep - 1); p += S(dir) * len / n / Math.max(0.3, C(e)); e = Math.min(1.35, e + C(dir) * len / n); dir += (rn() - 0.5) * 0.75; }
+    for (let i = 0; i < n; i++) { G.bone(ws[i]); G.set(mix(glow, '#ff5a14', 0.6), L.plain, 0.1, 0.42).tube([pts[i], pts[i + 1]], [rs[i], rs[i + 1]], { n: 4, n0: 4, cap0: false, cap1: false }); } };
+  for (let i = 0; i < 8; i++) vein(i / 8 * TAU + rn() * 0.4, -1.0 + rn() * 0.3, (rn() - 0.5) * 0.8, 2.1, 0.0125, 1);
+  // светлината вътре: вижда се само през пукнатините
+  G.bone(E.heart).set(glow, L.plain, 0, 1).ball([0, eH, 0], [eR * 0.80, eH * 0.86, eR * 0.80], { n: 16, h: 12, colf: (d) => mix(glow, '#fff0b0', 0.5 + 0.5 * d.y) });
+  return G;
+}
+/** crack: 0 цяло, 1 първи пукнатини, 2 парчетата се повдигат, 3 разтворено (fly: сек от разлитането). Връща силата на светене за fx[9]. */
+export function eggPose(P, { t = 0, crack = 0, fly = 0, warm = 0.5, wobble = 0 } = {}) {
+  P.reset(); const w = wobble * S(t * 21) * (0.5 + 0.5 * S(t * 2.7)); P.setE(E.cup, w * 0.09, 0, w * 0.07); const c1 = Math.min(1, crack), c2 = smooth(1, 2, crack), out = crack > 2 ? smooth(2, 3, crack) : 0;
+  for (let i = 0; i < EN; i++) { const a = (i + 0.5) / EN * TAU, j = E['s' + i], late = smooth(0, 1, Math.max(0, c1 * 1.6 - (i * 0.618 % 1) * 0.6)), o = 0.012 * late + 0.040 * c2 * (0.6 + 0.4 * S(i * 2.7)) + 0.10 * out, v = 1.5 + 0.7 * Math.abs(S(i * 3.1)), f = fly, y0 = eH + 0.22, y = Math.max(-y0 + 0.06, 0.35 * o + f * (2.6 + S(i * 5) * 0.7) - 5.2 * f * f), land = y <= -y0 + 0.061, fl = land ? Math.min(f, 0.86) : f; P.t[j * 3] += S(a) * (o + fl * v); P.t[j * 3 + 2] += C(a) * (o + fl * v); P.t[j * 3 + 1] += y; const r = 0.10 * c2 * S(i * 1.9 + 1) + fl * (4 + S(i * 7) * 2); P.setE(j, r * C(a) + 0.02 * late, 0, -r * S(a)); }
+  P.s[E.heart] = crack < 0.02 ? 0.001 : crack >= 2.6 ? Math.max(0.001, 1 - (crack - 2.6) * 2.5) : 1; const b = (t * 1.15) % 1, beat = Math.exp(-((b - 0.12) ** 2) * 120) + 0.65 * Math.exp(-((b - 0.34) ** 2) * 120); return 0.35 + warm * (0.5 + 1.9 * beat) + crack * 0.25;
 }

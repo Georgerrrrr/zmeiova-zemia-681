@@ -154,7 +154,7 @@ function bodyWant(l) {
   }).catch((e) => { if (l === bl) bl = 0; console.warn('Кожата на тялото остава обикновена', e.message); });
 }
 /** Ниво на материала: 'low' без релеф, 'medium', 'high'. */
-export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2, ultra: 3 }[q] ?? 1; hdWant(Math.max(0, m - 1)); if (m > 1) faceWant(m - 1); bodyWant(Math.max(0, m - 1)); if (m === MQ) return; const re = !m !== !MQ; MQ = m; if (tex && re) rebuild(); if (hairT) hairTex(); bodyMaterial.needsUpdate = ghostMaterial.needsUpdate = true; }
+export function setMatQuality(q) { const m = { low: 0, medium: 1, high: 2, ultra: 3 }[q] ?? 1; hdWant(Math.max(0, m - 1)); if (m > 1) faceWant(m - 1); bodyWant(Math.max(0, m - 1)); if (m === MQ) return; const re = !m !== !MQ; MQ = m; if (tex && re) rebuild(); if (hairT) hairTex(); bodyMaterial.needsUpdate = ghostMaterial.needsUpdate = flockMaterial.needsUpdate = true; }
 
 // ---------- HD материали (високо и ултра): снимки и релеф с 2-3 пъти по-висока резолюция, свалят се след тръгването ----------
 const HDL = [1, 20, 24, 7, 25, 26, 13, 12, 31, 32, 33, 2, 3, 23, 15, 8, 4, 5, 10, 17, 6, 27, 11]; // слой → място в HD масива; файлове chars-<слой>-{c,n}{1,2}.webp
@@ -401,3 +401,7 @@ ${HD ? `
 const base = () => new THREE.MeshPhongMaterial({ vertexColors: true, specular: 0x9a9a9a, shininess: 34 });
 export const bodyMaterial = base(); bodyMaterial.onBeforeRender = hdPump; bodyMaterial.onBeforeCompile = (s) => patch(s, false); bodyMaterial.customProgramCacheKey = () => 'zz-body' + (rich() ? 2 : MQ);
 export const ghostMaterial = base(); ghostMaterial.transparent = true; ghostMaterial.depthWrite = false; ghostMaterial.onBeforeCompile = (s) => patch(s, true); ghostMaterial.customProgramCacheKey = () => 'zz-ghost' + (rich() ? 2 : MQ);
+/** Змейчетата: много екземпляри с една геометрия и един draw call; костите на всеки са подред в общата текстура (entities-zmeyche.js). */
+export const FLOCK_BONES = 32; const flockBones = (s) => { s.vertexShader = s.vertexShader.replace('#include <skinning_pars_vertex>', THREE.ShaderChunk.skinning_pars_vertex.replace('int( i ) * 4', `( int( i ) + gl_InstanceID * ${FLOCK_BONES} ) * 4`)); };
+export const flockMaterial = base(); flockMaterial.onBeforeRender = hdPump; flockMaterial.onBeforeCompile = (s) => { patch(s, false); flockBones(s); }; flockMaterial.customProgramCacheKey = () => 'zz-flock' + (rich() ? 2 : MQ);
+export const flockDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking }); flockDepth.onBeforeCompile = flockBones; flockDepth.customProgramCacheKey = () => 'zz-flockd';
