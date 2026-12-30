@@ -216,7 +216,7 @@ export function installItems(G) {
     if (p.combatUntil > world.now) return s.error(tx('Не може по време на бой.'));
     if (p.gold < o.cost) return s.error(tx('Нямаш достатъчно злато.'));
     p.gold -= o.cost; world.dirty(p, 'gold');
-    if (G.rideStart(p, e.def.city, m.to)) return;
+    if (G.rideStart(p, e.def.city, m.to, true)) return;
     const c = POIS_[m.to], at = G.findSpot(c.x, c.z); // няма път: пренася го направо
     world.place(p, at.x, at.y, at.z); world.toast(p, tx('Пристигна в {poi}.', { poi: ['POIS', c.id] }), 'info');
   });

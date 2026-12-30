@@ -1,6 +1,6 @@
 // Странноприемници (дом и връщане у дома) и конска поща между градовете.
-import { rideRoute, ridePose } from '../../shared/ride.js';
-import { INNS, heightAt, isWalkable } from '../../shared/world.js';
+import { rideRoute, ridePose, ROB } from '../../shared/ride.js';
+import { INNS, heightAt, isWalkable, inSafeZone } from '../../shared/world.js';
 import { POIS_, startOf } from './refs.js';
 import { tx } from './text.js';
 
@@ -25,15 +25,27 @@ export function installRide(G) {
     world.toast(p, tx('Добре дошъл у дома, в {poi}.', { poi: ['POIS', n.city] }), 'info');
   };
   // ---------- конска поща
-  G.rideStart = (p, from, to) => {
-    const ride = { from, to, x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, t0: world.now + 400 }, R = rideRoute(ride); if (!R) return false;
+  /** Къде по пътя ще изскочат: в средната част, извън селищата и на твърда земя. 0 = няма къде. */
+  function ambush(R) {
+    for (let i = 0; i < 16; i++) { const t = Math.round(R.ms * (0.3 + 0.4 * ((i * 0.618 + G.chance()) % 1))), q = ridePose(R, t + ROB.brake / 2); if (!inSafeZone(q.x, q.z) && [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => isWalkable(q.x + a, q.z + b))) return t; }
+    return 0;
+  }
+  /** risk: платено пътуване; там един на десет пътя среща разбойници. Пътуването от поръка е спокойно. */
+  G.rideStart = (p, from, to, risk = false) => {
+    const ride = { from, to, x: Math.round(p.x * 100) / 100, z: Math.round(p.z * 100) / 100, t0: world.now + 400 }; let R = rideRoute(ride); if (!R) return false;
+    if (risk && p.gold >= ROB.min && G.chance() < ROB.chance && (ride.rob = ambush(R))) R = rideRoute(ride); p.robbed = 0;
     G.horoStop(p); G.dismount(p); G.tradeStop(p); G.duelStop(p); world.combat.setAttack(p, false); world.combat.cancelCast?.(p);
     p.ride = ride; p.rideR = R; p.mounted = true; p.anim = 'ride'; p.sync = null; world.dirty(p, 'ride', 'mounted'); return true;
   };
+  /** t: ms от спирането. Първо изскачат, после взимат десета част от златото; вещите не пипат. */
+  function robTick(p, t, q) {
+    if (t >= 0 && !p.robbed) { p.robbed = 1; world.emit({ k: 'robbers', id: p.id, x: q.x, z: q.z, yaw: q.yaw, ms: ROB.hold }, q.x, q.z); world.toast(p, tx('Разбойници спряха коляската!'), 'error'); }
+    if (t >= ROB.take && p.robbed === 1) { p.robbed = 2; const n = Math.floor(p.gold * ROB.share); if (n > 0) { p.gold -= n; world.dirty(p, 'gold'); world.toast(p, tx('Разбойниците ти взеха {n} злато и избягаха.', { n }), 'error'); } }
+  }
   /** Където ще слезе: там се и записва, ако излезе по средата. */
   G.rideEnd = (p) => { const c = POIS_[p.ride.to]; return G.findSpot(c.x, c.z); };
   G.rideTick = (p) => {
-    if (!p.ride) return; const q = ridePose(p.rideR, world.now - p.ride.t0);
+    if (!p.ride) return; const q = ridePose(p.rideR, world.now - p.ride.t0); if (p.ride.rob && !p.dead) robTick(p, world.now - p.ride.t0 - p.ride.rob - ROB.brake, q);
     if (!q.done && !p.dead) { p.x = q.x; p.y = q.y; p.z = q.z; p.yaw = q.yaw; p.anim = 'ride'; p.lastMove = world.now; return; }
     const to = p.ride.to, at = G.rideEnd(p); p.ride = p.rideR = null; p.mounted = false; p.anim = 'idle'; world.dirty(p, 'ride', 'mounted');
     if (Math.hypot(p.x - at.x, p.z - at.z) > 14 || !isWalkable(p.x, p.z)) world.place(p, at.x, at.y, at.z); else world.place(p, p.x, heightAt(p.x, p.z), p.z);

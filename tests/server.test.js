@@ -5,10 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import WebSocket from 'ws';
 import { createGame } from '../server/game/game.js';
 import { createStorage } from '../server/storage.js';
-import { startServer, resolveStatic } from '../server/index.js';
+import { startServer, resolveStatic, pagePolicy } from '../server/index.js';
 import { addItem, countItem, exchange, moveSlot } from '../server/game/inventory.js';
 import { ITEMS, RECIPES, NPCS, QUESTS, MOBS, PROFESSIONS, TALENTS, CLASSES, ABILITIES, AURAS } from '../shared/data/index.js';
 import { POIS, RESOURCE_NODES, NODE_TYPES, heightAt, isWalkable, inSafeZone, inBounds, slopeAt } from '../shared/world.js';
@@ -22,7 +23,7 @@ const memory = (json = null) => ({ json, load() { return this.json && JSON.parse
 
 function setup(storage = memory(), more = {}) {
   const clock = { t: 1_700_000_000_000 };
-  const game = createGame({ storage, now: () => clock.t, ...more });
+  const game = createGame({ storage, now: () => clock.t, chance: () => 0.5, ...more });
   const clients = [];
   const run = (ms = 200) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; for (const p of game.world.players.values()) if (!p.dead && !p.mortal) p.hp = p.maxHp; game.tick(); } };
   const client = (ip = 'ip' + clients.length) => {
@@ -351,6 +352,10 @@ test('истински сървър: статика, ws, записване пр
   try {
     const js = await get('/shared/constants.js', { 'accept-encoding': 'gzip' }); assert.equal(js.code, 200); assert.match(js.h['content-type'], /javascript/); assert.equal(js.h['content-encoding'], 'gzip'); assert.equal(js.h['access-control-allow-origin'], '*');
     assert.equal((await get('/shared/constants.js', { 'if-none-match': js.h.etag })).code, 304); assert.equal((await get('/vendor/three/build/three.module.js')).code, 200); assert.equal((await get('/../package.json')).code, 404); assert.equal((await get('/save/world.json')).code, 404); assert.equal((await get('/shared')).code, 404);
+    const home = await get('/'), csp = home.h['content-security-policy'], inline = [...home.body.toString('utf8').matchAll(/<(script|style)(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/\1>/g)]; assert.equal(inline.length, 3);
+    for (const [, , code] of inline) assert.ok(csp.includes(`'sha256-${createHash('sha256').update(code).digest('base64')}'`), 'вграденото в страницата е позволено по отпечатък');
+    assert.doesNotMatch(csp, /unsafe|\*|https?:|wss?:/); assert.match(csp, /default-src 'none'.*frame-ancestors 'none'/); assert.equal(pagePolicy('<script>a</script>').split("'sha256-").length, 2);
+    assert.equal(home.h['referrer-policy'], 'no-referrer'); assert.equal(home.h['x-frame-options'], 'DENY'); assert.equal((await get('/', { 'if-none-match': home.h.etag })).h['content-security-policy'], csp); assert.equal(js.h['content-security-policy'], pagePolicy()); assert.equal(js.h['x-content-type-options'], 'nosniff');
     await assert.rejects(startServer({ port: srv.port, saveDir: dir, host: '127.0.0.1' }), { code: 'EADDRINUSE' });
     const ws = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`, { origin: 'app://runheim' }), got = [], wait = (t) => new Promise((ok, no) => { const at = Date.now(), i = setInterval(() => { const m = got.find((x) => x.t === t); if (m) { clearInterval(i); ok(m); } else if (Date.now() - at > 5000) { clearInterval(i); no(new Error('няма ' + t)); } }, 10); });
     ws.on('message', (d) => got.push(JSON.parse(d))); await new Promise((ok) => ws.on('open', ok)); const send = (m) => ws.send(JSON.stringify(m)); ws.send('{лошо'); ws.send(Buffer.from([1, 2]));
@@ -615,6 +620,25 @@ test('конска поща: вози по пътя между всички гр
   const x0 = a.p.x, z0 = a.p.z; run(9000); assert.ok(Math.hypot(a.p.x - x0, a.p.z - z0) > 80); a.send({ t: 'attack', on: true }); a.send({ t: 'mount', on: false }); a.send({ t: 'move', x: x0, y: 0, z: z0, yaw: 0, anim: 'run' }); assert.ok(a.p.ride && Math.hypot(a.p.x - x0, a.p.z - z0) > 80);
   const mob = { kind: 'mob', id: 'x', def: {} }; assert.equal(world.combat.canAttack(mob, a.p), false);
   game.save(); const saved = [...setup(storage).game.world.entities.values()].length; assert.ok(saved); run(150e3); assert.equal(a.p.ride, null); assert.equal(a.p.mounted, false); const o = CITIES.find((c) => c.id === 'odesos'); assert.ok(Math.hypot(a.p.x - o.x, a.p.z - o.z) < o.radius * 0.5);
+});
+
+test('разбойници: един на десет платени пътя, взимат десета част от златото, коляската спира и пак тръгва', async () => {
+  const { ridePose, ROB } = await import('../shared/ride.js'); assert.equal(ROB.chance, 0.1); assert.equal(ROB.share, 0.1);
+  const go = (chance, gold) => { const s = setup(memory(), { chance: () => chance }), a = s.client().enter('pytnik1', 'Пътник'); a.p.visited.push('odesos'); a.p.gold = gold;
+    const g = [...s.world.entities.values()].find((e) => e.kind === 'npc' && e.def.role === 'travel' && e.def.city === 'pliska'); a.at(g.x + 1, g.z); a.send({ t: 'travel', npc: g.id, to: 'odesos' }); return { s, a, left: a.p.gold }; };
+  assert.ok(!go(0.1, 5000).a.p.ride.rob, 'на границата вече няма');
+  const { s, a, left } = go(0.05, 5000), R = a.p.rideR; assert.ok(a.p.ride.rob > 0); const q = ridePose(R, R.rob + ROB.brake + 100); assert.ok(!inSafeZone(q.x, q.z)); assert.equal(q.speed, 0);
+  let o = ridePose(R, 0); for (let t = 50; t <= R.ms; t += 50) { const n = ridePose(R, t); assert.ok(Math.hypot(n.x - o.x, n.z - o.z) < 2.9, 'без скокове'); o = n; } assert.ok(o.done || ridePose(R, R.ms).done);
+  s.run(400 + R.rob + ROB.brake + 1000); assert.equal(a.p.gold, left); assert.ok(JSON.stringify(a.log).includes('"robbers"'), 'клиентът вижда разбойниците');
+  s.run(ROB.take); assert.equal(a.p.gold, left - Math.floor(left / 10)); s.run(R.ms); assert.equal(a.p.ride, null); assert.equal(a.p.gold, left - Math.floor(left / 10), 'само веднъж');
+});
+
+test('хора: първият избира, другите играят неговото; всеки път е различно', async () => {
+  const { HOROS, horoBeat, beatSec } = await import('../shared/horo.js'), { run, client } = setup(), a = client(), b = client(); a.enter('horo1', 'Първан').at(wild.x, wild.z); b.enter('horo2', 'Вторан').at(wild.x + 3, wild.z);
+  const seen = new Set(), leave = (c) => { if (c.p.horo) c.send({ t: 'move', x: c.p.x, y: c.p.y, z: c.p.z, yaw: 0, anim: 'run' }); }; let last = -1;
+  for (let i = 0; i < 60; i++) { a.send({ t: 'emote', id: 'dance' }); b.send({ t: 'emote', id: 'dance' }); const k = a.p.horo.kind; assert.notEqual(k, last); assert.equal(b.p.horo.kind, k); assert.equal(b.p.horo.t0, a.p.horo.t0); last = k; seen.add(k); run(600); leave(a); leave(b); assert.equal(a.p.horo, null); run(1000); }
+  assert.equal(seen.size, HOROS.length);
+  for (const [kind, H] of HOROS.entries()) { assert.equal(H.steps.length % H.bar.length, 0); for (let t = 0.25; t < H.steps.length * 3; t++) { const q = horoBeat({ kind, t0: 0 }, beatSec(H, t) * 1000); assert.ok(Math.abs(q.phrase * H.steps.length + q.beat + q.k - t) < 1e-6); } }
 });
 
 test('дружината не дели опита, а дава отгоре', async () => {

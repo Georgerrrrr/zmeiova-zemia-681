@@ -1,5 +1,5 @@
 // Хоро: кой с кого се е хванал. Кръгът е видим за всички чрез полето horo на играчите; стъпките са в shared/horo.js.
-import { HORO_MS, HORO_JOIN, ringRadius } from '../../shared/horo.js';
+import { HORO_MS, HORO_JOIN, HOROS, ringRadius } from '../../shared/horo.js';
 import { tx } from './text.js';
 import { isWalkable, heightAt } from '../../shared/world.js';
 
@@ -9,7 +9,7 @@ export function installHoro(G) {
   const { world } = G, rings = new Set();
   const publish = (R) => {
     R.r = ringRadius(R.list.length + 1); R.ver++;
-    R.list.forEach((p, slot) => { p.horo = { x: R.x, z: R.z, r: R.r, a0: R.a0, t0: R.t0, slot, n: R.list.length, still: R.still, yaw: R.still ? p.horoYaw : R.yaw, ver: R.ver }; world.dirty(p, 'horo', 'blessAt'); });
+    R.list.forEach((p, slot) => { p.horo = { x: R.x, z: R.z, r: R.r, a0: R.a0, t0: R.t0, kind: R.kind, slot, n: R.list.length, still: R.still, yaw: R.still ? p.horoYaw : R.yaw, ver: R.ver }; world.dirty(p, 'horo', 'blessAt'); });
   };
   /** Равно и свободно ли е за кръг. */
   function fits(x, z, r) {
@@ -18,7 +18,8 @@ export function installHoro(G) {
     return true;
   }
   function start(p) {
-    const R = { list: [p], t0: Math.ceil(world.now / 1000) * 1000, yaw: p.yaw, ver: 0, still: true, x: p.x, z: p.z, a0: 0 }, r = ringRadius(2);
+    let kind = Math.floor(Math.random() * HOROS.length); if (kind === p.lastHoro) kind = (kind + 1) % HOROS.length; p.lastHoro = kind; // всеки път друго хоро
+    const R = { list: [p], kind, t0: Math.ceil(world.now / 1000) * 1000, yaw: p.yaw, ver: 0, still: true, x: p.x, z: p.z, a0: 0 }, r = ringRadius(2);
     for (let i = 0; i < 12; i++) { // центърът е пред играча, иначе в най-близката свободна посока
       const a = p.yaw + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * Math.PI / 6, x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
       if (fits(x, z, r)) { Object.assign(R, { still: false, x, z, a0: Math.atan2(p.x - x, p.z - z) }); break; }

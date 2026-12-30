@@ -28,6 +28,8 @@ export default { NPCS: {
   turdan: N('Turdan', 'Bagatur of the Gate', 'The gate opens outward. For the enemy it does not open at all.'),
   ilga: N('Ilga', 'Scout', 'You walked past two of mine. You did not see them, did you?'),
   valko: N('Valko', 'Boatman at the Ford', 'The river is wide, and my mouth is wider. Tell me where to.'),
+  eshach: N('Eshach', 'Guard of the Horseshoe', 'Three sides are hill. The fourth is me.'),
+  dena: N('Dena', 'Shepherd of the Ribs', 'My goats have walked every hill here. I came after them, swearing.'),
   // ===== Inns =====
   gostilnitsa_milena: inn("Milena", 'f', "Come in, come in! It is warm, the soup is on the fire, and your bed is already waiting."),
   gostilnik_agaton: inn("Agathon", 'm', "Sailor or landsman? No matter, both kinds sleep like stones under my roof."),

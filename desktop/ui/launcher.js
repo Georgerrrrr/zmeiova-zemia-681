@@ -86,7 +86,7 @@ api.onInvite(invite);
 
 /** Кой е тук и кой е пуснал свят: онези, при които може да се влезе, са най-отгоре. */
 function showFriends(s) {
-  people = s; $('friends').hidden = !s || s.state === 'off' && !s.why || $('home').hidden; if (!s) return;
+  people = s; $('friends').hidden = !s || s.state === 'off' && !s.why || $('home').hidden; showPals(s); if (!s) return;
   const B = (text, fn, cls = 'line') => { const b = document.createElement('button'); b.textContent = text; b.className = cls; b.onclick = () => fn(b); return b; };
   const row = (name, note, cls, ...more) => { const li = document.createElement('li'), n = document.createElement('span'), t = document.createElement('small'); li.className = cls; t.textContent = note; n.append(name, t); li.append(n, ...more); return li; };
   const drop = (f, what) => { const b = B('×', () => { if (b.dataset.sure) api.friendDrop(f.id); else { b.dataset.sure = '1'; b.textContent = what; setTimeout(() => { delete b.dataset.sure; b.textContent = '×'; }, 4000); } }, 'drop'); b.title = what; b.setAttribute('aria-label', `${what}: ${f.name}`); return b; };
@@ -98,6 +98,13 @@ function showFriends(s) {
     ...s.sent.map((f) => row(f.name, 'още не е приел поканата', 'off', drop(f, 'Откажи поканата'))));
   $('friendsText').textContent = s.state === 'connecting' ? 'Свързвам се със списъка…' : s.why || s.note || (s.friends.length || s.sent.length || s.asks.length ? '' : 'Тук ще виждаш приятелите си и ще влизаш при тях с едно натискане. Покани първия: копира се линк, който му пращаш.');
 }
+/** Настройки: изтриване от списъка с приятели или връщане в него. */
+function showPals(s) {
+  $('palsRow').hidden = !s || s.state === 'off' && !s.left; if ($('palsRow').hidden) return; const on = s.state === 'on';
+  $('palsNote').textContent = s.left ? 'Изключен е: името и приятелите ти са изтрити.' : on ? 'Името, приятелите и поканите ти' : 'Няма връзка със списъка'; $('palsOpen').textContent = s.left ? 'Включи пак' : 'Изтрий'; $('palsOpen').disabled = !s.left && !on;
+}
+$('palsOpen').onclick = () => { if (people?.left) return void run('', () => api.friendsBack()); $('palsText').textContent = ''; $('pals').showModal(); };
+$('palsGo').onclick = async () => { $('palsGo').disabled = true; const r = await api.friendsErase(); $('palsGo').disabled = false; if (r.ok) $('pals').close(); else $('palsText').textContent = r.error; };
 api.onFriends(showFriends);
 $('friendLink').onclick = async () => { if (await run('', () => api.friendLink())) copied(); };
 let copiedAt = 0;
@@ -117,6 +124,9 @@ $('signForm').onsubmit = async (e) => { e.preventDefault(); const r = await run(
 const menu = (on) => { $('accMenu').hidden = !on; $('accOpen').setAttribute('aria-expanded', String(on)); };
 $('accOpen').onclick = () => { menu($('accMenu').hidden); if (!$('accMenu').hidden) $('logout').focus(); };
 addEventListener('pointerdown', (e) => { if (!$('account').contains(e.target)) menu(false); }); $('account').onkeydown = (e) => { if (e.key === 'Escape') { menu(false); $('accOpen').focus(); } };
+$('quit').onclick = () => api.quit();
+// Акаунтът живее в официалния свят: влизаме там и формата за изтриване се отваря сама
+$('erase').onclick = () => { menu(false); enter('Отваряш акаунта си в официалния свят…', api.eraseAccount, true); };
 $('logout').onclick = async () => { menu(false); if (await run('', api.logout)) refresh(); };
 
 // Настройки

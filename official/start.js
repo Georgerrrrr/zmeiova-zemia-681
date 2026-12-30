@@ -9,18 +9,20 @@ import { fork } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { exportWorld } from './db.js';
 import { startLocal } from './pg-local.js';
-import { clean, look, markBad, versionOf } from './obnova.js';
+import { clean, ask, look, markBad, versionOf } from './obnova.js';
+import { second } from './kopie.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const EVERY_MS = 6 * 3600e3, KEEP = 28, QUICK_MS = 60e3, TRIES = 5, LOOK_MS = +(process.env.Z681_LOOK_MS || 5 * 60e3), AGAIN = 75; // копие на 6 часа, седмица назад
+const EVERY_MS = 6 * 3600e3, KEEP = 28, KEEP_MS = 30 * 864e5, QUICK_MS = 60e3, TRIES = 5, LOOK_MS = +(process.env.Z681_LOOK_MS || 5 * 60e3), AGAIN = 75; // копие на 6 часа, седмица назад
 
-/** Целият свят в един файл: backups/<време>.json.gz; пази последните keep. Връща се с import.js. → файлът или null */
+/** Целият свят в един файл: backups/<време>.json.gz; пази последните keep, но не по-стари от 30 дни (изтрит акаунт не остава в тях завинаги). Връща се с import.js. → файлът или null */
 export async function backup(url, dir, at = new Date(), keep = KEEP) {
   const d = await exportWorld(url); if (!d) return null;
   const all = path.join(dir, 'backups'), to = path.join(all, at.toISOString().slice(0, 19).replace(/:/g, '-') + '.json.gz');
   fs.mkdirSync(all, { recursive: true }); fs.writeFileSync(to + '.part', zlib.gzipSync(JSON.stringify(d)), { mode: 0o600 }); fs.renameSync(to + '.part', to);
   const old = fs.readdirSync(all).filter((n) => /^\d{4}-\d\d-\d\dT[\d-]{8}\.json\.gz$/.test(n)).sort();
-  for (const n of old.slice(0, Math.max(0, old.length - keep))) fs.rmSync(path.join(all, n));
+  const edge = new Date(at - KEEP_MS).toISOString().slice(0, 19).replace(/:/g, '-');
+  for (const [i, n] of old.entries()) if (i < old.length - keep || n < edge) fs.rmSync(path.join(all, n)); // новото копие вече е на диска
   return to;
 }
 
@@ -29,16 +31,20 @@ async function main() {
   let child = null, stopping = false, quick = 0, tunnel = null, news = null;
   console.log(`Официален свят. Папка: ${dir}\nПускам базата данни...`);
   const local = env.DATABASE_URL ? null : await startLocal(dir, +(env.DB_PORT || 5681)), url = env.DATABASE_URL || local.url;
-  const copy = () => backup(url, dir).then((f) => f && console.log(`Резервно копие: ${f}`), (e) => console.error('Резервното копие не успя:', e.message));
+  const copy = () => backup(url, dir).then((f) => { if (!f) return; console.log(`Резервно копие: ${f}`); return second(f, dir); }, (e) => console.error('Резервното копие не успя:', e.message));
   let ending = false; const end = async (code) => { if (ending) return; ending = true; await news?.stop(); tunnel?.stop(); if (code === 0) await copy(); if (code === 0 || local?.started) await local?.stop(); process.exit(code); };
   // Обновяване: базата и линкът остават, сменя се само играта. Не тръгне ли новата версия, връща се предишната.
   const home = env.Z681_HOME; let now = { dir: ROOT, version: versionOf(ROOT) }, before = null, next = null, busy = false, crashes = 0;
   const back = () => { console.error(`Версия ${now.version} не работи. Връщам ${before.version}.`); markBad(home, now.version); now = before; before = null; quick = crashes = 0; };
-  async function update() {
+  // Обновява се сам, освен ако собственикът е махнал отметката „Обновявай сам“ в прозореца (Server.cs, бележка rachno.txt): тогава само казваме, че има нова версия, и чакаме бутона (бележка obnovi.txt).
+  const button = env.Z681_BUTTON === '1', press = path.join(dir, 'obnovi.txt'), manual = () => button && fs.existsSync(path.join(dir, 'rachno.txt')); let told = ''; if (button) fs.rmSync(press, { force: true });
+  async function update(go = !manual(), loud = false) {
     if (busy || next || stopping) return; busy = true;
-    try { const r = await look({ home, now }); if (r && !stopping) { next = r; console.log(`Свалена е версия ${r.version} (${(r.bytes / 1e6).toFixed(1)} MB). Сменям я веднага, а ако има играчи, след една минута.`); child?.send({ t: 'again' }); } } catch (e) { console.log('Проверката за нова версия не стана:', e.message); } finally { busy = false; }
+    try { if (!go) { const v = await ask({ home, now }); if (v && (v !== told || loud)) console.log(`Има нова версия ${v}. Натисни „Обнови“, когато решиш.`); else if (!v && loud) console.log(`Няма по-нова версия. Работи ${now.version}.`); told = v; return; }
+      const r = await look({ home, now }); if (r && !stopping) { next = r; console.log(`Свалена е версия ${r.version} (${(r.bytes / 1e6).toFixed(1)} MB). Сменям я веднага, а ако има играчи, след една минута.`); child?.send({ t: 'again' }); } else if (loud) console.log(`Няма по-нова версия. Работи ${now.version}.`); } catch (e) { console.log('Проверката за нова версия не стана:', e.message); } finally { busy = false; }
   }
-  if (home) setInterval(update, LOOK_MS), setTimeout(update, 15e3);
+  if (home) setInterval(() => update(), LOOK_MS), setTimeout(() => update(), +(env.Z681_FIRST_MS || 15e3));
+  if (home && button) setInterval(() => { let w; try { w = fs.readFileSync(press, 'utf8').trim(); if (!w) return; fs.rmSync(press, { force: true }); } catch { return; } update(w === 'obnovi', true); }, 500);
   // Спре ли базата (затворен процес, антивирус), вдига се пак; играта чака до две минути и записва всичко.
   let sick = false; const heal = async () => { if (!local || stopping || await local.alive() || stopping) return; if (!sick) console.error('Базата е спряла. Пускам я пак...'); try { await local.ensure(); sick = false; console.log('Базата пак работи.'); } catch (e) { if (!sick) console.error(e.message); sick = true; } };
   if (local) { let on = false; setInterval(async () => { if (on) return; on = true; await heal(); on = false; }, 3000); }

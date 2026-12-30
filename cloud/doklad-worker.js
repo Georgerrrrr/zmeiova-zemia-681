@@ -7,6 +7,7 @@ const API = 'https://api.github.com';
 const MAX_BODY = 3 * 1024 * 1024, MAX_TEXT = 2000;
 const PER_IP = 100, WINDOW_MS = 600e3; // човек не стига дотук: спира само програма, която залива адреса (виж allow)
 const DAY_MAX = 3000;                  // записи в хранилището за ден (доклад със снимка е два записа); брои ги самият GitHub
+const KEEP_MS = 90 * 864e5, PRUNE = 10; // докладите се пазят 90 дни; на едно почистване най-много толкова, защото безплатният план дава 50 заявки навън
 const PAUSES = [300, 1200];            // нов опит при затруднение в GitHub
 const ID_RE = /^\d{8}-\d{6}-[0-9a-f]{8}$/, REPO_RE = /^[A-Za-z0-9][A-Za-z0-9-]{0,38}\/(?!\.+$)[\w.-]{1,100}$/;
 const INFO = ['version', 'time', 'name', 'race', 'classId', 'level', 'region', 'x', 'y', 'z', 'anim', 'quality', 'fps', 'ping', 'gpu', 'screen', 'lang', 'solo', 'quests', 'target', 'errors'];
@@ -158,7 +159,22 @@ function check(env) {
   return health.job;
 }
 
+/** Почистване по час (doklad.toml): трие от хранилището докладите над 90 дни, само папки reporti/<номер>. Снимката първо, report.json последен: прекъснато почистване продължава следващия път. → изтрити доклади */
+export async function prune(cfg, now = Date.now()) {
+  await mustBePrivate(cfg); const r = await call(cfg, 'GET', '/contents/reporti'); if (r.status === 404) return 0; if (r.status !== 200 || !Array.isArray(r.body)) throw new Refuse('busy', '', 60);
+  const at = (id) => Date.UTC(+id.slice(0, 4), +id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(9, 11), +id.slice(11, 13), +id.slice(13, 15)); let n = 0;
+  for (const { name: id } of r.body.filter((d) => d.type === 'dir' && ID_RE.test(d.name) && at(d.name) < now - KEEP_MS).sort((a, b) => (a.name < b.name ? -1 : 1)).slice(0, PRUNE)) {
+    const files = [...(await stored(cfg, id)).values()].filter((f) => f.type === 'file').sort((a, b) => (a.name === 'report.json') - (b.name === 'report.json')); let ok = true;
+    for (const f of files) { const d = await call(cfg, 'DELETE', `/contents/reporti/${id}/${encodeURIComponent(f.name)}`, JSON.stringify({ message: `Изтекъл доклад ${id}`, sha: f.sha })); if (d.status === 403) throw setup('write'); if (d.status !== 200 && d.status !== 404) { ok = false; break; } }
+    if (ok) n++;
+  }
+  return n;
+}
+
 export default {
+  async scheduled(_event, env) {
+    try { const n = await prune(config(env)); if (n) console.log('Изтекли доклади:', n); } catch (e) { console.error('Почистване:', e instanceof Refuse ? `${e.code} ${e.why || ''}` : 'грешка'); }
+  },
   async fetch(req, env, ctx) {
     const head = { 'Access-Control-Allow-Origin': '*', 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' };
     const answer = (status, o, more) => new Response(JSON.stringify(o), { status, headers: { ...head, 'Content-Type': 'application/json; charset=utf-8', ...more } });

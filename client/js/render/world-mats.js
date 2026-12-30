@@ -79,7 +79,7 @@ export function leafMaterial(atlas, quality, defines = {}) {
         varying float vFar;
       #endif
       #ifdef GRASS
-        attribute vec4 iPos, iCol, iCell, aB; varying float vBl; uniform vec3 uCam; uniform vec2 uRad;
+        attribute vec4 iPos, iCol, iCell, aB; varying float vBl; uniform vec3 uCam; uniform vec4 uRad;
       #else
         attribute vec4 aCol; attribute float aSway; attribute vec3 aInst;
         #ifdef TREE
@@ -98,12 +98,12 @@ export function leafMaterial(atlas, quality, defines = {}) {
       #endif`)
       .replace('#include <begin_vertex>', `vec3 transformed;
       #ifdef GRASS
-        { float a = fract(iPos.x * 7.31 + iPos.z * 3.17) * 6.283, c = cos(a), sn = sin(a); float d = distance(iPos.xyz, uCam); float k = iPos.w * smoothstep(uRad.y, uRad.x, d);
+        { float a = fract(iPos.x * 7.31 + iPos.z * 3.17) * 6.283, c = cos(a), sn = sin(a); float d = distance(iPos.xyz, uCam); float k = iPos.w * smoothstep(uRad.y, uRad.x, d) * smoothstep(uRad.z, uRad.w, d);
           vec3 q = vec3(position.x * c + position.z * sn, position.y, position.z * c - position.x * sn) * k; if (iCol.a < 0.5) q.xz *= 1.0 + iCol.a * 5.2; // чим: ниски широки снопове, които се застъпват
           float soft = step(iCol.a, 0.5), bl = step(0.5, aB.w), far = smoothstep(10.0, 40.0, d); vBl = bl;
           if (bl != soft) q = vec3(0.0); // тревата е от стръкове, всичко друго от карти
           else if (bl > 0.5) { float t = uv.y, h = aB.y * k, da = aB.x + a, cd = cos(da), sd = sin(da); vec2 ro = vec2(position.x * c + position.z * sn, position.z * c - position.x * sn);
-            q = vec3(ro.x, h * t * (1.0 - 0.22 * aB.z * t) - 0.04, ro.y); q.xz += vec2(-sd, cd) * aB.z * h * t * t + vec2(cd, sd) * uv.x * mix(0.021, 0.050, far) * (1.0 - 0.45 * t) * min(1.0, k * 4.0); q.y += dot(ro, iCell.xy); }
+            q = vec3(ro.x, h * t * (1.0 - 0.22 * aB.z * t) - 0.04, ro.y); q.xz += vec2(-sd, cd) * aB.z * h * t * t + vec2(cd, sd) * uv.x * (mix(0.021, 0.050, far) + max(d - 40.0, 0.0) * 0.0016) * (1.0 - 0.45 * t) * min(1.0, k * 4.0); q.y += dot(ro, iCell.xy); }
           float g = sin(uTime * 1.7 + iPos.x * 0.35 + iPos.z * 0.22) * 0.6 + sin(uTime * 3.9 + iPos.x * 1.3) * 0.25; q.xz += vec2(0.16, 0.10) * g * uWind * uv.y * uv.y * k;
           vec2 fd = iPos.xz - uFocusG.xz; float fl = length(fd); if (fl < 0.9) q.xz += normalize(fd + 1e-4) * (0.9 - fl) * 0.7 * uv.y; // героят приляга тревата
           vQ = uv; transformed = q + iPos.xyz; float br = mix(mix(1.25, 2.8, uv.y) * (0.82 + 0.36 * fract(a * 5.7)), mix(2.45, 2.95, uv.y) * (0.94 + 0.12 * fract(a * 5.7)), soft); // коренът е с цвета на земята, върхът е малко по-светъл: мека поляна, не отделни туфи
@@ -132,8 +132,8 @@ export function leafMaterial(atlas, quality, defines = {}) {
             { float e = mix(uFade.z, uFade.w, aInst.z); vFd = 1.0 - smoothstep(e - 8.0, e, distance(o, uFade.xy)); if (vFd <= 0.0) transformed = vec3(0.0); } // отвъд прага дървото е само плоскост
           #endif
         }
-      #endif`).replace('uniform vec3 uCam; uniform vec2 uRad;', 'uniform vec3 uCam; uniform vec2 uRad; uniform vec3 uFocusG;');
-    if (tree) s.uniforms.uFade = m.userData.fade; s.uniforms.uFocusG = U.uFocus; s.uniforms.uRad = m.userData.rad ??= { value: new THREE.Vector2(30, 40) };
+      #endif`).replace('uniform vec3 uCam; uniform vec4 uRad;', 'uniform vec3 uCam; uniform vec4 uRad; uniform vec3 uFocusG;');
+    if (tree) s.uniforms.uFade = m.userData.fade; s.uniforms.uFocusG = U.uFocus; s.uniforms.uRad = m.userData.rad ??= { value: new THREE.Vector4(30, 40, -2, -1) };
     if (defines.GRASS !== undefined) s.vertexShader = s.vertexShader.replace('wpA = instanceMatrix * wpA;', '');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vC; varying vec2 vQ; uniform vec3 uLightDir, uLightCol;\n#ifdef GRASS\nvarying float vBl;\n#endif\n#if defined(CALM) && defined(GRASS)\nvarying float vFar;\n#endif\n' + (tree ? 'varying float vFd;\n#define EDGE vec2(0.12, 0.38)\n' + BARK_T : '#define EDGE vec2(0.06, 0.22)\n' + BARK))
       .replace('#include <map_fragment>', `#include <map_fragment>

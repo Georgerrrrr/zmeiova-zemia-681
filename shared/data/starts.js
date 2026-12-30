@@ -18,9 +18,9 @@ export const KIN_START = {
 // end     последната поръка от началната история или null, докато я няма
 // gift    подарената първа конска поща след нея: докъде води
 // zone    малка начална област около селището: радиус в метри и врагове 1–10 (без поле: областта си я има на картата)
-// intro   кое въведение вижда новият герой (client/js/core/intro.js)
+// intro   кое въведение вижда новият герой (client/js/core/sceni.js)
 export const STARTS = {
-  ongal: { id: 'ongal', home: 'ongal', giver: 'tamira', land: 'ongal', end: 'q_on_danube', gift: 'pliska', intro: 'ongal' },
+  ongal: { id: 'ongal', home: 'ongal', giver: 'tamira', land: 'ongal', end: 'q_on_danube', gift: 'pliska', intro: 'nachalo' },
   veregava: { id: 'veregava', home: 'veregava', giver: 'ratimir_mlad', land: 'veregava', end: null, gift: 'pliska', zone: 330, intro: 'veregava' },
 };
 /** Тук започва всеки, чийто род няма готова земя, и всеки герой отпреди родовете да имат свои начала. */

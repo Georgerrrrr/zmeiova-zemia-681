@@ -9,6 +9,7 @@ import { pick } from '../names.js';
 import { ICON_AUTHORS } from '../icons.js';
 import { copyInvite, invite as friendLink, onInvite, retryInvite } from '../../core/invite.js';
 import { newsBody } from '../news.js';
+import { accountForm } from '../account.js';
 import { appScreen, onAppScreen, setAppScreen, canFullscreen, isFullscreen, toggleFullscreen, wasKicked } from '../../core/fullscreen.js';
 import { T, LANG, LANGS } from '../../i18n/index.js';
 
@@ -37,11 +38,11 @@ export const social = {
 
 // Менюто (Esc): кратък стълб от бутони и отделен изглед „Настройки“ с раздели. Прозорците на героя са в бутоните на HUD; само на телефон, където ги няма, стоят и тук.
 const ON_PHONE = [['character', 'person', T('Герой')], ['inventory', 'bag', T('Раница')], ['spells', 'book', T('Умения')], ['talents', 'star', T('Таланти')], ['quests', 'quest', T('Поръки')], ['map', 'map', T('Карта')], ['crafting', 'anvil', T('Занаят')], ['professions', 'sickle', T('Умения на ръцете')], ['social', 'people', T('Дружина')]];
-const TABS = [['picture', T('Картина')], ['sound', T('Звук')], ['controls', T('Управление')], ['lang', 'Език / Language']];
+const ALL_TABS = [['picture', T('Картина')], ['sound', T('Звук')], ['controls', T('Управление')], ['lang', 'Език / Language'], ['account', T('Акаунт')]];
 export const menu = {
   id: 'menu', title: T('Меню'), icon: 'gear', cls: 'w-menu', center: true,
   build(ctx) {
-    const { state, actions } = ctx, S = state.settings, el = h('div', { class: 'col scroll' });
+    const { state, actions } = ctx, TABS = ALL_TABS.filter(([k]) => k !== 'account' || state.official), S = state.settings, el = h('div', { class: 'col scroll' });
     let view = 'main', tab = store.get('menuTab', 'picture'), opened = false; if (!TABS.some(([k]) => k === tab)) tab = 'picture';
     const win = () => el.closest('.win'), back = h('button', { type: 'button', class: 'ib mback', 'aria-label': T('Назад'), title: T('Назад'), onclick: () => show('main', 'settings') }, h('i'));
 
@@ -74,6 +75,7 @@ export const menu = {
           h('h5', null, T('Други'))]),
         row(T('Как се играе'), null, btn(T('Помощ'), () => ctx.open('help', null, true), 'small'))],
       lang: () => [...LANGS.map(([k, name]) => { const b = h('button', { type: 'button', class: 'srow lng' + (k === LANG ? ' on' : ''), lang: k, 'aria-pressed': String(k === LANG), onclick: () => { if (k !== LANG) ctx.confirm(state.solo ? T('Играта ще се зареди наново. Героят ти е записан.') : T('Играта ще се зареди наново и ще трябва пак да влезеш. Героят ти е записан.'), () => actions.setLang(k), T('Смени езика')); } }, h('span', { class: 'sl' }, name), h('i', { class: 'dot' })); return b; }), h('p', { class: 'snote' }, T('При смяна играта се зарежда наново.'))],
+      account: () => accountForm(ctx),
     };
 
     /** Връща само този раздел, както е бил в началото. */
@@ -85,6 +87,7 @@ export const menu = {
     }
     // ---------- изгледи ----------
     async function full() { const ok = await toggleFullscreen(); if (isFullscreen() && !ok) ctx.toast(T('Натисни F11 за цял екран, в който Esc отваря менюто.'), 'info'); }
+    const inApp = navigator.userAgent.includes('Electron');
     const item = (id, t, fn, k, cls = '') => h('button', { type: 'button', class: 'mi ' + cls, 'data-k': id, onclick: fn }, h('span', null, t), k && !state.isTouch ? h('kbd', null, k) : null);
     const go = (id, t, k, cls) => item(id, t, () => ctx.open(id, null, true), k, cls);
     function main() {
@@ -95,7 +98,7 @@ export const menu = {
         h('hr'), item('settings', T('Настройки'), () => show('settings', tab)), ctx.layout?.can() ? item('layout', T('Подреди екрана'), () => ctx.layout.start()) : null, go('help', T('Помощ'), keyName('help')), go('news', T('Какво е ново')), go('report', T('Докладвай проблем'), keyName('report')),
         h('hr'), canFullscreen() && !kicked ? item('full', isFullscreen() ? T('Излез от цял екран') : T('Цял екран'), full, 'F11') : null,
         item('leave', T('Смени героя'), () => { ctx.closeAll(); actions.leave(); }),
-        item('exit', T('Изход'), () => ctx.confirm(T('Да излезеш от света? Героят ти е записан.'), () => { ctx.closeAll(); (actions.exit || actions.logout)(); }, T('Изход'))),
+        item('exit', inApp ? T('Към началния екран') : T('Изход'), () => ctx.confirm(T('Да излезеш от света? Героят ти е записан.'), () => { ctx.closeAll(); (actions.exit || actions.logout)(); }, T('Изход'))), inApp ? item('quit', T('Затвори играта'), () => { ctx.closeAll(); actions.quit(); }) : null, // направо, без въпрос: героят се записва по пътя
         state.admin ? go('admin', T('Админ панел'), 'F8', 'adm') : null];
     }
     const settings = () => [h('div', { class: 'stabs', role: 'tablist', 'aria-label': T('Настройки') }, TABS.map(([k, t]) => h('button', { type: 'button', role: 'tab', 'data-k': k, class: k === tab ? 'on' : '', 'aria-selected': String(k === tab), tabIndex: k === tab ? 0 : -1, onclick: () => { tab = k; store.set('menuTab', k); show('settings', k); } }, t))), h('div', { class: 'spage', role: 'tabpanel' }, PAGES[tab](), RESET[tab] ? h('div', { class: 'srow sreset' }, h('button', { type: 'button', class: 'btn small', 'data-k': 'reset', onclick: () => ctx.confirm(T('Да върна ли настройките в този раздел както в началото?'), reset, T('Върни')) }, T('Върни по подразбиране'))) : null)];
@@ -112,7 +115,7 @@ export const menu = {
       const a = document.activeElement, w = win(); if (!opened || e.ctrlKey || e.altKey || e.metaKey || document.querySelector('.modal') || !(a === document.body || w.contains(a))) return;
       const dir = { ArrowDown: 1, ArrowUp: -1, ArrowRight: 1, ArrowLeft: -1, Tab: e.shiftKey ? -1 : 1 }[e.code]; if (!dir) { if (w.contains(a) && /^(Enter|NumpadEnter|Space)$/.test(e.code)) e.stopPropagation(); return; }
       e.stopPropagation(); const side = /Left|Right/.test(e.code), group = a.closest?.('[role=tablist],[role=radiogroup]');
-      if (side && a.type === 'range') return; // плъзгачът се мести сам
+      if (side && /^(range|password)$/.test(a.type)) return; // плъзгачът и писането се местят сами
       e.preventDefault(); if (side) { if (group) { const b = [...group.children]; b[(b.indexOf(a) + dir + b.length) % b.length].click(); } return; }
       const list = [...w.querySelectorAll('button,input')].filter((n) => n.tabIndex >= 0 && n.offsetParent && !n.closest('.wh')), all = e.code === 'Tab' ? [...w.querySelectorAll('.wh button')].filter((n) => n.offsetParent).concat(list) : list, i = all.indexOf(a);
       all[i < 0 ? (dir > 0 ? all.indexOf(list[0]) : all.length - 1) : (i + dir + all.length) % all.length]?.focus();
@@ -138,6 +141,7 @@ const CREDITS = [
   ['shield', T('Икони'), [T('Икони: game-icons.net, CC BY 3.0'), T('Автори: %A. Фонът е премахнат, цветовете са променени.')], [['game-icons.net', 'https://game-icons.net'], [T('Лиценз CC BY 3.0'), 'https://creativecommons.org/licenses/by/3.0/']]],
   ['talk', T('Гласове'), [T('Говорът в играта е машинно генериран със Supertonic 3 (Supertone).')], [['Supertonic', 'https://github.com/supertone-inc/supertonic']]],
   ['stone', T('Текстури'), [T('Част от текстурите са от Poly Haven, CC0. Останалите са процедурни и са създадени за играта.')], [['polyhaven.com', 'https://polyhaven.com']]],
+  ['stone', T('Релеф'), [T('Релефът край Онгъла е направен по Copernicus WorldDEM-30 © DLR e.V. 2010-2014 и © Airbus Defence and Space GmbH 2014-2018, предоставени по програмата COPERNICUS от Европейския съюз и ESA. Всички права запазени.')], []],
   ['person', T('Модели и движения'), [T('Движенията и моделът на скелета: KayKit, Kay Lousberg, CC0. Пренасочени са към телата в играта.'), T('Рисуване: three.js, лиценз MIT.')], [['kaylousberg.com', 'https://kaylousberg.com']]],
   ['mountain', T('Карта'), [T('Релеф: Mapzen / AWS Terrain Tiles. Граница и реки: Natural Earth (обществено достояние).')], [['naturalearthdata.com', 'https://www.naturalearthdata.com']]],
   ['people', T('Игра с приятели'), [T('Връзката през интернет в приложението за компютър: cloudflared на Cloudflare, лиценз Apache 2.0.')], [['cloudflared', 'https://github.com/cloudflare/cloudflared']]],

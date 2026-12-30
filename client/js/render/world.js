@@ -27,7 +27,7 @@ const SHADOW = { low: [0, 0], medium: [1536, 50], high: [2048, 66] };
 
 export function createWorldRenderer({ scene, renderer, camera, quality = 'medium' }) {
   const noiseTex = noiseTexture(256), T = createTextures(renderer), atlas = T.leaves, sets = {};
-  const mats = (q) => sets[q] ??= { town: buildMaterial(T, q, { FLAG: 1 }), rock: buildMaterial(T, q, { SHAKE: 1 }), leaf: leafMaterial(atlas, q), grass: maskGrass(leafMaterial(atlas, q, { GRASS: 1 })) };
+  const mats = (q) => sets[q] ??= { town: buildMaterial(T, q, { FLAG: 1 }), rock: buildMaterial(T, q, { SHAKE: 1 }), leaf: leafMaterial(atlas, q), grass: maskGrass(leafMaterial(atlas, q, { GRASS: 1 })), meadow: maskGrass(leafMaterial(atlas, q, { GRASS: 1 })) };
   const land = makeLand(scene); // всичко над земята: скрива се наведнъж, докато героят е в подземие
   const sky = createSky({ scene: land, noiseTex }), terrain = createTerrain({ scene: land, tex: T, noiseTex, quality }), water = createWater({ scene: land, view: scene, noiseTex, renderer });
   const flora = createFlora({ scene: land, renderer, atlas, quality: baseQuality(quality) }), towns = createTowns({ scene: land, atlas, noiseTex, quality: baseQuality(quality) }), fx = createFx({ scene: land, noiseTex, quality: baseQuality(quality) });

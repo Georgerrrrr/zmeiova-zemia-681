@@ -1,7 +1,7 @@
 // Музикален плейър: реди откъси един след друг, прелива между темите, прави паузи, пуска записите. Няма ли запис (или не се зареди), свири синтезираната тема от composer.js.
 import { hashStr } from './dsp.js';
-import { BEAT } from '../../../shared/horo.js';
-import { HORO_SEC } from './horo.js';
+import { HOROS, horoBeat, beatSec } from '../../../shared/horo.js';
+import { horoSec, horoTrack } from './horo.js';
 import { RECORDS } from './records.js';
 const REC = { title: 'long_road_ahead', boss: ['black_vortex', null, 'volatile_reaction'] }; // null = собствената генеративна тема
 const LEVEL = { combat: 0.8, siege: 0.78, town: 0.62, explore: 0.66 }, QUIET = /^(night|altar|tomb|lake|ruin|inn)$/; // записите са на −18 LUFS; тихите места са с ~1 dB по-долу
@@ -30,11 +30,14 @@ export function createMusic({ ctx, out, pool }) {
   }
   /** Къде трябва да е хорото в миг t (сек от началото му), с отчетено закъснение на изхода. */
   const horoAt = (t) => (beatNow?.() ?? 0) + (ctx.outputLatency || ctx.baseLatency || 0) + t - ctx.currentTime;
-  const horoIdx = () => Math.max(0, Math.floor((horoAt(ctx.currentTime) + 0.6) / HORO_SEC));
+  const dance = () => beatNow?.kind || 0;
+  const horoIdx = () => Math.max(0, Math.floor((horoAt(ctx.currentTime) + 0.6) / horoSec(dance())));
+  /** Секундата на следващия удар от хорото. */
+  const nextBeat = (at) => { if (at <= 0) return 0; const h = { kind: dance(), t0: 0 }, q = horoBeat(h, at * 1000), H = HOROS[h.kind]; return beatSec(H, q.phrase * H.steps.length + q.beat + (q.k > 1e-4 ? 1 : 0)); };
   /** Влиза на следващия удар, на мястото, което свири и при останалите в кръга. */
   function startHoro(seg, i) {
-    const t = ctx.currentTime + 0.06, at = horoAt(t), go = Math.max(0, Math.ceil(at / BEAT)) * BEAT, off = go - i * HORO_SEC;
-    return off < -1 || off >= HORO_SEC - 0.05 ? null : startSeg('horo', seg, t + go - at + Math.max(0, -off), off > 0.1 ? 0.25 : 0.02, Math.max(0, off), i);
+    const t = ctx.currentTime + 0.06, at = horoAt(t), go = nextBeat(at), sec = horoSec(dance()), off = go - i * sec;
+    return off < -1 || off >= sec - 0.05 ? null : Object.assign(startSeg('horo', seg, t + go - at + Math.max(0, -off), off > 0.1 ? 0.25 : 0.02, Math.max(0, off), i), { dance: dance() });
   }
   const quiet = (sec, except) => { for (const v of live) if (v !== except) fade(v, sec); };
   function startSeg(theme, seg, at, fadeIn, off = 0, i = 0) {
@@ -76,14 +79,15 @@ export function createMusic({ ctx, out, pool }) {
   }
 
   async function request(theme, chain) {
-    const my = ++tag; pending = { theme, chain };
+    const my = ++tag, k0 = dance(); pending = { theme, chain };
     let seg = null; const hi = theme === 'horo' ? (chain && cur ? cur.i + 1 : horoIdx()) : 0;
     if (kind(theme) === 'combat' && spare?.seg && spare.theme === theme && !chain) { seg = spare.seg; spare = null; }
-    else { const s = await pool.music(theme, theme === 'horo' ? hi : next(theme), seed); if (s) seg = toBuffer(s); }
+    else { const s = await pool.music(theme, theme === 'horo' ? horoTrack(k0, hi) : next(theme), seed); if (s) seg = toBuffer(s); }
     if (my !== tag) return; // междувременно е поискано друго
+    if (theme === 'horo' && k0 !== dance()) { request(theme, false); return; } // хванал се е в друго хоро
     pending = null;
     if (!seg) { restUntil = ctx.currentTime + 10; return; }
-    if (chain && cur && cur.theme === theme) { cur.next = true; cur = startSeg(theme, seg, cur.end, 0, 0, hi); }
+    if (chain && cur && cur.theme === theme) { cur.next = true; cur = Object.assign(startSeg(theme, seg, cur.end, 0, 0, hi), { dance: k0 }); }
     else if (theme === 'horo') { const v = startHoro(seg, hi); if (!v) { request(theme, false); return; } for (const x of live) if (x !== v) fade(x, x.theme === 'horo' ? 0.25 : FADE.horo); cur = v; }
     else { const f = FADE[kind(theme)] || 2.5; quiet(f); cur = startSeg(theme, seg, 0, f > 2 ? f * 0.7 : f); /* старата тема заглъхва, докато новата се надига */ }
     played++;
@@ -101,7 +105,7 @@ export function createMusic({ ctx, out, pool }) {
       if (cur || restUntil <= t || kind(want) === 'combat' || kind(want) === 'boss') { begin(); return; }
     }
     // друг кръг или поправен часовник: хорото се нагласява към стъпките
-    if (want === 'horo' && cur?.theme === 'horo' && cur.src && !pending && t > cur.zero + 0.3 && t - fixedAt > 3) { const off = horoAt(t) - (t - cur.zero + cur.i * HORO_SEC); if (Math.abs(off) > SLIP) { fixedAt = t; request('horo', false); return; } }
+    if (want === 'horo' && cur?.theme === 'horo' && cur.src && !pending && (cur.dance !== dance() || t > cur.zero + 0.3 && t - fixedAt > 3)) { const off = horoAt(t) - (t - cur.zero + cur.i * horoSec(dance())); if (cur.dance !== dance() || Math.abs(off) > SLIP) { fixedAt = t; request('horo', false); return; } }
     if (cur?.theme === want && cur.src && !pending && cur.end - t < 5) {
       const k = kind(want), max = k === 'explore' ? 4 : k === 'town' ? 6 : 1e9;
       if (played >= max) { if (cur.end - t < 0.5) { cur = null; restUntil = t + (k === 'town' ? 14 : 28) + Math.random() * 18; played = 0; } }
@@ -127,6 +131,6 @@ export function createMusic({ ctx, out, pool }) {
     },
     /** Своя песен за хорото {url, gain} или null = нашата. */
     /** drift: с колко секунди музиката на хорото изостава от стъпките. */
-    info: () => ({ drift: cur?.theme === 'horo' && cur.src ? +(horoAt(ctx.currentTime) - (ctx.currentTime - cur.zero + cur.i * HORO_SEC)).toFixed(3) : 0, want, now: cur?.theme || null, rec: !!cur?.el, file: cur?.file || null, at: cur?.el ? +cur.el.currentTime.toFixed(2) : null, live: live.size, resting: restUntil > ctx.currentTime, pending: pending?.theme || null }),
+    info: () => ({ drift: cur?.theme === 'horo' && cur.src ? +(horoAt(ctx.currentTime) - (ctx.currentTime - cur.zero + cur.i * horoSec(dance()))).toFixed(3) : 0, dance: cur?.dance ?? null, want, now: cur?.theme || null, rec: !!cur?.el, file: cur?.file || null, at: cur?.el ? +cur.el.currentTime.toFixed(2) : null, live: live.size, resting: restUntil > ctx.currentTime, pending: pending?.theme || null }),
   };
 }
