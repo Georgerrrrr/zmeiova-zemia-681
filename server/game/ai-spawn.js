@@ -1,7 +1,7 @@
 // Разполагане на популацията: групи от 1 до 4 по области и места, детерминирано от WORLD_SEED.
 import { WORLD_SEED, WORLD_W, WORLD_D, VIEW_RADIUS } from '../../shared/constants.js';
 import * as WORLD from '../../shared/world.js';
-import { QUESTS } from '../../shared/data/index.js';
+import { QUESTS, NPCS } from '../../shared/data/index.js';
 
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const GRID = 20, FAR = 400;
@@ -16,6 +16,8 @@ const VIEWS = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]];
 const DEN = 60;                                            // бърлогите са поне толкова далеч от път и места
 const FIELD = 52;                                          // около място за отбрана не живее нищо: широк замах по нападателите не бива да вкарва в боя и глигани
 const BATTLE = [...new Set(Object.values(QUESTS).flatMap((q) => q.objectives.filter((o) => o.kind === 'defend').map((o) => o.poi)))];
+/** Леговище: около толкова животни от един вид на едно място; радиусът расте с броя групи. Който търси вълци, намира вълци, а не един вълк на километър. */
+const HOME_N = 18, homeR = (n) => Math.min(92, 26 + 15 * Math.sqrt(n * 0.8));
 const ROAM = { hostile: 7, calm: 9, camp: 3 };           // колко се отдалечава водачът
 
 /** → [{def, level, x, z, pack, leader, roam, camp, den}] */
@@ -32,7 +34,7 @@ function plan(deps) {
   const rnd = mulberry(WORLD_SEED ^ 0x681), int = (a, b) => a + Math.floor(rnd() * (b - a + 1)), clamp = (v, a, b) => Math.min(b, Math.max(a, v));
   const pois = Object.values(POIS), cities = pois.filter((p) => p.kind === 'city'), altars = pois.filter((p) => p.kind === 'altar');
   const start = cities.find((c) => c.start) || cities[0] || { x: 0, z: 0, radius: 60 };
-  const cradle = regionAt(start.x, start.z), NEAR = 1.5;
+  const cradle = regionAt(start.x, start.z), NEAR = 1.5;  const cradles = new Set([cradle]);
   const battle = real ? BATTLE.map((id) => POIS[id]).filter(Boolean) : [], calmField = (x, z) => !battle.some((c) => Math.hypot(c.x - x, c.z - z) < FIELD);
   const dry = (x, z) => calmField(x, z) && isWalkable(x, z) && !inSafeZone(x, z) && waterAt(x, z) - heightAt(x, z) < 0.25;
   const cityGap = (x, z) => { let d = 1e9; for (const c of cities) d = Math.min(d, Math.hypot(c.x - x, c.z - z) - c.radius); return d; };
@@ -96,7 +98,7 @@ function plan(deps) {
       for (let k = 0; k < 40 && !q; k++) { const a = rnd() * Math.PI * 2, d = gap + rnd() * (2 + k * 0.04), nx = x + Math.sin(a) * d, nz = z + Math.cos(a) * d; if (dry(nx, nz) && cityGap(nx, nz) > 18 && (!o.region || regionAt(nx, nz) === o.region) && list.every((p) => Math.hypot(p.x - nx, p.z - nz) >= gap * (k < 30 ? 1 : 0.6))) q = { x: nx, z: nz }; }
       list.push(q || { x, z });
     }
-    list.forEach((q, i) => out.push({ def, level: clamp(Math.round(o.level) - (i && rnd() < 0.5 ? 1 : 0), def.level[0], def.level[1]), x: q.x, z: q.z, pack, leader: i === 0, roam: ROAM[kind], camp: !!o.camp, den: !!o.den }));
+    list.forEach((q, i) => out.push({ def, level: clamp(Math.round(o.level) - (i && rnd() < 0.5 ? 1 : 0), def.level[0], def.level[1]), x: q.x, z: q.z, pack, leader: i === 0, roam: ROAM[kind], camp: !!o.camp, den: !!o.den, home: o.home }));
   }
   /** Разделя броя на вида: първо самотните, остатъкът на случайни групи; накрая всичко се разбърква. → [{n, den}] */
   const split = (def, camp) => {
@@ -132,9 +134,41 @@ function plan(deps) {
     for (const { n, den } of split(def, false)) wild.push({ def, n, den, order: (def.elite ? 0 : def.night ? 2 : 1) + (def.behavior === 'hostile' ? rnd() * 0.6 : 0.2 + rnd() * 0.79) });
   }
   const pools = new Map(), young = cities.filter((c) => c.level === 1);
+  // леговищата: видовете с поръка избират първи и първото им леговище е близо до човека, който я дава; после всяко е далеч от другите
+  const spot = new Map(), dens = [], homes = new Map(), ik = (x, z) => Math.floor((x + WORLD_W / 2) / GRID) * 4096 + Math.floor((z + WORLD_D / 2) / GRID); if (real) for (const l of Object.values(cells)) for (const c of l) spot.set(ik(c.x, c.z), c);
+  const fitsCell = (def, c, shore) => !(shore && c.wet > shore) && !(cradles.has(c.region) && c.lvl !== clamp(c.lvl, def.level[0] - NEAR, def.level[1] + NEAR)) && (def.behavior === 'hostile' ? c.road >= ROAD.hostile && c.out >= 42 : c.road >= ROAD.calm) && !(def.level[0] > 5 && young.some((p) => Math.hypot(p.x - c.x, p.z - c.z) < 280));
+  const shoreOf = (def, pool) => (real && def.habitat === 'water' && pool.some((c) => c.wet < 30) ? (def.model.shape === 'crab' ? 22 : 45) : 0);
+  const askers = (def) => Object.values(QUESTS).filter((q) => q.objectives.some((o) => o.kind === 'kill' && o.mob === def.id)).map((q) => { const n = NPCS[q.giver], c = POIS[n?.city]; return c && { x: c.x + (n.x || 0), z: c.z + (n.z || 0) }; }).filter(Boolean);
+  if (real) for (const { def, who } of live.filter((d) => !atOf(d).length && !d.elite).map((def) => ({ def, who: askers(def) })).sort((a, b) => !!b.who.length - !!a.who.length || a.def.level[0] - b.def.level[0])) {
+    const all = def.regions.flatMap((r) => cells[r] || []), shore = shoreOf(def, all), pool = all.filter((c) => fitsCell(def, c, shore)); if (!pool.length) continue;
+    const N = Math.max(1, Math.round(def.count / HOME_N)), r = homeR(def.count / N), list = [], full = Math.PI * r * r / GRID / GRID, R = Math.ceil(r / GRID);
+    for (let i = 0; i < N; i++) {
+      let best = null, bs = 0; const near = i < who.length ? who[i] : null;
+      for (let k = 0; k < 260; k++) {
+        const c = pool[Math.floor(rnd() * pool.length)]; let n = 0, like = 0;
+        for (let a = -R; a <= R; a++) for (let b = -R; b <= R; b++) if (a * a + b * b <= R * R) { const q = spot.get(ik(c.x + a * GRID, c.z + b * GRID)); if (q && def.regions.includes(q.region) && fitsCell(def, q, shore)) { n++; like += likes(def, q); } }
+        let s = Math.min(1, n / full) ** 1.5 * (like / (n || 1)) * c.dens;
+        if (!shore) s *= clamp(WORLD.riverDist(c.x, c.z) / r, 0.1, 1) ** 2; // леговището е на единия бряг, за да не се плува след всеки вълк
+        s *= clamp((WORLD.boundaryDist(c.x, c.z) - r) / 150, 0.02, 1) ** 2.5; // поръките водят навътре в света, а не към края му
+        for (const o of dens) { const d = Math.hypot(o.x - c.x, o.z - c.z) / (o.r + r); if (d < 1) s *= 0.12 + 0.88 * d * d; }
+        for (const o of list) s *= Math.min(1, Math.hypot(o.x - c.x, o.z - c.z) / 420);
+        if (near) { const d = Math.hypot(near.x - c.x, near.z - c.z); s /= 1 + (Math.max(0, d - 190) / 90) ** 2; }
+        if (s > bs) { bs = s; best = c; }
+      }
+      if (best) { const h = { id: def.id + ':' + i, x: best.x, z: best.z, r }; list.push(h); dens.push(h); }
+    }
+    if (list.length) homes.set(def.id, { list, pool, turn: 0 });
+  }
   for (const { def, n, den } of wild.sort((a, b) => a.order - b.order)) {
     const key = def.regions.join(); let pool = pools.get(key); if (!pool) pools.set(key, (pool = def.regions.flatMap((r) => cells[r] || []))); if (!pool.length) continue;
-    const kind = kindOf(def), shore = real && def.habitat === 'water' && pool.some((c) => c.wet < 30) ? (def.model.shape === 'crab' ? 22 : 45) : 0; const strong = def.level[0] > 5; let best = null, bs = 0; // силните не се заселват край първите градове; водните създания не се отдалечават от водата
+    const kind = kindOf(def), shore = shoreOf(def, pool); const strong = def.level[0] > 5; let best = null, bs = 0, home = null; const H = homes.get(def.id);
+    // у дома: колкото по-близо до средата на леговището, толкова по-добре; ако е пълно, следващото
+    if (H) for (let t = 0, i = H.turn++; t < H.list.length * 2 && !best; t++) {
+      const h = H.list[(i + t) % H.list.length], r = h.r * (t < H.list.length ? 1 : 1.35);
+      for (let k = 0, seen = 0; k < 160 && seen < 7; k++) { const a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * r, x = h.x + Math.sin(a) * d, z = h.z + Math.cos(a) * d, c = spot.get(ik(x, z)); if (!c || !def.regions.includes(c.region) || !fitsCell(def, c, shore) || roadDist(x, z) < ROAD[kind] || cityGap(x, z) < 20 || strong && young.some((p) => Math.hypot(p.x - x, p.z - z) < 260) || regionAt(x, z) !== c.region || room(x, z, kind, 60) < 0) continue; seen++; const s = 1.25 - d / r; if (s > bs && dry(x, z) && VIEWS.every(([u, v]) => crowd(x + u, z + v) + n <= CROWD)) { bs = s; best = { x, z, c }; home = h; } }
+    }
+    if (best) { settle(def, n, best.x, best.z, { den, home: home.id, region: best.c.region, level: best.c.lvl + rnd() * 2.4 - 1.2 }); continue; }
+    // силните не се заселват край първите градове; водните създания не се отдалечават от водата
     for (let k = 0, seen = 0; k < 900 && (seen < 36 || !best); k++) {
       const c = pool[Math.floor(rnd() * pool.length)]; if (den && c.d < DEN || shore && c.wet > shore) continue;
       if (real && c.region === cradle && c.lvl !== clamp(c.lvl, def.level[0] - NEAR, def.level[1] + NEAR)) continue; // в началната земя новият герой не среща силни врагове до стана

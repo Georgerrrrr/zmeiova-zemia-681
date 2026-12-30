@@ -29,7 +29,7 @@ const ui = {
   'Клик: какво да правя': 'Click: what to do',
   'Готово! Върни се при {name}{name2}': 'Done! Return to {name}{name2}',
   'После се върни при {name}{name2}': 'Then return to {name}{name2}',
-  'Цялата история': 'Full story',
+  'Дневник': 'Journal', 'Цялата история': 'Full story',
   'Трябва ти брадва': 'You need an axe',
   'Трябва ти кирка': 'You need a pickaxe',
   'има плячка': 'has loot',

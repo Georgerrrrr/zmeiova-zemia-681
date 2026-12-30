@@ -98,12 +98,13 @@ export function installQuests(G) {
   const mobAreas = new Map();
   function areaOf(id) {
     let a = mobAreas.get(id); if (a) return a;
-    const by = new Map(); for (const s of world.ai?.slots || []) if (s.def.id === id) { const g = by.get(s.pack); if (g) g.push(s); else by.set(s.pack, [s]); }
-    a = []; for (const g of by.values()) { // глутници на под 55 м са една област
+    const by = new Map(); for (const s of world.ai?.slots || []) if (s.def.id === id) { const k = s.home || s.pack, g = by.get(k); if (g) g.push(s); else by.set(k, [s]); }
+    a = []; for (const g of by.values()) if (g[0].home) { const x = g.reduce((n, s) => n + s.x, 0) / g.length, z = g.reduce((n, s) => n + s.z, 0) / g.length, d = g.map((s) => Math.hypot(s.x - x, s.z - z)).sort((p, q) => p - q); a.push([x, z, Math.min(110, d[Math.floor((d.length - 1) * 0.92)] + 12), g.length]); /* последното число: колко животни има там */ } // леговището е една област
+    for (const g of by.values()) if (!g[0].home) { // глутници на под 55 м са една област
       const x = g.reduce((n, s) => n + s.x, 0) / g.length, z = g.reduce((n, s) => n + s.z, 0) / g.length, o = a.find((k) => Math.hypot(k[0] - x, k[1] - z) < 55);
       if (o) { const n = o[3] + 1, nx = o[0] + (x - o[0]) / n, nz = o[1] + (z - o[1]) / n; o[2] = Math.min(70, Math.max(o[2] + Math.hypot(nx - o[0], nz - o[1]), Math.hypot(nx - x, nz - z) + 18)); o[0] = nx; o[1] = nz; o[3] = n; } else a.push([x, z, 24, 1]);
     }
-    a = a.length ? a.map((k) => k.slice(0, 3).map(Math.round)) : G.dungeonAreas(id); mobAreas.set(id, a); return a;
+    a = a.length ? a.map((k) => k.map(Math.round)) : G.dungeonAreas(id); mobAreas.set(id, a); return a;
   }
   G.on('mobAreas', { state: 'game', dead: true }, (s, m) => {
     if (!Array.isArray(m.mobs)) return; const areas = {};

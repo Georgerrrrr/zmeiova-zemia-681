@@ -442,8 +442,22 @@ function applyRoad(y, x, z) {
   const e = RD.e, b = clamp(Math.abs(y - RD.w) * 1.5, 4, 24);
   return e <= 0 ? RD.w : e >= b ? y : lerp(RD.w, y, smooth(0, b, e));
 }
+/** Краят на света по суша е от природата: висок отвесен бряг (по Долния Дунав е льосов), а не невидима стена. Полегата пета, после скат от около 70 градуса, който не се изкачва; горе е равно и крие далечното. Реки, езера и море минават през него. */
+const EDGE = 30;
+const edgeW = (x, z, b) => b + noise2(x / 17, z / 17) * 3.4 + noise2(x / 5.3 + 7, z / 5.3) * 0.9; // неравната линия на брега
+/** Има ли тук бряг: 0 в реки, езера и до морето, 1 на сушата. */
+function edgeK(x, z) {
+  let k = smooth(4, 26, seaDist(x, z)); if (k <= 0) return 0;
+  if (RV.at(x, z)) k *= smooth(3, 14, RV.e); const L = lakesNear(x, z); if (L) for (const l of L) k *= smooth(1.04, 1.3, lakeAt(l, x, z)); return k;
+}
+function applyEdge(y, x, z) {
+  const b = boundaryDist(x, z); if (b > EDGE || b < -900) return y; const k = edgeK(x, z); if (k <= 0) return y; const w = edgeW(x, z, b);
+  return y + k * (smooth(27, 13, w) * 2.4 + smooth(14.5, 6, w) * (15 + noise2(x / 70 + 3, z / 70) * 5) + smooth(5, -14, w) * 2);
+}
+/** Скатът на крайния бряг: героят опира в него и не се катери нито косо, нито със скокове. */
+export function edgeWall(x, z) { const b = boundaryDist(x, z); return b < 18 && b > -900 && edgeW(x, z, b) < 12.2 && edgeK(x, z) > 0.3; }
 /** Точната (небакната) височина. */
-const raw = (x, z) => { const y = applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
+const raw = (x, z) => { const y = applyEdge(applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
 
 // ------------------------------------------------------------------ heightAt: 2 м решетка, бакната на плочки при нужда.
 // Мрежата на терена в рендера ползва същата решетка и същия диагонал: краката стъпват точно по нея.
