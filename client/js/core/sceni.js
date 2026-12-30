@@ -105,7 +105,7 @@ export const SCENES = {
     const y = Math.max(0, heightAt(OGAN.x, OGAN.z)), p = state.pos; let a = Math.atan2(p.x - OGAN.x, p.z - OGAN.z); if (Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 0.6) a = 4.7; a = (a + Math.PI * 2) % (Math.PI * 2); if (a < 4.2 || a > 6.0) a = a > 1.95 && a < 4.2 ? 4.2 : 6.0; /* откъм юртите огънят е нисък и нищо не закрива яйцето */ const at = (d, h, w = 0) => [OGAN.x + Math.sin(a + w) * d, Math.max(y, heightAt(OGAN.x + Math.sin(a + w) * d, OGAN.z + Math.cos(a + w) * d)) + h, OGAN.z + Math.cos(a + w) * d], c = (h) => [OGAN.x, y + h, OGAN.z];
     return {
       len: 9, day: [0.82, 0.84], hold: true, lines: [], ease: 0.05, ks: [0, 0.16, 0.36, 0.56, 0.84, 1],
-      eye: [at(2.6, 1.15, 0.75), at(1.75, 0.62, 0.62), at(1.45, 0.50, 0.42), at(1.28, 0.42, 0.20), at(1.36, 0.44, 0.10), END], look: [c(0.30), c(0.24), c(0.26), c(0.29), c(0.30), END],
+      eye: [at(2.5, 1.05, 0.7), at(1.75, 0.66, 0.55), at(1.35, 0.52, 0.38), at(1.12, 0.46, 0.16), at(1.30, 0.44, 0.04), END], look: [c(0.32), c(0.28), c(0.30), c(0.42), c(0.36), END],
       tick: (dt, t, ents) => ents.setSelfHidden?.(state.me?.id, t < 8),
       start: (ents) => { ents.setSelfHidden?.(state.me?.id, true); ents.stage.hatch({ yaw: a, tint: state.me?.zmeyche?.tint | 0 }); }, stop: (ents) => { ents.stage.hatchEnd(); ents.setSelfHidden?.(state.me?.id, false); },
       after: () => { if (state.me?.zmeyche && !state.me.zmeyche.name) bus.emit('zmeycheIme'); },
