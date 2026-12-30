@@ -47,7 +47,7 @@ for (const spine of [false, true]) test('героят изиграва 32-те �
     assert.ok(q, `на ниво ${p.level} няма поръка след ${p.quests.done.at(-1)}`); g.npc(q.giver);
     const before = p.level; if (q.id === 'q_on_danube') assert.ok(p.level >= 9); play(g, q, 2); rows.push(`${q.level} ${q.id} ${before}→${p.level}`); if (q.level < 8) assert.ok(p.level < 10, `${q.id}: вече е ${p.level}`);
   }
-  if (process.env.SHOW) console.log(rows.join('\n')); assert.ok(p.level >= 10 && p.level <= 11, 'в края е на ' + p.level); assert.deepEqual(p.lands, ['ongal']);
+  if (process.env.SHOW) console.log(rows.join('\n')); assert.ok(p.level >= 10 && p.level <= 11, `в края е на ${p.level}, опит ${p.xp}`); assert.deepEqual(p.lands, ['ongal']);
 });
 
 test('стар герой: ниво, направени и започнати преместени поръки остават, и се довършват', () => {

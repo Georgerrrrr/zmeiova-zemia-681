@@ -11,7 +11,7 @@ const RANGED = new Set(['mage', 'priest', 'ranger']), lineOf = (id) => Object.va
 /** Свят с един герой: нивото е на поръката, всичко преди нея е направено, облечен е с наградите оттам. */
 function hero(classId, quest, seed) {
   let r = seed * 7919 + 1; const rnd = Math.random; Math.random = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
-  const clock = { t: 1_700_000_000_000 }, log = [], store = { load: () => null, save() {}, hash: (p) => p, verify: () => true }, game = createGame({ storage: store, now: () => clock.t }), { world } = game;
+  const clock = { t: 1_700_000_000_000 }, log = [], store = { load: () => null, save() {}, hash: (p) => p, verify: () => true }, game = createGame({ spine: false, storage: store, now: () => clock.t }), { world } = game;
   const c = game.connect((o) => log.push(o), { ip: 'x', close() {} }), q = QUESTS[quest], before = lineOf(quest).slice(0, lineOf(quest).indexOf(q));
   c.receive({ t: 'auth', mode: 'register', user: 'boets1', pass: 'tri-dumi-tuk1' }); c.receive({ t: 'createChar', name: 'Кубрат', race: 'slav', classId, look: { hair: 1, hairColor: '#112233', skin: '#aabbcc', beard: 1, sex: 'm' } }); c.receive({ t: 'enter', charId: log.findLast((m) => m.t === 'chars').chars[0].id });
   const p = [...world.players.values()][0]; p.level = q.level; p.quests.done.push(...before.map((x) => x.id));

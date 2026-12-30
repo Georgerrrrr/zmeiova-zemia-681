@@ -37,7 +37,7 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
   function make(o) { const seed = Math.abs(S(String(o.id).length * 7.3 + (o.seed || 0) * 3.1)), a = o.yawS + 1.9, p = o.g.position, x = p.x + S(a) * 1.1, z = p.z + C(a) * 1.1; return { x, y: ground(x, z), z, yaw: o.yawS, v: 0, idle: 0, joy: 0, side: seed > 0.5 ? 1 : -1, st: petState(seed), P: new Pose(D), acc: 9, moving: false, wake: 0 }; }
   /** Мозъкът: къде иска да бъде и какво му е. */
   function think(o, q, dt, time) {
-    const p = o.g.position, st = q.st, dead = o.anim === 'dead', sp = o.sp, fast = o.mounted || o.e.polet || sp > 8.4; q.idle = sp > 0.4 || o.combatT > 0 || o.act || o.cast ? 0 : q.idle + dt; q.joy = Math.max(0, q.joy - dt);
+    const p = o.g.position, st = q.st, dead = o.anim === 'dead', sp = o.sp, fast = o.mounted || o.e.polet || sp > 8.4; q.idle = sp > 0.4 || o.combatT > 0 || o.act && !o.act.c?.loop || o.cast ? 0 : q.idle + dt; q.joy = Math.max(0, q.joy - dt);
     const fight = o.combatT > 0.5 && !dead, wait = o.anim === 'sit' ? 14 : 50, sleep = !dead && q.idle > wait && q.joy <= 0 && q.scene == null, yh = o.yawS;
     // тичат: отстрани и малко назад; бой: зад гърба; иначе стои, където е, докато героят не се отдалечи
     const side = q.side * (fight ? 0.7 : fast ? 1.5 : 1.05), back = fight ? 1.9 : 0.55, tx = p.x + C(yh) * side - S(yh) * back, tz = p.z - S(yh) * side - C(yh) * back; let dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz); const dh = Math.hypot(p.x - q.x, p.z - q.z);
