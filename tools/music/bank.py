@@ -133,33 +133,40 @@ def build(root):
     return B
 
 
-def build_gm():
-    """Резервна банка само от MuseScore_General (MIT): когато VCSL и VSCO-2-CE не са под ръка. Използване: python3 bank.py --gm <файл .pkl>. С нея са „izlyupvane“ и „polet“."""
-    S = lambda p, lo, hi, step=3, vel=84, sec=4: gm(p, range(lo, hi, step), vel, sec); B = {}
-    def P(p, lo, hi, vel=88, sec=4):  # дърпани: височина, която наистина звучи, и един и същ връх
-        out = []
-        for n in range(lo, hi, 2):
-            x = gm(p, [n], vel, sec)[0][1]; k = min(len(x), 6000); x = x.copy(); x[-k:] *= np.linspace(1, 0, k)[:, None]; out.append((float(n), (x / np.abs(x).max() * .5).astype(np.float32)))
-        return out
-    mono = lambda L: [(m, x.mean(1, keepdims=True)) for m, x in L]
-    B['flute'] = mono(S(73, 60, 97)); B['recorder'] = mono(S(74, 60, 97)); B['violin'] = mono(S(40, 55, 90, 3, 100)); B['violinp'] = mono(S(40, 55, 90, 3, 60)); B['oboe'] = mono(S(68, 58, 90)); B['saxello'] = mono(S(109, 58, 90))
-    B['bassoon'] = mono(S(70, 36, 66)); B['violins'] = S(48, 58, 90); B['violas'] = S(48, 50, 74); B['celli'] = S(48, 36, 62); B['trem'] = S(44, 38, 64); B['bass'] = S(43, 28, 52); B['horn'] = S(60, 40, 72, 3, 92)
-    B['aah'] = gm(52, range(43, 85, 3)); B['ooh'] = gm(53, range(43, 85, 3)); B['harp'] = P(46, 40, 92); B['tambura'] = mono(P(106, 44, 84, 84, 3)); B['pizz'] = P(45, 28, 56, 92, 2)
-    def D(note, vels=(70, 84, 98), prog=None, sec=2):
-        out = []
-        for v in vels: x = (drumhit(note, v, sec) if prog is None else gm(prog, [note], v, sec)[0][1]).copy(); k = min(len(x), 6000); x[-k:] *= np.linspace(1, 0, k)[:, None]; out.append((x / np.abs(x).max() * .5).astype(np.float32))
-        return out
-    B['P'] = {'mal': D(48, prog=116), 'malp': D(52, (50, 58, 66), 116), 'bd': D(41, prog=116), 'bdf': D(38, (104, 112, 120), 116), 'timp': D(43, prog=47), 'stk': D(37), 'rim': D(31), 'sn': D(43), 'tom': D(47), 'frame': D(64), 'framem': D(62), 'shake': D(70, sec=1), 'tamb': D(54, sec=1)}
-    return B
-
-
-def drumhit(note, vel, sec):
-    """Един удар от стандартния комплект (канал 10)."""
+def notes_gm(want):
+    """Много тонове с едно пускане на fluidsynth (банката се чете бавно). want: [(програма или None за ударните, нота, сила, сек)] → суров звук на всеки."""
     import struct
+    vlq = lambda t: bytes([0x80 | t >> 14, 0x80 | t >> 7 & 127, t & 127]); ev = b''; at = []; T = 0; GAP = 1.2
+    for prog, n, vel, sec in want:
+        ch = 9 if prog is None else 0; ev += (vlq(0) + b'\xc0' + bytes([prog]) if ch == 0 else b'') + vlq(0) + bytes([0x90 | ch, n, vel]) + vlq(int(sec * 960)) + bytes([0x80 | ch, n, 0]) + vlq(int(GAP * 960)) + b'\xb0\x78\x00'; at.append((T, sec)); T += int(sec * 960) + int(GAP * 960)
+    ev += b'\x00\xff\x2f\x00'
     with tempfile.TemporaryDirectory() as d:
-        t = int(sec * 960); ev = b'\x00\x99' + bytes([note, vel, 0x80 | t >> 7, t & 127]) + b'\x89' + bytes([note, 0]) + b'\x83\x00\xff\x2f\x00'
         open(d + '/a.mid', 'wb').write(b'MThd' + struct.pack('>IHHH', 6, 0, 1, 480) + b'MTrk' + struct.pack('>I', len(ev)) + ev)
-        subprocess.run(['fluidsynth', '-ni', '-q', '-R', '0', '-C', '0', '-g', '0.8', '-r', str(SR), '-F', d + '/a.wav', SF, d + '/a.mid'], check=True, capture_output=True); return trim(load(d + '/a.wav'))[:int(sec * SR)]
+        subprocess.run(['fluidsynth', '-ni', '-q', '-R', '0', '-C', '0', '-g', '0.8', '-r', str(SR), '-F', d + '/a.wav', SF, d + '/a.mid'], check=True, capture_output=True); x = load(d + '/a.wav')
+    return [trim(x[int(t / 960 * SR):int((t / 960 + sec) * SR)]) for t, sec in at]
+
+
+def build_gm():
+    """Резервна банка само от MuseScore_General (MIT), когато VCSL и VSCO-2-CE не са под ръка: python3 bank.py --gm <файл .pkl>. С нея са „izlyupvane“ и „polet“."""
+    held = {'flute': (73, 60, 97, 84), 'recorder': (74, 60, 97, 84), 'violin': (40, 55, 90, 100), 'violinp': (40, 55, 90, 60), 'oboe': (68, 58, 90, 84), 'saxello': (109, 58, 90, 84), 'bassoon': (70, 36, 66, 84), 'violins': (48, 58, 90, 84), 'violas': (48, 50, 74, 84), 'celli': (48, 36, 62, 84), 'trem': (44, 38, 64, 84), 'bass': (43, 28, 52, 84), 'horn': (60, 40, 72, 92), 'aah': (52, 43, 85, 95), 'ooh': (53, 43, 85, 95)}
+    hit = {'harp': (46, 40, 92, 88, 4), 'tambura': (106, 44, 84, 84, 3), 'pizz': (45, 28, 56, 92, 2)}; v3 = (70, 84, 98)
+    drums = {'mal': (116, 48, v3), 'malp': (116, 52, (50, 58, 66)), 'bd': (116, 41, v3), 'bdf': (116, 38, (104, 112, 120)), 'timp': (47, 43, v3), 'stk': (None, 37, v3), 'rim': (None, 31, v3), 'sn': (None, 43, v3), 'tom': (None, 47, v3), 'frame': (None, 64, v3), 'framem': (None, 62, v3), 'shake': (None, 70, v3), 'tamb': (None, 54, v3)}
+    key, want = [], []
+    for k, (p, lo, hi, v) in held.items():
+        for n in range(lo, hi, 3): key.append((k, n)); want.append((p, n, v, 4))
+    for k, (p, lo, hi, v, sec) in hit.items():
+        for n in range(lo, hi, 2): key.append((k, n)); want.append((p, n, v, sec))
+    for k, (p, n, V) in drums.items():
+        for v in V: key.append((k, None)); want.append((p, n, v, 2))
+    B, P = {}, {}; wet = []
+    for i in range(0, len(want), 60): wet += notes_gm(want[i:i + 60])
+    for (k, n), x in zip(key, wet):
+        if k in held: b = x[SR // 2:]; x = x / np.sqrt((b ** 2).mean()) * 0.1
+        else: x = x.copy(); e = min(len(x), 6000); x[-e:] *= np.linspace(1, 0, e)[:, None]; x = x / np.abs(x).max() * 0.5
+        if k in ('flute', 'recorder', 'violin', 'violinp', 'oboe', 'saxello', 'bassoon', 'tambura'): x = x.mean(1, keepdims=True)
+        if n is None: P.setdefault(k, []).append(x.astype(np.float32))
+        else: B.setdefault(k, []).append((float(n), x.astype(np.float32)))
+    B['P'] = P; return B
 
 
 if __name__ == '__main__' and sys.argv[1] == '--gm': pickle.dump(build_gm(), open(sys.argv[2], 'wb'), protocol=4)
