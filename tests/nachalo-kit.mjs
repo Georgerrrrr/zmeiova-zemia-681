@@ -2,10 +2,12 @@
 import { createGame } from '../server/game/game.js';
 import { abilityFor } from '../shared/formulas.js';
 import { ABILITIES, AURAS, CLASSES, ITEMS, NPCS, QUESTS } from '../shared/data/index.js';
-import { POIS, heightAt, isWalkable, footAt, waterAt } from '../shared/world.js';
+import * as W from '../shared/world.js';
+import { buildPathfinder } from '../server/game/ai-path.js';
 import { FALLEN, GNEZDO, spineZ } from '../shared/rebra.js';
 import { OGAN, PATEKA } from '../shared/nachalo.js';
 
+const { POIS, isWalkable, footAt, waterAt } = W, PF = buildPathfinder({ ...W });
 export const CLASS = ['warrior', 'ranger', 'priest', 'mage', 'rogue', 'berserker'], PASS = 'tri-dumi-tuk1';
 const RANGED = new Set(['mage', 'priest', 'ranger']), LOAD = 6000, TALK = 6000; // светът се зарежда; четене на прозорец
 export const NAMES = { warrior: 'Кубрат', ranger: 'Радой', priest: 'Росица', mage: 'Велизар', rogue: 'Звезда', berserker: 'Огнян' };
@@ -26,6 +28,13 @@ export function bot(w, c, classId) {
   let side = 1, react = 0, drank = 0, wait = t0 + LOAD, moved = 0, ate = 0;
   const put = (x, z) => { p.x = x; p.z = z; p.y = Math.max(footAt(x, z, p.y + 0.6), waterAt(x, z) - 1.6); p.anim = 'run'; };
   const go = (x, z) => { const d = Math.hypot(x - p.x, z - p.z); if (d < 0.7) return true; const s = Math.min(d, 5.2 * 0.05 * world.combat.modsOf(p).speed), a0 = Math.atan2(x - p.x, z - p.z); for (const k of [0, 0.7, 1.4, 2.1, -0.7, -1.4]) { const nx = p.x + Math.sin(a0 + k * side) * s, nz = p.z + Math.cos(a0 + k * side) * s; if (!isWalkable(nx, nz)) continue; if (k < 0) side = -side; p.yaw = a0; put(nx, nz); break; } return false; };
+  let way = null; /** Дълъг път: през порти и край юрти. */
+  const walk = (x, z) => {
+    if (Math.hypot(x - p.x, z - p.z) < 1.2) return true;
+    if (!way || Math.hypot(way.x - x, way.z - z) > 2 || world.now > way.until) { const job = PF.find({ x: p.x, z: p.z }, { x, z, r: 1.2 }); while (job.status === 'run') job.step(5000); way = { x, z, i: 0, pts: job.points || [], until: world.now + 15000 }; }
+    while (way.i < way.pts.length && Math.hypot(way.pts[way.i].x - p.x, way.pts[way.i].z - p.z) < 0.8) way.i++;
+    const n = way.pts[way.i] || { x, z }; go(n.x, n.z); return false;
+  };
   const eat = (food) => { const i = p.inventory.findIndex((s) => s && (food ? ITEMS[s.item].food : s.item.startsWith('potion_heal'))); if (i >= 0) c.send({ t: 'use', inv: i }); };
   const foes = () => [...world.entities.values()].filter((e) => e.kind === 'mob' && !e.dead && !e.escort && e.owner == null && (e.siege || e.target === p.id) && Math.hypot(e.x - p.x, e.z - p.z) < 60).sort((a, b) => (b.target === p.id) - (a.target === p.id) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
   function fight(m) {
@@ -37,12 +46,12 @@ export function bot(w, c, classId) {
     if (a) world.combat.cast(p, a.id, a.target === 'ally' ? p.id : m.id);
   }
   const npc = (id) => [...world.entities.values()].find((e) => e.npc === id), dist = (o) => Math.hypot(o.x - p.x, o.z - p.z);
-  const talk = (id, then) => { const e = npc(id); if (dist(e) > 3) return go(e.x, e.z + 1.5); if (wait < world.now) { c.send({ t: 'interact', id: e.id }); then?.(); wait = world.now + TALK; } };
+  const talk = (id, then) => { const e = npc(id);     if (dist(e) > 3) return walk(e.x, e.z + 1.5); if (wait < world.now) { c.send({ t: 'interact', id: e.id }); then?.(); wait = world.now + TALK; } };
   // по косата и падналото ребро: x на стана + отместване
   const O = POIS.ongal, HEAD = [[O.x + 142, spineZ(O.x + 142)]], ALONG = []; for (let x = O.x + 147; x <= FALLEN.x; x += 5) ALONG.push([x, spineZ(x)]); ALONG.push([FALLEN.x, FALLEN.z + 1.2]);
   const direct = (x, z) => { const d = Math.hypot(x - p.x, z - p.z); if (d < 0.8) return true; const s = Math.min(d, 4.5 * 0.05); p.yaw = Math.atan2(x - p.x, z - p.z); put(p.x + (x - p.x) / d * s, p.z + (z - p.z) / d * s); return false; };
   let trail = null; const follow = (pts) => { if (!trail || trail.key !== pts) { trail = { key: pts, i: 0 }; } while (trail.i < pts.length && direct(...pts[trail.i])) trail.i++; return trail.i >= pts.length; };
-  const UP = [...ALONG, [FALLEN.x1, FALLEN.z1], [GNEZDO.x, GNEZDO.z]], DOWN = [...UP].reverse().concat(HEAD), onBones = () => p.x > O.x + 143 && Math.abs(p.z - O.z + 12) < 45;
+  const UP = [...ALONG, [FALLEN.x1, FALLEN.z1], [GNEZDO.x, GNEZDO.z]], DOWN = [...UP].reverse().concat(HEAD, [[O.x + 136, HEAD[0][1]]]), onBones = () => p.x > O.x + 140.5 && Math.abs(p.z - O.z + 12) < 45;
   function step() {
     if (!M.hit && p.damageDone) M.hit = world.now - t0; const q = (id) => p.quests.active.find((a) => a.id === id);
     if (p.dead) { if (!p.wasDown) { p.wasDown = true; M.deaths++; } c.send({ t: 'respawn' }); if (!p.dead) p.wasDown = false; trail = null; return; }
@@ -51,15 +60,15 @@ export function bot(w, c, classId) {
     if (p.ride) return; const m = foes()[0], near = m && dist(m);
     if (m && (m.target === p.id && !onBones() || near < (far ? 28 : 14))) { if (!M.hit && near < (far ? 24 : 3.2)) M.hit = world.now - t0; return fight(m); }
     if (p.hp < p.maxHp * 0.7 && p.combatUntil <= world.now) { if (world.now > ate) { ate = world.now + 20000; eat(true); } if (p.hp < p.maxHp * 0.5) return; }
-    if (q('q_n_rog')) return q('q_n_rog').ready ? talk('ohsun', () => c.send({ t: 'quest', op: 'complete', id: 'q_n_rog', pick: 0 })) : go(POIS.ongal_val.x + 1, POIS.ongal_val.z - 4);
+    if (q('q_n_rog')) return q('q_n_rog').ready ? talk('ohsun', () => c.send({ t: 'quest', op: 'complete', id: 'q_n_rog', pick: 0 })) : walk(POIS.ongal_val.x + 1, POIS.ongal_val.z - 4);
     if (p.inventory.some((s) => s?.item.startsWith('on_') && ITEMS[s.item].slot === 'weapon')) c.send({ t: 'equip', inv: p.inventory.findIndex((s) => s?.item.startsWith('on_')) });
-    if (q('q_n_senkya')) { if (!q('q_n_senkya').progress[0]) return go(PATEKA.x, PATEKA.z); return onBones() ? follow(UP) : go(...HEAD[0]); }
-    if (q('q_n_gnezdo')) return onBones() ? follow(UP) : go(...HEAD[0]);
+    if (q('q_n_senkya')) { if (!q('q_n_senkya').progress[0]) return walk(PATEKA.x, PATEKA.z); return onBones() ? follow(UP) : walk(...HEAD[0]); }
+    if (q('q_n_gnezdo')) return onBones() ? follow(UP) : walk(...HEAD[0]);
     if (onBones()) return follow(DOWN); trail = null;
     if (q('q_n_ogan') && !q('q_n_ogan').progress[0]) return talk('tamira');
     if (q('q_n_ime') && M.baby && !p.zmeyche.name) c.send({ t: 'zmeyche', op: 'name', name: 'Искра' });
     if (q('q_n_polet') && !p.zmeyche.name && world.now - p.awake > 12000) c.send({ t: 'zmeyche', op: 'name', name: 'Искра' });
-    if (q('q_n_ogan') || q('q_n_ime') || q('q_n_polet')) return go(OGAN.x + 2, OGAN.z + 2);
+    if (q('q_n_ogan') || q('q_n_ime') || q('q_n_polet')) return walk(OGAN.x + 2, OGAN.z + 2);
     if (!M.end && world.now > wait) talk('ohsun', () => c.send({ t: 'quest', op: 'accept', id: 'q_n_senkya' }));
   }
   return { p, M, step, get done() { return !!M.end; } };
