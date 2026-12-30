@@ -124,7 +124,7 @@ export function zmeychePose(P, s, dt) {
   const ey = Math.max(-0.42, Math.min(0.42, (wy - s.hy) * 0.9)), ep = Math.max(-0.30, Math.min(0.30, (wp - s.hp) * 0.9));
   // --- мигане ---
   s.blinkT -= dt; let bl = 0; if (s.blinkT < 0.17) { bl = S(Math.max(0, Math.min(1, 1 - s.blinkT / 0.17)) * Math.PI); if (s.blinkT <= 0) s.blinkT = Math.abs(S(t * 13.7)) < 0.18 ? 0.26 : 1.6 + 2.8 * Math.abs(S(t * 5.3)); }
-  const lid = Math.max(bl, sl, 0.22 * sad), happy = Math.max(joy * 0.85, 0.12 * sit);
+  const lid = Math.max(bl, sl, 0.22 * sad), happy = Math.max(joy * 0.85, 0.12 * sit); s.zLid = lid; s.zHap = happy;
   // --- тяло ---
   const br = S(t * lerp(lerp(3.0, 6.5, run), 1.5, sl)), hop = Math.abs(S(s.phase * Math.PI)), ph = s.phase * TAU, jh = joy * Math.abs(S(t * 7.4)), shiver = fear * 0.012 * S(t * 46);
   P.t[0] += shiver; P.t[1] += 0.006 * br * (1 - run) - 0.075 * sit - 0.115 * sl - 0.05 * fear + run * (0.13 * hop - 0.03) + 0.34 * jh + fly * 0.05 * S(t * 11);
@@ -136,7 +136,7 @@ export function zmeychePose(P, s, dt) {
   for (const [sd, n] of [[1, 'L'], [-1, 'R']]) {
     about(P, B['lu' + n], sd, lerp(-0.62 + 0.24 * sad - 0.18 * fear + ep * 0.6, lerp(0.78, 0.36, sl), lid)); about(P, B['ld' + n], sd, lerp(1.15, 0.10, Math.max(happy, sl * 0.80))); P.setE(B['eye' + n], ep, ey, 0); for (const b of ['eye', 'lu', 'ld']) { const i = B[b + n] * 3, k = 0.085 * sl + 0.022 * bl * aw; P.s[B[b + n]] = 1 - 0.10 * sl; P.t[i] -= sd * k * S(EYAW); P.t[i + 1] -= 0.012 * sl; P.t[i + 2] -= k * C(EYAW); }
     P.setE(B['ear' + n], 0, sd * (0.35 * run + 0.75 * fear + 0.3 * fly), sd * (0.10 + 0.07 * S(t * 2.1 + sd) - 0.95 * sad - 0.35 * fear - 0.75 * sl + 0.22 * joy + run * 0.28 * S(ph + 1.2) + (bl > 0.5 ? 0.08 : 0)));
-    const flap = Math.max(fly, joy * 0.9, run * 0.35 * (S(t * 1.3 + s.seed) > 0 ? 1 : 0)), f = S(t * (fly > 0.5 ? 25 : 19)); P.setE(B['wa' + n], -0.1 * flap, sd * lerp(0.75, 0.05, flap), sd * (lerp(0.35, 0.18, flap) + 0.80 * flap * f - 0.35 * sl + 0.03 * br)); P.setE(B['wb' + n], 0, sd * lerp(0.45, 0.0, flap), sd * (-0.25 + 0.45 * flap * S(t * (fly > 0.5 ? 25 : 19) - 1.1)));
+    const flap = Math.max(fly, joy * 0.9, run * 0.35 * (S(t * 1.3 + s.seed) > 0 ? 1 : 0)), f = S(t * (fly > 0.5 ? 25 : 19)); s.zFlap = flap; s.zBeat = f; s.zBeat1 = S(t * (fly > 0.5 ? 25 : 19) - 1.1); P.setE(B['wa' + n], -0.1 * flap, sd * lerp(0.75, 0.05, flap), sd * (lerp(0.35, 0.18, flap) + 0.80 * flap * f - 0.35 * sl + 0.03 * br)); P.setE(B['wb' + n], 0, sd * lerp(0.45, 0.0, flap), sd * (-0.25 + 0.45 * flap * S(t * (fly > 0.5 ? 25 : 19) - 1.1)));
   }
   // --- лапи: тича на тромави подскоци, предните и задните почти по двойки ---
   for (const [n, o, rear, sd] of [['FL', 0, 0, 1], ['FR', 0.13, 0, -1], ['RL', 0.50, 1, 1], ['RR', 0.61, 1, -1]]) {
