@@ -1,4 +1,5 @@
 // Админски панел за проба: само за домакина (местна връзка) и за играта сам. Сървърът решава кой е админ (meta.admin), никога клиентът.
+import { randomName } from '../../shared/names.js';
 import { slotsOf, EQUIP_SLOTS, MAX_LEVEL, PROF_MAX, POIS_, CITIES_ } from './refs.js';
 import { CLASSES, ITEMS, MOBS, PROFESSIONS, QUESTS } from '../../shared/data/index.js';
 import { DUNGEONS, DUNGEON_X } from '../../shared/dungeons.js';
@@ -89,6 +90,29 @@ export function installAdmin(G) {
       const boss = world.ai?.summon(def.id, o.x, o.z, p); if (boss) world.emitAll({ k: 'boss', id: boss.id, mob: def.id, poi: o.id });
     },
     bots(s, p, m) { if (!isInt(m.n, 0, BOTS_MAX)) return; const n = G.bots(p, m.n); world.toast(p, n ? tx('Идват пробни играчи: общо {n}. Отиват си сами след 15 минути.', { n }) : tx('Пробните играчи си тръгнаха.')); },
+    /** Нарушител на правилата (docs/PRAVILA.md): спира и пуска чата на акаунта му; остава и след рестарт. */
+    quiet(s, p, m) {
+      const q = world.players.get(m.id), acc = q?.session?.account; if (!acc || q === p) return s.error(tx('Няма такъв герой в играта.'));
+      if (acc.quiet) delete acc.quiet; else acc.quiet = true;
+      world.toast(p, acc.quiet ? tx('Чатът на {name} е спрян.', { name: q.name }) : tx('Чатът на {name} е пуснат.', { name: q.name }), 'info'); world.toast(q, acc.quiet ? tx('Чатът ти е спрян заради нарушени правила. Можеш да пишеш само на дружината си.') : tx('Чатът ти е пуснат отново.'), 'info');
+    },
+    /** Спира акаунта: излиза веднага и не може да влезе. Връща се с op 'unban' и името на акаунта. */
+    ban(s, p, m) {
+      const q = world.players.get(m.id), t = q?.session, acc = t?.account; if (!acc || q === p) return s.error(tx('Няма такъв герой в играта.'));
+      acc.banned = true; world.toast(p, tx('Акаунтът {name} е спрян.', { name: acc.user }), 'info'); t.error(tx('Този акаунт е спрян заради нарушени правила. Въпроси: zemya681@agentmail.to'), 'banned'); t.drop();
+    },
+    unban(s, p, m) {
+      const acc = G.accounts.get(String(m.name ?? '').normalize('NFC').toLowerCase()); if (!acc?.banned) return s.error(tx('Няма такъв спрян акаунт.'));
+      delete acc.banned; world.toast(p, tx('Акаунтът {name} е пуснат отново.', { name: acc.user }), 'info');
+    },
+    /** Обидно име: героят получава случайно. */
+    rename(s, p, m) {
+      const q = world.players.get(m.id); if (!q?.charId || q === p || G.names.get(q.name.toLowerCase()) !== q.charId) return s.error(tx('Няма такъв герой в играта.'));
+      let n; for (let i = 0; i < 200; i++) { n = randomName(q.race, q.look?.sex, 'bg'); if (!G.names.has(n.toLowerCase())) break; n = null; } if (!n) return;
+      const old = q.name, c = G.chars.get(q.charId); G.names.delete(old.toLowerCase()); G.names.set(n.toLowerCase(), q.charId);
+      for (const o of new Set([q, c])) if (o) { o.name = n; delete o.trueName; }
+      world.toast(p, tx('{old} вече се казва {name}.', { old, name: n }), 'info'); world.toast(q, tx('Името на героя ти беше сменено заради нарушени правила. Вече е {name}.', { name: n }), 'info');
+    },
     kill(s, p) { const e = world.entities.get(p.target); if (e?.kind === 'mob' && !e.dead) world.combat.dealDamage(p, e, e.maxHp * 50, {}); },
     item(s, p, m) { if (!own(ITEMS, m.item)) return; if (addItem(p.inventory, m.item, isInt(m.qty, 1, 100) ? m.qty : 1)) s.error(tx('Раницата е пълна.')); G.invChanged(p); },
     quest(s, p, m) {

@@ -148,7 +148,8 @@ export function installAccounts(G) {
   const wrong = new Map(), WAIT = tx('Твърде много грешни опити за този акаунт. Изчакай минута и пробвай пак.');
   const held = (s, key) => { const w = wrong.get(key); return !!w && w.until > world.now && !accounts.get(key)?.seenFrom?.has(s.ip); };
   const miss = (key) => { if (wrong.size > 5000) for (const [k, v] of wrong) if (v.until < world.now - 36e5) wrong.delete(k); const w = wrong.get(key) || { n: 0, until: 0 }; if (w.until && world.now - w.until > 36e5) w.n = 0; w.n++; w.until = w.n >= 10 ? world.now + Math.min(60e3, 5e3 * 2 ** Math.min(4, w.n - 10)) : world.now; wrong.set(key, w); };
-  function login(s, acc, proved = true) { // proved: доказал е паролата или ключа; жетонът само продължава сесия и не нулира грешните опити
+  function login(s, acc, proved = true) {
+    if (acc.banned) return s.error(tx('Този акаунт е спрян заради нарушени правила. Въпроси: zemya681@agentmail.to'), 'banned'); // proved: доказал е паролата или ключа; жетонът само продължава сесия и не нулира грешните опити
     if (proved) wrong.delete(acc.key); if (!acc.seenFrom) Object.defineProperty(acc, 'seenFrom', { value: new Set() }); /* само в паметта, не се записва */ acc.seenFrom.add(s.ip); if (acc.seenFrom.size > 8) acc.seenFrom.delete(acc.seenFrom.values().next().value);
     const old = online.get(acc.key);
     if (old && old !== s) { old.error(tx('Влязоха в акаунта ти от друго място.'), 'replaced'); old.drop(); }

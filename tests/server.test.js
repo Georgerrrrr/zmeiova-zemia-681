@@ -721,3 +721,15 @@ test('живият кръг: общият такт пази всички наб�
   L[1].send({ t: 'attack', on: true }); assert.equal(L[1].p.horo, null, 'който удря, пуска ръцете'); L[0].send({ t: 'horoHit', at: clock.t + 5000 }).send({ t: 'horoHit', at: 'x' }).send({ t: 'horoHit' });
   beat(25000, L, 400); assert.equal(krag(L[0]), 0, 'извън такта силата угасва');
 });
+
+test('нарушител: само админ спира чата му и сменя обидно име; спреният чат остава в записа, а дружината се чува', () => {
+  const store = memory(), { game, client, world } = setup(store), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел');
+  b.send({ t: 'admin', op: 'quiet', id: a.p.id }); assert.match(b.err(), /домакина/); assert.ok(!a.p.session.account.quiet);
+  b.p.session.admin = true; b.send({ t: 'admin', op: 'quiet', id: b.p.id }); assert.ok(!b.p.session.account.quiet, 'не себе си'); b.send({ t: 'admin', op: 'quiet', id: 'няма' }); assert.match(b.err(), /Няма такъв/);
+  b.send({ t: 'admin', op: 'quiet', id: a.p.id }); a.send({ t: 'chat', ch: 'world', text: 'чува ли се' }); assert.match(a.err(), /спрян/); assert.ok(!b.of('chat').some((m) => m.text === 'чува ли се'));
+  assert.equal(a.p.session.account.quiet, true); game.save(); assert.ok(store.load().accounts.some((x) => x.quiet === true));
+  b.send({ t: 'admin', op: 'quiet', id: a.p.id }); a.send({ t: 'chat', ch: 'world', text: 'пак' }); assert.ok(b.of('chat').some((m) => m.text === 'пак'));
+  b.send({ t: 'admin', op: 'rename', id: a.p.id }); assert.notEqual(a.p.name, 'Кубрат'); assert.ok(world.players.has(a.p.id)); const c = client().enter('igrach3', 'Кубрат'); assert.equal(c.p.name, 'Кубрат', 'старото име е свободно');
+  b.send({ t: 'admin', op: 'ban', id: c.p.id }); const d = client(); d.send({ t: 'auth', mode: 'login', user: 'igrach3', pass: 'tri-dumi-tuk1' }); assert.match(d.err(), /спрян/);
+  b.send({ t: 'admin', op: 'unban', name: 'igrach3' }); assert.ok(!JSON.stringify((game.save(), store.load().accounts)).includes('banned'));
+});

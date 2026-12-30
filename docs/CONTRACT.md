@@ -126,6 +126,7 @@ vendor {npc,op:'buy'|'sell',item?|inv?,qty}
 travel {npc,to:cityId}   mount {on}   learnProf {npc,prof}   forgetProf {prof}   talent {id | ids:[по една точка на място, всичко или нищо]}   resetTalents {}   setBar {bar:[abilityId|'item:<id>'|null × 10 или 20]}   respawn {}
 deleteAccount {sure:true, pass | app}   // само официалният свят, §28; отговор accountGone {late?} и затваряне
 admin {op,…}   // проба: само s.admin (домакинът по местен адрес или играта сам) или s.owner (собственикът на официалния свят, sobstvenik.txt); виж server/game/admin.js; welcome носи admin:bool; {op:'fly',on} → you.fly: движението е до FLY_SPEED и FLY_TOP, без падане и без враговете да го нападат; изключването и всяко пренасяне го свалят на земята; {op:'bots',n 0..50} → пробни играчи около героя (server/game/bots.js): без акаунт, никога в записа, не се броят за истински при обновяване, отиват си след 15 минути; 0 ги маха; при излизане всеки оставя ред в save-official/probni.jsonl (път, препречвания, връщания, такт)
+admin {op:'quiet'|'rename'|'ban',id} | {op:'unban',name}   // нарушители на docs/PRAVILA.md: acc.quiet (само дружина), случайно име, acc.banned (грешка 'banned' при вход)
 chat {ch:'say'|'world'|'party'|'whisper',text,to?}   emote {id:'wave'|'dance'|'cheer'|'bow'|'sit'}   // dance: 60 s право хоро; E player.horo = {x,z,r,a0,t0,slot,n,still,yaw,ver} или null, такт и места в shared/horo.js
 friend {id,code}   // код от лаунчера за друг играч → friendAsk {from,code}
 party {op:'invite'|'accept'|'decline'|'leave'|'kick',name?}   pvp {on}   ping {c}

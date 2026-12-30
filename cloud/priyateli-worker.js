@@ -1,6 +1,7 @@
 // Приятелите в лаунчера на „681: Земя на змейове“: кой е онлайн, кой е пуснал свят и запознаване на два компютъра за пряка връзка.
 // Cloudflare Worker с един Durable Object (безплатният план стига). Качва се от .github/workflows/priyateli.yml. Тайни тук няма.
 // Играта не минава оттук: минават само имена, състояние и по едно писмо от двете страни при влизане (WebRTC).
+import { PAGES } from './priyateli-stranici.js';
 const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u, NAME_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}(#\d{1,2})?$/u, KEY_RE = /^[0-9a-f]{64}$/;
 const LINK_RE = /^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9-]+)*\.trycloudflare\.com$/;
 const HOME_RE = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/; // официалният свят може да има и постоянен адрес: пази го подписът на сървъра
@@ -22,6 +23,7 @@ export default {
   async fetch(req, env) {
     const at = new URL(req.url).pathname, code = at.startsWith('/p/') ? at.slice(3) : '';
     if (CODE_RE.test(code)) return new Response(page(code), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer' } });
+    if (Object.hasOwn(PAGES, at)) return new Response(PAGES[at], { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'public, max-age=3600' } }); // поверителност и правила
     if (at === '/official') return env.ZALA.get(env.ZALA.idFromName('1')).fetch(req);
     if (at === '/kopie' || at.startsWith('/kopie/')) return env.SKLAD.get(env.SKLAD.idFromName('1')).fetch(req);
     if (at !== '/ws') return new Response('681: услугата за приятели работи.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });

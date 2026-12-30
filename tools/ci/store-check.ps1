@@ -20,4 +20,11 @@ $id = [Pusni]::Go("$($p.PackageFamilyName)!LandOfDragons", '--remote-debugging-p
 node tools/ci/store-check.mjs "$env:LOCALAPPDATA\Packages\$($p.PackageFamilyName)"; $code = $LASTEXITCODE
 Get-Process ZemiaNaZmeiove -ErrorAction SilentlyContinue | Stop-Process -Force
 if ($code) { exit $code }
+# Без интернет: Microsoft отказва приложения, които тогава падат или мълчат. Играта сам трябва да върви.
+$exe = Join-Path $p.InstallLocation 'app\ZemiaNaZmeiove.exe'; if (-not (Test-Path $exe)) { throw "няма $exe" }
+New-NetFirewallRule -DisplayName proba-bez-net -Direction Outbound -Action Block -Program $exe -RemoteAddress Internet | Out-Null; Start-Sleep 2
+$id = [Pusni]::Go("$($p.PackageFamilyName)!LandOfDragons", '--remote-debugging-port=9333 --enable-unsafe-swiftshader'); Write-Host "без интернет: $id"
+node tools/ci/store-check.mjs "$env:LOCALAPPDATA\Packages\$($p.PackageFamilyName)" offline; $code = $LASTEXITCODE
+Get-Process ZemiaNaZmeiove -ErrorAction SilentlyContinue | Stop-Process -Force; Remove-NetFirewallRule -DisplayName proba-bez-net
+if ($code) { exit $code }
 Get-AppxPackage RAYNINO.681LandofDragons | Remove-AppxPackage; Write-Host 'маха се чисто'

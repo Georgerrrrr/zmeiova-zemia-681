@@ -46,6 +46,7 @@ export const report = {
   id: 'report', title: T('Докладвай проблем'), icon: 'scroll', cls: 'w-report',
   build(ctx) {
     const { state, net, actions } = ctx, el = h('div', { class: 'col scroll' });
+    let about = null; // докладван играч: {name, said}
     let shown = false, kind = 'bug', info = null, shot = null, url = null, own = false, busy = false, turn = 0, last = null; // last: {of, id, body}: същият текст при нов опит носи същия номер и не се записва втори път
     const left = h('small', { class: 'dim' }), said = h('p', { class: 'bad', role: 'alert', hidden: true });
     const text = h('textarea', { class: 'inp', maxLength: MAX_TEXT, rows: 6, 'aria-label': T('Описание'), oninput: count });
@@ -60,7 +61,7 @@ export const report = {
     function setShot(b) { if (url) URL.revokeObjectURL(url); shot = b; url = b ? URL.createObjectURL(b) : null; if (url) img.src = url; else img.removeAttribute('src'); attach.checked = !!b; look(); }
     function kinds() {
       fill(seg, [['bug', T('Проблем')], ['idea', T('Идея')]].map(([k, t]) => h('button', { type: 'button', class: k === kind ? 'on' : '', 'aria-pressed': String(k === kind), onclick: () => { kind = k; kinds(); text.focus(); } }, t)));
-      text.placeholder = kind === 'bug' ? T('Какво се случи? Какво правеше точно преди това?') : T('Какво би направило играта по-хубава?');
+      text.placeholder = about ? T('Какво направи или написа този играч?') : kind === 'bug' ? T('Какво се случи? Какво правеше точно преди това?') : T('Какво би направило играта по-хубава?');
     }
     async function choose(f) { const me = ++turn; say(''); try { const b = await shrink(f); if (me === turn && shown) { own = true; setShot(b); } } catch { if (me === turn && shown) { say(T('Тази картинка не може да се отвори. Избери jpg, png или webp.')); ctx.sfx('error'); } } }
     /** Ctrl+V: картинка от клипборда (Win+Shift+S, Print Screen, копирана картинка) става снимка на доклада; текстът си се поставя както винаги. */
@@ -72,20 +73,21 @@ export const report = {
     /** Светът се снима в същия миг, в който е натиснат F2: прозорците не са в картината. */
     async function shoot() { const me = ++turn; own = false; let p = null; try { p = actions.snapshot(); } catch { /* без снимка */ } setShot(null); try { let b = await p; if (b && b.size > MAX_JPG) b = await shrink(b); if (me === turn && shown && !own) setShot(b || null); } catch { /* без снимка */ } }
     function form() {
-      fill(el, seg, text, left, h('div', { class: 'rrow' }, pic, h('div', { class: 'col' }, h('label', { class: 'check' }, attach, T('Прикачи снимка')), btn(T('Избери друга картинка'), () => file.click(), 'small'), h('small', { class: 'dim' }, T('или направи скрийншот и натисни Ctrl+V тук')), file)),
+      fill(el, about ? h('p', { class: 'rwho' }, T('Докладваш {name}. Прилагат се последните му редове от чата.', { name: about.name })) : seg, text, left, h('div', { class: 'rrow' }, pic, h('div', { class: 'col' }, h('label', { class: 'check' }, attach, T('Прикачи снимка')), btn(T('Избери друга картинка'), () => file.click(), 'small'), h('small', { class: 'dim' }, T('или направи скрийншот и натисни Ctrl+V тук')), file)),
         h('small', { class: 'dim' }, T('С доклада се пращат още: името, нивото и мястото на героя, поръките и целта му, версията, качеството и бързината на картината, видеокартата, езикът и последните грешки. Без пароли и адреси.')), said, h('div', { class: 'acts end' }, save, send));
       kinds(); count(); look();
     }
-    function done(t, id) { fill(el, h('div', { class: 'rdone', role: 'status' }, h('h3', { class: 'good' }, t), id ? h('p', { class: 'dim' }, T('Номер: {id}', { id })) : null, h('div', { class: 'acts' }, btn(T('Още един доклад'), () => { form(); shoot(); text.focus(); }), btn(T('Затвори'), () => ctx.close('report'), 'gold')))); }
+    function done(t, id) { fill(el, h('div', { class: 'rdone', role: 'status' }, h('h3', { class: 'good' }, t), id ? h('p', { class: 'dim' }, T('Номер: {id}', { id })) : null, h('div', { class: 'acts' }, btn(T('Още един доклад'), () => { about = null; form(); shoot(); text.focus(); }), btn(T('Затвори'), () => ctx.close('report'), 'gold')))); }
     async function submit() {
       if (busy) return; const t = text.value.trim();
       if (!t) { say(T('Напиши с няколко думи какво се случи.')); text.focus(); return; }
+      const full = about ? ['player: ' + about.name, t, ...about.said.map((x) => `> ${x}`)].join('\n').slice(0, MAX_TEXT) : t;
       const to = state.solo ? null : net.report; if (!state.solo && !to) { say(LOST); return; }
       busy = true; send.disabled = text.disabled = true; send.lastChild.textContent = T('Праща се…'); say(''); let bad = null, id = null, waits = false, offer = false, blocked = false;
       try {
-        const body = JSON.stringify({ kind, text: t, info, shot: look() ? await base64(shot) : null });
+        const body = JSON.stringify({ kind: about ? 'bug' : kind, text: full, info, shot: look() ? await base64(shot) : null });
         if (state.solo && REPORT_URL) {
-          const of = kind + t; last = { of, id: last?.of === of ? last.id : newId(), body };
+          const of = kind + full; last = { of, id: last?.of === of ? last.id : newId(), body };
           const r = await toReceiver(last.id, JSON.stringify({ id: last.id, ...JSON.parse(body) }));
           if (r.blocked) { blocked = true; toFile(body); } else if (r.bad) { bad = r.bad; offer = true; } else { id = r.id; last = null; }
         } else if (state.solo) toFile(body);
@@ -102,7 +104,7 @@ export const report = {
     }
     return {
       el, refresh() {},
-      open() { if (shown) return; shown = true; document.addEventListener('paste', paste, true); if (busy) return; try { info = actions.reportInfo(); } catch { info = {}; } shoot(); say(''); form(); text.focus(); },
+      open(o) { if (shown) return; shown = true; about = o?.player || null; document.addEventListener('paste', paste, true); if (busy) return; try { info = actions.reportInfo(); } catch { info = {}; } shoot(); say(''); form(); text.focus(); },
       close() { shown = false; document.removeEventListener('paste', paste, true); if (!busy) { turn++; setShot(null); } },
     };
   },

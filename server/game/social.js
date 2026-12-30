@@ -100,6 +100,7 @@ export function installSocial(G) {
     // eslint-disable-next-line no-control-regex
     const text = m.text.replace(/[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2060-\u2069\ufeff]/g, ' ').trim().slice(0, 240);
     if (!text) return;
+    if (s.account?.quiet && m.ch !== 'party') return s.error(tx('Чатът ти е спрян заради нарушени правила. Можеш да пишеш само на дружината си.'), 'quiet');
     if (!(s.chatB ||= bucket(0.8, 6))(world.now)) return s.error(tx('Говориш твърде бързо.'), 'rate');
     const msg = { t: 'chat', ch: m.ch, from: p.name, text, id: p.id };
     if (m.ch === 'say') { for (const q of world.nearby(p.x, p.z, SAY_RANGE, (e) => e.kind === 'player')) world.send(q, msg); }
