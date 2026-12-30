@@ -63,7 +63,7 @@ function askStop(n) { $('leaveText').textContent = `${n === 1 ? 'Вътре им
 /** Кое се вижда: вход, избор как да играеш или „Светът ти работи“. */
 async function refresh() {
   const i = await api.info(); if (!i.ok) return fail(i.error);
-  wake.lang(i.lang); $('version').textContent = `Версия ${i.version}`; hosting = i.hosting; $('signin').hidden = !!i.account; $('home').hidden = $('account').hidden = !i.account; $('accName').textContent = i.account || ''; $('accMenu').hidden = true; $('accOpen').setAttribute('aria-expanded', 'false');
+  wake.lang(i.lang); $('gfx').value = i.gfx; $('lang').value = i.lang; $('version').textContent = `Версия ${i.version}`; hosting = i.hosting; $('signin').hidden = !!i.account; $('home').hidden = $('account').hidden = !i.account; $('accName').textContent = i.account || ''; $('accMenu').hidden = true; $('accOpen').setAttribute('aria-expanded', 'false');
   $('playForm').hidden = $('join').hidden = !!hosting; $('hosting').hidden = !hosting; if (hosting) showLink(hosting.link);
   if (wanted === null) { wanted = i.mode || 'solo'; pick(wanted === 'official' && !official ? 'solo' : wanted); }
   $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
@@ -146,6 +146,7 @@ function showNet(i) {
   }));
 }
 async function saveNet(o) { const r = await run('', () => api.net(o)), i = await api.info(); if (i.ok) showNet(i); $('netText').textContent = r ? (hosting ? 'Записано. Важи от следващото пускане на света.' : 'Записано.') : ''; }
+$('gfx').onchange = (e) => api.look({ gfx: e.target.value }); $('lang').onchange = (e) => { api.look({ lang: e.target.value }); wake.lang(e.target.value); };
 $('lan').onchange = (e) => saveNet({ lan: e.target.checked }); $('portForm').onsubmit = (e) => { e.preventDefault(); saveNet({ port: $('port').value }); };
 
 /** Обновяването е на големия бутон: „Обнови“, напредък, пак „Играй“. На входа и докато светът ни работи, където го няма, е малкият бутон до текста. */

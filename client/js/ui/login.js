@@ -29,9 +29,13 @@ export function createLogin(ctx) {
   const gfx = pickBox(T('Графика'), [['low', T('Бърза')], ['medium', T('Средна')], ['high', T('Красива')], ['ultra', T('Ултра')]].map(([k, t]) => [k, T('Графика: {name}', { name: t })]), state.settings.quality, (k) => actions.setSetting('quality', k));
   const full = btn('', () => toggleFullscreen(), 'small'), quit = btn(inApp ? T('Към началния екран') : T('Изход'), () => (inApp ? actions.exit() : back()), 'small'), shut = inApp ? btn(T('Затвори играта'), () => actions.quit(), 'small') : null;
   const acct = btn(T('Акаунт'), () => { msg.textContent = ''; ctx.sheet(T('Акаунт'), accountForm(ctx, (t) => { msg.textContent = t; })); }, 'small', 'person'); // само в официалния свят, след входа
-  const langs = state.isTouch ? h('div', { class: 'langs2' }, acct, langSwitch((l) => actions.setLang(l))) : h('div', { class: 'topbar' }, acct, gfx, pickBox(T('Език'), LANGS, LANG, (l) => actions.setLang(l)), canFullscreen() ? full : null, quit, shut);
-  const paintBar = () => { gfx.value = state.settings.quality; fill(full, h('span', null, isFullscreen() ? T('Излез от цял екран') : T('Цял екран'))); quit.hidden = !inApp && view === 'login'; acct.hidden = !state.official || view === 'login'; }; // в браузър от входа няма накъде да се излезе
+  // При героите горе вдясно има само едно копче; останалото е в менюто под него. На екрана за вход менюто стои разгънато.
+  const opened = (v) => { langs.classList.toggle('open', v); gear.setAttribute('aria-expanded', String(v)); };
+  const gear = h('button', { type: 'button', class: 'ib gear', 'aria-label': T('Настройки'), title: T('Настройки'), 'aria-expanded': 'false', onclick: () => opened(!langs.classList.contains('open')) }, ico('gear'));
+  const langs = state.isTouch ? h('div', { class: 'langs2' }, acct, langSwitch((l) => actions.setLang(l))) : h('div', { class: 'topbar' }, gear, h('div', { class: 'tbm' }, acct, state.launcher ? null : gfx, state.launcher ? null : pickBox(T('Език'), LANGS, LANG, (l) => actions.setLang(l)), canFullscreen() ? full : null, quit, shut));
+  const paintBar = () => { gfx.value = state.settings.quality; fill(full, h('span', null, isFullscreen() ? T('Излез от цял екран') : T('Цял екран'))); quit.hidden = !inApp && view === 'login'; acct.hidden = state.launcher || !state.official || view === 'login'; }; // в браузър от входа няма накъде да се излезе
   bus.on('settings', paintBar); onAppScreen(paintBar); document.addEventListener('fullscreenchange', paintBar);
+  document.addEventListener('pointerdown', (e) => { if (!langs.contains(e.target)) opened(false); }); langs.addEventListener('keydown', (e) => { if (e.key === 'Escape' && langs.classList.contains('open')) { e.stopPropagation(); opened(false); gear.focus(); } }); langs.addEventListener('click', (e) => { if (e.target.closest('.btn')) opened(false); });
   let watch = null; const stopPv = () => { watch?.disconnect(); watch = null; pv?.dispose(); pv = null; actions.menuShot?.(false); };
   /** Сцената е зад целия екран; тук казваме колко от нея закриват панелите, за да стои героят в свободното място. */
   function frame(wrap, side, foot, top = () => 56) {
@@ -125,11 +129,11 @@ export function createLogin(ctx) {
       const intro = h('section', { class: 'greet' }, h('small', null, T('Лето 680')), h('h2', null, T('Твоята история започва тук')), h('p', null, T('Между Дунава и Хемус се срещат шест рода и всеки помни своя история. Избери своя и създай героя, с когото ще играеш.')), start);
       wrap.classList.add('hello'); wrap.append(intro); start.focus({ preventScroll: true });
     }
-    const names = [T('Род'), T('Призвание'), T('Облик')], ring = matchMedia('(min-width:1100px) and (min-height:640px)'), fit = frame(wrap, () => (step === 0 && ring.matches ? null : side), // родовете са в кръг около героя и той стои в средата
-       () => (step === 0 && ring.matches ? sexes : foot), () => (wrap.clientWidth < 760 ? 52 : step === 2 ? 116 : 132));
+    const names = [T('Род'), T('Призвание'), T('Облик')], ring = matchMedia('(min-width:1100px) and (min-height:640px)'), dock = matchMedia('(min-width:900px) and (min-height:560px)'), row = () => step === 1 && dock.matches, fit = frame(wrap, () => (step === 0 && ring.matches || row() ? null : side), // родовете са в кръг около героя, призванията са в редица под него и той стои в средата
+       () => (step === 0 && ring.matches ? sexes : row() ? pclass : foot), () => (wrap.clientWidth < 760 ? 52 : step === 2 ? 116 : 132));
     function paint() {
       wrap.dataset.step = step; fill(head, h('h2', null, HEAD[step][0]), h('p', null, HEAD[step][1])); fill(steps, names.map((t, i) => h('button', { type: 'button', class: i === step ? 'on' : '', 'aria-current': i === step ? 'step' : null, onclick: () => go(i) }, h('i', null, i + 1), t)));
-      const now = [prace, pclass, ed.el][step]; if (side.firstChild !== now) fill(side, now); info.hidden = step === 2 || !C.picked; next.hidden = step === 2 || !C.picked; born.hidden = nameBox.hidden = step !== 2; pv.drop();
+      const now = [prace, pclass, ed.el][step]; if (side.firstChild !== now) fill(side, now); info.hidden = step === 2 || !C.picked || step === 1 && !C.classId; next.hidden = info.hidden; born.hidden = nameBox.hidden = step !== 2; pv.drop();
       if (step === 0) { tileS.forEach((b, i) => on(b, 'mf'[i] === C.look.sex)); tileR.forEach(({ k, t, b, face }, i) => { on(b, C.picked && k === C.race); face.style.backgroundPosition = `${i * 20}% ${C.look.sex === 'f' ? 100 : 0}%`; t.show({ classId: 'none', race: k, look: k === C.race ? C.look : lookFor(k, C.look.sex), equip: BARE, view: 'race' }); }); }
       if (step === 1) { tileC.forEach((b, i) => on(b, ck[i] === C.classId)); ed.warm(); }
       if (step < 2) { if (C.picked) about(); show(); } else { if (!name.value) nameIt(); ed.build(); show(); }

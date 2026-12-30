@@ -91,6 +91,8 @@
 <dialog id="settings" aria-labelledby="settingsTitle">
   <div class="head"><h2 id="settingsTitle">Настройки</h2><button data-close aria-label="Затвори">×</button></div>
   <ul class="opts">
+    <li><label for="gfx">Графика<small>Важи при следващото влизане в играта</small></label><select id="gfx"><option value="auto">Избери вместо мен</option><option value="low">Бърза</option><option value="medium">Средна</option><option value="high">Красива</option><option value="ultra">Ултра</option></select></li>
+    <li><label for="lang">Език на играта<small lang="en">Game language</small></label><select id="lang"><option value="bg">Български</option><option value="en" lang="en">English</option></select></li>
     <li id="placeRow" hidden><span>Папка на играта<small id="placeShort"></small></span><button class="line" id="placeOpen">Премести</button></li>
     <li><span>Папка със записите<small>Героите и светът ти са там</small></span><button class="line" id="saves">Отвори</button></li>
     <li id="palsRow"><span>Списък с приятели<small id="palsNote"></small></span><button class="line" id="palsOpen">Изтрий</button></li>

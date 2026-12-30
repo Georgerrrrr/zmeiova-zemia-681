@@ -44,6 +44,7 @@ let accounts = null; // тръгва след 'ready': запомненият в
 let keepHeroes = async () => {}; // последната снимка от отворената игра; вика се преди всяко нейно затваряне
 
 const readPrefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } };
+const GFX = ['auto', 'low', 'medium', 'high', 'ultra'], pageLook = () => { const p = readPrefs(); return `gfx=${GFX.includes(p.gfx) ? p.gfx : ''}${p.lang === 'bg' || p.lang === 'en' ? `&lang=${p.lang}` : ''}`; };
 const writePrefs = (p) => { try { fs.writeFileSync(PREFS, JSON.stringify({ ...readPrefs(), ...p })); return true; } catch (e) { console.error('[настройки]', e.message); return false; } };
 
 /** До 0.3.65 порт се пазеше само при „С приятели“, а светът беше отворен за домашната мрежа. Който е бил домакин така, остава домакин и приятелите му влизат както досега. */
@@ -150,7 +151,7 @@ let friends = null, hidden = null, waiting = [];
 const tellFriendly = (o = {}) => { const w = gameWin; if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appfriends',{detail:${JSON.stringify({ on: friends?.state.state === 'on', ...o })}}))`).catch(() => {}); };
 const askFriendly = async (what) => { if (!friends) return; if (what === 'ask') { const r = await friends.code(true); tellFriendly(r.code ? { code: r.code } : { say: r.error }); } else { const r = await friends.use(what); tellFriendly({ say: r.error || (r.name ? `Вече сте приятели с ${r.name}. Виждаш го в началния екран.` : '') }); } };
 /** С кой герой играе човекът: чете се от играта и се вижда само от приятелите му. */
-setInterval(async () => { const w = gameWin; let h = null; if (w && !w.isDestroyed()) { try { h = await w.webContents.executeJavaScript(`(()=>{const s=window.__game?.state;return [s?.phase==='game'&&s.me?{name:String(s.me.name).slice(0,24),level:s.me.level|0}:null,document.documentElement.lang]})()`); } catch { return; } const lang = h[1] === 'en' ? 'en' : 'bg'; h = h[0]; if (lang !== (readPrefs().lang || 'bg')) writePrefs({ lang }); } friends?.play(h); }, 5000).unref();
+setInterval(async () => { const w = gameWin; let h = null; if (w && !w.isDestroyed()) { try { h = await w.webContents.executeJavaScript(`(()=>{const s=window.__game?.state;return [s?.phase==='game'&&s.me?{name:String(s.me.name).slice(0,24),level:s.me.level|0}:null,document.documentElement.lang,s?.settings?(s.settings.qualityPicked?s.settings.quality:'auto'):null]})()`); } catch { return; } const lang = h[1] === 'en' ? 'en' : 'bg'; const gfx = GFX.includes(h[2]) ? h[2] : null, P = readPrefs(); h = h[0]; if (lang !== (P.lang || 'bg')) writePrefs({ lang }); if (gfx && gfx !== (P.gfx || 'auto')) writePrefs({ gfx }); } friends?.play(h); }, 5000).unref();
 const tellWorld = () => friends?.world(server?.mode === 'host' && !!server.ready, link?.state === 'ready' ? link.url : null);
 const direct = createDirect({ port: () => (server?.mode === 'host' && server.ready ? server.port : 0), rtc: (o) => friends?.rtc(o), pipe: {
   send(cmd, o) { if (!hidden) { if (cmd !== 'dial' && cmd !== 'take') return; openHidden(); } if (waiting) waiting.push([cmd, o]); else hidden.webContents.send('direct', cmd, o); },
@@ -242,12 +243,12 @@ async function openGame(origin, guest = false, official = false) {
       const url = await officialAt(); if (!url || url === origin) return;
       const r = await session.defaultSession.fetch(url + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (!r.ok || String((await r.json()).id) !== world) return; // само същият свят
       if (win.isDestroyed() || !(await inPage('!!window.__game?.net.waiting'))) return; // върнал се е сам
-      await look(); console.log('[линк] официалният свят е на нов адрес'); origin = url; cameWith = w.hero; assets?.off(); assets = useLocalAssets(session.defaultSession, origin, () => ({ dir: GAME, version: shellApp.version })); await win.loadURL(origin + '/'); cameWith = null;
+      await look(); console.log('[линк] официалният свят е на нов адрес'); origin = url; cameWith = w.hero; assets?.off(); assets = useLocalAssets(session.defaultSession, origin, () => ({ dir: GAME, version: shellApp.version })); await win.loadURL(`${origin}/?${pageLook()}`); cameWith = null;
     } catch { /* още няма връзка: пак след малко */ } finally { moving = false; }
   }, 4000) : null;
   let kept = null; const keep = keepHeroes = () => (kept ||= Promise.race([inPage(LEAVE).catch(() => {}).then(look), new Promise((r) => setTimeout(r, 6000))])); // на бавна машина страницата отговаря след секунди
   win.on('close', (e) => { e.preventDefault(); keep().then(() => { if (!win.isDestroyed()) win.destroy(); }); });
-  let crashed = false; const page = () => win.loadURL(`${origin}/?v=${shellApp.version}-${Date.now().toString(36)}#host=${server.key}`);
+  let crashed = false; const page = () => win.loadURL(`${origin}/?v=${shellApp.version}-${Date.now().toString(36)}&${pageLook()}#host=${server.key}`);
   swap = {
     leave: () => Promise.race([inPage(`window.__game?.net.again()`).catch(() => {}).then(() => inPage(LEAVE)).catch(() => {}).then(look).then(() => inPage('window.__game?.net.close()')).catch(() => {}), new Promise((r) => setTimeout(r, 6000))]),
     /** Героят е записан, а страницата ще се смени: спира да рисува, за да остане процесорът за новия свят. */
@@ -303,13 +304,15 @@ async function adopt() {
 }
 handle('login', async (a) => { if (gameWin) throw new Error('Първо излез от играта.'); accounts.login(a && typeof a === 'object' ? a : {}); friends?.start(); try { await adopt(); } catch (e) { console.error('[герои]', e.message); } }, true);
 handle('logout', () => { if (gameWin) throw new Error('Първо излез от играта.'); if (server) throw new Error('Първо спри света си.'); accounts.logout(); friends?.stop(); }, true);
-handle('info', async () => ({ account: accounts.current()?.user || null, lastUser: readPrefs().lastUser || accounts.home().accounts[0]?.user || '', known: played, canKeep: accounts.canRemember(), version: shellApp.version, news: await news(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, lan: !!readPrefs().lan, addresses: lanAddresses(), mode: readPrefs().mode || null, lang: readPrefs().lang || 'bg', askStop, hosting: hostInfo(), friends: friends?.state }));
+handle('info', async () => ({ account: accounts.current()?.user || null, lastUser: readPrefs().lastUser || accounts.home().accounts[0]?.user || '', known: played, canKeep: accounts.canRemember(), version: shellApp.version, news: await news(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, lan: !!readPrefs().lan, addresses: lanAddresses(), mode: readPrefs().mode || null, lang: readPrefs().lang || 'bg', gfx: readPrefs().gfx || 'auto', askStop, hosting: hostInfo(), friends: friends?.state }));
 handle('friendAdd', async (name) => { const code = friendFrom([name]), r = code ? await friends.use(code) : await friends.add(String(name || '').trim().slice(0, 24)); if (r.error) throw new Error(r.error); return r; });
 handle('friendLink', async () => { const r = await friends.code(); if (r.error) throw new Error(r.error); const url = FRIENDS_WEB + r.code; clipboard.writeText(url); return url; });
 handle('friendAccept', (id) => { friends.accept(Number(id)); });
 handle('friendDrop', (id) => { friends.drop(Number(id)); });
 handle('friendsErase', async () => { const r = await friends.erase(); if (r.error) throw new Error(r.error); });
 handle('friendsBack', () => { signed(); friends.back(); });
+/** Графика и език от настройките на лаунчера; игралната страница ги взима от адреса си (client/js/core/state.js). */
+handle('look', (o) => { const p = {}; if (GFX.includes(o?.gfx)) p.gfx = o.gfx; if (o?.lang === 'bg' || o?.lang === 'en') p.lang = o.lang; if (Object.keys(p).length) writePrefs(p); });
 handle('mode', (m) => { if (MODES.includes(m)) writePrefs({ mode: m }); });
 handle('solo', async () => { signed(); const s = await startWorld('solo', DEFAULT_PORT); await openGame(`http://127.0.0.1:${s.port}`); }, true);
 /** С приятели: светът тръгва и домакинът влиза веднага; линкът се прави на заден план и идва в играта. */

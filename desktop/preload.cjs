@@ -6,6 +6,7 @@ contextBridge.exposeInMainWorld('app681', {
   logout: () => ipcRenderer.invoke('logout'),
   solo: () => ipcRenderer.invoke('solo'),
   host: () => ipcRenderer.invoke('host'),
+  look: (o) => ipcRenderer.invoke('look', o),
   mode: (m) => ipcRenderer.invoke('mode', m),
   net: (o) => ipcRenderer.invoke('net', o),
   keepWorld: () => ipcRenderer.invoke('keepWorld'),
