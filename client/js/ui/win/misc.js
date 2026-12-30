@@ -138,6 +138,7 @@ const CREDITS = [
   ['shield', T('Икони'), [T('Икони: game-icons.net, CC BY 3.0'), T('Автори: %A. Фонът е премахнат, цветовете са променени.')], [['game-icons.net', 'https://game-icons.net'], [T('Лиценз CC BY 3.0'), 'https://creativecommons.org/licenses/by/3.0/']]],
   ['talk', T('Гласове'), [T('Говорът в играта е машинно генериран със Supertonic 3 (Supertone).')], [['Supertonic', 'https://github.com/supertone-inc/supertonic']]],
   ['stone', T('Текстури'), [T('Част от текстурите са от Poly Haven, CC0. Останалите са процедурни и са създадени за играта.')], [['polyhaven.com', 'https://polyhaven.com']]],
+  ['stone', T('Релеф'), [T('Релефът край Онгъла е направен по Copernicus WorldDEM-30 © DLR e.V. 2010-2014 и © Airbus Defence and Space GmbH 2014-2018, предоставени по програмата COPERNICUS от Европейския съюз и ESA. Всички права запазени.')], []],
   ['person', T('Модели и движения'), [T('Движенията и моделът на скелета: KayKit, Kay Lousberg, CC0. Пренасочени са към телата в играта.'), T('Рисуване: three.js, лиценз MIT.')], [['kaylousberg.com', 'https://kaylousberg.com']]],
   ['mountain', T('Карта'), [T('Релеф: Mapzen / AWS Terrain Tiles. Граница и реки: Natural Earth (обществено достояние).')], [['naturalearthdata.com', 'https://www.naturalearthdata.com']]],
   ['people', T('Игра с приятели'), [T('Връзката през интернет в приложението за компютър: cloudflared на Cloudflare, лиценз Apache 2.0.')], [['cloudflared', 'https://github.com/cloudflare/cloudflared']]],
