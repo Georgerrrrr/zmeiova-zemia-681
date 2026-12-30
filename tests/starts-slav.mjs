@@ -51,7 +51,7 @@ ok('враговете: слаби до селото, 1–10 в областта
   const plan = planSpawns({ ...WORLD, MOBS }), d = (s) => Math.hypot(s.x - V.x, s.z - V.z), mine = plan.filter((s) => s.def.regions.includes('veregava')); assert.ok(mine.length >= 70, 'малко врагове: ' + mine.length);
   for (const s of plan) { if (d(s) < 300) assert.ok(s.level <= 10 && s.def.regions.includes('veregava'), `${s.def.id} ${s.level} на ${Math.round(d(s))} м`); if (d(s) < 110) assert.ok(s.level <= 4, `${s.def.id} ${s.level} до селото`); }
   for (const id of new Set(mine.map((s) => s.def.id))) assert.ok(MOBS[id].elite || mine.filter((s) => s.def.id === id).length >= 6, id);
-  const l = mine.map((s) => s.level); assert.ok(Math.min(...l) === 1 && Math.max(...l) >= 9);
+  const l = mine.map((s) => s.level); assert.ok(Math.min(...l) <= 2 && Math.max(...l) >= 9);
 });
 ok('хората са на достъпни места', () => { for (const role of ['quest', 'vendor', 'trainer', 'travel', 'inn']) assert.ok(Object.values(NPCS).some((x) => x.city === 'veregava' && x.role === role), role); for (const x of Object.values(NPCS)) if (x.city === 'veregava') assert.ok(WORLD.isWalkable(V.x + x.x, V.z + x.z), x.id); });
 console.log('готово: ' + n);

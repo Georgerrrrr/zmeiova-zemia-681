@@ -1,5 +1,5 @@
 // Колизии и движение на локалния играч: терен, вода, ресурси, селища, постройки.
-import { heightAt, waterAt, inBounds, nodesNear, NODE_TYPES, townColliders } from '../../shared/world.js';
+import { heightAt, waterAt, inBounds, boundaryDist, edgeWall, nodesNear, NODE_TYPES, townColliders } from '../../shared/world.js';
 import { PIECES } from '../../shared/data/pieces.js';
 import { PLAYER_RADIUS as R, GRAVITY, SPEED } from '../../shared/constants.js';
 import { state } from './state.js';
@@ -109,6 +109,8 @@ function collide(p) {
   }
 }
 
+/** Крайният бряг спира само навън: който вече е горе, може да слезе. */
+const blocked = (b, x, z) => edgeWall(x, z) && boundaryDist(x, z) < boundaryDist(b.x, b.z);
 const probe = { x: 0, y: 0, z: 0 };
 /**
  * Една стъпка. b: {x,y,z,vy,grounded,swimming}; vx,vz желана скорост (м/с).
@@ -119,6 +121,7 @@ export function step(b, vx, vz, dt) {
     probe.x = b.x + sx; probe.y = b.y; probe.z = b.z + sz;
     collide(probe); collide(probe);
     if (!inBounds(probe.x, probe.z)) break;
+    if (blocked(b, probe.x, probe.z)) { if (!blocked(b, probe.x, b.z)) probe.z = b.z; else if (!blocked(b, b.x, probe.z)) probe.x = b.x; else break; } // край отвесния бряг се върви покрай него
     const moved = Math.hypot(probe.x - b.x, probe.z - b.z);
     if (b.grounded && moved > 1e-4) {
       const rise = groundAt(probe.x, probe.z, b.y) - b.y;

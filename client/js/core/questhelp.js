@@ -36,7 +36,7 @@ function nodeAreas(item) {
 function areasOf(types) {
   // ресурсите са хиляди: стигат квадрати от 64 м, от които после се взимат най-близките
   const cell = new Map(); if (types.size) for (const n of world.RESOURCE_NODES) if (types.has(n.type)) { const k = Math.floor(n.x / 64) + ',' + Math.floor(n.z / 64), c = cell.get(k); if (c) { c[0] += n.x; c[1] += n.z; c[2]++; } else cell.set(k, [n.x, n.z, 1]); }
-  return [...cell.values()].filter((c) => c[2] > 1 || cell.size < 12).map(([x, z, n]) => [Math.round(x / n), Math.round(z / n), 32]);
+  return [...cell.values()].filter((c) => c[2] > 1 || cell.size < 12).map(([x, z, n]) => [Math.round(x / n), Math.round(z / n), 32, n]);
 }
 const npcSpot = (id) => { const n = NPCS[id], c = POIS[n?.city]; return c ? { x: c.x + (n.x || 0), z: c.z + (n.z || 0), r: 0 } : null; };
 const droppers = {}; const dropsOf = (item) => (droppers[item] ||= Object.values(MOBS).filter((m) => !m.boss && m.loot?.some((l) => l.item === item && l.chance >= 0.3)).map((m) => m.id));
@@ -55,13 +55,20 @@ function spotsOf(o, qid) {
   let l = [];
   if (o.kind === 'kill') l = mobSpots([o.mob]);
   else if (o.kind === 'collect') {
-    if (o.node && world) return (nodes[o.node] ||= areasOf(new Set([o.node]))).map(([x, z, r]) => ({ x, z, r }));
+    if (o.node && world) return (nodes[o.node] ||= areasOf(new Set([o.node]))).map(([x, z, r, n]) => ({ x, z, r, n }));
     l = [...nodeAreas(o.item), ...mobSpots(dropsOf(o.item))];
     const raw = recipeOf(o.item)?.cost.map((c) => c.item).find((i) => nodeAreas(i).length || dropsOf(i).length);
-    if (raw) return [...nodeAreas(raw), ...mobSpots(dropsOf(raw))].map(([x, z, r]) => ({ x, z, r, raw })); // изработва се: води към суровината
+    if (raw) return [...nodeAreas(raw), ...mobSpots(dropsOf(raw))].map(([x, z, r, n]) => ({ x, z, r, n, raw })); // изработва се: води към суровината
     if (!l.length) return Object.values(NPCS).filter((n) => n.vendor?.some?.((v) => (v.item || v) === o.item)).map((n) => npcSpot(n.id)).filter(Boolean);
   }
-  return l.map(([x, z, r]) => ({ x, z, r }));
+  return l.map(([x, z, r, n]) => ({ x, z, r, n }));
+}
+/** Колко си струва мястото: много животни или находки, но не на другия край на света. Който вече е вътре, остава там. */
+const worth = (s) => (s.n || 1) / (1 + Math.max(0, s.d - s.r) / 220) ** 1.6;
+/** Едно място, не пет кръга: най-гъстото наблизо, слято със съседните му, ако са малки. */
+function oneArea(l, join = 95, max = 95) {
+  if (!l[0]?.r) return l.slice(0, 1); let a = l[0]; for (const s of l) if (s.r && worth(s) > worth(a)) a = s; if (a.r > 48) return [a]; let { x, z } = a; const g = l.filter((s) => s.r && s.raw === a.raw && Math.hypot(s.x - a.x, s.z - a.z) < join);
+  x = g.reduce((n, s) => n + s.x, 0) / g.length; z = g.reduce((n, s) => n + s.z, 0) / g.length; return [{ ...a, x, z, d: Math.hypot(x - state.pos.x, z - state.pos.z), r: Math.min(max, Math.max(...g.map((s) => Math.hypot(s.x - x, s.z - z) + s.r))) }];
 }
 const near = (l, x, z) => l.map((s) => ({ ...s, d: Math.hypot(s.x - x, s.z - z) })).sort((a, b) => a.d - b.d);
 
@@ -75,7 +82,7 @@ export function questHelp() {
     if (a.ready) { const p = npcSpot(q.turnIn); if (p) spots = near([p], x, z); }
     else q.objectives.forEach((o, i) => {
       if ((a.progress?.[i] || 0) >= (o.count || 1)) return;
-      spots.push(...near(spotsOf(o, a.id), x, z).slice(0, 5).map((s, j) => ({ ...s, i, main: j === 0, night: o.kind === 'kill' && !!MOBS[o.mob]?.night })));
+      spots.push(...oneArea(near(spotsOf(o, a.id), x, z)).map((s) => ({ ...s, i, main: true, what: o.kind === 'kill' ? MOBS[o.mob]?.name : o.what || ITEMS[o.item]?.name || '', night: o.kind === 'kill' && !!MOBS[o.mob]?.night })));
     });
     spots.sort((p, r) => p.d - r.d); return { id: a.id, n: n + 1, ready: !!a.ready, spots };
   }).filter(Boolean);

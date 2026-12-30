@@ -427,13 +427,19 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     else if (e.kind === 'grave') { o.owner = e.owner; Object.assign(o, e.label); }
     return o;
   }
+  /** Хората на града, в който си или наближаваш: виждат се всички наведнъж, и през целия град. */
+  const folk = new Map();
+  function folkNear(p) {
+    for (const c of CITIES_) { const d = Math.sqrt(dist2(p, c)); if (d > c.radius + 62) continue; let l = folk.get(c.id); if (!l) folk.set(c.id, l = [...world.entities.values()].filter((e) => e.kind === 'npc' && (e.def.city === c.id || dist2(e, c) < (c.radius + 10) ** 2))); return { l, all: d < c.radius + 50 }; }
+    return null;
+  }
   function snapshot(p) {
-    const add = [], upd = [], del = [], known = p.known, near = grids.ents.query(p.x, p.z, VIEW_RADIUS + 12, null, 3), near2 = VIEW_RADIUS * VIEW_RADIUS;
+    const add = [], upd = [], del = [], known = p.known, F = folkNear(p), close = grids.ents.query(p.x, p.z, VIEW_RADIUS + 12, null, 3), near = F ? [...new Set([...close, ...F.l])] : close, near2 = VIEW_RADIUS * VIEW_RADIUS;
     for (const e of near) {
       if (e === p) continue;
       let k = known.get(e.id); const d = dist2(p, e);
       if (!k) {
-        if (d > near2) continue; // влиза на 110 м, излиза на 122: без трептене по ръба
+        if (d > near2 && !(F?.all && F.l.includes(e))) continue; // влиза на 110 м, излиза на 122: без трептене по ръба
         refresh(e); known.set(e.id, k = { e, seq, seen: seq, qv: p.questVer, mark: e.kind === 'npc' ? G.questMark(p, e.npc) : null, loot: G.hasLoot(p, e) });
         add.push(fullEnt(e, k.mark, k.loot)); continue;
       }

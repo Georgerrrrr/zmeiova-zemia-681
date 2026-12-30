@@ -2,13 +2,13 @@
 import * as THREE from 'three';
 import { L, bodyMaterial } from './models-mat.js';
 import { Geo } from './models-geo.js';
-import { heightAt, colliderAt, isWalkable, waterAt, poiAt } from '../../../shared/world.js';
+import { heightAt, colliderAt, isWalkable, waterAt, CITIES } from '../../../shared/world.js';
 import { NPCS } from '../../../shared/data/npcs.js';
 import { horoPose } from '../../../shared/horo.js';
 import { nameFor, jobName, line } from './life-talk.js';
 
 const S = Math.sin, C = Math.cos, R = (a, b) => a + Math.random() * (b - a), pickOf = (a) => a[(Math.random() * a.length) | 0];
-const COUNT = { low: 2, medium: 5, high: 8, ultra: 10 }, RACES = { bulgar: ['bulgar', 'bulgar', 'slav'], slav: ['slav', 'slav', 'thracian'], roman: ['romei', 'thracian', 'romei'], port: ['romei', 'slav', 'thracian'] };
+const COUNT = { low: 4, medium: 9, high: 14, ultra: 18 }, RACES = { bulgar: ['bulgar', 'bulgar', 'slav'], slav: ['slav', 'slav', 'thracian'], roman: ['romei', 'thracian', 'romei'], port: ['romei', 'slav', 'thracian'] };
 const HAIR = ['#2a1a12', '#4a2e1c', '#6a4424', '#1c1512', '#8a5a2c'], DYE = ['#8a2a22', '#2f5a3a', '#2f4a7a', '#7a4a22', '#5a2f4a'], KIND = ['menci', 'child', 'guard', 'man', 'child', 'woman', 'guard', 'man', 'menci', 'woman'];
 const props = {};
 function prop(k) {
@@ -63,7 +63,7 @@ export function createLife({ ents, spawn, remove, setTransform, action, vfx, sel
   }
   function update(dt, now) {
     const s = ents.get(self()), me = s?.g.position; if (!me) return; scan -= dt; const q = quality();
-    if (scan <= 0) { scan = 1.2; const c = poiAt(me.x, me.z); city = c?.kind === 'city' ? c : null; let near = 0; for (const o of ents.values()) if (o.e.kind === 'player' && o.dist < 45) near++; const want = city ? Math.max(0, COUNT[q] - Math.max(0, near - 12)) : 0; if (was !== city) was = city; for (let i = W.length - 1; i >= 0; i--) if (Math.hypot(W[i].x - me.x, W[i].z - me.z) > (city ? 62 : 45)) drop(i); if (city) for (let i = W.length - 1; i >= 0 && W.length > want; i--) { const o = ents.get(W[i].id); if (!W[i].ring && !(W[i].danced && o && o.g.visible && o.dist < 40)) drop(i); } if (W.length < want) add(me); }
+    if (scan <= 0) { scan = 1.2; city = CITIES.find((c) => Math.hypot(me.x - c.x, me.z - c.z) < c.radius + (city === c ? 60 : 50)) || null; /* градът се пълни, преди да влезеш */ let near = 0; for (const o of ents.values()) if (o.e.kind === 'player' && o.dist < 45) near++; const want = city ? Math.max(0, COUNT[q] - Math.max(0, near - 12)) : 0; if (was !== city) was = city; for (let i = W.length - 1; i >= 0; i--) if (!city || Math.hypot(W[i].x - city.x, W[i].z - city.z) > city.radius) drop(i); if (city) for (let i = W.length - 1; i >= 0 && W.length > want; i--) { const o = ents.get(W[i].id); if (!W[i].ring && !(W[i].danced && o && o.g.visible && o.dist < 40)) drop(i); } for (let i = want - W.length; i > 0; i--) add(city, null, 4, city.radius * 0.78); }
     horoWatch(dt, me, now, q);
     for (const w of W) {
       const o = ents.get(w.id); if (!o) continue; if (w.talk) { if (w.ring || Math.hypot(me.x - w.x, me.z - w.z) > 6.5 || !held(w.id)) { w.talk = false; w.wait = R(1, 2.5); w.tx = w.x; w.tz = w.z; } else { w.sp += -w.sp * Math.min(1, dt * 8); w.yaw = Math.atan2(me.x - w.x, me.z - w.z); setTransform(w.id, w.x, heightAt(w.x, w.z), w.z, w.yaw, 'idle', w.sp); continue; } } if (w.ring) { w.danced = true; dancer(w, o, dt, now); continue; } if (w.on) { w.on = 0; o.e.horo = null; w.tx = w.x; w.tz = w.z; } let v = 0; const dx = w.tx - w.x, dz = w.tz - w.z, d = Math.hypot(dx, dz);
