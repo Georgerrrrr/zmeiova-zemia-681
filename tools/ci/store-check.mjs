@@ -12,7 +12,7 @@ try {
   const home = await until(() => pages()[0], 'лаунчерът се показа'); await home.waitForSelector('#signin:not([hidden])', { timeout: 60000 }); await sleep(3000); await shot(home, '1');
   console.log(await home.textContent('#version')); must(!(await home.isVisible('#update')), 'нашето обновяване е изключено');
   await home.click('#tabNew'); await home.fill('#accUser', 'domakin'); await home.fill('#accPass', 'kon-reka-lampa'); await home.click('#signGo'); await home.waitForSelector('#home:not([hidden])', { timeout: 60000 }); step('нов акаунт');
-  await home.click('#solo'); const game = await until(() => pages().find((p) => /^http:\/\/127/.test(p.url())), 'прозорецът на играта се отвори');
+  await home.click('label:has(#modeSolo)'); await home.click('#play'); const game = await until(() => pages().find((p) => /^http:\/\/127/.test(p.url())), 'прозорецът на играта се отвори');
   await game.waitForFunction(() => window.__game?.state.phase === 'chars', null, { timeout: 240000 });
   await game.evaluate(() => __game.net.send({ t: 'createChar', name: 'Домакин', classId: 'warrior', race: 'bulgar' })); await game.waitForFunction(() => __game.state.chars.length, null, { timeout: 60000 });
   await game.evaluate(() => __game.actions.enter(__game.state.chars[0].id)); await game.waitForFunction(() => __game.state.phase === 'game', null, { timeout: 240000 }); step('героят е в света'); await sleep(5000); await shot(game, '2');
