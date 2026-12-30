@@ -2,6 +2,12 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.74', date: '2026-12-30',
+    added: [['Още три хора: пайдушко, ръченица и дайчово, всяко със своя музика, ритъм и стъпки. Който започне, той избира, а другите се хващат в неговото', 'Three more dances: paydushko, rachenitsa and daychovo, each with its own music, rhythm and steps. Whoever starts sets the dance and the rest join in'],
+      ['Разбойници по пътищата: понякога спират коляската и взимат десета част от златото ти', 'Robbers on the roads: sometimes they stop the cart and take a tenth of your gold'],
+      ['Нова главна поръка в Онгъл: „Чуждият хляб“, нощен удар по колите на ромеите', 'A new main quest in Ongal: a night raid on the Roman supply wagons'],
+      ['Две нови сцени в Онгъл: бягството на императора и преминаването на Дунав', 'Two new scenes in Ongal: the flight of the emperor and the crossing of the Danube']],
+    changed: [['Ромейският стан край Дунав е по-просторен', 'The Roman camp by the Danube has more room']] },
   { v: '0.3.73', date: '2026-12-30',
     added: [['Официалният свят има второ, заключено копие извън компютъра на сървъра, за да не се губят герои', 'The official world has a second, locked copy outside the server computer, so heroes are not lost'],
       ['Сървърът води дневник на златото и редките вещи и сам вдига тревога, ако нещо се появи отникъде', 'The server keeps a ledger of gold and rare items and raises an alert when something appears out of nowhere']],
