@@ -1,6 +1,7 @@
 // Само за началния екран; игралният прозорец няма достъп до нищо от това.
 const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('app681', {
+  lang: process.argv.find((a) => a.startsWith('--ezik='))?.slice(7), // за първото рисуване; после идва от info
   info: () => ipcRenderer.invoke('info'),
   login: (a) => ipcRenderer.invoke('login', a),
   logout: () => ipcRenderer.invoke('logout'),

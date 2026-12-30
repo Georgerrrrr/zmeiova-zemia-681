@@ -27,7 +27,7 @@ export function checkPlace(to, need) {
 }
 /** Сваля инсталатора и го проверява. Вече сваленият цял файл се ползва пак. */
 export async function getSetup({ feed, dir, fetch, onProgress = () => {} }) {
-  const get = async (f) => { const r = await fetch(feed + f, { cache: 'no-store' }); if (!r.ok) throw new Error('отговор ' + r.status); return r; };
+  const get = async (f) => { const r = await fetch(feed + f, { cache: 'no-store' }); if (!r.ok) throw new Error(`отговор ${r.status}`); return r; };
   const s = setupOf(await (await get('latest.yml')).text()), out = path.join(dir, s.file), sum = async (f) => { const h = createHash('sha512'); for await (const b of fs.createReadStream(f)) h.update(b); return h.digest('base64'); };
   if (fs.statSync(out, { throwIfNoEntry: false })?.size === s.size && await sum(out) === s.sha512) return out;
   fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true });

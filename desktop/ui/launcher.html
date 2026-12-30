@@ -33,6 +33,7 @@
           <button class="gold big" id="signGo">Влез</button>
         </form>
         <p class="note" id="signNote"></p>
+        <p class="note terms">Със създаването на акаунт приемаш <a data-doc href="https://priyateli-681.zmeiova-zemia.workers.dev/rules#bg" target="_blank" rel="noopener">Правилата</a> и <a data-doc href="https://priyateli-681.zmeiova-zemia.workers.dev/privacy#bg" target="_blank" rel="noopener">Поверителността</a>.</p>
       </section>
       <section id="home" hidden>
         <form id="playForm">
@@ -56,7 +57,7 @@
           <p id="joinAsk">Имаш линк от приятел? <button type="button" class="link" id="joinOpen">Постави го тук</button></p>
           <form id="joinForm" hidden>
             <label for="address">Линк от приятеля ти</label>
-            <div class="row"><input id="address" placeholder="https://….trycloudflare.com" autocomplete="off" spellcheck="false" maxlength="2000" list="recent"><button class="gold">Влез</button><button type="button" class="line quiet" id="joinClose">Откажи</button></div>
+            <div class="row"><input id="address" placeholder="https://….trycloudflare.com" autocomplete="off" spellcheck="false" maxlength="2000" list="recent"><button class="gold" id="joinGo">Влез</button><button type="button" class="line quiet" id="joinClose">Откажи</button></div>
             <datalist id="recent"></datalist>
           </form>
         </div>
@@ -92,10 +93,11 @@
   <div class="head"><h2 id="settingsTitle">Настройки</h2><button data-close aria-label="Затвори">×</button></div>
   <ul class="opts">
     <li><label for="gfx">Графика<small>Важи при следващото влизане в играта</small></label><select id="gfx"><option value="auto">Избери вместо мен</option><option value="low">Бърза</option><option value="medium">Средна</option><option value="high">Красива</option><option value="ultra">Ултра</option></select></li>
-    <li><label for="lang">Език на играта<small lang="en">Game language</small></label><select id="lang"><option value="bg">Български</option><option value="en" lang="en">English</option></select></li>
+    <li><label for="lang" translate="no">Език / Language</label><select id="lang"><option value="bg" lang="bg" translate="no">Български</option><option value="en" lang="en">English</option></select></li>
     <li id="placeRow" hidden><span>Папка на играта<small id="placeShort"></small></span><button class="line" id="placeOpen">Премести</button></li>
     <li><span>Папка със записите<small>Героите и светът ти са там</small></span><button class="line" id="saves">Отвори</button></li>
     <li id="palsRow"><span>Списък с приятели<small id="palsNote"></small></span><button class="line" id="palsOpen">Изтрий</button></li>
+    <li><span>Правила и поверителност<small>Отварят се в браузъра</small></span><a data-doc href="https://priyateli-681.zmeiova-zemia.workers.dev/rules#bg" target="_blank" rel="noopener">Правила</a><a data-doc href="https://priyateli-681.zmeiova-zemia.workers.dev/privacy#bg" target="_blank" rel="noopener">Поверителност</a></li>
   </ul>
   <details id="expert">
     <summary>За напреднали</summary>
@@ -141,6 +143,7 @@
   </form>
 </dialog>
 <div id="busy" hidden><p id="busyText"></p></div>
+<script src="ezik.js"></script>
 <script src="gledki/spisak.js"></script>
 <script src="predania.js"></script>
 <script src="show.js"></script>

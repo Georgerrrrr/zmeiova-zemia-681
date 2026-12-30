@@ -10,6 +10,7 @@ import { createReports, createVault, apiFor, receiverUrl } from './reports.js';
 import { app, BrowserWindow, Menu, clipboard, dialog, ipcMain, net, powerMonitor, safeStorage, screen, session, shell, utilityProcess } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
+import './ui/ezik.js';
 import { pathToFileURL, fileURLToPath } from 'node:url';
 import { openTunnel } from './tunnel.js';
 import { createFriends } from './friends.js';
@@ -38,13 +39,16 @@ let invited = null; // поканата, която чака да се влез�
 let relaunch = false; // свален е и нов лаунчер: пуска се наново чак след играта
 let tunnel = null, link = null; // link: {state, url}
 let server = null; // {proc, port, mode:'solo'|'host', stopping}
-const played = [PREFS, SAVES, path.join(DATA, 'heroes.json')].some((f) => fs.existsSync(f)); // преди това пускане; новият играч няма какво ново да чете
+const played = [PREFS, SAVES, path.join(DATA, 'accounts.json'), path.join(DATA, 'heroes.json')].some((f) => fs.existsSync(f)); // преди това пускане; новият играч няма какво ново да чете
 const heroStore = createHeroStore(DATA);
 let accounts = null; // тръгва след 'ready': запомненият вход е шифрован
 let keepHeroes = async () => {}; // последната снимка от отворената игра; вика се преди всяко нейно затваряне
 
 const readPrefs = () => { try { return JSON.parse(fs.readFileSync(PREFS, 'utf8')); } catch { return {}; } };
 const GFX = ['auto', 'low', 'medium', 'high', 'ultra'], pageLook = () => { const p = readPrefs(); return `gfx=${GFX.includes(p.gfx) ? p.gfx : ''}${p.lang === 'bg' || p.lang === 'en' ? `&lang=${p.lang}` : ''}`; };
+const { EZIK } = globalThis, langNow = () => readPrefs().lang || 'bg'; // който е играл, преди да се избира език, остава на български
+/** Текст за прозорец на Windows или за страницата на играта, на избрания език. Към лаунчера се праща българският: превежда го той. */
+const L = (k, v) => { EZIK.set(langNow()); return EZIK.T(k, v); };
 const writePrefs = (p) => { try { fs.writeFileSync(PREFS, JSON.stringify({ ...readPrefs(), ...p })); return true; } catch (e) { console.error('[настройки]', e.message); return false; } };
 
 /** До 0.3.65 порт се пазеше само при „С приятели“, а светът беше отворен за домашната мрежа. Който е бил домакин така, остава домакин и приятелите му влизат както досега. */
@@ -127,7 +131,7 @@ function serverDied() {
 }
 
 /** Обновяването в самата игра: какво да пише в известието ѝ. */
-function tellUpdate() { const w = gameWin, s = updater.state; if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appupdate',{detail:${JSON.stringify({ ...s, role: gameGuest ? (gameOfficial ? 'official' : 'guest') : server?.mode === 'host' ? 'host' : 'solo' })}}))`).catch(() => {}); }
+function tellUpdate() { const w = gameWin, s = updater.state; if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appupdate',{detail:${JSON.stringify({ ...s, why: s.why && L(s.why), role: gameGuest ? (gameOfficial ? 'official' : 'guest') : server?.mode === 'host' ? 'host' : 'solo' })}}))`).catch(() => {}); }
 let reloading = false, swap = null; // swap: сменя страницата в отворения прозорец; дава го openGame
 /** „Презареди“ в играта: записва героя, пуска новия сървър на същия порт (линкът за приятелите остава) и връща играча в същия герой. Прозорецът не се затваря. */
 async function reloadGame() {
@@ -149,9 +153,9 @@ let pal = ''; // покана за приятел, с която е пуснат
 let friends = null, hidden = null, waiting = [];
 /** Към играта: има списък с приятели (менюто върху играч) или код за покана, който страницата праща на другия играч. */
 const tellFriendly = (o = {}) => { const w = gameWin; if (w && !w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appfriends',{detail:${JSON.stringify({ on: friends?.state.state === 'on', ...o })}}))`).catch(() => {}); };
-const askFriendly = async (what) => { if (!friends) return; if (what === 'ask') { const r = await friends.code(true); tellFriendly(r.code ? { code: r.code } : { say: r.error }); } else { const r = await friends.use(what); tellFriendly({ say: r.error || (r.name ? `Вече сте приятели с ${r.name}. Виждаш го в началния екран.` : '') }); } };
+const askFriendly = async (what) => { if (!friends) return; if (what === 'ask') { const r = await friends.code(true); tellFriendly(r.code ? { code: r.code } : { say: L(r.error) }); } else { const r = await friends.use(what); tellFriendly({ say: r.error ? L(r.error) : r.name ? L('Вече сте приятели с {name}. Виждаш го в началния екран.', { name: r.name }) : '' }); } };
 /** С кой герой играе човекът: чете се от играта и се вижда само от приятелите му. */
-setInterval(async () => { const w = gameWin; let h = null; if (w && !w.isDestroyed()) { try { h = await w.webContents.executeJavaScript(`(()=>{const s=window.__game?.state;return [s?.phase==='game'&&s.me?{name:String(s.me.name).slice(0,24),level:s.me.level|0}:null,document.documentElement.lang,s?.settings?(s.settings.qualityPicked?s.settings.quality:'auto'):null]})()`); } catch { return; } const lang = h[1] === 'en' ? 'en' : 'bg'; const gfx = GFX.includes(h[2]) ? h[2] : null, P = readPrefs(); h = h[0]; if (lang !== (P.lang || 'bg')) writePrefs({ lang }); if (gfx && gfx !== (P.gfx || 'auto')) writePrefs({ gfx }); } friends?.play(h); }, 5000).unref();
+setInterval(async () => { const w = gameWin; let h = null; if (w && !w.isDestroyed()) { try { h = await w.webContents.executeJavaScript(`(()=>{const s=window.__game?.state;return [s?.phase==='game'&&s.me?{name:String(s.me.name).slice(0,24),level:s.me.level|0}:null,s?document.documentElement.lang:null,s?.settings?(s.settings.qualityPicked?s.settings.quality:'auto'):null]})()`); } catch { return; } const lang = h[1] === null ? null : h[1] === 'en' ? 'en' : 'bg'; /* null: страницата още се зарежда */ const gfx = GFX.includes(h[2]) ? h[2] : null, P = readPrefs(); h = h[0]; if (lang && lang !== (P.lang || 'bg')) writePrefs({ lang }); if (gfx && gfx !== (P.gfx || 'auto')) writePrefs({ gfx }); } friends?.play(h); }, 5000).unref();
 const tellWorld = () => friends?.world(server?.mode === 'host' && !!server.ready, link?.state === 'ready' ? link.url : null);
 const direct = createDirect({ port: () => (server?.mode === 'host' && server.ready ? server.port : 0), rtc: (o) => friends?.rtc(o), pipe: {
   send(cmd, o) { if (!hidden) { if (cmd !== 'dial' && cmd !== 'take') return; openHidden(); } if (waiting) waiting.push([cmd, o]); else hidden.webContents.send('direct', cmd, o); },
@@ -177,8 +181,8 @@ const fits = (w, h) => { const a = screen.getPrimaryDisplay().workAreaSize; retu
 function showLauncher() {
   if (launcher) { launcher.show(); launcher.focus(); return; }
   launcher = new BrowserWindow({
-    ...fits(1100, 700), minWidth: 640, minHeight: 480, title: '681: Земя на змейове', icon: ICON, backgroundColor: DARK,
-    webPreferences: { ...webPreferences, preload: path.join(DIR, 'preload.cjs') },
+    ...fits(1100, 700), minWidth: 640, minHeight: 480, title: L('681: Земя на змейове'), icon: ICON, backgroundColor: DARK,
+    webPreferences: { ...webPreferences, preload: path.join(DIR, 'preload.cjs'), additionalArguments: ['--ezik=' + langNow()] },
   });
   lock(launcher, (u) => u === LAUNCHER);
   launcher.loadURL(LAUNCHER); launcher.webContents.once('did-finish-load', () => shellApp.started());
@@ -187,7 +191,7 @@ function showLauncher() {
     if (sure || quitting || server?.mode !== 'host' || !server.ready) return;
     e.preventDefault(); if (asking) return; asking = true;
     guestsIn().then(async (n) => {
-      if (n && (await dialog.showMessageBox(launcher, { type: 'question', buttons: ['Остави го да работи', 'Спри света и излез'], defaultId: 0, cancelId: 0, title: 'Светът ти работи', message: n === 1 ? 'В света ти има още един човек.' : `В света ти има още ${n} души.`, detail: 'Ако излезеш, светът спира за всички. Героите се записват.' })).response === 0) return;
+      if (n && (await dialog.showMessageBox(launcher, { type: 'question', buttons: [L('Остави го да работи'), L('Спри света и излез')], defaultId: 0, cancelId: 0, title: L('Светът ти работи'), message: n === 1 ? L('В света ти има още един човек.') : L('В света ти има още {n} души.', { n }), detail: L('Ако излезеш, светът спира за всички. Героите се записват.') })).response === 0) return;
       sure = true; launcher?.close();
     }).catch((err) => console.error('[изход]', err)).finally(() => { asking = false; });
   });
@@ -210,7 +214,7 @@ async function openGame(origin, guest = false, official = false) {
   // Запомненото от по-стара версия се чисти веднъж след всяко обновяване: Cloudflare даваше на стария код живот 4 часа. Иначе остава, за да не се теглят моделите и картинките при всяко влизане.
   if (guest) { if (readPrefs().cacheOf !== shellApp.version) { await session.defaultSession.clearCache().catch(() => {}); writePrefs({ cacheOf: shellApp.version }); } assets = useLocalAssets(session.defaultSession, origin, () => ({ dir: GAME, version: shellApp.version })); }
   const look0 = await bootLook(); gameGuest = guest; gameOfficial = official; const win = gameWin = new BrowserWindow({
-    width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: DARK, show: false,
+    width: 1280, height: 800, minWidth: 800, minHeight: 500, title: L('681: Земя на змейове'), icon: ICON, backgroundColor: DARK, show: false,
     webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
   });
   lock(win, (u) => { try { return new URL(u).origin === origin; } catch { return false; } });
@@ -228,7 +232,7 @@ async function openGame(origin, guest = false, official = false) {
     if (i.key === 'F11' || (i.alt && i.key === 'Enter')) { setScreen(win.isFullScreen() ? 'window' : whole); e.preventDefault(); }
     else if (i.key === 'F12') win.webContents.toggleDevTools();
   });
-  win.webContents.on('render-process-gone', (_e, d) => { if (!quitting && d.reason !== 'clean-exit') { crashed = true; dialog.showErrorBox('Играта спря', 'Прозорецът на играта се затвори неочаквано. Пробвай с по-ниско качество на графиката.'); win.destroy(); } });
+  win.webContents.on('render-process-gone', (_e, d) => { if (!quitting && d.reason !== 'clean-exit') { crashed = true; dialog.showErrorBox(L('Играта спря'), L('Прозорецът на играта се затвори неочаквано. Пробвай с по-ниско качество на графиката.')); win.destroy(); } });
   // Героите: дават се на страницата още преди входа и се четат обратно, докато се играе (heroes.js)
   if (guest) try { heroStore.keepCopy(); } catch (e) { console.error('[герои]', e.message); }
   const heroes = heroStore.session(guest, origin, who), inPage = async (code) => win.webContents.mainFrame.executeJavaScript(code), hand = () => { heroes.reset(); inPage(give(heroStore.all(who))).catch(() => {}); if (me) inPage(giveAccount(me)).catch(() => {}); if (official) inPage(`window.__roams=1;${wantAccount ? 'window.__wantAccount=1;' : ''}${cameWith ? `sessionStorage.setItem('z681.again',${JSON.stringify(JSON.stringify({ id: cameWith, at: Date.now() }))})` : ''}`).catch(() => {}); };
@@ -265,13 +269,13 @@ async function openGame(origin, guest = false, official = false) {
     else if (server?.mode === 'host' && !guest && !busy && !crashed) { const n = await guestsIn(); if (n) askStop = n; else await stopLocal(); } // сам в света си: няма кого да пита
     showLauncher(); launcher.webContents.send('home'); if (!relaunch) idle();
     for (const h of heroes.asks()) { // светът не може сам да изтрие герой отвсякъде
-      const o = { type: 'question', buttons: ['Запази го', 'Изтрий го отвсякъде'], defaultId: 0, cancelId: 0, title: 'Изтрит герой', message: `Изтри ли ${h.name} (ниво ${shownLevel(h)})?`, detail: `${guest ? 'В света на приятеля ти' : 'В твоя свят'} този герой е изтрит. Ако не си го изтрил ти, запази го: ще остане в другите светове.` };
+      const o = { type: 'question', buttons: [L('Запази го'), L('Изтрий го отвсякъде')], defaultId: 0, cancelId: 0, title: L('Изтрит герой'), message: L('Изтри ли {name} (ниво {n})?', { name: h.name, n: shownLevel(h) }), detail: guest ? L('В света на приятеля ти този герой е изтрит. Ако не си го изтрил ти, запази го: ще остане в другите светове.') : L('В твоя свят този герой е изтрит. Ако не си го изтрил ти, запази го: ще остане в другите светове.') };
       if ((await (launcher ? dialog.showMessageBox(launcher, o) : dialog.showMessageBox(o))).response === 1) heroes.drop([h.uid]); else heroes.keep(h.uid);
     }
     if (relaunch) idle();
   });
   // само нашият прозорец знае ключа на домакина; гостите не могат да отворят админ панела
-  try { await win.loadURL(origin + '/' + (!guest && server ? '#host=' + server.key : '')); } catch (e) { win.destroy(); throw new Error('Играта не можа да се зареди от този адрес.', { cause: e }); }
+  try { await win.loadURL(`${origin}/?${pageLook()}` + (!guest && server ? '#host=' + server.key : '')); } catch (e) { win.destroy(); throw new Error('Играта не можа да се зареди от този адрес.', { cause: e }); }
   if (win.isDestroyed()) return;
   await Promise.race([inPage('new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(0))))').catch(() => {}), new Promise((r) => setTimeout(r, 1500))]); if (win.isDestroyed()) return; // първо нарисувано, после показано: без празен прозорец
   win.maximize(); win.show(); if (mode !== 'window') win.setFullScreen(true);
@@ -299,12 +303,12 @@ async function adopt() {
   const who = accounts.current().key, chars = new Map(accounts.home().chars.map((c) => [c.uid, c.user]));
   for (const h of heroStore.orphans()) if (chars.has(h.uid)) heroStore.claim(chars.get(h.uid), [h.uid]);
   const a = accounts.find(who), left = heroStore.orphans().filter((h) => !a.notMine?.includes(h.uid)); if (!left.length) return;
-  const r = await dialog.showMessageBox(launcher, { type: 'question', buttons: ['Мои са', 'Не са мои'], defaultId: 0, cancelId: 1, title: 'Герои от предишни игри', message: left.length === 1 ? `Твой ли е ${left[0].name} (ниво ${shownLevel(left[0])})?` : 'Твои ли са тези герои?', detail: (left.length === 1 ? '' : left.map((h) => `${h.name} (ниво ${shownLevel(h)})`).join(', ') + '. ') + `Играни са на този компютър, преди да има акаунти. Ако са твои, ще са в акаунта ${a.user}.` });
+  const r = await dialog.showMessageBox(launcher, { type: 'question', buttons: [L('Мои са'), L('Не са мои')], defaultId: 0, cancelId: 1, title: L('Герои от предишни игри'), message: left.length === 1 ? L('Твой ли е {name} (ниво {n})?', { name: left[0].name, n: shownLevel(left[0]) }) : L('Твои ли са тези герои?'), detail: (left.length === 1 ? '' : left.map((h) => L('{name} (ниво {n})', { name: h.name, n: shownLevel(h) })).join(', ') + '. ') + L('Играни са на този компютър, преди да има акаунти. Ако са твои, ще са в акаунта {user}.', { user: a.user }) });
   if (r.response === 0) heroStore.claim(who, left.map((h) => h.uid)); else { a.notMine = [...(a.notMine || []), ...left.map((h) => h.uid)].slice(-200); accounts.save(); }
 }
 handle('login', async (a) => { if (gameWin) throw new Error('Първо излез от играта.'); accounts.login(a && typeof a === 'object' ? a : {}); friends?.start(); try { await adopt(); } catch (e) { console.error('[герои]', e.message); } }, true);
 handle('logout', () => { if (gameWin) throw new Error('Първо излез от играта.'); if (server) throw new Error('Първо спри света си.'); accounts.logout(); friends?.stop(); }, true);
-handle('info', async () => ({ account: accounts.current()?.user || null, lastUser: readPrefs().lastUser || accounts.home().accounts[0]?.user || '', known: played, canKeep: accounts.canRemember(), version: shellApp.version, news: await news(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, lan: !!readPrefs().lan, addresses: lanAddresses(), mode: readPrefs().mode || null, lang: readPrefs().lang || 'bg', gfx: readPrefs().gfx || 'auto', askStop, hosting: hostInfo(), friends: friends?.state }));
+handle('info', async () => ({ account: accounts.current()?.user || null, lastUser: readPrefs().lastUser || accounts.home().accounts[0]?.user || '', known: played, canKeep: accounts.canRemember(), version: shellApp.version, news: await news(), update: updater.state, recent: (readPrefs().recent || []).filter((a) => !/trycloudflare\.com$|^(127\.|localhost)/.test(a)), port: readPrefs().port || DEFAULT_PORT, lan: !!readPrefs().lan, addresses: lanAddresses(), mode: readPrefs().mode || null, lang: langNow(), gfx: readPrefs().gfx || 'auto', askStop, hosting: hostInfo(), friends: friends?.state }));
 handle('friendAdd', async (name) => { const code = friendFrom([name]), r = code ? await friends.use(code) : await friends.add(String(name || '').trim().slice(0, 24)); if (r.error) throw new Error(r.error); return r; });
 handle('friendLink', async () => { const r = await friends.code(); if (r.error) throw new Error(r.error); const url = FRIENDS_WEB + r.code; clipboard.writeText(url); return url; });
 handle('friendAccept', (id) => { friends.accept(Number(id)); });
@@ -378,7 +382,7 @@ const INSTALLED = path.dirname(process.execPath), movable = app.isPackaged && pr
 handle('place', () => ({ movable, dir: INSTALLED }));
 handle('movePlace', async () => {
   if (!movable) throw new Error('Тук папката не се сменя.'); if (gameWin || server) throw new Error('Първо излез от играта и спри света си.');
-  const r = await dialog.showOpenDialog(launcher, { title: 'Къде да се премести играта?', buttonLabel: 'Премести тук', properties: ['openDirectory', 'createDirectory'], defaultPath: path.dirname(INSTALLED) }); if (r.canceled) return { canceled: true };
+  const r = await dialog.showOpenDialog(launcher, { title: L('Къде да се премести играта?'), buttonLabel: L('Премести тук'), properties: ['openDirectory', 'createDirectory'], defaultPath: path.dirname(INSTALLED) }); if (r.canceled) return { canceled: true };
   const to = targetIn(r.filePaths[0], INSTALLED); checkPlace(to, 1.6e9);
   const setup = await getSetup({ feed: process.env.Z681_FEED || FEED, dir: path.join(DATA, 'instalator'), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onProgress: (p) => launcher?.webContents.send('move', p) });
   await runSetup(setup, to);
@@ -388,7 +392,7 @@ handle('paste', async () => ({ text: String(await clipboard.readText()).slice(0,
 handle('copy', async (text) => { await clipboard.writeText(String(text).slice(0, 200)); });
 let reports = null; // докладите от F2; тръгва след 'ready', защото шифроването го иска
 handle('reports', () => reports.refresh());
-handle('reportsOpen', async () => { fs.mkdirSync(REPORTS, { recursive: true }); const e = await shell.openPath(REPORTS); if (e) throw new Error('Папката не се отвори: ' + REPORTS); });
+handle('reportsOpen', async () => { fs.mkdirSync(REPORTS, { recursive: true }); const e = await shell.openPath(REPORTS); if (e) throw new Error(`Папката не се отвори: ${REPORTS}`); });
 handle('reportsConnect', (a) => reports.connect(a));
 handle('reportsDisconnect', () => reports.disconnect());
 handle('reportsRun', async () => { await reports.run(); return reports.refresh(); });
@@ -402,6 +406,7 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); const own 
   invited = inviteFrom(process.argv); pal = friendFrom(process.argv);
   app.on('second-instance', (_e, argv) => { const code = friendFrom(argv); if (code) { if (friends) askFriendly(code); else pal = code; } const to = inviteFrom(argv); if (to && !gameWin) { invited = to; showLauncher(); launcher.webContents.send('invite'); } const w = gameWin || launcher; if (w) { if (w.isMinimized()) w.restore(); w.focus(); } });
   app.whenReady().then(async () => {
+    if (!played && !readPrefs().lang) writePrefs({ lang: /^bg\b/i.test(app.getLocale()) ? 'bg' : 'en' }); // нов човек: езикът на Windows; записва се веднага, за да не се смени след време
     Menu.setApplicationMenu(process.platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }]) : null);
     session.defaultSession.setSpellCheckerEnabled(false); // иначе Chromium тегли речници
     const ok = new Set(['pointerLock', 'fullscreen', 'clipboard-sanitized-write', 'keyboardLock']);
