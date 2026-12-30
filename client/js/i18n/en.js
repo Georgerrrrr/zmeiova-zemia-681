@@ -2,6 +2,12 @@
 // Част 1: интерфейс. Част 2: шаблони на сървъра. Пълнотата я пази tests/i18n.test.js.
 // {n:one|many} избира формата според числото.
 const ui = {
+  // името на змейчето (client/js/ui/win/ime.js) и сцените от първите 30 минути (client/js/core/sceni.js)
+  'Искра': 'Iskra', 'Жарко': 'Zharko', 'Люспи': 'Scales', 'Гръмчо': 'Thunder', 'Ветра': 'Vetra', 'Сияна': 'Siyana', 'Бурко': 'Stormy', 'Звездин': 'Zvezdin', 'Въглен': 'Ember', 'Перуника': 'Perunika', 'Калин': 'Kalin', 'Росен': 'Rosen',
+  'Името на змейчето': 'Naming the dragonling', 'Име на змейчето': 'Dragonling name', 'Свое име': 'Your own name', 'Предложения': 'Suggestions', 'Това е името': 'That is the name', 'Името е една дума, без интервали.': 'The name is one word, no spaces.', 'Само букви: без цифри и знаци.': 'Letters only: no digits or symbols.',
+  'Смесени са кирилица и латиница. Избери едната.': 'Cyrillic and Latin letters are mixed. Pick one.', 'Поне две букви.': 'At least two letters.', 'От 2 до 16 букви.': '2 to 16 letters.', 'Няма отговор. Опитай пак.': 'No answer. Try again.', 'Другите виждат змейчето до мен': 'Others can see the dragonling beside me',
+  'Гледа само теб и чака. Как ще го викаш?': 'It looks only at you, waiting. What will you call it?', 'Сега се казва {name}. Името се сменя веднъж на ден.': 'Its name is {name}. You can change it once a day.', 'Добре, после. Името се дава от прозореца на героя.': 'Later, then. You can name it from the Character window.', 'Змейче: {name}': 'Dragonling: {name}', 'Дай име на змейчето': 'Name your dragonling',
+  'Портата е отворена. Някой трябва да застане на нея.': 'The gate is open. Someone has to stand in it.',
   // земите и границата на героя (client/js/ui/maplands.js)
   'Нива {level}–{level2}': 'Levels {level}–{level2}',   'около {year} г.': 'around {year}', '{year} г.': '{year}', 'Земи': 'Lands', 'За спечелване': 'To be won', 'Още тъмни земи: {n}': 'More dark lands: {n}', 'Печели се с поръката „{name}“': 'Won with the quest "{name}"', 'По изворите: {text}': 'By the sources: {text}', 'Измислено: {text}': 'Invented: {text}', 'Измислена случка': 'An invented story', 'Тази земя още не е твоя. Враговете тук са от ниво {n} нагоре.': 'This land is not yours yet. The enemies here are level {n} and up.',
   'Тичай сам напред': 'Auto run',

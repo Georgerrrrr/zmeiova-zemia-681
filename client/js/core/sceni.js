@@ -76,7 +76,7 @@ export const SCENES = {
   // ---------- първите 30 минути: измислица върху истинската обсада ----------
   /** Нощ. Отвън, между ромеите: факлите им вървят нагоре, а огньовете по вала избухват един след друг. После отвътре: назад през портата, до героя. */
   n_nachalo() {
-    const v = POIS.ongal_val, p = state.pos, low = state.settings?.quality === 'low', N = low ? 6 : 12, v0 = Math.max(0, heightAt(v.x, v.z)); let blown = 0, rang = 0;
+    const v = POIS.ongal_val, p = state.pos, low = state.settings?.quality === 'low', N = low ? 6 : 12, v0 = Math.max(0, heightAt(v.x, v.z)); let rang = 0;
     const F = BASKETS.slice().sort((a, b) => Math.abs(a.x - v.x) - Math.abs(b.x - v.x)), at = (x, z, h) => up(v.x + x, v.z + z, h), mid = [(v.x + p.x) / 2, p.y + 2.5, (v.z + p.z) / 2];
     return {
       len: 9, day: [0.925, 0.93], hold: true, lines: [[0.5, 3.4, T('Рогът! Ромеите са под вала.')], [4.9, 7.6, T('Портата е отворена. Някой трябва да застане на нея.')]],
@@ -90,8 +90,8 @@ export const SCENES = {
         ...[0, 1].map((i) => ({ e: man(i * 2, { equip: ARMED[1 - i] }), path: [[p.x - 3.4 + i * 6.4, p.z - 9 - i * 3], [v.x - 3.4 + i * 7, v.z - 3.4]], speed: 5, at: 5.2 + i * 0.5 })),
       ],
       tick(dt, t, ents) {
-        const V = ents.vfx, R = Math.random, k = low ? 0.5 : 1; if (!blown && t > 0.2) { blown = 1; cry('boss_spawn', null, { gain: 0.8 }); }
-        F.forEach((b, i) => { const a = t - 0.9 - i * 0.3; if (a < 0) return; const w = Math.exp(-a * 0.9), y = b.y; if (i >= rang) { rang = i + 1; if (i % 3 === 0) cry('fire_impact', b, { gain: 0.7 }); V.emit(b.x, y + 0.5, b.z, 0, 0, 0, V.SP.glow, '#ff9a40', 2, 9, 0.5, { a: 0.5 }); for (let n = 0; n < 14 * k; n++) V.emit(b.x, y, b.z, (R() - 0.5) * 3, 2 + R() * 4, (R() - 0.5) * 3, V.SP.glow, '#ffb060', 0.12, 0.03, 1.2 + R(), { g: 2.5 }); }
+        const V = ents.vfx, R = Math.random, k = low ? 0.5 : 1;
+        F.forEach((b, i) => { const a = t - 0.9 - i * 0.3; if (a < 0) return; const w = Math.exp(-a * 0.9), y = b.y; if (i >= rang) { rang = i + 1; if (i % 3 === 0) cry('hit_fire', b, { gain: 0.7 }); V.emit(b.x, y + 0.5, b.z, 0, 0, 0, V.SP.glow, '#ff9a40', 2, 9, 0.5, { a: 0.5 }); for (let n = 0; n < 14 * k; n++) V.emit(b.x, y, b.z, (R() - 0.5) * 3, 2 + R() * 4, (R() - 0.5) * 3, V.SP.glow, '#ffb060', 0.12, 0.03, 1.2 + R(), { g: 2.5 }); }
           for (let n = dt * 30 * k * w + R(); n >= 1; n--) V.emit(b.x + (R() - 0.5) * 0.5, y + 0.1, b.z + (R() - 0.5) * 0.5, 0.3, 2.2 + R() * 2, 0, V.SP.flame, R() < 0.5 ? '#ff7a24' : '#ffb84a', 0.9 + 1.3 * w, 0.2, 0.55 + R() * 0.4, { a: 0.85 }); });
         for (let i = 0; i < N; i++) if (i % 3 !== 2) torch(ents, 'scena' + i, dt * k); const A = ents._ents.get('scena0')?.g.position; if (t < 4.3 && A) ents.stage.light(v.x, A.y + 2.6, A.z - 1, 34 * (0.9 + 0.1 * Math.sin(t * 23)), '#ff9548'); else ents.stage.light(v.x + 1, v0 + 3.4, v.z + 1.5, 30, '#ff8a3c');
       },
@@ -99,7 +99,7 @@ export const SCENES = {
     };
   },
   /** Змеицата минава ниско над главите. Камерата остава на играча: сцената само я побутва нагоре. */
-  n_zmeitsa: () => ({ free: true, run: (ents) => ents.stage.flyby() }),
+  n_zmeitsa: () => ({ free: true, run: (ents) => ents.stage.flyby(ents) }),
   /** Излюпването, през рамото на героя: първото лице, което змейчето вижда, е неговото. */
   n_izlyupvane() {
     const y = Math.max(0, heightAt(OGAN.x, OGAN.z)), p = state.pos; let a = Math.atan2(p.x - OGAN.x, p.z - OGAN.z); if (Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 0.6) a = 4.7; a = (a + Math.PI * 2) % (Math.PI * 2); if (a < 4.2 || a > 6.0) a = a > 1.95 && a < 4.2 ? 4.2 : 6.0; /* откъм юртите огънят е нисък и нищо не закрива яйцето */ const at = (d, h, w = 0) => [OGAN.x + Math.sin(a + w) * d, Math.max(y, heightAt(OGAN.x + Math.sin(a + w) * d, OGAN.z + Math.cos(a + w) * d)) + h, OGAN.z + Math.cos(a + w) * d], c = (h) => [OGAN.x, y + h, OGAN.z];
