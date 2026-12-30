@@ -141,7 +141,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     if (!def || !list.length || mob.escort) return;
     const n = list.length;
     for (const p of list) {
-      const xp = p.level >= MAX_LEVEL ? 0 : Math.round(mobXp(def.xp || 0, mob.level, p.level) * partyXp(list.filter((q) => world.sameParty(p, q)).length)); // опитът не се дели
+      const xp = p.level >= MAX_LEVEL ? 0 : Math.round(mobXp(def.xp || 0, mob.level, p.level) * (mob.xpRate ?? 1) * partyXp(list.filter((q) => world.sameParty(p, q)).length)); // опитът не се дели
       const gold = Math.round(randInt(def.gold?.[0] || 0, def.gold?.[1] || 0) * (def.boss ? 1 : 1 / n));
       const items = G.rollLoot(def.loot); // всеки хвърля за себе си: никой не краде плячка
       const hide = items.find((q) => q.item === 'hide' || q.item === 'thick_hide'); if (hide && Math.random() < perk(p.race, 'extraHide', 0)) hide.qty++;

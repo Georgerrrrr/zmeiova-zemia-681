@@ -48,7 +48,7 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
       if (!at) continue;
       const m = make(def, Math.max(1, Math.min(top, def.level[1])), at.x, at.z), q = def.elite ? Math.min(1, k * 0.42) : k;
       m.hp = m.maxHp = Math.max(1, Math.round(m.maxHp * q)); m.stats.power *= q; m.stats.weapon.damage = m.stats.weapon.damage.map((v) => v * q);
-      m.spawn = { x: D.c.x, z: D.c.z }; m.expires = world.now + 240000; m.siege = D.id; roamers.add(m); world.add(m); D.foes.push(m);
+      m.spawn = { x: D.c.x, z: D.c.z }; m.expires = world.now + 240000; m.siege = D.id; m.xpRate = D.o.xp ?? 1; roamers.add(m); world.add(m); D.foes.push(m);
       const p = who[i++ % who.length]; m.yaw = yawTo(m, p); m.threat.set(p.id, 1); engage(m, p, true);
     }
   }
