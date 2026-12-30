@@ -55,7 +55,7 @@ export function installZmeyche(G) {
   function hatch(p) {
     if (!p.zmeyche) { // тегли се веднъж и е на диска преди сцената: излизане, влизане или срив не дават втори опит
       p.zmeyche = cleanZmeyche({ tint: drawTint(G.chance()), born: world.now, lastDay: sofiaDay(world.now) }, world.now);
-      if (!p.bot) { G.heroPack(p, true); try { Promise.resolve(G.save(true)).catch((e) => console.error('Змейчето още не е записано:', e.message)); } catch (e) { console.error('Змейчето още не е записано:', e.message); } }
+      if (!p.bot) { G.heroPack(p, true); try { Promise.resolve(G.save(G.official)).catch((e) => console.error('Змейчето още не е записано:', e.message)); } catch (e) { console.error('Змейчето още не е записано:', e.message); } }
     }
     p.later = false; p.awake = world.now; world.dirty(p, 'zmeyche'); scene(p, 'n_izlyupvane', 9000); world.toast(p, tx('Излюпи се!'), 'level');
   }
