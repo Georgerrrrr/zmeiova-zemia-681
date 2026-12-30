@@ -1,6 +1,7 @@
 // Разполагане на популацията: групи от 1 до 4 по области и места, детерминирано от WORLD_SEED.
 import { WORLD_SEED, WORLD_W, WORLD_D, VIEW_RADIUS } from '../../shared/constants.js';
 import * as WORLD from '../../shared/world.js';
+import { QUESTS } from '../../shared/data/index.js';
 
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const GRID = 20, FAR = 400;
@@ -13,6 +14,8 @@ const ROAD = { hostile: 24, calm: 4, camp: 9 };            // чист път: �
 const CROWD = 46;                                          // най-много същества наоколо, когато се добавя нова група: снимките и рисуването да останат леки
 const VIEWS = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]];
 const DEN = 60;                                            // бърлогите са поне толкова далеч от път и места
+const FIELD = 52;                                          // около място за отбрана не живее нищо: широк замах по нападателите не бива да вкарва в боя и глигани
+const BATTLE = [...new Set(Object.values(QUESTS).flatMap((q) => q.objectives.filter((o) => o.kind === 'defend').map((o) => o.poi)))];
 const ROAM = { hostile: 7, calm: 9, camp: 3 };           // колко се отдалечава водачът
 
 /** → [{def, level, x, z, pack, leader, roam, camp, den}] */
@@ -30,7 +33,8 @@ function plan(deps) {
   const pois = Object.values(POIS), cities = pois.filter((p) => p.kind === 'city'), altars = pois.filter((p) => p.kind === 'altar');
   const start = cities.find((c) => c.start) || cities[0] || { x: 0, z: 0, radius: 60 };
   const cradle = regionAt(start.x, start.z), NEAR = 1.5;
-  const dry = (x, z) => isWalkable(x, z) && !inSafeZone(x, z) && waterAt(x, z) - heightAt(x, z) < 0.25;
+  const battle = real ? BATTLE.map((id) => POIS[id]).filter(Boolean) : [], calmField = (x, z) => !battle.some((c) => Math.hypot(c.x - x, c.z - z) < FIELD);
+  const dry = (x, z) => calmField(x, z) && isWalkable(x, z) && !inSafeZone(x, z) && waterAt(x, z) - heightAt(x, z) < 0.25;
   const cityGap = (x, z) => { let d = 1e9; for (const c of cities) d = Math.min(d, Math.hypot(c.x - x, c.z - z) - c.radius); return d; };
   /** Ниво на мястото: идва от близките места; до първия стан е 1 и расте навън, за да започне новият герой с най-слабите. */
   const levelOf = (x, z) => {

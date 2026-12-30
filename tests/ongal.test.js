@@ -112,3 +112,9 @@ test('щурмът слиза до нивото на стар герой; таб
   for (let i = 0; i < 900 && !p.quests.active[0].ready; i++) { g.at(POIS.ongal_val.x, POIS.ongal_val.z + 4); for (const m of [...g.world.entities.values()]) if (m.siege && !m.dead) { assert.equal(m.level, 3, m.mob); assert.ok(m.maxHp > 10); seen.add(m.mob); g.world.combat.kill(m, p); } g.run(400); }
   assert.ok(p.quests.active[0].ready); assert.equal(seen.size, 3);
 });
+
+test('около местата за отбрана не живеят зверове: замахът не ги вкарва в боя', async () => {
+  const { createGame } = await import('../server/game/game.js'), { QUESTS } = await import('../shared/data/index.js'), { POIS } = await import('../shared/world.js');
+  const slots = createGame({ storage: { load: () => null, save() {}, hash: (p) => p, verify: () => false }, now: () => 1.7e12 }).world.ai.slots, at = [...new Set(Object.values(QUESTS).flatMap((q) => q.objectives.filter((o) => o.kind === 'defend').map((o) => o.poi)))]; assert.ok(at.length);
+  for (const id of at) for (const s of slots) assert.ok(Math.hypot(s.x - POIS[id].x, s.z - POIS[id].z) > 45, `${s.def.id} живее до ${id}`);
+});

@@ -69,8 +69,8 @@ function smallLoot(m) {
 
 /** Онгъл: началната земя, нива 1–10. На север от вала са зверове за 1–6, при реката ромеи за 4–9, отвъд Дунав е за 8–10. Щурмът на вала вика същите ромеи (ai-defend). */
 const ONGAL = [
-  mob('ongal_kosuta', 'Лиманска кошута', [1, 2], ['ongal'], 10, 'deer', ['#b07c44', '#f0e4cc'], 'meat:1:1-2 hide:0.9 horn:0.08', { habitat: 'open', ...passive, hp: 0.46, dps: 0.4, speed: 5, xp: 0.6 }),
-  mob('ongal_gligan', 'Лимански глиган', [1, 2], ['ongal'], 25, 'boar', ['#4e3e30', '#8a7458'], 'meat:0.9:1-2 hide:0.8 fang:0.15 bone:0.4', { ...neutral, dps: 0.74, respawn: 35, model: { scale: 0.85 } }),
+  mob('ongal_kosuta', 'Лиманска кошута', [1, 2], ['ongal'], 9, 'deer', ['#b07c44', '#f0e4cc'], 'meat:1:1-2 hide:0.9 horn:0.08', { habitat: 'open', ...passive, hp: 0.46, dps: 0.4, speed: 5, xp: 0.6 }),
+  mob('ongal_gligan', 'Лимански глиган', [1, 2], ['ongal'], 22, 'boar', ['#4e3e30', '#8a7458'], 'meat:0.9:1-2 hide:0.8 fang:0.15 bone:0.4', { ...neutral, dps: 0.74, respawn: 35, model: { scale: 0.85 } }),
   mob('ongal_valk', 'Тръстиков вълк', [1, 3], ['ongal'], 26, 'wolf', ['#8a8468', '#d0c8ac'], 'hide:0.7 wool:0.7:1-2 fang:0.3 meat:0.4 bone:0.3', { pack: PACK, habitat: 'forest', dps: 1.05, as: 1.7, speed: 6.2 }),
   mob('ongal_orel', 'Лимански орел', [2, 3], ['ongal'], 14, 'eagle', ['#5e4a34', '#efe8d8'], 'feather:1:1-2 meat:0.3', { pack: SOLO, habitat: 'open', ...neutral, hp: 0.85, as: 1.6, speed: 7, respawn: 45 }),
   mob('ongal_smok', 'Блатен смок', [2, 3.5], ['ongal'], 20, 'drake', ['#4a6a4a', '#b8b060'], 'hide:0.7 venom:0.25 bone:0.4 meat:0.4 reed:0.4:1-2', { pack: SOLO, habitat: 'water', ...neutral, model: { scale: 0.5 }, abilities: ab(['mob_venom', 9]) }),
