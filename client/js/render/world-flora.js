@@ -27,6 +27,8 @@ function under(g) {
     for (let k = 0; k < 8; k++) { const t = ((k + 0.5) / 8 - 0.5) * TAU, x = cx + Math.sin(t) * rm[k] * 0.55, z = cz + Math.cos(t) * rm[k] * 0.55; let lo = 1e9; for (let i = a * 3; i < b * 3; i += 9) { const ux = P[i + 3] - P[i], uz = P[i + 5] - P[i + 2], vx = P[i + 6] - P[i], vz = P[i + 8] - P[i + 2], D = ux * vz - uz * vx; if (Math.abs(D) < 1e-9) continue; const qx = x - P[i], qz = z - P[i + 2], u = (qx * vz - qz * vx) / D, v = (ux * qz - uz * qx) / D; if (u >= 0 && v >= 0 && u + v <= 1) lo = Math.min(lo, P[i + 1] + u * (P[i + 4] - P[i + 1]) + v * (P[i + 7] - P[i + 1])); } if (lo < 1e8) out.push([x, lo, z]); }
   } return out;
 }
+/** Чували с жито, подпрени един до друг. */
+function sacksGeo() { const g = new GB(), R = rng(31); for (const [x, z, y, s, c] of [[-0.42, 0, 0.3, 1, '#c9b083'], [0.4, 0.08, 0.3, 1.05, '#b89c70'], [0, 0.55, 0.28, 0.95, '#d2bb90'], [0.02, 0.12, 0.84, 0.92, '#c2a87a']]) { g.mat('cloth', c, 0, 0.5); g.rock(0.42 * s, 0.36 * s, 0.34 * s, R, { x, z, y, det: 1, wob: 0.12 }); g.rock(0.1 * s, 0.12 * s, 0.1 * s, R, { x: x + 0.05, z, y: y + 0.36 * s, det: 0, wob: 0.2 }); } return g.build(); }
 function rockGeo(kind, seed) {
   const g = new GB(), R = rng(seed);
   if (kind === 'pebble') { g.mat('rockface', '#b8b2a6', 0, 0.7); g.rock(0.42, 0.26, 0.36, R, { y: 0.08, det: 0 }); g.rock(0.2, 0.13, 0.17, R, { x: 0.52, z: 0.2, y: 0.04, det: 0 }); return g.build(); }
@@ -89,7 +91,7 @@ void main(){ vec4 t = texture2D(map, vU); vec3 k = texture2D(uNor, vU).rgb * 2.0
 
 // ---------- трева и цветя
 /** Радиус на ниската трева около нещата, които се взимат от земята. */
-const LOW = { flint: 1.1, branch: 1.2, mushroom: 0.9, herb_sage: 0.8, herb_edelweiss: 0.9, herb_rose: 0.9, bush_berry: 0.9, salt: 1, rock: 1.3, copper_vein: 1.3, iron_vein: 1.3, silver_vein: 1.3, obsidian_vein: 1.3 };
+const LOW = { flint: 1.1, branch: 1.2, mushroom: 0.9, herb_sage: 0.8, herb_edelweiss: 0.9, herb_rose: 0.9, bush_berry: 0.9, salt: 1, supply: 1.4, rock: 1.3, copper_vein: 1.3, iron_vein: 1.3, silver_vein: 1.3, obsidian_vein: 1.3 };
 /** Радиус на сянката на короната при мащаб 1. Под нея високото не расте: ниска рядка трева, шума и гола пръст край ствола. */
 const CROWN = { tree_oak: 4.9, tree_beech: 4.4, tree_birch: 2.7, tree_pine: 3.6, tree_spruce: 4.1, tree_dead: 0.9 };
 const FLOW = [ // по област: [вид, тежест, мин. размер, макс.]; 'grass'/'tall' се оцветяват като земята
@@ -106,7 +108,7 @@ const FIELD = { 1: 'wheat', 3: 'lavender', 4: 'poppy', 5: 'rose' };
 function makeGeos(q) {
   return {
     ...treeGeos(q),
-    branch: branchGeo(), mushroom: cross('mushroom', 0.55, 0.5, 3, 2), herb_sage: cross('sage', 0.75, 0.75, 4, 3), herb_edelweiss: cross('edelweiss', 0.6, 0.55, 4, 4), reed: cross('reed', 1.9, 2.5, 4, 6), fish_spot: fishSpotGeo(), stump: stumpGeo(), logs: logsGeo(),
+    branch: branchGeo(), mushroom: cross('mushroom', 0.55, 0.5, 3, 2), herb_sage: cross('sage', 0.75, 0.75, 4, 3), herb_edelweiss: cross('edelweiss', 0.6, 0.55, 4, 4), reed: cross('reed', 1.9, 2.5, 4, 6), fish_spot: fishSpotGeo(), supply: sacksGeo(), stump: stumpGeo(), logs: logsGeo(),
     x_pebble: rockGeo('pebble', 11), x_crag: rockGeo('crag', 12),
     rock: rockGeo('rock', 4), flint: rockGeo('flint', 5), salt: rockGeo('salt', 6), copper_vein: rockGeo('copper_vein', 7), iron_vein: rockGeo('iron_vein', 8), silver_vein: rockGeo('silver_vein', 9), obsidian_vein: rockGeo('obsidian_vein', 10),
   };
@@ -120,7 +122,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   const rad = { tree: 80, small: 60, grass: 40 }; let G = {}, rockMat = null, leafMat = null, treeMat = null, grassMat = null, farMat = null, texOk = false; const fishMat = fishSpotMat();
   const treeTex = new THREE.DataTexture(new Uint8Array(4), 1, 1); treeTex.colorSpace = THREE.SRGBColorSpace; treeTex.magFilter = THREE.LinearFilter; treeTex.minFilter = THREE.LinearMipmapLinearFilter; treeTex.generateMipmaps = true; treeTex.needsUpdate = true; const treeMats = {}, uFade = { value: new THREE.Vector4(0, 0, 0, 0) };
   const onTree = (t) => t.startsWith('tree_') || ['bush_berry', 'herb_rose', 'x_klek', 'x_shrub', 'branch', 'stump', 'logs'].includes(t);
-  const isRock = new Set(['rock', 'flint', 'salt', 'copper_vein', 'iron_vein', 'silver_vein', 'obsidian_vein', 'x_pebble', 'x_crag']), M = {};
+  const isRock = new Set(['rock', 'flint', 'salt', 'copper_vein', 'iron_vein', 'silver_vein', 'obsidian_vein', 'supply', 'x_pebble', 'x_crag']), M = {};
   const mk = (t, cap) => { const g = G[t], m = new THREE.InstancedMesh(g, isRock.has(t) ? rockMat : t === 'fish_spot' ? fishMat : onTree(t) ? treeMat : leafMat, cap), a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); g.setAttribute('aInst', a); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = t.startsWith('tree') || (isRock.has(t) && t !== 'x_pebble') || t === 'x_klek' || t === 'x_shrub' || t.includes('bush') || t === 'herb_rose'; m.name = t; if (t === 'fish_spot') m.renderOrder = 4; /* над водата */ if (M[t]) { scene.remove(M[t]); M[t].dispose(); } scene.add(m); return M[t] = m; };
 
   // ---- декоративни дървета там, където не се стига: извън границата и по урвите

@@ -17,7 +17,7 @@ import { rideRoute, ridePose } from '../shared/ride.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
 import { clearLine } from '../shared/los.js';
-import { heightAt, waterAt, inBounds, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, POIS, START_CITY, STATIONS } from '../shared/world.js';
+import { heightAt, waterAt, inBounds, colliderAt, boulderAt, regionAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, RESOURCE_NODES, POIS, START_CITY, STATIONS } from '../shared/world.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
 import { AURAS } from '../shared/data/auras.js';
@@ -461,13 +461,31 @@ bus.on('enter', () => {
   let seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch { /* без памет */ } if (seen.includes(m.name)) return;
   try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start(SCENES.nachalo());
 });
+/** Големите мигове: сцена, щом героят приеме поръката. */
+const MOMENTS = { q_on_emperor: 'imperator', q_on_danube: 'preminavane' }; let hadQuests = null;
+bus.on('enter', () => { hadQuests = new Set((me().quests?.active || []).map((q) => q.id)); });
+bus.on('self', (keys) => {
+  if (!keys.includes('quests') || !hadQuests) return; const on = (me().quests?.active || []).map((q) => q.id), id = on.find((q) => MOMENTS[q] && !hadQuests.has(q)); hadQuests = new Set(on);
+  if (id && !intro.on && !matchMedia('(prefers-reduced-motion:reduce)').matches && !(me().combatUntil > state.serverTime())) { ui.closeAll?.(); intro.start(SCENES[MOMENTS[id]]()); }
+});
 let siege = 0, myId = null, downSeen = new Set();
 bus.on('reset', () => { for (const id of live) ents.remove(id); live.clear(); interp.clear(); if (myId != null) ents.remove(myId); for (const id of downSeen) world.setNodeAlive(id, true); downSeen.clear(); });
 bus.on('enter', () => { myId = me().id; downSeen = new Set(state.nodesDown); });
 bus.on('ev:siege', (e) => { siege = e.on ? now() + 120e3 : 0; });
 bus.on('ev:nodeDown', (e) => { downSeen.add(e.node); world.setNodeAlive(e.node, false); treeFx(e.node); });
+/** Колата до взетите чували пламва: огън и черен дим около четвърт минута. */
+function blaze(n) {
+  const c = POIS.ongal_koli, d = Math.hypot(n.x - c.x, n.z - c.z) || 1, x = c.x + (n.x - c.x) * 9 / d, z = c.z + (n.z - c.z) * 9 / d, y = heightAt(x, z), R = Math.random, V = ents.vfx, until = now() + 14e3, low = S.quality === 'low' ? 2 : 1;
+  const iv = setInterval(() => {
+    if (now() > until || state.phase !== 'game') return clearInterval(iv); if (Math.hypot(body.x - x, body.z - z) > 140) return; const k = Math.min(1, (until - now()) / 4000);
+    for (let i = 0; i < 9 / low; i++) V.emit(x + (R() - 0.5) * 2.4, y + 0.6 + R() * 0.8, z + (R() - 0.5) * 2.4, (R() - 0.5) * 0.5, 1.6 + R() * 2.2, (R() - 0.5) * 0.5, V.SP.flame, R() < 0.5 ? '#ff7a1e' : '#ffb648', (0.7 + R() * 0.7) * k, 0.15, 0.6 + R() * 0.5, { g: -2, add: 1 });
+    for (let i = 0; i < 2 / low; i++) V.emit(x + (R() - 0.5) * 1.6, y + 2.4, z + (R() - 0.5) * 1.6, 0.6 + R() * 0.5, 1.8 + R(), 0.3, V.SP.smoke, '#2c2824', 0.8, 3.4, 2.6 + R() * 1.4, { add: 0, a: 0.5 * k });
+    V.emit(x + (R() - 0.5) * 2, y + 1.6, z + (R() - 0.5) * 2, (R() - 0.5) * 2, 3 + R() * 2, (R() - 0.5) * 2, V.SP.glow, '#ffc060', 0.1, 0.03, 1.4 + R(), { g: -0.6, add: 1 });
+  }, 70);
+}
 /** Листа и прах, когато дървото удари земята, и после, когато короната се разпилее. */
 function treeFx(id) {
+  if (RESOURCE_NODES[id]?.type === 'supply') return blaze(RESOURCE_NODES[id]);
   const f = world.fallOf?.(id); if (!f) return; const V = ents.vfx, R = Math.random, n = S.quality === 'low' ? 12 : 30, C = f.needles ? ['#4f6b3a', '#3d5a30'] : ['#8fae4a', '#b79a3c', '#6f9040'];
   const at = (k) => { const l = f.h * k; return [f.x + Math.sin(f.a) * l * Math.cos(f.up), f.y + 0.4 + l * Math.sin(f.up), f.z + Math.cos(f.a) * l * Math.cos(f.up)]; };
   const leaves = (m, up) => { if (!f.bare) for (let i = 0; i < m; i++) { const [x, y, z] = at(0.4 + R() * 0.6); V.emit(x + (R() - 0.5) * 3, y + R() * 1.4, z + (R() - 0.5) * 3, (R() - 0.5) * 2.4, up + R() * 1.8, (R() - 0.5) * 2.4, V.SP.leaf, C[(R() * C.length) | 0], 0.16, 0.1, 1.3 + R(), { g: 2.2, drag: 1.4, add: 0 }); } };

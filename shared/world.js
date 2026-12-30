@@ -657,6 +657,9 @@ const LUMPS = {
       case 'ongal_zasada': ring(p, 'tent', 3, 12, 4.5, 4.5, 3, {}, 0.5); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'woodpile', 6, 5, 0.7, 3, 1.6, 1.5); break;
       case 'ongal_brod': for (const [i, x, z] of [[0, -9, 9], [1, -3, 12], [2, 5, 12]]) off(p, 'boat', x, z, 0.3 + i * 0.4, 2, 5, 1); off(p, 'woodpile', 9, -5, 0.2, 3, 1.6, 1.5); off(p, 'crates', -8, -6, 0.4, 2.4, 2, 1.8); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); break;
       case 'ongal_oboz': for (const [x, z, r] of [[-9, -5, 0.4], [8, -8, 1.3], [-4, 10, 2.2], [13, 6, 0.1], [-15, 6, 1.7]]) off(p, 'cart', x, z, r, 2.2, 3.6, 1.6); ring(p, 'tent_red', 3, 17, 5, 5, 3.4, {}, 0.6); off(p, 'crates', 4, 3, 0.5, 2.4, 2, 1.8); off(p, 'barrels', -6, 1, 0, 2, 2, 1.4, RND); off(p, 'campfire', 1, -3, 0, 2, 2, 1.2, RND); break;
+      case 'ongal_koli': // храната на ромейската войска: коли в кръг, до всяка чували (NODE_TYPES.supply)
+        for (let i = 0; i < 5; i++) { const a = i * PI * 2 / 5 + 0.35; off(p, 'cart', Math.sin(a) * 9, Math.cos(a) * 9, a + PI / 2, 2.2, 3.6, 1.6); }
+        off(p, 'tent_red', -3, -15, 0, 5, 5, 3.4); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'crates', 2.6, 2.4, 0.5, 2.4, 2, 1.8); off(p, 'barrels', -3, 1.6, 0, 2, 2, 1.4, RND); break;
       case 'ongal_podkova': { // лагерът на хана: юрти и стада в долината; валът затваря северния отвор, на изток засека от повалени дървета
         ring(p, 'yurt', 4, 13.5, 6.4, 6.4, 4, RND, 0.35); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'haystack', 16, 13, 0, 3, 3, 2.6, RND); off(p, 'woodpile', -8, 1, 0.4, 3, 1.6, 1.5);
         add(p, 'horsetail', PODKOVA.x - 20, PODKOVA.z - 20, 0, 0.5, 0.5, 9, { ...RND, v: 0.3 }); // знамето на хана на хълма
@@ -744,6 +747,7 @@ export const NODE_TYPES = {
   herb_rose: T('Дива роза', null, 0, 1, 0, 600, [['rose', 1, 2]], 12, 'herbalism', 20),
   reed: T('Тръстика', null, 0, 1, 0, 420, [['reed', 1, 3]], 4, 'herbalism'),
   salt: T('Морска сол', null, 0, 1, 0, 600, [['salt', 1, 3]], 6, 'mining'),
+  supply: T('Чували с жито', null, 0, 1, 0, 75, [['grain', 1, 2]], 2, null),
   fish_spot: T('Рибен пасаж', null, 0, 1, 0, 300, [['fish', 1, 2]], 10, 'fishing'),
 };
 export const RESOURCE_NODES = [];
@@ -850,6 +854,7 @@ export function forestAt(x, z) {
   near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_zasada, [['tree_oak', 16, 19, 46], ['tree_birch', 12, 19, 50]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]); near(POIS.ongal_podkova, [['branch', 12, 20, 75], ['herb_sage', 5, 24, 90]]);
   // „Подковата“: гъста смесена гора по гънките и дъното
   for (let n = 0, t = 0; n < 1000 && t < 30000; t++) { const x = PODKOVA.x + (R() * 2 - 1) * 200, z = PODKOVA.z + (R() * 2 - 1) * 130, u = R(), v = R(), s = 0.34 + R() * 0.24; if (u > (podkovaAt(x, z)?.wood || 0) - 0.03 || !free(x, z, 1) || crowded(x, z, 2.5)) continue; add(v < 0.52 ? 'tree_oak' : v < 0.76 ? 'tree_beech' : v < 0.95 ? 'tree_birch' : 'tree_dead', x, z, s); n++; }
+  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + 0.35, p = POIS.ongal_koli; for (const k of [-1, 1]) add('supply', p.x + Math.sin(a) * 11.3 + Math.cos(a) * k * 0.9, p.z + Math.cos(a) * 11.3 - Math.sin(a) * k * 0.9, 1); } // до колите с храната
 }
 export function nodesNear(x, z, r) {
   const o = [], r2 = r * r, i0 = Math.max(0, Math.floor((x - r - X0) / NC)), i1 = Math.min(NW - 1, Math.floor((x + r - X0) / NC)), j0 = Math.max(0, Math.floor((z - r - Z0) / NC)), j1 = Math.min(Math.ceil(GEO.depth / NC) - 1, Math.floor((z + r - Z0) / NC));

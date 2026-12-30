@@ -20,6 +20,7 @@ export default {
     q_on_horn: { text: 'Bows of wood, horn and sinew are known from steppe burials. Ohsun and the quest are invented.' },
     q_on_ships: { text: 'Constantine IV moves against Ongal by land and by water: so write Theophanes and Nikephoros.' },
     q_on_siege: { text: 'In the sources the Romans stand before the stronghold and dare not attack. The assaults here are invented.' },
+    q_on_night: { text: 'The chroniclers do not mention a strike on the supply wagons. Some modern retellings imagine the battle that way. The wagons and the guards are invented.' },
     q_on_emperor: { text: 'The emperor leaves for Mesemvria because of his ailing feet, and the army decides he is fleeing: so writes Theophanes.' },
     q_on_danube: { text: 'The pursuit across the Danube is in the sources. Irna and the families are invented.' },
     q_on_podkova: { text: 'Theophanes and Nikephoros describe an unassailable place among cliffs, marshes and rivers. The valley is real, near present-day Niculitel in Romania. The name Horseshoe, the wall and the assault are invented.' },
