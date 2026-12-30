@@ -14,7 +14,7 @@ export const TINTS = [
   { c: '#2f6590', d: '#142f4e', b: '#e4e6d6', a: '#7cc4c8', i: ['#b0580e', '#ffb648'] }, // Дунав
   { c: '#c98f2c', d: '#6e3f12', b: '#f7e8c2', a: '#a3481f', i: ['#2e6e30', '#a5dc58'] }, // кехлибар
   { c: '#5f4a86', d: '#2b1e48', b: '#e6d6dc', a: '#cf86ac', i: ['#8a4a10', '#ffc85a'] }, // здрач
-  { c: '#e9e5da', d: '#9db4c8', b: '#f8f3e6', a: '#8db4c6', i: ['#1e6a94', '#7fdcf0'] }, // сняг
+  { c: '#e6edf2', d: '#86a6c4', b: '#fbfaf6', a: '#86bcd8', i: ['#1e6a94', '#7fdcf0'] }, // сняг
 ];
 
 // ---------- скелет ----------
@@ -40,7 +40,7 @@ export function face(phi, el) {
   return [X, Y, Z];
 }
 /** Линията на устата: усмивка, вирната в краищата. */
-export const lip = (phi) => { const a = Math.min(1.25, Math.abs(phi)); return -0.50 + 0.44 * (a / 1.25) ** 1.9 + 0.045 * gs(phi, 0, 0.16); };
+export const lip = (phi) => { const a = Math.min(1.25, Math.abs(phi)); return -0.52 + 0.54 * (a / 1.25) ** 1.8 + 0.045 * gs(phi, 0, 0.16); };
 function eye(G, s, t, hi) {
   const n = s > 0 ? 'L' : 'R', at = W0['eye' + n], [i0, i1] = t.i, seg = hi ? 26 : 12; G.at(at[0], at[1], at[2], 0, s * LOOK, 0);
   // пръстени от зеницата навън; зеницата е висок овал, ирисът свети отдолу
@@ -109,7 +109,7 @@ const about = (P, i, s, a) => P.setQ(i, S(a / 2) * C(EYAW), 0, S(a / 2) * -s * S
 /** Стойка в покой: крилцата прибрани, ушите вирнати, опашката леко встрани. blink, joy, open: 0..1. */
 export function restPose(P, { blink = 0, joy = 0, open = 0, tilt = 0.07 } = {}) {
   P.setE(B.head, -0.02, 0, tilt); P.setE(B.jaw, open * 0.5);
-  for (const [s, n] of [[1, 'L'], [-1, 'R']]) { about(P, B['lu' + n], s, lerp(-0.88, 0.72, blink)); about(P, B['ld' + n], s, lerp(1.15, 0.15, joy)); P.setE(B['wa' + n], 0, s * 0.75, s * 0.35); P.setE(B['wb' + n], 0, s * 0.45, s * -0.25); P.setE(B['ear' + n], 0, 0, s * 0.10); }
+  for (const [s, n] of [[1, 'L'], [-1, 'R']]) { about(P, B['lu' + n], s, lerp(-0.62, 0.72, blink)); about(P, B['ld' + n], s, lerp(1.15, 0.15, joy)); P.setE(B['wa' + n], 0, s * 0.75, s * 0.35); P.setE(B['wb' + n], 0, s * 0.45, s * -0.25); P.setE(B['ear' + n], 0, 0, s * 0.10); }
   for (let i = 0; i < 4; i++) P.setE(B['t' + i], 0.03, 0.22, 0);
 }
 /** Състояние за позата; всичко е 0..1, освен t (сек), phase (дял от крачката) и ъглите на погледа. */
@@ -134,7 +134,7 @@ export function zmeychePose(P, s, dt) {
   P.setE(B.head, -0.02 + 0.22 * sit - 0.03 * br * (1 - run) + run * 0.10 * S(ph - 0.7) + s.hp * 0.65 + 0.14 * sad + 0.10 * jh - 1.28 * sl - 0.12 * fear - 0.10 * fly, s.hy * 0.65 + 0.35 * sl, s.tl + joy * 0.14 * S(t * 3.7) + 0.05 * sl);
   P.setE(B.jaw, 0.30 * Math.max(s.open, joy * (0.75 + 0.25 * S(t * 9)), run * 0.55, 0.0) * aw + 0.02 * sl * (1 + br), 0, 0);
   for (const [sd, n] of [[1, 'L'], [-1, 'R']]) {
-    about(P, B['lu' + n], sd, lerp(-0.88 + 0.30 * sad - 0.18 * fear + ep * 0.6, lerp(0.78, 0.36, sl), lid)); about(P, B['ld' + n], sd, lerp(1.15, 0.10, Math.max(happy, sl * 0.80))); P.setE(B['eye' + n], ep, ey, 0); for (const b of ['eye', 'lu', 'ld']) { const i = B[b + n] * 3, k = 0.085 * sl + 0.022 * bl * aw; P.s[B[b + n]] = 1 - 0.10 * sl; P.t[i] -= sd * k * S(EYAW); P.t[i + 1] -= 0.012 * sl; P.t[i + 2] -= k * C(EYAW); }
+    about(P, B['lu' + n], sd, lerp(-0.62 + 0.24 * sad - 0.18 * fear + ep * 0.6, lerp(0.78, 0.36, sl), lid)); about(P, B['ld' + n], sd, lerp(1.15, 0.10, Math.max(happy, sl * 0.80))); P.setE(B['eye' + n], ep, ey, 0); for (const b of ['eye', 'lu', 'ld']) { const i = B[b + n] * 3, k = 0.085 * sl + 0.022 * bl * aw; P.s[B[b + n]] = 1 - 0.10 * sl; P.t[i] -= sd * k * S(EYAW); P.t[i + 1] -= 0.012 * sl; P.t[i + 2] -= k * C(EYAW); }
     P.setE(B['ear' + n], 0, sd * (0.35 * run + 0.75 * fear + 0.3 * fly), sd * (0.10 + 0.07 * S(t * 2.1 + sd) - 0.95 * sad - 0.35 * fear - 0.75 * sl + 0.22 * joy + run * 0.28 * S(ph + 1.2) + (bl > 0.5 ? 0.08 : 0)));
     const flap = Math.max(fly, joy * 0.9, run * 0.35 * (S(t * 1.3 + s.seed) > 0 ? 1 : 0)), f = S(t * (fly > 0.5 ? 25 : 19)); P.setE(B['wa' + n], -0.1 * flap, sd * lerp(0.75, 0.05, flap), sd * (lerp(0.35, 0.18, flap) + 0.80 * flap * f - 0.35 * sl + 0.03 * br)); P.setE(B['wb' + n], 0, sd * lerp(0.45, 0.0, flap), sd * (-0.25 + 0.45 * flap * S(t * (fly > 0.5 ? 25 : 19) - 1.1)));
   }
