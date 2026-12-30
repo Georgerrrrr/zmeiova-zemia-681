@@ -206,7 +206,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
     { const R = rng(681), m = far ? 7 : quality === 'high' ? 15 : 10, wide = far ? 1.7 : 1; for (let i = 0; i < m; i++) { const a = i * 2.39996, r = 0.62 * Math.sqrt((i + 0.5) / m), x = (Math.cos(a) * r + (R() - 0.5) * 0.16) * wide, z = (Math.sin(a) * r + (R() - 0.5) * 0.16) * wide, t = [R() * TAU, 0.56 + R() * 0.5, 0.35 + R() * 0.55, 1 + i / m], b = P.length / 3; for (const [s, h] of [[-1, 0], [1, 0], [-1, 0.5], [1, 0.5], [0, 1]]) { P.push(x, h, z); N.push(0, 1, 0); T.push(s, h); B.push(...t); } I.push(b, b + 1, b + 3, b, b + 3, b + 2, b + 2, b + 3, b + 4); } } // туфа трева: истински извити стръкове; картите отгоре са за цветя, жито и папрат
     g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); g.setAttribute('aB', new THREE.Float32BufferAttribute(B, 4)); g.setIndex(I);
     for (const a of ['iPos', 'iCol', 'iCell']) { const b = new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4); b.setUsage(THREE.DynamicDrawUsage); g.setAttribute(a, b); } g.instanceCount = cap; for (let i = n - 1; i >= 0; i--) free.push(i);
-    grass = new THREE.Mesh(g, mat); grass.frustumCulled = false; grass.receiveShadow = !far; grass.name = 'grass'; grass.userData.far = far; scene.add(grass); mat.userData.rad ??= { value: new THREE.Vector4() }; mat.userData.rad.value.set(R0 * (far ? 0.72 : 0.55), R0, far ? rad.grass * 0.55 : -2, far ? rad.grass * 0.95 : -1); if (!far) U.uGrassR.value.set(R0 * 0.45, R0 * 0.95, 1, 0);
+    grass = new THREE.Mesh(g, mat); grass.frustumCulled = false; grass.receiveShadow = true; grass.name = 'grass'; grass.userData.far = far; scene.add(grass); mat.userData.rad ??= { value: new THREE.Vector4() }; mat.userData.rad.value.set(R0 * (far ? 0.72 : 0.55), R0, far ? rad.grass * 0.55 : -2, far ? rad.grass * 0.95 : -1); if (!far) U.uGrassR.value.set(R0 * 0.45, R0 * 0.95, 1, 0);
   }
   const tc = [0, 0, 0];
   function fillTile(ti, tj, sl) {
@@ -241,7 +241,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   }
   return { mk: mkGrass, upd: updGrass };
   }
-  const PER = { low: [0, 0], medium: [180, 0], high: [320, 300] }, lawn = makeGrass(false), meadow = makeGrass(true), mkAll = () => { lawn.mk(); meadow.mk(); };
+  const PER = { low: [0, 0], medium: [180, 0], high: [320, 420] }, lawn = makeGrass(false), meadow = makeGrass(true), mkAll = () => { lawn.mk(); meadow.mk(); };
 
   const sph = new THREE.Sphere(), hit = new THREE.Vector3();
   /** Ново качество: материали от world.js, модели и импостори според нивото. */

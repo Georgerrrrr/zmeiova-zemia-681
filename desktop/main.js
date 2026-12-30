@@ -206,8 +206,8 @@ async function openGame(origin, guest = false, official = false) {
   // Номерът на света: по него се прави ключът за вход. По-стар свят го няма и там се влиза на ръка, както досега.
   let me = null, world = null; try { const r = await session.defaultSession.fetch(origin + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (r.ok) me = accounts.forWorld(world = String((await r.json()).id), !guest); } catch { /* стар свят */ }
   if (official && me) try { const k = fs.readFileSync(path.join(DATA, 'sobstvenik.key'), 'utf8').trim(); if (/^[0-9a-f]{64}$/.test(k)) me.owner = k; } catch { /* само собственикът на официалния свят го има */ }
-  // Кодът винаги е на сървъра: запомнен от по-стара версия не бива да се пуска (Cloudflare го даваше за 4 часа). Тежкото идва от диска и не се тегли пак.
-  if (guest) { await session.defaultSession.clearCache().catch(() => {}); assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets')); }
+  // Запомненото от по-стара версия се чисти веднъж след всяко обновяване: Cloudflare даваше на стария код живот 4 часа. Иначе остава, за да не се теглят моделите и картинките при всяко влизане.
+  if (guest) { if (readPrefs().cacheOf !== shellApp.version) { await session.defaultSession.clearCache().catch(() => {}); writePrefs({ cacheOf: shellApp.version }); } assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets')); }
   const look0 = await bootLook(); gameGuest = guest; gameOfficial = official; const win = gameWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: DARK, show: false,
     webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },

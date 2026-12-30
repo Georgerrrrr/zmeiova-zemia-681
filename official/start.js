@@ -36,7 +36,7 @@ async function main() {
   const home = env.Z681_HOME; let now = { dir: ROOT, version: versionOf(ROOT) }, before = null, next = null, busy = false, crashes = 0;
   const back = () => { console.error(`Версия ${now.version} не работи. Връщам ${before.version}.`); markBad(home, now.version); now = before; before = null; quick = crashes = 0; };
   // Обновява се сам, освен ако собственикът е махнал отметката „Обновявай сам“ в прозореца (Server.cs, бележка rachno.txt): тогава само казваме, че има нова версия, и чакаме бутона (бележка obnovi.txt).
-  const button = env.Z681_BUTTON === '1', press = path.join(dir, 'obnovi.txt'); manual = () => button && fs.existsSync(path.join(dir, 'rachno.txt')); let told = ''; if (button) fs.rmSync(press, { force: true });
+  const button = env.Z681_BUTTON === '1', press = path.join(dir, 'obnovi.txt'), manual = () => button && fs.existsSync(path.join(dir, 'rachno.txt')); let told = ''; if (button) fs.rmSync(press, { force: true });
   async function update(go = !manual(), loud = false) {
     if (busy || next || stopping) return; busy = true;
     try { if (!go) { const v = await ask({ home, now }); if (v && (v !== told || loud)) console.log(`Има нова версия ${v}. Натисни „Обнови“, когато решиш.`); else if (!v && loud) console.log(`Няма по-нова версия. Работи ${now.version}.`); told = v; return; }
