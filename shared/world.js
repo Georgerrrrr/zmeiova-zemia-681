@@ -43,10 +43,11 @@ function edt(mask) {
 
 // ------------------------------------------------------------------ DEM
 const S = new Float32Array(N);         // игрови метри, обработена основа
-const SEA = new Uint8Array(N);         // 1 = Черно море
+const SEA = new Uint8Array(N);         // 1 = Черно море и лиманите
+const LIMAN = new Uint8Array(N);       // 1 = лиман или лагуна: морско ниво, но не море; носи името на земята около него
 {
   const b = atob(DEM_B64), H = new Float32Array(N);
-  for (let k = 0; k < N; k++) { const v = b.charCodeAt(k * 2) | (b.charCodeAt(k * 2 + 1) << 8); H[k] = v > 32767 ? v - 65536 : v; if (H[k] === -4) SEA[k] = 1; } // -4: лагуна или лиман, на морското ниво
+  for (let k = 0; k < N; k++) { const v = b.charCodeAt(k * 2) | (b.charCodeAt(k * 2 + 1) << 8); H[k] = v > 32767 ? v - 65536 : v; if (H[k] === -4) SEA[k] = LIMAN[k] = 1; } // -4: лагуна или лиман, на морското ниво
   // морето: запълване от източния край
   const st = [];
   for (let j = 0; j < NZ; j++) { const k = j * NX + NX - 1; if (H[k] <= 0.5) { SEA[k] = 1; st.push(k); } }
@@ -266,7 +267,7 @@ const poly1 = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < 
   const rho = [[23.55, 42.02], [23.95, 42.10], [24.4, 42.05], [24.9, 41.98], [25.4, 41.95], [25.9, 41.82], [26.3, 41.62], [26.6, 41.3]];
   for (let j = 0; j < NZ; j++) for (let i = 0; i < NX; i++) {
     const k = j * NX + i, x0 = X0 + i * CELL, z0 = Z0 + j * CELL;
-    if (SEA[k]) { REG[k] = 8; continue; }
+    if (SEA[k]) REG[k] = 8; if (SEA[k] && !LIMAN[k]) continue;
     const x = x0 + noise2(x0 / 90, z0 / 90) * 26, z = z0 + noise2(x0 / 90 + 40, z0 / 90) * 26, lon = GEO.lon0 + x / GEO.kx, lat = GEO.lat0 - z / GEO.kz;
     let r;
     if (lon > 27.95 && lat > 45.02) r = 9;
@@ -277,10 +278,10 @@ const poly1 = (p, v) => { if (v <= p[0][0]) return p[0][1]; for (let i = 1; i < 
     else if (lon < 23.84 && lat > poly1(rho, lon) || lon < 23.72) r = 7;
     else if (lat < poly1(rho, lon)) r = 6;
     else r = 4;
-    REG[k] = r;
+    if (LIMAN[k]) LIMAN[k] = r + 1; if (!SEA[k]) REG[k] = r;
   }
 }
-export const regionAt = (x, z) => { const q = x > DUNGEON_X && dungeonAt(x, z); if (q) { const p = POIS[q.d.at]; return KEYS[REG[gi(p.x, p.z)]]; } return KEYS[REG[gi(x, z)]]; };
+export const regionAt = (x, z) => { const q = x > DUNGEON_X && dungeonAt(x, z); if (q) { const p = POIS[q.d.at]; return KEYS[REG[gi(p.x, p.z)]]; } const k = gi(x, z); return KEYS[REG[k] === 8 && LIMAN[k] ? LIMAN[k] - 1 : REG[k]]; };
 export const regionIndexAt = (x, z) => REG[gi(x, z)];
 export const REGION_KEYS = KEYS;
 

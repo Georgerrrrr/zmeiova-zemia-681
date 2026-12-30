@@ -27,9 +27,9 @@ export function createLogin(ctx) {
   // ---------- горе вдясно: графика, език, цял екран, изход; важи и преди входа ----------
   const inApp = navigator.userAgent.includes('Electron'), pickBox = (label, list, cur, fn) => { const s = h('select', { class: 'inp', 'aria-label': label, onchange: () => fn(s.value) }, list.map(([k, t]) => h('option', { value: k }, t))); s.value = cur; return s; };
   const gfx = pickBox(T('Графика'), [['low', T('Бърза')], ['medium', T('Средна')], ['high', T('Красива')], ['ultra', T('Ултра')]].map(([k, t]) => [k, T('Графика: {name}', { name: t })]), state.settings.quality, (k) => actions.setSetting('quality', k));
-  const full = btn('', () => toggleFullscreen(), 'small'), quit = btn(T('Изход'), () => (inApp ? actions.exit() : back()), 'small');
+  const full = btn('', () => toggleFullscreen(), 'small'), quit = btn(inApp ? T('Към началния екран') : T('Изход'), () => (inApp ? actions.exit() : back()), 'small'), shut = inApp ? btn(T('Затвори играта'), () => actions.quit(), 'small') : null;
   const acct = btn(T('Акаунт'), () => { msg.textContent = ''; ctx.sheet(T('Акаунт'), accountForm(ctx, (t) => { msg.textContent = t; })); }, 'small', 'person'); // само в официалния свят, след входа
-  const langs = state.isTouch ? h('div', { class: 'langs2' }, acct, langSwitch((l) => actions.setLang(l))) : h('div', { class: 'topbar' }, acct, gfx, pickBox(T('Език'), LANGS, LANG, (l) => actions.setLang(l)), canFullscreen() ? full : null, quit);
+  const langs = state.isTouch ? h('div', { class: 'langs2' }, acct, langSwitch((l) => actions.setLang(l))) : h('div', { class: 'topbar' }, acct, gfx, pickBox(T('Език'), LANGS, LANG, (l) => actions.setLang(l)), canFullscreen() ? full : null, quit, shut);
   const paintBar = () => { gfx.value = state.settings.quality; fill(full, h('span', null, isFullscreen() ? T('Излез от цял екран') : T('Цял екран'))); quit.hidden = !inApp && view === 'login'; acct.hidden = !state.official || view === 'login'; }; // в браузър от входа няма накъде да се излезе
   bus.on('settings', paintBar); onAppScreen(paintBar); document.addEventListener('fullscreenchange', paintBar);
   let watch = null; const stopPv = () => { watch?.disconnect(); watch = null; pv?.dispose(); pv = null; actions.menuShot?.(false); };
@@ -67,7 +67,7 @@ export function createLogin(ctx) {
   }
   // ---------- избор ----------
   function chars() {
-    if (view === 'login') sel = null; view = 'chars'; stopPv(); setBusy(false); msg.textContent = ''; const L = state.chars || []; if (!L.length) return create(); const last = ls('z681.last'); sel = L.find((c) => c.id === sel)?.id ?? L.find((c) => c.id === last)?.id ?? L[0].id;
+    if (view === 'login') sel = null; view = 'chars'; stopPv(); setBusy(false); msg.textContent = ''; if (window.__wantAccount && state.official) { window.__wantAccount = 0; setTimeout(() => acct.click(), 300); } const L = state.chars || []; if (!L.length) return create(); const last = ls('z681.last'); sel = L.find((c) => c.id === sel)?.id ?? L.find((c) => c.id === last)?.id ?? L[0].id;
     const stage = h('div', { class: 'stage' }), list = h('div', { class: 'charlist scroll' }), info = h('div', { class: 'cinfo' }); pv = preview(stage, { hd: true, stage: true }); actions.menuShot?.(true); const faces = new Map();
     const enter = () => { if (busy) return; ls('z681.last', sel); setBusy(true); setTimeout(() => setBusy(false), 8000); actions.enter(sel); };
     /** Истинското лице на героя; рисуваното стои, докато то стане готово. */

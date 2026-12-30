@@ -35,12 +35,12 @@ async function main() {
   // Обновяване: базата и линкът остават, сменя се само играта. Не тръгне ли новата версия, връща се предишната.
   const home = env.Z681_HOME; let now = { dir: ROOT, version: versionOf(ROOT) }, before = null, next = null, busy = false, crashes = 0;
   const back = () => { console.error(`Версия ${now.version} не работи. Връщам ${before.version}.`); markBad(home, now.version); now = before; before = null; quick = crashes = 0; };
-  // Прозорецът с бутон „Обнови“ (Server.cs) подава Z681_BUTTON: тогава само казваме, че има нова версия, и чакаме натискането (бележка obnovi.txt). Без него се сменя сама, както досега.
-  const button = env.Z681_BUTTON === '1', press = path.join(dir, 'obnovi.txt'); let told = ''; if (button) fs.rmSync(press, { force: true });
-  async function update(go = !button, loud = false) {
+  // Обновява се сам, освен ако собственикът е махнал отметката „Обновявай сам“ в прозореца (Server.cs, бележка rachno.txt): тогава само казваме, че има нова версия, и чакаме бутона (бележка obnovi.txt).
+  const button = env.Z681_BUTTON === '1', press = path.join(dir, 'obnovi.txt'); manual = () => button && fs.existsSync(path.join(dir, 'rachno.txt')); let told = ''; if (button) fs.rmSync(press, { force: true });
+  async function update(go = !manual(), loud = false) {
     if (busy || next || stopping) return; busy = true;
     try { if (!go) { const v = await ask({ home, now }); if (v && (v !== told || loud)) console.log(`Има нова версия ${v}. Натисни „Обнови“, когато решиш.`); else if (!v && loud) console.log(`Няма по-нова версия. Работи ${now.version}.`); told = v; return; }
-      const r = await look({ home, now }); if (r && !stopping) { next = r; console.log(`Свалена е версия ${r.version} (${(r.bytes / 1e6).toFixed(1)} MB). Сменям я веднага, а ако има играчи, след една минута.`); child?.send({ t: 'again' }); } else if (button) console.log(`Няма по-нова версия. Работи ${now.version}.`); } catch (e) { console.log('Проверката за нова версия не стана:', e.message); } finally { busy = false; }
+      const r = await look({ home, now }); if (r && !stopping) { next = r; console.log(`Свалена е версия ${r.version} (${(r.bytes / 1e6).toFixed(1)} MB). Сменям я веднага, а ако има играчи, след една минута.`); child?.send({ t: 'again' }); } else if (loud) console.log(`Няма по-нова версия. Работи ${now.version}.`); } catch (e) { console.log('Проверката за нова версия не стана:', e.message); } finally { busy = false; }
   }
   if (home) setInterval(() => update(), LOOK_MS), setTimeout(() => update(), +(env.Z681_FIRST_MS || 15e3));
   if (home && button) setInterval(() => { let w; try { w = fs.readFileSync(press, 'utf8').trim(); if (!w) return; fs.rmSync(press, { force: true }); } catch { return; } update(w === 'obnovi', true); }, 500);

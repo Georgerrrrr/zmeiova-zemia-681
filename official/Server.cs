@@ -45,7 +45,7 @@ class Server : Form {
 
   readonly string dir = Application.StartupPath, save, logFile, port = Environment.GetEnvironmentVariable("PORT") ?? "8681";
   readonly NotifyIcon tray = new NotifyIcon(); readonly TextBox log = new TextBox(); readonly Label head = new Label();
-  Button newer; volatile string found; DateTime pressed = DateTime.MinValue;
+  Button newer; readonly CheckBox self = new CheckBox(); volatile string found; DateTime pressed = DateTime.MinValue;
   readonly ToolStripMenuItem state = new ToolStripMenuItem(), auto = new ToolStripMenuItem("Тръгва с Windows"), link = new ToolStripMenuItem("Копирай линка за приятели");
   readonly System.Windows.Forms.Timer tick = new System.Windows.Forms.Timer(); readonly object gate = new object(); readonly List<string> fresh = new List<string>();
   readonly EventWaitHandle show, end; readonly bool hidden; readonly Dictionary<string, Icon> icons = new Dictionary<string, Icon>();
@@ -53,12 +53,14 @@ class Server : Form {
 
   public Server(bool hidden, EventWaitHandle show, EventWaitHandle end) {
     this.hidden = hidden; this.show = show; this.end = end; save = Path.Combine(dir, "save-official"); logFile = Path.Combine(save, "sarvar.log"); Directory.CreateDirectory(save);
-    Text = "681: официален сървър"; ClientSize = new Size(820, 460); MinimumSize = new Size(480, 300); StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10f);
+    Text = "681: официален сървър"; ClientSize = new Size(860, 460); MinimumSize = new Size(760, 300); StartPosition = FormStartPosition.CenterScreen; Font = new Font("Segoe UI", 10f);
     try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
     head.Dock = DockStyle.Top; head.Height = 44; head.Padding = new Padding(12, 0, 0, 0); head.TextAlign = ContentAlignment.MiddleLeft; head.Font = new Font("Segoe UI", 12f, FontStyle.Bold);
     log.Multiline = true; log.ReadOnly = true; log.Dock = DockStyle.Fill; log.ScrollBars = ScrollBars.Vertical; log.BackColor = Color.FromArgb(28, 26, 24); log.ForeColor = Color.FromArgb(232, 224, 208); log.Font = new Font("Consolas", 10f); log.BorderStyle = BorderStyle.None; log.TabStop = false;
     FlowLayoutPanel row = new FlowLayoutPanel(); row.Dock = DockStyle.Bottom; row.Height = 48; row.Padding = new Padding(8, 7, 0, 0);
-    newer = Btn("Провери за нова версия", Renew); row.Controls.Add(newer); row.Controls.Add(Btn("Копирай кода", CopyCode)); row.Controls.Add(Btn("Скрий", delegate { HideIt(); })); row.Controls.Add(Btn("Спри сървъра", AskStop));
+    newer = Btn("Провери за нова версия", Renew); row.Controls.Add(newer);
+    self.Text = "Обновявай сам"; self.AutoSize = true; self.Margin = new Padding(8, 8, 8, 0); self.Checked = !File.Exists(Path.Combine(save, "rachno.txt")); row.Controls.Add(self);
+    self.CheckedChanged += delegate { try { string f = Path.Combine(save, "rachno.txt"); if (self.Checked) File.Delete(f); else File.WriteAllText(f, ""); } catch (Exception e) { Say("Не стана: " + e.Message); } }; row.Controls.Add(Btn("Копирай кода", CopyCode)); row.Controls.Add(Btn("Скрий", delegate { HideIt(); })); row.Controls.Add(Btn("Спри сървъра", AskStop));
     Controls.Add(log); Controls.Add(row); Controls.Add(head);
     ContextMenuStrip m = new ContextMenuStrip(); state.Enabled = false; m.Items.Add(state); m.Items.Add(new ToolStripSeparator());
     m.Items.Add("Покажи прозореца", null, delegate { ShowIt(); }); m.Items.Add("Копирай кода на сървъра", null, delegate { CopyCode(); });
