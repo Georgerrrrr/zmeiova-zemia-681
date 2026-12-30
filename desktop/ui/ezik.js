@@ -3,7 +3,7 @@
 (() => {
   const EN = {
     // Начален екран
-    '681: Земя на змейове': '681: Land of the Zmey', 'Лето 681. Змейовете будуват.': 'The year 681. The zmeys are awake.',
+    '681: Земя на змейове': '681: Land of Dragons', 'Лето 681. Змейовете будуват.': 'The year 681. The dragons are awake.',
     'Смени акаунта': 'Switch account', 'Изтрий акаунта': 'Delete account', 'Настройки': 'Settings', 'Изход': 'Quit', 'Скрий': 'Hide', 'Затвори': 'Close', 'Акаунт': 'Account',
     'Вход': 'Log in', 'Нов акаунт': 'New account', 'Създай акаунт': 'Create account', 'Влез': 'Log in', 'Име': 'Name', 'Парола': 'Password', 'Запомни ме на този компютър': 'Remember me on this computer', 'Влизаш…': 'Logging in…',
     'С този акаунт влизаш навсякъде: сам, в свой свят и при приятели. Запомни паролата си: няма как да се възстанови.': 'One account for every world. Remember your password: it cannot be recovered.',

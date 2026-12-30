@@ -21,9 +21,9 @@
 
 ---
 
-# Code of conduct: 681: Land of the Zmey
+# Code of conduct: 681: Land of Dragons
 
-*Updated on 30 December 2026. In the Microsoft Store the game is "681: Land of Dragons".*
+*Updated on 30 December 2026.*
 
 These rules cover account and hero names, chat and anything else other players can see. By playing you accept them.
 

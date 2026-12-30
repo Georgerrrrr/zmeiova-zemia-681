@@ -70,10 +70,10 @@ const ui = {
   'Добра среща, {name}.': 'Well met, {name}.',
   'А, {name}! Спри за малко.': 'Ah, {name}! Stop for a moment.',
   // ---------- страница, вход ----------
-  '681: Земя на змейове': '681: Land of the Zmey',
+  '681: Земя на змейове': '681: Land of Dragons',
   'Българско MMORPG в света на 681 г.: ханове, юнаци, самодиви и змейове.': 'A Bulgarian MMORPG set in the year 681: khans, heroes, samodivas and zmeys.',
   'Светът на играта': 'Game world',
-  'Земя на змейове': 'Land of the Zmey',
+  'Земя на змейове': 'Land of Dragons',
   'Хан Аспарух премина Дунава. Земята помни стари имена и стари страхове.': 'Khan Asparuh has crossed the Danube. The land remembers old names and old fears.',
   'Музика: Kevin MacLeod (incompetech.com), CC BY 4.0 · Икони: game-icons.net, CC BY 3.0': 'Music: Kevin MacLeod (incompetech.com), CC BY 4.0 · Icons: game-icons.net, CC BY 3.0',
   'Вход': 'Log in', 'Нов акаунт': 'New account', 'Създай акаунт': 'Create account', 'Влез в света': 'Enter the world',

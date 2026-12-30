@@ -50,11 +50,11 @@
 
 ---
 
-# Privacy: 681: Land of the Zmey
+# Privacy: 681: Land of Dragons
 
 *Updated on 30 December 2026.*
 
-681: Land of the Zmey is a free game. It has no ads, purchases, analytics or tracking. Publisher: RAYNINO. In the Microsoft Store the game is "681: Land of Dragons". Contact: zemya681@agentmail.to. Messages sent there, and the address you write from, are stored by the AgentMail service (USA) so that we can answer you. You can ask us to delete them.
+681: Land of Dragons is a free game. It has no ads, purchases, analytics or tracking. Publisher: RAYNINO. Contact: zemya681@agentmail.to. Messages sent there, and the address you write from, are stored by the AgentMail service (USA) so that we can answer you. You can ask us to delete them.
 
 ## What stays on your computer
 - Your account name, heroes, your own worlds and settings. Your password is not stored: there is only a scrambled fingerprint used to check it. If you choose to be remembered, the sign-in key is stored encrypted by your system.
