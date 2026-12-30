@@ -53,8 +53,8 @@ test('всеки акаунт вижда и носи само своите ге�
   const old = createHeroStore(tmp()); old.session(false).note(J([H(7)])); old.session(false, '', 'ana').note(J([H(7, 2)])); assert.equal(old.list('ana').length, 1, 'светът потвърждава собственика');
 });
 
-test('GET /world дава само номера на света', async () => {
-  const s = await startServer({ port: 0, host: '127.0.0.1', saveDir: tmp() }); try { const r = await fetch(`http://127.0.0.1:${s.port}/world`); assert.deepEqual(Object.keys(await r.json()), ['id']); } finally { await s.close(); }
+test('GET /world дава само номера и версията на света', async () => {
+  const s = await startServer({ port: 0, host: '127.0.0.1', saveDir: tmp() }); try { const r = await fetch(`http://127.0.0.1:${s.port}/world`); assert.deepEqual(Object.keys(await r.json()), ['id', 'version']); } finally { await s.close(); }
 });
 
 test('лесните пароли не стават, а налучкването от много адреси се бави, без да заключи собственика', async () => {

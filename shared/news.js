@@ -7,6 +7,7 @@ export const NEWS = [
       ['„Изтрий акаунта“ в началния екран, под името ти: отваря направо формата в официалния свят', '“Delete account” on the start screen, under your name: it opens the form in the official world right away'],
       ['Прозорецът на официалния сървър има отметка „Обновявай сам“ и бутон „Обнови“', 'The official server window has an “update by itself” checkbox and an “Update” button']],
     changed: [['Далечните поляни имат трева и цветя, а не гола зелена земя', 'Distant meadows have grass and flowers instead of bare green ground'],
+      ['Официалният свят тръгва по-бързо и товари по-малко връзката: всички файлове идват от твоя компютър, а движението на другите е около четири пъти по-кратко', 'The official world starts faster and uses less traffic: all files come from your computer, and other players’ movement is about four times shorter'],
       ['Имената на хората в градовете се виждат от два пъти по-далеч, а героите се появяват облечени по-бързо', 'Names of townspeople show from twice as far, and characters appear dressed sooner']],
     fixed: [['Влизаш ли в официалния свят след обновяване, вече виждаш новата версия, а не запомнена стара', 'After an update the official world now shows the new version instead of a remembered old one'],
       ['Лиманите край Дунав и езерата край брега вече не се водят Черно море', 'The limans by the Danube and the coastal lakes are no longer called the Black Sea']] },

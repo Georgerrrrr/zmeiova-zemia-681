@@ -9,6 +9,7 @@ import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { TICK_HZ } from '../shared/constants.js';
+import { pack } from '../shared/wire.js';
 import { createStorage } from './storage.js';
 import { createGame } from './game/game.js';
 import { createReports } from './reports.js';
@@ -137,12 +138,13 @@ export async function startServer({ port = 8080, saveDir = path.join(ROOT, 'save
     const conn = game.connect((o) => {
       if (ws.readyState !== ws.OPEN) return;
       if (ws.bufferedAmount > MAX_BUFFER) { console.log(`Връзка прекъсната: не смогва да приема (${game.world.players.size} играчи)`); return ws.terminate(); }
-      ws.send(JSON.stringify(o));
+      ws.send((ws.short && pack(o)) || JSON.stringify(o));
     }, { ip: clientIp(req), admin: !official && isHost(req), close: () => (again ? ws.close(1012, 'restart') : ws.close(4000, 'bye')) });
     ws.on('message', (raw, binary) => {
       ws.silent = 0;
       if (binary) return;
       let m; try { m = JSON.parse(raw); } catch { return; }
+      if (m?.t === 'wire') { ws.short = m.v === 1; return; } // приложението чете кратки снимки (shared/wire.js); който не каже, получава текст
       conn.receive(m);
     });
     ws.on('close', () => conn.close());
