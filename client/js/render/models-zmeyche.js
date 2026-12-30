@@ -14,15 +14,15 @@ export const TINTS = [
   { c: '#2f6590', d: '#142f4e', b: '#e4e6d6', a: '#7cc4c8', i: ['#b0580e', '#ffb648'] }, // Дунав
   { c: '#c98f2c', d: '#6e3f12', b: '#f7e8c2', a: '#a3481f', i: ['#2e6e30', '#a5dc58'] }, // кехлибар
   { c: '#5f4a86', d: '#2b1e48', b: '#e6d6dc', a: '#cf86ac', i: ['#8a4a10', '#ffc85a'] }, // здрач
-  { c: '#e9e5da', d: '#9db4c8', b: '#f8f3e6', a: '#8db4c6', i: ['#1e6a94', '#7fdcf0'] }, // сняг
+  { c: '#e6edf2', d: '#86a6c4', b: '#fbfaf6', a: '#86bcd8', i: ['#1e6a94', '#7fdcf0'] }, // сняг
 ];
 
 // ---------- скелет ----------
-const DY = -0.115, HEAD = [0, 1.20 + DY, 0.47], EYE = [0.262, 0.045, 0.262], EYAW = 0.50, LOOK = 0.29, ER = 0.158, N = [], P = [], T = [], W0 = {}; const bone = (n, par, at) => { const p = par ? W0[par] : [0, 0, 0]; if (!/^(f[FR]|eye|l[ud][LR]$)/.test(n)) at[1] += DY; W0[n] = at; P.push(par ? N.indexOf(par) : -1); N.push(n); T.push(at.map((v, i) => v - p[i])); };
+export const DY = -0.115, HEAD = [0, 1.20 + DY, 0.47], EYE = [0.262, 0.045, 0.262], EYAW = 0.50, LOOK = 0.29, ER = 0.158, N = [], P = [], T = [], W0 = {}; const bone = (n, par, at) => { const p = par ? W0[par] : [0, 0, 0]; if (!/^(f[FR]|eye|l[ud][LR]$)/.test(n)) at[1] += DY; W0[n] = at; P.push(par ? N.indexOf(par) : -1); N.push(n); T.push(at.map((v, i) => v - p[i])); };
 bone('body', null, [0, 0.54, -0.18]); bone('chest', 'body', [0, 0.62, 0.20]); bone('neck', 'chest', [0, 0.84, 0.34]); bone('head', 'neck', [0, 1.02, 0.42]); bone('jaw', 'head', [0, 1.10, 0.52]);
 for (const [s, n] of [[1, 'L'], [-1, 'R']]) { const e = [s * EYE[0], HEAD[1] + EYE[1], HEAD[2] + EYE[2]]; bone('eye' + n, 'head', e); bone('lu' + n, 'head', e); bone('ld' + n, 'head', e); bone('ear' + n, 'head', [s * 0.36, 1.33, 0.34]); }
 for (const [s, n] of [[1, 'L'], [-1, 'R']]) { bone('wa' + n, 'chest', [s * 0.17, 0.90, 0.10]); bone('wb' + n, 'wa' + n, [s * 0.46, 1.02, -0.02]); }
-const FOOT = { FL: [0.235, 0.27], FR: [-0.235, 0.27], RL: [0.27, -0.36], RR: [-0.27, -0.36] };
+export const FOOT = { FL: [0.235, 0.27], FR: [-0.235, 0.27], RL: [0.27, -0.36], RR: [-0.27, -0.36] };
 for (const n in FOOT) { const [x, z] = FOOT[n], r = n[0] === 'R'; bone('u' + n, r ? 'body' : 'chest', [x * 0.92, r ? 0.46 : 0.50, z]); bone('f' + n, 'u' + n, [x, 0.17, z + 0.02]); }
 bone('t0', 'body', [0, 0.50, -0.58]); bone('t1', 't0', [0, 0.40, -0.84]); bone('t2', 't1', [0, 0.32, -1.08]); bone('t3', 't2', [0, 0.30, -1.30]);
 /** Очите гледат малко встрани: завъртането им в покой. */
@@ -31,7 +31,7 @@ export const zmeycheDef = new RigDef(N, P, T); const B = zmeycheDef.ix;
 
 // ---------- глава ----------
 /** Повърхността на главата по посока (phi около, el нагоре), в осите на главата. */
-function face(phi, el) {
+export function face(phi, el) {
   const ce = C(el), x = ce * S(phi), y = S(el), z = ce * C(phi); let X = x * 0.425, Y = y * 0.375, Z = z * 0.385;
   const a = Math.abs(phi), sn = gs(phi, 0, 0.62) * gs(el, -0.30, 0.44); Z += 0.185 * sn; X *= 1 - 0.10 * sn; // къса закръглена муцунка
   const ch = gs(a, 1.05, 0.42) * gs(el, -0.36, 0.34); X += Math.sign(phi) * 0.045 * ch; Y -= 0.012 * ch; Z += 0.02 * ch; // бузки
@@ -40,7 +40,7 @@ function face(phi, el) {
   return [X, Y, Z];
 }
 /** Линията на устата: усмивка, вирната в краищата. */
-const lip = (phi) => { const a = Math.min(1.25, Math.abs(phi)); return -0.50 + 0.44 * (a / 1.25) ** 1.9 + 0.045 * gs(phi, 0, 0.16); };
+export const lip = (phi) => { const a = Math.min(1.25, Math.abs(phi)); return -0.50 + 0.44 * (a / 1.25) ** 1.9 + 0.045 * gs(phi, 0, 0.16); };
 function eye(G, s, t, hi) {
   const n = s > 0 ? 'L' : 'R', at = W0['eye' + n], [i0, i1] = t.i, seg = hi ? 26 : 12; G.at(at[0], at[1], at[2], 0, s * LOOK, 0);
   // пръстени от зеницата навън; зеницата е висок овал, ирисът свети отдолу
@@ -56,7 +56,7 @@ function eye(G, s, t, hi) {
   lid('lu' + n, ER * 1.075, 1, shade(t.c, 0.92), shade(t.d, 0.55)); lid('ld' + n, ER * 1.05, -1, mix(t.c, t.b, 0.55), shade(t.d, 0.7)); G.pop();
 }
 /** Мек рогов израстък: заоблен, без остър връх. */
-const nub = (G, p, d, l, r, c0, c1, n) => { d = G.nrm(...d); G.loft((G.q < 0.4 ? [[-0.1, 1.05], [0.6, 0.85], [1, 0.02]] : [[-0.25, 1.05], [0.15, 1], [0.50, 0.88], [0.78, 0.66], [0.94, 0.36], [1, 0.02]]).map(([k, q]) => ({ c: [p[0] + d[0] * l * k, p[1] + d[1] * l * k + 0.12 * l * k * k, p[2] + d[2] * l * k], r: r * q, col: mix(c0, c1, smooth(0.1, 0.9, k)) })), { n }); };
+export const nub = (G, p, d, l, r, c0, c1, n) => { d = G.nrm(...d); G.loft((G.q < 0.4 ? [[-0.1, 1.05], [0.6, 0.85], [1, 0.02]] : [[-0.25, 1.05], [0.15, 1], [0.50, 0.88], [0.78, 0.66], [0.94, 0.36], [1, 0.02]]).map(([k, q]) => ({ c: [p[0] + d[0] * l * k, p[1] + d[1] * l * k + 0.12 * l * k * k, p[2] + d[2] * l * k], r: r * q, col: mix(c0, c1, smooth(0.1, 0.9, k)) })), { n }); };
 
 export function buildZmeyche(tint = 0, q = 1) {
   const G = new Geo(q), t = TINTS[tint] || TINTS[0], hi = q > 0.7, lo = q < 0.4, rn = rnd(17), { c, d, b, a } = t, dk = mix(c, d, 0.62), [hx, hy, hz] = HEAD;
@@ -109,7 +109,7 @@ const about = (P, i, s, a) => P.setQ(i, S(a / 2) * C(EYAW), 0, S(a / 2) * -s * S
 /** Стойка в покой: крилцата прибрани, ушите вирнати, опашката леко встрани. blink, joy, open: 0..1. */
 export function restPose(P, { blink = 0, joy = 0, open = 0, tilt = 0.07 } = {}) {
   P.setE(B.head, -0.02, 0, tilt); P.setE(B.jaw, open * 0.5);
-  for (const [s, n] of [[1, 'L'], [-1, 'R']]) { about(P, B['lu' + n], s, lerp(-0.98, 0.72, blink)); about(P, B['ld' + n], s, lerp(1.15, 0.15, joy)); P.setE(B['wa' + n], 0, s * 0.75, s * 0.35); P.setE(B['wb' + n], 0, s * 0.45, s * -0.25); P.setE(B['ear' + n], 0, 0, s * 0.10); }
+  for (const [s, n] of [[1, 'L'], [-1, 'R']]) { about(P, B['lu' + n], s, lerp(-0.88, 0.72, blink)); about(P, B['ld' + n], s, lerp(1.15, 0.15, joy)); P.setE(B['wa' + n], 0, s * 0.75, s * 0.35); P.setE(B['wb' + n], 0, s * 0.45, s * -0.25); P.setE(B['ear' + n], 0, 0, s * 0.10); }
   for (let i = 0; i < 4; i++) P.setE(B['t' + i], 0.03, 0.22, 0);
 }
 /** Състояние за позата; всичко е 0..1, освен t (сек), phase (дял от крачката) и ъглите на погледа. */
@@ -134,7 +134,7 @@ export function zmeychePose(P, s, dt) {
   P.setE(B.head, -0.02 + 0.22 * sit - 0.03 * br * (1 - run) + run * 0.10 * S(ph - 0.7) + s.hp * 0.65 + 0.14 * sad + 0.10 * jh - 1.28 * sl - 0.12 * fear - 0.10 * fly, s.hy * 0.65 + 0.35 * sl, s.tl + joy * 0.14 * S(t * 3.7) + 0.05 * sl);
   P.setE(B.jaw, 0.30 * Math.max(s.open, joy * (0.75 + 0.25 * S(t * 9)), run * 0.55, 0.0) * aw + 0.02 * sl * (1 + br), 0, 0);
   for (const [sd, n] of [[1, 'L'], [-1, 'R']]) {
-    about(P, B['lu' + n], sd, lerp(-0.98 + 0.30 * sad - 0.18 * fear + ep * 0.6, lerp(0.78, 0.36, sl), lid)); about(P, B['ld' + n], sd, lerp(1.15, 0.10, Math.max(happy, sl * 0.80))); P.setE(B['eye' + n], ep, ey, 0); for (const b of ['eye', 'lu', 'ld']) { const i = B[b + n] * 3, k = 0.085 * sl + 0.022 * bl * aw; P.s[B[b + n]] = 1 - 0.10 * sl; P.t[i] -= sd * k * S(EYAW); P.t[i + 1] -= 0.012 * sl; P.t[i + 2] -= k * C(EYAW); }
+    about(P, B['lu' + n], sd, lerp(-0.88 + 0.30 * sad - 0.18 * fear + ep * 0.6, lerp(0.78, 0.36, sl), lid)); about(P, B['ld' + n], sd, lerp(1.15, 0.10, Math.max(happy, sl * 0.80))); P.setE(B['eye' + n], ep, ey, 0); for (const b of ['eye', 'lu', 'ld']) { const i = B[b + n] * 3, k = 0.085 * sl + 0.022 * bl * aw; P.s[B[b + n]] = 1 - 0.10 * sl; P.t[i] -= sd * k * S(EYAW); P.t[i + 1] -= 0.012 * sl; P.t[i + 2] -= k * C(EYAW); }
     P.setE(B['ear' + n], 0, sd * (0.35 * run + 0.75 * fear + 0.3 * fly), sd * (0.10 + 0.07 * S(t * 2.1 + sd) - 0.95 * sad - 0.35 * fear - 0.75 * sl + 0.22 * joy + run * 0.28 * S(ph + 1.2) + (bl > 0.5 ? 0.08 : 0)));
     const flap = Math.max(fly, joy * 0.9, run * 0.35 * (S(t * 1.3 + s.seed) > 0 ? 1 : 0)), f = S(t * (fly > 0.5 ? 25 : 19)); P.setE(B['wa' + n], -0.1 * flap, sd * lerp(0.75, 0.05, flap), sd * (lerp(0.35, 0.18, flap) + 0.80 * flap * f - 0.35 * sl + 0.03 * br)); P.setE(B['wb' + n], 0, sd * lerp(0.45, 0.0, flap), sd * (-0.25 + 0.45 * flap * S(t * (fly > 0.5 ? 25 : 19) - 1.1)));
   }
@@ -153,8 +153,8 @@ export const eggDef = new RigDef(eN, eP, eT); const E = eggDef.ix;
 /** Точка по черупката: долу по-широка, горе заострена; леки грапавини. */
 const shell = (phi, el, k = 1) => { const y = S(el), ce = C(el), w = eR * ce * (1 - 0.13 * y - 0.03 * y * y) * (1 + 0.010 * S(phi * 5 + el * 7) * S(phi * 3 - el * 9)); return [S(phi) * w * k, eH + y * eH * k, C(phi) * w * k]; };
 export function buildEgg(tint = 0, q = 1) {
-  const G = new Geo(q), t = TINTS[tint] || TINTS[0], hi = q > 0.7, rn = rnd(91 + tint), base = mix(mix(t.c, '#8a7c68', 0.42), t.d, 0.25), glow = mix(t.i[1], '#ff8a2a', 0.45);
-  const spots = Array.from({ length: 34 }, () => [rn() * TAU, -1.1 + rn() * 2.4, 0.05 + rn() * 0.11]), col = (phi, el) => { let v = mix(base, mix(t.c, t.a, 0.35), 0.45 * smooth(-0.7, 1.3, el)); for (const [a, b, r] of spots) { let d = Math.abs(phi - a) % TAU; d = Math.min(d, TAU - d) * C(el); v = mix(v, t.d, 0.62 * smooth(r, r * 0.55, Math.hypot(d, el - b))); } return v; };
+  const G = new Geo(q), t = TINTS[tint] || TINTS[0], hi = q > 0.7, rn = rnd(91), base = mix('#8d8272', '#5a5046', 0.35), warm = mix('#ffb45a', '#ff8a2a', 0.5), glow = tint === 5 ? mix('#dff4ff', '#9fd8f4', 0.4) : mix(t.c, mix(t.c, t.a, 0.35), 0.5);
+  const spots = Array.from({ length: 34 }, () => [rn() * TAU, -1.1 + rn() * 2.4, 0.05 + rn() * 0.11]), col = (phi, el) => { let v = mix(base, '#b6a488', 0.45 * smooth(-0.7, 1.3, el)); for (const [a, b, r] of spots) { let d = Math.abs(phi - a) % TAU; d = Math.min(d, TAU - d) * C(el); v = mix(v, '#3d342c', 0.62 * smooth(r, r * 0.55, Math.hypot(d, el - b))); } return v; };
   const jag = (phi) => 0.10 + 0.13 * (Math.abs(((phi / TAU * EN * 2) % 1 + 1) % 1 - 0.5) * 4 - 1) * (0.6 + 0.4 * S(phi * 2 + 1)), nrm = (phi, el) => { const a = shell(phi, el), b = shell(phi + 0.01, el), c = shell(phi, el + 0.01); const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]]; return G.nrm(u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]); };
   const part = (nu, nv, at, bone) => { for (const k of [1, 0.945]) { const v0 = G.p.length / 3, i0 = G.i.length; G.bone(bone).set(base, k === 1 ? L.stone : L.bone, k === 1 ? 0.42 : 0.2, 0, 1); const AT = [];
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) { const [p, e] = at(i / nu, j / nv); AT.push([p, e]); const x = shell(p, e, k); G.vert(x[0], x[1], x[2], p / TAU * 3, e * 1.1, k === 1 ? col(((p % TAU) + TAU) % TAU, e) : mix('#efe2c4', '#c99a6a', 0.35)); }
@@ -165,10 +165,10 @@ export function buildEgg(tint = 0, q = 1) {
   for (let i = 0; i < EN; i++) part(hi ? 8 : 4, hi ? 12 : 6, (u, v) => { const p0 = lerp(i, i + 1, u) / EN * TAU, e = lerp(jag(p0), 1.5707, v); return [lerp(side(i, e), side(i + 1, e), u) , e]; }, E['s' + i]);
   // жилки: тръгват отдолу и се разклоняват нагоре; пулсират чрез множителя на светенето
   const vein = (p, e, dir, len, r, dep) => { const pts = [], ws = [], rs = [], n = hi ? 9 : 5; for (let i = 0; i <= n; i++) { const x = shell(p, e, 1.004); pts.push(x); const f = ((p % TAU) + TAU) % TAU; ws.push(e < jag(f) ? E.cup : E['s' + Math.min(EN - 1, Math.floor(f / TAU * EN))]); rs.push(r * (1 - 0.75 * i / n)); if (dep && i && i % 3 === 0 && rn() < 0.85) vein(p, e, dir + (rn() < 0.5 ? 1 : -1) * (0.6 + rn() * 0.5), len * 0.55, r * 0.6, dep - 1); p += S(dir) * len / n / Math.max(0.3, C(e)); e = Math.min(1.35, e + C(dir) * len / n); dir += (rn() - 0.5) * 0.75; }
-    for (let i = 0; i < n; i++) { G.bone(ws[i]); G.set(mix(glow, '#ff5a14', 0.6), L.plain, 0.1, 0.42).tube([pts[i], pts[i + 1]], [rs[i], rs[i + 1]], { n: 4, n0: 4, cap0: false, cap1: false }); } };
+    for (let i = 0; i < n; i++) { G.bone(ws[i]); G.set(mix(warm, '#ff5a14', 0.6), L.plain, 0.1, 0.42).tube([pts[i], pts[i + 1]], [rs[i], rs[i + 1]], { n: 4, n0: 4, cap0: false, cap1: false }); } };
   for (let i = 0; i < 8; i++) vein(i / 8 * TAU + rn() * 0.4, -1.0 + rn() * 0.3, (rn() - 0.5) * 0.8, 2.1, 0.0125, 1);
   // светлината вътре: вижда се само през пукнатините
-  G.bone(E.heart).set(glow, L.plain, 0, 1).ball([0, eH, 0], [eR * 0.80, eH * 0.86, eR * 0.80], { n: 16, h: 12, colf: (d) => mix(glow, '#fff0b0', 0.5 + 0.5 * d.y) });
+  G.bone(E.heart).set(glow, L.plain, 0, 1).ball([0, eH, 0], [eR * 0.80, eH * 0.86, eR * 0.80], { n: 16, h: 12, colf: (d) => mix(glow, '#ffffff', 0.12 + 0.18 * Math.max(0, d.y)) });
   return G;
 }
 /** crack: 0 цяло, 1 първи пукнатини, 2 парчетата се повдигат, 3 разтворено (fly: сек от разлитането). Връща силата на светене за fx[9]. */

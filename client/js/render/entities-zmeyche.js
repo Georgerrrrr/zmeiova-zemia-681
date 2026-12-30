@@ -2,8 +2,9 @@
 // Мястото им се смята само тук; сървърът знае само чие е, как се казва и какъв цвят е (o.e.zm, а за своя герой o.e.zmeyche).
 import * as THREE from 'three';
 import { flockMaterial, flockDepth, FLOCK_BONES } from './models-mat.js';
-import { Pose } from './models-rig.js';
+import { Pose, makeSkinned } from './models-rig.js';
 import { zmeycheDef as D, buildZmeyche, zmeychePose, petState, ZK } from './models-zmeyche.js';
+import { buildZmeycheHD, zmeycheMaterial } from './models-zmeyche-hd.js';
 import { waterAt } from '../../../shared/world.js';
 
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angd = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -30,14 +31,18 @@ class Flock extends THREE.InstancedMesh {
 export const petOf = (e) => e.zm ? { c: e.zm.c | 0, n: e.zm.n || '' } : e.zmeyche && !e.zmeyche.hide ? { c: e.zmeyche.tint | 0, n: e.zmeyche.name || '' } : null;
 
 export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
-  const pets = new Map(), flocks = new Map(), hold = new Set(), draw = []; let Q = 'medium';
+  let hero = null; const pets = new Map(), flocks = new Map(), hold = new Set(), draw = []; let Q = 'medium';
   const flock = (tint, lod) => { const k = tint * 3 + lod; let f = flocks.get(k); if (!f) { f = new Flock(buildZmeyche(tint, LODQ[Q][lod]).build(), lod ? MAX : 2); f.lod = lod; f.i = 0; flocks.set(k, f); scene.add(f); } return f; };
-  const drop = () => { for (const f of flocks.values()) { scene.remove(f); f.free(); } flocks.clear(); };
+  /** Собственото отблизо: отделен подробен модел. Строи се веднъж, в свободен миг; дотогава стои обикновеното. */
+  const fine = () => Q === 'high' || Q === 'ultra' || Q === 'medium', idle = globalThis.requestIdleCallback || ((f) => setTimeout(f, 60)); let want = -1;
+  function heroOf(tint) { if (!fine()) return null; if (hero?.tint === tint) return hero; if (want !== tint) { want = tint; idle(() => { if (want !== tint || !fine()) return; try { const g = buildZmeycheHD(tint), h = makeSkinned(g, D, zmeycheMaterial(tint), 2.2, 0.8); if (hero) dropHero(); h.mesh.scale.setScalar(ZK); h.mesh.receiveShadow = true; h.mesh.visible = false; hero = { tint, h, g }; scene.add(h.mesh); } catch (e) { console.error('Змейче', e); } }); } return null; }
+  function dropHero() { if (!hero) return; scene.remove(hero.h.mesh); hero.h.dispose(); hero.g.dispose(); hero = null; }
+  const drop = () => { dropHero(); want = -1; for (const f of flocks.values()) { scene.remove(f); f.free(); } flocks.clear(); };
   const ground = (x, z) => heightAt(x, z), wetAt = (x, z, g) => waterAt(x, z) > g + 0.22;
   function make(o) { const seed = Math.abs(S(String(o.id).length * 7.3 + (o.seed || 0) * 3.1)), a = o.yawS + 1.9, p = o.g.position, x = p.x + S(a) * 1.1, z = p.z + C(a) * 1.1; return { x, y: ground(x, z), z, yaw: o.yawS, v: 0, idle: 0, joy: 0, side: seed > 0.5 ? 1 : -1, st: petState(seed), P: new Pose(D), acc: 9, moving: false, wake: 0 }; }
   /** Мозъкът: къде иска да бъде и какво му е. */
   function think(o, q, dt, time) {
-    const p = o.g.position, st = q.st, dead = o.anim === 'dead', sp = o.sp, fast = o.mounted || o.e.polet || sp > 8.4; q.idle = sp > 0.4 || o.combatT > 0 || o.act || o.cast ? 0 : q.idle + dt; q.joy = Math.max(0, q.joy - dt);
+    const p = o.g.position, st = q.st, dead = o.anim === 'dead', sp = o.sp, fast = o.mounted || o.e.polet || sp > 8.4; q.idle = sp > 0.4 || o.combatT > 0 || o.act && !o.act.c?.loop || o.cast ? 0 : q.idle + dt; q.joy = Math.max(0, q.joy - dt);
     const fight = o.combatT > 0.5 && !dead, wait = o.anim === 'sit' ? 14 : 50, sleep = !dead && q.idle > wait && q.joy <= 0 && q.scene == null, yh = o.yawS;
     // тичат: отстрани и малко назад; бой: зад гърба; иначе стои, където е, докато героят не се отдалечи
     const side = q.side * (fight ? 0.7 : fast ? 1.5 : 1.05), back = fight ? 1.9 : 0.55, tx = p.x + C(yh) * side - S(yh) * back, tz = p.z - S(yh) * side - C(yh) * back; let dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz); const dh = Math.hypot(p.x - q.x, p.z - q.z);
@@ -47,7 +52,7 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
     // накъде гледа: по пътя си, а щом спре, към героя
     const mv = q.v > 0.5, ty = mv ? Math.atan2(dx, dz) : fight ? yh : Math.atan2(p.x - q.x, p.z - q.z), da = angd(ty - q.yaw), rate = mv ? 11 : Math.abs(da) > 0.9 || st.turning ? 3.6 : 0; st.turning = !mv && Math.abs(da) > 0.25 && (st.turning || Math.abs(da) > 0.9); const tn = clamp(da * rate, -7, 7) * (1 - st.sleep); q.yaw += tn * dt; st.turn = damp(st.turn, clamp(tn * 0.3, -1, 1), 8, dt);
     const g = ground(q.x, q.z), wet = wetAt(q.x, q.z, g), high = p.y - ground(p.x, p.z) > 0.7, up = high || wet || (fast && q.v > 7.5), base = high ? p.y + 0.35 : wet ? Math.max(waterAt(q.x, q.z), g) + 0.45 : g + 0.75; st.fly = damp(st.fly, up ? 1 : 0, up ? 6 : 4, dt); const yy = up ? base : lerp3(g, q.y, st.fly); q.y = up ? damp(q.y, yy, 6, dt) : Math.max(g, damp(q.y, g, st.fly > 0.1 ? 5 : 22, dt));
-    st.run = damp(st.run, clamp(q.v / 2.6, 0, 1), 10, dt); const step = st.turning && !mv ? 1.6 : 0; st.phase = (st.phase + dt * Math.min(4.1, q.v > 0.15 ? 1.7 + q.v * 0.42 : step)) % 1; if (step) st.run = Math.max(st.run, 0.28);
+    st.run = damp(st.run, clamp(q.v / 2.6, 0, 1), 10, dt); const step = st.turning && !mv ? 1.6 : 0; st.phase = (st.phase + dt * Math.min(6.2, q.v > 0.15 ? 1.5 + q.v * 0.8 : step)) % 1; if (step) st.run = Math.max(st.run, 0.28);
     const joy = q.joy > 0 && !fight && !dead; st.joy = damp(st.joy, joy ? 1 : 0, 7, dt); st.fear = damp(st.fear, fight ? 1 : 0, 4, dt); st.sad = damp(st.sad, dead ? 1 : 0, 2, dt); st.sit = damp(st.sit, !mv && !fight && q.idle > 9 && !joy || dead ? 1 : 0, 3, dt);
     const was = st.sleep; st.sleep = damp(st.sleep, sleep ? 1 : 0, sleep ? 1.1 : 6, dt); if (!sleep && was > 0.8 && !q.woke) { q.woke = true; if (!fight) q.joy = 1.3; } if (sleep && st.sleep > 0.8) q.woke = false;
     // погледът: към лицето на героя, към врага му или по пътя
@@ -64,17 +69,17 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
       think(o, q, Math.min(dt, 0.05), time); sph.center.set(q.x, q.y + 0.25, q.z); sph.radius = 0.6; q.vis = fr.intersectsSphere(sph); if (q.vis) draw.push(q);
     }
     for (const id of pets.keys()) if (!ents.has(id)) pets.delete(id);
-    if (draw.length > MAX) { draw.sort((a, b) => a.o.dist - b.o.dist); draw.length = MAX; } for (const f of flocks.values()) f.i = 0;
+    if (draw.length > MAX) { draw.sort((a, b) => a.o.dist - b.o.dist); draw.length = MAX; } for (const f of flocks.values()) f.i = 0; let shown = false;
     for (const q of draw) {
-      const me = q.o.id === self(), d = q.o.dist, lod = me && d < 14 ? 0 : d < 11 ? 1 : 2, f = flock(q.tint, lod), step = d < 14 ? 0 : d < 30 ? 1 / 30 : 1 / 15; q.acc += dt; if (q.acc >= step - 0.004) { zmeychePose(q.P, q.st, Math.min(0.1, q.acc)); q.P.solve(); q.acc = 0; }
-      if (f.i < f.instanceMatrix.count) f.put(f.i++, q.P, q.x, q.y, q.z, q.yaw, ZK, q.o.alpha ?? 1); if (d < 40) { const g = Math.max(ground(q.x, q.z), q.y - 1.5); blob.add(q.x, g, q.z, 0.27 - 0.06 * q.st.fly); }
+      const me = q.o.id === self(), d = q.o.dist, H = me && d < 12 ? heroOf(q.tint) : null, lod = me && d < 14 ? 0 : d < 11 ? 1 : 2, f = flock(q.tint, lod), step = d < 14 ? 0 : d < 30 ? 1 / 30 : 1 / 15; q.acc += dt; if (q.acc >= step - 0.004) { zmeychePose(q.P, q.st, Math.min(0.1, q.acc)); q.P.solve(); q.acc = 0; }
+      if (H) { const m = H.h.mesh, B = H.h.pose; shown = true; m.visible = true; m.position.set(q.x, q.y, q.z); m.rotation.y = q.yaw; m.castShadow = Q !== 'medium'; B.w.set(q.P.w); H.h.fx[8] = q.o.alpha ?? 1; H.h.flush(); } else if (f.i < f.instanceMatrix.count) f.put(f.i++, q.P, q.x, q.y, q.z, q.yaw, ZK, q.o.alpha ?? 1); if (d < 40) { const g = Math.max(ground(q.x, q.z), q.y - 1.5); blob.add(q.x, g, q.z, 0.27 - 0.06 * q.st.fly); }
     }
-    for (const f of flocks.values()) { f.count = f.i; f.visible = f.i > 0; f.castShadow = f.lod < 2 && (Q === 'high' || Q === 'ultra'); if (f.i) { f.instanceMatrix.needsUpdate = true; f.skeleton.boneTexture.needsUpdate = true; } }
+    if (hero && !shown) hero.h.mesh.visible = false; for (const f of flocks.values()) { f.count = f.i; f.visible = f.i > 0; f.castShadow = f.lod < 2 && (Q === 'high' || Q === 'ultra'); if (f.i) { f.instanceMatrix.needsUpdate = true; f.skeleton.boneTexture.needsUpdate = true; } }
   }
-  return { update, pets,
+  return { update, pets, fineFor: heroOf, get hero() { return hero; },
     /** Радва се: след битка, ново ниво, поздрав. */
     joy(id, s = 2.6) { const q = pets.get(id); if (q) { q.joy = Math.max(q.joy, s); q.idle = 0; } },
     /** Докато сцената го показва сама, обикновеното не се рисува. */
     hold(id, on) { if (on) hold.add(id); else hold.delete(id); },
-    setQuality(q) { if (LODQ[q] && q !== Q) { Q = q; drop(); } }, get stats() { let tris = 0, calls = 0; for (const f of flocks.values()) if (f.count) { calls++; tris += f.count * f.geometry.index.count / 3; } return { shown: draw.length, calls, tris }; }, dispose: drop };
+    setQuality(q) { if (LODQ[q] && q !== Q) { Q = q; drop(); } }, get stats() { let tris = 0, calls = 0; for (const f of flocks.values()) if (f.count) { calls++; tris += f.count * f.geometry.index.count / 3; } if (hero?.h.mesh.visible) { calls++; tris += hero.g.index.count / 3; } return { shown: draw.length, calls, tris }; }, dispose: drop };
 }
