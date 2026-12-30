@@ -7,6 +7,8 @@ import { own, isInt } from './util.js';
 import { NAME_RE } from './accounts.js';
 import { tx } from './text.js';
 
+/** Цветът е изненада: 0–4 по 19 на сто, 5 (сняг) 5 на сто. r: случайно 0..1. */
+export const drawTint = (r) => (r >= 0.95 ? 5 : Math.min(4, Math.max(0, Math.floor(r / 0.19))));
 export const TINTS = 6, RENAME_MS = 24 * 3600e3;
 const WAIT_NAME = 45e3, SEE = 14e3; // колко чака змеицата за името; колко трае първото гледане
 const DAY_RE = /^\d{4}-\d\d-\d\d$/;
@@ -51,7 +53,10 @@ export function installZmeyche(G) {
   const prior = (q, a, i) => q.objectives.slice(0, i).every((o, j) => (a.progress[j] || 0) >= need(o));
   const got = (p, a, i, n = 1) => { a.progress[i] = n; world.dirty(p, 'quests'); G.refreshQuests(p); };
   function hatch(p) {
-    if (!p.zmeyche) { const n = parseInt(String(p.uid || '').slice(-6), 16); p.zmeyche = cleanZmeyche({ tint: Number.isFinite(n) ? n % TINTS : 0, born: world.now, lastDay: sofiaDay(world.now) }, world.now); }
+    if (!p.zmeyche) { // тегли се веднъж и е на диска преди сцената: излизане, влизане или срив не дават втори опит
+      p.zmeyche = cleanZmeyche({ tint: drawTint(G.chance()), born: world.now, lastDay: sofiaDay(world.now) }, world.now);
+      if (!p.bot) { G.heroPack(p, true); try { Promise.resolve(G.save(true)).catch((e) => console.error('Змейчето още не е записано:', e.message)); } catch (e) { console.error('Змейчето още не е записано:', e.message); } }
+    }
     p.later = false; p.awake = world.now; world.dirty(p, 'zmeyche'); scene(p, 'n_izlyupvane', 9000); world.toast(p, tx('Излюпи се!'), 'level');
   }
   const near = (p, o) => { const c = spotOf(o, POIS_); return Math.hypot(p.x - c.x, p.z - c.z) < (c.radius || o.r); };
