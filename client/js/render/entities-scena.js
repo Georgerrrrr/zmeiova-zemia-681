@@ -22,7 +22,7 @@ export function torch(ents, id, dt) {
 }
 
 export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, eggs, shake }) {
-  let Q = 'medium', time = 0, lamp = null, lamps = null, lit = null, warm = false, hatch = null, fly = null, gz = 0, api = null; const gone = new Set(); const f1 = () => Q === 'low' ? 0.4 : 1;
+  let Q = 'medium', time = 0, lamp = null, lamps = null, lit = null, warm = false, hatch = null, fly = null, gz = 0, api = null, seenAt = 0; const gone = new Set(); const f1 = () => Q === 'low' ? 0.4 : 1;
   // ---------- змеицата ----------
   function dragon(parent, K = BIG) {
     const g = geoOf('zmeitsa' + (Q === 'low' ? 0 : 1), () => ZM.make(LOOK, Q === 'low' ? 0.5 : 1)); g.refs++; const h = makeSkinned(g.geo, ZM.def, bodyMaterial, 5, 1.2), m = h.mesh; m.scale.setScalar(K); m.rotation.order = 'YXZ'; m.receiveShadow = true; m.frustumCulled = false; parent.add(m); const st = { t: 0, seed: 0.3, phase: 0, speed: 0, atk: -1, cast: 0, dead: 0, flap: 1, roar: 0, alert: true };
@@ -129,5 +129,5 @@ export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, egg
   }
   function hatchEnd() { const k = hatch; if (!k) return; hatch = null; scene.remove(k.egg.mesh); k.egg.dispose(); k.eg.dispose(); if (k.p) { scene.remove(k.p.mesh, k.chip); k.p.dispose(); k.cg.refs--; } dark(); eggs.hold(false); zmey.place(self(), OGAN.x + S(k.yaw) * 0.7, OGAN.z + C(k.yaw) * 0.7, k.yaw); zmey.hold(self(), false); }
 
-  return { mount, flyby, gaze, hatch: hatchStart, hatchEnd, light, dark, get hatchAt() { return hatch?.t ?? -1; }, get flying() { return !!fly; }, setQuality(q) { Q = q; }, update(dt, cam, blob) { time += dt; if (fly) flyTick(dt, blob); for (const G of gone) leaveTick(G, dt); fireTick(dt, cam); if (hatch) hatchTick(dt); } };
+  return { mount, flyby, gaze, hatch: hatchStart, hatchEnd, light, dark, get hatchAt() { return hatch?.t ?? -1; }, get flying() { return !!fly; }, setQuality(q) { Q = q; }, update(dt, cam, blob) { const n = performance.now(), r = (n - seenAt) / 1000; seenAt = n; if ((fly || hatch) && !globalThis.__stop && r > dt * 1.2 && r < 5) dt = Math.min(1.2, r); /* по часовника, заедно със звука */ time += dt; if (fly) flyTick(dt, blob); for (const G of gone) leaveTick(G, dt); fireTick(dt, cam); if (hatch) hatchTick(dt); } };
 }

@@ -85,7 +85,7 @@ const PERIOD = 17, FLY = 3.1;
 const AV = /* glsl */`attribute vec3 iA, iB; attribute vec2 iT; uniform float uTime, uNight; varying vec2 vQ; varying float vA;
 vec3 at(float t){ vec3 p = mix(iA, iB, t); p.y += 4.0 * iT.y * t * (1.0 - t); return p; }
 void main(){ float c = mod(uTime - iT.x, ${PERIOD}.0), t = c / ${FLY}, h = fract(iT.x * 7.3); vQ = position.xy; vec3 w; if (t < 1.0) { // опашката е пътят отпреди миг
-    vec3 p = at(t), b = at(max(t - 0.095, 0.0)), m = mix(b, p, position.y * 0.5 + 0.5), e = normalize(cross(p - b + vec3(0.0, 1e-3, 0.0), cameraPosition - m)); float d = distance(cameraPosition, m); w = m + e * position.x * (0.15 + d * 0.003) * (0.25 + 0.75 * (position.y * 0.5 + 0.5)); vA = uNight * smoothstep(0.0, 0.05, t); }
+    vec3 p = at(t), b = at(max(t - 0.095, 0.0)), m = mix(b, p, position.y * 0.5 + 0.5), e = normalize(cross(p - b + vec3(0.0, 1e-3, 0.0), cameraPosition - m)); float d = distance(cameraPosition, m); w = m + e * position.x * (0.15 + d * 0.0016) * (0.25 + 0.75 * (position.y * 0.5 + 0.5)); vA = uNight * smoothstep(0.0, 0.05, t); }
   else { float g = (c - ${FLY}) / 5.0, s = (0.55 + 0.12 * sin(uTime * 13.0 + h * 40.0)) * (1.0 - g); vec3 r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - iB)); w = iB + r * position.x * s + vec3(0.0, (position.y * 0.8 + 0.7) * s, 0.0); vA = -uNight * (1.0 - g); }
   gl_Position = abs(vA) < 0.004 || t > 2.55 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
 const AF = /* glsl */`precision highp float; varying vec2 vQ; varying float vA; void main(){ float a; vec3 c; if (vA > 0.0) { float y = vQ.y * 0.5 + 0.5; a = (1.0 - vQ.x * vQ.x) * y * y; c = mix(vec3(1.0, 0.22, 0.03), vec3(1.0, 0.75, 0.35), y * y * y) * 1.7; } else { float r = length(vQ); a = max(1.0 - r, 0.0); a *= a; c = vec3(1.0, 0.42, 0.1) * 1.3; }
@@ -112,7 +112,7 @@ export function createNachalo({ scene, noiseTex, towns }) {
     const reeds = []; for (let i = 0; i < 16; i++) { const t = i < 7, a = R() * TAU, r = 8 + R() * 24, x = t ? POIS.ongal_trastika.x + Math.sin(a) * r : V.x - 50 + (i - 7) * 17 + R() * 9, z = t ? POIS.ongal_trastika.z + Math.cos(a) * r : V.z + 26 + R() * 40, y = heightAt(x, z); if (waterAt(x, z) < y) reeds.push([x, y + 0.05, z, -(0.8 + R() * 0.8), 14, false]); } // опожарената тръстика и стрелите, подпалили тревата отвън
     towns.addFx('nachalo-val', { x: V.x + 20, z: V.z, r: 90, fires: [...BASKETS.map((b) => [b.x, b.top, b.z, -0.95, 17, false]), ...reeds], smokes: reeds.filter((_, i) => i % 2 === 0).map((f) => [f[0], f[1] + 1.2, f[2], -1.5]) });
     towns.addFx('nachalo-flot', { x: POIS.romei_stan.x, z: POIS.romei_stan.z + 60, r: 80, fires: SHIPS.flatMap((s) => [7.2, -7.2].map((d) => [s.x + Math.sin(s.rot) * d, Math.max(0, waterAt(s.x, s.z)) + 2.7, s.z + Math.cos(s.rot) * d, -0.7, 12, false])), smokes: [] });
-    towns.addFx('nachalo-gnezdo', { x: GNEZDO.x, z: GNEZDO.z, r: 6, fires: [[GNEZDO.x - 1.5, GNEZDO.y + 0.02, GNEZDO.z - 1.35, 0.22, 14, false], [GNEZDO.x + 1.45, GNEZDO.y + 0.02, GNEZDO.z + 0.35, 0.15, 14, false]], smokes: [[GNEZDO.x - 0.9, GNEZDO.y + 0.25, GNEZDO.z - 1.2, 0.3], [GNEZDO.x + 1.2, GNEZDO.y + 0.2, GNEZDO.z + 0.6, 0.24]] });
+    towns.addFx('nachalo-gnezdo', { x: GNEZDO.x, z: GNEZDO.z, r: 6, fires: [[GNEZDO.x - 1.5, GNEZDO.y + 0.02, GNEZDO.z - 1.35, 0.22, 5, false], [GNEZDO.x + 1.45, GNEZDO.y + 0.02, GNEZDO.z + 0.35, 0.15, 5, false]], smokes: [[GNEZDO.x - 0.9, GNEZDO.y + 0.25, GNEZDO.z - 1.2, 0.3], [GNEZDO.x + 1.2, GNEZDO.y + 0.2, GNEZDO.z + 0.6, 0.24]] });
     return o;
   }
   return {

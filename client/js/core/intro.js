@@ -21,7 +21,7 @@ function walkAt(path, speed, t) {
  * Сцена: { len, day: [от, до], lines: [[от, до, текст]…], eye, look: [[x,y,z]…], cast: [{ e, path, speed, yaw, anim, at }…] }; последната точка на камерата е обичайната зад героя.
  * shots: [{ to, eye, look, ks, ease }…] вместо eye и look: няколко кадъра с рязане; hold: часът остава на сцената докрай (после го държи поръката). */
 export function createIntro({ root, camera, ents, ground, onEnd }) {
-  let t = -1, box = null, line = null, S = null, shown = -1;
+  let seenAt = 0, t = -1, box = null, line = null, S = null, shown = -1;
   const skip = (e) => { if (t < 0) return; e?.preventDefault?.(); e?.stopPropagation?.(); end(); };
   function end() { t = -1; removeEventListener('keydown', skip, true); root.classList.remove('in-intro'); (S?.cast || []).forEach((a, i) => ents.remove('scena' + i)); try { S?.stop?.(ents); } catch (e) { console.error('Сцена', e); } const b = box; box = null; if (b) { b.classList.remove('on'); setTimeout(() => b.remove(), 700); } const f = S?.after; f?.(); onEnd?.(); }
   function play() {
@@ -33,7 +33,7 @@ export function createIntro({ root, camera, ents, ground, onEnd }) {
   return {
     get on() { return t >= 0; }, get len() { return S?.len || 0; },
     start(scene) {
-      if (t >= 0) return; if (scene.free) { scene.run(ents); return; } S = scene; t = 0; shown = -1;
+      if (t >= 0) return; if (scene.free) { scene.run(ents); return; } S = scene; t = 0; shown = -1; seenAt = performance.now();
       S.cast?.forEach((a, i) => ents.spawn({ id: 'scena' + i, kind: 'player', name: '', hp: 100, maxHp: 100, level: 10, x: 0, z: 0, y: 0, yaw: 0, anim: 'idle', ...a.e })); play(); S.start?.(ents);
       box = document.createElement('div'); box.className = 'intro'; line = document.createElement('p'); const s = document.createElement('small'); s.textContent = T('Натисни, за да продължиш'); box.append(line, s);
       root.parentElement.append(box); root.classList.add('in-intro'); box.addEventListener('pointerdown', skip); addEventListener('keydown', skip, true); requestAnimationFrame(() => box?.classList.add('on'));
@@ -43,8 +43,8 @@ export function createIntro({ root, camera, ents, ground, onEnd }) {
     time(ms, day) { if (S.hold) return ms - ((ms % day) - (S.day[0] + (S.day[1] - S.day[0]) * smooth(clamp(t / S.len))) * day + 2 * day) % day; const at = (S.day[0] + (S.day[1] - S.day[0]) * smooth(clamp(t / (S.len - 3.5)))) * day, left = ((ms % day) - at + 2 * day) % day; return ms - left * (1 - smooth(clamp((t - S.len + 3.3) / 3.1))); },
     /** Връща true, докато камерата е нейна. goal = къде би стояла обичайната камера сега. */
     update(dt, goal) {
-      if (t < 0) return false; t += Math.min(dt, 0.05); if (t >= S.len) { end(); return false; }
-      const n = S.shots ? S.shots.findIndex((c) => t < c.to) : -1, C = S.shots ? S.shots[n] : S, t0 = n > 0 ? S.shots[n - 1].to : 0, k = ease((t - t0) / ((C.to || S.len) - t0), C.ease), { eye, look } = C; if (!S.shots || n === S.shots.length - 1) { eye[eye.length - 1] = goal.eye; look[look.length - 1] = goal.look; } play(); S.tick?.(Math.min(dt, 0.05), t, ents);
+      if (t < 0) return false; { const n = performance.now(), r = (n - seenAt) / 1000; seenAt = n; if (r > dt * 1.2 && r < 5 && !globalThis.__stop) dt = Math.min(1.2, r); } t += dt; /* бавна машина: сцената върви по часовника, за да не я чака врагът */ if (t >= S.len) { end(); return false; }
+      const n = S.shots ? S.shots.findIndex((c) => t < c.to) : -1, C = S.shots ? S.shots[n] : S, t0 = n > 0 ? S.shots[n - 1].to : 0, k = ease((t - t0) / ((C.to || S.len) - t0), C.ease), { eye, look } = C; if (!S.shots || n === S.shots.length - 1) { eye[eye.length - 1] = goal.eye; look[look.length - 1] = goal.look; } play(); S.tick?.(Math.min(dt, 0.1), t, ents);
       camera.position.set(...along(eye, k, C.ks)); camera.lookAt(...along(look, k, C.ks));
       const i = S.lines.findIndex(([a, b]) => t >= a && t < b); if (i !== shown) { shown = i; if (i >= 0) line.textContent = S.lines[i][2]; line.classList.toggle('on', i >= 0); }
       return true;
