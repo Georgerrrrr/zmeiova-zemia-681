@@ -10,6 +10,7 @@ import { LEAF } from './world-tex.js';
 import { Leaf } from './world-flora.js';
 import { makeInn } from './world-inn.js';
 import { ownBuildings } from './world-towns-own.js';
+import { tenBuildings } from './world-towns-ten.js';
 
 const PI = Math.PI, TAU = PI * 2;
 let PROPS = null;
@@ -274,6 +275,7 @@ function fire(p, g, x, y, z, s, cap = 99) { if (!FX) return; _v.set(x, y, z).app
 function candle(p, g, x, y, z, s) { if (!FX) return; _v.set(x, y, z).applyMatrix4(g.m); FX.candles.push([_v.x, _v.y, _v.z, s]); }
 function smoke(p, g, x, y, z) { if (!FX) return; _v.set(x, y, z).applyMatrix4(g.m); FX.smokes.push([_v.x, _v.y, _v.z, 1]); }
 Object.assign(B, ownBuildings({ B, door, win, strip, band, column, hall, fire, smoke, flag, post, prop, yi }));
+Object.assign(B, tenBuildings({ B, door, win, column, fire, smoke, flag, post, hull }));
 B.inn = makeInn({ prop, fire, candle, smoke, strip, win });
 /** Скални модели: вкопават се в склона. Число = до какъв радиус камъните им са отделни и лягат сами на земята; 0 = слепени в едно. */
 const ROCKY = { madara_cliff: 3, crag: 3, boulder: 0, menhir: 1, redrock: 0, stonepillar: 1, spike: 1.2, cave: 0, dolmen: 0, cairn: 0, barrow: 1, bed_stone: 0, throne: 0, ruin_wall: 1, embers: 1 };

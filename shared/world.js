@@ -608,8 +608,10 @@ const LUMPS = {
     const k = { plaza, sea: sea === null ? null : sea / G, at: (a, r) => [Math.sin(a * G) * r, Math.cos(a * G) * r],
       putAt(t, x, z, rot, o = {}) { x += c.x; z += c.z; const [w, d, , round] = o.w ? [o.w, o.d, 0, o.round] : B[t] || OWN_SIZES[t]; return clear(x, z, rot * G, w, d, round, 0.3) ? set(t, x, z, rot * G, o) : null; },
       put(t, a, r, { rot, gap, ...o } = {}) {
-        const [w, d, h, round] = B[t] || OWN_SIZES[t]; gap ??= h > 3 ? 1.5 : 0.8;
+        const [w, d, h, round] = o.w ? [o.w, o.d, o.h, o.round] : B[t] || OWN_SIZES[t]; gap ??= h > 3 ? 1.5 : 0.8;
         for (let n = 0; n < 40; n++) { const s = (n + 1) >> 1, e = a + (n & 1 ? s : -s) * 0.8, q = r + (n > 20 ? (n % 3 - 1) * 1.5 : 0), x = c.x + Math.sin(e * G) * q, z = c.z + Math.cos(e * G) * q, ro = rot === undefined ? Math.atan2(c.x - x, c.z - z) : (rot + e - a) * G; if (o.force || clear(x, z, ro, w, d, round, gap)) return set(t, x, z, ro, o); }
+        // няма място наблизо (път, порта): голямата сграда отива на най-близкото свободно в целия пръстен
+        if (own.fill && h > 3) for (let e = 4; e <= 180; e += 4) for (const s of [1, -1]) for (const q of [r, plaza + d / 2 + 1.5, r + 3, r - 3]) { const g = (a + s * e) * G, x = c.x + Math.sin(g) * q, z = c.z + Math.cos(g) * q, ro = rot === undefined ? Math.atan2(c.x - x, c.z - z) : (rot + s * e) * G; if (clear(x, z, ro, w, d, round, Math.min(gap, 0.9))) return set(t, x, z, ro, o); }
         return null;
       },
       mark(t, a, r, w, h, o) { for (let i = 0; i < 24; i++) { const g = (a + i * 15 * (i & 1 ? 1 : -1)) * G, x = c.x + Math.sin(g) * r, z = c.z + Math.cos(g) * r; if (roadDist(x, z) > w / 2 + 0.4 && heightOnce(x, z) > 0.7 && !laid.some((q) => inside(q, x, z, w / 2))) return set(t, x, z, g + PI, { w, d: w, h, round: 1, r: w / 2, ...o }); } } };

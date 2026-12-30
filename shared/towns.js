@@ -1,6 +1,8 @@
 // Изходите на селищата и собственото лице на градовете: само данни и подредба, без three и без DOM. Рисува ги client/js/render/world-towns-own.js.
 // Град без запис в TOWN_PLANS се подрежда по стила си (world.js, PLAN). Описанието на всеки е в docs/ГРАДОВЕ.md.
 
+import { TEN_SIZES, TEN_PLANS } from './towns-ten.js';
+
 /** Колко изхода най-малко има ограден град според радиуса си. Никога един; никога повече от четири. */
 export const exitsFor = (radius) => (radius <= 45 ? 2 : radius <= 55 ? 3 : 4);
 
@@ -14,7 +16,7 @@ export const WALLS = {
 export const OWN_SIZES = {
   round_hall: [19, 19, 17, 1], clan_yurt: [7, 7, 4.4, 1], corral: [18, 18, 1.5, 1],
   metropolis: [15, 26, 16], stonehouse: [6.4, 7.6, 6.4], amphorae: [2.4, 1.8, 1.2], seawall: [8, 0.9, 1.3],
-  hotspring: [16, 16, 1.1, 1], asklepios: [9, 7, 7], channel: [4.1, 1, 0.3], hives: [2.6, 1, 1.2],
+  hotspring: [16, 16, 1.1, 1], asklepios: [9, 7, 7], channel: [4.1, 1, 0.3], hives: [2.6, 1, 1.2], ...TEN_SIZES,
 };
 const RAD = Math.PI / 180;
 /** Уличка: дъга около площада, точките са спрямо центъра. Ъглите са в градуси: 0 = юг, 90 = изток. */
@@ -25,6 +27,7 @@ const arc = (r, a0, a1) => Array.from({ length: 13 }, (_, i) => { const a = (a0 
  * lanes: улички вътре. build(k): k.put(вид, ъгъл°, разстояние, {rot°, ...}) слага, ако мястото е свободно; без rot лицето е към площада.
  */
 export const TOWN_PLANS = {
+  ...TEN_PLANS,
   // Столица, която още се гради: насип, четири порти, кръгове от юрти по родове и голямата кръгла зала.
   pliska: {
     wall: 'rampart', exits: [-95, 72],
