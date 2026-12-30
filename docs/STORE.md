@@ -6,6 +6,19 @@
 - **runFullTrust, защо:** The game is a packaged Win32 (Electron) desktop application. It needs full trust to run its local game server, which lets players host a world for their friends.
 - **Бележка за проверяващия:** Create any account name and password on the first screen (it is stored locally), then choose to play alone. No online account is needed. The optional "invite link" uses the bundled Cloudflare Tunnel client, started only when the player hosts a world for friends.
 
+## Автоматично качване на новите версии
+Готово е в `.github/workflows/store.yml`, но **още не е пробвано истински**: иска излязла първа версия. Щом „Инсталатор за Windows“ издаде версия, тя сама се сглобява, пробва се и се праща за проверка от Microsoft. Работи само за безплатни игри (официалните указания от 12.11.2025).
+
+Официалният свят се зарежда от сървъра, затова там всички са с една и съща версия. Изостава само началният прозорец и играта сам, докато Microsoft провери.
+
+**Веднъж, от собственика, след като първата версия излезе:**
+1. Partner Center → Account settings → Tenants: свързване или създаване на Microsoft Entra ID.
+2. entra.microsoft.com → App registrations → New registration, после Certificates & secrets → New client secret.
+3. Partner Center → Account settings → User management → Microsoft Entra applications: добавяне на приложението с роля Manager.
+4. GitHub → Settings → Secrets and variables → Actions. Secrets: `AZURE_AD_TENANT_ID`, `AZURE_AD_APPLICATION_CLIENT_ID`, `AZURE_AD_APPLICATION_SECRET`, `SELLER_ID`. Variables: `STORE_PRODUCT_ID` (Store ID на играта).
+
+Тайните се въвеждат само там, никога в чат или файл. Client secret изтича и се подновява.
+
 ## English
 **Short:** A role-playing adventure in the lands of Bulgaria, year 681, alone or with friends.
 

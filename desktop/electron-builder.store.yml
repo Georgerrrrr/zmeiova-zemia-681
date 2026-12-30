@@ -1,4 +1,4 @@
-# Пакетът за Microsoft Store (.appx). Подписва го самият магазин, затова тук е без подпис. Сглобява го .github/workflows/store.yml.
+# Пакетът за Microsoft Store (.appx, преименуван на .msix). Подписва го самият магазин, затова тук е без подпис. Сглобява го .github/workflows/store.yml.
 extends: electron-builder.yml
 productName: ZemiaNaZmeiove # пътят до изпълнимия файл в пакета; името пред хората е displayName
 appx:
