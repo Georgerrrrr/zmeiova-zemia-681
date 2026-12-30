@@ -100,7 +100,7 @@ function plan(deps) {
       for (let k = 0; k < 40 && !q; k++) { const a = rnd() * Math.PI * 2, d = gap + rnd() * (2 + k * 0.04), nx = x + Math.sin(a) * d, nz = z + Math.cos(a) * d; if (dry(nx, nz) && cityGap(nx, nz) > 18 && (!o.region || regionAt(nx, nz) === o.region) && list.every((p) => Math.hypot(p.x - nx, p.z - nz) >= gap * (k < 30 ? 1 : 0.6))) q = { x: nx, z: nz }; }
       list.push(q || { x, z });
     }
-    list.forEach((q, i) => out.push({ def, level: clamp(Math.round(o.level) - (i && rnd() < 0.5 ? 1 : 0), def.level[0], def.level[1]), x: q.x, z: q.z, pack, leader: i === 0, roam: ROAM[kind], camp: !!o.camp, den: !!o.den, home: o.home }));
+    list.forEach((q, i) => out.push({ def, level: clamp(Math.round(o.level) - (i && rnd() < 0.5 ? 1 : 0), def.level[0], def.level[1]), x: q.x, z: q.z, pack, leader: i === 0, roam: ROAM[kind], camp: !!o.camp, inner: !!o.inner, den: !!o.den, home: o.home }));
   }
   /** Разделя броя на вида: първо самотните, остатъкът на случайни групи; накрая всичко се разбърква. → [{n, den}] */
   const split = (def, camp) => {
@@ -124,12 +124,12 @@ function plan(deps) {
       const p = at[turn++ % at.length], { n } = todo[0], altar = altars.includes(p);
       for (let k = 0; k < 400; k++) {
         const a = rnd() * Math.PI * 2, r = altar ? p.radius + 8 + rnd() * (14 + k * 0.1) : Math.sqrt(rnd()) * p.radius * (0.8 + k * 0.005), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
-        if (!dry(x, z) || cityGap(x, z) < 40 || roadDist(x, z) < (k < 250 ? ROAD.camp : 5) || !def.regions.includes(regionAt(x, z)) || room(x, z, 'camp', 60) < 0) continue;
-        settle(def, n, x, z, { camp: true, level: int(def.level[0], def.level[1]) }); todo.shift(); break;
+        if (!dry(x, z) || cityGap(x, z) < 40 || roadDist(x, z) < (k < 250 ? ROAD.camp : 5) || !def.regions.includes(regionAt(x, z)) || (p.inner ? r > p.radius || out.some((o) => Math.hypot(o.x - x, o.z - z) < (p.radius > 12 ? 12 : 5.5)) : room(x, z, 'camp', 60) < 0)) continue; // в пещера: само вътре в залата, по-нагъсто
+        settle(def, p.inner ? 1 : n, x, z, { camp: true, inner: p.inner, level: int(def.level[0], def.level[1]) }); todo.shift(); break;
       }
     }
   } };
-  camp(live);
+  const deep = (d) => atOf(d).some((p) => p.inner); camp(live.filter((d) => !deep(d)));
   // дивото: групите на всички видове в разбъркан ред (хостилните по-рано: искат място далеч от пътя), всяка в най-празното от няколко подходящи места; нощните запълват накрая
   const wild = [];
   for (const def of live.filter((d) => !atOf(d).length)) {
@@ -184,5 +184,6 @@ function plan(deps) {
     if (best) settle(def, n, best.x, best.z, { den, region: best.c.region, level: best.c.lvl + rnd() * 2.4 - 1.2 });
   }
   camp(all.filter((d) => d.behavior === 'escort')); // домашните стада накрая: не разместват дивото
+  camp(live.filter(deep)); // пещерите са последни, за да не разместват нищо горе
   return out;
 }

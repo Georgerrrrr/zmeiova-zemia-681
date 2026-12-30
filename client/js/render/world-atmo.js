@@ -22,6 +22,7 @@ export const U = {
   uFog: { value: new THREE.Vector4(0.0009, 1.35, 0.012, 0.94) }, // плътност, степен, спад с височината, таван
   uNight: { value: 0 }, uWind: { value: 1 }, uCloud: { value: 0.45 }, uFocus: { value: new THREE.Vector3() }, uCam: { value: new THREE.Vector3() }, uSnow: { value: 0 },
   uSea: { value: new THREE.Vector4(0, 0, 0, 1) }, uSeaCol: { value: new THREE.Color(0.02, 0.2, 0.24) }, // под вода: 0/1, ниво на повърхността, сила на каустиката, гъстота; цвят на водата
+  uCave: { value: null }, uCaveB: { value: new THREE.Vector4() }, uCaveF: { value: new THREE.Vector4() }, // пещерата: карта на светлината | начало, 1/размер (z = 0: няма) | героят с огънче
   uInnA: { value: new THREE.Vector4(0, 0, 1, 0) }, uInnB: { value: new THREE.Vector4() }, uInnC: { value: new THREE.Vector4(3.2, 2, 0, 0) }, uInnP0: { value: new THREE.Vector3() }, uInnP1: { value: new THREE.Vector3() }, uInnP2: { value: new THREE.Vector3() }, // близкият хан: x, z, cos, sin | полуширини, под, героят вътре | стена, било | огнище, тезгях, трапеза
   uGrassR: { value: new THREE.Vector4(1e6, 2e6, 0, 0) }, // къде свършва тревата: начало и край на прехода, сила; отвъд него земята поема цвета и шарката ѝ
   uMist: { value: new THREE.Vector4(0, 0, 0.12, 0) }, // мъгла в ниското: гъстота, ниво на долината, спад, движение
@@ -75,6 +76,13 @@ vec3 innLight(vec3 p, vec3 n){
   return mix(vec3(0.27, 0.185, 0.125), vec3(0.66, 0.585, 0.475), day) * (0.86 + 0.14 * n.y)
     + vec3(1.0, 0.47, 0.17) * INN_H * f * innLamp(p, n, uInnP0, 0.22) + vec3(1.0, 0.63, 0.31) * 0.62 * innLamp(p, n, uInnP1, 0.42) + vec3(1.0, 0.63, 0.31) * 0.75 * innLamp(p, n, uInnP2, 0.5);
 }`;
+/** Под скалата небето не свети: светлината е от картата на пещерата (render/world-cave.js) и малко топло огънче при героя. */
+const CAVE_LIGHT = /* glsl */`{ vec2 cq = (vWPos.xz - uCaveB.xy) * uCaveB.zw; if (uCaveB.z > 0.0 && cq.x > 0.004 && cq.y > 0.004 && cq.x < 0.996 && cq.y < 0.996) {
+  vec4 cL = texture2D(uCave, vec2(cq.x * 0.5, cq.y)), cM = texture2D(uCave, vec2(0.5 + cq.x * 0.5, cq.y)); float ck = cM.g * (1.0 - smoothstep(0.35, 0.85, vWPos.y - cM.r)) * (1.0 - cL.a);
+  if (ck > 0.002) { vec3 cn = inverseTransformDirection(normal, viewMatrix), cf = uCaveF.xyz - vWPos; float cd = length(cf), cy = max(vWPos.y - cM.b, 0.0);
+    vec3 cl = vec3(0.030, 0.040, 0.058) * (1.0 + 0.5 * cn.y) + cL.rgb * (0.29 + 0.11 * cn.y) * mix(1.0, 0.34, smoothstep(1.0, 11.0, cy)) + vec3(1.0, 0.62, 0.32) * uCaveF.w * 0.42 * (0.45 + 0.55 * max(dot(cn, cf / max(cd, 0.1)), 0.0)) / (1.0 + cd * cd * 0.045);
+    outgoingLight = mix(outgoingLight, diffuseColor.rgb * cl * 1.5 + totalEmissiveRadiance * mix(2.8, 0.8, uNight), ck); } } }
+  #include <opaque_fragment>`;
 /** Вмъква атмосферата в стандартен материал. patch(shader) прави останалото. */
 export function atmo(mat, patch, key) {
   mat.fog = false;
@@ -86,8 +94,8 @@ export function atmo(mat, patch, key) {
         wpA = instanceMatrix * wpA;
       #endif
       vWPos = (modelMatrix * wpA).xyz; }`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos;\n' + ATMO_GLSL)
-      .replace('#include <opaque_fragment>', '#include <opaque_fragment>\n gl_FragColor.rgb = atmoFog(gl_FragColor.rgb, vWPos, cameraPosition);');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWPos; uniform highp sampler2D uCave; uniform vec4 uCaveB, uCaveF;\n' + ATMO_GLSL)
+      .replace('#include <opaque_fragment>', CAVE_LIGHT + '\n gl_FragColor.rgb = atmoFog(gl_FragColor.rgb, vWPos, cameraPosition);');
     patch?.(s);
     if (mat.defines?.FLAG !== undefined) { // градежите: светлината в хана и черупката му, която не закрива стаята
       s.vertexShader = s.vertexShader.replace('varying vec3 vWPos;', 'varying vec3 vWPos;\n' + INN_GLSL).replace('if (aLay.z > 0.5)', 'if (aLay.z > 0.5 && aLay.z < 1.5)')

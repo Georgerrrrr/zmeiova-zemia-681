@@ -576,7 +576,7 @@ test('населеност: поне 60% от всеки вид са сами, �
     if (s.def.behavior === 'hostile' && !s.camp) assert.ok(WORLD.roadDist(s.x, s.z) > 15, at + ': хостилен до пътя');
     if (packs.get(s.pack).length === 4) assert.ok(s.camp || s.den, at + ': четворка извън лагер и бърлога');
     if (s.def.elite) assert.equal(packs.get(s.pack).length, 1, at);
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cells.get(key(s.x + i * 30, s.z + j * 30)) || []) if (o.pack !== s.pack) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > 12, `${at}: слепена с ${o.def.id}`);
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const o of cells.get(key(s.x + i * 30, s.z + j * 30)) || []) if (o.pack !== s.pack) assert.ok(Math.hypot(o.x - s.x, o.z - s.z) > (s.inner ? 5 : 12), `${at}: слепена с ${o.def.id}`);
   }
   const p = WORLD.POIS.pliska, near = plan.filter((s) => s.def.id === 'gligan' && Math.hypot(s.x - p.x, s.z - p.z) < 250).length; assert.ok(near >= 20, 'глиганите край Плиска: ' + near);
   const g = WORLD.POIS.ongal, home = plan.filter((s) => s.def.id === 'ongal_gligan' && Math.hypot(s.x - g.x, s.z - g.z) < 250).length; assert.ok(home >= 20, 'глиганите край Онгъла: ' + home);

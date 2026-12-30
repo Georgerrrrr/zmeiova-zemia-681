@@ -399,7 +399,7 @@ export function buildAI(world, combat, deps) {
       if (e) {
         if (rotten(e)) drop(e);
         else if (world.now >= e._diedAt + CORPSE_MS) { corpses.add(e); s.e = null; packs.get(e._pack)?.delete(e); }
-      } else if ((n || !s.def.night) && world.now >= s.respawnAt && !nearPlayer(s.x, s.z, 22)) look.add(fill(s));   // не изниква пред очите на играч
+      } else if ((n || !s.def.night) && world.now >= s.respawnAt && !nearPlayer(s.x, s.z, s.inner ? 9 : 22)) look.add(fill(s));   // не изниква пред очите на играч
     }
     for (const e of look) {
       const s = e._slot; if (s.e !== e) continue;

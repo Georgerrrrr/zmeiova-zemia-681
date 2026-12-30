@@ -2,6 +2,10 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.76', date: '2026-12-31',
+    added: [['На изток от Онгъла се издига Каменната глава: скала, на която можеш да се качиш', 'East of Ongal rises the Stone Head: a great rock you can climb'],
+      ['Под нея има пещера, в която се влиза пеша: светещи гъби, подземно езеро, прилепи, малък главатар и скрито съкровище', 'Beneath it lies a cave you walk straight into: glowing mushrooms, an underground lake, bats, a small boss and a hidden treasure'],
+      ['Три нови поръки от билкарката Млада в Рибарското селище', 'Three new quests from Mlada the herbalist in the fishing village']] },
   { v: '0.3.75', date: '2026-12-30',
     added: [['Краят на света по суша е висок отвесен бряг, а не невидима стена', 'The edge of the world on land is a tall sheer bluff instead of an invisible wall']],
     changed: [['Животните живеят на групи, всеки вид в свое леговище: за поръка с вълци отиваш при вълците', 'Animals live in groups, each kind on its own grounds: for a wolf quest you go where the wolves are'],

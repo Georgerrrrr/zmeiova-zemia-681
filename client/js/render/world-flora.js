@@ -1,7 +1,7 @@
 // Растителност и ресурси: модели наблизо (InstancedMesh), импостори до хоризонта (едно рисуване), трева и цветя по области.
 import * as THREE from 'three';
 import { fishSpotGeo, fishSpotMat } from './world-fish.js';
-import { podkovaAt, innAt, RESOURCE_NODES, NODE_TYPES, nodesNear, heightAt, heightRaw, forestAt, regionIndexAt, boundaryDist, colliderAt, inBounds, isSea, riverDist, roadDist, seaDist, waterAt, poiAt, POIS } from '../../shared/world.js';
+import { podkovaAt, innAt, skinAt, RESOURCE_NODES, NODE_TYPES, nodesNear, heightAt, heightRaw, forestAt, regionIndexAt, boundaryDist, colliderAt, inBounds, isSea, riverDist, roadDist, seaDist, waterAt, poiAt, POIS } from '../../shared/world.js';
 import { rng, hash2, noise2, clamp } from '../../shared/noise.js';
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { U, ATMO_GLSL } from './world-atmo.js';
@@ -28,6 +28,8 @@ function under(g) {
   } return out;
 }
 /** Чували с жито, подпрени един до друг. */
+/** Старият ковчег в пещерата: дъски, железен обков и отворен капак. */
+function chestGeo() { const g = new GB(); g.mat('planks', '#a87a4c', 0, 0.9).box(1.25, 0.5, 0.75, 0, 0.27, 0); for (const x of [-0.48, 0, 0.48]) g.mat('marble', '#4a4a50', 0, 0.8).box(0.1, 0.54, 0.79, x, 0.27, 0); g.mat('marble', '#ffd24a', 0.45, 0.8).box(1.1, 0.06, 0.6, 0, 0.53, 0); g.push(0, 0.54, -0.36, 0, -0.9); g.mat('planks', '#b98a58', 0, 0.9).box(1.27, 0.16, 0.76, 0, 0.08, 0.38); for (const x of [-0.48, 0.48]) g.mat('marble', '#4a4a50', 0, 0.8).box(0.1, 0.2, 0.8, x, 0.08, 0.38); g.pop(); return g.build(); }
 function sacksGeo() { const g = new GB(), R = rng(31); for (const [x, z, y, s, c, t] of [[-0.36, 0, 0, 1, '#f0dcb4', 0.1], [0.34, 0.06, 0, 1.06, '#e2caa0', -0.12], [0.02, 0.5, 0, 0.94, '#f4e2bc', 0.05], [0.95, 0.35, -0.05, 0.9, '#e8d2a8', 0]]) { g.mat('marble', c, 0, 0.9); g.push(x, y, z, t * 6, t); g.lathe([[0.02, 0], [0.27 * s, 0.03], [0.33 * s, 0.22], [0.31 * s, 0.5], [0.22 * s, 0.72], [0.09 * s, 0.82], [0.08 * s, 0.87], [0.17 * s, 0.98], [0.02, 0.95]], 9); g.mat('bark', '#8a6a44', 0, 1); g.cyl(0.105 * s, 0.105 * s, 0.05, 8, 0, 0.82, 0, { uv: 1, cap: false }); g.pop(); } return g.build(); }
 function rockGeo(kind, seed) {
   const g = new GB(), R = rng(seed);
@@ -91,7 +93,7 @@ void main(){ vec4 t = texture2D(map, vU); vec3 k = texture2D(uNor, vU).rgb * 2.0
 
 // ---------- трева и цветя
 /** Радиус на ниската трева около нещата, които се взимат от земята. */
-const LOW = { flint: 1.1, branch: 1.2, mushroom: 0.9, herb_sage: 0.8, herb_edelweiss: 0.9, herb_rose: 0.9, bush_berry: 0.9, salt: 1, supply: 1.4, rock: 1.3, copper_vein: 1.3, iron_vein: 1.3, silver_vein: 1.3, obsidian_vein: 1.3 };
+const LOW = { flint: 1.1, branch: 1.2, mushroom: 0.9, herb_sage: 0.8, herb_edelweiss: 0.9, herb_rose: 0.9, bush_berry: 0.9, salt: 1, supply: 1.4, kovcheg: 1.4, rock: 1.3, copper_vein: 1.3, iron_vein: 1.3, silver_vein: 1.3, obsidian_vein: 1.3 };
 /** Радиус на сянката на короната при мащаб 1. Под нея високото не расте: ниска рядка трева, шума и гола пръст край ствола. */
 const CROWN = { tree_oak: 4.9, tree_beech: 4.4, tree_birch: 2.7, tree_pine: 3.6, tree_spruce: 4.1, tree_dead: 0.9 };
 const FLOW = [ // по област: [вид, тежест, мин. размер, макс.]; 'grass'/'tall' се оцветяват като земята
@@ -108,7 +110,7 @@ const FIELD = { 1: 'wheat', 3: 'lavender', 4: 'poppy', 5: 'rose' };
 function makeGeos(q) {
   return {
     ...treeGeos(q),
-    branch: branchGeo(), mushroom: cross('mushroom', 0.55, 0.5, 3, 2), herb_sage: cross('sage', 0.75, 0.75, 4, 3), herb_edelweiss: cross('edelweiss', 0.6, 0.55, 4, 4), reed: cross('reed', 1.9, 2.5, 4, 6), fish_spot: fishSpotGeo(), supply: sacksGeo(), stump: stumpGeo(), logs: logsGeo(),
+    branch: branchGeo(), mushroom: cross('mushroom', 0.55, 0.5, 3, 2), herb_sage: cross('sage', 0.75, 0.75, 4, 3), herb_edelweiss: cross('edelweiss', 0.6, 0.55, 4, 4), reed: cross('reed', 1.9, 2.5, 4, 6), fish_spot: fishSpotGeo(), supply: sacksGeo(), kovcheg: chestGeo(), stump: stumpGeo(), logs: logsGeo(),
     x_pebble: rockGeo('pebble', 11), x_crag: rockGeo('crag', 12),
     rock: rockGeo('rock', 4), flint: rockGeo('flint', 5), salt: rockGeo('salt', 6), copper_vein: rockGeo('copper_vein', 7), iron_vein: rockGeo('iron_vein', 8), silver_vein: rockGeo('silver_vein', 9), obsidian_vein: rockGeo('obsidian_vein', 10),
   };
@@ -122,7 +124,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   const rad = { tree: 80, small: 60, grass: 40 }; let G = {}, rockMat = null, leafMat = null, treeMat = null, grassMat = null, farMat = null, texOk = false; const fishMat = fishSpotMat();
   const treeTex = new THREE.DataTexture(new Uint8Array(4), 1, 1); treeTex.colorSpace = THREE.SRGBColorSpace; treeTex.magFilter = THREE.LinearFilter; treeTex.minFilter = THREE.LinearMipmapLinearFilter; treeTex.generateMipmaps = true; treeTex.needsUpdate = true; const treeMats = {}, uFade = { value: new THREE.Vector4(0, 0, 0, 0) };
   const onTree = (t) => t.startsWith('tree_') || ['bush_berry', 'herb_rose', 'x_klek', 'x_shrub', 'branch', 'stump', 'logs'].includes(t);
-  const isRock = new Set(['rock', 'flint', 'salt', 'copper_vein', 'iron_vein', 'silver_vein', 'obsidian_vein', 'supply', 'x_pebble', 'x_crag']), M = {};
+  const isRock = new Set(['rock', 'flint', 'salt', 'copper_vein', 'iron_vein', 'silver_vein', 'obsidian_vein', 'supply', 'kovcheg', 'x_pebble', 'x_crag']), M = {};
   const mk = (t, cap) => { const g = G[t], m = new THREE.InstancedMesh(g, isRock.has(t) ? rockMat : t === 'fish_spot' ? fishMat : onTree(t) ? treeMat : leafMat, cap), a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); g.setAttribute('aInst', a); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = t.startsWith('tree') || (isRock.has(t) && t !== 'x_pebble') || t === 'x_klek' || t === 'x_shrub' || t.includes('bush') || t === 'herb_rose'; m.name = t; if (t === 'fish_spot') m.renderOrder = 4; /* над водата */ if (M[t]) { scene.remove(M[t]); M[t].dispose(); } scene.add(m); return M[t] = m; };
 
   // ---- декоративни дървета там, където не се стига: извън границата и по урвите
@@ -138,8 +140,8 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   const CL = 16, cl = new Map(), bank = (x, z) => { const r = riverDist(x, z); return (r > 1.5 && r < 15 && noise2(x / 31 + 7, z / 31) > -0.15 ? 0.17 * (1 - r / 15) : 0) + 0.11 * clamp(noise2(x / 53, z / 53 + 3) * 4 - 0.9, 0, 1); }; // върбалак край реките и храсталаци по поляните
   function clutter(i, j, far = false) { // far: само каквото се вижда отдалеч, без да минава през запомненото
     const key = i * 4096 + j; let o = far ? null : cl.get(key); if (o) return o; o = []; if (!far) { if (cl.size > 2400) cl.clear(); cl.set(key, o); } const rich = quality === 'high', R = rng((hash2(i, j, 21) * 4294967296) >>> 0), x0 = i * CL, z0 = j * CL;
-    for (let n = 0; n < 9; n++) { const x = x0 + R() * CL, z = z0 + R() * CL, u = R(), v = R(), w = R(); if (far && v > 0.36) continue; if (isSea(x, z) || Math.abs(x) > WORLD_W / 2 - 8 || Math.abs(z) > WORLD_D / 2 - 8) continue; const y = heightAt(x, z), P = poiAt(x, z); if (P && P.kind !== 'landmark' && P.kind !== 'altar') continue; if (waterAt(x, z) > y - 0.05 || roadDist(x, z) < 0.4) continue;
-      const dx = (heightAt(x + 1.5, z) - heightAt(x - 1.5, z)) / 3, dz = (heightAt(x, z + 1.5) - heightAt(x, z - 1.5)) / 3, g = Math.hypot(dx, dz), mt = clamp((y - 45) / 90, 0, 1), rg = regionIndexAt(x, z), nn = noise2(x / 23, z / 23) * 0.5 + 0.5; let type = null, s = 1;
+    for (let n = 0; n < 9; n++) { const x = x0 + R() * CL, z = z0 + R() * CL, u = R(), v = R(), w = R(); if (far && v > 0.36) continue; if (isSea(x, z) || Math.abs(x) > WORLD_W / 2 - 8 || Math.abs(z) > WORLD_D / 2 - 8) continue; const y = skinAt(x, z), P = poiAt(x, z); if (y === null || P && P.kind !== 'landmark' && P.kind !== 'altar') continue; if (waterAt(x, z) > y - 0.05 || roadDist(x, z) < 0.4) continue;
+      const dx = ((skinAt(x + 1.5, z) ?? y) - (skinAt(x - 1.5, z) ?? y)) / 3, dz = ((skinAt(x, z + 1.5) ?? y) - (skinAt(x, z - 1.5) ?? y)) / 3, g = Math.hypot(dx, dz), mt = clamp((y - 45) / 90, 0, 1), rg = regionIndexAt(x, z), nn = noise2(x / 23, z / 23) * 0.5 + 0.5; let type = null, s = 1;
       if (g > 1.0 && n < 5 && !P) { if (g < 2.2 && u < 0.24 + mt * 0.1) { type = 'x_crag'; s = 1 + w * w * 3.2; } }
       else if (g > 0.95) continue;
       else if (u < 0.05 + mt * 0.34 * nn + (riverDist(x, z) < 4 ? 0.3 : 0) + (roadDist(x, z) < 3 ? 0.12 : 0)) { type = 'x_pebble'; s = 0.5 + w * w * 1.3; }
@@ -214,9 +216,9 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   function fillTile(ti, tj, sl) {
     const A = grass.geometry.attributes, P = A.iPos.array, C = A.iCol.array, D = A.iCell.array, b = sl * per, x0 = ti * GT, z0 = tj * GT, R = rng((hash2(ti, tj, 4) * 4294967296) >>> 0), s0 = R(), s1 = R(), near_ = nodesNear(x0 + GT / 2, z0 + GT / 2, GT * 0.72 + 7), low = near_.filter((q) => LOW[q.type]), crowns = decorNear(x0 + GT / 2, z0 + GT / 2, GT * 0.72 + 7, near_.filter((q) => CROWN[q.type])); let n = 0; // равномерно разпръскване: без струпвания и голи дупки
     for (let i = 0; i < per; i++) {
-      const x = x0 + (s0 + i * 0.7548777 + R() * 0.02) % 1 * GT, z = z0 + (s1 + i * 0.5698403 + R() * 0.02) % 1 * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = heightAt(x, z); if (y < 0.5 || y > 196 + u * 22 || waterAt(x, z) > y - 0.1) continue;
+      const x = x0 + (s0 + i * 0.7548777 + R() * 0.02) % 1 * GT, z = z0 + (s1 + i * 0.5698403 + R() * 0.02) % 1 * GT, u = R(), v = R(), w = R(); if (!inBounds(x, z)) continue; const y = skinAt(x, z); if (y === null || y < 0.5 || y > 196 + u * 22 || waterAt(x, z) > y - 0.1) continue;
       if (innAt(x, z, -0.35)) continue; const g = groundAt(x, z, y); if (g.city && colliderAt(x, z, 0.25)) continue; if (g.dirt > 0.3 + u * 0.3 || g.sand > 0.35 + u * 0.4) continue;
-      const e = 1.1, dx = heightAt(x + e, z) - y, dz = heightAt(x, z + e) - y; if (dx * dx + dz * dz > 0.85) continue; if (y > 150) { const ny = 1 / Math.sqrt(1 + (dx * dx + dz * dz) / 1.21); if (y + (ny - 0.8) * 46 + dz / 1.1 * ny * 46 > 172 + u * 20) continue; } // върху снега няма трева
+      const e = 1.1, dx = (skinAt(x + e, z) ?? y) - y, dz = (skinAt(x, z + e) ?? y) - y; if (dx * dx + dz * dz > 0.85) continue; if (y > 150) { const ny = 1 / Math.sqrt(1 + (dx * dx + dz * dz) / 1.21); if (y + (ny - 0.8) * 46 + dz / 1.1 * ny * 46 > 172 + u * 20) continue; } // върху снега няма трева
       let kind, lo = 0.8, hi = 1.1, tall = 1, edge = 1; const r = regionIndexAt(x, z);
       if (g.f === 2) continue; if (g.f && (g.f !== 4 || u < 0.6)) { kind = FIELD[g.f]; if (g.f === 3 || g.f === 5) { if (Math.abs(((x * 0.39 + z * 0.92) / 1.5) % 1) > 0.45) continue; lo = 0.7; hi = 0.95; } }
       else { const patch = noise2(x / 13, z / 13); if (patch < -0.55 + v * 0.2) continue; tall = lush(x, z); edge = 0.62 + 0.38 * clamp((patch + 0.4) / 0.3, 0, 1) * clamp(1 - g.dirt / 0.45, 0, 1); /* към голото и към пътя се снишава, без стена от стръкове */ const F = FLOW[r]; let t = 0; for (const f of F) t += f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); let k = v * t; for (const f of F) { k -= f[1] * (f[0] === 'grass' || f[0] === 'tall' ? 1 : Math.max(0, noise2(x / 17 + f[1] * 91, z / 17)) * 2.4); kind = f[0]; lo = f[2]; hi = f[3]; if (k <= 0) break; } if (g.forest > 0.5 && kind !== 'fern' && u < g.forest * 0.55) continue; }

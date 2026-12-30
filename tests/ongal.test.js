@@ -39,9 +39,9 @@ function play(g, q, extra = 0) {
   g.send({ t: 'quest', op: 'complete', id: q.id, pick: 0 }); g.run(100); assert.ok(p.quests.done.includes(q.id), `${q.id}: ${g.last('error')?.msg}`);
 }
 
-test('героят изиграва 27-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края', () => {
-  const g = setup(), p = enter(g), rows = []; assert.equal(ONGAL.length, 27);
-  for (let n = 0; n < 27; n++) {
+test('героят изиграва 30-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края', () => {
+  const g = setup(), p = enter(g), rows = []; assert.equal(ONGAL.length, 30);
+  for (let n = 0; n < 30; n++) {
     const q = ONGAL.filter((x) => !p.quests.done.includes(x.id) && x.level <= p.level && x.requires.every((r) => p.quests.done.includes(r))).sort((a, b) => a.level - b.level || !!a.main - !!b.main)[0];
     assert.ok(q, `на ниво ${p.level} няма поръка след ${p.quests.done.at(-1)}`); g.npc(q.giver);
     const before = p.level; if (q.id === 'q_on_danube') assert.ok(p.level >= 9); play(g, q, 2); rows.push(`${q.level} ${q.id} ${before}→${p.level}`); if (q.level < 8) assert.ok(p.level < 10, `${q.id}: вече е ${p.level}`);
@@ -90,10 +90,10 @@ test('каквото искат поръките, расте или живее �
 
 test('до всяко място се стига пеша от стана', async () => {
   const W = await import('../shared/world.js'), { buildPathfinder } = await import('../server/game/ai-path.js'), P = buildPathfinder({ ...W }), from = POIS.ongal, start = { x: from.x + 6, z: from.z + 6 };
-  for (const id of ['ongal_pasishte', 'ongal_mogila', 'ongal_ribari', 'ongal_val', 'ongal_vishka', 'ongal_trastika', 'ongal_zasada', 'romei_stan', 'ongal_brod', 'noviodunum', 'ongal_koli', 'ongal_oboz', 'ongal_podkova', 'ongal_porta', 'ongal_gledka', 'ongal_dol']) {
+  for (const id of ['ongal_pasishte', 'ongal_mogila', 'ongal_ribari', 'ongal_val', 'ongal_vishka', 'ongal_trastika', 'ongal_zasada', 'romei_stan', 'ongal_brod', 'noviodunum', 'ongal_koli', 'ongal_glava', 'glava_gnezdo', 'glava_ezero', 'glava_legovishte', 'ongal_oboz', 'ongal_podkova', 'ongal_porta', 'ongal_gledka', 'ongal_dol']) {
     const t = POIS[id], job = P.find(start, { x: t.x, z: t.z, r: t.radius * 0.6 }); while (job.status === 'run') job.step(5000);
     let len = 0; job.points?.forEach((q, i, l) => { const a = i ? l[i - 1] : start; len += Math.hypot(q.x - a.x, q.z - a.z); }); if (process.env.SHOW) console.log(id, job.status, Math.round(len), 'м');
-    assert.equal(job.status, 'done', id); assert.ok(len < 620, `${id}: ${len}`);
+    assert.equal(job.status, 'done', id); assert.ok(len < (POIS[id].inner ? 720 : 620), `${id}: ${len}`);
   }
 });
 

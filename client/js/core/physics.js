@@ -1,5 +1,5 @@
 // Колизии и движение на локалния играч: терен, вода, ресурси, селища, постройки.
-import { heightAt, waterAt, inBounds, boundaryDist, edgeWall, nodesNear, NODE_TYPES, townColliders } from '../../shared/world.js';
+import { heightAt, waterAt, inBounds, boundaryDist, edgeWall, footAt, rockStops, caveUnder, nodesNear, NODE_TYPES, townColliders } from '../../shared/world.js';
 import { PIECES } from '../../shared/data/pieces.js';
 import { PLAYER_RADIUS as R, GRAVITY, SPEED } from '../../shared/constants.js';
 import { state } from './state.js';
@@ -51,7 +51,7 @@ export function rockTop(n, x, z) { const s = n.scale || 1, d = Math.hypot(x - n.
 const isRock = (n) => NODE_TYPES[n.type].tool === 'pickaxe' && NODE_TYPES[n.type].radius && !state.nodesDown.has(n.id);
 /** Най-високата опора под краката (терен, под, покрив, ниска стена), не по-висока от y+step. */
 export function groundAt(x, z, y = Infinity, step = 0.55) {
-  let g = heightAt(x, z);
+  let g = footAt(x, z, y);
   for (const s of structsNear(x, z)) {
     const p = PIECES[s.piece]; if (!p || GHOSTLY.has(p.shape) || DOORS.has(p.shape)) continue;
     toLocal(x, z, s); const t = topOf(s, p, l.x, l.z);
@@ -110,7 +110,7 @@ function collide(p) {
 }
 
 /** Крайният бряг спира само навън: който вече е горе, може да слезе. */
-const blocked = (b, x, z) => edgeWall(x, z) && boundaryDist(x, z) < boundaryDist(b.x, b.z);
+const blocked = (b, x, z) => edgeWall(x, z) && boundaryDist(x, z) < boundaryDist(b.x, b.z) || rockStops(x, z, b.y) && !rockStops(b.x, b.z, b.y); // и стените на пещерата
 const probe = { x: 0, y: 0, z: 0 };
 /**
  * Една стъпка. b: {x,y,z,vy,grounded,swimming}; vx,vz желана скорост (м/с).
@@ -125,7 +125,7 @@ export function step(b, vx, vz, dt) {
     const moved = Math.hypot(probe.x - b.x, probe.z - b.z);
     if (b.grounded && moved > 1e-4) {
       const rise = groundAt(probe.x, probe.z, b.y) - b.y;
-      if (rise > 0.02 && rise / moved > 1.45 && heightAt(probe.x, probe.z) > b.y + 0.02 && rise < 0.5 + moved * 3 && rise > 0.3 * moved) {
+      if (rise > 0.02 && rise / moved > 1.45 && footAt(probe.x, probe.z, b.y) > b.y + 0.02 && rise < 0.5 + moved * 3 && rise > 0.3 * moved) {
         // твърде стръмно: плъзга се покрай склона
         const t = groundAt(probe.x, b.z, b.y) - b.y < rise * 0.6 ? 'x' : groundAt(b.x, probe.z, b.y) - b.y < rise * 0.6 ? 'z' : null;
         if (t === 'x') probe.z = b.z; else if (t === 'z') probe.x = b.x; else break;
@@ -146,6 +146,6 @@ export function step(b, vx, vz, dt) {
   b.under = false;
   b.swimming = false;
   if (b.grounded && b.vy <= 0 && b.y - g < 0.5) { b.y = g; b.vy = 0; return; }
-  b.vy -= GRAVITY * dt; b.y += b.vy * dt; b.grounded = false;
+  b.vy -= GRAVITY * dt; b.y += b.vy * dt; b.grounded = false; if (b.vy > 0) { const c = caveUnder(b.x, b.z); if (c && b.y < c.roof && b.y > c.roof - 1.9) { b.y = Math.max(g, c.roof - 1.9); b.vy = 0; } } // главата опира в тавана
   if (b.y <= g) { b.y = g; b.vy = 0; b.grounded = true; }
 }

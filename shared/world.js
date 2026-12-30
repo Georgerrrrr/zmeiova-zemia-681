@@ -6,7 +6,7 @@ import { WORLD_SEED, HEIGHT_SCALE } from './constants.js';
 import { GEO, BORDER, RIVERS, DEM_B64 } from './geodata.js';
 import { POIS, project } from './geo.js';
 import { RELIEF } from './podkova-relief.js';
-import { hillAt, caveDig, under, isPool, POOL as CAVE_POOL, COVER } from './peshteri.js';
+import { GLAVA, HALLS, hillAt, caveDig, caveAt, under, isPool, POOL as CAVE_POOL, COVER } from './peshteri.js';
 import { OPEN_STARTS, isOpen, when } from './starts.js';
 import { rng, hash2, noise2, fbm, ridged, clamp, lerp, smooth } from './noise.js';
 export { POIS, CITIES, START_CITY } from './geo.js';
@@ -545,8 +545,13 @@ export const caveUnder = (x, z, grow = 0) => (x > DUNGEON_X ? null : under(x, z,
 export const inCave = (x, z, y = -1e9) => { const c = caveUnder(x, z, 0.4); return !!c && y < c.roof + 0.5; };
 /** Скална стена за този, който е долу: 0,45 м от нея вече не се минава. */
 export const caveWall = (x, z) => { const c = caveUnder(x, z, COVER); return !!c && c.d > -0.45; };
+/** Горе на скалата, както се вижда отвън: за тревата и храстите. null = там няма какво да расте. */
+export const skinAt = (x, z) => { const c = caveUnder(x, z, COVER); if (c) return c.top < 1e3 ? c.top : null; const o = x < DUNGEON_X && caveAt(x, z); return o && o.d < 1.5 ? null : heightAt(x, z); };
 /** Земята под краката: върху скалата над пещерата се стои на нея, а отдолу на пода. */
-export function footAt(x, z, y) { const c = caveUnder(x, z, COVER); return c && y > c.top - 1.6 ? c.top : heightAt(x, z); }
+const STAND = (c) => (c.d < 5 ? 0.9 : 2.4); // до ръба земята под кората е по-груба
+export function footAt(x, z, y) { const c = caveUnder(x, z, COVER); return c && c.top < 1e3 && y > c.top - STAND(c) ? c.top : heightAt(x, z); }
+/** Спира ли скалата тяло на височина y (не го спира, ако е горе върху нея). deep: колко навътре в нея. */
+export const rockStops = (x, z, y, deep = -0.45) => { const c = caveUnder(x, z, COVER); return !!c && c.d > deep && c.top < 1e3 && y <= c.top - STAND(c); };
 
 // ------------------------------------------------------------------ heightAt: 2 м решетка, бакната на плочки при нужда.
 // Мрежата на терена в рендера ползва същата решетка и същия диагонал: краката стъпват точно по нея.
@@ -876,7 +881,7 @@ for (const s of STATIONS) s.y = heightAt(s.x, s.z);
 for (const s of INNS) s.y = heightAt(s.x, s.z);
 /** Ханът, в който е точката (между стените), или null. */
 /** Таванът над (x,z): странноприемница или подземие; Infinity под открито небе. */
-export function ceilingAt(x, z) { if (x > DUNGEON_X) { const q = dungeonAt(x, z), o = q && roomAt(q.d, q.x, q.z); return o ? o.h : 4; } const n = innAt(x, z); if (n) return n.y + n.wallH; const c = caveUnder(x, z); return c ? c.roof : Infinity; }
+export function ceilingAt(x, z) { if (x > DUNGEON_X) { const q = dungeonAt(x, z), o = q && roomAt(q.d, q.x, q.z); return o ? o.h : 4; } const n = innAt(x, z); if (n) return n.y + n.wallH; const c = caveUnder(x, z); return c && c.roof < 1e3 ? c.roof : Infinity; }
 export function innAt(x, z, r = 0) { for (const n of INNS) { const dx = x - n.x, dz = z - n.z; if (dx * dx + dz * dz > 150) continue; const c = Math.cos(n.rot), s = Math.sin(n.rot); if (Math.abs(dx * c - dz * s) < n.w / 2 - r && Math.abs(dx * s + dz * c) < n.d / 2 - r) return n; } return null; }
 
 // ------------------------------------------------------------------ Ресурси
@@ -903,6 +908,7 @@ export const NODE_TYPES = {
   reed: T('Тръстика', null, 0, 1, 0, 420, [['reed', 1, 3]], 4, 'herbalism'),
   salt: T('Морска сол', null, 0, 1, 0, 600, [['salt', 1, 3]], 6, 'mining'),
   supply: T('Чували с жито', null, 0, 1, 0, 75, [['grain', 1, 2]], 2, null),
+  kovcheg: T('Стар ковчег', null, 0, 1, 0, 2400, [['copper_ingot', 2, 4], ['potion_heal_1', 2, 3], ['navi_dust', 1, 2, 0.5], ['bag_8', 1, 1, 0.5], ['bag_10', 1, 1, 0.12]], 20, null),
   fish_spot: T('Рибен пасаж', null, 0, 1, 0, 300, [['fish', 1, 2]], 10, 'fishing'),
 };
 export const RESOURCE_NODES = [];
@@ -922,6 +928,7 @@ export function forestAt(x, z) {
 {
   const R = rng(WORLD_SEED * 31 + 5);
   const free = (x, z, m = 0) => {
+    if (caveAt(x, z) || Math.abs(hillAt(0, x + 1, z) - hillAt(0, x - 1, z)) + Math.abs(hillAt(0, x, z + 1) - hillAt(0, x, z - 1)) > 1.3) return false; // пещерата и отвесното на Каменната глава
     if (BND[gi(x, z)] < 3 || boundaryDist(x, z) < 1) return false;
     const L = padsAt(x, z); if (L) for (const p of L) { const q = p.kind === 'city' ? p.radius + 7 + m : p.radius * 0.95 + 2; if ((x - p.x) ** 2 + (z - p.z) ** 2 < q * q) return false; }
     const k = lakesNear(x, z); if (k) for (const l of k) if (lakeAt(l, x, z) < 1.12) return false;
@@ -1011,6 +1018,8 @@ export function forestAt(x, z) {
   // „Подковата“: гъста смесена гора по гънките и дъното
   for (let n = 0, t = 0; n < 1000 && t < 30000; t++) { const x = PODKOVA.x + (R() * 2 - 1) * 200, z = PODKOVA.z + (R() * 2 - 1) * 130, u = R(), v = R(), s = 0.34 + R() * 0.24; if (u > (podkovaAt(x, z)?.wood || 0) - 0.03 || !free(x, z, 1) || crowded(x, z, 2.5)) continue; add(v < 0.52 ? 'tree_oak' : v < 0.76 ? 'tree_beech' : v < 0.95 ? 'tree_birch' : 'tree_dead', x, z, s); n++; }
   for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + 0.35, p = POIS.ongal_koli; for (const k of [-1, 1]) add('supply', p.x + Math.sin(a) * 11.3 + Math.cos(a) * k * 0.9, p.z + Math.cos(a) * 11.3 - Math.sin(a) * k * 0.9, 1); } // до колите с храната
+  { const h = HALLS.skrivnost; add('kovcheg', GLAVA.x + h.x + 1.5, GLAVA.z + h.z - 2.2, 1); } // съкровището зад тесния ход
+  for (const [x, z] of [[-39, 11], [-30, 22], [-29, 12], [-18, -26], [-29, -17], [-6, 8], [16, 8], [-7, -14]]) add('mushroom', GLAVA.x + x, GLAVA.z + z, 1.1);
   // каквото е паднало върху пътека от порта, отстъпва встрани; номерата остават същите
   for (const n of RESOURCE_NODES) if (byPath(n.x, n.z) && PATH.e < 1.2) for (let k = 0; k < 96; k++) {
     const a = k * 2.4, r = 2 + k * 0.12, x = n.x + Math.sin(a) * r, z = n.z + Math.cos(a) * r; if (!free(x, z) || roadDist(x, z) < 1.4 || crowded(x, z, 2)) continue;

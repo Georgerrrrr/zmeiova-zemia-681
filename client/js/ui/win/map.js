@@ -16,7 +16,7 @@ import { objectives } from './hero.js';
 
 const AREA = [['ongal', 28.75, 45.42], ['ludogorie', 26.75, 43.62], ['danube', 25.15, 43.56], ['balkan', 24.55, 42.83], ['thrace', 25.95, 42.13], ['strandzha', 27.3, 42.12], ['rhodope', 24.75, 41.72], ['rila', 23.45, 42.0], ['coast', 27.72, 42.95]].map(([id, a, b]) => ({ id, ...project(a, b) })).concat(OPEN_STARTS.filter((s) => s.zone).map((s) => ({ id: s.id, x: POIS[s.id].x, z: POIS[s.id].z })));
 const HEAD = 'Madara, Georgia, serif', BODY = '"Segoe UI", "Noto Sans", Roboto, Arial, sans-serif';
-const spot = (type) => (p) => ({ type, key: p.id, id: p.id, name: p.name, modern: p.modern, level: p.level || 1, x: p.x, z: p.z, p }), byLevel = (a, b) => a.level - b.level, all = Object.values(POIS);
+const spot = (type) => (p) => ({ type, key: p.id, id: p.id, name: p.name, modern: p.modern, level: p.level || 1, x: p.x, z: p.z, p }), byLevel = (a, b) => a.level - b.level, all = Object.values(POIS).filter((p) => !p.inner);
 // вид → места (поръките идват от questHelp); прави се при отварянето, когато имената вече са преведени
 const spots = () => ({
   city: all.filter((p) => p.kind === 'city').map(spot('city')).sort(byLevel),

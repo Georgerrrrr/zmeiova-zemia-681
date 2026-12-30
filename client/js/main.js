@@ -18,7 +18,7 @@ import { createRobbers } from './core/razboynici.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
 import { wantedNodes } from './core/questhelp.js';
 import { clearLine } from '../shared/los.js';
-import { heightAt, waterAt, inBounds, colliderAt, boulderAt, regionAt, landscapeAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, RESOURCE_NODES, POIS, START_CITY, STATIONS } from '../shared/world.js';
+import { heightAt, footAt, caveUnder, rockStops, waterAt, inBounds, colliderAt, boulderAt, regionAt, landscapeAt, inSafeZone, ceilingAt, DUNGEON_GATES, portalAt, nodesNear, NODE_TYPES, RESOURCE_NODES, POIS, START_CITY, STATIONS } from '../shared/world.js';
 import { startOf } from '../shared/starts.js';
 import * as K from '../shared/constants.js';
 import { ABILITIES } from '../shared/data/abilities.js';
@@ -219,6 +219,8 @@ function turnTo(yaw, k) { let d = (yaw - state.pos.yaw) % (Math.PI * 2); if (d >
 
 let wet = false, lookedAt = 0;
 const eye = new THREE.Vector3();
+/** Скалата над и край пещерата: камерата не влиза в нея. */
+const rocky = (x, z, y) => { const c = caveUnder(x, z, 3); return !!c && c.top < 1e3 && y < c.top + 0.3 && (c.d > -0.35 || y > c.roof - 0.35); };
 function updateCamera(dt) {
   const cart = !!me().ride; cam.dist += ((cart ? Math.max(cam.want, 10) : cam.want) - cam.dist) * Math.min(1, dt * 10);
   const p = state.pos, h = cart ? 1.5 : me().mounted ? 2.5 : 1.75; cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
@@ -226,14 +228,14 @@ function updateCamera(dt) {
   const off = Math.min(0.55, cam.dist * 0.06), sx = p.x - Math.cos(cam.yaw) * off, sz = p.z + Math.sin(cam.yaw) * off;
   const surf = waterAt(p.x, p.z), deep = body.under && cam.y < surf - 0.3; // главата е под водата: камерата остава с нея
   state.camYaw = cam.yaw; let d = cam.dist;
-  for (let t = 0.6; t <= cam.dist; t += 0.5) { const g = Math.max(heightAt(sx + dx * t, sz + dz * t), deep ? -1e9 : waterAt(sx + dx * t, sz + dz * t)) + 0.35; if (cam.y + dy * t < g) { d = Math.max(0.6, t - 0.5); break; } }
+  for (let t = 0.6; t <= cam.dist; t += 0.5) { const g = Math.max(footAt(sx + dx * t, sz + dz * t, cam.y + dy * t), deep ? -1e9 : waterAt(sx + dx * t, sz + dz * t)) + 0.35; if (cam.y + dy * t < g) { d = Math.max(0.6, t - 0.5); break; } }
   // къщи, стени и камъни: камерата спира пред тях, вместо да влезе вътре; тънките стълбове не я дърпат
   const inside = colliderAt(sx, sz, 0.3);
-  for (let t = 0.5; t <= d; t += 0.25) { const x = sx + dx * t, z = sz + dz * t, c = colliderAt(x, z, 0.3); if (c?.wall || x > 8000 && cam.y + dy * t > ceilingAt(x, z) - 0.3) { d = Math.max(0.5, t - 0.25); break; } if (c && c !== inside && (c.r ?? Math.max(c.w, c.d) / 2) > 0.55 && cam.y + dy * t < heightAt(c.x, c.z) + c.h + 0.3) { d = Math.max(0.5, t - 0.25); break; } }
-  const top = dy > 0 ? ceilingAt(p.x, p.z) : Infinity; if (top < 1e6) d = Math.min(d, Math.max(0.5, (top - 0.25 - cam.y) / dy)); // таванът
+  for (let t = 0.5; t <= d; t += 0.25) { const x = sx + dx * t, z = sz + dz * t, c = colliderAt(x, z, 0.3); if (c?.wall || x > 8000 && cam.y + dy * t > ceilingAt(x, z) - 0.3 || rocky(x, z, cam.y + dy * t)) { d = Math.max(0.5, t - 0.25); break; } if (c && c !== inside && (c.r ?? Math.max(c.w, c.d) / 2) > 0.55 && cam.y + dy * t < heightAt(c.x, c.z) + c.h + 0.3) { d = Math.max(0.5, t - 0.25); break; } }
+  const top = dy > 0 && !(p.x < 8000 && p.y > ceilingAt(p.x, p.z)) ? ceilingAt(p.x, p.z) : Infinity; if (top < 1e6) d = Math.min(d, Math.max(0.5, (top - 0.25 - cam.y) / dy)); // таванът
   d = cam.shown = d < (cam.shown ?? d) ? d : (cam.shown ?? d) + (d - (cam.shown ?? d)) * Math.min(1, dt * 8);
   camera.position.set(sx + dx * d, cam.y + dy * d, sz + dz * d);
-  const cw = waterAt(camera.position.x, camera.position.z), g = Math.max(heightAt(camera.position.x, camera.position.z), deep ? -1e9 : cw) + 0.3;
+  const cw = waterAt(camera.position.x, camera.position.z), g = Math.max(footAt(camera.position.x, camera.position.z, camera.position.y), deep ? -1e9 : cw) + 0.3;
   if (deep && camera.position.y > cw - 0.25) camera.position.y = cw - 0.25; if (camera.position.y < g) camera.position.y = g;
   const sunk = deep ? Math.max(0.01, cw - camera.position.y) : 0; world.setUnderwater?.(sunk); if (!!sunk !== wet) { wet = !!sunk; audio.setUnderwater?.(wet); }
   camera.lookAt(sx, cam.y, sz);

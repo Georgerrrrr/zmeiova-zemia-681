@@ -1,6 +1,6 @@
 // Ядро на играта: свят, сесии, движение, снимки. Без node и DOM: върви и в браузъра (соло).
 import { isNight, BREATH_MS, MOUNT_CAST_MS, TICK_HZ, SNAP_HZ, VIEW_RADIUS, MAX_LEVEL, SPEED, STAMINA, DODGE, INTERACT_RANGE, POIS_, CITIES_, startOf } from './refs.js';
-import { heightAt, waterAt, inBounds, inSafeZone, isWalkable, regionAt, slopeAt, MAX_WALK_SLOPE } from '../../shared/world.js';
+import { heightAt, footAt, rockStops, waterAt, inBounds, inSafeZone, isWalkable, regionAt, slopeAt, MAX_WALK_SLOPE } from '../../shared/world.js';
 import { deriveStats, xpForLevel, mobXp, partyXp, fallHurt } from '../../shared/formulas.js';
 import { perk } from '../../shared/data/races.js';
 import { ITEMS } from '../../shared/data/items.js';
@@ -276,10 +276,10 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     const fastT = !fast ? 0 : leap ? dt : Math.min(dt, p.sprintPaid + p.stamina / STAMINA.sprint);
     p.budget = Math.min(Math.max(fast ? sprint : run, 2), p.budget + run * dt + (sprint - run) * fastT); p.lastMove = t;
     const d = Math.hypot(m.x - p.x, m.z - p.z);
-    if (d > p.budget + 0.3 || !inBounds(m.x, m.z) || G.dungeonBlocks(p, m)) return resync(p); // без нов запас: отказът не бива да печели път
+    if (d > p.budget + 0.3 || !inBounds(m.x, m.z) || rockStops(m.x, m.z, m.y, 0.4) || G.dungeonBlocks(p, m)) return resync(p); // без нов запас: отказът не бива да печели път
     if (!G.mayRise(p, m, dt)) return resync(p);
     p.budget -= d; // може и малко под нулата: толерансът не се подарява на всяка стъпка
-    const ground = heightAt(m.x, m.z), water = waterAt(m.x, m.z), floor = Math.max(ground, water - 1.6);
+    const ground = footAt(m.x, m.z, m.y), water = waterAt(m.x, m.z), floor = Math.max(ground, water - 1.6);
     let y = m.y;
     if (y < ground - (under ? 0 : 1.5)) y = ground;
     if (y > floor + 2.6) {

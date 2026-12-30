@@ -1,16 +1,17 @@
 // Терен: дърво от плочки (CDLOD) с плавно преливане между нивата. Ниво 0 съвпада точно с heightAt.
 import * as THREE from 'three';
-import { podkovaAt, PODKOVA, POIS, heightRaw, heightTile, HTILE, HCELL, regionIndexAt, forestAt, seaDist, roadDist, riverDist, boundaryDist, poiAt, colliderAt, nodesNear, LAKES, lakeAt } from '../../shared/world.js';
+import { podkovaAt, PODKOVA, POIS, heightRaw, heightFar, caveUnder, heightTile, HTILE, HCELL, regionIndexAt, forestAt, seaDist, roadDist, riverDist, boundaryDist, poiAt, colliderAt, nodesNear, LAKES, lakeAt } from '../../shared/world.js';
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { noise2, hash2, smooth, clamp } from '../../shared/noise.js';
 import { atmo, U } from './world-atmo.js';
+import { GLAVA } from '../../shared/peshteri.js';
 import { squareR } from '../../shared/town-walls.js';
 import { baseQuality, isHigh } from '../core/quality.js';
 import { groundHD, MACRO } from './hd-mats.js';
 
 const HX = WORLD_W / 2, HZ = WORLD_D / 2, N = HTILE, V = N + 1, LEVELS = 5; // 64, 128, 256, 512, 1024 м
 const refl = (v, h) => (v > h ? 2 * h - v : v < -h ? -2 * h - v : v);
-const H = (x, z) => heightRaw(refl(x, HX - 0.01), refl(z, HZ - 0.01));
+const H = (x, z) => heightFar(refl(x, HX - 0.01), refl(z, HZ - 0.01));
 
 // ---------- цвят на земята по области (sRGB 0..1), замъглен по границите
 //               лудогорие   море       дунав      балкан     тракия     странджа   родопи     рила       дъно
@@ -78,6 +79,7 @@ export function groundAt(x, z, y, fine = true) {
   }
   G.dirt = Math.min(1, dirt); G.field = 0; G.f = 0;
   if (fine || true) { const f = fieldAt(x, z); G.f = f; if (f) { if (f === 1) { mix3(c, 0.62, 0.50, 0.29, 0.85); G.field = 0.35; } else if (f === 2) { G.field = 1; } else if (f === 3) { mix3(c, 0.42, 0.38, 0.46, 0.6); G.field = 0.4; } else if (f === 4) { mix3(c, 0.48, 0.38, 0.22, 0.4); } else { mix3(c, 0.46, 0.38, 0.28, 0.4); G.field = 0.35; } G.forest = 0; } }
+  const cu = fine && caveUnder(x, z, 3.4); if (cu && y < cu.top - 2) { mix3(c, 0.42, 0.37, 0.31, 0.85); G.dirt = 0.9; G.forest = G.field = G.sand = 0; }
   const bd = boundaryDist(x, z); if (bd < 0) mix3(c, 0.38, 0.4, 0.33, clamp(-bd / 260, 0, 0.35));
   return G;
 }
@@ -187,13 +189,15 @@ const INDEX = (() => {
 })();
 const EDGE = [(i) => [N - i, 0], (i) => [i, N], (i) => [0, i], (i) => [N, N - i]];
 
+/** Каменната глава се рисува подробно и отдалеч, иначе входът на пещерата не личи. */
+const rocky = (l, i, j) => { const s = 64 << l, x = -HX + i * s, z = -HZ + j * s; return x < GLAVA.x + 76 && x + s > GLAVA.x - 100 && z < GLAVA.z + 72 && z + s > GLAVA.z - 64; };
 export function createTerrain({ scene, tex, noiseTex, quality }) {
   NZ = noiseTex.image.data; NS = noiseTex.image.width;
   const group = new THREE.Group(); group.name = 'terrain'; scene.add(group); const shade = [];
   const chunks = new Map(); let mat, view = 1, Q = quality, base = 100, sel = [], px = 1e9, pz = 1e9, stamp = 0, pending = [];
   const setQuality = (q) => { mat?.dispose(); mat = material(tex, noiseTex, q); Q = q; base = { low: 78, medium: 104, high: 150 }[baseQuality(q)] * (1 + (view - 1) * 0.35); mat.userData.morph.value.x = base; for (const c of chunks.values()) c.mesh.material = mat; px = 1e9; };
   function build(l, ci, cj) {
-    const size = 64 << l, cell = size / N, x0 = -HX + ci * size, z0 = -HZ + cj * size, W = V + 2, h = new Float32Array(W * W);
+    const cave = l === 0 && rocky(l, ci, cj), size = 64 << l, cell = size / N, x0 = -HX + ci * size, z0 = -HZ + cj * size, W = V + 2, h = new Float32Array(W * W);
     if (l === 0) for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) { // общи точки с плочките на heightAt
       const gx = ci * N + a - 1, gz = cj * N + b - 1, ti = Math.floor(gx / N), tj = Math.floor(gz / N);
       h[b * W + a] = ti < 0 || tj < 0 || ti >= HX * 2 / 64 || tj >= Math.ceil(HZ * 2 / 64) ? H(-HX + gx * HCELL, -HZ + gz * HCELL) : heightTile(ti, tj)[(gz - tj * N) * V + gx - ti * N];
@@ -203,7 +207,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
     shade.length = 0; if (l < 2) for (const q of nodesNear(x0 + size / 2, z0 + size / 2, size * 0.75)) if (q.type.startsWith('tree_') && q.type !== 'tree_dead') shade.push(q); // сянката под короните: контакт със земята и отвъд картата на сенките
     for (let b = 0, k = 0; b < V; b++) for (let a = 0; a < V; a++, k++) {
       const y = at(a, b), x = x0 + a * cell, z = z0 + b * cell; pos[k * 3] = a * cell; pos[k * 3 + 1] = y; pos[k * 3 + 2] = b * cell; if (y < lo) lo = y; if (y > hi) hi = y;
-      mor[k] = a & 1 ? (b & 1 ? (at(a + 1, b - 1) + at(a - 1, b + 1)) / 2 : (at(a - 1, b) + at(a + 1, b)) / 2) : b & 1 ? (at(a, b - 1) + at(a, b + 1)) / 2 : y;
+      mor[k] = a & 1 ? (b & 1 ? (at(a + 1, b - 1) + at(a - 1, b + 1)) / 2 : (at(a - 1, b) + at(a + 1, b)) / 2) : b & 1 ? (at(a, b - 1) + at(a, b + 1)) / 2 : y; if (cave) mor[k] = y;
       let dx, dz; if (l > 1) { dx = (H(x + e, z) - H(x - e, z)) / (2 * e); dz = (H(x, z + e) - H(x, z - e)) / (2 * e); } else { dx = (at(a + 1, b) - at(a - 1, b)) / (2 * cell); dz = (at(a, b + 1) - at(a, b - 1)) / (2 * cell); }
       const s = 127 / Math.sqrt(1 + dx * dx + dz * dz); nor[k * 4] = -dx * s; nor[k * 4 + 1] = s; nor[k * 4 + 2] = -dz * s;
       const g = groundAt(x, z, y); // леко засенчване в падините
@@ -223,7 +227,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
   const boxDist = (l, i, j) => { const s = 64 << l, x = -HX + i * s, z = -HZ + j * s, dx = Math.max(x - px, 0, px - x - s), dz = Math.max(z - pz, 0, pz - z - s); return Math.sqrt(dx * dx + dz * dz); };
   function get(l, i, j, d) { const k = key(l, i, j), c = chunks.get(k); if (c) return c; pending.push({ l, i, j, k, d }); return null; }
   function visit(l, i, j, out) { // връща true, ако областта е покрита с готови плочки
-    if (l > 0 && boxDist(l, i, j) < base * (1 << (l - 1))) {
+    if (l > 0 && (boxDist(l, i, j) < base * (1 << (l - 1)) || rocky(l, i, j) && boxDist(l, i, j) < 560)) {
       const t = []; let ok = true; for (let q = 0; q < 4; q++) ok = visit(l - 1, i * 2 + (q & 1), j * 2 + (q >> 1), t) && ok;
       if (ok) { for (const c of t) out.push(c); return true; }
       const own = chunks.get(key(l, i, j)); if (own) { out.push(own); return true; }
@@ -238,6 +242,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
   }
   setQuality(quality);
   return {
+    material: () => mat,
     group, setQuality, setView(v) { if (v !== view) { view = v; setQuality(Q); } }, count: () => sel.length,
     update(cam, budgetMs = 5) {
       const jump = Math.hypot(cam.x - px, cam.z - pz);

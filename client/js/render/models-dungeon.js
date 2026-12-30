@@ -59,7 +59,7 @@ function snakePose(P, st) {
 }
 const snake = { def: SND, pose: snakePose, make: snakeMake, stride: () => 1.75, r: 2.2, h: 1.05 };
 /** Собствени тела по име на чудовището (вместо общата форма). */
-export const SPECIAL = { d_prilep: { def: QUADS.eagle.def, pose: batPose, make: batMake, stride: () => 2, r: 2.2, h: 2.0, fly: true }, d_smok: snake, d_smokche: snake, d_boss_smokinya: snake };
+export const SPECIAL = { d_prilep: { def: QUADS.eagle.def, pose: batPose, make: batMake, stride: () => 2, r: 2.2, h: 2.0, fly: true }, d_smok: snake, glava_smok: snake, d_smokche: snake, d_boss_smokinya: snake }; SPECIAL.glava_prilep = SPECIAL.d_prilep;
 
 // ------------------------------------------------ огненик: пламък с лице на жарава (върху скелета на халата)
 /** Огнен език: сплескана капка от p нагоре, навита около оста. */

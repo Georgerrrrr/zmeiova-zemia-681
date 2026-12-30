@@ -65,6 +65,11 @@ export const POIS = Object.fromEntries([
   P('rila_lakes', 'Самодивските езера', 'Седемте рилски езера', 'landmark', 23.33, 42.21, 32, { level: 38 }),
   P('vihren', 'Вихрен', 'връх Вихрен', 'landmark', 23.40, 41.77, 22, { level: 38 }),
   P('vitosha', 'Скомброс', 'Витоша', 'landmark', 23.28, 42.56, 25, { level: 36 }),
+  // --- Каменната глава и пещерата под нея (shared/peshteri.js): на изток от Онгъла. Измислено място. inner = под земята, няма го на картата
+  at('ongal_glava', 'Каменната глава', 'landmark', 3892, -3841, 12, { level: 4 }),
+  at('glava_gnezdo', 'Прилепното гнездо', 'landmark', 3956.8, -3914.5, 8, { level: 5, inner: true }),
+  at('glava_ezero', 'Сляпото езеро', 'landmark', 3984.8, -3896.5, 18, { level: 5, inner: true }),
+  at('glava_legovishte', 'Леговището', 'landmark', 4016.8, -3870.5, 10, { level: 6, inner: true }),
   // --- начала на другите родове: има ги само когато са включени (data/starts.js). Стоят последни, за да не местят нищо друго
   ...when('veregava', [P('veregava', 'Верегава', 'Ришкият проход', 'city', 26.92, 42.97, 42, { style: 'slav', level: 1, start: true }),
     at('ver_ogan', 'Сигналният огън', 'landmark', 1274, 702, 16, { level: 1 }),
