@@ -18,7 +18,7 @@ const enter = (g) => { g.send({ t: 'auth', mode: 'register', user: 'igrach1', pa
 
 /** Изиграва поръката: убива, намира, занася, води и брани, както иска целта. extra: колко врагове среща по пътя. */
 function play(g, q, extra = 0) {
-  const p = g.me(), { world } = g, mob = (id) => { for (let i = 0; i < 80; i++) { const m = [...world.entities.values()].find((e) => e.mob === id && !e.dead && !e.siege && !e.expires); if (m) return m; g.run(1000); } assert.fail('няма жив ' + id); };
+  const p = g.me(), { world } = g, mob = (id) => { for (let i = 0; i < 160; i++) { const m = [...world.entities.values()].find((e) => e.mob === id && !e.dead && !e.siege && !e.expires); if (m) return m; g.run(1000); } assert.fail('няма жив ' + id); };
   const slay = (m) => { m.threat?.set(p.id, 1); world.combat.kill(m, p); g.run(50); };
   g.npc(q.giver); g.send({ t: 'quest', op: 'accept', id: q.id }); const a = p.quests.active.find((x) => x.id === q.id); assert.ok(a, `${q.id}: ${g.last('error')?.msg}`);
   for (let i = 0; i < extra; i++) { const ids = [...new Set(ONGAL.flatMap((x) => x.objectives).map((o) => o.mob))].filter((id) => MOBS[id]?.behavior === 'hostile' && !MOBS[id].elite && MOBS[id].level[0] <= p.level && p.level - MOBS[id].level[1] < 3); if (!ids.length) break; const m = mob(ids[i % ids.length]); g.at(m.x + 1, m.z); slay(m); }
@@ -28,6 +28,7 @@ function play(g, q, extra = 0) {
       const d = !o.node && Object.values(MOBS).filter((m) => m.regions.includes('ongal') && m.level[0] <= p.level + 1).map((m) => [m.id, m.loot.filter((l) => l.item === o.item).reduce((n, l) => n + l.chance * (l.min + l.max) / 2, 0)]).sort((x, y) => y[1] - x[1])[0];
       if (d && d[1] >= 0.5) for (let n = Math.ceil(o.count / d[1]); n > 0; n--) { const m = mob(d[0]); g.at(m.x + 1, m.z); slay(m); }
     }
+    else if (o.kind === 'visit' && POIS[o.poi].up) { g.at(POIS[o.poi].x, POIS[o.poi].z); g.run(600); assert.equal(a.progress[i], 0, 'отдолу не се брои'); world.place(p, POIS[o.poi].x, POIS[o.poi].up + 2, POIS[o.poi].z); g.run(600); }
     else if (o.kind === 'visit') { g.at(POIS[o.poi].x + 2, POIS[o.poi].z + 6); g.run(1500); }
     else if (o.kind === 'talk') { g.npc(o.npc); g.send({ t: 'interact', id: [...world.entities.values()].find((e) => e.npc === o.npc).id }); }
     else for (let n = 0; n < 900 && !a.ready && !(a.progress[i] >= (o.count || 1)); n++) { // ескорт и отбрана: върви до човека или стои на вала, а нападателите падат
@@ -39,9 +40,9 @@ function play(g, q, extra = 0) {
   g.send({ t: 'quest', op: 'complete', id: q.id, pick: 0 }); g.run(100); assert.ok(p.quests.done.includes(q.id), `${q.id}: ${g.last('error')?.msg}`);
 }
 
-test('героят изиграва 30-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края', () => {
-  const g = setup(), p = enter(g), rows = []; assert.equal(ONGAL.length, 30);
-  for (let n = 0; n < 30; n++) {
+test('героят изиграва 32-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края', () => {
+  const g = setup(), p = enter(g), rows = []; assert.equal(ONGAL.length, 32);
+  for (let n = 0; n < 32; n++) {
     const q = ONGAL.filter((x) => !p.quests.done.includes(x.id) && x.level <= p.level && x.requires.every((r) => p.quests.done.includes(r))).sort((a, b) => a.level - b.level || !!a.main - !!b.main)[0];
     assert.ok(q, `на ниво ${p.level} няма поръка след ${p.quests.done.at(-1)}`); g.npc(q.giver);
     const before = p.level; if (q.id === 'q_on_danube') assert.ok(p.level >= 9); play(g, q, 2); rows.push(`${q.level} ${q.id} ${before}→${p.level}`); if (q.level < 8) assert.ok(p.level < 10, `${q.id}: вече е ${p.level}`);

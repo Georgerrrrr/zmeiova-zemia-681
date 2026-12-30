@@ -169,7 +169,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     return { x, y: heightAt(x, z), z };
   };
   const pois = Object.values(POIS_);
-  G.poiAt = (p) => { let best = null; for (const o of pois) if (within(p, o, o.radius) && (!best || o.radius < best.radius)) best = o; return best; };
+  G.poiAt = (p) => { let best = null; for (const o of pois) if (within(p, o, o.radius) && !(p.y < o.up) && (!best || o.radius < best.radius)) best = o; return best; };
   const respawnPoint = (p) => {
     let best = CITIES_[0], bd = Infinity;
     for (const c of CITIES_) if (dist2(p, c) < bd) { bd = dist2(p, c); best = c; }

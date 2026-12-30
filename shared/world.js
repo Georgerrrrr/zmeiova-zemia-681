@@ -6,6 +6,7 @@ import { WORLD_SEED, HEIGHT_SCALE } from './constants.js';
 import { GEO, BORDER, RIVERS, DEM_B64 } from './geodata.js';
 import { POIS, project } from './geo.js';
 import { RELIEF } from './podkova-relief.js';
+import { kosa, rebraColliders, boneAt, TAYNA } from './rebra.js';
 import { GLAVA, HALLS, hillAt, caveDig, caveAt, under, isPool, POOL as CAVE_POOL, COVER } from './peshteri.js';
 import { OPEN_STARTS, isOpen, when } from './starts.js';
 import { rng, hash2, noise2, fbm, ridged, clamp, lerp, smooth } from './noise.js';
@@ -349,7 +350,7 @@ const padsAt = (x, z) => { const i = Math.floor((x - X0) / PAD_CELL), j = Math.f
 function applyPads(y, x, z) {
   const L = padsAt(x, z); if (!L) return y;
   for (let k = 0; k < L.length; k++) {
-    const p = L[k], dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz, R = flatR(p); if (d2 > (R + 72) * (R + 72)) continue;
+    const p = L[k]; if (p.bare) continue; const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz, R = flatR(p); if (d2 > (R + 72) * (R + 72)) continue;
     const e = Math.sqrt(d2) - R; if (e > 0 && RISE[p.id]?.ways) { y = riseAt(RISE[p.id], y, dx, dz, e); continue; } const b = p.pad > 150 ? clamp(Math.abs(y - p.pad) * 0.9, 5, 26) : clamp(Math.abs(y - p.pad) * 1.5, 12, 70); // върховете остават остри
     if (e < b) y = e <= 0 ? p.pad + noise2(x / 9, z / 9) * 0.06 : lerp(p.pad, y, smooth(0, b, e));
   }
@@ -536,9 +537,9 @@ const VAL = { g: POIS.ongal_val.x, x: 0 };
   const line = relax(resample([[VAL.g, p.z - 34], [VAL.g + 30, p.z - 26], [X - 12, p.z - 20], [X, p.z - 12], [X, p.z + 12], near], 4), 2); addPath('ongal_val', line, smoothArr(line.map((q) => applyPads(applyRiver(applyRoad(natural(q[0], q[1]), q[0], q[1]), q[0], q[1]), q[0], q[1])), 4), 1.4); }
 /** Точната (небакната) височина. */
 const land = (x, z) => applyEdge(applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z), x, z); // без скалите с пещери
-const raw = (x, z) => { const y = caveDig(hillAt(land(x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
+const raw = (x, z) => { const y = kosa(caveDig(hillAt(land(x, z), x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
 /** Релефът отдалеч: скалата е цяла, изкопът на пещерата не личи. */
-export const heightFar = (x, z) => { const y = hillAt(land(x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
+export const heightFar = (x, z) => { const y = kosa(hillAt(land(x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
 /** Скалата над пещерата: { d, y, roof, top } или null. grow = колко отвъд стената. */
 export const caveUnder = (x, z, grow = 0) => (x > DUNGEON_X ? null : under(x, z, land, grow));
 /** Вътре в пещерата ли е точката с височина y. */
@@ -549,7 +550,7 @@ export const caveWall = (x, z) => { const c = caveUnder(x, z, COVER); return !!c
 export const skinAt = (x, z) => { const c = caveUnder(x, z, COVER); if (c) return c.top < 1e3 ? c.top : null; const o = x < DUNGEON_X && caveAt(x, z); return o && o.d < 1.5 ? null : heightAt(x, z); };
 /** Земята под краката: върху скалата над пещерата се стои на нея, а отдолу на пода. */
 const STAND = (c) => (c.d < 5 ? 0.9 : 2.4); // до ръба земята под кората е по-груба
-export function footAt(x, z, y) { const c = caveUnder(x, z, COVER); return c && c.top < 1e3 && y > c.top - STAND(c) ? c.top : heightAt(x, z); }
+export function footAt(x, z, y) { const b = boneAt(x, z); if (y > b - 0.6 && b > heightAt(x, z)) return b; const c = caveUnder(x, z, COVER); return c && c.top < 1e3 && y > c.top - STAND(c) ? c.top : heightAt(x, z); }
 /** Спира ли скалата тяло на височина y (не го спира, ако е горе върху нея). deep: колко навътре в нея. */
 export const rockStops = (x, z, y, deep = -0.45) => { const c = caveUnder(x, z, COVER); return !!c && c.d > deep && c.top < 1e3 && y <= c.top - STAND(c); };
 
@@ -908,6 +909,7 @@ export const NODE_TYPES = {
   reed: T('Тръстика', null, 0, 1, 0, 420, [['reed', 1, 3]], 4, 'herbalism'),
   salt: T('Морска сол', null, 0, 1, 0, 600, [['salt', 1, 3]], 6, 'mining'),
   supply: T('Чували с жито', null, 0, 1, 0, 75, [['grain', 1, 2]], 2, null),
+  torbichka: T('Торбичка под прешлена', null, 0, 1, 0, 2400, [['copper_ingot', 1, 2], ['honey', 1, 2], ['navi_dust', 1, 1, 0.5], ['bag_8', 1, 1, 0.3]], 20, null),
   kovcheg: T('Стар ковчег', null, 0, 1, 0, 2400, [['copper_ingot', 2, 4], ['potion_heal_1', 2, 3], ['navi_dust', 1, 2, 0.5], ['bag_8', 1, 1, 0.5], ['bag_10', 1, 1, 0.12]], 20, null),
   fish_spot: T('Рибен пасаж', null, 0, 1, 0, 300, [['fish', 1, 2]], 10, 'fishing'),
 };
@@ -930,7 +932,7 @@ export function forestAt(x, z) {
   const free = (x, z, m = 0) => {
     if (caveAt(x, z) || Math.abs(hillAt(0, x + 1, z) - hillAt(0, x - 1, z)) + Math.abs(hillAt(0, x, z + 1) - hillAt(0, x, z - 1)) > 1.3) return false; // пещерата и отвесното на Каменната глава
     if (BND[gi(x, z)] < 3 || boundaryDist(x, z) < 1) return false;
-    const L = padsAt(x, z); if (L) for (const p of L) { const q = p.kind === 'city' ? p.radius + 7 + m : p.radius * 0.95 + 2; if ((x - p.x) ** 2 + (z - p.z) ** 2 < q * q) return false; }
+    const L = padsAt(x, z); if (L) for (const p of L) { if (p.bare) continue; const q = p.kind === 'city' ? p.radius + 7 + m : p.radius * 0.95 + 2; if ((x - p.x) ** 2 + (z - p.z) ** 2 < q * q) return false; }
     const k = lakesNear(x, z); if (k) for (const l of k) if (lakeAt(l, x, z) < 1.12) return false;
     return !(RV.at(x, z) && RV.e < 1.2 + m) && !(RD.at(x, z) && RD.e < 1 + m) && SEA[gi(x, z)] === 0;
   };
@@ -1019,6 +1021,7 @@ export function forestAt(x, z) {
   for (let n = 0, t = 0; n < 1000 && t < 30000; t++) { const x = PODKOVA.x + (R() * 2 - 1) * 200, z = PODKOVA.z + (R() * 2 - 1) * 130, u = R(), v = R(), s = 0.34 + R() * 0.24; if (u > (podkovaAt(x, z)?.wood || 0) - 0.03 || !free(x, z, 1) || crowded(x, z, 2.5)) continue; add(v < 0.52 ? 'tree_oak' : v < 0.76 ? 'tree_beech' : v < 0.95 ? 'tree_birch' : 'tree_dead', x, z, s); n++; }
   for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 + 0.35, p = POIS.ongal_koli; for (const k of [-1, 1]) add('supply', p.x + Math.sin(a) * 11.3 + Math.cos(a) * k * 0.9, p.z + Math.cos(a) * 11.3 - Math.sin(a) * k * 0.9, 1); } // до колите с храната
   { const h = HALLS.skrivnost; add('kovcheg', GLAVA.x + h.x + 1.5, GLAVA.z + h.z - 2.2, 1); } // съкровището зад тесния ход
+  add('torbichka', TAYNA.x, TAYNA.z, 1); // под петия прешлен на Змейските ребра
   for (const [x, z] of [[-39, 11], [-30, 22], [-29, 12], [-18, -26], [-29, -17], [-6, 8], [16, 8], [-7, -14]]) add('mushroom', GLAVA.x + x, GLAVA.z + z, 1.1);
   // каквото е паднало върху пътека от порта, отстъпва встрани; номерата остават същите
   for (const n of RESOURCE_NODES) if (byPath(n.x, n.z) && PATH.e < 1.2) for (let k = 0; k < 96; k++) {
@@ -1059,6 +1062,7 @@ for (const p of TOWN_LAYOUT) if (PORCH[p.t]) {
   const co = Math.cos(p.rot), si = Math.sin(p.rot), base = heightAt(p.x, p.z);
   COLLIDERS.splice(i, 1, ...PORCH[p.t](p.w, p.d, p.h, p.v).map(([lx, lz, a, b, h, deck]) => ({ x: p.x + lx * co + lz * si, z: p.z - lx * si + lz * co, ...(b ? { w: a, d: b, rot: p.rot } : { r: a }), h, base, ...(deck ? { deck: 1 } : {}) })));
 }
+COLLIDERS.push(...rebraColliders(heightAt)); // Змейските ребра
 const CG = new Map(), CC = 16;
 for (const c of COLLIDERS) {
   const r = c.r ?? Math.sqrt(c.w * c.w + c.d * c.d) / 2;
