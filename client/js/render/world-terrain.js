@@ -1,6 +1,6 @@
 // Терен: дърво от плочки (CDLOD) с плавно преливане между нивата. Ниво 0 съвпада точно с heightAt.
 import * as THREE from 'three';
-import { heightRaw, heightTile, HTILE, HCELL, regionIndexAt, forestAt, seaDist, roadDist, riverDist, boundaryDist, poiAt, colliderAt, nodesNear, LAKES, lakeAt } from '../../shared/world.js';
+import { podkovaAt, PODKOVA, POIS, heightRaw, heightTile, HTILE, HCELL, regionIndexAt, forestAt, seaDist, roadDist, riverDist, boundaryDist, poiAt, colliderAt, nodesNear, LAKES, lakeAt } from '../../shared/world.js';
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { noise2, hash2, smooth, clamp } from '../../shared/noise.js';
 import { atmo, U } from './world-atmo.js';
@@ -59,10 +59,12 @@ export function groundAt(x, z, y, fine = true) {
   c[0] *= 1 + n * 0.16; c[1] *= 1 + n * 0.1; c[2] *= 1 + n * 0.04;
   const alp = smooth(112, 150, y + n2 * 12); if (alp > 0) mix3(c, 0.40, 0.405, 0.29, alp * 0.75);
   const fo = forestAt(x, z); G.forest = smooth(0.18, 0.75, fo + n2 * 0.12); mix3(c, 0.29, 0.315, 0.19, G.forest * 0.55);
+  const pk = podkovaAt(x, z); if (pk) { mix3(c, 0.56, 0.47, 0.34, pk.dry * (0.88 + n2 * 0.12) * (1 - G.forest * 0.7)); mix3(c, 0.2, 0.145, 0.1, pk.burnt * 0.8); } // суха лятна трева
+  let stone = 0; if (pk) { const e = Math.hypot(x - POIS.ongal_gledka.x, z - POIS.ongal_gledka.z); if (e < 26) stone = smooth(24, 9, e + n2 * 9) * 0.75; const hx = x - PODKOVA.x - 6, hz = z - PODKOVA.z + 32; stone = Math.max(stone, smooth(1.15, 0.6, Math.hypot(hx / 30, hz / 17) + n2 * 0.35) * 0.6); mix3(c, 0.62, 0.55, 0.44, stone); } // чакъл и голи камъни: на билото и по главата на хълма
   const sd = seaDist(x, z); G.sand = y < -0.1 && sd < 12 ? 1 : smooth(30, 9, sd + n2 * 9) * smooth(2.6, 1.0, y);
   const rd = riverDist(x, z); if (rd < 5) { const s = smooth(3.4, 0.2, rd + n2 * 1.4 + Math.max(0, n1) * 3.4); G.sand = Math.max(G.sand, s * 0.75); }
   for (const l of LAKES) if (Math.abs(x - l.x) < l.rx * 1.3 && Math.abs(z - l.z) < l.rz * 1.3) { const s = smooth(1.12, 0.94, lakeAt(l, x, z)); if (s > 0) { G.sand = Math.max(G.sand, s); G.forest *= 1 - s; mix3(c, 0.52, 0.48, 0.38, s * 0.8); } } // езерното дъно е пясък и тиня, не трева
-  let dirt = 0; G.pave = G.city = G.wear = 0; const ro = roadDist(x, z); if (ro < 3) dirt = smooth(1.1, -0.9, ro + n2 * 0.8);
+  let dirt = 0; G.pave = G.city = G.wear = 0; const ro = roadDist(x, z); if (ro < 3) dirt = smooth(1.1, -0.9, ro + n2 * 0.8); dirt = Math.max(dirt, stone * 0.42);
   const p = poiAt(x, z);
   if (p) {
     const d = Math.hypot(x - p.x, z - p.z) / p.radius, m = noise2(x / 6.5, z / 6.5) * 0.5 + 0.5;

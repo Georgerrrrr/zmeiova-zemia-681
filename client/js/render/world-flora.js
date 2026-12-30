@@ -1,7 +1,7 @@
 // Растителност и ресурси: модели наблизо (InstancedMesh), импостори до хоризонта (едно рисуване), трева и цветя по области.
 import * as THREE from 'three';
 import { fishSpotGeo, fishSpotMat } from './world-fish.js';
-import { innAt, RESOURCE_NODES, NODE_TYPES, nodesNear, heightAt, heightRaw, forestAt, regionIndexAt, boundaryDist, colliderAt, inBounds, isSea, riverDist, roadDist, seaDist, waterAt, poiAt, POIS } from '../../shared/world.js';
+import { podkovaAt, innAt, RESOURCE_NODES, NODE_TYPES, nodesNear, heightAt, heightRaw, forestAt, regionIndexAt, boundaryDist, colliderAt, inBounds, isSea, riverDist, roadDist, seaDist, waterAt, poiAt, POIS } from '../../shared/world.js';
 import { rng, hash2, noise2, clamp } from '../../shared/noise.js';
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { U, ATMO_GLSL } from './world-atmo.js';
@@ -144,7 +144,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
       else if (u < 0.05 + mt * 0.34 * nn + (riverDist(x, z) < 4 ? 0.3 : 0) + (roadDist(x, z) < 3 ? 0.12 : 0)) { type = 'x_pebble'; s = 0.5 + w * w * 1.3; }
       else if (P) continue;
       else if (y > 100 && y < 205 && nn > 0.5 && v < 0.3 && rg !== 0) { type = 'x_klek'; s = 0.7 + w * 0.7; }
-      else if (y < 118 && v < 0.05 + forestAt(x, z) * 0.13 + (rich ? bank(x, z) : 0)) { type = 'x_shrub'; s = 0.6 + w * (rich ? 0.6 + w * 0.7 : 0.6); }
+      else if (y < 118 && v < 0.05 + forestAt(x, z) * (podkovaAt(x, z) ? 0.75 : 0.13) + (rich ? bank(x, z) : 0)) { type = 'x_shrub'; s = 0.6 + w * (rich ? 0.6 + w * 0.7 : 0.6); }
       if (type) o.push({ id: -1, type, x, y: y - (type === 'x_crag' ? s * 0.25 : type === 'x_pebble' ? 0.05 * s : 0.05 + s * g * 0.55), z, rot: v * TAU * 7 % TAU, scale: s }); }
     return o;
   }

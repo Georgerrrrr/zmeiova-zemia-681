@@ -86,12 +86,34 @@ function dem(x, z) {
 /** Основа + детайлен шум (без реки, пътища, площадки). */
 /** „Подковата“ отвъд Дунав (docs/ОНГЪЛ-КЪДЕ.md): истинската долина с по-високи била от запад и юг, голи гърбове един зад друг отляво и продълговат хълм в средата със стръмно чело на запад. На север остава отворена. */
 export const PODKOVA = project(28.503, 45.188);
+/** Западната страна: пет голи ребра, които слизат на изток от общо било. → [k: 0 извън, 1 вътре; h: височина; s: 1 на гърба, 0 в гънката; i: кое ребро] */
+const RIBS = [68, 30, -8, -46, -80], RB = [0, 0, 0, 0];
+function ribs(dx, dz) {
+  const w = noise2(dx / 40 + 3, dz / 40) * 7, t = smooth(-66, -172, dx + w), c = dz - (dx + 120) * 0.16 + w; let s = 0, i = 0;
+  RIBS.forEach((q, n) => { const v = Math.exp(-(((c - q) / (9 + t * 4)) ** 2)); if (v > s) { s = v; i = n; } });
+  RB[0] = (1 - smooth(-64, -44, dx)) * smooth(-226, -196, dx) * smooth(-112, -92, dz) * (1 - smooth(78, 112, dz));
+  RB[1] = 3.2 + 9.5 * t * t + (3 + 8 * t) * s * smooth(0, 0.22, t) + 5 * Math.exp(-(((dx + 178) / 26) ** 2)); RB[2] = s; RB[3] = i; return RB;
+}
 function podkova(y, x, z) {
   const dx = x - PODKOVA.x, dz = z - PODKOVA.z, d = Math.hypot(dx, dz); if (d > 235) return y;
-  const near = 1 - smooth(140, 230, d), rib = (1 - smooth(-85, -55, dx)) * smooth(-75, -45, dz) * (1 - smooth(70, 110, dz));
-  y += near * (Math.max(0, y - 4.5) * 0.95 + rib * 2.6 * Math.cos((dz - dx * 0.35) * 0.15)); // 42 м от гръб до гръб
-  const hx = dx - 8, hz = dz + 34, a = Math.hypot(hx / (hx < 0 ? 26 : 46), hz / 17); // дълъг, полегат на изток
-  return Math.max(y, a < 1 ? lerp(y, 10.5 - clamp(hx, 0, 46) * 0.09 + noise2(x / 9, z / 9) * 0.8, 1 - smooth(0.4, 1, a)) : y);
+  const near = 1 - smooth(140, 230, d);
+  y += near * Math.max(0, y - 4.5) * 0.95; const q = ribs(dx, dz); y = lerp(y, q[1], q[0]);
+  // дъното между хълма и южното било, за да стои хълмът сам в долината
+  { const q = Math.hypot((dx - clamp(dx, -40, 84)) * 0.62, dz - clamp(dz, 10, 34)), k = 1 - smooth(8, 32, q); if (k > 0) y = lerp(y, Math.min(y, 5.2), k); }
+  // източното било: два голи върха, по-високият на юг; слиза на север, преди обоза
+  { const c = clamp(dz, 12, 92), e = Math.hypot(dx - 146, dz - c), top = 12.5 + 5 * Math.exp(-(((c - 78) / 24) ** 2)) + 1.6 * Math.exp(-(((c - 26) / 13) ** 2)); if (e < 46) y = Math.max(y, lerp(y, top, 1 - smooth(4, 46, e))); }
+  const hx = dx - 8, hz = dz + 34, a = Math.hypot(hx / (hx < 0 ? 27 : 64), hz / 19); // широка каменна глава на запад и дълъг полегат гръб на изток
+  return Math.max(y, a < 1 ? lerp(y, 11 - clamp(hx - 6, 0, 58) * 0.1 + noise2(x / 9, z / 9) * 1.1, 1 - smooth(0.4, 1, a)) : y);
+}
+/** Какво расте в „Подковата“: { wood, dry, burnt } 0..1, или null извън нея. Гората е в гънките, по дъното и по склоновете; гърбовете, хълмът и билото за гледане са голи. */
+export function podkovaAt(x, z) {
+  const dx = x - PODKOVA.x, dz = z - PODKOVA.z, d = Math.hypot(dx, dz); if (d > 215) return null;
+  const n = noise2(x / 17, z / 17) * 0.5, on = 1 - smooth(165, 215, d), box = (a, b, c, e, m = 9) => smooth(a - m, a + m, dx + n * 14) * (1 - smooth(b - m, b + m, dx + n * 14)) * smooth(c - m, c + m, dz + n * 14) * (1 - smooth(e - m, e + m, dz + n * 14));
+  const [rk, , rs, ri] = ribs(dx, dz), hill = 1 - smooth(0.85, 1.25, Math.hypot((dx - 8) / (dx < 8 ? 27 : 64), (dz + 34) / 19));
+  let wood = Math.max(box(-60, 100, -4, 58, 5), box(84, 124, 6, 112) * 0.9, rk * smooth(0.6, 0.2, rs + n * 0.5) * 0.85, box(-222, -176, -90, 110) * 0.6) * (1 - hill);
+  wood *= 1 - box(-50, 60, 66, 112, 3); // билото, от което се гледа
+  const burnt = ri === 1 ? rk * smooth(0.25, 0.7, rs) * box(-150, -66, -60, 120) : 0; // един гръб е тъмен, като опожарен
+  return { on, wood: wood * on * (1 - burnt), dry: on * (1 - wood * 0.8) * smooth(-85, -40, dz) + on * 0.45 * (1 - smooth(-85, -40, dz)), burnt: burnt * on };
 }
 function natural(x, z) {
   let y = podkova(dem(x, z), x, z);
@@ -295,7 +317,7 @@ export const REGION_KEYS = KEYS;
 
 // ------------------------------------------------------------------ Площадки на местата
 /** Места, вдигнати на високо. h: височина; bank: ширина на стръмния бряг; ways: [dx, dz, дължина, височина в края] на полегатите пътища нагоре (по портите), 8 м от двете страни. Станът на Онгъла е крепост от природата: плато между две езера (docs/ОНГЪЛ-КЪДЕ.md). */
-const RISE = { ongal: { h: 11, bank: 7, ways: [[0.02, 1, 17, 4], [-0.8, -0.6, 42], [0.7, -0.714, 42]] }, ongal_val: { h: 4 } };
+const RISE = { ongal: { h: 11, bank: 7, ways: [[0.02, 1, 17, 4], [-0.8, -0.6, 42], [0.7, -0.714, 42]] }, ongal_val: { h: 4 }, ongal_gledka: { h: 24 } };
 function riseAt(q, y, dx, dz, e) {
   let len = q.bank; for (const [x, z, l, end] of q.ways) if (dx * x + dz * z > 0) { const k = 1 - smooth(8, 16, Math.abs(dx * z - dz * x)); len = Math.max(len, lerp(q.bank, l, k)); if (end != null && e < l) y = lerp(y, end, k); }
   return e >= len ? y : lerp(q.h, y, e / len);
@@ -638,6 +660,16 @@ const LUMPS = {
       case 'ongal_zasada': ring(p, 'tent', 3, 12, 4.5, 4.5, 3, {}, 0.5); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'woodpile', 6, 5, 0.7, 3, 1.6, 1.5); break;
       case 'ongal_brod': for (const [i, x, z] of [[0, -9, 9], [1, -3, 12], [2, 5, 12]]) off(p, 'boat', x, z, 0.3 + i * 0.4, 2, 5, 1); off(p, 'woodpile', 9, -5, 0.2, 3, 1.6, 1.5); off(p, 'crates', -8, -6, 0.4, 2.4, 2, 1.8); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); break;
       case 'ongal_oboz': for (const [x, z, r] of [[-9, -5, 0.4], [8, -8, 1.3], [-4, 10, 2.2], [13, 6, 0.1], [-15, 6, 1.7]]) off(p, 'cart', x, z, r, 2.2, 3.6, 1.6); ring(p, 'tent_red', 3, 17, 5, 5, 3.4, {}, 0.6); off(p, 'crates', 4, 3, 0.5, 2.4, 2, 1.8); off(p, 'barrels', -6, 1, 0, 2, 2, 1.4, RND); off(p, 'campfire', 1, -3, 0, 2, 2, 1.2, RND); break;
+      case 'ongal_podkova': { // лагерът на хана: юрти и стада в долината; валът затваря северния отвор, на изток засека от повалени дървета
+        ring(p, 'yurt', 4, 13.5, 6.4, 6.4, 4, RND, 0.35); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'haystack', 16, 13, 0, 3, 3, 2.6, RND); off(p, 'woodpile', -8, 1, 0.4, 3, 1.6, 1.5);
+        const X = PODKOVA.x, Z = PODKOVA.z - 82, gx = X - 14;
+        for (const s of [-1, 1]) for (let k = 0, x = gx + s * 9.2; s < 0 ? x > X - 112 : x < X + 62; k++, x += s * 9) { add(p, 'palisade', x, Z, 0, 9.3, 0.9, 4.2, { v: hash2(k, s + 2, 15) }); add(p, 'stakes', x, Z - 6.5, PI, 7, 1, 1.8); if (k % 5 === 1) add(p, 'watchtower', x, Z + 3.8, PI, 3.6, 3.6, 9, { v: hash2(k, s + 2, 16) }); }
+        add(p, 'gate_palisade', gx, Z, 0, 8.8, 2.1, 7.6, { boxes: [[-4.2, 0, 2.6, 3], [4.2, 0, 2.6, 3]], v: 0.4 });
+        for (const [i, x, z] of [[0, 71, -78], [1, 77, -70], [2, 70, -66], [3, 79, -61]]) { add(p, 'woodpile', X + x, PODKOVA.z + z, 0.7 + i * 0.9, 3, 1.6, 1.5); add(p, 'stakes', X + x + 4, PODKOVA.z + z - 3, PI - 0.5, 5, 1, 1.8); }
+        add(p, 'horsetail', X - 2, PODKOVA.z - 34, 0, 0.5, 0.5, 9, { ...RND, v: 0.3 }); // знамето на хана на хълма
+        break;
+      }
+      case 'ongal_gledka': off(p, 'campfire', 3, 5, 0, 2, 2, 1.2, RND); off(p, 'horsetail', -4, -4, 0, 0.5, 0.5, 6, RND); break;
       case 'ongal_vishka': off(p, 'watchtower', 4, 6, 0, 3.6, 3.6, 9); off(p, 'campfire', -4, 2, 0, 2, 2, 1.2, RND); off(p, 'boat', 9, -7, 0.8, 2, 5, 1); ring(p, 'stakes', 5, 14, 6, 1, 1.8, {}, 0.6); break;
       case 'romei_stan': {
         ring(p, 'tent_red', 7, 13, 5, 5, 3.4, {}, 0.2); ring(p, 'tent_red', 9, 24, 5, 5, 3.4, {}, 0.5); off(p, 'eagle_standard', 0, -3, 0, 0.6, 0.6, 6, RND); off(p, 'campfire', 4, 4, 0, 2, 2, 1.2, RND); off(p, 'crates', -5, 5, 0.4, 2.4, 2, 1.8); ring(p, 'stakes', 18, 36, 7, 1, 1.8, {}, 0.1);
@@ -724,7 +756,7 @@ export function forestAt(x, z) {
   const n = fbm(x / 130 + 3, z / 130 - 7, 3) + noise2(x / 34, z / 34) * 0.22, y = dem(x, z);
   let v = smooth(-0.02, 0.3, n + FOREST_BASE[r] + (r === 3 || r === 6 || r === 7 ? 0.27 * smooth(26, 62, y) : r === 4 || r === 5 ? 0.42 * smooth(19, 36, y) : 0.14 * smooth(24, 44, y))); // по планинските склонове гората е почти сплошна
   v *= 1 - smooth(128, 152, y + n * 14);
-  return v * smooth(4, 16, D_SEA[gi(x, z)]);
+  v *= smooth(4, 16, D_SEA[gi(x, z)]); const q = podkovaAt(x, z); return q ? lerp(v, q.wood, q.on) : v;
 }
 {
   const R = rng(WORLD_SEED * 31 + 5);
@@ -756,7 +788,7 @@ export function forestAt(x, z) {
     if (BND[k] < 3 || SEA[k]) continue;
     const f = forestAt(px, pz); if (u > 0.012 + f * 0.338) continue;
     const y = dem(px, pz), s = demSlope(px, pz); if (s > 0.4 || y > 152 || !free(px, pz, 1.5)) continue;
-    add(pickTree(REG[k], px, pz, y), px, pz, 0.78 + R() * 0.5);
+    add(pickTree(REG[k], px, pz, y), px, pz, (0.78 + R() * 0.5) * (podkovaAt(px, pz) ? 0.5 : 1)); // в „Подковата“ гората е ниска: гледа се над нея
   }
   const NT = RESOURCE_NODES.length;
   /** Разпръсква до count възли; test връща вероятност 0..1. */
@@ -814,6 +846,8 @@ export function forestAt(x, z) {
   }
   // Онгъл: каквото искат поръките, расте до хората, които го искат
   near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_zasada, [['tree_oak', 16, 19, 46], ['tree_birch', 12, 19, 50]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]);
+  // „Подковата“: гъста смесена гора по гънките и дъното
+  for (let n = 0, t = 0; n < 620 && t < 16000; t++) { const x = PODKOVA.x + (R() * 2 - 1) * 200, z = PODKOVA.z + (R() * 2 - 1) * 130, u = R(), v = R(), s = 0.34 + R() * 0.24; if (u > (podkovaAt(x, z)?.wood || 0) - 0.08 || !free(x, z, 1) || crowded(x, z, 3)) continue; add(v < 0.52 ? 'tree_oak' : v < 0.76 ? 'tree_beech' : v < 0.95 ? 'tree_birch' : 'tree_dead', x, z, s); n++; }
 }
 export function nodesNear(x, z, r) {
   const o = [], r2 = r * r, i0 = Math.max(0, Math.floor((x - r - X0) / NC)), i1 = Math.min(NW - 1, Math.floor((x + r - X0) / NC)), j0 = Math.max(0, Math.floor((z - r - Z0) / NC)), j1 = Math.min(Math.ceil(GEO.depth / NC) - 1, Math.floor((z + r - Z0) / NC));
