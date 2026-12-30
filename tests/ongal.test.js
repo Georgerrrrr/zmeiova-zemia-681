@@ -9,7 +9,7 @@ import { NODE_TYPES, POIS, RESOURCE_NODES, heightAt } from '../shared/world.js';
 const ONGAL = Object.values(QUESTS).filter((q) => q.id.startsWith('q_on_')), PASS = 'tri-dumi-tuk1';
 function setup(json = null) {
   const store = { json, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p }, clock = { t: 1_700_000_000_000 };
-  const game = createGame({ storage: store, now: () => clock.t }), { world } = game, log = [], conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'x', close() {} }), last = (t) => log.findLast((m) => m.t === t);
+  const game = createGame({ spine: false, storage: store, now: () => clock.t }), { world } = game, log = [], conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'x', close() {} }), last = (t) => log.findLast((m) => m.t === t);
   const me = () => [...world.players.values()][0], send = (m) => { conn.receive(m); }, run = (ms) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; const p = me(); if (p && !p.dead) p.hp = p.maxHp; game.tick(); } };
   const at = (x, z) => { world.place(me(), x, heightAt(x, z), z); me().sync = null; run(100); }, npc = (id) => { const c = POIS[NPCS[id].city]; at(c.x + NPCS[id].x + 1, c.z + NPCS[id].z); };
   return { store, game, world, log, last, me, send, run, at, npc };
@@ -40,10 +40,10 @@ function play(g, q, extra = 0) {
   g.send({ t: 'quest', op: 'complete', id: q.id, pick: 0 }); g.run(100); assert.ok(p.quests.done.includes(q.id), `${q.id}: ${g.last('error')?.msg}`);
 }
 
-test('героят изиграва 32-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края', () => {
-  const g = setup(), p = enter(g), rows = []; assert.equal(ONGAL.length, 32);
+for (const spine of [false, true]) test('героят изиграва 32-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края' + (spine ? ' (след първите 30 минути, от ниво 4)' : ''), () => {
+  const g = setup(), p = enter(g), rows = []; if (spine) { p.quests.done.push('q_n_rog', 'q_n_senkya', 'q_n_gnezdo', 'q_n_ogan', 'q_n_ime', 'q_n_polet'); p.level = 4; p.xp = 385; g.world.recalc(p); } assert.equal(ONGAL.length, 32);
   for (let n = 0; n < 32; n++) {
-    const q = ONGAL.filter((x) => !p.quests.done.includes(x.id) && x.level <= p.level && x.requires.every((r) => p.quests.done.includes(r))).sort((a, b) => a.level - b.level || !!a.main - !!b.main)[0];
+    const q = ONGAL.filter((x) => !p.quests.done.includes(x.id) && x.level <= p.level && x.requires.every((r) => QUESTS[r].spine || p.quests.done.includes(r))).sort((a, b) => a.level - b.level || !!a.main - !!b.main)[0];
     assert.ok(q, `на ниво ${p.level} няма поръка след ${p.quests.done.at(-1)}`); g.npc(q.giver);
     const before = p.level; if (q.id === 'q_on_danube') assert.ok(p.level >= 9); play(g, q, 2); rows.push(`${q.level} ${q.id} ${before}→${p.level}`); if (q.level < 8) assert.ok(p.level < 10, `${q.id}: вече е ${p.level}`);
   }
@@ -60,7 +60,7 @@ test('стар герой: ниво, направени и започнати п
   for (let i = 0; i < 2; i++) { const m = [...a.world.entities.values()].find((e) => e.mob === 'valk' && !e.dead); a.at(m.x + 1, m.z); m.threat?.set(p.id, 1); a.world.combat.kill(m, p); a.run(50); }
   a.npc('boyana'); a.send({ t: 'quest', op: 'complete', id: 'q_wolves', pick: 0 }); assert.ok(p.quests.done.includes('q_wolves'), a.last('error')?.msg);
   // и не остава без работа: пропуснатото в Онгъла го чака
-  assert.ok(ONGAL.some((q) => !done.includes(q.id) && q.level <= 5 && q.requires.every((r) => done.includes(r))));
+  assert.ok(ONGAL.some((q) => !done.includes(q.id) && q.level <= 5 && q.requires.every((r) => QUESTS[r].spine || done.includes(r))));
   // Онгъл: по средата на старата верига; започнатото се предава и под новото ниво, а веригата не спира
   const b = back(save({ level: 3, quests: { active: [{ id: 'q_on_emperor', progress: [1, 6], keys: ['v:romei_stan', 'k:ongal_stratiot'] }], done: done.slice(0, 4) } })), h = b.me(); assert.equal(h.level, 3);
   b.run(200); b.npc('asparuh_ongal'); b.send({ t: 'quest', op: 'complete', id: 'q_on_emperor', pick: 0 }); assert.ok(h.quests.done.includes('q_on_emperor'), b.last('error')?.msg);
@@ -69,7 +69,7 @@ test('стар герой: ниво, направени и започнати п
 
 test('стар герой, спрял на която и да е от шестте първи поръки, има какво да прави до 10', () => {
   const six = ['q_on_hands', 'q_on_wall', 'q_on_ships', 'q_on_siege', 'q_on_emperor', 'q_on_danube'];
-  for (let n = 0; n <= 6; n++) { const done = six.slice(0, n), open = ONGAL.filter((q) => !done.includes(q.id)); let left = open; for (let go = true; go;) { const k = left.filter((q) => q.requires.every((r) => done.includes(r))); go = k.length > 0; done.push(...k.map((q) => q.id)); left = left.filter((q) => !k.includes(q)); } assert.deepEqual(left, [], 'заключени след ' + n); }
+  for (let n = 0; n <= 6; n++) { const done = six.slice(0, n), open = ONGAL.filter((q) => !done.includes(q.id)); let left = open; for (let go = true; go;) { const k = left.filter((q) => q.requires.every((r) => QUESTS[r].spine || done.includes(r))); go = k.length > 0; done.push(...k.map((q) => q.id)); left = left.filter((q) => !k.includes(q)); } assert.deepEqual(left, [], 'заключени след ' + n); }
 });
 
 test('нападателите минават през портата на „Подковата“ и стигат до защитника', () => {

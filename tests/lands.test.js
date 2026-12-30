@@ -31,7 +31,7 @@ test('проверката казва ясно какво е сбъркано', 
 test('всяко място е в земята си, поръките вървят по историята', () => {
   const at = (id) => landAt(POIS[id].x, POIS[id].z).id;
   assert.deepEqual(['ongal', 'pliska', 'odesos', 'prista', 'zikideva', 'beroe', 'serdika', 'mesemvria', 'deultum', 'philipopol'].map(at), ['ongal', 'pliska', 'pliska', 'tribes', 'tribes', 'zagore', 'sredets', 'mesemvria', 'mesemvria', 'plovdiv']);
-  assert.ok(questOrder.q_on_hands === 0 && questOrder.q_on_danube < questOrder.q_gligani && questOrder.q_kk_boss < questOrder.q_severi && questOrder.q_kentarh < questOrder.q_nestinari);
+  assert.ok(questOrder.q_n_rog === 0 && questOrder.q_n_polet < questOrder.q_on_hands && questOrder.q_on_danube < questOrder.q_gligani && questOrder.q_kk_boss < questOrder.q_severi && questOrder.q_kentarh < questOrder.q_nestinari);
   assert.equal(new Set(Object.values(questOrder)).size, Object.keys(QUESTS).length);
   assert.ok(sourceOf('q_on_ships')); assert.equal(sourceOf('q_gligani'), ''); assert.equal(landOfQuest(QUESTS.q_treaty).id, 'zagore');
 });

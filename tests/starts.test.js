@@ -38,7 +38,7 @@ test('четирите човешки рода: по три свои порък�
   for (const race of ['bulgar', 'slav', 'thracian', 'romei']) {
     assert.equal(startForRace(race), 'ongal'); const mine = Object.values(QUESTS).filter((q) => q.kin === race); assert.equal(mine.length, 3, race); assert.ok(mine.every((q) => q.giver === giverFor(race) && !q.main), race);
     const w = world(), p = enterHero(w, race); for (const other of ['zvinitsa', 'velislava', 'mukatral', 'yuliana']) { w.send({ t: 'interact', id: w.npc(other).id }); assert.equal(w.last('npc').offers.length > 0, other === giverFor(race), `${race} при ${other}`); }
-    const alien = Object.values(QUESTS).find((q) => q.kin && q.kin !== race && !q.requires.length); w.npc(alien.giver); w.send({ t: 'quest', op: 'accept', id: alien.id }); assert.equal(p.quests.active.length, 0, race);
+    const alien = Object.values(QUESTS).find((q) => q.kin && q.kin !== race && q.requires.every((r) => QUESTS[r].spine)); w.npc(alien.giver); w.send({ t: 'quest', op: 'accept', id: alien.id }); assert.equal(p.quests.active.length, 0, race);
   }
 });
 test('изключеното начало го няма никъде', () => {

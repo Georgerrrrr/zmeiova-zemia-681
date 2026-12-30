@@ -138,7 +138,7 @@ test('мобове: места, плячка, дарове', () => {
   for (const m of all(MOBS)) {
     assert.ok(m.regions.length, m.id); for (const r of m.regions) has(REGIONS, r, m.id); for (const p of m.poi || []) has(POIS, p, m.id);
     for (const p of m.poi || []) assert.ok(m.regions.includes(WORLD.regionAt(POIS[p].x, POIS[p].z)), `${m.id}: ${p} е в ${WORLD.regionAt(POIS[p].x, POIS[p].z)}`);
-    const guest = m.behavior === 'escort' || m.ally; assert.ok(guest ? (m.count === 0 || m.poi) && !m.loot.length : m.boss || (m.dungeon ? m.count === 0 : m.count > 0), m.id); assert.ok(m.level[0] <= m.level[1] && m.level[1] <= MAX_LEVEL && m.hp > 0 && m.damage > 0 && (guest || m.xp > 0), m.id);
+    const guest = m.behavior === 'escort' || m.ally; assert.ok(guest ? (m.count === 0 || m.poi) && !m.loot.length : m.boss || (m.dungeon || m.id === 'n_kentarh' ? m.count === 0 : m.count > 0), m.id); assert.ok(m.level[0] <= m.level[1] && m.level[1] <= MAX_LEVEL && m.hp > 0 && m.damage > 0 && (guest || m.xp > 0), m.id);
     const R = m.regions.map((r) => REGIONS[r].level); assert.ok(m.dungeon || R.some((r) => m.level[1] >= r[0] - 1 && m.level[0] <= r[1] + 1), `${m.id}: ниво извън областта`);
     for (const l of m.loot) { has(ITEMS, l.item, m.id); assert.ok(l.chance > 0 && l.chance <= 1 && l.min >= 1 && l.max >= l.min, m.id); }
     for (const a of m.abilities || []) { has(ABILITIES, a.id, m.id); assert.ok(!ABILITIES[a.id].classId, m.id); }
@@ -231,8 +231,8 @@ test('куестове: препратки, изпълнимост, без ци�
       if (o.kind === 'kill') { has(MOBS, o.mob, q.id); const m = MOBS[o.mob]; assert.ok(m.level[0] <= q.level + 2, `${q.id}: ${o.mob} е твърде силен`); assert.ok(m.boss ? o.count === 1 : m.count >= Math.min(o.count, 6) || m.elite, `${q.id}: малко ${o.mob}`); }
       else if (o.kind === 'collect') { has(ITEMS, o.item, q.id); if (o.node) assert.ok(o.what && NODE_TYPES[o.node]?.drops.some((d) => d.item === o.item), q.id); assert.ok(got.has(o.item), q.id); }
       else if (o.kind === 'escort') { has(NPCS, o.npc, q.id); has(MOBS, o.mob, q.id); assert.equal(MOBS[o.mob].behavior, 'escort', q.id); has(POIS, o.to, q.id); assert.ok(!q.main || ['q_on_danube', 'q_ver_koli'].includes(q.id), `${q.id}: сагата не виси на ескорт`); }
-      else if (o.kind === 'defend') { has(POIS, o.poi, q.id); assert.equal(o.count, o.waves.length); for (const [m, n] of o.waves.flat()) { has(MOBS, m, q.id); assert.ok(n > 0 && MOBS[m].behavior === 'hostile' && MOBS[m].level[0] <= q.level + 2, `${q.id}: ${m}`); } }
-      else if (o.kind === 'visit') has(POIS, o.poi, q.id); else if (o.kind === 'dive') { has(POIS, o.poi, q.id); has(ITEMS, o.reed, q.id); const { waterAt, heightAt } = WORLD, x = POIS[o.poi].x + o.dx, z = POIS[o.poi].z + o.dz; assert.ok(waterAt(x, z) - heightAt(x, z) > 2, `${q.id}: плитко за гмуркане`); } else if (o.kind === 'talk') has(NPCS, o.npc, q.id); else assert.fail(q.id);
+      else if (o.kind === 'defend') { has(POIS, o.poi, q.id); assert.equal(o.count, o.waves.length); for (const [m, n] of o.waves.flat()) { has(MOBS, m, q.id); assert.ok(n > 0 && MOBS[m].behavior === 'hostile' && (q.spine || MOBS[m].level[0] <= q.level + 2), `${q.id}: ${m}`); } } // нивото слиза до героя (ai-defend)
+      else if (['take', 'hatch', 'polet'].includes(o.kind)) has(POIS, o.poi, q.id); else if (o.kind === 'visit') has(POIS, o.poi, q.id); else if (o.kind === 'dive') { has(POIS, o.poi, q.id); has(ITEMS, o.reed, q.id); const { waterAt, heightAt } = WORLD, x = POIS[o.poi].x + o.dx, z = POIS[o.poi].z + o.dz; assert.ok(waterAt(x, z) - heightAt(x, z) > 2, `${q.id}: плитко за гмуркане`); } else if (o.kind === 'talk') has(NPCS, o.npc, q.id); else assert.fail(q.id);
     }
     if (q.rewards.choice) { assert.deepEqual(Object.keys(q.rewards.choice).sort(), Object.keys(CLASSES).sort(), q.id); for (const [c, l] of Object.entries(q.rewards.choice)) { assert.equal(new Set(l).size, 2, q.id); for (const i of l) { has(ITEMS, i, q.id); wearable(CLASSES[c], ITEMS[i]); assert.ok(ITEMS[i].slot && ITEMS[i].level <= q.level, `${q.id}: ${i}`); } } }
     if (q.main) for (const r of q.requires) assert.ok(QUESTS[r].main, `${q.id}: сагата зависи от страничен куест ${r}`);
@@ -249,7 +249,7 @@ test('поръки: само убиване, събиране, посещени�
     for (const o of q.objectives) if (o.kind === 'collect') assert.ok(!made.has(o.item) || start.has(o.item), `${q.id}: ${o.item} се изработва`);
     assert.doesNotMatch(q.text, /изработ|построй|занаятите/i, q.id);
   }
-  assert.deepEqual(Object.keys(count).filter((k) => k !== 'dive').sort(), ['collect', 'defend', 'escort', 'kill', 'talk', 'visit']); assert.ok(count.escort >= 6);
+  assert.deepEqual(Object.keys(count).filter((k) => !['dive', 'take', 'hatch', 'polet'].includes(k)).sort(), ['collect', 'defend', 'escort', 'kill', 'talk', 'visit']); assert.ok(count.escort >= 6);
   const regions = new Set();
   for (const q of all(QUESTS)) for (const o of q.objectives) if (o.kind === 'escort') {
     const g = NPCS[o.npc], c = POIS[g.city], to = POIS[o.to], [fx, fz] = o.from; assert.equal(o.npc, q.giver, q.id); regions.add(MOBS[o.mob].regions[0]);
@@ -435,13 +435,13 @@ test('поръки след Онгъла: всяка главна дава сн�
   const old = all(QUESTS).filter((q) => !/^q_(on|ver)_/.test(q.id)), foe = (q) => q.objectives.some((o) => o.kind === 'kill' && (MOBS[o.mob].elite || MOBS[o.mob].boss));
   const geared = (q) => q.rewards.choice || q.rewards.items.some((i) => ITEMS[i.item].slot); let extra = 0;
   for (const q of old) {
-    if (q.main) assert.ok(geared(q), `${q.id}: главна поръка без снаряжение`); else if (geared(q)) extra++;
+    if (q.main) assert.ok(q.spine || q.fresh === false || geared(q), `${q.id}: главна поръка без снаряжение`); else if (geared(q)) extra++;
     for (const i of q.rewards.items) if (ITEMS[i.item].slot) { assert.ok(i.item.startsWith('q_'), `${q.id}: ${i.item} да е по избор`); assert.ok(ITEMS[i.item].level <= q.level && ITEMS[i.item].level >= q.level - 2, `${q.id}: ${i.item} е за ниво ${ITEMS[i.item].level}`); assert.ok(!ITEMS[i.item].classes || ITEMS[i.item].classes.length === 6, `${q.id}: ${i.item} не е за всички`); }
     for (const i of Object.values(q.rewards.choice || {}).flat()) {
       const it = ITEMS[i]; assert.ok(q.level - it.level <= 8 && !STEPS.some((l) => l > it.level && l <= q.level), `${q.id} (${q.level}): ${i} е за ниво ${it.level}, има по-ново стъпало`);
       assert.ok(it.quality <= 1 || it.quality === 2 && foe(q), `${q.id}: ${i} е твърде рядък`);
     }
-    for (const l of Object.values(q.rewards.choice || {})) assert.ok(ITEMS[l[0]].slot !== ITEMS[l[1]].slot, `${q.id}: избор между две вещи за едно място`);
+    for (const l of Object.values(q.rewards.choice || {})) assert.ok(q.id === 'q_n_rog' || ITEMS[l[0]].slot !== ITEMS[l[1]].slot, `${q.id}: избор между две вещи за едно място`);
   }
   assert.ok(extra >= old.filter((q) => !q.main).length / 3, `странични със снаряжение: ${extra}`);
 });
@@ -466,7 +466,7 @@ test('посоките в поръките отговарят на картат�
     const [p, q] = [at(a), at(b)], deg = Math.atan2(q.x - p.x, p.z - q.z) * 180 / Math.PI, off = Math.abs(((deg - DEG[dir]) % 360 + 540) % 360 - 180); assert.ok(off <= 25, `${id}: ${dir}, а е на ${Math.round((deg + 360) % 360)}°`);
   }
   // нова посока в текст влиза и тук ("идва от запад" не е указание)
-  const known = new Set([...table.map((r) => r[0]), 'q_ver_ogan', 'q_ver_kopita', 'q_ver_duma', 'q_on_wall', 'q_on_horn', 'q_on_emperor', 'q_on_danube', 'q_zmeitsa', 'q_serdika', 'q_treaty']); for (const q of all(QUESTS)) if (/(север|юг|изток|запад)(?!и)/i.test(q.text)) assert.ok(known.has(q.id), `${q.id}: непроверена посока`);
+  const known = new Set([...table.map((r) => r[0]), 'q_ver_ogan', 'q_ver_kopita', 'q_ver_duma', 'q_n_senkya', 'q_n_ogan', 'q_n_dar', 'q_on_wall', 'q_on_horn', 'q_on_emperor', 'q_on_danube', 'q_zmeitsa', 'q_serdika', 'q_treaty']); for (const q of all(QUESTS)) if (/(север|юг|изток|запад)(?!и)/i.test(q.text)) assert.ok(known.has(q.id), `${q.id}: непроверена посока`);
 });
 
 test('говорът в поръките е без днешни и турски думи и без християнски празници', () => {

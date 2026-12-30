@@ -23,7 +23,7 @@ const memory = (json = null) => ({ json, load() { return this.json && JSON.parse
 
 function setup(storage = memory(), more = {}) {
   const clock = { t: 1_700_000_000_000 };
-  const game = createGame({ storage, now: () => clock.t, chance: () => 0.5, ...more });
+  const game = createGame({ spine: false, storage, now: () => clock.t, chance: () => 0.5, ...more });
   const clients = [];
   const run = (ms = 200) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; for (const p of game.world.players.values()) if (!p.dead && !p.mortal) p.hp = p.maxHp; game.tick(); } };
   const client = (ip = 'ip' + clients.length) => {
@@ -182,7 +182,7 @@ test('смърт и прераждане: вещите остават, карт�
 
 test('куест: приемане, напредък, награда веднъж', () => {
   const { client, run, world } = setup(), a = client().enter('igrach1', 'Кубрат');
-  const q = Object.values(QUESTS).find((x) => !(x.requires || []).length && x.level <= 1); a.empty();
+  const q = Object.values(QUESTS).find((x) => !x.spine && x.fresh !== false && !(x.requires || []).some((r) => !QUESTS[r].spine) && !x.kin && x.level <= 1); a.empty();
   a.at(wild.x, wild.z).send({ t: 'quest', op: 'accept', id: q.id }); assert.match(a.err(), /далеч/);
   const npc = a.npc(q.giver); a.clear(); run(300); assert.equal(a.of('snap').flatMap((s) => s.add).find((e) => e.id === npc.id).quest, '!');
   a.send({ t: 'interact', id: npc.id }); assert.ok(a.last('npc').offers.includes(q.id));
@@ -561,7 +561,7 @@ test('размяна: прекъсване, смърт, продажба, мес
 });
 
 test('поръка за съпровождане: напредък за близката дружина, нов опит от даващия', () => {
-  const { client, world } = setup(), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел'), c = client().enter('igrach3', 'Омуртаг'), calls = [], base = Object.values(QUESTS).find((q) => !(q.requires || []).length && q.level <= 1);
+  const { client, world } = setup(), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел'), c = client().enter('igrach3', 'Омуртаг'), calls = [], base = Object.values(QUESTS).find((q) => !q.spine && q.fresh !== false && !(q.requires || []).some((r) => !QUESTS[r].spine) && !q.kin && q.level <= 1);
   a.send({ t: 'party', op: 'invite', name: 'Тервел' }); b.send({ t: 'party', op: 'accept' }); const old = base.objectives, start = world.ai.startEscort; base.objectives = [{ kind: 'escort', npc: base.giver, mob: 'gligan', from: 'pliska', to: 'altar_madara', ambush: [] }];
   try {
     world.ai.startEscort = (p, id, o) => { calls.push([p.name, id, o.kind]); world.add({ id: world.newId(), kind: 'mob', mob: 'gligan', def: MOBS.gligan, name: 'x', x: p.x, y: p.y, z: p.z, yaw: 0, hp: 5, maxHp: 5, level: 1, auras: [], dead: false, escort: id, owner: p.id }); };
