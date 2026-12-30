@@ -339,7 +339,7 @@ export function createEntityRenderer({ scene, camera, heightAt, quality = 'mediu
           if (gl && Math.random() < dt * (o.e.mob === 'rosina' ? 12 : 5)) vfx.emit(p.x + (Math.random() - 0.5), p.y + Math.random() * 1.8, p.z + (Math.random() - 0.5), 0, 0.3, 0, vfx.SP.star, '#c8fff0', 0.16, 0.02, 1.1, {});
         }
       }
-      if (o.e.kind !== 'life' || target === o.id) labels.item(o, target === o.id); else if (o.isT) { o.isT = false; labels.drop(o); }
+      if (o.e.scena) { /* участник в сцена: без име */ } else if (o.e.kind !== 'life' || target === o.id) labels.item(o, target === o.id); else if (o.isT) { o.isT = false; labels.drop(o); }
     }
     horo.end(dt, timeMs); if (ready) { zmey.update(dt, time, fr, blob, sph); eggs.update(dt, cp, wpt, v3); stage.update(dt, cp, blob); } blob.end(); const T = target && ents.get(target); if (T?.M) { const p = T.g.position, dead = T.anim === 'dead'; vfx.targetRing(!dead, p.x, p.y, p.z, Math.max(0.75, T.M.r * 0.62 * T.M.scale), hostileColor(T, ents.get(selfId))); } else vfx.targetRing(false);
     labels.update(dt, selfId, ents.get(selfId)); trails.update(dt); abil.update(dt); vfx.update(dt); if (shake > 0) { shake = Math.max(0, shake - dt); const k = shake * 0.09; camera.position.x += (Math.random() - 0.5) * k; camera.position.y += (Math.random() - 0.5) * k; }

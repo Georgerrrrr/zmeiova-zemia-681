@@ -79,7 +79,7 @@ export const SCENES = {
     const v = POIS.ongal_val, p = state.pos, low = state.settings?.quality === 'low', N = low ? 6 : 12, v0 = Math.max(0, heightAt(v.x, v.z)); let rang = 0;
     const F = BASKETS.slice().sort((a, b) => Math.abs(a.x - v.x) - Math.abs(b.x - v.x)), at = (x, z, h) => up(v.x + x, v.z + z, h), mid = [(v.x + p.x) / 2, p.y + 2.5, (v.z + p.z) / 2];
     return {
-      len: 9, day: [0.925, 0.93], hold: true, lines: [[0.5, 3.4, T('Рогът! Ромеите са под вала.')], [4.9, 7.6, T('Портата е отворена. Някой трябва да застане на нея.')]],
+      len: 9, wait: 2, day: [0.925, 0.93], hold: true, lines: [[0.5, 3.4, T('Рогът! Ромеите са под вала.')], [4.9, 7.6, T('Портата е отворена. Някой трябва да застане на нея.')]],
       shots: [
         { to: 4.3, ease: 0.2, eye: [at(1.2, 66, 1.2), at(0.8, 63.5, 1.3), at(0, 60, 1.7), at(-0.6, 56, 2.4)], look: [at(-2, 20, 6), at(-1, 8, 5), at(1, 2, 4.5), at(1, 0, 4.5)] },
         { to: 9, ease: 0.16, eye: [at(0.4, 13, 2.5), at(0, 6, 2.3), at(0, 0.5, 2.3), mid, END], look: [at(3, 46, 0.6), at(1, 40, 1.2), at(0, 30, 2), [v.x, v0 + 2.2, v.z + 14], END], ks: [0, 0.22, 0.44, 0.72, 1] },
