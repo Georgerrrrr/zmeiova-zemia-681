@@ -39,7 +39,7 @@ export function installQuests(G) {
   for (const q of Object.values(QUESTS)) { push(byTurnIn, q.turnIn || q.giver, q); }
 
   const activeOf = (p, id) => p.quests.active.find((q) => q.id === id);
-  const available = (p, q) => (!q.start || q.start === p.start) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r));
+  const available = (p, q) => (!q.start || q.start === p.start) && (!q.kin || q.kin === p.race) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r));
   // В един град се предлагат най-много толкова поръки заедно с вече взетите от него: първо главната, после по ниво. Една винаги има.
   const OFFERS = 3, cityOf = (q) => NPCS[q.giver]?.city, byCity = new Map(); for (const q of Object.values(QUESTS)) push(byCity, cityOf(q), q);
   for (const l of byCity.values()) l.sort((a, b) => !!b.main - !!a.main || a.level - b.level);

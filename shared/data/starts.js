@@ -2,13 +2,14 @@
 
 /** Къде започва новият герой от всеки род. ready е превключвателят: докато е false, родът започва в Онгъла, а мястото му изобщо го няма в света.
  *  Включва се само ТОЗИ ред, и то щом земята има готови поръки от 1 до 10 ниво: тестът пада, ако родът остане без работа. Старите герои не се местят. */
-// Родове с обща история делят начало (решение на собственика): славяни и самодиви във Верегава, тракийци и змейова кръв в Родопите (още я няма).
+// Две начални зони (решение на собственика): хората заедно в Онгъла, самодивите и змейовата кръв в приказна планина (още я няма).
+// giver: първият човек с работа за този род, ако не е общият от STARTS. Верегава вече не е начало, а обща глава след Дунав; дотогава остава изключена.
 export const KIN_START = {
-  bulgar: { start: 'ongal', ready: true },
-  slav: { start: 'veregava', ready: false },
-  romei: { start: null, ready: false },
-  samodiva: { start: 'veregava', ready: false },
-  thracian: { start: null, ready: false },
+  bulgar: { start: 'ongal', ready: true, giver: 'zvinitsa' },
+  slav: { start: 'ongal', ready: true, giver: 'velislava' },
+  romei: { start: 'ongal', ready: true, giver: 'yuliana' },
+  thracian: { start: 'ongal', ready: true, giver: 'mukatral' },
+  samodiva: { start: null, ready: false },
   zmey: { start: null, ready: false },
 };
 

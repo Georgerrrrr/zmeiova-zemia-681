@@ -2,6 +2,7 @@
 import { byId } from './util.js';
 import { gearChoice } from './quest-gear.js';
 import ongal from './quests/ongal.js';
+import rodove from './quests/ongal-rodove.js';
 import veregava from './quests/veregava.js';
 import { when } from '../starts.js';
 import ludogorie from './quests/ludogorie.js';
@@ -37,5 +38,5 @@ const GEAR = Object.entries({
   q_ice_halas: 'chest legs', q_white_wolf: 'shoulders hands', q_veil: 'neck head', q_stroil: 'feet waist', q_rosina: 'charm trinket_b', q_giants_ice: 'weapon offhand', q_nest: 'wrist trinket_a', q_zmey: 'blue weapon',
 });
 /** Нова област = нов файл в quests/ и едно име тук. */
-export const QUESTS = byId([...ongal, ...veregava, ...ludogorie, ...coast, ...danube, ...dungeons, ...balkan, ...thrace, ...strandzha, ...rhodope, ...rila]);
+export const QUESTS = byId([...ongal, ...rodove, ...veregava, ...ludogorie, ...coast, ...danube, ...dungeons, ...balkan, ...thrace, ...strandzha, ...rhodope, ...rila]);
 for (const [id, slots] of GEAR) QUESTS[id].rewards.choice = gearChoice(QUESTS[id].level, slots);

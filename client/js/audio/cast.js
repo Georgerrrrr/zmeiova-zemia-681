@@ -8,6 +8,7 @@ export const textKey = (text, sex = 'm') => 't:' + hashStr(text).toString(36) + 
 
 // id: [глас, темпо]. M2 сред хората има само ханът; в един град гласовете не се повтарят.
 export const NPC_CAST = {
+  zvinitsa: ['M2', 1.02], velislava: ['F2', 1], mukatral: ['M1', 0.92], yuliana: ['F3', 1.02],
   asparuh_ongal: ['M2', 0.94], tamira: ['F5', 0.94], ohsun: ['M4', 0.98], negavon: ['M1', 1.02], sivin: ['M3', 1.02], korsis: ['M5', 0.98], aruna: ['F1', 1],
   chepa: ['M3', 0.95], dobryan: ['M5', 0.9], mlada: ['F4', 0.98], turdan: ['M1', 0.94], ilga: ['F3', 1], valko: ['M4', 1.05], eshach: ['M1', 0.92], dena: ['F2', 0.96],
   ratimir_mlad: ['M1', 0.93], dobromira: ['F5', 0.9], hoten: ['M3', 1.02], radota: ['M5', 0.96], nezhka: ['F2', 1.02], stoimir: ['M4', 1], lyubitsa: ['F1', 1], saban: ['M1', 0.9], vitan: ['M5', 1.02],

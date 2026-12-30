@@ -14,6 +14,8 @@ export const startForRace = (race) => { const k = Object.hasOwn(KIN_START, race)
 export const cleanStart = (saved, race) => (typeof saved === 'string' && saved === startForRace(race) ? saved : DEFAULT_START);
 /** Началото на героя: { id, home, giver, land, … } */
 export const startOf = (hero) => OPEN_STARTS.find((s) => s.id === hero?.start) || STARTS[DEFAULT_START];
+/** Първият човек с работа за героя: водачът на рода му, иначе общият за началото. */
+export const giverFor = (race) => { const k = Object.hasOwn(KIN_START, race) ? KIN_START[race] : null, s = startOf({ start: startForRace(race) }); return k?.giver && k.start === s.id ? k.giver : s.giver; };
 /** Начална земя на друг род ли е: тя не е стъпка по пътя на този герой. */
 export const isForeignStart = (land, start) => land !== startOf({ start }).land && OPEN_STARTS.some((s) => s.land === land);
 /** Полага ли се на героя подарена конска поща дотам: свършил е началната си история и още не е стигал. */

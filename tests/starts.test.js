@@ -6,7 +6,7 @@ import { spawnSync } from 'node:child_process';
 import { world, enterHero, hero } from './starts-kit.mjs';
 import { RACES, NPCS, QUESTS, MOBS, LANDS, CLASSES } from '../shared/data/index.js';
 import { KIN_START, STARTS } from '../shared/data/starts.js';
-import { DEFAULT_START, OPEN_STARTS, isOpen, startForRace, startOf, cleanStart, giftRide } from '../shared/starts.js';
+import { DEFAULT_START, OPEN_STARTS, isOpen, startForRace, startOf, cleanStart, giftRide, giverFor } from '../shared/starts.js';
 import { POIS } from '../shared/geo.js';
 import { REGIONS } from '../shared/constants.js';
 import { landAt, landOfQuest, nextLand, litLands, OPEN_LANDS } from '../shared/lands.js';
@@ -28,10 +28,17 @@ test('никой род не остава без работа: новият ге
   for (const race in RACES) {
     const p = enterHero(w, race), s = STARTS[startForRace(race)], c = POIS[s.id];
     assert.equal(p.start, s.id); assert.equal(p.home, s.home); assert.deepEqual([p.visited, [...p.discovered], p.lands], [[s.id], [s.id], []]); assert.ok(Math.hypot(p.x - c.x, p.z - c.z) < c.radius, race);
-    const g = [...w.game.world.entities.values()].find((e) => e.npc === s.giver); assert.ok(Math.abs(Math.sin((Math.atan2(g.x - p.x, g.z - p.z) - p.yaw) / 2)) < 0.02, 'гледа към човека с работа');
-    w.send({ t: 'interact', id: w.npc(s.giver).id }); assert.ok(w.last('npc').offers.length, `${race}: ${s.giver} няма поръка за него`);
-    const done = new Set(); for (let n = -1; n < done.size;) { n = done.size; for (const q of Object.values(QUESTS)) if ((!q.start || q.start === s.id) && q.requires.every((r) => done.has(r))) done.add(q.id); } assert.ok(done.has(s.end), `${race}: последната поръка е недостижима`);
+    const g = [...w.game.world.entities.values()].find((e) => e.npc === giverFor(race)); assert.ok(Math.abs(Math.sin((Math.atan2(g.x - p.x, g.z - p.z) - p.yaw) / 2)) < 0.02, 'гледа към човека с работа');
+    w.send({ t: 'interact', id: w.npc(giverFor(race)).id }); assert.ok(w.last('npc').offers.length, `${race}: ${giverFor(race)} няма поръка за него`);
+    const done = new Set(); for (let n = -1; n < done.size;) { n = done.size; for (const q of Object.values(QUESTS)) if ((!q.start || q.start === s.id) && (!q.kin || q.kin === race) && q.requires.every((r) => done.has(r))) done.add(q.id); } assert.ok(done.has(s.end), `${race}: последната поръка е недостижима`);
     w.send({ t: 'leave' });
+  }
+});
+test('четирите човешки рода: по три свои поръки, чуждите не се дават, а водачът е в кътчето си', () => {
+  for (const race of ['bulgar', 'slav', 'thracian', 'romei']) {
+    assert.equal(startForRace(race), 'ongal'); const mine = Object.values(QUESTS).filter((q) => q.kin === race); assert.equal(mine.length, 3, race); assert.ok(mine.every((q) => q.giver === giverFor(race) && !q.main), race);
+    const w = world(), p = enterHero(w, race); for (const other of ['zvinitsa', 'velislava', 'mukatral', 'yuliana']) { w.send({ t: 'interact', id: w.npc(other).id }); assert.equal(w.last('npc').offers.length > 0, other === giverFor(race), `${race} при ${other}`); }
+    const alien = Object.values(QUESTS).find((q) => q.kin && q.kin !== race && !q.requires.length); w.npc(alien.giver); w.send({ t: 'quest', op: 'accept', id: alien.id }); assert.equal(p.quests.active.length, 0, race);
   }
 });
 test('изключеното начало го няма никъде', () => {
@@ -71,6 +78,6 @@ test('земите: всеки вижда първо своята, чуждит�
   assert.deepEqual(litLands(['ongal', 'pliska'], 'ongal').filter((id) => !OPEN_STARTS.some((s) => s.land === id)), ['pliska']);
 });
 for (const file of ['starts-slav', 'starts-veregava', 'veregava-dah']) test('включено начало на славяните: ' + file, () => {
-  const r = spawnSync(process.execPath, ['--import', './tests/starts-on.mjs', `tests/${file}.mjs`], { cwd: new URL('..', import.meta.url), encoding: 'utf8', env: { ...process.env, START_ON: KIN_START.slav.ready ? '' : 'slav', NODE_TEST_CONTEXT: '' } });
+  const r = spawnSync(process.execPath, ['--import', './tests/starts-on.mjs', `tests/${file}.mjs`], { cwd: new URL('..', import.meta.url), encoding: 'utf8', env: { ...process.env, START_ON: 'slav', NODE_TEST_CONTEXT: '' } });
   assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-3000)); assert.match(r.stdout, /готово: \d+/);
 });

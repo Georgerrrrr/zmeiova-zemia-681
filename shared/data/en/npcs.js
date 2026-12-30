@@ -18,6 +18,10 @@ export default { NPCS: {
   }),
   // ===== Ongal =====
   asparuh_ongal: N('Khan Asparuh', 'Son of Kubrat', 'My father left one bundle of arrows and five sons. I have carried my arrow this far.'),
+  zvinitsa: N('Zvinitsa', 'Keeper of the Banner', 'A banner, a fire and horses. If you have all three, you have a clan.'),
+  velislava: N('Velislava', 'Envoy of the Severi', 'Nine nights on the road to say one word. I am still choosing it.'),
+  mukatral: N('Mukatral', 'Elder of the Bessi', 'Few people know our words now. That is why I speak slowly.'),
+  yuliana: N('Yuliana', 'Runaway Scribe', 'Do not ask me where I am from. Ask me what it costs to leave there.'),
   tamira: N('Tamira', 'Keeper of the Fire', 'This fire has burned since we set out. I do not guard it. It guards us.'),
   negavon: N('Negavon', 'First Scout', 'Quiet. Look first, speak later. That is how you live long beside a great river.'),
   ohsun: N('Ohsun', 'Master of the Rampart', 'Wood, earth, and salt on your brow. A rampart needs nothing else.'),

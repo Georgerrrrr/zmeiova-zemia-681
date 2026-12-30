@@ -1,6 +1,6 @@
 // Акаунти, герои и преобразуване герой ↔ запис.
 import { weakPass } from '../../shared/parola.js';
-import { slotsOf, MAX_CHARS, INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, POIS_, cleanStart, startOf, startForRace, MAX_LEVEL, PROF_MAX } from './refs.js';
+import { slotsOf, MAX_CHARS, INV_SIZE, BASE_SLOTS, BAG_SLOTS, EQUIP_SLOTS, POIS_, cleanStart, startOf, giverFor, startForRace, MAX_LEVEL, PROF_MAX } from './refs.js';
 import { FACES, LOOK } from '../../shared/constants.js';
 import { RACES } from '../../shared/data/races.js';
 import { CLASSES } from '../../shared/data/classes.js';
@@ -91,7 +91,7 @@ export function installAccounts(G) {
     const cls = CLASSES[classId], begin = startOf({ start: startForRace(race) }), city = POIS_[begin.id], inv = new Array(BASE_SLOTS).fill(null), equipment = {};
     for (const s of EQUIP_SLOTS) equipment[s] = own(ITEMS, cls.startEquip?.[s]) ? { item: cls.startEquip[s] } : null;
     for (const { item, qty } of cls.startItems || []) addItem(inv, item, qty);
-    const spot = G.findSpot(city.x, city.z), first = own(NPCS, begin.giver); // гледа към първия човек с работа за него
+    const spot = G.findSpot(city.x, city.z), first = own(NPCS, giverFor(race)); // гледа към първия човек с работа за него
     const c = {
       id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), gear: 100, scale: MAX_LEVEL, level: 1, xp: 0, gold: 10,
       hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: first ? Math.atan2(city.x + first.x - spot.x, city.z + first.z - spot.z) : 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
