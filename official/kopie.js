@@ -60,7 +60,7 @@ export async function toCloud(file, dir, where = CLOUD) {
 /** Облакът и всички папки; едно счупено не спира другите. */
 export async function second(file, dir, say = console, env = process.env) {
   const l = places(dir, env), cloud = env.Z681_CLOUD ?? CLOUD; let ok = 0;
-  if (cloud && !(env.Z681_CLOUD === undefined && !env.Z681_HOME)) try { const r = await toCloud(file, dir, cloud); ok++; say.log(`Второ копие в облака (заключено), проверено: ${r.accounts} акаунта, ${r.heroes} герои`); } catch (e) { say.error(`ВНИМАНИЕ: копието в облака не успя: ${e.message}`); } // само истинският сървър (boot.mjs дава Z681_HOME), не и пробите
+  if (cloud && !(env.Z681_CLOUD === undefined && (!env.Z681_HOME || env.CI))) try { const r = await toCloud(file, dir, cloud); ok++; say.log(`Второ копие в облака (заключено), проверено: ${r.accounts} акаунта, ${r.heroes} герои`); } catch (e) { say.error(`ВНИМАНИЕ: копието в облака не успя: ${e.message}`); } // само истинският сървър (boot.mjs дава Z681_HOME), не и пробите
   for (const place of l) try { const r = putAt(file, place, dir); ok++; say.log(`Второ копие${r.locked ? ' (заключено)' : ''}: ${r.to}, проверено: ${r.accounts} акаунта, ${r.heroes} герои`); } catch (e) { say.error(`ВНИМАНИЕ: второто копие в ${place} не успя: ${e.message}`); }
   if (!ok && !l.length) say.log(`Второ копие няма: всичко е на един диск. Напиши папка на друг диск в ${path.join(dir, LIST)}`); return ok;
 }

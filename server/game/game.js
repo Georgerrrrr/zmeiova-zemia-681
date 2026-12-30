@@ -407,7 +407,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     if (e._key[k] === key) return;
     e._key[k] = key; e._net[k] = val === undefined ? key : val(e); e._ch[k] = seq; (e._delta ||= { id: e.id })[k] = e._net[k];
   }
-  /** Обновява мрежовото състояние на същество най-много веднъж на снимка. */
+  /** Обновява мрежовото състояние на същество най-много веднъж на снимка. Чуждата мана се мени постоянно: праща се до веднъж в секунда или при скок. */
   function refresh(e) {
     if (e._seq === seq) return;
     if (!e._net) { e._key = {}; e._net = {}; e._ch = {}; }
@@ -416,7 +416,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     set(e, 'anim', e.dead ? 'dead' : e.blocking ? 'block' : e.anim || 'idle');
     set(e, 'hp', Math.ceil(e.hp)); set(e, 'maxHp', e.maxHp); set(e, 'level', e.level); set(e, 'target', e.target ?? null);
     set(e, 'auras', auraKey(e), netAuras); set(e, 'cast', e.cast ? e.cast.ability + e.cast.start : null, (x) => netCast(x.cast));
-    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'sheathed', !!e.sheathed); set(e, 'ride', !!e.ride); set(e, 'pvp', e.pvp); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); set(e, 'res', Math.round(e.res)); set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
+    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'sheathed', !!e.sheathed); set(e, 'ride', !!e.ride); set(e, 'pvp', e.pvp); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); { const v = Math.round(e.res), was = e._net.res; if (was === undefined || seq - e._ch.res >= SNAP_HZ || Math.abs(v - was) * 5 > e.maxRes || (!v && was)) set(e, 'res', v); } set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
   }
   function fullEnt(e, mark, loot) {
     const o = { id: e.id, kind: e.kind, name: e.name, ...e._net };

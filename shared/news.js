@@ -2,6 +2,10 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.73', date: '2026-12-30',
+    added: [['Официалният свят има второ, заключено копие извън компютъра на сървъра, за да не се губят герои', 'The official world has a second, locked copy outside the server computer, so heroes are not lost'],
+      ['Сървърът води дневник на златото и редките вещи и сам вдига тревога, ако нещо се появи отникъде', 'The server keeps a ledger of gold and rare items and raises an alert when something appears out of nowhere']],
+    changed: [['Големите битки товарят връзката почти два пъти по-малко', 'Large battles use almost half the traffic']] },
   { v: '0.3.72', date: '2026-12-30',
     added: [['„Затвори играта“ в менюто, при избора на герой и „Изход“ в началния екран', '“Exit game” in the menu and at hero selection, and “Exit” on the start screen'],
       ['„Изтрий акаунта“ в началния екран, под името ти: отваря направо формата в официалния свят', '“Delete account” on the start screen, under your name: it opens the form in the official world right away'],
