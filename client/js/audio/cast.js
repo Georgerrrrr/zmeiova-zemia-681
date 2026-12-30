@@ -36,7 +36,7 @@ export const HERO_CAST = {
 export const MOB_CAST = {
   boss_karakondzhul: ['M3', 1.02, 0.9, 'cave'], boss_lamya: ['F5', 0.96, 0.86, 'cave'], boss_hala: ['F4', 0.92, 0.94, 'ghost'], boss_zmey: ['M5', 0.95, 0.88, 'cave'],
   getski_tsar: ['M5', 0.92, 0.95, 'ghost'], yuda: ['F4', 0.92, 1, 'ghost'], samodiva_mob: ['F3', 0.92, 1, 'ghost'],
-  boss_strateg: ['M4', 0.97], boss_vampir: ['M5', 0.88], vampir: ['M5', 0.9], voivoda_dragul: ['M4', 1], kapitan_kosta: ['M3', 1], avarski_kapkan: ['M1', 0.96], kentarh_leontii: ['M1', 1.02],
+  boss_strateg: ['M4', 0.97], boss_vampir: ['M5', 0.88], vampir: ['M5', 0.9], voivoda_dragul: ['M4', 1], kapitan_kosta: ['M3', 1], avarski_kapkan: ['M1', 0.96], kentarh_leontii: ['M1', 1.02], n_kentarh: ['M3', 0.96], n_konnik: ['M4', 1.04],
   ongal_stratiot: ['M1', 1.02], ongal_kentarh: ['M4', 0.98], ongal_razuznavach: ['M3', 1.05], putnik_irna: ['F3', 0.98], ongal_podpalvach: ['M3', 1], ongal_konnik: ['M4', 1.03], ongal_dezertyor: ['M5', 1.04], ongal_begach: ['M3', 0.98], ongal_strazh: ['M5', 0.99], putnik_malka: ['F2', 1, 1.1],
   ver_skamar: ['M3', 1.02], ver_nadziratel: ['M4', 0.94], ver_lupin: ['M1', 0.96], ver_konnik: ['M4', 1.02], putnik_vitan: ['M5', 1.02], putnik_radenka: ['F2', 1.04, 1.1], razboinik: ['M3', 1.04], pirat: ['M4', 1.04], avarin: ['M1', 1.02], stratiot: ['M4', 1.02], cheren_nestinar: ['M3', 0.92],
   // пътници: друг глас от този, който ги е поверил; Калинка е дете

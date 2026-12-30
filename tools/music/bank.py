@@ -133,7 +133,44 @@ def build(root):
     return B
 
 
-if __name__ == '__main__':
+def notes_gm(want):
+    """Много тонове с едно пускане на fluidsynth (банката се чете бавно). want: [(програма или None за ударните, нота, сила, сек)] → суров звук на всеки."""
+    import struct
+    vlq = lambda t: bytes([0x80 | t >> 14, 0x80 | t >> 7 & 127, t & 127]); ev = b''; at = []; T = 0; GAP = 1.2
+    for prog, n, vel, sec in want:
+        ch = 9 if prog is None else 0; ev += (vlq(0) + b'\xc0' + bytes([prog]) if ch == 0 else b'') + vlq(0) + bytes([0x90 | ch, n, vel]) + vlq(int(sec * 960)) + bytes([0x80 | ch, n, 0]) + vlq(int(GAP * 960)) + b'\xb0\x78\x00'; at.append((T, sec)); T += int(sec * 960) + int(GAP * 960)
+    ev += b'\x00\xff\x2f\x00'
+    with tempfile.TemporaryDirectory() as d:
+        open(d + '/a.mid', 'wb').write(b'MThd' + struct.pack('>IHHH', 6, 0, 1, 480) + b'MTrk' + struct.pack('>I', len(ev)) + ev)
+        subprocess.run(['fluidsynth', '-ni', '-q', '-R', '0', '-C', '0', '-g', '0.8', '-r', str(SR), '-F', d + '/a.wav', SF, d + '/a.mid'], check=True, capture_output=True); x = load(d + '/a.wav')
+    return [trim(x[int(t / 960 * SR):int((t / 960 + sec) * SR)]) for t, sec in at]
+
+
+def build_gm():
+    """Резервна банка само от MuseScore_General (MIT), когато VCSL и VSCO-2-CE не са под ръка: python3 bank.py --gm <файл .pkl>. С нея са „izlyupvane“ и „polet“."""
+    held = {'flute': (73, 60, 97, 84), 'recorder': (74, 60, 97, 84), 'violin': (40, 55, 90, 100), 'violinp': (40, 55, 90, 60), 'oboe': (68, 58, 90, 84), 'saxello': (109, 58, 90, 84), 'bassoon': (70, 36, 66, 84), 'violins': (48, 58, 90, 84), 'violas': (48, 50, 74, 84), 'celli': (48, 36, 62, 84), 'trem': (44, 38, 64, 84), 'bass': (43, 28, 52, 84), 'horn': (60, 40, 72, 92), 'aah': (52, 43, 85, 95), 'ooh': (53, 43, 85, 95)}
+    hit = {'harp': (46, 40, 92, 88, 4), 'tambura': (106, 44, 84, 84, 3), 'pizz': (45, 28, 56, 92, 2)}; v3 = (70, 84, 98)
+    drums = {'mal': (116, 48, v3), 'malp': (116, 52, (50, 58, 66)), 'bd': (116, 41, v3), 'bdf': (116, 38, (104, 112, 120)), 'timp': (47, 43, v3), 'stk': (None, 37, v3), 'rim': (None, 31, v3), 'sn': (None, 43, v3), 'tom': (None, 47, v3), 'frame': (None, 64, v3), 'framem': (None, 62, v3), 'shake': (None, 70, v3), 'tamb': (None, 54, v3)}
+    key, want = [], []
+    for k, (p, lo, hi, v) in held.items():
+        for n in range(lo, hi, 3): key.append((k, n)); want.append((p, n, v, 4))
+    for k, (p, lo, hi, v, sec) in hit.items():
+        for n in range(lo, hi, 2): key.append((k, n)); want.append((p, n, v, sec))
+    for k, (p, n, V) in drums.items():
+        for v in V: key.append((k, None)); want.append((p, n, v, 2))
+    B, P = {}, {}; wet = []
+    for i in range(0, len(want), 60): wet += notes_gm(want[i:i + 60])
+    for (k, n), x in zip(key, wet):
+        if k in held: b = x[SR // 2:]; x = x / np.sqrt((b ** 2).mean()) * 0.1
+        else: x = x.copy(); e = min(len(x), 6000); x[-e:] *= np.linspace(1, 0, e)[:, None]; x = x / np.abs(x).max() * 0.5
+        if k in ('flute', 'recorder', 'violin', 'violinp', 'oboe', 'saxello', 'bassoon', 'tambura'): x = x.mean(1, keepdims=True)
+        if n is None: P.setdefault(k, []).append(x.astype(np.float32))
+        else: B.setdefault(k, []).append((float(n), x.astype(np.float32)))
+    B['P'] = P; return B
+
+
+if __name__ == '__main__' and sys.argv[1] == '--gm': pickle.dump(build_gm(), open(sys.argv[2], 'wb'), protocol=4)
+elif __name__ == '__main__':
     B = build(sys.argv[1]); pickle.dump(B, open(sys.argv[2], 'wb'), protocol=4)
     for k, v in B.items():
         if k == 'P': print({a: len(b) for a, b in v.items()})

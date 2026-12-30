@@ -6,7 +6,7 @@ export const SIG_GAP = { combat_on: 8, combat_off: 8, no_res: 0.7, no_res_rage: 
 export const REFUSE = /^(no_res|out_of_range|not_ready)/;
 
 /** Примка с плавно тръгване и спиране. Един източник; повторно викане само мести силата и темпото. */
-function looper({ ctx, bank, name, out }) {
+export function looper({ ctx, bank, name, out }) {
   let h = null, want = 0, rate = 1, loading = false;
   const off = (f) => { if (!h) return; const n = ctx.currentTime, x = h; h = null; x.g.gain.cancelScheduledValues(n); x.g.gain.setTargetAtTime(0, n, f / 3); x.s.onended = () => { x.s.disconnect(); x.p.disconnect(); x.g.disconnect(); }; x.s.stop(n + f * 1.7); };
   const begin = (b) => {

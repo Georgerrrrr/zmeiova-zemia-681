@@ -126,6 +126,7 @@ const L = {
   m_voivoda_dragul: { aggro: ['So the Khan sends children now?'], death: ["Tell him… that I'm sorry…"] },
   m_kapitan_kosta: { aggro: ['I heard you! Only one ear, but I heard you!'], death: ["She's going… under…"] },
   m_avarski_kapkan: { aggro: ['The griffin will tear you open!'], death: ['The Khagan… will hear of this…'] },
+  m_n_kentarh: { aggro: ['The egg! Bring it to me whole!'] }, m_n_konnik: { aggro: ['Guard the fire, I am in front of you!'] },
   m_kentarh_leontii: { aggro: ['Kneel before the Empire!'], death: ['Who will… give the order…'] },
   m_getski_tsar: { aggro: ['Who wakes the king?'], death: ['Free… of the throne…'] },
   m_razboinik: { aggro: ['Your purse or your life!', "I'll have them both!"], death: ['Bad… bargain…'] },

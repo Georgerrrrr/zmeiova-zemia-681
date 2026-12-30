@@ -4,16 +4,16 @@ import { HOROS, horoBeat, beatSec } from '../../../shared/horo.js';
 import { horoSec, horoTrack } from './horo.js';
 import { RECORDS } from './records.js';
 const REC = { title: 'long_road_ahead', boss: ['black_vortex', null, 'volatile_reaction'] }; // null = собствената генеративна тема
-const LEVEL = { combat: 0.8, siege: 0.78, town: 0.62, explore: 0.66 }, QUIET = /^(night|altar|tomb|lake|ruin|inn)$/; // записите са на −18 LUFS; тихите места са с ~1 dB по-долу
-const PLAYS = { combat: 1e9, siege: 1e9, town: 2, explore: 1 }; // изсвирвания подред, после тишина за природата
-const WAIT = { combat: 0.7, siege: 2, town: 6, explore: 6 }, RETRY = 60, RESUME = 240; // сек: чакане на записа преди резервата; нов опит след грешка; колко се помни докъде е стигнала темата
-const FADE = { combat: 0.5, siege: 1.5, boss: 0.6, horo: 0.8, town: 4, explore: 5 }, SLIP = 0.12; // толкова може да се размине хорото със стъпките, преди да се нагласи
+const SCENE = /^(izlyupvane|polet)$/, LEVEL = { scene: 0.9, combat: 0.8, siege: 0.78, town: 0.62, explore: 0.66 }, QUIET = /^(night|altar|tomb|lake|ruin|inn)$/; // записите са на −18 LUFS; тихите места са с ~1 dB по-долу
+const PLAYS = { scene: 1, combat: 1e9, siege: 1e9, town: 2, explore: 1 }; // изсвирвания подред, после тишина за природата
+const WAIT = { scene: 1.6, combat: 0.7, siege: 2, town: 6, explore: 6 }, RETRY = 60, RESUME = 240; // сек: чакане на записа преди резервата; нов опит след грешка; колко се помни докъде е стигнала темата
+const FADE = { scene: 0.7, combat: 0.5, siege: 1.5, boss: 0.6, horo: 0.8, town: 4, explore: 5 }, SLIP = 0.12; // толкова може да се размине хорото със стъпките, преди да се нагласи
 
 export function createMusic({ ctx, out, pool }) {
   const seed = (Math.random() * 1e9) | 0, idx = {}, live = new Set();
   let want = 'title', cur = null, pending = null, tag = 0, restUntil = 0, played = 0, since = ctx.currentTime, wantAt = 0, beatNow = null, bossN = hashStr(String(seed)) % 3, spare = null, spareBusy = false, loadingEl = null, lastFight = Math.random() < 0.5 ? 'combat' : 'combat2', fixedAt = 0;
 
-  const kind = (t) => (t.startsWith('combat') ? 'combat' : t === 'siege' ? 'siege' : t === 'boss' ? 'boss' : t === 'horo' ? 'horo' : t.startsWith('town') || t === 'inn' ? 'town' : t === 'title' ? 'title' : 'explore');
+  const kind = (t) => (t.startsWith('combat') ? 'combat' : t === 'siege' ? 'siege' : t === 'boss' ? 'boss' : t === 'horo' ? 'horo' : SCENE.test(t) ? 'scene' : t.startsWith('town') || t === 'inn' ? 'town' : t === 'title' ? 'title' : 'explore');
   const next = (t) => (idx[t] = (idx[t] ?? Math.floor(Math.random() * 3)) + 1);
   function toBuffer(s) { const b = ctx.createBuffer(2, s.L.length, s.sr); b.copyToChannel(s.L, 0); b.copyToChannel(s.R, 1); return { b, body: s.body }; }
   function fade(v, sec) {
@@ -57,7 +57,7 @@ export function createMusic({ ctx, out, pool }) {
     const bad = () => { if (!live.has(v)) return; drop(v); dead(file); }; el.onerror = bad; el.onended = () => { const was = cur === v; drop(v); if (was) rest(theme); if (theme === 'title') titleDone = true; };
     el.play().catch(bad); return v;
   }
-  function rest(theme) { const k = kind(theme); restUntil = ctx.currentTime + (k === 'title' ? 4 : k === 'town' ? 12 + Math.random() * 14 : k === 'explore' ? 22 + Math.random() * 20 : 0); played = 0; }
+  function rest(theme) { const k = kind(theme); restUntil = ctx.currentTime + (k === 'title' ? 4 : k === 'town' ? 12 + Math.random() * 14 : k === 'explore' ? 22 + Math.random() * 20 : k === 'scene' ? 1e6 : 0); played = 0; }
   /** Записана тема: старата свири, докато новата е готова; тогава се преливат. Не дойде ли навреме, влиза синтезираната. */
   function requestRec(theme, file) {
     const my = ++tag, k = kind(theme), ready = spare?.el && spare.theme === theme ? spare : null, el = ready?.el || element(file); if (ready) spare = null;
@@ -66,8 +66,9 @@ export function createMusic({ ctx, out, pool }) {
       if (done) return; done = true; clearTimeout(timer); if (loadingEl === el) loadingEl = null; el.oncanplay = el.onerror = null;
       if (my !== tag) { free(el); return; } // междувременно е поискано друго
       pending = null; if (!ok) { free(el); dead(file); request(theme, false); return; }
-      if (was && k !== 'combat' && k !== 'siege' && ctx.currentTime - was.t < RESUME && was.at < RECORDS[theme] - 20) el.currentTime = was.at; // след кратък бой темата продължава оттам
-      places.delete(theme); const f = FADE[k] || 2.5; quiet(f); cur = startRec(theme, file, { el, gain: gainOf(theme), fadeIn: k === 'combat' ? 0.12 : f * 0.8, body: RECORDS[theme] });
+      if (k === 'scene') el.currentTime = Math.max(0, Math.min(RECORDS[theme] - 1, beatNow?.() ?? 0)); // върви с картината, и след връщане в играта
+      else if (was && k !== 'combat' && k !== 'siege' && ctx.currentTime - was.t < RESUME && was.at < RECORDS[theme] - 20) el.currentTime = was.at; // след кратък бой темата продължава оттам
+      places.delete(theme); const f = FADE[k] || 2.5; quiet(f); cur = startRec(theme, file, { el, gain: gainOf(theme), fadeIn: k === 'combat' || k === 'scene' ? 0.12 : f * 0.8, body: RECORDS[theme] });
     };
     const timer = setTimeout(() => go(false), WAIT[k] * 1000); el.onerror = () => go(false); if (el.readyState >= 3) go(true); else el.oncanplay = () => go(true);
   }
@@ -102,7 +103,7 @@ export function createMusic({ ctx, out, pool }) {
     if (cur?.theme === want && pending && pending.theme !== want) { tag++; pending = null; if (loadingEl) { free(loadingEl); loadingEl = null; } } // върна се, преди новата тема да е готова
     if (cur?.el && cur.body && cur.theme === want) chainRec(cur);
     if (cur?.theme !== want && pending?.theme !== want && t >= wantAt) {
-      if (cur || restUntil <= t || kind(want) === 'combat' || kind(want) === 'boss') { begin(); return; }
+      if (cur || restUntil <= t || ['combat', 'boss', 'scene'].includes(kind(want))) { begin(); return; }
     }
     // друг кръг или поправен часовник: хорото се нагласява към стъпките
     if (want === 'horo' && cur?.theme === 'horo' && cur.src && !pending && (cur.dance !== dance() || t > cur.zero + 0.3 && t - fixedAt > 3)) { const off = horoAt(t) - (t - cur.zero + cur.i * horoSec(dance())); if (cur.dance !== dance() || Math.abs(off) > SLIP) { fixedAt = t; request('horo', false); return; } }
