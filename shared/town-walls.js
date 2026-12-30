@@ -6,13 +6,21 @@ export const WALL_LINES = {
   // полуостровът: дълъг към морето, тесен отстрани и с шия към сушата
   mesemvria: [[0, 35], [20, 44], [50, 47], [80, 47], [105, 45], [126, 38], [150, 31.5], [172, 29.5], [193, 31], [212, 38], [230, 45], [247, 39], [268, 30.5], [291, 28.5], [318, 30.5], [341, 32]],
 };
-const RAD = Math.PI / 180, LINES = {};
-for (const id in WALL_LINES) LINES[id] = WALL_LINES[id].map(([a, r]) => ({ a: a * RAD, x: Math.sin(a * RAD) * r, z: Math.cos(a * RAD) * r }));
+/** Площадът също не е кръг: ъгъл и метри от средата. Близо е от 11 м нагоре, на юг (±30°) остава поне 16 м за занаятите. */
+export const SQUARES = {
+  // клин към западната уличка, пред църквата е тесен
+  zikideva: [[0, 17], [30, 17], [50, 13], [90, 14], [120, 17], [140, 19], [166, 16.5], [195, 15], [225, 12.5], [248, 21], [264, 23], [288, 14], [330, 16]],
+  // дълга фуния от шията към морето
+  mesemvria: [[0, 16.5], [30, 20], [50, 25], [70, 21], [86, 16.5], [112, 16.5], [140, 13], [182, 12], [214, 14], [234, 21], [254, 15], [285, 12], [328, 14]],
+};
+const RAD = Math.PI / 180, bake = (T) => { const o = {}; for (const id in T) o[id] = T[id].map(([a, r]) => ({ a: a * RAD, x: Math.sin(a * RAD) * r, z: Math.cos(a * RAD) * r })); return o; }, LINES = bake(WALL_LINES), YARDS = bake(SQUARES);
 /** Ъглите на стената спрямо средата: [{a, x, z}] по нарастващ ъгъл, или null при кръгла стена. */
 export const wallLine = (id) => LINES[id] || null;
-/** Колко далеч от средата е стената в посока a (радиани). */
-export function wallR(c, a) {
-  const L = LINES[c.id]; if (!L) return c.radius - 5;
+function rayR(L, a) { // лъч от средата срещу правата, която пресича
   const T = 2 * Math.PI, s = Math.sin(a), k = Math.cos(a); a = ((a % T) + T) % T; let i = L.findIndex((p) => p.a > a); if (i < 0) i = 0; const p = L[(i || L.length) - 1], q = L[i];
-  const ex = q.x - p.x, ez = q.z - p.z; return (p.x * ez - p.z * ex) / (s * ez - k * ex); // лъч срещу права
+  const ex = q.x - p.x, ez = q.z - p.z; return (p.x * ez - p.z * ex) / (s * ez - k * ex);
 }
+/** Колко далеч от средата е стената в посока a (радиани). */
+export const wallR = (c, a) => (LINES[c.id] ? rayR(LINES[c.id], a) : c.radius - 5);
+/** Докъде стига площадът в посока a, или null, ако е кръгъл. */
+export const squareR = (c, a) => (YARDS[c.id] ? rayR(YARDS[c.id], a) : null);

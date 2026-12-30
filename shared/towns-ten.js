@@ -8,12 +8,12 @@ const FLAT = { solid: 0 };
 const all = (k, rows) => { for (const [t, a, r, v] of rows) k.put(t, a, r, v === undefined ? {} : { v }); };
 /** Наредени една до друга къщи по дъга: лице към площада. */
 const row = (k, t, r, from, to, step, o = {}) => { for (let a = from; a <= to; a += step) k.put(t, a, r, { gap: 0.4, v: Math.abs(a * 0.137 + r * 0.31) % 1, ...o }); };
-const braziers = (k, n, a0 = 20) => { for (let i = 0; i < n; i++) k.mark('brazier', a0 + i * 360 / n, k.plaza - 1.2, 0.8, 1.6); };
+const braziers = (k, n, a0 = 20) => { for (let i = 0; i < n; i++) k.mark('brazier', a0 + i * 360 / n, k.edge(a0 + i * 360 / n) - 1.2, 0.8, 1.6); };
 const seaRow = (k, r, half) => { if (k.sea !== null) for (let a = -half; a <= half; a += 9.5) if (Math.abs(a) > 9) k.put('seawall', k.sea + a, r, { rot: k.sea + a, force: 1 }); };
 
 /** Две криви улички към двете глави на хълма. */
 const pt = (a, r) => [Math.sin(a * Math.PI / 180) * r, Math.cos(a * Math.PI / 180) * r];
-const ZLANES = [[pt(176, 16), pt(168, 25), pt(150, 33), pt(146, 46)], [pt(-118, 16), pt(-110, 27), pt(-96, 34), pt(-101, 45)]];
+const ZLANES = [[pt(138, 16), pt(137, 27), pt(144, 36), pt(153, 46)], [pt(-118, 16), pt(-110, 27), pt(-96, 34), pt(-101, 45)]];
 
 export const TEN_PLANS = {
   // Пристанище сред огромните стари терми: строят кораби, търгуват със сол и делви.
@@ -62,7 +62,7 @@ export const TEN_PLANS = {
   zikideva: {
     exits: [-120], fill: 1, lanes: ZLANES,
     build(k) {
-      k.put('cistern', 128, 28); k.put('domus', 2, 28, { v: 0.3 }); k.put('forge', 80, 24); [[34, 42], [28, 40], [262, 42], [320, 32], [94, 24], [200, 24], [225, 24]].some(([a, r]) => k.put('herbgarden', a, r, { gap: 0.4 }));
+      k.put('basilica', 170, 29); k.put('cistern', 104, 23); k.put('domus', 2, 28, { v: 0.3 }); k.put('forge', 74, 24); [[34, 42], [28, 40], [262, 42], [320, 32], [94, 24], [200, 24], [225, 24]].some(([a, r]) => k.put('herbgarden', a, r, { gap: 0.4 }));
       k.street('towerhouse', ZLANES[0], 7.6); k.street('towerhouse', ZLANES[1], 7.6); k.along('towerhouse', 0, 359, 2.2, { gap: 1 });
       all(k, [['stall', 14, 20.5], ['stall', 102, 20.5], ['stall', -20, 20.5], ['well', 152, 20], ['amphorae', 62, 30], ['crates', 44, 40], ['woodpile', -112, 24], ['barrels', -90, 21], ['cart', 112, 24], ['drying', 34, 42], ['drying', 186, 26], ['hives', 170, 42], ['woodpile', 64, 40]]); braziers(k, 6, 10);
     },

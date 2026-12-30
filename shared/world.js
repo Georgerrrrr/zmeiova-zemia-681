@@ -1,6 +1,6 @@
 // Светът: реалният релеф на България, води, области, пътища, селища, ресурси. Собственик: world-smith.
 // Без three, без DOM, без node модули. Север = -z, изток = +x, y нагоре.
-import { wallLine, wallR } from './town-walls.js';
+import { wallLine, wallR, squareR } from './town-walls.js';
 import { GRADOVE } from './gradove/ongal.js';
 import { WORLD_SEED, HEIGHT_SCALE } from './constants.js';
 import { GEO, BORDER, RIVERS, DEM_B64 } from './geodata.js';
@@ -602,11 +602,11 @@ const LUMPS = {
     /** Стъпката на сградата през метър: суха, вън от пътя и уличките, между площада и стената, и не върху друга. */
     const clear = (x, z, rot, w, d, round, gap) => {
       const co = Math.cos(rot), si = Math.sin(rot), nx = Math.ceil(w / 1.2), nz = Math.ceil(d / 1.2);
-      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = (i / nx - 0.5) * w, v = (j / nz - 0.5) * d; if (round && u * u + v * v > w * w / 4 + 0.1) continue; const X = x + u * co + v * si, Z = z - u * si + v * co, r = Math.hypot(X - c.x, Z - c.z); if (r < plaza || r > wallR(c, Math.atan2(X - c.x, Z - c.z)) - D / 2 - 0.4 || roadDist(X, Z) < 0.35 || heightOnce(X, Z) < 0.7 || laid.some((q) => inside(q, X, Z, gap))) return false; }
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = (i / nx - 0.5) * w, v = (j / nz - 0.5) * d; if (round && u * u + v * v > w * w / 4 + 0.1) continue; const X = x + u * co + v * si, Z = z - u * si + v * co, r = Math.hypot(X - c.x, Z - c.z); if (r < (squareR(c, Math.atan2(X - c.x, Z - c.z)) ?? plaza) || r > wallR(c, Math.atan2(X - c.x, Z - c.z)) - D / 2 - 0.4 || roadDist(X, Z) < 0.35 || heightOnce(X, Z) < 0.7 || laid.some((q) => inside(q, X, Z, gap))) return false; }
       return !laid.some((q) => Math.hypot(q.x - x, q.z - z) < 0.8);
     };
     const set = (t, x, z, rot, o) => { const [w, d, h, round] = o.w ? [o.w, o.d, o.h, o.round] : B[t] || OWN_SIZES[t], { force, ...q } = o; const p = add(c, t, x, z, rot, w, d, h, { v: R(), ...(round ? { round, r: w / 2 * 0.95 } : {}), ...q }); laid.push(p); return p; };
-    const k = { plaza, sea: sea === null ? null : sea / G, at: (a, r) => [Math.sin(a * G) * r, Math.cos(a * G) * r],
+    const k = { plaza, edge: (a) => squareR(c, a * G) ?? plaza, sea: sea === null ? null : sea / G, at: (a, r) => [Math.sin(a * G) * r, Math.cos(a * G) * r],
       putAt(t, x, z, rot, o = {}) { x += c.x; z += c.z; const [w, d, , round] = o.w ? [o.w, o.d, 0, o.round] : B[t] || OWN_SIZES[t]; return clear(x, z, rot * G, w, d, round, 0.3) ? set(t, x, z, rot * G, o) : null; },
       put(t, a, r, { rot, gap, ...o } = {}) {
         const [w, d, h, round] = o.w ? [o.w, o.d, o.h, o.round] : B[t] || OWN_SIZES[t]; gap ??= h > 3 ? 1.5 : 0.8;

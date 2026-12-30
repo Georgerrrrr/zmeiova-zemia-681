@@ -54,7 +54,7 @@ export const TOWN_PLANS = {
       for (let a = 8; a < 122; a += 11) if (Math.abs(a - k.sea) > 12 && Math.abs(a - 100) > 16) k.put('seawall', a, 41.5, { rot: a, force: 1 });
       k.put('stall', 34, 21); k.put('stall', 66, 21); k.put('stall', 74, 25.5); k.put('stall', -88, 17.6); k.put('well', -57, 19);
       for (const [t, a, r, v] of [['amphorae', 40, 26, 0.2], ['amphorae', 70, 33, 0.7], ['amphorae', 42, 39, 0.4], ['amphorae', 68, 38, 0.9], ['amphorae', 120, 20, 0.5], ['drying', 76, 39, 0.8], ['drying', 12, 24, 0.9], ['crates', 38, 36, 0.3], ['barrels', 42, 30, 0.5], ['amphorae', -112, 17.5, 0.1], ['cart', 164, 19, 0.7], ['barrels', -38, 24, 0.5]]) k.put(t, a, r, { v });
-      for (let i = 0; i < 6; i++) k.mark('brazier', 6 + i * 60, k.plaza - 1.2, 0.8, 1.6); k.mark('column', 95 - 16, k.plaza - 0.8, 1, 5.4, { v: 0.2 }); k.mark('column', 95 + 24, k.plaza - 0.8, 1, 5.4, { v: 0.2 });
+      for (let i = 0; i < 6; i++) k.mark('brazier', 6 + i * 60, k.edge(6 + i * 60) - 1.2, 0.8, 1.6); k.mark('column', 79, k.edge(79) - 0.8, 1, 5.4, { v: 0.2 }); k.mark('column', 119, k.edge(119) - 0.8, 1, 5.4, { v: 0.2 });
     },
   },
   // Село в развалините на стария град при горещия извор под планината.

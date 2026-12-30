@@ -4,6 +4,7 @@ import { podkovaAt, PODKOVA, POIS, heightRaw, heightTile, HTILE, HCELL, regionIn
 import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { noise2, hash2, smooth, clamp } from '../../shared/noise.js';
 import { atmo, U } from './world-atmo.js';
+import { squareR } from '../../shared/town-walls.js';
 import { baseQuality, isHigh } from '../core/quality.js';
 import { groundHD, MACRO } from './hd-mats.js';
 
@@ -72,7 +73,7 @@ export function groundAt(x, z, y, fine = true) {
       // утъпкан площад, калдъръм край пътя и в средата на римските градове; трева само по краищата и на петна
       const w1 = noise2(x / 11 + 3, z / 11) * 0.5 + 0.5, path = smooth(3.4, -0.6, ro + n2 * 1.6 + (m - 0.5)), e = d + (w1 - 0.5) * 0.3 + (m - 0.5) * 0.12, stone = p.style === 'roman' || p.style === 'port';
       const pn = noise2(x / 10.5 + 40, z / 10.5) * 0.62 + noise2(x / 4.1, z / 4.1 + 9) * 0.38, way = smooth(6.5, 1.5, ro + n2 * 1.2), green = smooth(0.02, 0.3, pn + smooth(0.3, 0.95, d) * 0.42 - 0.2) * (1 - way) * smooth(0.26, 0.4, d); // тревата си връща каквото хората не тъпчат
-      dirt = Math.max(dirt, path, smooth(0.96, 0.7, e) * (1 - green * 0.86)); G.city = 1; G.wear = Math.max(way, smooth(0.44, 0.2, d + (w1 - 0.5) * 0.2), smooth(0.05, -0.3, pn) * 0.8) * (1 - green); G.pave = Math.max(smooth(stone ? 0.52 : 0.2, stone ? 0.36 : 0.12, d + (w1 - 0.5) * 0.12), stone ? smooth(1.6, -0.2, ro + (m - 0.5)) * smooth(1.05, 0.9, d) : 0); if (p.start) G.pave = 0; /* степен стан: само утъпкана пръст */ dirt = Math.max(dirt, G.pave); }
+      dirt = Math.max(dirt, path, smooth(0.96, 0.7, e) * (1 - green * 0.86)); G.city = 1; G.wear = Math.max(way, smooth(0.44, 0.2, d + (w1 - 0.5) * 0.2), smooth(0.05, -0.3, pn) * 0.8) * (1 - green); const yard = squareR(p, Math.atan2(x - p.x, z - p.z)); /* начертан площад: калдъръмът следва линията му */ G.pave = Math.max(yard ? smooth(1.16, 0.98, d * p.radius / yard + (w1 - 0.5) * 0.12) : smooth(stone ? 0.52 : 0.2, stone ? 0.36 : 0.12, d + (w1 - 0.5) * 0.12), stone ? smooth(1.6, -0.2, ro + (m - 0.5)) * smooth(1.05, 0.9, d) : 0); if (p.start) G.pave = 0; /* степен стан: само утъпкана пръст */ dirt = Math.max(dirt, G.pave); }
     else if (p.kind !== 'landmark') dirt = Math.max(dirt, smooth(0.95, 0.35, d) * m * 1.1);
   }
   G.dirt = Math.min(1, dirt); G.field = 0; G.f = 0;
