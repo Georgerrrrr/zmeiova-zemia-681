@@ -55,6 +55,8 @@ function net(h) {
 }
 /** Къде е пухът по корема и гърдите: 0..1. */
 const belly = (p, n, leg) => smooth(0.10, 0.62, n[2] * 0.66 - n[1] * 0.75 - Math.abs(n[0]) * 0.18) * (1 - smooth(0.15, 0.6, leg)) * smooth(-0.62, -0.30, p[2]);
+/** Подготвя тялото предварително, в свободен миг. */
+export const warmZmeyche = () => { if (!nets) (globalThis.requestIdleCallback || ((f) => setTimeout(f, 200)))(() => bodyNets()); };
 let nets = null; const bodyNets = () => nets || (nets = [0.0385, 0.080].map((h) => { const { V, I } = net(h); return { I, V: V.map((p) => { const n = grad(...p), [w, leg] = weights(...p); return { p, n, w, leg, f: belly(p, n, leg) }; }) }; }));
 
 // ---------- глава ----------
@@ -128,8 +130,8 @@ export function buildZmeycheHD(tint = 0) {
 }
 
 // ---------- материал ----------
-const VERT = /* glsl */`attribute vec4 aMat; attribute vec3 aBase; varying vec3 vB; varying vec2 vQ; varying vec4 vM; varying float vAlpha;\n`;
-const FRAG = /* glsl */`varying vec3 vB; varying vec2 vQ; varying vec4 vM; varying float vAlpha; uniform vec3 uI0, uI1; uniform float uSnow;
+export const VERT = /* glsl */`attribute vec4 aMat; attribute vec3 aBase; varying vec3 vB; varying vec2 vQ; varying vec4 vM; varying float vAlpha;\n`;
+export const FRAG = /* glsl */`varying vec3 vB; varying vec2 vQ; varying vec4 vM; varying float vAlpha; uniform vec3 uI0, uI1; uniform float uSnow;
 vec3 h3(vec3 p){ p = fract(p * vec3(.1031, .1030, .0973)); p += dot(p, p.yxz + 33.33); return fract((p.xxy + p.yxx) * p.zyx); }
 float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(h3(i).x, h3(i + vec3(1,0,0)).x, f.x), mix(h3(i + vec3(0,1,0)).x, h3(i + vec3(1,1,0)).x, f.x), f.y), mix(mix(h3(i + vec3(0,0,1)).x, h3(i + vec3(1,0,1)).x, f.x), mix(h3(i + vec3(0,1,1)).x, h3(i + vec3(1,1,1)).x, f.x), f.y), f.z); }
 /* клетки: най-близкото и второто семе; x,y разстоянията, z номерът на люспата */
@@ -144,7 +146,7 @@ vec3 skyAt(vec3 r, float w){ vec3 o = vec3(.2);
 #endif
  return o; }
 `;
-const COLOR = /* glsl */`
+export const COLOR = /* glsl */`
  int kd = int(vM.x + .5); vec3 V0 = normalize(vViewPosition); float zThin = 0., zAo = vM.w, zGloss = .62, zSpec = 1., zFur = 0., zRim = 1.; vec3 zGrad = vec3(0.), zAdd = vec3(0.); float zH = 0.; vec2 zq = vec2(0.);
  if (vAlpha < .98 && fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))) > vAlpha) discard;
  if (kd == 0) { vec3 fp = fwidth(vB); float px = max(fp.x, max(fp.y, fp.z)); vec3 P = vB * vec3(1., 1.08, .86) + .010 * (vec3(n3(vB * 14.), n3(vB * 14. + 9.), n3(vB * 14. + 21.)) - .5); float w = smoothstep(.34, .66, vQ.x + .30 * (n3(vB * 9.) - .5)), i1 = .5, i2 = .5; vec4 a = vec4(.7, vec3(0.)), b = a; float tiny = 1. - smoothstep(.10, .26, vQ.x + .10 * (n3(vB * 13.) - .5)); if (w < .99 && tiny < .99) a = mix(a, plate(P, .0265, i1), 1. - smoothstep(.007, .015, px)); if (tiny > .01) { float i0; vec4 t0 = mix(vec4(.7, vec3(0.)), plate(P, .0120, i0), 1. - smoothstep(.0032, .0070, px)); a = mix(a, t0, tiny); i1 = mix(i1, i0, tiny); } if (w > .01) b = mix(b, plate(P, .054, i2), 1. - smoothstep(.014, .030, px));
@@ -161,7 +163,7 @@ const COLOR = /* glsl */`
  else if (kd == 4) { zGloss = .20; zRim = .3; }
  else { vec3 P = aB0(); vec3 a, b; vec3 fp = fwidth(P); float px = max(fp.x, max(fp.y, fp.z)); float big = exp2(floor(max(0., log2(px / .0036)) + .5)); vec3 c = cells(P / (.0165 * big), a, b); float far = smoothstep(.022, .040, px), h = vQ.x, cl = smoothstep(.15, .85, n3(P * vec3(24., 12., 24.))); float top = (.42 + .58 * c.z) * (.55 + .45 * cl); if (h > mix(top, .74, far) || vQ.y < .06 + .50 * c.z * (.4 + .6 * cl)) discard; if (c.x > mix(.80 * (1. - .80 * h / top), 2., far)) discard; zFur = 1.; diffuseColor.rgb *= mix(.84, 1.16, h) * (.84 + .32 * c.z) * mix(.74, 1.12, cl); zAo = mix(.62, 1., h) * mix(1., zAo, .4); zGloss = .82; zRim = 1.2; if (uSnow > .5) zAdd = vec3(.9, .97, 1.) * step(.985, c.z) * step(.55, h) * .5 * step(.75, fract(c.z * 91. + dot(V0, vec3(3., 5., 7.)))); }
 `;
-const LIGHT = /* glsl */`
+export const LIGHT = /* glsl */`
  { float fr = pow(1. - saturate(dot(normal, V0)), 3.); vec3 amb = skyAt(normal, .8); reflectedLight.indirectDiffuse *= zAo; reflectedLight.directDiffuse *= mix(1., zAo, .45); reflectedLight.directSpecular *= mix(1., zAo, .6);
   vec3 tr = vec3(0.);
   #if NUM_DIR_LIGHTS > 0
