@@ -1,36 +1,49 @@
-// Първите секунди на нов герой: камерата идва от Дунав, над ромейските кораби и вала, и слиза зад гърба му. Всеки клавиш или докосване я прекъсва.
+// Сцени с летяща камера: началото на нов герой и големите мигове от историята (sceni.js). Всеки клавиш или докосване ги прекъсва.
 import { T } from '../i18n/index.js';
 
-const LEN = 11.5;
-const lines = () => [[0.6, 3.8, T('Лето 680. Ромейският флот влиза в Дунав.')], [4.2, 7.2, T('Зад един вал между две езера чака един народ.')], [7.7, 10.9, T('И ти си с него.')]];
-const ease = (t) => t * t * (3 - 2 * t);
+const smooth = (t) => t * t * (3 - 2 * t), clamp = (v) => Math.min(1, Math.max(0, v));
+/** Плавно тръгване и спиране, а помежду равна скорост. */
+const ease = (t, e = 0.12) => { const v = 1 / (1 - e); return t < e ? v * t * t / (2 * e) : t > 1 - e ? 1 - v * (1 - t) ** 2 / (2 * e) : v * (t - e / 2); };
 /** Catmull–Rom през точки [x, y, z]. */
 function along(P, t) {
   const s = Math.min(P.length - 1.0001, Math.max(0, t) * (P.length - 1)), i = Math.floor(s), u = s - i, g = (k) => P[Math.min(P.length - 1, Math.max(0, k))];
   return [0, 1, 2].map((k) => { const a = g(i - 1)[k], b = g(i)[k], c = g(i + 1)[k], d = g(i + 2)[k]; return 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u * u * u); });
 }
+/** Къде е участник с път [[x, z]…] след t секунди при тази скорост. */
+function walkAt(path, speed, t) {
+  let d = Math.max(0, t) * speed;
+  for (let i = 1; i < path.length; i++) { const [ax, az] = path[i - 1], [bx, bz] = path[i], L = Math.hypot(bx - ax, bz - az), yaw = Math.atan2(bx - ax, bz - az); if (d < L) return { x: ax + (bx - ax) * d / L, z: az + (bz - az) * d / L, yaw, go: true }; d -= L; if (i === path.length - 1) return { x: bx, z: bz, yaw, go: false }; }
+  return { x: path[0][0], z: path[0][1], yaw: 0, go: false };
+}
 
-/** path(): { eye: [[x,y,z]…], look: [[x,y,z]…] }; последните две точки са обичайната камера зад героя. */
-export function createIntro({ root, camera, path, onEnd }) {
-  let t = -1, box = null, line = null, eye, look, LINES, shown = -1;
+/** Сцена: { len, day: [от, до], lines: [[от, до, текст]…], eye, look: [[x,y,z]…], cast: [{ e, path, speed, yaw, anim, at }…] }; последната точка на камерата е обичайната зад героя. */
+export function createIntro({ root, camera, ents, ground, onEnd }) {
+  let t = -1, box = null, line = null, S = null, shown = -1;
   const skip = (e) => { if (t < 0) return; e?.preventDefault?.(); e?.stopPropagation?.(); end(); };
-  function end() { t = -1; removeEventListener('keydown', skip, true); root.classList.remove('in-intro'); const b = box; box = null; if (b) { b.classList.remove('on'); setTimeout(() => b.remove(), 700); } onEnd?.(); }
+  function end() { t = -1; removeEventListener('keydown', skip, true); root.classList.remove('in-intro'); (S?.cast || []).forEach((a, i) => ents.remove('scena' + i)); const b = box; box = null; if (b) { b.classList.remove('on'); setTimeout(() => b.remove(), 700); } onEnd?.(); }
+  function play() {
+    (S.cast || []).forEach((a, i) => {
+      const q = a.path ? walkAt(a.path, a.speed || 2.4, t - (a.at || 0)) : { x: a.x, z: a.z, yaw: a.yaw || 0, go: false }, anim = q.go ? a.anim || ((a.speed || 2.4) > 3 ? 'run' : 'walk') : a.rest || (a.path ? 'idle' : a.anim) || 'idle';
+      ents.setTransform('scena' + i, q.x, ground(q.x, q.z), q.z, q.yaw, anim, q.go ? a.speed || 2.4 : 0);
+    });
+  }
   return {
-    get on() { return t >= 0; },
-    start() {
-      if (t >= 0) return; ({ eye, look } = path()); LINES = lines(); t = 0; shown = -1;
+    get on() { return t >= 0; }, get len() { return S?.len || 0; },
+    start(scene) {
+      if (t >= 0) return; S = scene; t = 0; shown = -1;
+      S.cast?.forEach((a, i) => ents.spawn({ id: 'scena' + i, kind: 'player', name: '', hp: 100, maxHp: 100, level: 10, x: 0, z: 0, y: 0, yaw: 0, anim: 'idle', ...a.e })); play();
       box = document.createElement('div'); box.className = 'intro'; line = document.createElement('p'); const s = document.createElement('small'); s.textContent = T('Натисни, за да продължиш'); box.append(line, s);
       root.parentElement.append(box); root.classList.add('in-intro'); box.addEventListener('pointerdown', skip); addEventListener('keydown', skip, true); requestAnimationFrame(() => box?.classList.add('on'));
     },
     end, get at() { return t; }, set at(v) { t = v; },
-    /** Полетът е в утринна светлина; накрая небето догонва истинския час. */
-    time(ms, day) { const at = 0.34 * day, left = ((ms % day) - at + day) % day, k = Math.min(1, Math.max(0, (t - LEN + 3.5) / 3.3)); return ms - left * (1 - ease(k)); },
+    /** Часът на сцената; накрая небето догонва истинския. */
+    time(ms, day) { const at = (S.day[0] + (S.day[1] - S.day[0]) * smooth(clamp(t / (S.len - 3.5)))) * day, left = ((ms % day) - at + 2 * day) % day; return ms - left * (1 - smooth(clamp((t - S.len + 3.3) / 3.1))); },
     /** Връща true, докато камерата е нейна. goal = къде би стояла обичайната камера сега. */
     update(dt, goal) {
-      if (t < 0) return false; t += Math.min(dt, 0.05); if (t >= LEN) { end(); return false; }
-      const k = ease(t / LEN); eye[eye.length - 1] = goal.eye; look[look.length - 1] = goal.look;
+      if (t < 0) return false; t += Math.min(dt, 0.05); if (t >= S.len) { end(); return false; }
+      const k = ease(t / S.len), { eye, look } = S; eye[eye.length - 1] = goal.eye; look[look.length - 1] = goal.look; play();
       camera.position.set(...along(eye, k)); camera.lookAt(...along(look, k));
-      const i = LINES.findIndex(([a, b]) => t >= a && t < b); if (i !== shown) { shown = i; if (i >= 0) line.textContent = LINES[i][2]; line.classList.toggle('on', i >= 0); }
+      const i = S.lines.findIndex(([a, b]) => t >= a && t < b); if (i !== shown) { shown = i; if (i >= 0) line.textContent = S.lines[i][2]; line.classList.toggle('on', i >= 0); }
       return true;
     },
   };

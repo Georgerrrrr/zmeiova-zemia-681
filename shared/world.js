@@ -1,5 +1,6 @@
 // Светът: реалният релеф на България, води, области, пътища, селища, ресурси. Собственик: world-smith.
 // Без three, без DOM, без node модули. Север = -z, изток = +x, y нагоре.
+import { GRADOVE } from './gradove/ongal.js';
 import { WORLD_SEED, HEIGHT_SCALE } from './constants.js';
 import { GEO, BORDER, RIVERS, DEM_B64 } from './geodata.js';
 import { POIS, project } from './geo.js';
@@ -551,6 +552,8 @@ const LUMPS = {
       }
     };
     gates.forEach((g, i) => { const nx = i + 1 < gates.length ? gates[i + 1] : gates[0] + 2 * PI, e = (gw + 0.3) / Rw; seg(g + e, nx - e); add(c, 'gate_' + plan.wall, ...gx(g), g, gw * 2, D + 1.2, H + 3.4, { boxes: [[-gw + 0.2, 0, 2.6, 3], [gw - 0.2, 0, 2.6, 3]], v: R() }); });
+    const drawn = GRADOVE[c.id]; // начертан на ръка град (shared/gradove): нищо не се разполага случайно
+    if (drawn) { for (const [t, x, z, rot, w, d, h, o] of drawn.props) add(c, t, c.x + x, c.z + z, rot, w, d, h, { v: 0.5, ...o }); continue; }
     // сгради
     const fits = (x, z, r, gap = 1.6) => { const d = Math.hypot(x - c.x, z - c.z); if (d + r > Rw - 2.2 || d - r < plan.plaza) return false; if (roadDist(x, z) < r + 0.6) return false; for (const t of taken) if (Math.hypot(x - t.x, z - t.z) < r + t.r + gap) return false; return !(heightOnce(x, z) < 0.7); };
     const place = (t, tries, prefer) => {
@@ -588,7 +591,7 @@ const LUMPS = {
   for (const c of POI_LIST) if (c.kind === 'city') {
     const rn = Math.min(16, c.radius * 0.26), near2 = COLLIDERS.filter((q) => (q.x - c.x) ** 2 + (q.z - c.z) ** 2 < 2500), done = [], fns = c.start || c.id === 'pliska' ? ['workbench', 'loom', 'forge', 'cauldron', 'cooking'] : ['workbench', 'forge', 'cooking'];
     const hits = (x, z, r) => near2.some((q) => { if (q.r !== undefined) return Math.hypot(x - q.x, z - q.z) < q.r + r; const co = Math.cos(q.rot), si = Math.sin(q.rot), dx = x - q.x, dz = z - q.z; return Math.abs(dx * co - dz * si) < q.w / 2 + r && Math.abs(dx * si + dz * co) < q.d / 2 + r; });
-    fns.forEach((fn, i) => {
+    const own = GRADOVE[c.id]?.stations; fns.forEach((fn, i) => {
       const [w, d, h, round] = ST[fn], rs = Math.hypot(w, d) / 2 * (round ? 0.71 : 0.92), want = (i / (fns.length - 1) - 0.5) * 0.98; let best = null, bv = 1e9;
       for (let k = 0; k < 120; k++) for (let r = rn - 3.5; r <= rn + 6; r += 0.5) {
         const a = (k - 60) / 60 * PI, x = c.x + Math.sin(a) * r, z = c.z + Math.cos(a) * r, ab = Math.abs(a);
@@ -598,7 +601,7 @@ const LUMPS = {
         let ok = true; for (let q = rs + 0.7; q < r - 4 && ok; q += 0.6) ok = !hits(x - Math.sin(a) * q, z - Math.cos(a) * q, 0.55); if (!ok) continue; // права пътека до средата на площада
         bv = v; best = { x, z, a };
       }
-      if (!best) return; const { x, z, a } = best, rot = a + PI; done.push({ x, z, rs });
+      if (own) best = { x: c.x + own[fn][0], z: c.z + own[fn][1], a: own[fn][2] - PI }; if (!best) return; const { x, z, a } = best, rot = a + PI; done.push({ x, z, rs });
       add(c, 'st_' + fn, x, z, rot, w, d, h, { st: fn, v: 0.5, ...(round ? { round, r: w / 2 } : {}) }); STATIONS.push({ id: `${c.id}_${fn}`, fn, city: c.id, x, y: 0, z, rot });
     });
   }

@@ -9,6 +9,7 @@ import { interp, dashAt } from './core/interp.js';
 import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
 import { createIntro } from './core/intro.js';
+import { SCENES } from './core/sceni.js';
 import { step, groundAt } from './core/physics.js';
 import { horoPose } from '../shared/horo.js';
 import { rideRoute, ridePose } from '../shared/ride.js';
@@ -444,15 +445,12 @@ const live = new Set();
 bus.on('entAdd', (e) => { if (live.has(e.id)) ents.remove(e.id); live.add(e.id); ents.spawn(e); if (e.dead) e.anim = 'dead'; });
 bus.on('entUpd', (u) => ents.patch(u.id, u));
 bus.on('entDel', (id) => { live.delete(id); ents.remove(id); interp.remove(id); });
-/** Нов герой в първия град вижда началото веднъж: камерата идва откъм реката над вала. */
-const intro = createIntro({ root: $('ui'), camera, path: () => {
-  const c = home, v = POIS.ongal_val, s = POIS.romei_stan, up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z];
-  return { eye: [up(s.x + 85, s.z + 95, 26), up(s.x + 5, s.z + 62, 17), up(s.x - 55, s.z - 30, 24), up(v.x + 14, v.z + 34, 15), up(v.x + 4, v.z - 45, 19), [0, 0, 0]], look: [up(s.x, s.z + 40, 4), up(s.x - 70, s.z + 5, 4), up(v.x, v.z, 4), up(v.x, v.z - 25, 5), up(c.x, c.z, 5), [0, 0, 0]] };
-} });
+/** Нов герой в първия град вижда началото веднъж (sceni.js). */
+const intro = createIntro({ root: $('ui'), camera, ents, ground: heightAt });
 bus.on('enter', () => {
   const m = me(), key = 'introSeen'; if (m.level > 1 || m.xp || m.quests?.done?.length || m.quests?.active?.length || Math.hypot(state.pos.x - home.x, state.pos.z - home.z) > 90 || matchMedia('(prefers-reduced-motion:reduce)').matches) return;
   let seen = []; try { seen = JSON.parse(localStorage.getItem(key)) || []; } catch { /* без памет */ } if (seen.includes(m.name)) return;
-  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start();
+  try { localStorage.setItem(key, JSON.stringify([...seen, m.name].slice(-20))); } catch { /* без памет */ } intro.start(SCENES.nachalo());
 });
 let siege = 0, myId = null, downSeen = new Set();
 bus.on('reset', () => { for (const id of live) ents.remove(id); live.clear(); interp.clear(); if (myId != null) ents.remove(myId); for (const id of downSeen) world.setNodeAlive(id, true); downSeen.clear(); });
