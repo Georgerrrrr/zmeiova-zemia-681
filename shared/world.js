@@ -6,6 +6,7 @@ import { WORLD_SEED, HEIGHT_SCALE } from './constants.js';
 import { GEO, BORDER, RIVERS, DEM_B64 } from './geodata.js';
 import { POIS, project } from './geo.js';
 import { RELIEF } from './podkova-relief.js';
+import { hillAt, caveDig, under, isPool, POOL as CAVE_POOL, COVER } from './peshteri.js';
 import { OPEN_STARTS, isOpen, when } from './starts.js';
 import { rng, hash2, noise2, fbm, ridged, clamp, lerp, smooth } from './noise.js';
 export { POIS, CITIES, START_CITY } from './geo.js';
@@ -534,7 +535,18 @@ const VAL = { g: POIS.ongal_val.x, x: 0 };
   const X = VAL.x, r = ROADS.find((q) => q.from === 'ongal_val').p, near = r.reduce((a, q) => (q[1] > p.z + 16 && Math.hypot(q[0] - X, q[1] - p.z - 16) < Math.hypot(a[0] - X, a[1] - p.z - 16) ? q : a), r[r.length - 1]); // отвън до пътя за стражницата, отвътре до пътя за стана
   const line = relax(resample([[VAL.g, p.z - 34], [VAL.g + 30, p.z - 26], [X - 12, p.z - 20], [X, p.z - 12], [X, p.z + 12], near], 4), 2); addPath('ongal_val', line, smoothArr(line.map((q) => applyPads(applyRiver(applyRoad(natural(q[0], q[1]), q[0], q[1]), q[0], q[1]), q[0], q[1])), 4), 1.4); }
 /** Точната (небакната) височина. */
-const raw = (x, z) => { const y = applyEdge(applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
+const land = (x, z) => applyEdge(applyLakes(applyPads(applyRiver(applyRoad(natural(x, z), x, z), x, z), x, z), x, z), x, z); // без скалите с пещери
+const raw = (x, z) => { const y = caveDig(hillAt(land(x, z), x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
+/** Релефът отдалеч: скалата е цяла, изкопът на пещерата не личи. */
+export const heightFar = (x, z) => { const y = hillAt(land(x, z), x, z); return MOLES.length ? applyMoles(y, x, z) : y; };
+/** Скалата над пещерата: { d, y, roof, top } или null. grow = колко отвъд стената. */
+export const caveUnder = (x, z, grow = 0) => (x > DUNGEON_X ? null : under(x, z, land, grow));
+/** Вътре в пещерата ли е точката с височина y. */
+export const inCave = (x, z, y = -1e9) => { const c = caveUnder(x, z, 0.4); return !!c && y < c.roof + 0.5; };
+/** Скална стена за този, който е долу: 0,45 м от нея вече не се минава. */
+export const caveWall = (x, z) => { const c = caveUnder(x, z, COVER); return !!c && c.d > -0.45; };
+/** Земята под краката: върху скалата над пещерата се стои на нея, а отдолу на пода. */
+export function footAt(x, z, y) { const c = caveUnder(x, z, COVER); return c && y > c.top - 1.6 ? c.top : heightAt(x, z); }
 
 // ------------------------------------------------------------------ heightAt: 2 м решетка, бакната на плочки при нужда.
 // Мрежата на терена в рендера ползва същата решетка и същия диагонал: краката стъпват точно по нея.
@@ -570,6 +582,7 @@ export const heightRaw = raw;
 export function waterAt(x, z) {
   if (x > DUNGEON_X) return -Infinity;
   if (RV.at(x, z) && RV.e < 0) return RV.w;
+  if (isPool(x, z)) return caveUnder(x, z) && heightAt(x, z) < CAVE_POOL.level ? CAVE_POOL.level : -Infinity;
   const L = lakesNear(x, z); if (L) for (const l of L) if (lakeAt(l, x, z) < 1) return l.level;
   if ((x > -X0 || SEA[gi(x, z)] || D_SEA[gi(x, z)] < 24) && heightAt(x, z) < 0.02) return 0;
   return -Infinity;
@@ -863,7 +876,7 @@ for (const s of STATIONS) s.y = heightAt(s.x, s.z);
 for (const s of INNS) s.y = heightAt(s.x, s.z);
 /** Ханът, в който е точката (между стените), или null. */
 /** Таванът над (x,z): странноприемница или подземие; Infinity под открито небе. */
-export function ceilingAt(x, z) { if (x > DUNGEON_X) { const q = dungeonAt(x, z), o = q && roomAt(q.d, q.x, q.z); return o ? o.h : 4; } const n = innAt(x, z); return n ? n.y + n.wallH : Infinity; }
+export function ceilingAt(x, z) { if (x > DUNGEON_X) { const q = dungeonAt(x, z), o = q && roomAt(q.d, q.x, q.z); return o ? o.h : 4; } const n = innAt(x, z); if (n) return n.y + n.wallH; const c = caveUnder(x, z); return c ? c.roof : Infinity; }
 export function innAt(x, z, r = 0) { for (const n of INNS) { const dx = x - n.x, dz = z - n.z; if (dx * dx + dz * dz > 150) continue; const c = Math.cos(n.rot), s = Math.sin(n.rot); if (Math.abs(dx * c - dz * s) < n.w / 2 - r && Math.abs(dx * s + dz * c) < n.d / 2 - r) return n; } return null; }
 
 // ------------------------------------------------------------------ Ресурси
@@ -1061,7 +1074,7 @@ export function isWalkable(x, z) {
   if (x > DUNGEON_X) return !dungeonCollider(x, z, 0.45);
   if (!inBounds(x, z)) return false;
   const y = heightAt(x, z); if (waterAt(x, z) - y > 1.1) return false;
-  return slopeAt(x, z) <= MAX_WALK_SLOPE && !colliderAt(x, z, 0.45);
+  return !caveWall(x, z) && slopeAt(x, z) <= MAX_WALK_SLOPE && !colliderAt(x, z, 0.45);
 }
 
 // ------------------------------------------------------------------ Входове на подземия: {id, x, z, y, yaw} – порталът гледа към центъра на мястото, пред него е равно и свободно
