@@ -138,7 +138,7 @@ test('мобове: места, плячка, дарове', () => {
   for (const m of all(MOBS)) {
     assert.ok(m.regions.length, m.id); for (const r of m.regions) has(REGIONS, r, m.id); for (const p of m.poi || []) has(POIS, p, m.id);
     for (const p of m.poi || []) assert.ok(m.regions.includes(WORLD.regionAt(POIS[p].x, POIS[p].z)), `${m.id}: ${p} е в ${WORLD.regionAt(POIS[p].x, POIS[p].z)}`);
-    const guest = m.behavior === 'escort'; assert.ok(guest ? (m.count === 0 || m.poi) && !m.loot.length : m.boss || (m.dungeon ? m.count === 0 : m.count > 0), m.id); assert.ok(m.level[0] <= m.level[1] && m.level[1] <= MAX_LEVEL && m.hp > 0 && m.damage > 0 && (guest || m.xp > 0), m.id);
+    const guest = m.behavior === 'escort' || m.ally; assert.ok(guest ? (m.count === 0 || m.poi) && !m.loot.length : m.boss || (m.dungeon ? m.count === 0 : m.count > 0), m.id); assert.ok(m.level[0] <= m.level[1] && m.level[1] <= MAX_LEVEL && m.hp > 0 && m.damage > 0 && (guest || m.xp > 0), m.id);
     const R = m.regions.map((r) => REGIONS[r].level); assert.ok(m.dungeon || R.some((r) => m.level[1] >= r[0] - 1 && m.level[0] <= r[1] + 1), `${m.id}: ниво извън областта`);
     for (const l of m.loot) { has(ITEMS, l.item, m.id); assert.ok(l.chance > 0 && l.chance <= 1 && l.min >= 1 && l.max >= l.min, m.id); }
     for (const a of m.abilities || []) { has(ABILITIES, a.id, m.id); assert.ok(!ABILITIES[a.id].classId, m.id); }
@@ -232,7 +232,7 @@ test('куестове: препратки, изпълнимост, без ци�
       else if (o.kind === 'collect') { has(ITEMS, o.item, q.id); if (o.node) assert.ok(o.what && NODE_TYPES[o.node]?.drops.some((d) => d.item === o.item), q.id); assert.ok(got.has(o.item), q.id); }
       else if (o.kind === 'escort') { has(NPCS, o.npc, q.id); has(MOBS, o.mob, q.id); assert.equal(MOBS[o.mob].behavior, 'escort', q.id); has(POIS, o.to, q.id); assert.ok(!q.main || ['q_on_danube', 'q_ver_koli'].includes(q.id), `${q.id}: сагата не виси на ескорт`); }
       else if (o.kind === 'defend') { has(POIS, o.poi, q.id); assert.equal(o.count, o.waves.length); for (const [m, n] of o.waves.flat()) { has(MOBS, m, q.id); assert.ok(n > 0 && MOBS[m].behavior === 'hostile' && MOBS[m].level[0] <= q.level + 2, `${q.id}: ${m}`); } }
-      else if (o.kind === 'visit') has(POIS, o.poi, q.id); else if (o.kind === 'talk') has(NPCS, o.npc, q.id); else assert.fail(q.id);
+      else if (o.kind === 'visit') has(POIS, o.poi, q.id); else if (o.kind === 'dive') { has(POIS, o.poi, q.id); has(ITEMS, o.reed, q.id); const { waterAt, heightAt } = WORLD, x = POIS[o.poi].x + o.dx, z = POIS[o.poi].z + o.dz; assert.ok(waterAt(x, z) - heightAt(x, z) > 2, `${q.id}: плитко за гмуркане`); } else if (o.kind === 'talk') has(NPCS, o.npc, q.id); else assert.fail(q.id);
     }
     if (q.rewards.choice) { assert.deepEqual(Object.keys(q.rewards.choice).sort(), Object.keys(CLASSES).sort(), q.id); for (const [c, l] of Object.entries(q.rewards.choice)) { assert.equal(new Set(l).size, 2, q.id); for (const i of l) { has(ITEMS, i, q.id); wearable(CLASSES[c], ITEMS[i]); assert.ok(ITEMS[i].slot && ITEMS[i].level <= q.level, `${q.id}: ${i}`); } } }
     if (q.main) for (const r of q.requires) assert.ok(QUESTS[r].main, `${q.id}: сагата зависи от страничен куест ${r}`);
@@ -249,7 +249,7 @@ test('поръки: само убиване, събиране, посещени�
     for (const o of q.objectives) if (o.kind === 'collect') assert.ok(!made.has(o.item) || start.has(o.item), `${q.id}: ${o.item} се изработва`);
     assert.doesNotMatch(q.text, /изработ|построй|занаятите/i, q.id);
   }
-  assert.deepEqual(Object.keys(count).sort(), ['collect', 'defend', 'escort', 'kill', 'talk', 'visit']); assert.ok(count.escort >= 6);
+  assert.deepEqual(Object.keys(count).filter((k) => k !== 'dive').sort(), ['collect', 'defend', 'escort', 'kill', 'talk', 'visit']); assert.ok(count.escort >= 6);
   const regions = new Set();
   for (const q of all(QUESTS)) for (const o of q.objectives) if (o.kind === 'escort') {
     const g = NPCS[o.npc], c = POIS[g.city], to = POIS[o.to], [fx, fz] = o.from; assert.equal(o.npc, q.giver, q.id); regions.add(MOBS[o.mob].regions[0]);
@@ -272,7 +272,7 @@ test('поръки: само убиване, събиране, посещени�
 test('чанти: пет размера, навсякъде по малко, в Лудогорие най-много, малките и при търговците', () => {
   const bags = all(ITEMS).filter((i) => i.type === 'bag'); assert.deepEqual(bags.map((b) => b.slots), [6, 8, 10, 12, 16]);
   const chance = (m) => m.loot.filter((l) => ITEMS[l.item].type === 'bag').reduce((n, l) => n + l.chance, 0), avg = (r) => { const l = all(MOBS).filter((m) => m.regions.includes(r) && !m.dungeon && !m.boss && !m.elite && m.behavior === 'hostile'); return l.reduce((n, m) => n + chance(m) * m.count, 0) / l.reduce((n, m) => n + m.count, 0); };
-  for (const m of all(MOBS)) if (m.behavior !== 'escort' && !(m.dungeon && !m.elite && !m.boss)) assert.ok(chance(m) > 0, m.id);
+  for (const m of all(MOBS)) if (m.behavior !== 'escort' && !m.ally && !(m.dungeon && !m.elite && !m.boss)) assert.ok(chance(m) > 0, m.id);
   for (const r in REGIONS) if (!['sea', 'ludogorie', ...OPEN_STARTS.map((s) => s.id)].includes(r)) assert.ok(avg('ludogorie') > avg(r) * 2, `${r}: ${avg(r)}`);
   for (const n of all(NPCS)) if (n.role === 'vendor') for (const b of ['bag_6', 'bag_8']) assert.ok(n.vendor.some((v) => v.item === b), n.id);
 });
@@ -426,7 +426,7 @@ test('новите места: стълбици, по две двойки на �
   const chance = (m) => m.loot.filter((l) => SMALL.has(ITEMS[l.item].slot) && !['rare', 'epic', 'blue'].includes(l.pick)).reduce((n, l) => n + l.chance, 0);
   for (const m of all(MOBS)) assert.ok(chance(m) <= (m.boss ? 0.5 : m.elite && !m.dungeon ? 0.61 : m.dungeon ? 0.05 : 0.151), `${m.id}: ${chance(m)}`);
   // чести < редки < водачи: и за предмет, и за син предмет
-  const good = (m, k) => m.loot.filter((l) => l.pick === k).reduce((n, l) => n + l.chance, 0), wild = all(MOBS).filter((m) => m.behavior !== 'escort' && m.behavior !== 'passive' && !m.dungeon && !m.boss).sort((a, b) => b.count - a.count), plain = wild.filter((m) => !m.elite);
+  const good = (m, k) => m.loot.filter((l) => l.pick === k).reduce((n, l) => n + l.chance, 0), wild = all(MOBS).filter((m) => m.behavior !== 'escort' && !m.ally && m.behavior !== 'passive' && !m.dungeon && !m.boss).sort((a, b) => b.count - a.count), plain = wild.filter((m) => !m.elite);
   for (const k of ['small', 'blue']) { plain.forEach((m, i) => assert.ok(good(m, k) > 0 && (!i || good(m, k) >= good(plain[i - 1], k) - 1e-9), `${m.id}: ${k}`)); const top = Math.max(...plain.map((m) => good(m, k))); for (const m of wild) if (m.elite) assert.ok(good(m, k) > top * 2, `${m.id}: ${k}`); }
   for (const m of wild) for (const l of m.loot) if (l.pick === 'blue') { assert.equal(ITEMS[l.item].quality, 2); assert.ok(ITEMS[l.item].level <= m.level[1] + 8, `${m.id}: ${l.item}`); }
 });

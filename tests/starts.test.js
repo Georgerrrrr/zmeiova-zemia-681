@@ -70,7 +70,7 @@ test('земите: всеки вижда първо своята, чуждит�
   for (const s of OPEN_STARTS) { assert.deepEqual(litLands([], s.id), [s.land]); assert.equal(nextLand([], s.id).id, s.land); assert.equal(nextLand([s.land], s.id).id, 'pliska'); }
   assert.deepEqual(litLands(['ongal', 'pliska'], 'ongal').filter((id) => !OPEN_STARTS.some((s) => s.land === id)), ['pliska']);
 });
-for (const file of ['starts-slav', 'starts-veregava']) test('включено начало на славяните: ' + file, () => {
+for (const file of ['starts-slav', 'starts-veregava', 'veregava-dah']) test('включено начало на славяните: ' + file, () => {
   const r = spawnSync(process.execPath, ['--import', './tests/starts-on.mjs', `tests/${file}.mjs`], { cwd: new URL('..', import.meta.url), encoding: 'utf8', env: { ...process.env, START_ON: KIN_START.slav.ready ? '' : 'slav', NODE_TEST_CONTEXT: '' } });
   assert.equal(r.status, 0, (r.stdout + r.stderr).slice(-3000)); assert.match(r.stdout, /готово: \d+/);
 });

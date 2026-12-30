@@ -129,7 +129,7 @@ const ui = {
   'живот': 'health', 'запас': 'resource', 'сила': 'power', 'броня': 'armor', 'критичен удар': 'critical hit', 'издръжливост': 'stamina', 'възстановяване': 'regeneration', 'скорост': 'speed',
   'нанесени щети': 'damage dealt', 'понесени щети': 'damage taken', 'лечение': 'healing', 'презареждане': 'cooldown', 'бързина на удара': 'attack speed',
   'Обикновен': 'Common', 'Добър': 'Fine', 'Рядък': 'Rare', 'Епичен': 'Epic', 'Легендарен': 'Legendary',
-  'Изработи: ': 'Craft: ', 'Построй: ': 'Build: ', 'Стигни до: ': 'Reach: ', 'Говори с ': 'Talk to ',
+  'Изработи: ': 'Craft: ', 'Построй: ': 'Build: ', 'Стигни до: ': 'Reach: ', 'Гмурни се край: ': 'Dive by: ', 'Враговете идат!': 'The enemies are coming!', 'Проходът удържа!': 'The pass holds!', 'Говори с ': 'Talk to ',
   'Килийски ръкав': 'Chilia Branch', 'Струма': 'Struma', 'Дунав': 'Danube', 'Марица': 'Maritsa', 'Тунджа': 'Tundzha', 'Искър': 'Iskar', 'Огоста': 'Ogosta', 'Янтра': 'Yantra', 'Камчия': 'Kamchiya', 'Арда': 'Arda',
   // ---------- карти на предмети и умения ----------
   '{damage}–{damage2} щети': '{damage}–{damage2} damage', 'Бързина {speed} сек': 'Speed {speed} s', ', обхват {range} м': ', range {range} m', '{dps} щети в секунда{range}': '{dps} damage per second{range}',

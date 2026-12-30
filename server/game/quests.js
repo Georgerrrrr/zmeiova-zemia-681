@@ -7,6 +7,9 @@ import { NPCS } from '../../shared/data/npcs.js';
 import { own, isInt, within } from './util.js';
 import { countItem, exchange } from './inventory.js';
 import { tx } from './text.js';
+import { waterAt } from '../../shared/world.js';
+
+const REED = 3.6; // м от повърхността до стъпалата, докъдето стига тръстиката
 
 export const MAX_ACTIVE = 20;
 const ESCORT_SHARE = 60;
@@ -14,7 +17,7 @@ const need = (o) => o.count || 1;
 /** Предметите за избор на този клас или null. */
 const picksOf = (p, q) => q.rewards?.choice?.[p.classId]?.filter((id) => own(ITEMS, id)) || null;
 
-const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e', defend: 'd' }; // събирането се смята от раницата
+const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e', defend: 'd', dive: 'g' }; // събирането се смята от раницата
 const keyOf = (o) => (LETTER[o.kind] ? LETTER[o.kind] + ':' + (o.mob ?? o.poi ?? o.npc) : '-');
 export const questKeys = (id) => QUESTS[id].objectives.map(keyOf);
 /** Целите отпреди записът да ги помни сам (версия 1): по тях старият напредък намира мястото си. */
@@ -72,6 +75,12 @@ export function installQuests(G) {
     if (changed) { world.dirty(p, 'quests'); G.refreshQuests(p); }
   };
 
+  // --- гмуркане: главата е под водата на самото място
+  const diving = (p) => { for (const a of p.quests.active) { const q = QUESTS[a.id], i = q.objectives.findIndex((o) => o.kind === 'dive'); if (i >= 0 && a.progress[i] < 1) return q.objectives[i]; } return null; };
+  /** Дишаш ли през тръстика: с поръката, с тръстика в раницата и не по-дълбоко от нея. */
+  G.reedBreath = (p) => { const o = diving(p); return !!o && countItem(p.inventory, o.reed) > 0 && waterAt(p.x, p.z) - p.y < REED; };
+  G.diveTick = (p) => { const o = diving(p); if (!o || p.dead || !G.isUnder(p)) return; const c = POIS_[o.poi]; if (Math.hypot(p.x - c.x - o.dx, p.z - c.z - o.dz) < o.r && countItem(p.inventory, o.reed) > 0) G.questEvent(p, 'dive', o.poi); };
+
   // --- съпровождане: пътникът е на мобовете, поръката е тук
   const escortOf = (q) => q.objectives.find((o) => o.kind === 'escort');
   const walking = (p, id) => { for (const e of world.entities.values()) if (e.escort === id && e.owner === p.id && !e.dead) return e; return null; };
@@ -91,8 +100,8 @@ export function installQuests(G) {
     if (p.dead || p.ride || p.dungeon) return;
     for (const a of p.quests.active) if (!a.ready) QUESTS[a.id].objectives.forEach((o, i) => { if (o.kind === 'defend' && a.progress[i] < need(o) && within(p, POIS_[o.poi], POIS_[o.poi].radius)) world.ai?.startDefend?.(a.id, o, i, a.progress[i]); });
   };
-  world.defendDone = (who, D) => { for (const p of who) { const a = activeOf(p, D.id); if (!a) continue; a.progress[D.at] = Math.min(need(D.o), a.progress[D.at] + 1); world.dirty(p, 'quests'); G.refreshQuests(p); if (a.progress[D.at] >= need(D.o)) { world.toast(p, tx('Валът удържа!'), 'boss'); world.emit({ k: 'siege', on: false }, p.x, p.z); } else world.toast(p, tx('Отблъснахте ги. Поеми дъх, идат пак.'), 'quest'); } };
-  world.defendNote = (who, what, D) => { for (const p of who) { if (what === 'start') world.toast(p, tx('Ромеите идат!'), 'boss'); else world.toast(p, tx('Вълна {n} от {all}', { n: D.wave + 1, all: D.o.waves.length }), 'boss'); } if (who.length) world.emit({ k: 'siege', on: true, n: D.wave + 1 }, D.c.x, D.c.z); };
+  world.defendDone = (who, D) => { for (const p of who) { const a = activeOf(p, D.id); if (!a) continue; a.progress[D.at] = Math.min(need(D.o), a.progress[D.at] + 1); world.dirty(p, 'quests'); G.refreshQuests(p); if (a.progress[D.at] >= need(D.o)) { world.toast(p, D.o.allies ? tx('Проходът удържа!') : tx('Валът удържа!'), 'boss'); world.emit({ k: 'siege', on: false }, p.x, p.z); } else world.toast(p, tx('Отблъснахте ги. Поеми дъх, идат пак.'), 'quest'); } };
+  world.defendNote = (who, what, D) => { for (const p of who) { if (what === 'start') world.toast(p, D.o.allies ? tx('Враговете идат!') : tx('Ромеите идат!'), 'boss'); else world.toast(p, tx('Вълна {n} от {all}', { n: D.wave + 1, all: D.o.waves.length }), 'boss'); } if (who.length) world.emit({ k: 'siege', on: true, n: D.wave + 1 }, D.c.x, D.c.z); };
 
   /** Къде живее всеки вид: групите се смятат веднъж, местата не се менят. За помощника на картата. */
   const mobAreas = new Map();

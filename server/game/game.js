@@ -379,7 +379,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
   // ---------- бавни проверки (2 пъти в секунда) ----------
   const isRested = (p) => inSafeZone(p.x, p.z);
   function slowTick(p) {
-    G.horoTick(p); G.tradeTick(p); G.duelTick(p); G.breathTick(p);
+    G.horoTick(p); G.tradeTick(p); G.duelTick(p); G.breathTick(p); G.diveTick(p);
     if (p.dead) return;
     const foods = p.foods.length; let changed = false;
     if (foods) { p.foods = p.foods.filter((f) => f.until > world.now); if (p.foods.length !== foods) { changed = true; world.dirty(p, 'foods'); } }

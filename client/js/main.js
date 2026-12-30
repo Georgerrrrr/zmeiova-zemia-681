@@ -242,7 +242,7 @@ function updateCamera(dt) {
 
 // ---------- действия ----------
 const casting = { moveSent: false };
-const hostile = (e) => e && !e.dead && e.anim !== 'dead' && (e.kind === 'mob' ? !e.escort && MOBS[e.mob]?.behavior !== 'escort' && (MOBS[e.mob]?.behavior !== 'passive' || e.id === state.targetId) : e.kind === 'player' && state.duel?.with.id === e.id ? srvNow() >= state.duel.start : e.kind === 'player' && e.pvp && me().pvp && !state.party?.some((q) => q.id === e.id));
+const hostile = (e) => e && !e.dead && e.anim !== 'dead' && (e.kind === 'mob' ? !e.escort && !MOBS[e.mob]?.ally && MOBS[e.mob]?.behavior !== 'escort' && (MOBS[e.mob]?.behavior !== 'passive' || e.id === state.targetId) : e.kind === 'player' && state.duel?.with.id === e.id ? srvNow() >= state.duel.start : e.kind === 'player' && e.pvp && me().pvp && !state.party?.some((q) => q.id === e.id));
 const dist = (e) => Math.hypot(e.x - body.x, e.z - body.z);
 let tabSeen = [];
 let tabAt = 0;
