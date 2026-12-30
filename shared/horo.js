@@ -9,19 +9,19 @@ const s = (foot, act, d = 0) => ({ foot, act, d }); // d: метри надяс�
 /** tick: най-малката част на такта в секунди; bar: ударите в един такт, в такива части; steps: по една стъпка на удар, цяла фраза. */
 export const HOROS = [
   // тичане надясно с кръстосване, подскоци, двоен тропот, пак тичане и висок скок с ритник
-  { id: 'pravo', tick: BEAT / 3, bar: [3, 3], steps: [
+  { id: 'pravo', hit: [6, 10], tick: BEAT / 3, bar: [3, 3], steps: [
     s('r', 'step', 0.62), s('l', 'cross', 0.62), s('r', 'step', 0.62), s('l', 'cross', 0.62), s('r', 'hop', 0.3), s('l', 'hop', -0.2), s('r', 'stamp'), s('l', 'stamp'),
     s('r', 'step', 0.62), s('l', 'cross', 0.62), s('r', 'jump', 0.25), s('l', 'kick')] },
   // 5/8: накуцваща крачка, къса и дълга; четири такта надясно, два назад, тропот и ритник
-  { id: 'paydushko', tick: 0.125, bar: [2, 3], steps: [
+  { id: 'paydushko', hit: [12, 15], tick: 0.125, bar: [2, 3], steps: [
     s('l', 'cross', 0.3), s('r', 'step', 0.5), s('l', 'cross', 0.3), s('r', 'step', 0.5), s('l', 'cross', 0.3), s('r', 'step', 0.5), s('l', 'cross', 0.3), s('r', 'step', 0.5),
     s('l', 'step', -0.26), s('r', 'cross', -0.4), s('l', 'step', -0.26), s('r', 'cross', -0.4), s('l', 'stamp'), s('r', 'stamp'), s('l', 'hop'), s('r', 'kick')] },
   // 7/8: три ситни на такт, последната е дълга; два такта пътуват, два се надиграват на място
-  { id: 'rachenitsa', tick: 0.118, bar: [2, 2, 3], steps: [
+  { id: 'rachenitsa', hit: [8, 11], tick: 0.118, bar: [2, 2, 3], steps: [
     s('r', 'step', 0.34), s('l', 'cross', 0.34), s('r', 'step', 0.5), s('l', 'cross', 0.34), s('r', 'step', 0.34), s('l', 'cross', 0.5),
     s('r', 'hop'), s('l', 'hop'), s('r', 'stamp'), s('l', 'hop'), s('r', 'hop'), s('l', 'stamp')] },
   // 9/8: четири удара, последният е дълъг; напред, подскоци с ритник, назад и тропот
-  { id: 'daychovo', tick: 0.112, bar: [2, 2, 2, 3], steps: [
+  { id: 'daychovo', hit: [7, 12, 15], tick: 0.112, bar: [2, 2, 2, 3], steps: [
     s('r', 'step', 0.36), s('l', 'cross', 0.36), s('r', 'step', 0.36), s('l', 'cross', 0.5), s('r', 'step', 0.36), s('l', 'hop'), s('r', 'hop'), s('l', 'kick'),
     s('l', 'step', -0.3), s('r', 'cross', -0.3), s('l', 'step', -0.3), s('r', 'hop'), s('l', 'stamp'), s('r', 'stamp'), s('l', 'hop'), s('r', 'kick')] },
 ];
@@ -44,6 +44,19 @@ export function horoBeat(h, now) {
 export function beatSec(H, t) {
   const n = H.steps.length, p = Math.floor(t / n), r = t - p * n, b = Math.min(n - 1, Math.floor(r)); return p * H.sec + H.at[b] + (H.at[b + 1] - H.at[b]) * (r - b);
 }
+// ---------- тропотът: кой пази такта ----------
+export const HIT_WINDOW = 170, HIT_LAG = 700; // ms: колко може да сбъркаш; колко може да закъснее съобщението
+export const KRAG_REACH = 10, KRAG_MAX = 10;  // метри извън кръга; най-много степени
+/** Кога (ms) идва тропот номер i, броен от началото на хорото. */
+export const hitAt = (h, i) => { const H = horoOf(h), n = H.hit.length, p = Math.floor(i / n); return h.t0 + (p * H.sec + H.at[H.hit[i - p * n]]) * 1000; };
+/** Най-близкият тропот до момент t. */
+export function nearHit(h, t) {
+  const H = horoOf(h), n = H.hit.length; let i = Math.max(0, Math.floor((t - h.t0) / 1000 / H.sec) * n - 1);
+  while (Math.abs(hitAt(h, i + 1) - t) <= Math.abs(hitAt(h, i) - t)) i++;
+  return { i, off: t - hitAt(h, i) };
+}
+/** Най-голямата сила според това колко души пазят такта. */
+export const kragCap = (n) => (n < 1 ? 0 : n === 1 ? 1 : Math.min(KRAG_MAX, n + 1));
 /** Изминато надясно от началото, в метри: коренът се мести, докато кракът е във въздуха. */
 export function horoDist(h, now) {
   const H = horoOf(h), { beat, k, phrase } = horoBeat(h, now); let d = phrase * H.travel;

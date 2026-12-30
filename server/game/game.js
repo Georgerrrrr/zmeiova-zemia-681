@@ -187,7 +187,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
     inventory: (p) => p.inventory, bags: (p) => p.bags, baseSlots: (p) => p.baseSlots, breath: (p) => G.breathOf(p), equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, attacking: (p) => !!p.attacking, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, lands: (p) => p.lands, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
-    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : p.pick ? { ability: 'gather', start: p.pick.start, end: p.pick.end } : netCast(p.cast)), blessAt: (p) => (p.ring ? p.horoFrom + HORO_MS : 0), bind: (p) => G.homeOf(p), start: (p) => p.start, seen: (p) => p.seen || '', ride: (p) => p.ride || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, fly: (p) => !!p.fly, horo: (p) => p.horo || null, pvp: (p) => p.pvp, target: (p) => p.target,
+    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : p.pick ? { ability: 'gather', start: p.pick.start, end: p.pick.end } : netCast(p.cast)), blessAt: (p) => (p.ring ? p.horoFrom + HORO_MS : 0), bind: (p) => G.homeOf(p), start: (p) => p.start, seen: (p) => p.seen || '', ride: (p) => p.ride || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, fly: (p) => !!p.fly, horo: (p) => p.horo || null, horoHeat: (p) => (p.ring && p.horoHeat) || null, pvp: (p) => p.pvp, target: (p) => p.target,
   };
   const SELF_KEYS = Object.keys(SELF);
   const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
@@ -307,10 +307,10 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     if (!p.target) world.combat.setAttack(p, false);
     if (p.target !== (m.id ?? null)) world.dirty(p, 'target'); // без ехо: при закъснение то връщаше старата цел след бърз Tab
   });
-  G.on('attack', { state: 'game' }, (s, m) => { if (m.on === true) G.dismount(s.player); world.combat.setAttack(s.player, m.on === true); });
+  G.on('attack', { state: 'game' }, (s, m) => { if (m.on === true) { G.dismount(s.player); G.horoStop(s.player); } world.combat.setAttack(s.player, m.on === true); });
   G.on('cast', { state: 'game' }, (s, m) => {
     if (!knowsAbility(s.player, m.ability)) return s.error(tx('Още не владееш това умение.'));
-    G.dismount(s.player);
+    G.dismount(s.player); G.horoStop(s.player);
     world.combat.cast(s.player, m.ability, typeof m.tgt === 'string' ? m.tgt : undefined);
   });
   G.on('cancelCast', { state: 'game' }, (s) => { G.mountStop(s.player); G.pickStop(s.player); world.combat.cancelCast(s.player); });
@@ -417,7 +417,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     set(e, 'anim', e.dead ? 'dead' : e.blocking ? 'block' : e.anim || 'idle');
     set(e, 'hp', Math.ceil(e.hp)); set(e, 'maxHp', e.maxHp); set(e, 'level', e.level); set(e, 'target', e.target ?? null);
     set(e, 'auras', auraKey(e), netAuras); set(e, 'cast', e.cast ? e.cast.ability + e.cast.start : null, (x) => netCast(x.cast));
-    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'sheathed', !!e.sheathed); set(e, 'ride', !!e.ride); set(e, 'pvp', e.pvp); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); { const v = Math.round(e.res), was = e._net.res; if (was === undefined || seq - e._ch.res >= SNAP_HZ || Math.abs(v - was) * 5 > e.maxRes || (!v && was)) set(e, 'res', v); } set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
+    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'sheathed', !!e.sheathed); set(e, 'ride', !!e.ride); set(e, 'pvp', e.pvp); set(e, 'hpow', e.horo && e.horoPow || 0); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); { const v = Math.round(e.res), was = e._net.res; if (was === undefined || seq - e._ch.res >= SNAP_HZ || Math.abs(v - was) * 5 > e.maxRes || (!v && was)) set(e, 'res', v); } set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
   }
   function fullEnt(e, mark, loot) {
     const o = { id: e.id, kind: e.kind, name: e.name, ...e._net };

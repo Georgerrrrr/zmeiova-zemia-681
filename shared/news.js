@@ -5,6 +5,7 @@ export const NEWS = [
   { v: '0.3.76', date: '2026-12-31',
     added: [['На изток от Онгъла се издига Каменната глава: скала, на която можеш да се качиш', 'East of Ongal rises the Stone Head: a great rock you can climb'],
       ['Под нея има пещера, в която се влиза пеша: светещи гъби, подземно езеро, прилепи, малък главатар и скрито съкровище', 'Beneath it lies a cave you walk straight into: glowing mushrooms, an underground lake, bats, a small boss and a hidden treasure'],
+      ['Хорото е сила: натискай скок точно на тропота. Колкото повече хора пазят такта заедно, толкова по-малко щети поемат всички наблизо, дори насред бой', 'The horo is power: press jump right on the stamp. The more people keep the beat together, the less damage everyone nearby takes, even in the middle of a fight'],
       ['Три нови поръки от билкарката Млада в Рибарското селище', 'Three new quests from Mlada the herbalist in the fishing village']] },
   { v: '0.3.75', date: '2026-12-30',
     added: [['Краят на света по суша е висок отвесен бряг, а не невидима стена', 'The edge of the world on land is a tall sheer bluff instead of an invisible wall']],

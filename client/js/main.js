@@ -12,7 +12,7 @@ import { createInput } from './core/input.js';
 import { createIntro } from './core/intro.js';
 import { SCENES } from './core/sceni.js';
 import { step, groundAt } from './core/physics.js';
-import { horoPose } from '../shared/horo.js';
+import { horoPose, nearHit, HIT_WINDOW } from '../shared/horo.js';
 import { rideRoute, ridePose } from '../shared/ride.js';
 import { createRobbers } from './core/razboynici.js';
 import { DUNGEONS, dungeonAt, dungeonOrigin } from '../shared/dungeons.js';
@@ -93,7 +93,7 @@ const now = () => performance.now(), srvNow = () => Date.now() + state.timeOffse
 function playerAsEnt() {
   const m = me(), equip = {};
   for (const k in m.equipment || {}) if (m.equipment[k]) equip[k] = m.equipment[k].item;
-  return { id: m.id, kind: 'player', self: true, horo: m.horo || null, name: m.name, race: m.race, classId: m.classId, look: m.look, equip, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.pos.yaw,
+  return { id: m.id, kind: 'player', self: true, horo: m.horo || null, hpow: m.horoHeat?.[1] || 0, name: m.name, race: m.race, classId: m.classId, look: m.look, equip, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.pos.yaw,
     anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, sheathed: !!m.sheathed, ride: !!m.ride, pvp: m.pvp };
 }
 function auraMods() {
@@ -281,7 +281,9 @@ function castAbility(id) {
   stopGather(); casting.moveSent = false;
   net.send({ t: 'cast', ability: id, tgt: isLife(tgt) ? null : tgt ?? null });
 }
-function jump() { if (dash || me()?.dead || body.under) return; emoteSit = false; if ((body.grounded || body.swimming) && myStamina() > K.STAMINA.jump && !auraMods().stop) { body.vy = K.JUMP_V; body.grounded = false; if (body.swimming) { body.vy = 4; body.swimming = false; body.y += 0.3; } } }
+/** В хорото скокът е тропот: сървърът брои кой е в такта. */
+function tropot(h) { const at = srvNow(), { i, off } = nearHit(h, at), ok = Math.abs(off) <= HIT_WINDOW; net.send({ t: 'horoHit', at }); bus.emit('tropot', { ok, i, off }); audio.play(ok ? 'tropot' : 'tropot_miss'); }
+function jump() { const h = me()?.horo; if (h && horoOff !== h.t0 && !me().dead) return tropot(h); if (dash || me()?.dead || body.under) return; emoteSit = false; if ((body.grounded || body.swimming) && myStamina() > K.STAMINA.jump && !auraMods().stop) { body.vy = K.JUMP_V; body.grounded = false; if (body.swimming) { body.vy = 4; body.swimming = false; body.y += 0.3; } } }
 function doDodge() {
   const m = me(); if (!m || m.dead || dodge || dash || m.mounted || !body.grounded || myStamina() < K.STAMINA.dodge || auraMods().stop || auraMods().root) return;
   const a = input.axis(); let dx, dz;
@@ -505,7 +507,7 @@ bus.on('ev', (e) => {
   if (e.k === 'death' && e.id === state.targetId) setAttack(false);
   if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
 });
-const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'sheathed', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'ride']);
+const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'sheathed', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'horoHeat', 'ride']);
 bus.on('self', (keys) => { if (keys.includes('sheathed')) audio.play(me().sheathed ? 'sheathe' : 'unsheathe', null, { gain: 0.8 }); if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } else if (keys.includes('attacking')) attacking = !!me().attacking; });
 // сигнали за боя: интерфейсът и звукът само слушат (договор §16)
 const FAIL = { no_mana: 'res', range: 'range', cooldown: 'cd', no_target: 'target', facing: 'face', stunned: 'other', rooted: 'other', cant: 'other', stamina: 'other' };

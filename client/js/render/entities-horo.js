@@ -1,6 +1,6 @@
 /** Право хоро: стъпалата стъпват по shared/horo.js и стоят на място, ръцете се допират до съседите, водачът върти кърпа. */
 import * as THREE from 'three';
-import { horoPose, horoBeat, beatSec } from '../../../shared/horo.js';
+import { horoPose, horoBeat, beatSec, nearHit, KRAG_REACH, KRAG_MAX } from '../../../shared/horo.js';
 import { setOf } from './entities-horo-set.js';
 import { Geo, smooth, lerp } from './models-geo.js';
 import { L, bodyMaterial } from './models-mat.js';
@@ -60,7 +60,7 @@ export function horoPoseBody(o, P, dt, w, now) {
 
 /** Общата грижа за хорото: кой с кого е хванат, къде е тялото, кърпите. */
 export function createHoro({ scene, ents, vfx, say }) {
-  const rings = new Map(), cloths = new Map(), v = new THREE.Vector3(); let any = false;
+  const glow = createGlow(scene), rings = new Map(), cloths = new Map(), v = new THREE.Vector3(); let any = false;
   const key = (h) => h.x.toFixed(2) + '/' + h.z.toFixed(2) + '/' + h.t0;
   /** Прах от тропота и „И-ху!“ на всяка втора фраза. */
   function stamp(o, h, now, ground) {
@@ -83,12 +83,27 @@ export function createHoro({ scene, ents, vfx, say }) {
       for (const o of ents.values()) if (o.hw && o.hh2?.still) o.hasL = o.hasR = false;
     },
     /** След позите: кърпата в ръката на водача. */
-    end(dt) {
+    end(dt, now) {
+      glow.update(dt, now, rings);
       if (!any && !cloths.size) return; let n = 0; for (const o of ents.values()) { if (!o.hw || o.hw < 0.35 || !o.h || o.hasR || o.dist > 45 || n >= 4 || o.hh2.slot > 0 && !o.hh2.still) continue; n++; let c = cloths.get(o.id); if (!c) cloths.set(o.id, c = kerchief(scene)); c.used = 1; o.h.pose.point(10, -0.10, -0.03, 0.02, v); v.multiplyScalar(o.M.scale).add(o.h.mesh.position); const a = o.yawS, x = v.x * C(a) + v.z * S(a), z = v.z * C(a) - v.x * S(a); v.set(x, v.y, z).add(o.g.position); c.update(dt, v, 1); }
       for (const [id, c] of cloths) { if (!c.used) { c.dispose(); cloths.delete(id); } c.used = 0; }
     },
     get rings() { return rings; },
   };
+}
+
+// ---------- живият кръг ----------
+/** Светещ купол над хорото: колкото по-силен е кръгът, толкова по-ярък; на всеки тропот по него минава вълна. */
+function createGlow(scene) {
+  const geo = new THREE.SphereGeometry(1, 40, 14, 0, PI * 2, 0, PI / 2), all = new Map();
+  const make = () => { const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uA: { value: 0 }, uT: { value: 0 }, uB: { value: 9 } },
+    vertexShader: 'varying vec3 vP;varying float vF;void main(){vP=position;vec4 q=modelViewMatrix*vec4(position,1.);vF=1.-abs(dot(normalize(normalMatrix*normal),normalize(-q.xyz)));gl_Position=projectionMatrix*q;}',
+    fragmentShader: 'uniform float uA,uT,uB;varying vec3 vP;varying float vF;void main(){float a=atan(vP.x,vP.z);float w=.5+.5*sin(a*12.+uT*.7+vP.y*9.)*sin(a*5.-uT*.5);float low=pow(1.-clamp(vP.y,0.,1.),5.);float wave=smoothstep(.10,0.,abs(vP.y-uB*.9))*max(0.,1.-uB);float k=(low*(.22+.30*w)+pow(vF,3.)*.10+wave*.30)*uA;gl_FragColor=vec4(mix(vec3(1.,.45,.12),vec3(1.,.86,.45),w)*k,k);}' })); m.frustumCulled = false; m.renderOrder = 13; scene.add(m); return { m, a: 0 }; };
+  return { update(dt, now, rings) {
+    for (const g of all.values()) g.want = 0;
+    for (const [K, r] of rings) { const o = r.find(Boolean), p = o?.e.hpow || 0; if (!p) continue; let g = all.get(K); if (!g) { if (all.size > 3) continue; all.set(K, g = make()); } const h = o.hh2; if (!h) continue; g.want = 0.35 + 0.65 * p / KRAG_MAX; g.h = h; const R = h.r + KRAG_REACH; g.m.position.set(h.x, o.g.position.y - 0.6, h.z); g.m.scale.set(R, R * 0.55, R); }
+    for (const [K, g] of all) { g.a = damp(g.a, g.want, 2.5, dt); if (!g.want && g.a < 0.01) { scene.remove(g.m); g.m.material.dispose(); all.delete(K); continue; } const u = g.m.material.uniforms, { off } = nearHit(g.h, now); u.uA.value = g.a; u.uT.value = (now % 1e6) / 1000; u.uB.value = off >= 0 ? off / 900 : 9; }
+  } };
 }
 
 // ---------- кърпа ----------

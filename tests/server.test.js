@@ -709,3 +709,15 @@ test('пробни играчи: само админ, влизат един по
   c.receive({ t: 'admin', op: 'bots', n: 0 }); assert.equal(game.bots(), 0); assert.equal(game.world.players.size, 2);
   c.receive({ t: 'admin', op: 'bots', n: 7 }); run(10000); assert.equal(game.bots(), 7); clock.t += 15 * 60e3; run(500); assert.equal(game.bots(), 0, 'отиват си сами'); assert.equal(tests.length, 14); assert.ok(tests[0].meters > 5 && tests[0].seconds > 5); assert.equal(tests.reduce((q, t) => q + t.back, 0), 0, 'сървърът не ги връща'); game.save(); assert.ok(!/"bot/.test(st.json));
 });
+
+test('живият кръг: общият такт пази всички наблизо, и в бой; без такт няма сила', async () => {
+  const { hitAt, nearHit, kragCap, HOROS } = await import('../shared/horo.js'), { run, client, clock, world } = setup(), L = ['Първан', 'Вторан', 'Третан'].map((n, i) => client().enter('krag' + i, n).at(wild.x + i, wild.z)), out = client().enter('krag9', 'Гледан').at(wild.x + 6, wild.z), far = client().enter('krag8', 'Далечко').at(wild.x + 60, wild.z);
+  for (const H of HOROS) for (const b of H.hit) assert.match(H.steps[b].act, /stamp|kick|jump/);
+  const krag = (c) => c.p.auras.find((a) => a.aura === 'horo_krag')?.stacks || 0, mods = (c) => world.combat.modsOf(c.p).damageTaken, sent = new Set();
+  const beat = (ms, who, off = 0) => { for (let t = 0; t < ms; t += 50) { run(50); const R = L[0].p.horo; if (!R) continue; const q = nearHit(R, clock.t - off); if (q.off >= 0 && q.off < 50 && !sent.has(R.t0 + '/' + q.i)) { sent.add(R.t0 + '/' + q.i); for (const c of who) c.send({ t: 'horoHit', at: clock.t }); } } };
+  for (const c of L) c.send({ t: 'emote', id: 'dance' }); assert.equal(L[2].p.ring, L[0].p.ring); beat(20000, []); assert.equal(krag(out), 0, 'само стоене в кръга не дава сила');
+  beat(30000, L.slice(0, 2)); assert.equal(krag(out), kragCap(2), 'двама пазят такта, третият не пречи'); beat(30000, L); assert.equal(krag(out), kragCap(3)); assert.equal(krag(L[0]), kragCap(3)); assert.equal(krag(far), 0); assert.ok(Math.abs(mods(out) - 0.98 ** kragCap(3)) < 1e-9);
+  L[0].p.combatUntil = clock.t + 8000; beat(6000, L); assert.ok(L[0].p.horo, 'който пази такта, не изпада от боя'); out.p.combatUntil = clock.t + 5000; out.send({ t: 'emote', id: 'dance' }); assert.equal(out.p.ring, L[0].p.ring, 'и в бой се хващаш в жив кръг'); far.p.combatUntil = clock.t + 5000; far.send({ t: 'emote', id: 'dance' }); assert.equal(far.p.horo, null);
+  L[1].send({ t: 'attack', on: true }); assert.equal(L[1].p.horo, null, 'който удря, пуска ръцете'); L[0].send({ t: 'horoHit', at: clock.t + 5000 }).send({ t: 'horoHit', at: 'x' }).send({ t: 'horoHit' });
+  beat(25000, L, 400); assert.equal(krag(L[0]), 0, 'извън такта силата угасва');
+});

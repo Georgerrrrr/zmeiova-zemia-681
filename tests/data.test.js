@@ -104,7 +104,7 @@ test('умения и аури', () => {
   }
   for (const i of all(ITEMS)) if (i.potion?.aura) { has(AURAS, i.potion.aura, i.id); used.add(i.potion.aura); }
   for (const t of all(TALENTS)) if (t.proc?.aura) used.add(t.proc.aura);
-  used.add('horo_blessing'); assert.equal(AURAS.horo_blessing.duration, 1800); // дава се от хорото на сървъра
+  used.add('horo_blessing'); used.add('horo_krag'); assert.equal(AURAS.horo_blessing.duration, 1800); // дава се от хорото на сървъра
   for (const u of all(AURAS)) {
     assert.ok(used.has(u.id), `аура без източник: ${u.id}`); assert.ok(u.duration > 0 && u.maxStacks >= 1, u.id);
     for (const k in u.mods || {}) oneOf(k, ['damageDealt', 'damageTaken', 'speed', 'attackSpeed', 'healingDone'], u.id); for (const k in u.add || {}) oneOf(k, ['armor', 'crit', 'power', 'hpRegen', 'block', 'parry'], u.id);
