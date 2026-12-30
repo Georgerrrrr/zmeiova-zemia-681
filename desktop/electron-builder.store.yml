@@ -2,10 +2,10 @@
 extends: electron-builder.yml
 productName: ZemiaNaZmeiove # пътят до изпълнимия файл в пакета; името пред хората е displayName
 appx:
-  identityName: RAYNINO.681LandofDragons
+  identityName: RAYNINO.307778BD9F1DD
   publisher: CN=7231C25C-1435-482A-BF2E-81F467482C81
   publisherDisplayName: RAYNINO
-  displayName: '681: Land of Dragons'
+  displayName: '681 Land of Dragons'
   applicationId: LandOfDragons
   backgroundColor: '#1a0f07'
   languages: [en-US, bg-BG]

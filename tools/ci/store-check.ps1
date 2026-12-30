@@ -7,8 +7,8 @@ $cer = Join-Path $env:RUNNER_TEMP 'proba.cer'; Export-Certificate -Cert $cert -F
 & $bin.FullName sign /fd SHA256 /sha1 $cert.Thumbprint $copy; if ($LASTEXITCODE) { throw 'подписът не стана' }
 Import-Module Appx -UseWindowsPowerShell -WarningAction SilentlyContinue
 Add-AppxPackage -Path $copy
-$p = Get-AppxPackage RAYNINO.681LandofDragons; if (-not $p) { throw 'пакетът не се инсталира' }
-Write-Host "инсталиран: $($p.PackageFullName)"; if ($p.PackageFamilyName -ne 'RAYNINO.681LandofDragons_ds4669e9vdpcm') { throw "друго семейство: $($p.PackageFamilyName)" }
+$p = Get-AppxPackage RAYNINO.307778BD9F1DD; if (-not $p) { throw 'пакетът не се инсталира' }
+Write-Host "инсталиран: $($p.PackageFullName)"; if ($p.PackageFamilyName -ne 'RAYNINO.307778BD9F1DD_ds4669e9vdpcm') { throw "друго семейство: $($p.PackageFamilyName)" }
 # пускане с аргументи през самия Windows, както от менюто Старт
 Add-Type @'
 using System; using System.Runtime.InteropServices;
@@ -27,4 +27,4 @@ $id = [Pusni]::Go("$($p.PackageFamilyName)!LandOfDragons", '--remote-debugging-p
 node tools/ci/store-check.mjs "$env:LOCALAPPDATA\Packages\$($p.PackageFamilyName)" offline; $code = $LASTEXITCODE
 Get-Process ZemiaNaZmeiove -ErrorAction SilentlyContinue | Stop-Process -Force; Remove-NetFirewallRule -DisplayName proba-bez-net
 if ($code) { exit $code }
-Get-AppxPackage RAYNINO.681LandofDragons | Remove-AppxPackage; Write-Host 'маха се чисто'
+Get-AppxPackage RAYNINO.307778BD9F1DD | Remove-AppxPackage; Write-Host 'маха се чисто'
