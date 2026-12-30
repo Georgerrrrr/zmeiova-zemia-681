@@ -2,7 +2,7 @@
 
 *Обновено на 29 декември 2026. The English text is below.*
 
-681: Земя на змейове е безплатна игра. В нея няма реклами, покупки, статистика или проследяване. Издател: „Земя на змейове“. Връзка с нас: zemya681@agentmail.to. Писмата до този адрес и адресът, от който пишеш, се пазят от услугата AgentMail (САЩ), за да ти отговорим. Можеш да поискаш да ги изтрием.
+681: Земя на змейове е безплатна игра. В нея няма реклами, покупки, статистика или проследяване. Издател: „Земя на змейове“; в Microsoft Store играта е „681: Land of Dragons“ с издател RAYNINO. Връзка с нас: zemya681@agentmail.to. Писмата до този адрес и адресът, от който пишеш, се пазят от услугата AgentMail (САЩ), за да ти отговорим. Можеш да поискаш да ги изтрием.
 
 ## Какво остава на твоя компютър
 - Името на акаунта, героите, твоите светове и настройките. Паролата не се пази: има само разбъркан отпечатък, по който тя се проверява. Избереш ли да те помни, ключът за вход се пази шифрован от системата.
@@ -54,7 +54,7 @@
 
 *Updated on 29 December 2026.*
 
-681: Land of the Zmey is a free game. It has no ads, purchases, analytics or tracking. Publisher: „Земя на змейове“ (Land of the Zmey). Contact: zemya681@agentmail.to. Messages sent there, and the address you write from, are stored by the AgentMail service (USA) so that we can answer you. You can ask us to delete them.
+681: Land of the Zmey is a free game. It has no ads, purchases, analytics or tracking. Publisher: „Земя на змейове“ (Land of the Zmey); in the Microsoft Store the game is "681: Land of Dragons", published by RAYNINO. Contact: zemya681@agentmail.to. Messages sent there, and the address you write from, are stored by the AgentMail service (USA) so that we can answer you. You can ask us to delete them.
 
 ## What stays on your computer
 - Your account name, heroes, your own worlds and settings. Your password is not stored: there is only a scrambled fingerprint used to check it. If you choose to be remembered, the sign-in key is stored encrypted by your system.

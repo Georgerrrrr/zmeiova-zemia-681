@@ -1,0 +1,71 @@
+# Пакет за Microsoft Store: сглобява го, инсталира го като от магазина и влиза в играта. Не пипа изданието за играчите.
+name: Пакет за Microsoft Store
+# Щом „Инсталатор за Windows“ издаде версия от main, същата се сглобява и за магазина и сама се праща за проверка от Microsoft (работата „prati“).
+# Пращането иска първото ръчно качване да е излязло и четирите тайни да са в настройките на хранилището (docs/STORE.md). Без тях само се сглобява.
+on:
+  workflow_dispatch:
+  workflow_run: { workflows: ['Инсталатор за Windows'], types: [completed], branches: [main] }
+  push: { branches: [microsoft-store, claude/store-paket] }
+permissions: { contents: read }
+concurrency: { group: 'store-${{ github.event_name }}', cancel-in-progress: false }
+jobs:
+  store:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: windows-latest
+    timeout-minutes: 40
+    env: { CSC_IDENTITY_AUTO_DISCOVERY: 'false' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: '${{ github.event.workflow_run.head_sha || github.sha }}' } # точно издадената версия
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm --prefix desktop ci
+      - name: Сглобяване
+        shell: bash
+        run: |
+          v=$(node -e "import('./shared/news.js').then((m) => console.log(m.NEWS[0].v))")
+          export Z681_STORE=$v Z681_ENGINE=store
+          cd desktop && node fetch-tunnel.mjs win
+          npx electron-builder --win appx --publish never -c electron-builder.store.yml -c.extraMetadata.version=1.${v#*.} -c.directories.output=../dist/store
+          for f in ../dist/store/*.appx; do mv "$f" "${f%.appx}.msix"; done # същият формат; инструментът на Microsoft приема само .msix
+      - uses: actions/upload-artifact@v4
+        with: { name: Microsoft-Store, path: dist/store/*.msix, retention-days: 30, compression-level: 0, if-no-files-found: error }
+      - name: Инсталиране и игра
+        shell: pwsh
+        run: |
+          npm install --no-save --no-package-lock playwright-core
+          ./tools/ci/store-check.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: store-snimki, path: dist/ci/*, retention-days: 14, if-no-files-found: ignore }
+  prati:
+    needs: store
+    if: github.event_name == 'workflow_run'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      TENANT: ${{ secrets.AZURE_AD_TENANT_ID }}
+      SELLER: ${{ secrets.SELLER_ID }}
+      CLIENT: ${{ secrets.AZURE_AD_APPLICATION_CLIENT_ID }}
+      SECRET: ${{ secrets.AZURE_AD_APPLICATION_SECRET }}
+      PRODUCT: ${{ vars.STORE_PRODUCT_ID }}
+    steps:
+      - id: ima
+        shell: bash
+        run: |
+          if [ -n "$TENANT" ] && [ -n "$SELLER" ] && [ -n "$CLIENT" ] && [ -n "$SECRET" ] && [ -n "$PRODUCT" ]; then echo ok=1 >> "$GITHUB_OUTPUT"; else echo "::notice::Store: още не е свързан, пакетът само е сглобен (docs/STORE.md)"; fi
+      - uses: actions/download-artifact@v4
+        if: steps.ima.outputs.ok
+        with: { name: Microsoft-Store, path: paket }
+      - uses: microsoft/microsoft-store-apppublisher@v1.4
+        if: steps.ima.outputs.ok
+      - name: Пращане към Microsoft
+        if: steps.ima.outputs.ok
+        shell: pwsh
+        run: |
+          msstore reconfigure --tenantId $env:TENANT --sellerId $env:SELLER --clientId $env:CLIENT --clientSecret $env:SECRET
+          if ($LASTEXITCODE) { throw 'входът в Partner Center не стана' }
+          $f = (Get-ChildItem paket/*.msix)[0].FullName
+          msstore publish $f -id $env:PRODUCT
+          if ($LASTEXITCODE) { throw 'Microsoft не прие пакета: най-често предишната версия още се проверява. Пусни работата отново по-късно или изчакай следващата версия.' }
