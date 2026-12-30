@@ -18,7 +18,7 @@ export const POIS = Object.fromEntries([
   P('ongal_zasada', 'Скритият стан', 'Скритият стан', 'landmark', 28.4171, 45.3270, 20, { level: 8, hub: true }),
   P('ongal_brod', 'Бродът', 'Бродът', 'landmark', 28.5051, 45.3129, 18, { level: 8, hub: true }),
   P('romei_stan', 'Ромейският стан', 'Ромейският стан', 'camp', 28.5572, 45.2890, 40, { level: 8 }),
-  P('ongal_koli', 'Колите с хляба', 'Колите с хляба', 'camp', 28.6078, 45.2664, 18, { level: 8 }),
+  P('ongal_koli', 'Колите с хляба', 'Колите с хляба', 'camp', 28.6078, 45.2664, 24, { level: 8 }),
   P('noviodunum', 'Новиодунум', 'Исакча', 'landmark', 28.46, 45.262, 34, { level: 9 }),
   P('ongal_podkova', 'Подковата', 'Подковата', 'landmark', 28.4604, 45.2161, 22, { level: 9, hub: true }),
   P('ongal_porta', 'Портата на „Подковата“', 'Портата на „Подковата“', 'landmark', 28.4928, 45.2248, 11, { level: 9 }),
