@@ -1,0 +1,73 @@
+// Изиграване на гръбнака (първите 30 минути) в истинския свят: един герой с обикновени ръце върви, бие се, качва се, пази огъня. Без пренасяне и без чужда помощ.
+import { createGame } from '../server/game/game.js';
+import { abilityFor } from '../shared/formulas.js';
+import { ABILITIES, AURAS, CLASSES, ITEMS, NPCS, QUESTS } from '../shared/data/index.js';
+import { POIS, heightAt, isWalkable, footAt, waterAt } from '../shared/world.js';
+import { FALLEN, GNEZDO, spineZ } from '../shared/rebra.js';
+import { OGAN, PATEKA } from '../shared/nachalo.js';
+
+export const CLASS = ['warrior', 'ranger', 'priest', 'mage', 'rogue', 'berserker'], PASS = 'tri-dumi-tuk1';
+const RANGED = new Set(['mage', 'priest', 'ranger']), LOAD = 6000, TALK = 6000; // светът се зарежда; четене на прозорец
+export const NAMES = { warrior: 'Кубрат', ranger: 'Радой', priest: 'Росица', mage: 'Велизар', rogue: 'Звезда', berserker: 'Огнян' };
+export function make(json = null, clock = { t: 1_700_000_000_000 }) {
+  const store = { json, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p }, game = createGame({ storage: store, now: () => clock.t });
+  const w = { store, game, world: game.world, clock, run(ms, each) { for (let i = 0; i < ms; i += 50) { clock.t += 50; each?.(); game.tick(); } },
+    join(user, classId, { race = 'slav', name = NAMES[classId], old = false } = {}) {
+      const log = [], conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: user, close() {} }), last = (t) => log.findLast((m) => m.t === t);
+      conn.receive({ t: 'auth', mode: old ? 'login' : 'register', user, pass: PASS }); if (!old) conn.receive({ t: 'createChar', name, race, classId, look: { sex: 'm' } });
+      const id = (last('chars') || last('authOk')).chars[0].id; conn.receive({ t: 'enter', charId: id }); const p = [...game.world.players.values()].find((x) => x.charId === id);
+      return { p, log, last, conn, send: (m) => conn.receive(m), scenes: () => log.filter((m) => m.t === 'ev').flatMap((m) => m.list).filter((e) => e.k === 'scena').map((e) => e.id) };
+    } };
+  return w;
+}
+/** Един играч: step() решава какво да прави през следващите 50 ms. */
+export function bot(w, c, classId) {
+  const { world } = w, { p } = c, t0 = world.now, far = RANGED.has(classId), M = { deaths: 0, hit: 0, egg: 0, baby: 0, end: 0 }, kit = CLASSES[classId].abilities.map((id) => abilityFor(ABILITIES[id], p.talents));
+  let side = 1, react = 0, drank = 0, wait = t0 + LOAD, moved = 0, ate = 0;
+  const put = (x, z) => { p.x = x; p.z = z; p.y = Math.max(footAt(x, z, p.y + 0.6), waterAt(x, z) - 1.6); p.anim = 'run'; };
+  const go = (x, z) => { const d = Math.hypot(x - p.x, z - p.z); if (d < 0.7) return true; const s = Math.min(d, 5.2 * 0.05 * world.combat.modsOf(p).speed), a0 = Math.atan2(x - p.x, z - p.z); for (const k of [0, 0.7, 1.4, 2.1, -0.7, -1.4]) { const nx = p.x + Math.sin(a0 + k * side) * s, nz = p.z + Math.cos(a0 + k * side) * s; if (!isWalkable(nx, nz)) continue; if (k < 0) side = -side; p.yaw = a0; put(nx, nz); break; } return false; };
+  const eat = (food) => { const i = p.inventory.findIndex((s) => s && (food ? ITEMS[s.item].food : s.item.startsWith('potion_heal'))); if (i >= 0) c.send({ t: 'use', inv: i }); };
+  const foes = () => [...world.entities.values()].filter((e) => e.kind === 'mob' && !e.dead && !e.escort && e.owner == null && (e.siege || e.target === p.id) && Math.hypot(e.x - p.x, e.z - p.z) < 60).sort((a, b) => (b.target === p.id) - (a.target === p.id) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
+  function fight(m) {
+    const t = world.now, mods = world.combat.modsOf(p), d = Math.hypot(m.x - p.x, m.z - p.z); p.yaw = Math.atan2(m.x - p.x, m.z - p.z); p.anim = 'idle'; if (!p.attacking) world.combat.setAttack(p, true, m); else p.target = m.id;
+    if (m.cast && ABILITIES[m.cast.ability]?.area && d < 7 && !p.cast) return go(p.x - (m.x - p.x), p.z - (m.z - p.z));
+    if (!mods.stunned && !mods.rooted && !p.cast && d > (far ? 22 : 2.4)) go(m.x, m.z); if (p.hp < p.maxHp * 0.35 && t > drank + 1500) { drank = t; eat(false); }
+    if (mods.stunned || p.cast || t < p.gcdUntil || t < react) return; react = t + 350; const hurt = p.hp / p.maxHp;
+    const a = kit.filter((a) => a.level <= p.level).sort((a, b) => b.level - a.level).find((a) => { if (a.cost > p.res || p.cooldowns[a.id] > t) return false; const f = a.effects, au = AURAS[f[0].aura]; if (au?.stealth || f.some((e) => e.kind === 'taunt') || f.some((e) => e.kind === 'charge') && d < 5) return false; if (a.target === 'ally' || a.target === 'self') { if (f[0].kind === 'heal') return hurt < 0.45; if (au?.tick?.heal || au?.mods?.damageTaken < 1 && !au.mods.damageDealt) return hurt < 0.65; if (f.some((e) => e.kind === 'blink')) return d < 4; return a.area || d < 18; } return a.area?.center !== 'caster' || d <= Math.min(a.area.radius, 20); });
+    if (a) world.combat.cast(p, a.id, a.target === 'ally' ? p.id : m.id);
+  }
+  const npc = (id) => [...world.entities.values()].find((e) => e.npc === id), dist = (o) => Math.hypot(o.x - p.x, o.z - p.z);
+  const talk = (id, then) => { const e = npc(id); if (dist(e) > 3) return go(e.x, e.z + 1.5); if (wait < world.now) { c.send({ t: 'interact', id: e.id }); then?.(); wait = world.now + TALK; } };
+  // по косата и падналото ребро: x на стана + отместване
+  const O = POIS.ongal, HEAD = [[O.x + 142, spineZ(O.x + 142)]], ALONG = []; for (let x = O.x + 147; x <= FALLEN.x; x += 5) ALONG.push([x, spineZ(x)]); ALONG.push([FALLEN.x, FALLEN.z + 1.2]);
+  const direct = (x, z) => { const d = Math.hypot(x - p.x, z - p.z); if (d < 0.8) return true; const s = Math.min(d, 4.5 * 0.05); p.yaw = Math.atan2(x - p.x, z - p.z); put(p.x + (x - p.x) / d * s, p.z + (z - p.z) / d * s); return false; };
+  let trail = null; const follow = (pts) => { if (!trail || trail.key !== pts) { trail = { key: pts, i: 0 }; } while (trail.i < pts.length && direct(...pts[trail.i])) trail.i++; return trail.i >= pts.length; };
+  const UP = [...ALONG, [FALLEN.x1, FALLEN.z1], [GNEZDO.x, GNEZDO.z]], DOWN = [...UP].reverse().concat(HEAD), onBones = () => p.x > O.x + 143 && Math.abs(p.z - O.z + 12) < 45;
+  function step() {
+    if (!M.hit && p.damageDone) M.hit = world.now - t0; const q = (id) => p.quests.active.find((a) => a.id === id);
+    if (p.dead) { if (!p.wasDown) { p.wasDown = true; M.deaths++; } c.send({ t: 'respawn' }); if (!p.dead) p.wasDown = false; trail = null; return; }
+    if (world.now < t0 + LOAD) return; if (!moved) { moved = 1; p.loading = 0; }
+    if (!M.egg && p.yaytse) M.egg = world.now - t0; if (!M.baby && p.zmeyche) M.baby = world.now - t0; if (!M.end && p.quests.done.includes('q_n_polet')) { M.end = world.now - t0; return; }
+    if (p.ride) return; const m = foes()[0], near = m && dist(m);
+    if (m && (m.target === p.id && !onBones() || near < (far ? 28 : 14))) { if (!M.hit && near < (far ? 24 : 3.2)) M.hit = world.now - t0; return fight(m); }
+    if (p.hp < p.maxHp * 0.7 && p.combatUntil <= world.now) { if (world.now > ate) { ate = world.now + 20000; eat(true); } if (p.hp < p.maxHp * 0.5) return; }
+    if (q('q_n_rog')) return q('q_n_rog').ready ? talk('ohsun', () => c.send({ t: 'quest', op: 'complete', id: 'q_n_rog', pick: 0 })) : go(POIS.ongal_val.x + 1, POIS.ongal_val.z - 4);
+    if (p.inventory.some((s) => s?.item.startsWith('on_') && ITEMS[s.item].slot === 'weapon')) c.send({ t: 'equip', inv: p.inventory.findIndex((s) => s?.item.startsWith('on_')) });
+    if (q('q_n_senkya')) { if (!q('q_n_senkya').progress[0]) return go(PATEKA.x, PATEKA.z); return onBones() ? follow(UP) : go(...HEAD[0]); }
+    if (q('q_n_gnezdo')) return onBones() ? follow(UP) : go(...HEAD[0]);
+    if (onBones()) return follow(DOWN); trail = null;
+    if (q('q_n_ogan') && !q('q_n_ogan').progress[0]) return talk('tamira');
+    if (q('q_n_ime') && M.baby && !p.zmeyche.name) c.send({ t: 'zmeyche', op: 'name', name: 'Искра' });
+    if (q('q_n_polet') && !p.zmeyche.name && world.now - p.awake > 12000) c.send({ t: 'zmeyche', op: 'name', name: 'Искра' });
+    if (q('q_n_ogan') || q('q_n_ime') || q('q_n_polet')) return go(OGAN.x + 2, OGAN.z + 2);
+    if (!M.end && world.now > wait) talk('ohsun', () => c.send({ t: 'quest', op: 'accept', id: 'q_n_senkya' }));
+  }
+  return { p, M, step, get done() { return !!M.end; } };
+}
+/** Сам герой от раждането до края на полета. */
+export function spineRun(classId, seed, max = 30 * 60e3) {
+  let r = seed * 7919 + 1; const rnd = Math.random; Math.random = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
+  try { const w = make(), c = w.join('igrach' + seed, classId), b = bot(w, c, classId), t0 = w.clock.t; while (!b.done && w.clock.t - t0 < max) w.run(50, b.step);
+    const s = (v) => Math.round(v / 1000); return { hit: s(b.M.hit), egg: s(b.M.egg), baby: s(b.M.baby), end: s(b.M.end), deaths: b.M.deaths, level: b.p.level, xp: b.p.xp, at: b.p.quests.active.map((a) => a.id + ':' + a.progress).join(), scenes: c.scenes().length };
+  } finally { Math.random = rnd; }
+}
