@@ -1,7 +1,7 @@
 // Поръки: първите 30 минути. Гръбнакът (spine) е само за нови герои, q_n_dar е за всички от преди него.
 // Обсадата зад вала е от изворите (Теофан, Никифор). Нощният удар, змеицата, яйцата и змейчето са измислени за играта.
 // auto = завършва сама, next = какво идва веднага след нея, day = кой час вижда екранът на този играч (сървърният час не се пипа).
-import { carry, choose, defend, Q, visit } from './kit.js';
+import { carry, defend, Q, visit } from './kit.js';
 import { OGAN_AT, PATEKA_AT } from '../../nachalo.js';
 
 const spine = (q, xp, extra) => Object.assign(q, { spine: true, start: 'ongal', rewards: { ...q.rewards, xp } }, extra);
@@ -10,10 +10,13 @@ const take = (poi, sec, what) => ({ kind: 'take', poi, sec, what });
 const egg = (npc) => ({ ...carry(npc, 'Топлото яйце'), hold: true });
 const FIRE = { ...OGAN_AT, place: 'Крайният огън' };
 
-export default [
-  spine(choose(Q('q_n_rog', 1, 'Рогът', 'ohsun', [], [{ ...defend('ongal_val', 0, [['ongal_podpalvach', 2]], [['ongal_stratiot', 3]]), first: 9000, say: 'val', scena: 'n_zmeitsa' }], 0.5, 'potion_heal_1:2',
+/** Оръжие по избор: другото, с което класът може да се бие, а където няма, наметало. */
+const ARMS = { warrior: ['on_sword', 'on_axe'], berserker: ['on_axe', 'on_cape'], ranger: ['on_bow', 'on_cape'], rogue: ['on_dagger', 'on_sword'], mage: ['on_staff', 'on_dagger'], priest: ['on_staff', 'on_cape'] };
+
+const LIST = [
+  spine(Q('q_n_rog', 1, 'Рогът', 'ohsun', [], [{ ...defend('ongal_val', 0, [['ongal_podpalvach', 2]], [['ongal_stratiot', 3]]), first: 9000, say: 'val', scena: 'n_zmeitsa' }], 0.5, 'potion_heal_1:2',
     'Чу ли рога? Ромеите лазят към портата, а половината ми хора още си търсят обувките. Ти си буден. Застани до мен и не пускай никого вътре.',
-    'Видя ли я и ти? Крилете ѝ скриха луната, а ромеите захвърлиха и щитовете. Който е стоял прав тази нощ, не стои с празни ръце. Избери.', true), ['weapon', 'offhand_n']), 150, { day: 0.93 }),
+    'Видя ли я и ти? Крилете ѝ скриха луната, а ромеите захвърлиха и щитовете. Който е стоял прав тази нощ, не стои с празни ръце. Избери.', true), 150, { day: 0.93 }),
   spine(Q('q_n_senkya', 1, 'Сянката над стана', 'ohsun', ['q_n_rog'], [{ ...defend('ongal', 2.35, [['ongal_podpalvach', 2]]), ...PATEKA_AT, place: 'Пътеката към Ребрата', first: 600, say: 'pateka' }, visit('ongal_rebra')], 0.4, '',
     'Кацна при Змейските ребра, на изток, над лимана. Видях я да пада, не да каца. Двама от онези побягнаха натам от страх и сега ще удрят всеки, който мине. Тичай, преди да я намерят те.',
     'Това не са скали. Това са ребра. А горе, по падналото, свети нещо топло.', true), 110, { day: 0.2, auto: true, next: 'q_n_gnezdo' }),
@@ -33,3 +36,5 @@ export default [
     'Чакай, теб те търсех. Змеица остави две яйца в гнездото на Змейските ребра, на изток над лимана. Едното бие като сърце и не дава на никого от нас да го вземе. Качи се по падналото ребро. После го донеси на крайния огън, на изток от юртите.',
     'Излюпи се и гледа само теб. Значи теб е чакало. Дай му име, когато си готов.', true), { auto: true, fresh: false }),
 ];
+LIST[0].rewards.choice = ARMS;
+export default LIST;

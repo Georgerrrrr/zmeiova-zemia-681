@@ -110,7 +110,7 @@ export function installAdmin(G) {
       const q = world.players.get(m.id); if (!q?.charId || q === p || G.names.get(q.name.toLowerCase()) !== q.charId) return s.error(tx('Няма такъв герой в играта.'));
       let n; for (let i = 0; i < 200; i++) { n = randomName(q.race, q.look?.sex, 'bg'); if (!G.names.has(n.toLowerCase())) break; n = null; } if (!n) return;
       const old = q.name, c = G.chars.get(q.charId); G.names.delete(old.toLowerCase()); G.names.set(n.toLowerCase(), q.charId);
-      for (const o of new Set([q, c])) if (o) { o.name = n; delete o.trueName; }
+      for (const o of new Set([q, c])) if (o) { o.name = n; delete o.trueName; if (o.zmeyche) o.zmeyche.name = null; } world.dirty(q, 'zmeyche');
       world.toast(p, tx('{old} вече се казва {name}.', { old, name: n }), 'info'); world.toast(q, tx('Името на героя ти беше сменено заради нарушени правила. Вече е {name}.', { name: n }), 'info');
     },
     kill(s, p) { const e = world.entities.get(p.target); if (e?.kind === 'mob' && !e.dead) world.combat.dealDamage(p, e, e.maxHp * 50, {}); },

@@ -1,5 +1,6 @@
 // Отбрана на място: вълни от врагове, докато има защитници с поръка за него. Общо за всички наоколо, не за всеки поотделно.
 import { dist2d, yawTo } from './combat-util.js';
+import { spotOf } from '../../shared/nachalo.js';
 
 export const DEFEND = { near: 62, rest: 9000, first: 5000, lost: 20000, from: [40, 52] };
 /** Общата тежест на вълна за сам герой: два слаби врага са колкото един равен. С всеки защитник расте. */
@@ -13,7 +14,7 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
   /** Герой с тази цел е на мястото. at = коя поред цел е. Вече започната отбрана го приема в движение. */
   function start(id, o, at, wave) {
     if (live.has(id) || !POIS[o.poi]) return;
-    const c = POIS[o.poi]; live.set(id, { id, o, at, c, wave: Math.min(wave || 0, o.waves.length - 1), foes: [], next: world.now + DEFEND.first, seen: world.now, fighting: false });
+    const c = spotOf(o, POIS); live.set(id, { id, o, at, c, wave: Math.min(wave || 0, o.waves.length - 1), foes: [], next: world.now + (o.first ?? DEFEND.first), seen: world.now, fighting: false });
     world.defendNote?.(team(live.get(id)), 'start', live.get(id));
   }
   const alive = (e) => !e.dead && world.entities.get(e.id) === e;

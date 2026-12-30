@@ -16,6 +16,8 @@ import { addItem, bagSlots, sanitizeInv } from './inventory.js';
 import { questKeys, restoreQuests } from './quests.js';
 import { TALENT_VER } from './migrate.js';
 import { talentPointsAt, TALENT_GATE } from '../../shared/formulas.js';
+import { firstQuest } from './zmeyche.js';
+import { heightAt, isWalkable } from '../../shared/world.js';
 import { tx } from './text.js';
 
 const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u;
@@ -87,15 +89,18 @@ export function installAccounts(G) {
   /** changed: само ако има разлика, за да не прекъсва създаването на герой. */
   G.sendChars = (s, changed) => { const l = summary(s.account), sig = JSON.stringify(l); if (changed && sig === s.charsSig) return; s.charsSig = sig; s.send({ t: 'chars', chars: l }); };
 
-  function newChar(acc, { name, race, classId, look }) {
+  /** До самото място: двама нови не се появяват един в друг. */
+  const nearSpot = (x, z) => { for (let i = 0; i < 12; i++) { const a = Math.random() * 6.28, r = Math.random() * 3, X = x + Math.sin(a) * r, Z = z + Math.cos(a) * r; if (isWalkable(X, Z)) return { x: X, y: heightAt(X, Z), z: Z }; } return G.findSpot(x, z); };
+  /** spine: истински нов герой минава през гръбнака; пробните играчи не. */
+  function newChar(acc, { name, race, classId, look }, spine = false) {
     const cls = CLASSES[classId], begin = startOf({ start: startForRace(race) }), city = POIS_[begin.id], inv = new Array(BASE_SLOTS).fill(null), equipment = {};
     for (const s of EQUIP_SLOTS) equipment[s] = own(ITEMS, cls.startEquip?.[s]) ? { item: cls.startEquip[s] } : null;
     for (const { item, qty } of cls.startItems || []) addItem(inv, item, qty);
-    const spot = G.findSpot(city.x, city.z), first = own(NPCS, giverFor(race)); // гледа към първия човек с работа за него
+    const quest = spine ? firstQuest(begin.id) : null, from = quest && begin.spawn && POIS_[begin.spawn.poi], spot = from ? nearSpot(from.x + begin.spawn.dx, from.z + begin.spawn.dz) : G.findSpot(city.x, city.z), first = own(NPCS, giverFor(race)); // гледа към първия човек с работа за него
     const c = {
       id: 'c' + G.meta.nextChar++, uid: newUid(), rev: 1, made: true, user: acc.key, name, race, classId, look: sanitizeLook(look, race), gear: 100, scale: MAX_LEVEL, level: 1, xp: 0, gold: 10,
-      hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: first ? Math.atan2(city.x + first.x - spot.x, city.z + first.z - spot.z) : 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
-      quests: { active: [], done: [] }, talents: {}, talentVer: TALENT_VER, bar: new Array(BAR_SIZE).fill(null), visited: [begin.id], discovered: [begin.id], start: begin.id,
+      hp: null, res: null, x: spot.x, y: spot.y, z: spot.z, yaw: from ? 0 : first ? Math.atan2(city.x + first.x - spot.x, city.z + first.z - spot.z) : 0, baseSlots: BASE_SLOTS, bags: new Array(BAG_SLOTS).fill(null), inventory: inv, equipment, foods: [], cooldowns: {},
+      quests: { active: quest ? [{ id: quest, progress: QUESTS[quest].objectives.map(() => 0), keys: questKeys(quest) }] : [], done: [] }, zmeyche: null, talents: {}, talentVer: TALENT_VER, bar: new Array(BAR_SIZE).fill(null), visited: [begin.id], discovered: from ? [begin.id, begin.spawn.poi] : [begin.id], start: begin.id,
       profs: startProfs(), pvp: false, created: world.now,
     };
     abilitiesOf(c).filter((a) => knowsAbility(c, a) && !ABILITIES[a].common).slice(0, 9).forEach((a, i) => { c.bar[i] = a; });
@@ -247,7 +252,7 @@ export function installAccounts(G) {
     if (!own(CLASSES, m.classId)) return s.error(tx('Избери клас.'));
     const low = name.toLowerCase();
     if (names.has(low)) return s.error(tx('Това име вече е заето.'), 'name');
-    const c = newChar(acc, { name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: m.race, classId: m.classId, look: m.look });
+    const c = newChar(acc, { name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: m.race, classId: m.classId, look: m.look }, G.spine !== false);
     chars.set(c.id, c); G.byUid.set(c.uid, c.id); names.set(low, c.id); acc.chars.push(c.id);
     G.heroSend(c); G.sendChars(s);
   });

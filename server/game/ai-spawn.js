@@ -1,6 +1,7 @@
 // Разполагане на популацията: групи от 1 до 4 по области и места, детерминирано от WORLD_SEED.
 import { WORLD_SEED, WORLD_W, WORLD_D, VIEW_RADIUS } from '../../shared/constants.js';
 import * as WORLD from '../../shared/world.js';
+import { spotOf } from '../../shared/nachalo.js';
 import { QUESTS, NPCS } from '../../shared/data/index.js';
 
 const mulberry = (a) => () => { a |= 0; a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -15,7 +16,7 @@ const CROWD = 46;                                          // най-много 
 const VIEWS = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]];
 const DEN = 60;                                            // бърлогите са поне толкова далеч от път и места
 const FIELD = 52;                                          // около място за отбрана не живее нищо: широк замах по нападателите не бива да вкарва в боя и глигани
-const BATTLE = [...new Set(Object.values(QUESTS).flatMap((q) => q.objectives.filter((o) => o.kind === 'defend').map((o) => o.poi)))];
+const BATTLE = [...new Set(Object.values(QUESTS).flatMap((q) => q.objectives.filter((o) => o.kind === 'defend').map((o) => JSON.stringify({ poi: o.poi, dx: o.dx, dz: o.dz, r: o.r }))))].map((s) => JSON.parse(s));
 /** Леговище: около толкова животни от един вид на едно място; радиусът расте с броя групи. Който търси вълци, намира вълци, а не един вълк на километър. */
 const HOME_N = 18, homeR = (n) => Math.min(92, 26 + 15 * Math.sqrt(n * 0.8));
 const ROAM = { hostile: 7, calm: 9, camp: 3 };           // колко се отдалечава водачът
@@ -37,7 +38,7 @@ function plan(deps) {
   const cradles = new Set(starts.map((s) => regionAt(s.x, s.z))), NEAR = 1.5;
   /** Метри от стената на най-близкото начално селище. */
   const fromStart = (x, z) => Math.min(...starts.map((s) => Math.hypot(x - s.x, z - s.z) - s.radius));
-  const battle = real ? BATTLE.map((id) => POIS[id]).filter(Boolean) : [], calmField = (x, z) => !battle.some((c) => Math.hypot(c.x - x, c.z - z) < FIELD);
+  const battle = real ? BATTLE.map((o) => spotOf(o, POIS)).filter(Boolean) : [], calmField = (x, z) => !battle.some((c) => Math.hypot(c.x - x, c.z - z) < FIELD);
   const dry = (x, z) => calmField(x, z) && isWalkable(x, z) && !inSafeZone(x, z) && waterAt(x, z) - heightAt(x, z) < 0.25;
   const cityGap = (x, z) => { let d = 1e9; for (const c of cities) d = Math.min(d, Math.hypot(c.x - x, c.z - z) - c.radius); return d; };
   /** Ниво на мястото: идва от близките места; до началните селища е 1 и расте навън, за да започне новият герой с най-слабите. */

@@ -22,6 +22,7 @@ const own = (o, k) => (o && k != null && Object.hasOwn(o, k) ? o[k] : null);
 export const item = (id) => own(ITEMS, id) || { id, name: String(id ?? '?'), icon: 'bag', quality: 0, type: 'misc', stack: 1, desc: '', value: 0 };
 export const pick = own;
 export const poiName = (id) => POIS[id]?.name || id;
+const placeName = (o) => (o.place ? o.place : poiName(o.poi));
 export const npcCity = (id) => { const n = own(NPCS, id); return n ? POIS[n.city] : null; };
 export const mobIcon = (def) => ({ boar: 'boar', deer: 'deer', stag: 'trophy_stag', wolf: 'wolf', bear: 'bear', spider: 'spider', humanoid: 'bandit', skeleton: 'skeleton', troll: 'troll', golem: 'golem', wraith: 'ghost', drake: 'dragon', slime: 'slime', treant: 'treant', crab: 'crab', horse: 'horse', eagle: 'eagle', lamya: 'hydra', zmey: 'dragon', karakondzhul: 'imp', samodiva: 'fairy' }[def?.model?.shape] || 'skull');
 export function objective(o) {
@@ -32,7 +33,10 @@ export function objective(o) {
     case 'dive': return { text: T('Гмурни се край: ') + poiName(o.poi), icon: 'hourglass', n: 1 };
     case 'talk': return { text: o.carry ? T('Занеси на {name}: {what}', { name: own(NPCS, o.npc)?.name || o.npc, what: o.carry }) : T('Говори с ') + (own(NPCS, o.npc)?.name || o.npc), icon: 'talk', n: 1 };
     case 'escort': return { text: T('Преведи {name} до {poi}', { name: own(MOBS, o.mob)?.name || own(NPCS, o.npc)?.name || '', poi: poiName(o.to) }), icon: 'person', n: 1 };
-    case 'defend': return { text: T('Удръж: {poi}', { poi: poiName(o.poi) }), icon: 'shield', n: o.count || 1 };
+    case 'defend': return { text: T('Удръж: {poi}', { poi: placeName(o) }), icon: 'shield', n: o.count || 1 };
+    case 'take': return { text: T('Вземи: {what}', { what: o.what }), icon: 'quest', n: 1 };
+    case 'hatch': return { text: T('Стой до яйцето: {poi}', { poi: placeName(o) }), icon: 'hourglass', n: 1 };
+    case 'polet': return { text: T('Качи се на змеицата: {poi}', { poi: placeName(o) }), icon: 'dragon', n: 1 };
     default: return { text: '', icon: 'quest', n: 1 };
   }
 }
