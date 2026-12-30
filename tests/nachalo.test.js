@@ -7,7 +7,7 @@ import { POIS, heightAt, inSafeZone, isWalkable, waterAt } from '../shared/world
 import { OGAN, PATEKA, KACANE } from '../shared/nachalo.js';
 import { POLET, poletPose } from '../shared/polet.js';
 import { GNEZDO } from '../shared/rebra.js';
-import { cleanZmeyche, sofiaDay } from '../server/game/zmeyche.js';
+import { cleanZmeyche, drawTint, sofiaDay } from '../server/game/zmeyche.js';
 import { cleanHero } from '../server/game/heroes.js';
 import { shownTime } from '../client/js/core/chas.js';
 
@@ -89,4 +89,14 @@ test('записаното и донесеното змейче е чисто', 
 test('часът на екрана: нощ за поръката, после плавно към истинския', () => { const D = 1200e3, noon = D * 10.5, f = (ms) => (ms / D) % 1; assert.ok(Math.abs(f(shownTime(noon, D, 0.93, 1)) - 0.93) < 0.001); let v, o = 0.93; for (let t = 1.05; t < 30; t += 0.05) { v = f(shownTime(noon, D, null, t)); assert.ok(Math.abs(((v - o + 1.5) % 1) - 0.5) < 0.03); o = v; } assert.ok(Math.abs(v - 0.5) < 0.01); });
 test('родовите поръки идват след излюпването, а „Нови ръце“ след полета', () => {
   for (const [n, kin, hands] of [[4, false, false], [5, true, false], [6, true, true]]) { const { w, c } = fresh(), { p } = c; p.quests.done = LINE.slice(0, n); p.quests.active = []; for (const [id, q, want] of [['velislava', 'q_rod_dar', kin], ['tamira', 'q_on_hands', hands]]) { const e = [...w.world.entities.values()].find((x) => x.npc === id); put(w, p, e.x + 1, e.z); c.send({ t: 'interact', id: e.id }); assert.equal(c.last('npc').offers.includes(q), want, `${q} след ${n}`); assert.ok(!c.last('npc').offers.includes('q_n_dar')); } }
+});
+test('цветът: 0–4 по 19%, снегът 5%; тегли се веднъж, на диска е преди сцената и дотогава не излиза от сървъра', () => {
+  const n = [0, 0, 0, 0, 0, 0], N = 100000; for (let i = 0; i < N; i++) n[drawTint((i + 0.5) / N)]++; for (let i = 0; i < 6; i++) assert.ok(Math.abs(n[i] / N - (i < 5 ? 0.19 : 0.05)) < 0.0005, `${i}: ${n[i]}`); assert.deepEqual([drawTint(0), drawTint(0.9499999), drawTint(0.95), drawTint(0.9999999)], [0, 4, 5, 5]);
+  let draws = 0; const { w } = at('q_n_ime', [0]); w.game.save(); const start = w.store.json;
+  const open = (json, r) => { const x = make(json, w.clock, { chance: () => { draws++; return r; } }), c = x.join('igrach1', 'warrior', { old: true }); return { w: x, c }; };
+  const a = open(start, 0.99); put(a.w, a.c.p, OGAN.x, OGAN.z); a.w.run(1500); draws = 0; assert.ok(!a.c.log.some((m) => JSON.stringify(m).includes('"tint"'))); let onDisk = null; const orig = a.c.p.session.send; a.c.p.session.send = (m) => { if (m.t === 'ev' && m.list.some((e) => e.id === 'n_izlyupvane')) onDisk = JSON.parse(a.w.store.json).chars[0].zmeyche; orig(m); };
+  a.w.run(3000); assert.equal(a.c.p.zmeyche.tint, 5); assert.equal(onDisk?.tint, 5, 'записано преди сцената'); assert.equal(draws, 1);
+  // срив веднага след това, после излизане и пак начало на поръката: цветът е същият
+  const b = open(a.w.store.json, 0); assert.equal(b.c.p.zmeyche.tint, 5); b.c.p.quests.done = LINE.slice(0, 4); b.c.p.quests.active = [{ id: 'q_n_ime', progress: [0], ready: false }]; put(b.w, b.c.p, OGAN.x, OGAN.z); b.w.run(5000); assert.ok(b.c.p.quests.done.includes('q_n_ime')); assert.equal(b.c.p.zmeyche.tint, 5);
+  b.c.send({ t: 'zmeyche', op: 'name', name: 'Искра', tint: 1 }); assert.equal(b.c.p.zmeyche.tint, 5); b.c.send({ t: 'leave' }); assert.equal(open(b.w.store.json, 0).c.p.zmeyche.tint, 5);
 });

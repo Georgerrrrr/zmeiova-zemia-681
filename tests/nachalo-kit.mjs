@@ -11,8 +11,8 @@ const { POIS, isWalkable, footAt, waterAt } = W, PF = buildPathfinder({ ...W });
 export const CLASS = ['warrior', 'ranger', 'priest', 'mage', 'rogue', 'berserker'], PASS = 'tri-dumi-tuk1';
 const RANGED = new Set(['mage', 'priest', 'ranger']), LOAD = 6000, TALK = 6000; // светът се зарежда; четене на прозорец
 export const NAMES = { warrior: 'Кубрат', ranger: 'Радой', priest: 'Росица', mage: 'Велизар', rogue: 'Звезда', berserker: 'Огнян' };
-export function make(json = null, clock = { t: 1_700_000_000_000 }) {
-  const store = { json, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p }, game = createGame({ storage: store, now: () => clock.t });
+export function make(json = null, clock = { t: 1_700_000_000_000 }, more = {}) {
+  const store = { json, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p }, game = createGame({ storage: store, now: () => clock.t, ...more });
   const w = { store, game, world: game.world, clock, run(ms, each) { for (let i = 0; i < ms; i += 50) { clock.t += 50; each?.(); game.tick(); } },
     join(user, classId, { race = 'slav', name = NAMES[classId], old = false } = {}) {
       const log = [], conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: user, close() {} }), last = (t) => log.findLast((m) => m.t === t);
