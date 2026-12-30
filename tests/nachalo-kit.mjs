@@ -50,8 +50,8 @@ export function bot(w, c, classId) {
   // по косата и падналото ребро: x на стана + отместване
   const O = POIS.ongal, HEAD = [[O.x + 142, spineZ(O.x + 142)]], ALONG = []; for (let x = O.x + 147; x <= FALLEN.x; x += 5) ALONG.push([x, spineZ(x)]); ALONG.push([FALLEN.x, FALLEN.z + 1.2]);
   const direct = (x, z) => { const d = Math.hypot(x - p.x, z - p.z); if (d < 0.8) return true; const s = Math.min(d, 4.5 * 0.05); p.yaw = Math.atan2(x - p.x, z - p.z); put(p.x + (x - p.x) / d * s, p.z + (z - p.z) / d * s); return false; };
-  let trail = null; const follow = (pts) => { if (!trail || trail.key !== pts) { trail = { key: pts, i: 0 }; } while (trail.i < pts.length && direct(...pts[trail.i])) trail.i++; return trail.i >= pts.length; };
-  const UP = [...ALONG, [FALLEN.x1, FALLEN.z1], [GNEZDO.x, GNEZDO.z]], DOWN = [...UP].reverse().concat(HEAD, [[O.x + 136, HEAD[0][1]]]), onBones = () => p.x > O.x + 140.5 && Math.abs(p.z - O.z + 12) < 45;
+  let trail = null; const follow = (pts) => { if (!trail || trail.key !== pts) { trail = { key: pts, i: pts.reduce((b, q, i) => (Math.hypot(q[0] - p.x, q[1] - p.z) < Math.hypot(pts[b][0] - p.x, pts[b][1] - p.z) ? i : b), 0) }; } while (trail.i < pts.length && direct(...pts[trail.i])) trail.i++; return trail.i >= pts.length; };
+  const UP = [...ALONG, [FALLEN.x1, FALLEN.z1], [GNEZDO.x, GNEZDO.z]], DOWN = [...UP].reverse().concat(HEAD, [[O.x + 132, HEAD[0][1]]]), onBones = () => p.x > O.x + (trail ? 134 : 140.5) && Math.abs(p.z - O.z + 12) < 45;
   function step() {
     if (!M.hit && p.damageDone) M.hit = world.now - t0; const q = (id) => p.quests.active.find((a) => a.id === id);
     if (p.dead) { if (!p.wasDown) { p.wasDown = true; M.deaths++; } c.send({ t: 'respawn' }); if (!p.dead) p.wasDown = false; trail = null; return; }
