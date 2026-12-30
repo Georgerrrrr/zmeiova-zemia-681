@@ -5,6 +5,7 @@ import { flockMaterial, flockDepth, FLOCK_BONES } from './models-mat.js';
 import { Pose, makeSkinned } from './models-rig.js';
 import { zmeycheDef as D, buildZmeyche, zmeychePose, petState, ZK } from './models-zmeyche.js';
 import { buildZmeycheHD, zmeycheMaterial } from './models-zmeyche-hd.js';
+import { gotovo, loadGotovo, gotovoGeo, gotovoMaterial, gotovoPose, dropGotovo } from './models-zmeyche-gotovo.js';
 import { waterAt } from '../../../shared/world.js';
 
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angd = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -14,33 +15,35 @@ const LODQ = { low: [0.5, 0.3, 0.2], medium: [0.75, 0.5, 0.25], high: [1, 0.6, 0
 
 /** Екземпляри с кости: InstancedMesh за местата, а костите на всеки са ред в текстурата. */
 class Flock extends THREE.InstancedMesh {
-  constructor(geo, n) {
-    super(geo, flockMaterial, n); const h = Math.ceil(n), data = new Float32Array(STRIDE * h), t = new THREE.DataTexture(data, FLOCK_BONES * 4, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true;
+  constructor(geo, n, mat = flockMaterial, def = D) {
+    super(geo, mat, n); this.def = def; const h = Math.ceil(n), data = new Float32Array(STRIDE * h), t = new THREE.DataTexture(data, FLOCK_BONES * 4, h, THREE.RGBAFormat, THREE.FloatType); t.needsUpdate = true;
     this.isSkinnedMesh = true; this.bindMode = 'detached'; this.bindMatrix = I4; this.bindMatrixInverse = I4; this.skeleton = { boneTexture: t, boneMatrices: data, bones: [], update() {} }; this.customDepthMaterial = flockDepth; this.frustumCulled = false; this.receiveShadow = true; this.count = 0; this.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
   }
   raycast() {}
   /** Записва позата P на ред i. */
   put(i, P, x, y, z, yaw, k, alpha) {
     const c = C(yaw) * k, s = S(yaw) * k, m = this.instanceMatrix.array, a = i * 16; m[a] = c; m[a + 1] = 0; m[a + 2] = -s; m[a + 3] = 0; m[a + 4] = 0; m[a + 5] = k; m[a + 6] = 0; m[a + 7] = 0; m[a + 8] = s; m[a + 9] = 0; m[a + 10] = c; m[a + 11] = 0; m[a + 12] = x; m[a + 13] = y; m[a + 14] = z; m[a + 15] = 1;
-    const B = this.skeleton.boneMatrices, W = P.w, V = D.inv, f = i * STRIDE; for (let j = 0; j < 16; j++) B[f + j] = 0; B[f + 8] = alpha; B[f + 9] = 1; B[f + 15] = 1;
+    const B = this.skeleton.boneMatrices, W = P.w, D = this.def, V = D.inv, f = i * STRIDE; for (let j = 0; j < 16; j++) B[f + j] = 0; B[f + 8] = alpha; B[f + 9] = 1; B[f + 15] = 1;
     for (let b = 0; b < D.n; b++) { const o = b * 16, r = f + o + 16; for (let q = 0; q < 16; q += 4) { const X = V[o + q], Y = V[o + q + 1], Z = V[o + q + 2], e = q === 12 ? 1 : 0; B[r + q] = W[o] * X + W[o + 4] * Y + W[o + 8] * Z + W[o + 12] * e; B[r + q + 1] = W[o + 1] * X + W[o + 5] * Y + W[o + 9] * Z + W[o + 13] * e; B[r + q + 2] = W[o + 2] * X + W[o + 6] * Y + W[o + 10] * Z + W[o + 14] * e; B[r + q + 3] = e; } }
   }
-  free() { this.skeleton.boneTexture.dispose(); this.geometry.dispose(); this.dispose(); }
+  free() { this.skeleton.boneTexture.dispose(); if (this.def === D) this.geometry.dispose(); this.dispose(); }
 }
 
 export const petOf = (e) => e.zm ? { c: e.zm.c | 0, n: e.zm.n || '' } : e.zmeyche && !e.zmeyche.hide ? { c: e.zmeyche.tint | 0, n: e.zmeyche.name || '' } : null;
 
 export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
   let hero = null; const pets = new Map(), flocks = new Map(), hold = new Set(), draw = []; let Q = 'medium';
-  const flock = (tint, lod) => { const k = tint * 3 + lod; let f = flocks.get(k); if (!f) { f = new Flock(buildZmeyche(tint, LODQ[Q][lod]).build(), lod ? MAX : 2); f.lod = lod; f.i = 0; flocks.set(k, f); scene.add(f); } return f; };
+  // готовият модел идва от файл; докато се чете, змейчетата още не са на екрана, а ако го няма, остава обикновеното
+  let mode = 0; loadGotovo().then((g) => { mode = g ? 2 : 1; for (const q of pets.values()) q.P = newPose(); }); const newPose = () => new Pose(mode === 2 ? gotovo.def : D), poseOf = (P, st, dt) => (mode === 2 ? gotovoPose : zmeychePose)(P, st, dt);
+  const flock = (tint, lod) => { const k = tint * 3 + lod; let f = flocks.get(k); if (!f) { if (mode === 2) { const l = Math.max(1, lod), g = gotovoGeo(l); g.setDrawRange(0, g.userData.shell); f = new Flock(g, lod ? MAX : 2, gotovoMaterial(tint, l, true), gotovo.def); } else f = new Flock(buildZmeyche(tint, LODQ[Q][lod]).build(), lod ? MAX : 2); f.lod = lod; f.i = 0; flocks.set(k, f); scene.add(f); } return f; };
   /** Собственото отблизо: отделен подробен модел. Строи се веднъж, в свободен миг; дотогава стои обикновеното. */
   const fine = () => Q === 'high' || Q === 'ultra' || Q === 'medium', idle = globalThis.requestIdleCallback || ((f) => setTimeout(f, 60)); let want = -1;
-  function heroOf(tint) { if (!fine()) return null; if (hero?.tint === tint) return hero; if (want !== tint) { want = tint; idle(() => { if (want !== tint || !fine()) return; try { const g = buildZmeycheHD(tint), h = makeSkinned(g, D, zmeycheMaterial(tint), 2.2, 0.8); if (hero) dropHero(); h.mesh.scale.setScalar(ZK); h.mesh.receiveShadow = true; h.mesh.visible = false; hero = { tint, h, g }; scene.add(h.mesh); } catch (e) { console.error('Змейче', e); } }); } return null; }
-  function dropHero() { if (!hero) return; scene.remove(hero.h.mesh); hero.h.dispose(); hero.g.dispose(); hero = null; }
-  const drop = () => { dropHero(); want = -1; for (const f of flocks.values()) { scene.remove(f); f.free(); } flocks.clear(); };
+  function heroOf(tint) { if (!fine()) return null; if (hero?.tint === tint) return hero; if (want !== tint) { want = tint; idle(() => { if (want !== tint || !fine()) return; try { const nov = mode === 2, g = nov ? gotovoGeo(0) : buildZmeycheHD(tint), h = nov ? makeSkinned(g, gotovo.def, gotovoMaterial(tint, 0, false, Q === 'medium'), 2.2, 0.8) : makeSkinned(g, D, zmeycheMaterial(tint), 2.2, 0.8); if (hero) dropHero(); h.mesh.scale.setScalar(ZK); h.mesh.receiveShadow = true; h.mesh.visible = false; hero = { tint, h, g, nov }; scene.add(h.mesh); } catch (e) { console.error('Змейче', e); } }); } return null; }
+  function dropHero() { if (!hero) return; scene.remove(hero.h.mesh); hero.h.dispose(); if (!hero.nov) hero.g.dispose(); hero = null; }
+  const drop = () => { dropHero(); want = -1; for (const f of flocks.values()) { scene.remove(f); f.free(); } flocks.clear(); if (mode === 2) dropGotovo(); };
   const ground = (x, z) => heightAt(x, z), wetAt = (x, z, g) => waterAt(x, z) > g + 0.22;
   const from = new Map();
-  function make(o) { const F = from.get(o.id); if (F) { from.delete(o.id); return { x: F.x, y: ground(F.x, F.z), z: F.z, yaw: F.yaw, v: 0, idle: 0, joy: 1.5, side: 1, st: petState(0.4), P: new Pose(D), acc: 9, moving: false, wake: 0 }; } const seed = Math.abs(S(String(o.id).length * 7.3 + (o.seed || 0) * 3.1)), a = o.yawS + 1.9, p = o.g.position, x = p.x + S(a) * 1.1, z = p.z + C(a) * 1.1; return { x, y: ground(x, z), z, yaw: o.yawS, v: 0, idle: 0, joy: 0, side: seed > 0.5 ? 1 : -1, st: petState(seed), P: new Pose(D), acc: 9, moving: false, wake: 0 }; }
+  function make(o) { const F = from.get(o.id); if (F) { from.delete(o.id); return { x: F.x, y: ground(F.x, F.z), z: F.z, yaw: F.yaw, v: 0, idle: 0, joy: 1.5, side: 1, st: petState(0.4), P: newPose(), acc: 9, moving: false, wake: 0 }; } const seed = Math.abs(S(String(o.id).length * 7.3 + (o.seed || 0) * 3.1)), a = o.yawS + 1.9, p = o.g.position, x = p.x + S(a) * 1.1, z = p.z + C(a) * 1.1; return { x, y: ground(x, z), z, yaw: o.yawS, v: 0, idle: 0, joy: 0, side: seed > 0.5 ? 1 : -1, st: petState(seed), P: newPose(), acc: 9, moving: false, wake: 0 }; }
   /** Мозъкът: къде иска да бъде и какво му е. */
   function think(o, q, dt, time) {
     const p = o.g.position, st = q.st, dead = o.anim === 'dead', sp = o.sp, fast = o.mounted || o.e.polet || sp > 8.4; q.idle = sp > 0.4 || o.combatT > 0 || o.act && !o.act.c?.loop || o.cast ? 0 : q.idle + dt; q.joy = Math.max(0, q.joy - dt);
@@ -64,6 +67,7 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
   }
   const lerp3 = (g, y, f) => g + (y - g) * f;
   function update(dt, time, fr, blob, sph) {
+    if (!mode) return;
     draw.length = 0; for (const o of ents.values()) {
       const z = o.M?.type === 'human' && o.e.kind === 'player' && !hold.has(o.id) && !(o.id !== self() && o.alphaT < 0.5) ? petOf(o.e) : null; let q = pets.get(o.id); if (!z) { if (q) pets.delete(o.id); continue; } if (!q) pets.set(o.id, q = make(o)); q.o = o; q.tint = clamp(z.c, 0, 5); q.name = z.n;
       if (o.dist > 70) { q.far = true; continue; } if (q.far) { q.far = false; Object.assign(q, make(o), { st: q.st, P: q.P }); }
@@ -72,8 +76,8 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
     for (const id of pets.keys()) if (!ents.has(id)) pets.delete(id);
     if (draw.length > MAX) { draw.sort((a, b) => a.o.dist - b.o.dist); draw.length = MAX; } for (const f of flocks.values()) f.i = 0; let shown = false;
     for (const q of draw) {
-      const me = q.o.id === self(), d = q.o.dist, H = me && d < 12 ? heroOf(q.tint) : null, lod = me && d < 14 ? 0 : d < 11 ? 1 : 2, f = flock(q.tint, lod), step = d < 14 ? 0 : d < 30 ? 1 / 30 : 1 / 15; q.acc += dt; if (q.acc >= step - 0.004) { zmeychePose(q.P, q.st, Math.min(0.1, q.acc)); q.P.solve(); q.acc = 0; }
-      if (H) { const m = H.h.mesh, B = H.h.pose; shown = true; m.visible = true; m.position.set(q.x, q.y, q.z); m.rotation.y = q.yaw; m.castShadow = Q !== 'medium'; B.w.set(q.P.w); H.h.fx[8] = q.o.alpha ?? 1; H.h.flush(); } else if (f.i < f.instanceMatrix.count) f.put(f.i++, q.P, q.x, q.y, q.z, q.yaw, ZK, q.o.alpha ?? 1); if (d < 40) { const g = Math.max(ground(q.x, q.z), q.y - 1.5); blob.add(q.x, g, q.z, 0.27 - 0.06 * q.st.fly); }
+      const me = q.o.id === self(), d = q.o.dist, H = me && d < 12 ? heroOf(q.tint) : null, lod = me && d < 14 ? 0 : d < 11 ? 1 : 2, f = flock(q.tint, lod), step = d < 14 ? 0 : d < 30 ? 1 / 30 : 1 / 15; q.acc += dt; if (q.acc >= step - 0.004) { poseOf(q.P, q.st, Math.min(0.1, q.acc)); q.P.solve(); q.acc = 0; }
+      if (H) { const m = H.h.mesh, B = H.h.pose; shown = true; m.visible = true; if (hero.nov) { const z = q.o.e.zmeyche; H.g.setDrawRange(0, z && (z.days | 0) > 2 ? H.g.userData.shell : Infinity); } m.position.set(q.x, q.y, q.z); m.rotation.y = q.yaw; m.castShadow = Q !== 'medium'; B.w.set(q.P.w); H.h.fx[8] = q.o.alpha ?? 1; H.h.flush(); } else if (f.i < f.instanceMatrix.count) f.put(f.i++, q.P, q.x, q.y, q.z, q.yaw, ZK, q.o.alpha ?? 1); if (d < 40) { const g = Math.max(ground(q.x, q.z), q.y - 1.5); blob.add(q.x, g, q.z, 0.27 - 0.06 * q.st.fly); }
     }
     if (hero && !shown) hero.h.mesh.visible = false; for (const f of flocks.values()) { f.count = f.i; f.visible = f.i > 0; f.castShadow = f.lod < 2 && (Q === 'high' || Q === 'ultra'); if (f.i) { f.instanceMatrix.needsUpdate = true; f.skeleton.boneTexture.needsUpdate = true; } }
   }
@@ -84,5 +88,5 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
     hold(id, on) { if (on) hold.add(id); else hold.delete(id); },
     /** Откъде да тръгне, щом сцената го пусне. */
     place(id, x, z, yaw) { from.set(id, { x, z, yaw }); },
-    setQuality(q) { if (LODQ[q] && q !== Q) { Q = q; drop(); } }, get stats() { let tris = 0, calls = 0; for (const f of flocks.values()) if (f.count) { calls++; tris += f.count * f.geometry.index.count / 3; } if (hero?.h.mesh.visible) { calls++; tris += hero.g.index.count / 3; } return { shown: draw.length, calls, tris }; }, dispose: drop };
+    setQuality(q) { if (LODQ[q] && q !== Q) { Q = q; drop(); } }, get stats() { let tris = 0, calls = 0; for (const f of flocks.values()) if (f.count) { calls++; tris += f.count * Math.min(f.geometry.index.count, f.geometry.drawRange.count) / 3; } if (hero?.h.mesh.visible) { calls++; tris += hero.g.index.count / 3; } return { shown: draw.length, calls, tris }; }, dispose: drop };
 }
