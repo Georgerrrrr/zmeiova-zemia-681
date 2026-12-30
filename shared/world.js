@@ -655,13 +655,18 @@ const LUMPS = {
       case 'ongal_oboz': for (const [x, z, r] of [[-9, -5, 0.4], [8, -8, 1.3], [-4, 10, 2.2], [13, 6, 0.1], [-15, 6, 1.7]]) off(p, 'cart', x, z, r, 2.2, 3.6, 1.6); ring(p, 'tent_red', 3, 17, 5, 5, 3.4, {}, 0.6); off(p, 'crates', 4, 3, 0.5, 2.4, 2, 1.8); off(p, 'barrels', -6, 1, 0, 2, 2, 1.4, RND); off(p, 'campfire', 1, -3, 0, 2, 2, 1.2, RND); break;
       case 'ongal_podkova': { // лагерът на хана: юрти и стада в долината; валът затваря северния отвор, на изток засека от повалени дървета
         ring(p, 'yurt', 4, 13.5, 6.4, 6.4, 4, RND, 0.35); off(p, 'campfire', 0, 0, 0, 2, 2, 1.2, RND); off(p, 'haystack', 16, 13, 0, 3, 3, 2.6, RND); off(p, 'woodpile', -8, 1, 0.4, 3, 1.6, 1.5);
-        const X = PODKOVA.x, Z = PODKOVA.z - 82, gx = X - 14;
-        for (const s of [-1, 1]) for (let k = 0, x = gx + s * 9.2; s < 0 ? x > X - 112 : x < X + 62; k++, x += s * 9) { add(p, 'palisade', x, Z, 0, 9.3, 0.9, 4.2, { v: hash2(k, s + 2, 15) }); add(p, 'stakes', x, Z - 6.5, PI, 7, 1, 1.8); if (k % 5 === 1) add(p, 'watchtower', x, Z + 3.8, PI, 3.6, 3.6, 9, { v: hash2(k, s + 2, 16) }); }
-        add(p, 'gate_palisade', gx, Z, 0, 8.8, 2.1, 7.6, { boxes: [[-4.2, 0, 2.6, 3], [4.2, 0, 2.6, 3]], v: 0.4 });
-        for (const [i, x, z] of [[0, 71, -78], [1, 77, -70], [2, 70, -66], [3, 79, -61]]) { add(p, 'woodpile', X + x, PODKOVA.z + z, 0.7 + i * 0.9, 3, 1.6, 1.5); add(p, 'stakes', X + x + 4, PODKOVA.z + z - 3, PI - 0.5, 5, 1, 1.8); }
-        add(p, 'horsetail', X - 20, PODKOVA.z - 20, 0, 0.5, 0.5, 9, { ...RND, v: 0.3 }); // знамето на хана на хълма
+        add(p, 'horsetail', PODKOVA.x - 20, PODKOVA.z - 20, 0, 0.5, 0.5, 9, { ...RND, v: 0.3 }); // знамето на хана на хълма
         break;
       }
+      case 'ongal_porta': { // дървената стена през северния отвор: порта, наблюдателници, колове отпред и засека на изток
+        const X = PODKOVA.x, Z = PODKOVA.z - 82, gx = X - 14;
+        for (const s of [-1, 1]) for (let k = 0, x = gx + s * 9.2; s < 0 ? x > X - 112 : x < X + 62; k++, x += s * 9) { add(p, 'palisade', x, Z, 0, 9.3, 0.9, 4.2, { v: hash2(k, s + 2, 15) }); if (k > 1) add(p, 'stakes', x, Z - 6.5, PI, 7, 1, 1.8); if (k % 5 === 1) add(p, 'watchtower', x, Z + 3.8, PI, 3.6, 3.6, 9, { v: hash2(k, s + 2, 16) }); }
+        add(p, 'gate_palisade', gx, Z, 0, 8.8, 2.1, 7.6, { boxes: [[-4.2, 0, 2.6, 3], [4.2, 0, 2.6, 3]], v: 0.4 });
+        for (const [i, x, z] of [[0, 71, -78], [1, 77, -70], [2, 70, -66], [3, 79, -61]]) { add(p, 'woodpile', X + x, PODKOVA.z + z, 0.7 + i * 0.9, 3, 1.6, 1.5); add(p, 'stakes', X + x + 4, PODKOVA.z + z - 3, PI - 0.5, 5, 1, 1.8); }
+        break;
+      }
+      case 'ongal_dol': // тук бягащите са хвърлили всичко тежко
+        for (const [x, z, r] of [[-7, -4, 0.8], [8, 5, 2.4]]) off(p, 'cart', x, z, r, 2.2, 3.6, 1.6); off(p, 'crates', 3, -8, 0.5, 2.4, 1.6, 1.6); off(p, 'barrels', -10, 6, 0, 2, 1.6, 1.3); off(p, 'campfire', 0, 1, 0, 2, 2, 1.2, RND); off(p, 'tent_red', -3, 12, 2.6, 5, 5, 3.4); break;
       case 'ongal_gledka': off(p, 'campfire', 3, 5, 0, 2, 2, 1.2, RND); off(p, 'horsetail', -4, -4, 0, 0.5, 0.5, 6, RND); break;
       case 'ongal_vishka': off(p, 'watchtower', 4, 6, 0, 3.6, 3.6, 9); off(p, 'campfire', -4, 2, 0, 2, 2, 1.2, RND); off(p, 'boat', 9, -7, 0.8, 2, 5, 1); ring(p, 'stakes', 5, 14, 6, 1, 1.8, {}, 0.6); break;
       case 'romei_stan': {
@@ -838,7 +843,7 @@ export function forestAt(x, z) {
     add(type, x, z, 0.9 + R() * 0.5); n++;
   }
   // Онгъл: каквото искат поръките, расте до хората, които го искат
-  near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_zasada, [['tree_oak', 16, 19, 46], ['tree_birch', 12, 19, 50]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]);
+  near(POIS.ongal_ribari, [['reed', 14, 24, 85], ['herb_sage', 9, 26, 90], ['mushroom', 5, 30, 90]]); near(POIS.ongal_mogila, [['branch', 9, 14, 60]]); near(POIS.ongal_pasishte, [['bush_berry', 6, 26, 80], ['herb_sage', 4, 28, 90]]); near(POIS.ongal_zasada, [['tree_oak', 16, 19, 46], ['tree_birch', 12, 19, 50]]); near(POIS.ongal_brod, [['reed', 12, 16, 70], ['branch', 6, 18, 70]]); near(POIS.ongal_podkova, [['branch', 12, 20, 75], ['herb_sage', 5, 24, 90]]);
   // „Подковата“: гъста смесена гора по гънките и дъното
   for (let n = 0, t = 0; n < 1000 && t < 30000; t++) { const x = PODKOVA.x + (R() * 2 - 1) * 200, z = PODKOVA.z + (R() * 2 - 1) * 130, u = R(), v = R(), s = 0.34 + R() * 0.24; if (u > (podkovaAt(x, z)?.wood || 0) - 0.03 || !free(x, z, 1) || crowded(x, z, 2.5)) continue; add(v < 0.52 ? 'tree_oak' : v < 0.76 ? 'tree_beech' : v < 0.95 ? 'tree_birch' : 'tree_dead', x, z, s); n++; }
 }

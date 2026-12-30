@@ -9,7 +9,7 @@ export const textKey = (text, sex = 'm') => 't:' + hashStr(text).toString(36) + 
 // id: [глас, темпо]. M2 сред хората има само ханът; в един град гласовете не се повтарят.
 export const NPC_CAST = {
   asparuh_ongal: ['M2', 0.94], tamira: ['F5', 0.94], ohsun: ['M4', 0.98], negavon: ['M1', 1.02], sivin: ['M3', 1.02], korsis: ['M5', 0.98], aruna: ['F1', 1],
-  chepa: ['M3', 0.95], dobryan: ['M5', 0.9], mlada: ['F4', 0.98], turdan: ['M1', 0.94], ilga: ['F3', 1], valko: ['M4', 1.05],
+  chepa: ['M3', 0.95], dobryan: ['M5', 0.9], mlada: ['F4', 0.98], turdan: ['M1', 0.94], ilga: ['F3', 1], valko: ['M4', 1.05], eshach: ['M1', 0.92], dena: ['F2', 0.96],
   gostilnitsa_milena: ['F2', 1.02], gostilnik_agaton: ['M3', 1.03], gostilnitsa_tuga: ['F1', 0.97], gostilnik_dragan: ['M5', 1.02], gostilnitsa_baba_vela: ['F5', 0.88], gostilnik_tsenzorin: ['M1', 0.95], gostilnitsa_zlata: ['F4', 1], gostilnik_leontiy: ['M4', 0.98], gostilnitsa_rodopa: ['F3', 0.96], gostilnik_bitus: ['M3', 0.94], gostilnitsa_teodora: ['F5', 1.02], gostilnik_velizar: ['M2', 1.05], gostilnitsa_bozhana: ['F1', 1.04],
   asparuh: ['M2', 0.94], boyana: ['F1', 1], kolobar_irtish: ['M5', 0.92], kovach_chok: ['M4', 1.04], rada_tkach: ['F3', 1], targovets_mitra: ['F5', 1.06], konyar_altsek: ['M1', 0.98], vodach_pliska: ['F2', 1],
   kapitan_diza: ['F5', 0.95], solar_velko: ['M4', 1], targovka_zoya: ['F3', 1.05], kozhar_grod: ['M3', 0.96], vodach_odesos: ['M1', 1],
@@ -35,7 +35,7 @@ export const MOB_CAST = {
   boss_karakondzhul: ['M3', 1.02, 0.9, 'cave'], boss_lamya: ['F5', 0.96, 0.86, 'cave'], boss_hala: ['F4', 0.92, 0.94, 'ghost'], boss_zmey: ['M5', 0.95, 0.88, 'cave'],
   getski_tsar: ['M5', 0.92, 0.95, 'ghost'], yuda: ['F4', 0.92, 1, 'ghost'], samodiva_mob: ['F3', 0.92, 1, 'ghost'],
   boss_strateg: ['M4', 0.97], boss_vampir: ['M5', 0.88], vampir: ['M5', 0.9], voivoda_dragul: ['M4', 1], kapitan_kosta: ['M3', 1], avarski_kapkan: ['M1', 0.96], kentarh_leontii: ['M1', 1.02],
-  ongal_stratiot: ['M1', 1.02], ongal_kentarh: ['M4', 0.98], ongal_razuznavach: ['M3', 1.05], putnik_irna: ['F3', 0.98], ongal_podpalvach: ['M3', 1], ongal_konnik: ['M4', 1.03], ongal_dezertyor: ['M5', 1.04], putnik_malka: ['F2', 1, 1.1],
+  ongal_stratiot: ['M1', 1.02], ongal_kentarh: ['M4', 0.98], ongal_razuznavach: ['M3', 1.05], putnik_irna: ['F3', 0.98], ongal_podpalvach: ['M3', 1], ongal_konnik: ['M4', 1.03], ongal_dezertyor: ['M5', 1.04], ongal_begach: ['M3', 0.98], putnik_malka: ['F2', 1, 1.1],
   razboinik: ['M3', 1.04], pirat: ['M4', 1.04], avarin: ['M1', 1.02], stratiot: ['M4', 1.02], cheren_nestinar: ['M3', 0.92],
   // пътници: друг глас от този, който ги е поверил; Калинка е дете
   putnik_kulin: ['M3', 0.95], putnik_kalinka: ['F2', 1, 1.1], putnik_vardan: ['M1', 1.04], putnik_prokopii: ['M3', 1.06], putnik_kuber: ['M3', 0.92], putnik_ruzha: ['F4', 1],

@@ -39,9 +39,9 @@ function play(g, q, extra = 0) {
   g.send({ t: 'quest', op: 'complete', id: q.id, pick: 0 }); g.run(100); assert.ok(p.quests.done.includes(q.id), `${q.id}: ${g.last('error')?.msg}`);
 }
 
-test('героят изиграва 23-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края', () => {
-  const g = setup(), p = enter(g), rows = []; assert.equal(ONGAL.length, 23);
-  for (let n = 0; n < 23; n++) {
+test('героят изиграва 26-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края', () => {
+  const g = setup(), p = enter(g), rows = []; assert.equal(ONGAL.length, 26);
+  for (let n = 0; n < 26; n++) {
     const q = ONGAL.filter((x) => !p.quests.done.includes(x.id) && x.level <= p.level && x.requires.every((r) => p.quests.done.includes(r))).sort((a, b) => a.level - b.level || !!a.main - !!b.main)[0];
     assert.ok(q, `на ниво ${p.level} няма поръка след ${p.quests.done.at(-1)}`); g.npc(q.giver);
     const before = p.level; if (q.id === 'q_on_danube') assert.ok(p.level >= 9); play(g, q, 2); rows.push(`${q.level} ${q.id} ${before}→${p.level}`); if (q.level < 8) assert.ok(p.level < 10, `${q.id}: вече е ${p.level}`);
@@ -71,6 +71,16 @@ test('стар герой, спрял на която и да е от шестт
   for (let n = 0; n <= 6; n++) { const done = six.slice(0, n), open = ONGAL.filter((q) => !done.includes(q.id)); let left = open; for (let go = true; go;) { const k = left.filter((q) => q.requires.every((r) => done.includes(r))); go = k.length > 0; done.push(...k.map((q) => q.id)); left = left.filter((q) => !k.includes(q)); } assert.deepEqual(left, [], 'заключени след ' + n); }
 });
 
+test('нападателите минават през портата на „Подковата“ и стигат до защитника', () => {
+  const g = setup(), p = enter(g); p.level = 9; p.quests.active.push({ id: 'q_on_podkova', progress: [6, 0], ready: false, keys: [] }); const c = POIS.ongal_porta, near = new Map(); let waves = 0;
+  g.at(c.x, c.z + 5);
+  for (let i = 0; i < 480 && !(waves === 2 && [...near.values()].every((d) => d < 4)); i++) {
+    g.run(250); const foes = [...g.world.entities.values()].filter((m) => m.siege && !m.dead); for (const m of foes) near.set(m.id, Math.min(near.get(m.id) ?? 1e9, Math.hypot(m.x - p.x, m.z - p.z)));
+    if (foes.length && foes.every((m) => near.get(m.id) < 4)) { waves++; for (const m of foes) g.world.combat.kill(m, p); }
+  }
+  assert.equal(waves, 2, 'заклещени: ' + [...near.values()].map((d) => d.toFixed(0))); assert.equal(near.size, 5);
+});
+
 test('каквото искат поръките, расте или живее до хората им', () => {
   for (const q of ONGAL) for (const o of q.objectives) if (o.kind === 'collect') {
     const c = POIS[NPCS[q.giver].city], near = RESOURCE_NODES.filter((n) => Math.hypot(n.x - c.x, n.z - c.z) < 330 && (o.node ? n.type === o.node : NODE_TYPES[n.type].drops.some((d) => d.item === o.item))).length, drop = Object.values(MOBS).some((m) => m.regions.includes('ongal') && m.loot.filter((l) => l.item === o.item).reduce((s, l) => s + l.chance, 0) >= 0.5);
@@ -80,7 +90,7 @@ test('каквото искат поръките, расте или живее �
 
 test('до всяко място се стига пеша от стана', async () => {
   const W = await import('../shared/world.js'), { buildPathfinder } = await import('../server/game/ai-path.js'), P = buildPathfinder({ ...W }), from = POIS.ongal, start = { x: from.x + 6, z: from.z + 6 };
-  for (const id of ['ongal_pasishte', 'ongal_mogila', 'ongal_ribari', 'ongal_val', 'ongal_vishka', 'ongal_trastika', 'ongal_zasada', 'romei_stan', 'ongal_brod', 'noviodunum', 'ongal_oboz']) {
+  for (const id of ['ongal_pasishte', 'ongal_mogila', 'ongal_ribari', 'ongal_val', 'ongal_vishka', 'ongal_trastika', 'ongal_zasada', 'romei_stan', 'ongal_brod', 'noviodunum', 'ongal_oboz', 'ongal_podkova', 'ongal_porta', 'ongal_gledka', 'ongal_dol']) {
     const t = POIS[id], job = P.find(start, { x: t.x, z: t.z, r: t.radius * 0.6 }); while (job.status === 'run') job.step(5000);
     let len = 0; job.points?.forEach((q, i, l) => { const a = i ? l[i - 1] : start; len += Math.hypot(q.x - a.x, q.z - a.z); }); if (process.env.SHOW) console.log(id, job.status, Math.round(len), 'м');
     assert.equal(job.status, 'done', id); assert.ok(len < 620, `${id}: ${len}`);
