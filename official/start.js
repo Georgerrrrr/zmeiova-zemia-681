@@ -10,6 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { exportWorld } from './db.js';
 import { startLocal } from './pg-local.js';
 import { clean, ask, look, markBad, versionOf } from './obnova.js';
+import { second } from './kopie.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const EVERY_MS = 6 * 3600e3, KEEP = 28, KEEP_MS = 30 * 864e5, QUICK_MS = 60e3, TRIES = 5, LOOK_MS = +(process.env.Z681_LOOK_MS || 5 * 60e3), AGAIN = 75; // копие на 6 часа, седмица назад
@@ -30,7 +31,7 @@ async function main() {
   let child = null, stopping = false, quick = 0, tunnel = null, news = null;
   console.log(`Официален свят. Папка: ${dir}\nПускам базата данни...`);
   const local = env.DATABASE_URL ? null : await startLocal(dir, +(env.DB_PORT || 5681)), url = env.DATABASE_URL || local.url;
-  const copy = () => backup(url, dir).then((f) => f && console.log(`Резервно копие: ${f}`), (e) => console.error('Резервното копие не успя:', e.message));
+  const copy = () => backup(url, dir).then((f) => { if (!f) return; console.log(`Резервно копие: ${f}`); return second(f, dir); }, (e) => console.error('Резервното копие не успя:', e.message));
   let ending = false; const end = async (code) => { if (ending) return; ending = true; await news?.stop(); tunnel?.stop(); if (code === 0) await copy(); if (code === 0 || local?.started) await local?.stop(); process.exit(code); };
   // Обновяване: базата и линкът остават, сменя се само играта. Не тръгне ли новата версия, връща се предишната.
   const home = env.Z681_HOME; let now = { dir: ROOT, version: versionOf(ROOT) }, before = null, next = null, busy = false, crashes = 0;

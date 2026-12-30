@@ -31,6 +31,7 @@ import { installLands } from './lands.js';
 import { installSocial } from './social.js';
 import { cleanItems, merge } from './inventory.js';
 import { tx } from './text.js';
+import { createLedger } from './ledger.js';
 
 const ANIMS = new Set(['idle', 'walk', 'run', 'sprint', 'jump', 'swim', 'dive', 'block', 'sit', 'ride', 'dance', 'chop', 'mine', 'pick']);
 const FAR = 60 * 60;                   // отвъд 60 м стига половината честота
@@ -41,7 +42,8 @@ const SYNC_RADIUS = 3, SYNC_MS = 1000; // след телепорт чакаме
 
 /** official: официален свят. Героите живеят само тук: донесени от играча не се приемат и снимки не се пращат. */
 /** onPlayer(вид 'in'|'out', име, пробен ли е, истински, пробни): за дневника на официалния сървър. */
-export function createGame({ storage, now, official = false, owner = null, onPlayer = null, onTest = null }) {
+export function createGame({ storage, now, official = false, owner = null, onPlayer = null, onTest = null, onLedger = null, onAlarm = null }) {
+  const ledger = onLedger ? createLedger({ now: () => world.now, write: onLedger, alarm: onAlarm || undefined }) : null; // само официалният свят
   const data = storage.load() || {};
   const grids = { ents: new Grid(32) };
   const handlers = new Map(), sessions = new Set();
@@ -60,7 +62,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     /** Видимият текст идва от tx(...). */
     toast(p, { text, k, v }, kind = 'info') { world.send(p, { t: 'toast', text, k, v, kind }); },
     system(p, { text, k, v }) { world.send(p, { t: 'chat', ch: 'system', text, k, v }); },
-    dirty(p, ...keys) { if (p?.dirtyKeys) for (const k of keys) p.dirtyKeys.add(k); },
+    dirty(p, ...keys) { if (!p?.dirtyKeys) return; for (const k of keys) { p.dirtyKeys.add(k); if (ledger && (k === 'gold' || k === 'inventory' || k === 'equipment' || k === 'bags')) ledger.touch(p); } },
     /** dash: набег; клиентът изиграва пътя, вместо да се появи на новото място. */
     place(p, x, y, z, dash) {
       G.horoStop?.(p);
@@ -212,7 +214,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     }
     p.region = regionAt(p.x, p.z);
     p.rested = isRested(p); if (p.rested) recalc(p);
-    s.player = p; world.add(p); G.byChar.set(p.charId, p); G.partyEnter(p); G.refreshQuests(p, true);
+    s.player = p; ledger?.enter(p); world.add(p); G.byChar.set(p.charId, p); G.partyEnter(p); G.refreshQuests(p, true);
     welcome(s, p); G.payRefund(p); told('in', p);
     for (const q of world.players.values()) if (q !== p) world.system(q, tx('{name} влезе в играта.', { name: p.name }));
   };
@@ -476,7 +478,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
     for (const p of [...world.players.values()]) safe('героя', () => { G.rideTick(p); G.mountTick(p); G.pickTick(p); G.sheatheTick(p); });
     if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => { slowTick(p); G.defendTick(p); });
     if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); safe('подземията', G.dungeonTick); safe('снимките на героите', G.heroTick); }
-    safe('пробните играчи', G.botTick);
+    safe('пробните играчи', G.botTick); if (ledger) safe('дневника на златото', () => ledger.settle('tick'));
     if (tickNo % (TICK_HZ * 10) === 0) safe('гробовете', G.graveTick);
     if (tickNo % TICK_HZ === 0) safe('къде падна', G.fallTick);
     if (tickNo % Math.round(TICK_HZ / SNAP_HZ) === 0) { seq++; for (const p of [...world.players.values()]) if (!p.linger) safe('снимката', () => snapshot(p)); }
@@ -509,7 +511,7 @@ export function createGame({ storage, now, official = false, owner = null, onPla
         if (!h) return;
         if (h.state === 'account' && (!s.account || s.player)) return s.error(s.account ? tx('Първо излез от играта.') : tx('Първо влез в акаунта си.'));
         if (h.state === 'game') { if (!s.player) return; if (s.player.dead && !h.dead) return; if (s.player.ride && RIDE_BUSY.has(m.t)) return s.error(tx('Почакай да слезеш от коня.')); }
-        try { h.fn(s, m); } catch (e) { warn(`съобщение „${m.t.slice(0, 20)}“`, e); s.error(tx('Нещо се обърка. Опитай пак.')); }
+        try { ledger?.settle('tick'); h.fn(s, m); ledger?.settle(m.t); } catch (e) { warn(`съобщение „${m.t.slice(0, 20)}“`, e); s.error(tx('Нещо се обърка. Опитай пак.')); }
       },
       close() {
         if (s.closed) return;

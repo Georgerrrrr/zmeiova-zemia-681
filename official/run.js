@@ -29,6 +29,7 @@ try {
   db = await openDb(env.DATABASE_URL, { dir: env.SAVE_DIR, onLost: (e) => { console.error('Базата не отговаря, спирам, за да не се губи игра:', e.message); stop(1); } });
   srv = await startServer({ port: +env.PORT, host: env.HOST, saveDir: env.SAVE_DIR, storage: db, saveMs: 10e3, official: true, owner, ...(VERSION && { version: VERSION }),
     onPlayer: (kind, name, bot, n, bots) => console.log(`${clock()} ${kind === 'in' ? '+ влезе' : '- излезе'} ${name}${bot ? ' (пробен)' : ''}, ${count(n, bots)}`),
+    onLedger: (r) => db.note(r), onAlarm: (r) => { db.note({ ...r, gold: 0, items: {} }, r.what); console.log(`${clock()} ВНИМАНИЕ, злато: ${r.name}: ${r.what} (${r.why}, има ${r.sum})`); },
     onTest: (o) => { const s = srv?.stats(), l = { ...o, where: o.at, at: new Date().toISOString(), tickMs: s && +s.p95.toFixed(1), bots: s?.bots }; console.log(`${clock()} проба ${o.name}: ${Math.round(o.seconds / 60)} мин, ${o.meters} м, препречен ${o.blocked}, върнат от сървъра ${o.back}`); fs.appendFile(path.join(env.SAVE_DIR, 'probni.jsonl'), JSON.stringify(l) + '\n', () => {}); } });
   await srv.save(); // новият свят е в базата веднага: номерът му не бива да се смени при ранен срив
   console.log(`Сървърът работи: http://localhost:${srv.port}`); process.send?.('ready');
