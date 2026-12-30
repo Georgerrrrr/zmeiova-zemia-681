@@ -9,6 +9,7 @@
 """
 import argparse, json, time
 from multiprocessing import Pool
+from pathlib import Path
 
 from lib import OUT, Synth, encode, filename, jobs, plan, say_rules, takes
 
@@ -30,16 +31,18 @@ def main():
     ap.add_argument("--lang", required=True, choices=["bg", "en"])
     ap.add_argument("--workers", type=int, default=2)
     ap.add_argument("--threads", type=int, default=2, help="нишки на процес")
+    ap.add_argument("--keys", type=Path, help="файл с ключове, по един на ред: прави само тях; останалите чакат без глас")
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     out, rules, tk = OUT / a.lang, say_rules(a.lang), takes(a.lang)
     out.mkdir(parents=True, exist_ok=True)
     js, manifest, todo = jobs(a.lang), {}, {}
+    only = set(a.keys.read_text("utf-8").split()) if a.keys else None
     for j in js:
         p = plan(j, a.lang, rules, tk)
         f = filename(p)
         manifest.update({k: f for k in j["keys"]})
-        if not (out / f).exists():
+        if not (out / f).exists() and (only is None or only & set(j["keys"])):
             todo[f] = (p, out / f)
     print(f"{a.lang}: {len(js)} записа, {len(manifest)} ключа, {len(todo)} за правене", flush=True)
     if a.dry_run:
@@ -50,6 +53,7 @@ def main():
             for n, _ in enumerate(pool.imap_unordered(one, todo.values()), 1):
                 if n % 50 == 0:
                     print(f"  {n}/{len(todo)}  {time.time() - t:.0f} сек", flush=True)
+    manifest = {k: f for k, f in manifest.items() if (out / f).exists()}  # ключ без запис: играта пада към гласа на системата
     keep = set(manifest.values())
     for p in [*out.glob("*.mp3"), *out.glob("*.part")]:
         if p.name not in keep:
