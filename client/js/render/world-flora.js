@@ -28,7 +28,7 @@ function under(g) {
   } return out;
 }
 /** Чували с жито, подпрени един до друг. */
-function sacksGeo() { const g = new GB(), R = rng(31); for (const [x, z, y, s, c] of [[-0.42, 0, 0.3, 1, '#c9b083'], [0.4, 0.08, 0.3, 1.05, '#b89c70'], [0, 0.55, 0.28, 0.95, '#d2bb90'], [0.02, 0.12, 0.84, 0.92, '#c2a87a']]) { g.mat('cloth', c, 0, 0.5); g.rock(0.42 * s, 0.36 * s, 0.34 * s, R, { x, z, y, det: 1, wob: 0.12 }); g.rock(0.1 * s, 0.12 * s, 0.1 * s, R, { x: x + 0.05, z, y: y + 0.36 * s, det: 0, wob: 0.2 }); } return g.build(); }
+function sacksGeo() { const g = new GB(), R = rng(31); for (const [x, z, y, s, c, t] of [[-0.36, 0, 0, 1, '#f0dcb4', 0.1], [0.34, 0.06, 0, 1.06, '#e2caa0', -0.12], [0.02, 0.5, 0, 0.94, '#f4e2bc', 0.05], [0.95, 0.35, -0.05, 0.9, '#e8d2a8', 0]]) { g.mat('marble', c, 0, 0.9); g.push(x, y, z, t * 6, t); g.lathe([[0.02, 0], [0.27 * s, 0.03], [0.33 * s, 0.22], [0.31 * s, 0.5], [0.22 * s, 0.72], [0.09 * s, 0.82], [0.08 * s, 0.87], [0.17 * s, 0.98], [0.02, 0.95]], 9); g.mat('bark', '#8a6a44', 0, 1); g.cyl(0.105 * s, 0.105 * s, 0.05, 8, 0, 0.82, 0, { uv: 1, cap: false }); g.pop(); } return g.build(); }
 function rockGeo(kind, seed) {
   const g = new GB(), R = rng(seed);
   if (kind === 'pebble') { g.mat('rockface', '#b8b2a6', 0, 0.7); g.rock(0.42, 0.26, 0.36, R, { y: 0.08, det: 0 }); g.rock(0.2, 0.13, 0.17, R, { x: 0.52, z: 0.2, y: 0.04, det: 0 }); return g.build(); }
