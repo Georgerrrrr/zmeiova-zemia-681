@@ -2,8 +2,9 @@
 // Мястото им се смята само тук; сървърът знае само чие е, как се казва и какъв цвят е (o.e.zm, а за своя герой o.e.zmeyche).
 import * as THREE from 'three';
 import { flockMaterial, flockDepth, FLOCK_BONES } from './models-mat.js';
-import { Pose } from './models-rig.js';
+import { Pose, makeSkinned } from './models-rig.js';
 import { zmeycheDef as D, buildZmeyche, zmeychePose, petState, ZK } from './models-zmeyche.js';
+import { buildZmeycheHD, zmeycheMaterial } from './models-zmeyche-hd.js';
 import { waterAt } from '../../../shared/world.js';
 
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angd = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -30,9 +31,13 @@ class Flock extends THREE.InstancedMesh {
 export const petOf = (e) => e.zm ? { c: e.zm.c | 0, n: e.zm.n || '' } : e.zmeyche && !e.zmeyche.hide ? { c: e.zmeyche.tint | 0, n: e.zmeyche.name || '' } : null;
 
 export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
-  const pets = new Map(), flocks = new Map(), hold = new Set(), draw = []; let Q = 'medium';
+  let hero = null; const pets = new Map(), flocks = new Map(), hold = new Set(), draw = []; let Q = 'medium';
   const flock = (tint, lod) => { const k = tint * 3 + lod; let f = flocks.get(k); if (!f) { f = new Flock(buildZmeyche(tint, LODQ[Q][lod]).build(), lod ? MAX : 2); f.lod = lod; f.i = 0; flocks.set(k, f); scene.add(f); } return f; };
-  const drop = () => { for (const f of flocks.values()) { scene.remove(f); f.free(); } flocks.clear(); };
+  /** Собственото отблизо: отделен подробен модел. Строи се веднъж, в свободен миг; дотогава стои обикновеното. */
+  const fine = () => Q === 'high' || Q === 'ultra' || Q === 'medium', idle = globalThis.requestIdleCallback || ((f) => setTimeout(f, 60)); let want = -1;
+  function heroOf(tint) { if (!fine()) return null; if (hero?.tint === tint) return hero; if (want !== tint) { want = tint; idle(() => { if (want !== tint || !fine()) return; try { const g = buildZmeycheHD(tint), h = makeSkinned(g, D, zmeycheMaterial(tint), 2.2, 0.8); if (hero) dropHero(); h.mesh.scale.setScalar(ZK); h.mesh.receiveShadow = true; h.mesh.visible = false; hero = { tint, h, g }; scene.add(h.mesh); } catch (e) { console.error('Змейче', e); } }); } return null; }
+  function dropHero() { if (!hero) return; scene.remove(hero.h.mesh); hero.h.dispose(); hero.g.dispose(); hero = null; }
+  const drop = () => { dropHero(); want = -1; for (const f of flocks.values()) { scene.remove(f); f.free(); } flocks.clear(); };
   const ground = (x, z) => heightAt(x, z), wetAt = (x, z, g) => waterAt(x, z) > g + 0.22;
   function make(o) { const seed = Math.abs(S(String(o.id).length * 7.3 + (o.seed || 0) * 3.1)), a = o.yawS + 1.9, p = o.g.position, x = p.x + S(a) * 1.1, z = p.z + C(a) * 1.1; return { x, y: ground(x, z), z, yaw: o.yawS, v: 0, idle: 0, joy: 0, side: seed > 0.5 ? 1 : -1, st: petState(seed), P: new Pose(D), acc: 9, moving: false, wake: 0 }; }
   /** Мозъкът: къде иска да бъде и какво му е. */
@@ -64,17 +69,17 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
       think(o, q, Math.min(dt, 0.05), time); sph.center.set(q.x, q.y + 0.25, q.z); sph.radius = 0.6; q.vis = fr.intersectsSphere(sph); if (q.vis) draw.push(q);
     }
     for (const id of pets.keys()) if (!ents.has(id)) pets.delete(id);
-    if (draw.length > MAX) { draw.sort((a, b) => a.o.dist - b.o.dist); draw.length = MAX; } for (const f of flocks.values()) f.i = 0;
+    if (draw.length > MAX) { draw.sort((a, b) => a.o.dist - b.o.dist); draw.length = MAX; } for (const f of flocks.values()) f.i = 0; let shown = false;
     for (const q of draw) {
-      const me = q.o.id === self(), d = q.o.dist, lod = me && d < 14 ? 0 : d < 11 ? 1 : 2, f = flock(q.tint, lod), step = d < 14 ? 0 : d < 30 ? 1 / 30 : 1 / 15; q.acc += dt; if (q.acc >= step - 0.004) { zmeychePose(q.P, q.st, Math.min(0.1, q.acc)); q.P.solve(); q.acc = 0; }
-      if (f.i < f.instanceMatrix.count) f.put(f.i++, q.P, q.x, q.y, q.z, q.yaw, ZK, q.o.alpha ?? 1); if (d < 40) { const g = Math.max(ground(q.x, q.z), q.y - 1.5); blob.add(q.x, g, q.z, 0.27 - 0.06 * q.st.fly); }
+      const me = q.o.id === self(), d = q.o.dist, H = me && d < 12 ? heroOf(q.tint) : null, lod = me && d < 14 ? 0 : d < 11 ? 1 : 2, f = flock(q.tint, lod), step = d < 14 ? 0 : d < 30 ? 1 / 30 : 1 / 15; q.acc += dt; if (q.acc >= step - 0.004) { zmeychePose(q.P, q.st, Math.min(0.1, q.acc)); q.P.solve(); q.acc = 0; }
+      if (H) { const m = H.h.mesh, B = H.h.pose; shown = true; m.visible = true; m.position.set(q.x, q.y, q.z); m.rotation.y = q.yaw; m.castShadow = Q !== 'medium'; B.w.set(q.P.w); H.h.fx[8] = q.o.alpha ?? 1; H.h.flush(); } else if (f.i < f.instanceMatrix.count) f.put(f.i++, q.P, q.x, q.y, q.z, q.yaw, ZK, q.o.alpha ?? 1); if (d < 40) { const g = Math.max(ground(q.x, q.z), q.y - 1.5); blob.add(q.x, g, q.z, 0.27 - 0.06 * q.st.fly); }
     }
-    for (const f of flocks.values()) { f.count = f.i; f.visible = f.i > 0; f.castShadow = f.lod < 2 && (Q === 'high' || Q === 'ultra'); if (f.i) { f.instanceMatrix.needsUpdate = true; f.skeleton.boneTexture.needsUpdate = true; } }
+    if (hero && !shown) hero.h.mesh.visible = false; for (const f of flocks.values()) { f.count = f.i; f.visible = f.i > 0; f.castShadow = f.lod < 2 && (Q === 'high' || Q === 'ultra'); if (f.i) { f.instanceMatrix.needsUpdate = true; f.skeleton.boneTexture.needsUpdate = true; } }
   }
-  return { update, pets,
+  return { update, pets, fineFor: heroOf, get hero() { return hero; },
     /** Радва се: след битка, ново ниво, поздрав. */
     joy(id, s = 2.6) { const q = pets.get(id); if (q) { q.joy = Math.max(q.joy, s); q.idle = 0; } },
     /** Докато сцената го показва сама, обикновеното не се рисува. */
     hold(id, on) { if (on) hold.add(id); else hold.delete(id); },
-    setQuality(q) { if (LODQ[q] && q !== Q) { Q = q; drop(); } }, get stats() { let tris = 0, calls = 0; for (const f of flocks.values()) if (f.count) { calls++; tris += f.count * f.geometry.index.count / 3; } return { shown: draw.length, calls, tris }; }, dispose: drop };
+    setQuality(q) { if (LODQ[q] && q !== Q) { Q = q; drop(); } }, get stats() { let tris = 0, calls = 0; for (const f of flocks.values()) if (f.count) { calls++; tris += f.count * f.geometry.index.count / 3; } if (hero?.h.mesh.visible) { calls++; tris += hero.g.index.count / 3; } return { shown: draw.length, calls, tris }; }, dispose: drop };
 }
