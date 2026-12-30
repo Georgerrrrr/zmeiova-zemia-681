@@ -21,7 +21,7 @@
 1. Partner Center → Account settings → Tenants: свързване или създаване на Microsoft Entra ID.
 2. entra.microsoft.com → App registrations → New registration, после Certificates & secrets → New client secret.
 3. Partner Center → Account settings → User management → Microsoft Entra applications: добавяне на приложението с роля Manager.
-4. GitHub → Settings → Secrets and variables → Actions. Secrets: `AZURE_AD_TENANT_ID`, `AZURE_AD_APPLICATION_CLIENT_ID`, `AZURE_AD_APPLICATION_SECRET`, `SELLER_ID`. Variables: `STORE_PRODUCT_ID` (Store ID на играта).
+4. GitHub → Settings → Secrets and variables → Actions. Secrets: `AZURE_AD_TENANT_ID`, `AZURE_AD_APPLICATION_CLIENT_ID`, `AZURE_AD_APPLICATION_SECRET`, `SELLER_ID`. Variables: `STORE_PRODUCT_ID` = `9P1RV44Q7RCS`.
 
 Тайните се въвеждат само там, никога в чат или файл. Client secret изтича и се подновява.
 
