@@ -82,7 +82,7 @@ function createStatic() {
     if (!st?.isFile()) return text(404, 'Няма такъв файл.');
     const ext = path.extname(file).slice(1).toLowerCase(), swap = bare.test(file), tag = `W/"${st.size.toString(36)}-${Math.floor(st.mtimeMs).toString(36)}${swap ? 'w' : ''}"`;
     const read = async () => swap ? Buffer.from((await fs.promises.readFile(file, 'utf8')).replace("from 'three'", THREE_URL)) : fs.promises.readFile(file);
-    const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': CODE.has(ext) ? 'no-cache' : 'public, max-age=3600, stale-while-revalidate=86400' };
+    const h = { 'Content-Type': MIME[ext] || 'application/octet-stream', ETag: tag, 'Cache-Control': CODE.has(ext) ? 'private, no-cache' /* без private Cloudflare го прави на „помни 4 часа“ и играчът остава със стария код */ : 'public, max-age=3600, stale-while-revalidate=86400' };
     const isText = TEXT.has(ext);
     if (isText) h.Vary = 'Accept-Encoding';
     if (ext === 'html') { let r = rules.get(file); if (r?.tag !== tag) rules.set(file, r = { tag, csp: pagePolicy(await fs.promises.readFile(file, 'utf8')) }); h['Content-Security-Policy'] = r.csp; } // и при 304
