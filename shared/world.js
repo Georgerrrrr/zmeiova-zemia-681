@@ -1,5 +1,6 @@
 // Светът: реалният релеф на България, води, области, пътища, селища, ресурси. Собственик: world-smith.
 // Без three, без DOM, без node модули. Север = -z, изток = +x, y нагоре.
+import { wallLine, wallR } from './town-walls.js';
 import { GRADOVE } from './gradove/ongal.js';
 import { WORLD_SEED, HEIGHT_SCALE } from './constants.js';
 import { GEO, BORDER, RIVERS, DEM_B64 } from './geodata.js';
@@ -476,8 +477,8 @@ function pathsAround(c, keep) {
   return (x, z) => { let k = (Math.round((z - c.z) / C) + n) * S + Math.round((x - c.x) / C) + n; if (cost[k] === Infinity) return null; const len = cost[k], p = []; for (; k >= 0; k = from[k]) p.push(at(k)); return { len, p }; };
 }
 for (const c of POI_LIST) if (c.kind === 'city') {
-  const Rw = c.radius - 5, own = TOWN_PLANS[c.id], gates = [];
-  for (const r of ROADS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], da = Math.hypot(a[0] - c.x, a[1] - c.z) - Rw, db = Math.hypot(b[0] - c.x, b[1] - c.z) - Rw; if (da * db < 0) { let t = da / (da - db), g = 0; for (let k = 0; k < 4; k++) { const x = a[0] + (b[0] - a[0]) * t - c.x, z = a[1] + (b[1] - a[1]) * t - c.z, L = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) || 1; t = clamp(t - (Math.sqrt(x * x + z * z) - Rw) / L * (db > da ? 1 : -1), 0, 1); g = Math.atan2(x, z); } const m = gates.findIndex((q) => turn(q, g) < 11 / Rw); if (m < 0) gates.push(g); else gates[m] = Math.atan2(Math.sin(gates[m]) + Math.sin(g), Math.cos(gates[m]) + Math.cos(g)); } }
+  const Rw = c.radius - 5, own = TOWN_PLANS[c.id], gates = [], off = (x, z) => Math.hypot(x, z) - wallR(c, Math.atan2(x, z)); // разстояние до стената, + е навън
+  for (const r of ROADS) for (let i = 1; i < r.p.length; i++) { const a = r.p[i - 1], b = r.p[i], da = off(a[0] - c.x, a[1] - c.z), db = off(b[0] - c.x, b[1] - c.z); if (da * db < 0) { let t = da / (da - db), g = 0; for (let k = 0; k < 4; k++) { const x = a[0] + (b[0] - a[0]) * t - c.x, z = a[1] + (b[1] - a[1]) * t - c.z, L = Math.sqrt((b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2) || 1; t = clamp(t - (Math.sqrt(x * x + z * z) - wallR(c, Math.atan2(x, z))) / L * (db > da ? 1 : -1), 0, 1); g = Math.atan2(x, z); } const m = gates.findIndex((q) => turn(q, g) < 11 / Rw); if (m < 0) gates.push(g); else gates[m] = Math.atan2(Math.sin(gates[m]) + Math.sin(g), Math.cos(gates[m]) + Math.cos(g)); } }
   // посока към морето
   let sea = null; if (c.style === 'port') { let sx = 0, sz = 0; for (let a = 0; a < 72; a++) for (const e of [15, 35, 55, 80]) { const x = Math.sin(a * Math.PI / 36), z = Math.cos(a * Math.PI / 36); if (isSea(c.x + x * (c.radius + e), c.z + z * (c.radius + e))) { sx += x; sz += z; } } sea = Math.atan2(sx, sz); }
   const want = GRADOVE[c.id] ? 2 : exitsFor(c.radius); // начертаният на ръка град си има свои изходи
@@ -595,13 +596,13 @@ const LUMPS = {
     port: { wall: 'stone', big: ['basilica', 'warehouse', 'forge', 'warehouse'], homes: ['insula', 'fisher', 'domus', 'fisher'], n: 13, props: ['crates', 'barrels', 'crates', 'drying', 'cart'], np: 18, plaza: 13 },
   };
   /** Град със собствен план: всяко нещо стои на мястото си, ако е свободно, иначе най-близо до него; каквото не се побира, отпада. */
-  function ownTown(c, own, { R, plaza, Rw, sea }) {
+  function ownTown(c, own, { R, plaza, D, sea }) {
     const G = PI / 180, laid = [], inside = (q, x, z, m) => { if (q.round) return (x - q.x) ** 2 + (z - q.z) ** 2 < (q.w / 2 + m) ** 2; const co = Math.cos(q.rot), si = Math.sin(q.rot), dx = x - q.x, dz = z - q.z; return Math.abs(dx * co - dz * si) < q.w / 2 + m && Math.abs(dx * si + dz * co) < q.d / 2 + m; };
     for (const p of TOWN_LAYOUT) if (p.poi === c.id) laid.push(p);
     /** Стъпката на сградата през метър: суха, вън от пътя и уличките, между площада и стената, и не върху друга. */
     const clear = (x, z, rot, w, d, round, gap) => {
       const co = Math.cos(rot), si = Math.sin(rot), nx = Math.ceil(w / 1.2), nz = Math.ceil(d / 1.2);
-      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = (i / nx - 0.5) * w, v = (j / nz - 0.5) * d; if (round && u * u + v * v > w * w / 4 + 0.1) continue; const X = x + u * co + v * si, Z = z - u * si + v * co, r = Math.hypot(X - c.x, Z - c.z); if (r < plaza || r > Rw - 0.4 || roadDist(X, Z) < 0.35 || heightOnce(X, Z) < 0.7 || laid.some((q) => inside(q, X, Z, gap))) return false; }
+      for (let j = 0; j <= nz; j++) for (let i = 0; i <= nx; i++) { const u = (i / nx - 0.5) * w, v = (j / nz - 0.5) * d; if (round && u * u + v * v > w * w / 4 + 0.1) continue; const X = x + u * co + v * si, Z = z - u * si + v * co, r = Math.hypot(X - c.x, Z - c.z); if (r < plaza || r > wallR(c, Math.atan2(X - c.x, Z - c.z)) - D / 2 - 0.4 || roadDist(X, Z) < 0.35 || heightOnce(X, Z) < 0.7 || laid.some((q) => inside(q, X, Z, gap))) return false; }
       return !laid.some((q) => Math.hypot(q.x - x, q.z - z) < 0.8);
     };
     const set = (t, x, z, rot, o) => { const [w, d, h, round] = o.w ? [o.w, o.d, o.h, o.round] : B[t] || OWN_SIZES[t], { force, ...q } = o; const p = add(c, t, x, z, rot, w, d, h, { v: R(), ...(round ? { round, r: w / 2 * 0.95 } : {}), ...q }); laid.push(p); return p; };
@@ -614,6 +615,10 @@ const LUMPS = {
         if (own.fill && h > 3) for (let e = 4; e <= 180; e += 4) for (const s of [1, -1]) for (const q of [r, plaza + d / 2 + 1.5, r + 3, r - 3]) { const g = (a + s * e) * G, x = c.x + Math.sin(g) * q, z = c.z + Math.cos(g) * q, ro = rot === undefined ? Math.atan2(c.x - x, c.z - z) : (rot + s * e) * G; if (clear(x, z, ro, w, d, round, Math.min(gap, 0.9))) return set(t, x, z, ro, o); }
         return null;
       },
+      /** Къщи с гръб към стената, която и да е линията ѝ: from..to са градуси, step е през колко метра. */
+      along(t, from, to, step, o = {}) { const [w, d] = B[t] || OWN_SIZES[t]; for (let a = from; a <= to;) { const g = a * G, r = wallR(c, g), p = [Math.sin(g) * r, Math.cos(g) * r], n = wallR(c, g + 0.03), rot = Math.atan2(-(Math.cos(g + 0.03) * n - p[1]), Math.sin(g + 0.03) * n - p[0]), q = D / 2 + d / 2 + 0.9; this.putAt(t, p[0] - Math.sin(rot) * q, p[1] - Math.cos(rot) * q, rot / G + 180, { v: Math.abs(a * 0.137) % 1, ...o }); a += (step ?? w + 0.8) / r / G; } },
+      /** Къщи от двете страни на уличка с лице към нея: line е като в lanes, sides кои страни, set докъде е назад от средата. */
+      street(t, line, step, { sides = [1, -1], back = 2, ...o } = {}) { const [, d] = B[t] || OWN_SIZES[t]; for (const s of sides) for (let i = 1, rest = step / 2; i < line.length; i++) { const [a, b] = [line[i - 1], line[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), x = (b[0] - a[0]) / l, z = (b[1] - a[1]) / l; for (; rest < l; rest += step) this.putAt(t, a[0] + x * rest - z * s * (back + d / 2), a[1] + z * rest + x * s * (back + d / 2), Math.atan2(z * s, -x * s) / G, { v: Math.abs(rest * 0.23 + i * 0.41 + s * 0.17) % 1, ...o }); rest -= l; } },
       mark(t, a, r, w, h, o) { for (let i = 0; i < 24; i++) { const g = (a + i * 15 * (i & 1 ? 1 : -1)) * G, x = c.x + Math.sin(g) * r, z = c.z + Math.cos(g) * r; if (roadDist(x, z) > w / 2 + 0.4 && heightOnce(x, z) > 0.7 && !laid.some((q) => inside(q, x, z, w / 2))) return set(t, x, z, g + PI, { w, d: w, h, round: 1, r: w / 2, ...o }); } } };
     own.build(k);
   }
@@ -622,7 +627,7 @@ const LUMPS = {
     if (own?.wall) plan.wall = own.wall;
     // крепостен пръстен
     const [L, H, D, gw, door] = WALLS[plan.wall];
-    const gx = (a, r = Rw) => [c.x + Math.sin(a) * r, c.z + Math.cos(a) * r];
+    const gx = (a, r = wallR(c, a)) => [c.x + Math.sin(a) * r, c.z + Math.cos(a) * r];
     const seg = (a0, a1) => {
       const n = Math.max(1, Math.round((a1 - a0) * Rw / L));
       for (let i = 0; i < n; i++) {
@@ -633,10 +638,25 @@ const LUMPS = {
         if ((plan.wall === 'palisade' && i % 5 === 0 || plan.wall === 'rampart' && (i === 1 || i === n - 1)) && !open && i > 0) add(c, 'watchtower', ...gx(u, Rw - (plan.wall === 'rampart' ? 5 : 3.4)), u, 3.6, 3.6, 9, { v: R() });
       }
     };
-    gates.forEach((g, i) => { const nx = i + 1 < gates.length ? gates[i + 1] : gates[0] + 2 * PI, e = (gw + 0.3) / Rw; seg(g + e, nx - e); add(c, 'gate_' + door, ...gx(g), g, gw * 2, Math.min(D, 2.2) + 1.2, WALLS[door][1] + 3.4, { boxes: [[-gw + 0.2, 0, 2.6, 3], [gw - 0.2, 0, 2.6, 3]], v: R() }); });
+    const line = wallLine(c.id), T = 2 * PI;
+    /** Стена по начертана линия: прави парчета от ъгъл до ъгъл, кула на видимите ъгли, изнесена навън, за да останат места за къщи отвътре. Краищата стъпват точно до стълбовете на портите. */
+    const segLine = (g, h) => {
+      const post = (a, s) => { const p = gx(a); return [p[0] + Math.cos(a) * s * (gw + 0.3), p[1] - Math.sin(a) * s * (gw + 0.3)]; }, P = [post(g, 1)], end = post(h, -1);
+      const mid = line.flatMap((q) => [q, { ...q, a: q.a + T }, { ...q, a: q.a - T }]).filter((q) => q.a > g && q.a < h).sort((a, b) => a.a - b.a).map((q) => [c.x + q.x, c.z + q.z]);
+      for (const q of mid) if (Math.hypot(q[0] - P[P.length - 1][0], q[1] - P[P.length - 1][1]) > 4 && Math.hypot(q[0] - end[0], q[1] - end[1]) > 4) P.push(q); P.push(end); let last = P[0];
+      for (let i = 1; i < P.length; i++) {
+        const [a, b] = [P[i - 1], P[i]], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(1, Math.round(l / L)), rot = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+        if (i > 1 && plan.wall === 'stone') { const o = P[i - 2], bend = turn(rot, Math.atan2(-(a[1] - o[1]), a[0] - o[0])), u = Math.atan2(a[0] - c.x, a[1] - c.z), op = own?.open, open = op ? ((u * 180 / PI - op[0]) % 360 + 360) % 360 < op[1] - op[0] : sea !== null && near(u, sea) < 0.85; if (!open && bend > 0.2 && Math.hypot(a[0] - last[0], a[1] - last[1]) > 13 && Math.hypot(a[0] - end[0], a[1] - end[1]) > 9) { last = a; add(c, 'tower', a[0] + Math.sin(u) * 1.5, a[1] + Math.cos(u) * 1.5, u, 5, 5, 9.5, { round: 1, r: 2.6, v: R() }); } }
+        for (let j = 0; j < n; j++) {
+          const f = (j + 0.5) / n, x = a[0] + (b[0] - a[0]) * f, z = a[1] + (b[1] - a[1]) * f, u = Math.atan2(x - c.x, z - c.z), o = own?.open, open = o ? ((u * 180 / PI - o[0]) % 360 + 360) % 360 < o[1] - o[0] : sea !== null && near(u, sea) < 0.85; if (open) continue;
+          add(c, plan.wall, x, z, rot, l / n + 0.3, D, H, { v: R() });
+        }
+      }
+    };
+    gates.forEach((g, i) => { const nx = i + 1 < gates.length ? gates[i + 1] : gates[0] + 2 * PI, e = (gw + 0.3) / Rw; if (line) segLine(g, nx); else seg(g + e, nx - e); add(c, 'gate_' + door, ...gx(g), g, gw * 2, Math.min(D, 2.2) + 1.2, WALLS[door][1] + 3.4, { boxes: [[-gw + 0.2, 0, 2.6, 3], [gw - 0.2, 0, 2.6, 3]], v: R() }); });
     const drawn = GRADOVE[c.id]; // начертан на ръка град (shared/gradove): нищо не се разполага случайно
     if (drawn) { for (const [t, x, z, rot, w, d, h, o] of drawn.props) add(c, t, c.x + x, c.z + z, rot, w, d, h, { v: 0.5, ...o }); continue; }
-    if (own) ownTown(c, own, { R, plaza: plan.plaza, Rw: Rw - D / 2, sea });
+    if (own) ownTown(c, own, { R, plaza: plan.plaza, D, sea });
     // сгради
     const fits = (x, z, r, gap = 1.6) => { const d = Math.hypot(x - c.x, z - c.z); if (d + r > Rw - 2.2 || d - r < plan.plaza) return false; if (roadDist(x, z) < r + 0.6) return false; for (const t of taken) if (Math.hypot(x - t.x, z - t.z) < r + t.r + gap) return false; return !(heightOnce(x, z) < 0.7); };
     const place = (t, tries, prefer) => {

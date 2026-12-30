@@ -22,6 +22,9 @@ const RAD = Math.PI / 180;
 /** Уличка: дъга около площада, точките са спрямо центъра. Ъглите са в градуси: 0 = юг, 90 = изток. */
 const arc = (r, a0, a1) => Array.from({ length: 13 }, (_, i) => { const a = (a0 + (a1 - a0) * i / 12) * RAD; return [Math.sin(a) * r, Math.cos(a) * r]; });
 
+/** Месемврия: кривата главна улица от площада към шията. */
+const pt = (a, r) => [Math.sin(a * RAD) * r, Math.cos(a * RAD) * r], MLANES = [[pt(-126, 16), pt(-130, 25), pt(-124, 33), pt(-127, 41)]];
+
 /**
  * exits: предпочитани посоки за изходите, които не идват от път. open: [от, до] без стена (към морето).
  * lanes: улички вътре. build(k): k.put(вид, ъгъл°, разстояние, {rot°, ...}) слага, ако мястото е свободно; без rot лицето е към площада.
@@ -43,14 +46,14 @@ export const TOWN_PLANS = {
   },
   // Каменен град на брега: тесни улички от нанизани къщи, голямата базилика над водата, баните на императора.
   mesemvria: {
-    exits: [], open: [2, 122], mole: 'beacon',
-    lanes: [arc(28.3, -60, -158), arc(28.3, -30, 8)],
+    exits: [], open: [2, 122], mole: 'beacon', fill: 1,
+    lanes: MLANES,
     build(k) {
-      k.put('metropolis', 100, 30.5, { force: 1 }); k.put('baths', 146, 28.5); k.put('warehouse', 18, 25); k.put('domus', -104, 22, { v: 0.5 }); k.put('forge', -72, 21.5);
-      for (const [a, r] of [[-62, 34], [-76, 34], [-90, 34], [-104, 34], [-118, 34], [-132, 34], [-146, 34], [-128, 21.6], [-149, 21.6], [-30, 34], [-15, 34.4], [-21, 21.6], [-160, 34], [172, 34.4], [178, 23]]) k.put('stonehouse', a, r, { gap: 0.25, rot: r > 28 ? a + 180 : a, v: ((a + 180) * 0.37 + r) % 1 });
+      k.put('metropolis', 100, 30.5, { force: 1 }); k.put('baths', 24, 32); k.put('warehouse', 55, 33); k.put('domus', -72, 21.6, { v: 0.5 }); k.put('forge', 140, 24);
+      k.along('stonehouse', 122, 358, 1.4); k.street('stonehouse', MLANES[0], 2, { back: 1.6 });
       for (let a = 8; a < 122; a += 11) if (Math.abs(a - k.sea) > 12 && Math.abs(a - 100) > 16) k.put('seawall', a, 41.5, { rot: a, force: 1 });
       k.put('stall', 34, 21); k.put('stall', 66, 21); k.put('stall', 74, 25.5); k.put('stall', -88, 17.6); k.put('well', -57, 19);
-      for (const [t, a, r, v] of [['amphorae', 40, 30, 0.2], ['amphorae', 62, 30, 0.7], ['amphorae', 30, 36, 0.4], ['amphorae', 68, 35, 0.9], ['amphorae', 120, 20, 0.5], ['drying', 72, 38, 0.8], ['drying', 34, 40, 0.9], ['drying', 25, 40, 0.8], ['crates', 58, 34, 0.3], ['barrels', 42, 35, 0.5], ['amphorae', -112, 17.5, 0.1], ['cart', 164, 19, 0.7], ['barrels', -38, 36, 0.5]]) k.put(t, a, r, { v });
+      for (const [t, a, r, v] of [['amphorae', 40, 26, 0.2], ['amphorae', 70, 33, 0.7], ['amphorae', 42, 39, 0.4], ['amphorae', 68, 38, 0.9], ['amphorae', 120, 20, 0.5], ['drying', 76, 39, 0.8], ['drying', 12, 24, 0.9], ['crates', 38, 36, 0.3], ['barrels', 42, 30, 0.5], ['amphorae', -112, 17.5, 0.1], ['cart', 164, 19, 0.7], ['barrels', -38, 24, 0.5]]) k.put(t, a, r, { v });
       for (let i = 0; i < 6; i++) k.mark('brazier', 6 + i * 60, k.plaza - 1.2, 0.8, 1.6); k.mark('column', 95 - 16, k.plaza - 0.8, 1, 5.4, { v: 0.2 }); k.mark('column', 95 + 24, k.plaza - 0.8, 1, 5.4, { v: 0.2 });
     },
   },

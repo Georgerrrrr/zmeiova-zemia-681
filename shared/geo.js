@@ -1,6 +1,7 @@
 // География: проекция, селища и места. Собственик: lead.
 // Реалната карта на България в мащаб 1:60; имената са от епохата (681 г.), modern = днешното име.
 import { GEO } from './geodata.js';
+import { wallR } from './town-walls.js';
 export { GEO, BORDER, RIVERS } from './geodata.js';
 export const project = (lon, lat) => ({ x: (lon - GEO.lon0) * GEO.kx, z: -(lat - GEO.lat0) * GEO.kz });
 export const unproject = (x, z) => ({ lon: GEO.lon0 + x / GEO.kx, lat: GEO.lat0 - z / GEO.kz });
@@ -64,5 +65,5 @@ export const POIS = Object.fromEntries([
 ]);
 export const CITIES = Object.values(POIS).filter((p) => p.kind === 'city');
 export const START_CITY = 'ongal';
-/** Градът, в чиито стени е точката, или null. Стената е 5 м навътре от радиуса (world.js, Rw). */
-export function townAt(x, z) { for (const c of CITIES) if ((x - c.x) ** 2 + (z - c.z) ** 2 <= (c.radius - 5) ** 2) return c; return null; }
+/** Градът, в чиито стени е точката, или null. Къде е стената казва town-walls.js. */
+export function townAt(x, z) { for (const c of CITIES) { const dx = x - c.x, dz = z - c.z, d = dx * dx + dz * dz; if (d < (c.radius + 3) ** 2 && d <= wallR(c, Math.atan2(dx, dz)) ** 2) return c; } return null; }

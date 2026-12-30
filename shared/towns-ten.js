@@ -11,6 +11,10 @@ const row = (k, t, r, from, to, step, o = {}) => { for (let a = from; a <= to; a
 const braziers = (k, n, a0 = 20) => { for (let i = 0; i < n; i++) k.mark('brazier', a0 + i * 360 / n, k.plaza - 1.2, 0.8, 1.6); };
 const seaRow = (k, r, half) => { if (k.sea !== null) for (let a = -half; a <= half; a += 9.5) if (Math.abs(a) > 9) k.put('seawall', k.sea + a, r, { rot: k.sea + a, force: 1 }); };
 
+/** Две криви улички към двете глави на хълма. */
+const pt = (a, r) => [Math.sin(a * Math.PI / 180) * r, Math.cos(a * Math.PI / 180) * r];
+const ZLANES = [[pt(176, 16), pt(168, 25), pt(150, 33), pt(146, 46)], [pt(-118, 16), pt(-110, 27), pt(-96, 34), pt(-101, 45)]];
+
 export const TEN_PLANS = {
   // Пристанище сред огромните стари терми: строят кораби, търгуват със сол и делви.
   odesos: {
@@ -56,11 +60,11 @@ export const TEN_PLANS = {
   },
   // Град на хълма: къщи кули една над друга и водохранилище.
   zikideva: {
-    exits: [-120], fill: 1,
+    exits: [-120], fill: 1, lanes: ZLANES,
     build(k) {
-      k.put('domus', 14, 27, { v: 0.3 }); k.put('basilica', 182, 32); k.put('cistern', 126, 27);  k.put('forge', -176 + 40, 27); 
-      for (const [r, a0, a1] of [[36, -112, -14], [25.5, -90, -30]]) row(k, 'towerhouse', r, a0, a1, r > 30 ? 14 : 20); row(k, 'towerhouse', 36.5, 88, 112, 13); row(k, 'towerhouse', 36.5, 4, 18, 14);
-      all(k, [['stall', 14, 20.5], ['stall', 102, 20.5], ['stall', -20, 20.5], ['well', 152, 20], ['herbgarden', 148, 34], ['amphorae', 50, 22], ['crates', 44, 38], ['woodpile', -124, 38], ['barrels', -104, 21], ['cart', 116, 38], ['drying', -8, 28], ['drying', 160, 23]]); braziers(k, 6, 10);
+      k.put('cistern', 128, 28); k.put('domus', 2, 28, { v: 0.3 }); k.put('forge', 80, 24); [[34, 42], [28, 40], [262, 42], [320, 32], [94, 24], [200, 24], [225, 24]].some(([a, r]) => k.put('herbgarden', a, r, { gap: 0.4 }));
+      k.street('towerhouse', ZLANES[0], 7.6); k.street('towerhouse', ZLANES[1], 7.6); k.along('towerhouse', 0, 359, 2.2, { gap: 1 });
+      all(k, [['stall', 14, 20.5], ['stall', 102, 20.5], ['stall', -20, 20.5], ['well', 152, 20], ['amphorae', 62, 30], ['crates', 44, 40], ['woodpile', -112, 24], ['barrels', -90, 21], ['cart', 112, 24], ['drying', 34, 42], ['drying', 186, 26], ['hives', 170, 42], ['woodpile', 64, 40]]); braziers(k, 6, 10);
     },
   },
   // Градът на солта и на нестинарите: солници край водата и кръг от жарава.
