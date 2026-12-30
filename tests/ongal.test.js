@@ -40,8 +40,8 @@ function play(g, q, extra = 0) {
   g.send({ t: 'quest', op: 'complete', id: q.id, pick: 0 }); g.run(100); assert.ok(p.quests.done.includes(q.id), `${q.id}: ${g.last('error')?.msg}`);
 }
 
-test('героят изиграва 32-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края', () => {
-  const g = setup(), p = enter(g), rows = []; assert.equal(ONGAL.length, 32);
+for (const spine of [false, true]) test('героят изиграва 32-те поръки в истинския свят, никъде не остава без работа и стига 10 чак в края' + (spine ? ' (след първите 30 минути, от ниво 4)' : ''), () => {
+  const g = setup(), p = enter(g), rows = []; if (spine) { p.quests.done.push('q_n_rog', 'q_n_senkya', 'q_n_gnezdo', 'q_n_ogan', 'q_n_ime', 'q_n_polet'); p.level = 4; p.xp = 385; g.world.recalc(p); } assert.equal(ONGAL.length, 32);
   for (let n = 0; n < 32; n++) {
     const q = ONGAL.filter((x) => !p.quests.done.includes(x.id) && x.level <= p.level && x.requires.every((r) => QUESTS[r].spine || p.quests.done.includes(r))).sort((a, b) => a.level - b.level || !!a.main - !!b.main)[0];
     assert.ok(q, `на ниво ${p.level} няма поръка след ${p.quests.done.at(-1)}`); g.npc(q.giver);

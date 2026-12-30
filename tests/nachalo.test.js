@@ -87,3 +87,6 @@ test('записаното и донесеното змейче е чисто', 
   assert.equal(cleanHero({ v: 2, uid: 'a'.repeat(32), rev: 1, name: 'Крум', race: 'bulgar', classId: 'warrior', level: 51, zmeyche: { tint: 2, name: 'Искра', born: 5 } }, now).zmeyche.name, 'Искра');
 });
 test('часът на екрана: нощ за поръката, после плавно към истинския', () => { const D = 1200e3, noon = D * 10.5, f = (ms) => (ms / D) % 1; assert.ok(Math.abs(f(shownTime(noon, D, 0.93, 1)) - 0.93) < 0.001); let v, o = 0.93; for (let t = 1.05; t < 30; t += 0.05) { v = f(shownTime(noon, D, null, t)); assert.ok(Math.abs(((v - o + 1.5) % 1) - 0.5) < 0.03); o = v; } assert.ok(Math.abs(v - 0.5) < 0.01); });
+test('родовите поръки идват след излюпването, а „Нови ръце“ след полета', () => {
+  for (const [n, kin, hands] of [[4, false, false], [5, true, false], [6, true, true]]) { const { w, c } = fresh(), { p } = c; p.quests.done = LINE.slice(0, n); p.quests.active = []; for (const [id, q, want] of [['velislava', 'q_rod_dar', kin], ['tamira', 'q_on_hands', hands]]) { const e = [...w.world.entities.values()].find((x) => x.npc === id); put(w, p, e.x + 1, e.z); c.send({ t: 'interact', id: e.id }); assert.equal(c.last('npc').offers.includes(q), want, `${q} след ${n}`); assert.ok(!c.last('npc').offers.includes('q_n_dar')); } }
+});
