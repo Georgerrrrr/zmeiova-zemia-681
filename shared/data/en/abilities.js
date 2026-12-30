@@ -200,6 +200,7 @@ export default {
     rune_storm: E('Rune of the Storm', '+6% critical strike chance.'), rune_life: E('Rune of the Clan', '+4 health per second.'), rune_wrath: E('Rune of Wrath', '+14 power.'),
     gift_karakondzhul: E('Gift: Night Step', '+10% speed.'), gift_lamya: E('Gift: Lamya Scales', '+60 armor.'), gift_hala: E('Gift: Eye of the Storm', '+8% critical strike chance.'),
     gift_strateg: E('Gift: Imperial Discipline', '-8% damage taken.'), gift_vampir: E('Gift: Hot Blood', '+8 health per second.'), gift_zmey: E('Gift: Heart of the Zmey', '+12% damage.'),
+    horo_krag: E('Living Ring', 'A horo is danced nearby. You take 2% less damage per stack. The more people keep the beat, the more stacks.'),
     horo_blessing: E('Strength of the Horo', '+10% to all stats for 30 minutes after dancing a whole horo. Not lost on death.'),
     mob_bleed: E('Mauled', 'Losing blood.'), mob_poison: E('Poisoned', 'The poison gnaws.'), mob_burn: E('Ablaze', 'Burning.'), mob_web: E('Entangled', 'Cannot move.'), mob_charm: E('Bewitched', 'Deals 20% less damage and moves slower.'),
     tomb_curse: E('Cursed by the Barrow', 'Takes 15% more damage.'), sea_song: E('Lost in the Song', 'Hears nothing but the song and cannot act.'), shell_guard: E('Sealed Shell', 'Almost nothing gets through the shell.'),
