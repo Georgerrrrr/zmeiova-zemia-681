@@ -207,7 +207,7 @@ async function openGame(origin, guest = false, official = false) {
   let me = null, world = null; try { const r = await session.defaultSession.fetch(origin + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (r.ok) me = accounts.forWorld(world = String((await r.json()).id), !guest); } catch { /* стар свят */ }
   if (official && me) try { const k = fs.readFileSync(path.join(DATA, 'sobstvenik.key'), 'utf8').trim(); if (/^[0-9a-f]{64}$/.test(k)) me.owner = k; } catch { /* само собственикът на официалния свят го има */ }
   // Запомненото от по-стара версия се чисти веднъж след всяко обновяване: Cloudflare даваше на стария код живот 4 часа. Иначе остава, за да не се теглят моделите и картинките при всяко влизане.
-  if (guest) { if (readPrefs().cacheOf !== shellApp.version) { await session.defaultSession.clearCache().catch(() => {}); writePrefs({ cacheOf: shellApp.version }); } assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets')); }
+  if (guest) { if (readPrefs().cacheOf !== shellApp.version) { await session.defaultSession.clearCache().catch(() => {}); writePrefs({ cacheOf: shellApp.version }); } assets = useLocalAssets(session.defaultSession, origin, () => ({ dir: GAME, version: shellApp.version })); }
   const look0 = await bootLook(); gameGuest = guest; gameOfficial = official; const win = gameWin = new BrowserWindow({
     width: 1280, height: 800, minWidth: 800, minHeight: 500, title: '681: Земя на змейове', icon: ICON, backgroundColor: DARK, show: false,
     webPreferences: { ...webPreferences, autoplayPolicy: 'no-user-gesture-required', backgroundThrottling: false },
@@ -242,7 +242,7 @@ async function openGame(origin, guest = false, official = false) {
       const url = await officialAt(); if (!url || url === origin) return;
       const r = await session.defaultSession.fetch(url + '/world', { signal: AbortSignal.timeout(8000), cache: 'no-store' }); if (!r.ok || String((await r.json()).id) !== world) return; // само същият свят
       if (win.isDestroyed() || !(await inPage('!!window.__game?.net.waiting'))) return; // върнал се е сам
-      await look(); console.log('[линк] официалният свят е на нов адрес'); origin = url; cameWith = w.hero; assets?.off(); assets = useLocalAssets(session.defaultSession, origin, path.join(GAME, 'client', 'assets')); await win.loadURL(origin + '/'); cameWith = null;
+      await look(); console.log('[линк] официалният свят е на нов адрес'); origin = url; cameWith = w.hero; assets?.off(); assets = useLocalAssets(session.defaultSession, origin, () => ({ dir: GAME, version: shellApp.version })); await win.loadURL(origin + '/'); cameWith = null;
     } catch { /* още няма връзка: пак след малко */ } finally { moving = false; }
   }, 4000) : null;
   let kept = null; const keep = keepHeroes = () => (kept ||= Promise.race([inPage(LEAVE).catch(() => {}).then(look), new Promise((r) => setTimeout(r, 6000))])); // на бавна машина страницата отговаря след секунди

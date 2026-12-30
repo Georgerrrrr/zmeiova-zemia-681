@@ -4,7 +4,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { startServer } from '../server/index.js';
 import { openDb } from './db.js';
+import { versionOf } from './obnova.js';
 
+const VERSION = versionOf(path.resolve(import.meta.dirname, '..')); // приложение със същата версия взима файловете от своя диск
 const env = process.env; let srv = null, db = null, stopping = false;
 async function stop(code, again = false) {
   if (stopping) return; stopping = true;
@@ -25,7 +27,7 @@ const owner = () => { try {
 const clock = () => new Date().toLocaleTimeString('bg'), count = (n, bots) => `играчи ${n}${bots ? ` и ${bots} пробни` : ''}`;
 try {
   db = await openDb(env.DATABASE_URL, { dir: env.SAVE_DIR, onLost: (e) => { console.error('Базата не отговаря, спирам, за да не се губи игра:', e.message); stop(1); } });
-  srv = await startServer({ port: +env.PORT, host: env.HOST, saveDir: env.SAVE_DIR, storage: db, saveMs: 10e3, official: true, owner,
+  srv = await startServer({ port: +env.PORT, host: env.HOST, saveDir: env.SAVE_DIR, storage: db, saveMs: 10e3, official: true, owner, ...(VERSION && { version: VERSION }),
     onPlayer: (kind, name, bot, n, bots) => console.log(`${clock()} ${kind === 'in' ? '+ влезе' : '- излезе'} ${name}${bot ? ' (пробен)' : ''}, ${count(n, bots)}`),
     onTest: (o) => { const s = srv?.stats(), l = { ...o, where: o.at, at: new Date().toISOString(), tickMs: s && +s.p95.toFixed(1), bots: s?.bots }; console.log(`${clock()} проба ${o.name}: ${Math.round(o.seconds / 60)} мин, ${o.meters} м, препречен ${o.blocked}, върнат от сървъра ${o.back}`); fs.appendFile(path.join(env.SAVE_DIR, 'probni.jsonl'), JSON.stringify(l) + '\n', () => {}); } });
   await srv.save(); // новият свят е в базата веднага: номерът му не бива да се смени при ранен срив
