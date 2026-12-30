@@ -33,7 +33,7 @@ export function bot(w, c, classId) {
     if (Math.hypot(x - p.x, z - p.z) < 1.2) return true;
     if (!way || Math.hypot(way.x - x, way.z - z) > 2 || world.now > way.until) { const job = PF.find({ x: p.x, z: p.z }, { x, z, r: 1.2 }); while (job.status === 'run') job.step(5000); way = { x, z, i: 0, pts: job.points || [], until: world.now + 15000 }; }
     while (way.i < way.pts.length && Math.hypot(way.pts[way.i].x - p.x, way.pts[way.i].z - p.z) < 0.8) way.i++;
-    const n = way.pts[way.i] || { x, z }; go(n.x, n.z); return false;
+    const n = way.pts[way.i] || { x, z }; direct(n.x, n.z); return false;
   };
   const eat = (food) => { const i = p.inventory.findIndex((s) => s && (food ? ITEMS[s.item].food : s.item.startsWith('potion_heal'))); if (i >= 0) c.send({ t: 'use', inv: i }); };
   const foes = () => [...world.entities.values()].filter((e) => e.kind === 'mob' && !e.dead && !e.escort && e.owner == null && (e.siege || e.target === p.id) && Math.hypot(e.x - p.x, e.z - p.z) < 60).sort((a, b) => (b.target === p.id) - (a.target === p.id) || Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z));
