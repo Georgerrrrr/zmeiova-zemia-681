@@ -113,9 +113,14 @@ const applyEvent = {
 
 const apply = {
   authOk(m) {
-    state.chars = m.chars; back.token = m.token; back.until = 0; const id = back.enter ?? takeAgain(); back.enter = null;
+    state.official = m.official === true; state.chars = m.chars; back.token = m.token; back.until = 0; const id = back.enter ?? takeAgain(); back.enter = null;
     if (id && m.chars.some((c) => c.id === id)) { net.send({ t: 'enter', charId: id }); bringHeroes(true); return; }
     const at = link; if (bringHeroes()) setTimeout(() => { if (link === at && state.phase === 'login') setPhase('chars'); }, 8000); else setPhase('chars'); // иначе ги показва отговорът 'chars'
+  },
+  /** Акаунтът в официалния свят вече го няма: на входа, без нов опит за връзка. */
+  accountGone(m) {
+    back.token = null; net.close(); state.chars = []; state.official = false; try { localStorage.removeItem('z681.user'); localStorage.removeItem('z681.last'); sessionStorage.removeItem(AGAIN); } catch { /* без localStorage */ }
+    lost(m.late ? T('Акаунтът ти е изтрит, но сървърът още го записва. Провери пак след няколко минути.') : T('Акаунтът ти и героите в него са изтрити от официалния свят. Влезеш ли пак, започваш отначало.'));
   },
   /** Сървърът е пускан наново и вече не помни сесията. */
   error(m) { if (m.code === 'auth' && back.until && state.phase !== 'login') { if (window.__account && !state.solo) { net.again(); location.reload(); return; } /* домакинът е пуснал нова версия: взимаме я и влизаме пак */ net.close(); back.token = null; lost(trMsg(m, 'msg')); } },

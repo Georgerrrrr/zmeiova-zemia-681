@@ -6,6 +6,15 @@ import { randomBytes } from 'node:crypto';
 
 export const MAX_BODY = 3 * 1024 * 1024, MAX_TEXT = 2000, MAX_ON_DISK = 300;
 export const ID_RE = /^\d{8}-\d{6}-[0-9a-f]{8}$/;
+/** Докладите се пазят 90 дни, после се трият сами: от папката на домакина (тук), от хранилището (cloud/doklad-worker.js). */
+export const KEEP_MS = 90 * 864e5;
+export const reportTime = (id) => Date.UTC(+id.slice(0, 4), +id.slice(4, 6) - 1, +id.slice(6, 8), +id.slice(9, 11), +id.slice(11, 13), +id.slice(13, 15));
+/** Маха докладите над 90 дни, пратени или не. → колко */
+export async function pruneReports(dir, now = Date.now()) {
+  let names = [], n = 0; try { names = await fs.promises.readdir(dir); } catch { return 0; }
+  for (const id of names) if (ID_RE.test(id) && reportTime(id) < now - KEEP_MS) try { await fs.promises.rm(path.join(dir, id), { recursive: true, force: true }); n++; } catch (e) { console.error('Стар доклад не се изтри:', e.code || e.message); }
+  return n;
+}
 const FORWARD = Symbol('forward');
 const MAX_BUSY = 8, BODY_MS = 120e3; // 3 MB през бавен домашен интернет отнемат до минута
 const INFO = ['version', 'time', 'name', 'race', 'classId', 'level', 'region', 'x', 'y', 'z', 'anim', 'quality', 'fps', 'ping', 'gpu', 'screen', 'lang', 'solo', 'quests', 'target', 'errors'];
@@ -72,6 +81,8 @@ export function createReports({ dir, userOf, collects = () => false, version = '
     return false;
   }
   names().then((l) => Promise.all(l.filter((n) => n.startsWith('.tmp-')).map((n) => fs.promises.rm(path.join(dir, n), { recursive: true, force: true })))).catch(() => {}); // останки от спрян запис
+
+  pruneReports(dir, now()); setInterval(() => pruneReports(dir, now()), 6 * 3600e3).unref?.();
 
   async function save(r) {
     const at = new Date(now()).toISOString(), id = `${at.slice(0, 19).replace(/[-:]/g, '').replace('T', '-')}-${randomBytes(4).toString('hex')}`;

@@ -5,6 +5,7 @@ import { isHigh, baseQuality, lowerQuality, weakGpu, viewOf, VIEWS } from './cor
 import { actionFor, WINDOWS } from './core/keys.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
+import { worldKey } from './core/accountkey.js';
 import { interp, dashAt } from './core/interp.js';
 import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
@@ -135,13 +136,13 @@ function followTo() {
   return following ? { dx, dz, far: d > 9 } : null;
 }
 /** Летене на админ: напред е натам, накъдето гледа камерата; интервал нагоре, X или Ctrl надолу, Shift по-бързо. */
-const air = { x: 0, y: 0, z: 0 };
+const air = { x: 0, y: 0, z: 0 }, REST = 0.28; // REST: обичайният лек наклон на камерата надолу; с него се лети направо
 function runFly(dt) {
   const m = me(), typing = ui.isTyping(), a = typing ? { x: 0, y: 0, turn: 0 } : input.axis(), p = state.pos; dash = dodge = null; setAutoRun(false);
   if (a.turn) cam.yaw -= a.turn * 2 * dt; heading = cam.yaw;
-  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), cp = Math.cos(cam.pitch), low = Math.max(0, body.y - heightAt(body.x, body.z)), v = (!typing && (input.on('sprint') || input.held.sprint) ? 3 : 1) * Math.min(K.FLY_SPEED * 0.3, 14 + low * 0.25); // ниско е по-бавно, за да се разглежда
+  const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), tilt = cam.pitch - REST, look = Math.sign(tilt) * Math.max(0, Math.abs(tilt) - 0.08), cp = Math.cos(look), low = Math.max(0, body.y - heightAt(body.x, body.z)), v = (!typing && (input.on('sprint') || input.held.sprint) ? 3 : 1) * Math.min(K.FLY_SPEED * 0.3, 14 + low * 0.25); // ниско е по-бавно, за да се разглежда
   const up = typing ? 0 : input.on('jump') ? 1 : input.on('down') || input.down('ControlLeft') || input.down('ControlRight') ? -1 : 0, f = Math.min(1, dt * 5);
-  air.x += ((s * cp * a.y - c * a.x) * v - air.x) * f; air.z += ((c * cp * a.y + s * a.x) * v - air.z) * f; air.y += ((-Math.sin(cam.pitch) * a.y + up) * v - air.y) * f;
+  air.x += ((s * cp * a.y - c * a.x) * v - air.x) * f; air.z += ((c * cp * a.y + s * a.x) * v - air.z) * f; air.y += ((-Math.sin(look) * a.y + up) * v - air.y) * f;
   const nx = body.x + air.x * dt, nz = body.z + air.z * dt; if (inBounds(nx, nz)) { body.x = nx; body.z = nz; } else air.x = air.z = 0;
   body.y = Math.min(K.FLY_TOP, Math.max(Math.max(heightAt(body.x, body.z), waterAt(body.x, body.z)) + 0.4, body.y + air.y * dt)); Object.assign(body, { vx: 0, vz: 0, vy: 0, ax: 0, az: 0, grounded: false, swimming: false, under: false, lift: 0 });
   Object.assign(p, { x: body.x, y: body.y, z: body.z }); turnTo(cam.yaw, dt * 10); speedNow = 0; strafe = 0; anim = 'idle'; ents.setTransform(m.id, p.x, p.y, p.z, p.yaw, anim, 0, 0);
@@ -398,6 +399,12 @@ const actions = {
   createChar: (c) => net.send({ t: 'createChar', ...c }), deleteChar: (charId) => net.send({ t: 'deleteChar', charId }),
   enter: (charId) => { audio.resume(); net.send({ t: 'enter', charId }); }, leave: () => net.send({ t: 'leave' }),
   logout() { net.close(); setPhase('login'); },
+  /** Изтрива акаунта в официалния свят. Паролата се пита отново; от приложението към сървъра тръгва само ключът, изведен от нея. */
+  async eraseAccount(pass) {
+    const A = window.__account; if (!A) return net.send({ t: 'deleteAccount', sure: true, pass });
+    const { id } = await fetch('./world', { cache: 'no-store', signal: AbortSignal.timeout(10000) }).then((r) => r.json());
+    net.send({ t: 'deleteAccount', sure: true, app: worldKey(A.user, pass, String(id)) });
+  },
   /** Изход от играта: приложението затваря прозореца и се връща в началния екран; браузърът отива на входа (соло: при героите). */
   exit() {
     if (navigator.userAgent.includes('Electron')) { let gone = false; const out = () => { if (gone) return; gone = true; net.close(); location.hash = 'exit'; setTimeout(() => window.close(), 9000); }; if (state.phase !== 'game') return out(); bus.on('msg:chars', () => setTimeout(out, 50)); setTimeout(out, 2000); net.send({ t: 'leave' }); return; } // последната снимка на героя идва преди 'chars'; приложението следи за #exit и затваря прозореца

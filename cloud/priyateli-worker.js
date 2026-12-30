@@ -5,12 +5,15 @@ const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u, NAME_RE =
 const LINK_RE = /^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9-]+)*\.trycloudflare\.com$/;
 const HOME_RE = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/; // официалният свят може да има и постоянен адрес: пази го подписът на сървъра
 const MAX = { sockets: 3000, perIp: 20, perUser: 5, friends: 100, sent: 30, same: 20, newPerIp: 10, msg: 24000, perMin: 90 };
-const HERO_RE = /^[\p{L}\p{N} '_-]{1,24}$/u, CODE_RE = /^[a-z2-7]{20}$/, WEEK = 7 * 864e5, SOON = 10 * 60e3;
+const HERO_RE = /^[\p{L}\p{N} '_-]{1,24}$/u, CODE_RE = /^[a-z2-7]{20}$/, WEEK = 7 * 864e5, SOON = 10 * 60e3, KEEP_NAME = 365 * 864e5; // изтрито име: една година никой друг не може да го вземе
 const GET = 'https://github.com/Georgerrrrr/zmeiova-zemia-681/releases/latest';
 const page = (code) => `<!doctype html><html lang="bg"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="robots" content="noindex"><meta property="og:title" content="681: Земя на змейове"><meta property="og:description" content="Приятел те кани да играете заедно"><title>681: Земя на змейове</title><style>body{margin:0;min-height:100vh;display:grid;place-content:center;justify-items:center;gap:22px;background:#0b0908;color:#e9dcc3;font:20px Georgia,serif;text-align:center;padding:20px}h1{color:#e8b54a;margin:0}a.go{background:#5fe0c0;color:#06231c;padding:16px 54px;border-radius:4px;font-size:26px;font-weight:bold;text-decoration:none}a{color:#c9b48c}</style><h1>681: Земя на змейове</h1><div>Приятел те кани да играете заедно</div><a class="go" href="zemia681://friend/${code}">Приеми</a><a href="${GET}">Нямам играта, искам да я изтегля</a></html>`;
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(20))].map((b) => 'abcdefghijklmnopqrstuvwxyz234567'[b & 31]).join('');
 const OFFICIAL_MS = 10 * 60e3, STALE = 150e3, SWEEP = 120e3;
 const hex = async (s) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Отпечатъци на изтрито име: name го пази заето, owner познава само същия човек (името и ключа му заедно). */
+const marksOf = async (name, hash) => ({ name: await hex('681-ime|' + name.toLowerCase()), owner: await hex(`681-ime|${name.toLowerCase()}|${hash}`) });
 
 export default {
   async fetch(req, env) {
@@ -30,6 +33,7 @@ export class Zala {
       CREATE TABLE IF NOT EXISTS links (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b)) WITHOUT ROWID; CREATE INDEX IF NOT EXISTS links_b ON links (b);
       CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, user INTEGER NOT NULL, until INTEGER NOT NULL, left INTEGER NOT NULL) WITHOUT ROWID; CREATE INDEX IF NOT EXISTS codes_user ON codes (user);
       CREATE TABLE IF NOT EXISTS regs (ip TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, day)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS gone (name TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS official (one INTEGER PRIMARY KEY CHECK (one = 1), url TEXT, at INTEGER NOT NULL);`);
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p', 'p')); // проверката „жив ли си“ не буди обекта и не се брои
   }
@@ -70,6 +74,7 @@ export class Zala {
     if (!d.u) return this.send(ws, { t: 'no', code: 'hi' });
     const id = Number.isSafeInteger(m.id) ? m.id : 0;
     if (m.t === 'play') { const h = m.hero, hero = h && typeof h.name === 'string' && HERO_RE.test(h.name) ? { name: h.name, level: Number.isInteger(h.level) && h.level > 0 && h.level < 1000 ? h.level : 1 } : null; if (JSON.stringify(hero) !== JSON.stringify(d.hero || null)) { ws.serializeAttachment({ ...d, hero }); this.tellFriends(d.u); } return; }
+    if (m.t === 'erase') return this.erase(ws, d, m);
     if (m.t === 'code') this.code(ws, d, m.once === true); else if (m.t === 'use') this.use(ws, d, m);
     else if (m.t === 'add') this.add(ws, d, m); else if (m.t === 'accept' && id) this.accept(ws, d, id); else if (m.t === 'drop' && id) this.drop(d, id);
     else if (m.t === 'world') { ws.serializeAttachment({ ...d, host: m.on === true, link: m.on === true && LINK_RE.test(m.link || '') ? m.link : null }); this.tellFriends(d.u); } else if (m.t === 'rtc') this.rtc(ws, d, m, id);
@@ -78,15 +83,35 @@ export class Zala {
   /** Името е свободно за първия; следващият със същото име получава „Име#2“. Познава се по ключа, извлечен от паролата в приложението. */
   async hi(ws, d, m) {
     if (typeof m.user !== 'string' || !USER_RE.test(m.user) || typeof m.key !== 'string' || !KEY_RE.test(m.key)) return this.send(ws, { t: 'no', code: 'bad' });
-    const name = m.user.normalize('NFC'), hash = await hex('681-priyateli|' + m.key), names = Array.from({ length: MAX.same }, (_, i) => (i ? `${name}#${i + 1}` : name)); let me = null, free = null;
-    for (const n of names) { const x = this.q('SELECT id, name, hash FROM users WHERE low = ?', n.toLowerCase())[0]; if (!x) { free = n; break; } if (x.hash === hash) { me = x; break; } }
+    const name = m.user.normalize('NFC'), hash = await hex('681-priyateli|' + m.key), names = Array.from({ length: MAX.same }, (_, i) => (i ? `${name}#${i + 1}` : name)); let me = null, free = null, mark = null; const now = Date.now(), who = (n) => this.q('SELECT id, name, hash FROM users WHERE low = ?', n.toLowerCase())[0];
+    for (const n of names) { const x = who(n); if (!x) break; if (x.hash === hash) { me = x; break; } }
+    if (!me) { // свободно ли е името: изтритото се пази само като отпечатък, за да не се представи друг за човека
+      const marks = await Promise.all(names.map((n) => marksOf(n, hash)));
+      for (const [i, n] of names.entries()) {
+        const x = who(n); if (x?.hash === hash) { me = x; break; } if (x) continue; const g = this.q('SELECT owner FROM gone WHERE name = ? AND until > ?', marks[i].name, now)[0];
+        if (g && g.owner !== marks[i].owner) continue;
+        if (g && m.back !== true) return this.send(ws, { t: 'no', code: 'gone' }); // изтрил се е сам: връща се само по изрично желание, не с всяко пускане
+        free = n; mark = marks[i].name; break;
+      }
+    }
     if (!me) {
-      const day = Math.floor(Date.now() / 864e5), n = this.q('SELECT n FROM regs WHERE ip = ? AND day = ?', d.ip, day)[0]?.n || 0; if (!free || n >= MAX.newPerIp) return this.send(ws, { t: 'no', code: 'full' });
+      const day = Math.floor(now / 864e5), n = this.q('SELECT n FROM regs WHERE ip = ? AND day = ?', d.ip, day)[0]?.n || 0; if (!free || n >= MAX.newPerIp) return this.send(ws, { t: 'no', code: 'full' });
       this.q('INSERT INTO regs VALUES (?, ?, 1) ON CONFLICT (ip, day) DO UPDATE SET n = n + 1', d.ip, day); this.q('DELETE FROM regs WHERE day < ?', day);
-      me = this.q('INSERT INTO users (name, low, hash, made) VALUES (?, ?, ?, ?) RETURNING id, name', free, free.toLowerCase(), hash, Date.now())[0];
+      me = this.q('INSERT INTO users (name, low, hash, made) VALUES (?, ?, ?, ?) RETURNING id, name', free, free.toLowerCase(), hash, now)[0]; this.q('DELETE FROM gone WHERE name = ? OR until < ?', mark, now);
     }
     const mine = this.all().filter((x) => x.d.u === me.id).sort((a, b) => a.d.at - b.d.at); for (const x of mine.slice(0, Math.max(0, mine.length - MAX.perUser + 1))) x.ws.close(1008, 'many');
     ws.serializeAttachment({ ...d, u: me.id, name: me.name, host: false, link: null, hero: null }); this.send(ws, { t: 'me', id: me.id, name: me.name }); this.tell(me.id); this.tellFriends(me.id);
+  }
+
+  /** Изтрива името, приятелствата и поканите на влезлия. Иска наново неговия ключ. Името остава запазено една година само като отпечатък. */
+  async erase(ws, d, m) {
+    const no = () => this.send(ws, { t: 'no', code: 'key' }); if (m.sure !== true || typeof m.key !== 'string' || !KEY_RE.test(m.key)) return no();
+    const hash = await hex('681-priyateli|' + m.key), me = this.q('SELECT name, hash FROM users WHERE id = ?', d.u)[0]; if (!me || me.hash !== hash) return no();
+    const mark = await marksOf(me.name, hash), near = this.q('SELECT b AS id FROM links WHERE a = ? UNION SELECT a FROM links WHERE b = ?', d.u, d.u).map((r) => r.id);
+    if (!this.q('DELETE FROM users WHERE id = ? AND hash = ? RETURNING id', d.u, hash).length) return no(); // друга връзка вече го е изтрила
+    this.q('DELETE FROM links WHERE a = ? OR b = ?', d.u, d.u); this.q('DELETE FROM codes WHERE user = ?', d.u); this.q('INSERT INTO gone VALUES (?, ?, ?) ON CONFLICT (name) DO UPDATE SET owner = excluded.owner, until = excluded.until', mark.name, mark.owner, Date.now() + KEEP_NAME);
+    for (const x of this.all().filter((q) => q.d.u === d.u)) { x.ws.serializeAttachment({ ip: x.d.ip, sid: x.d.sid, at: x.d.at }); if (x.d.sid !== d.sid) { this.send(x.ws, { t: 'no', code: 'gone' }); x.ws.close(1000, 'gone'); } }
+    this.send(ws, { t: 'ok', what: 'erased' }); this.tell(...near);
   }
 
   friends(u) { return this.q('SELECT x.b AS id FROM links x JOIN links y ON y.a = x.b AND y.b = x.a WHERE x.a = ?', u).map((r) => r.id); }

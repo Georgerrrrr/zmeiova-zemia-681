@@ -83,6 +83,7 @@ export function installHeroes(G, gone = []) {
   G.heroSend = (c) => send(G.online.get(c.user), c);
   /** Нова версия на живия герой, ако има промяна (force: при влизане и излизане, за да се запазят и мястото, и кръвта). */
   G.heroPack = (p, force) => {
+    if (p.bot) return;
     let c = G.toSave(p); const sig = sigOf(c); p.packSig ??= sig;
     if (force || sig !== p.packSig) { p.packSig = sig; p.rev = Math.min(REV_MAX, p.rev + 1); c = G.toSave(p); }
     G.heroSend(c);
@@ -96,7 +97,7 @@ export function installHeroes(G, gone = []) {
     const acc = accounts.get(c.user); if (acc) acc.chars = acc.chars.filter((id) => id !== c.id);
     chars.delete(c.id); G.refunds.delete(c.id); names.delete(c.name.toLowerCase()); byUid.delete(c.uid);
     dead.delete(c.uid); dead.set(c.uid, world.now); if (dead.size > GONE_MAX) dead.delete(dead.keys().next().value);
-    for (const e of [...world.entities.values()]) if (e.kind === 'grave' && e.owner === c.id) world.remove(e.id);
+    G.fallForget(c.id); for (const e of [...world.entities.values()]) if (e.kind === 'grave' && e.owner === c.id) world.remove(e.id);
     const s = G.online.get(c.user); if (s?.roams) s.send({ t: 'heroGone', uids: [c.uid], charId: c.id, world: G.meta.worldId }); // charId: така страницата познава, че играчът сам е натиснал „Изтрий“
   };
   /** Собственото име, а ако тук друг герой го носи: „Крум-2“. Играч не може да си избере такова име сам. */

@@ -6,6 +6,7 @@ import { DUNGEON_GATES } from '../../shared/world.js';
 import { xpForLevel } from '../../shared/formulas.js';
 import { own, isInt } from './util.js';
 import { addItem, countItem } from './inventory.js';
+import { installBots, BOTS_MAX } from './bots.js';
 import { tx } from './text.js';
 
 /** Полза от предмет: тежестите приравняват характеристиките към мощ. */
@@ -24,7 +25,7 @@ export function bestGear(classId, level) {
 }
 
 export function installAdmin(G) {
-  const { world } = G;
+  const { world } = G; installBots(G, bestGear);
   const refill = (p) => { p.hp = p.maxHp; p.res = p.maxRes; p.stamina = p.maxStamina; p.cooldowns = {}; world.dirty(p, 'hp', 'res', 'stamina', 'cooldowns'); };
   function setLevel(s, p, n) {
     if (p.level < n) { let need = -p.xp; for (let l = p.level; l < n; l++) need += xpForLevel(l); world.gainXp(p, need); } // наведнъж: един надпис вместо деветнайсет
@@ -87,6 +88,7 @@ export function installAdmin(G) {
       if (Math.hypot(p.x - o.x, p.z - o.z) > o.radius) go(p, o.x, o.z);
       const boss = world.ai?.summon(def.id, o.x, o.z, p); if (boss) world.emitAll({ k: 'boss', id: boss.id, mob: def.id, poi: o.id });
     },
+    bots(s, p, m) { if (!isInt(m.n, 0, BOTS_MAX)) return; const n = G.bots(p, m.n); world.toast(p, n ? tx('Идват пробни играчи: общо {n}. Отиват си сами след 15 минути.', { n }) : tx('Пробните играчи си тръгнаха.')); },
     kill(s, p) { const e = world.entities.get(p.target); if (e?.kind === 'mob' && !e.dead) world.combat.dealDamage(p, e, e.maxHp * 50, {}); },
     item(s, p, m) { if (!own(ITEMS, m.item)) return; if (addItem(p.inventory, m.item, isInt(m.qty, 1, 100) ? m.qty : 1)) s.error(tx('Раницата е пълна.')); G.invChanged(p); },
     quest(s, p, m) {

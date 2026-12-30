@@ -5,10 +5,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import WebSocket from 'ws';
 import { createGame } from '../server/game/game.js';
 import { createStorage } from '../server/storage.js';
-import { startServer, resolveStatic } from '../server/index.js';
+import { startServer, resolveStatic, pagePolicy } from '../server/index.js';
 import { addItem, countItem, exchange, moveSlot } from '../server/game/inventory.js';
 import { ITEMS, RECIPES, NPCS, QUESTS, MOBS, PROFESSIONS, TALENTS, CLASSES, ABILITIES, AURAS } from '../shared/data/index.js';
 import { POIS, RESOURCE_NODES, NODE_TYPES, heightAt, isWalkable, inSafeZone, inBounds, slopeAt } from '../shared/world.js';
@@ -20,9 +21,9 @@ import { restoreQuests } from '../server/game/quests.js';
 
 const memory = (json = null) => ({ json, load() { return this.json && JSON.parse(this.json); }, save(d) { this.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p });
 
-function setup(storage = memory()) {
+function setup(storage = memory(), more = {}) {
   const clock = { t: 1_700_000_000_000 };
-  const game = createGame({ storage, now: () => clock.t });
+  const game = createGame({ storage, now: () => clock.t, ...more });
   const clients = [];
   const run = (ms = 200) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; for (const p of game.world.players.values()) if (!p.dead && !p.mortal) p.hp = p.maxHp; game.tick(); } };
   const client = (ip = 'ip' + clients.length) => {
@@ -351,6 +352,10 @@ test('истински сървър: статика, ws, записване пр
   try {
     const js = await get('/shared/constants.js', { 'accept-encoding': 'gzip' }); assert.equal(js.code, 200); assert.match(js.h['content-type'], /javascript/); assert.equal(js.h['content-encoding'], 'gzip'); assert.equal(js.h['access-control-allow-origin'], '*');
     assert.equal((await get('/shared/constants.js', { 'if-none-match': js.h.etag })).code, 304); assert.equal((await get('/vendor/three/build/three.module.js')).code, 200); assert.equal((await get('/../package.json')).code, 404); assert.equal((await get('/save/world.json')).code, 404); assert.equal((await get('/shared')).code, 404);
+    const home = await get('/'), csp = home.h['content-security-policy'], inline = [...home.body.toString('utf8').matchAll(/<(script|style)(?![^>]*\ssrc=)[^>]*>([\s\S]*?)<\/\1>/g)]; assert.equal(inline.length, 3);
+    for (const [, , code] of inline) assert.ok(csp.includes(`'sha256-${createHash('sha256').update(code).digest('base64')}'`), 'вграденото в страницата е позволено по отпечатък');
+    assert.doesNotMatch(csp, /unsafe|\*|https?:|wss?:/); assert.match(csp, /default-src 'none'.*frame-ancestors 'none'/); assert.equal(pagePolicy('<script>a</script>').split("'sha256-").length, 2);
+    assert.equal(home.h['referrer-policy'], 'no-referrer'); assert.equal(home.h['x-frame-options'], 'DENY'); assert.equal((await get('/', { 'if-none-match': home.h.etag })).h['content-security-policy'], csp); assert.equal(js.h['content-security-policy'], pagePolicy()); assert.equal(js.h['x-content-type-options'], 'nosniff');
     await assert.rejects(startServer({ port: srv.port, saveDir: dir, host: '127.0.0.1' }), { code: 'EADDRINUSE' });
     const ws = new WebSocket(`ws://127.0.0.1:${srv.port}/ws`, { origin: 'app://runheim' }), got = [], wait = (t) => new Promise((ok, no) => { const at = Date.now(), i = setInterval(() => { const m = got.find((x) => x.t === t); if (m) { clearInterval(i); ok(m); } else if (Date.now() - at > 5000) { clearInterval(i); no(new Error('няма ' + t)); } }, 10); });
     ws.on('message', (d) => got.push(JSON.parse(d))); await new Promise((ok) => ws.on('open', ok)); const send = (m) => ws.send(JSON.stringify(m)); ws.send('{лошо'); ws.send(Buffer.from([1, 2]));
@@ -665,4 +670,16 @@ test('летене: само админ, с граница на скоростт
   go(0, p.y); c.receive({ t: 'admin', op: 'fly', on: true }); assert.equal(p.fly, true); const x0 = p.x; go(1, 300); assert.equal(p.y, 300, 'качва се'); assert.ok(Math.abs(p.x - x0 - 1) < 0.01);
   const x1 = p.x; go(900, 300); assert.equal(p.x, x1, 'не прескача картата'); go(0, 5000); assert.ok(p.y <= 900);
   c.receive({ t: 'admin', op: 'fly', on: false }); assert.equal(p.fly, false); assert.ok(p.y < 200, 'на земята е'); assert.equal(p.hp, hp, 'без щета от падане');
+});
+
+test('пробни играчи: само админ, влизат един по един, вървят и не остават в записа', () => {
+  const st = memory(), tests = [], { game, client, run, clock } = setup(st, { onTest: (o) => tests.push(o) }), g = client(); g.enter('gost3', 'Зрителка'); g.send({ t: 'admin', op: 'bots', n: 7 }); run(3000); assert.equal(game.bots(), 0, 'гост не може');
+  const log = [], c = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'botadm', admin: true }); c.receive({ t: 'auth', mode: 'register', user: 'domakinya', pass: 'tri-dumi-tuk1' }); c.receive({ t: 'createChar', name: 'Домакиня', race: 'bulgar', classId: 'warrior', look: {} });
+  c.receive({ t: 'enter', charId: log.findLast((m) => m.t === 'chars').chars[0].id }); c.receive({ t: 'admin', op: 'bots', n: 51 }); run(2000); assert.equal(game.bots(), 0);
+  c.receive({ t: 'admin', op: 'bots', n: 7 }); run(1500); assert.ok(game.bots() >= 1 && game.bots() < 4, 'един по един'); run(9000); assert.equal(game.bots(), 7);
+  const bots = () => [...game.world.players.values()].filter((p) => p.bot), was = bots().map((p) => [p.x, p.z]); assert.equal(new Set(bots().map((p) => p.name)).size, 7);
+  run(8000); assert.ok(bots().filter((p, i) => Math.hypot(p.x - was[i][0], p.z - was[i][1]) > 1).length >= 4, 'вървят'); assert.ok(log.some((m) => m.t === 'snap' && m.add.some((e) => bots().some((b) => b.id === e.id))), 'виждат се');
+  game.save(); const d = JSON.parse(st.json); assert.deepEqual(d.chars.map((x) => x.name).sort(), ['Домакиня', 'Зрителка']); assert.equal(d.accounts.length, 2); assert.ok(!/"bot/.test(st.json), 'няма ги в записа'); assert.ok(![...game.world.entities.values()].some((e) => e.kind === 'grave' && String(e.owner).startsWith('bot')));
+  c.receive({ t: 'admin', op: 'bots', n: 0 }); assert.equal(game.bots(), 0); assert.equal(game.world.players.size, 2);
+  c.receive({ t: 'admin', op: 'bots', n: 7 }); run(10000); assert.equal(game.bots(), 7); clock.t += 15 * 60e3; run(500); assert.equal(game.bots(), 0, 'отиват си сами'); assert.equal(tests.length, 14); assert.ok(tests[0].meters > 5 && tests[0].seconds > 5); assert.equal(tests.reduce((q, t) => q + t.back, 0), 0, 'сървърът не ги връща'); game.save(); assert.ok(!/"bot/.test(st.json));
 });

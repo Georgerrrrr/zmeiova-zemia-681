@@ -41,7 +41,8 @@ const REFUND_MS = 365 * 24 * 3600e3;   // вързопът със старите
 const SYNC_RADIUS = 3, SYNC_MS = 1000; // след телепорт чакаме клиента да потвърди мястото
 
 /** official: официален свят. Героите живеят само тук: донесени от играча не се приемат и снимки не се пращат. */
-export function createGame({ storage, now, official = false, owner = null }) {
+/** onPlayer(вид 'in'|'out', име, пробен ли е, истински, пробни): за дневника на официалния сървър. */
+export function createGame({ storage, now, official = false, owner = null, onPlayer = null, onTest = null }) {
   const data = storage.load() || {};
   const grids = { ents: new Grid(32) };
   const handlers = new Map(), sessions = new Set();
@@ -72,7 +73,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
 
   const NOBODY = { send() {}, error() {} }; // сесия на герой, чийто играч си е тръгнал
   const G = {
-    world, storage, grids, official, owner: official ? owner : null, /* () → {name, at} | null */ npcByDef: new Map(), byChar: new Map(), refunds: new Map(),
+    world, storage, grids, official, onTest, owner: official ? owner : null, /* () → {name, at} | null */ npcByDef: new Map(), byChar: new Map(), refunds: new Map(),
     accounts: new Map(), chars: new Map(), names: new Map(), meta: { nextChar: data.nextChar || 1, worldId: HEX_UID(data.worldId) ? data.worldId : newUid() }, // worldId: по него приложението помни какво е отговорил играчът за този свят
     on: (t, opts, fn) => handlers.set(t, { ...opts, fn }),
   };
@@ -213,7 +214,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
     p.region = regionAt(p.x, p.z);
     p.rested = isRested(p); if (p.rested) recalc(p);
     s.player = p; world.add(p); G.byChar.set(p.charId, p); G.partyEnter(p); G.refreshQuests(p, true);
-    welcome(s, p); G.payRefund(p);
+    welcome(s, p); G.payRefund(p); told('in', p);
     for (const q of world.players.values()) if (q !== p) world.system(q, tx('{name} влезе в играта.', { name: p.name }));
   };
   function welcome(s, p) {
@@ -235,10 +236,13 @@ export function createGame({ storage, now, official = false, owner = null }) {
     p.session = s; s.player = p; p.linger = 0; p.known = new Map(); p.lastMove = world.now; p.airAt = 0;
     G.partyEnter(p); welcome(s, p);
   };
+  G.removePlayer = removePlayer;
+  const bots = () => { let n = 0; for (const p of world.players.values()) if (p.bot) n++; return n; };
+  const told = (kind, p) => { if (onPlayer) { const b = bots(); try { onPlayer(kind, p.name, !!p.bot, world.players.size - b, b); } catch (e) { warn('дневника', e); } } };
   function removePlayer(p) {
     G.horoStop(p); if (p.linger) G.heroPack(p, true); // какво е станало, докато е бил без стопанин
-    G.chars.set(p.charId, G.toSave(p)); G.dungeonLost(p);
-    world.remove(p.id); G.byChar.delete(p.charId); G.partyLeaveWorld(p);
+    if (!p.bot) G.chars.set(p.charId, G.toSave(p)); G.dungeonLost(p);
+    world.remove(p.id); G.byChar.delete(p.charId); G.partyLeaveWorld(p); told('out', p);
     for (const q of world.players.values()) world.system(q, tx('{name} напусна играта.', { name: p.name }));
   }
 
@@ -473,6 +477,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
     for (const p of [...world.players.values()]) safe('героя', () => { G.rideTick(p); G.mountTick(p); G.pickTick(p); G.sheatheTick(p); });
     if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => { slowTick(p); G.defendTick(p); G.toldTick(p); });
     if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); safe('подземията', G.dungeonTick); safe('снимките на героите', G.heroTick); }
+    safe('пробните играчи', G.botTick);
     if (tickNo % (TICK_HZ * 10) === 0) safe('гробовете', G.graveTick);
     if (tickNo % TICK_HZ === 0) safe('къде падна', G.fallTick);
     if (tickNo % Math.round(TICK_HZ / SNAP_HZ) === 0) { seq++; for (const p of [...world.players.values()]) if (!p.linger) safe('снимката', () => snapshot(p)); }
@@ -512,11 +517,13 @@ export function createGame({ storage, now, official = false, owner = null }) {
         s.closed = true; safe('излизането', () => G.leaveWorld(s)); G.logout(s); sessions.delete(s);
       },
     };
+    if (meta.hero) G.enterWorld(s, meta.hero); // само отвътре: пробен играч
     return conn;
   }
+  G.connect = connect;
 
   function snapshotData() {
-    for (const p of world.players.values()) G.chars.set(p.charId, G.toSave(p));
+    for (const p of world.players.values()) if (!p.bot) G.chars.set(p.charId, G.toSave(p));
     const graves = [];
     for (const e of world.entities.values()) if (e.kind === 'grave') { const at = G.dungeonOut(e); graves.push({ owner: e.owner, name: e.name, ...e.label, items: e.items, x: r2(at.x), y: r2(at.y), z: r2(at.z), until: e.until }); }
     return {
@@ -524,8 +531,8 @@ export function createGame({ storage, now, official = false, owner = null }) {
     };
   }
   /** save(true): във фонов режим, ако хранилището го умее. */
-  const save = (background) => (background && storage.saveAsync ? storage.saveAsync(snapshotData()) : storage.save(snapshotData()));
+  const save = (background) => (background && storage.saveAsync ? storage.saveAsync(snapshotData()) : storage.save(snapshotData())); G.save = save;
 
   if (stamped) save(); // номерата на героите са на диска, преди някой да ги е видял
-  return { connect, tick, save, world, worldId: G.meta.worldId, userOf: G.userOf, closeAll() { for (const p of world.players.values()) safe('снимките на героите', () => G.heroPack(p, true)); for (const s of [...sessions]) s.drop(); } };
+  return { connect, tick, save, world, bots, worldId: G.meta.worldId, userOf: G.userOf, closeAll() { for (const p of world.players.values()) safe('снимките на героите', () => G.heroPack(p, true)); for (const s of [...sessions]) s.drop(); } };
 }

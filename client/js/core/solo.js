@@ -21,7 +21,7 @@ export async function createSoloLink(receive) {
       storage: {
         load() { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } },
         save(d) { try { localStorage.setItem(KEY, JSON.stringify(d)); } catch { /* паметта е пълна или забранена */ } },
-        hash, verify: (p, h) => hash(p) === h,
+        hash, verify: (p, h) => hash(p) === h, local: true, // паролата е служебна (main.js) и не минава през проверката за лесни
       },
     });
     setInterval(() => game.tick(), 1000 / TICK_HZ);
