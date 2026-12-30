@@ -124,12 +124,12 @@ function plan(deps) {
       const p = at[turn++ % at.length], { n } = todo[0], altar = altars.includes(p);
       for (let k = 0; k < 400; k++) {
         const a = rnd() * Math.PI * 2, r = altar ? p.radius + 8 + rnd() * (14 + k * 0.1) : Math.sqrt(rnd()) * p.radius * (0.8 + k * 0.005), x = p.x + Math.sin(a) * r, z = p.z + Math.cos(a) * r;
-        if (!dry(x, z) || cityGap(x, z) < 40 || roadDist(x, z) < (k < 250 ? ROAD.camp : 5) || !def.regions.includes(regionAt(x, z)) || (p.inner ? r > p.radius || out.some((o) => Math.hypot(o.x - x, o.z - z) < (p.radius > 12 ? 12 : 5.5)) : room(x, z, 'camp', 60) < 0)) continue; // в пещера: само вътре в залата, по-нагъсто
-        settle(def, p.inner ? 1 : n, x, z, { camp: true, inner: p.inner, level: int(def.level[0], def.level[1]) }); todo.shift(); break;
+        if (!dry(x, z) || cityGap(x, z) < 40 || roadDist(x, z) < (k < 250 ? ROAD.camp : 5) || !def.regions.includes(regionAt(x, z)) || (p.inner || p.tight ? r > p.radius || out.some((o) => Math.hypot(o.x - x, o.z - z) < (p.radius > 12 ? 12 : 5.5)) : room(x, z, 'camp', 60) < 0)) continue; // в пещера: само вътре в залата, по-нагъсто
+        settle(def, p.inner || p.tight ? 1 : n, x, z, { camp: true, inner: p.inner, level: int(def.level[0], def.level[1]) }); todo.shift(); break;
       }
     }
   } };
-  const deep = (d) => atOf(d).some((p) => p.inner); camp(live.filter((d) => !deep(d)));
+  const deep = (d) => atOf(d).some((p) => p.inner || p.tight); camp(live.filter((d) => !deep(d)));
   // дивото: групите на всички видове в разбъркан ред (хостилните по-рано: искат място далеч от пътя), всяка в най-празното от няколко подходящи места; нощните запълват накрая
   const wild = [];
   for (const def of live.filter((d) => !atOf(d).length)) {

@@ -30,6 +30,7 @@ export default {
     q_on_siege: { text: 'In the sources the Romans stand before the stronghold and dare not attack. The assaults here are invented.' },
     q_on_night: { text: 'The chroniclers do not mention a strike on the supply wagons. Some modern retellings imagine the battle that way. The wagons and the guards are invented.' },
     q_on_emperor: { text: 'The emperor leaves for Mesemvria because of his ailing feet, and the army decides he is fleeing: so writes Theophanes.' },
+    q_on_grab: { text: 'The legend of the dragon under Ongal and the Dragon Ribs are invented for the game. They are in neither the sources nor the folklore.' },
     q_on_danube: { text: 'The pursuit across the Danube is in the sources. Irna and the families are invented.' },
     q_on_podkova: { text: 'Theophanes and Nikephoros describe an unassailable place among cliffs, marshes and rivers. The valley is real, near present-day Niculitel in Romania. The name Horseshoe, the wall and the assault are invented.' },
     q_on_dol: { text: 'According to the sources the Bulgars pursue the retreating army and many fall. The Iron Dale and its name are invented.' },

@@ -5,6 +5,7 @@ import { WORLD_W, WORLD_D } from '../../shared/constants.js';
 import { noise2, hash2, smooth, clamp } from '../../shared/noise.js';
 import { atmo, U } from './world-atmo.js';
 import { GLAVA } from '../../shared/peshteri.js';
+import { REBRA } from '../../shared/rebra.js';
 import { squareR } from '../../shared/town-walls.js';
 import { baseQuality, isHigh } from '../core/quality.js';
 import { groundHD, MACRO } from './hd-mats.js';
@@ -189,8 +190,8 @@ const INDEX = (() => {
 })();
 const EDGE = [(i) => [N - i, 0], (i) => [i, N], (i) => [0, i], (i) => [N, N - i]];
 
-/** Каменната глава се рисува подробно и отдалеч, иначе входът на пещерата не личи. */
-const rocky = (l, i, j) => { const s = 64 << l, x = -HX + i * s, z = -HZ + j * s; return x < GLAVA.x + 76 && x + s > GLAVA.x - 100 && z < GLAVA.z + 72 && z + s > GLAVA.z - 64; };
+/** Каменната глава и косата под Змейските ребра се рисуват подробно и отдалеч, иначе входът на пещерата и пътеката не личат. */
+const rocky = (l, i, j) => { const s = 64 << l, x = -HX + i * s, z = -HZ + j * s; return x < GLAVA.x + 76 && x + s > GLAVA.x - 100 && z < GLAVA.z + 72 && z + s > GLAVA.z - 64 || x < REBRA.x + 60 && x + s > REBRA.x - 60 && z < REBRA.z + 12 && z + s > REBRA.z - 12; };
 export function createTerrain({ scene, tex, noiseTex, quality }) {
   NZ = noiseTex.image.data; NS = noiseTex.image.width;
   const group = new THREE.Group(); group.name = 'terrain'; scene.add(group); const shade = [];
