@@ -18,7 +18,7 @@ export const TINTS = [
 ];
 
 // ---------- скелет ----------
-const DY = -0.115, HEAD = [0, 1.20 + DY, 0.47], EYE = [0.262, 0.045, 0.262], EYAW = 0.50, LOOK = 0.20, ER = 0.158, N = [], P = [], T = [], W0 = {}; const bone = (n, par, at) => { const p = par ? W0[par] : [0, 0, 0]; if (!/^(f[FR]|eye|l[ud][LR]$)/.test(n)) at[1] += DY; W0[n] = at; P.push(par ? N.indexOf(par) : -1); N.push(n); T.push(at.map((v, i) => v - p[i])); };
+const DY = -0.115, HEAD = [0, 1.20 + DY, 0.47], EYE = [0.262, 0.045, 0.262], EYAW = 0.50, LOOK = 0.29, ER = 0.158, N = [], P = [], T = [], W0 = {}; const bone = (n, par, at) => { const p = par ? W0[par] : [0, 0, 0]; if (!/^(f[FR]|eye|l[ud][LR]$)/.test(n)) at[1] += DY; W0[n] = at; P.push(par ? N.indexOf(par) : -1); N.push(n); T.push(at.map((v, i) => v - p[i])); };
 bone('body', null, [0, 0.54, -0.18]); bone('chest', 'body', [0, 0.62, 0.20]); bone('neck', 'chest', [0, 0.84, 0.34]); bone('head', 'neck', [0, 1.02, 0.42]); bone('jaw', 'head', [0, 1.10, 0.52]);
 for (const [s, n] of [[1, 'L'], [-1, 'R']]) { const e = [s * EYE[0], HEAD[1] + EYE[1], HEAD[2] + EYE[2]]; bone('eye' + n, 'head', e); bone('lu' + n, 'head', e); bone('ld' + n, 'head', e); bone('ear' + n, 'head', [s * 0.36, 1.33, 0.34]); }
 for (const [s, n] of [[1, 'L'], [-1, 'R']]) { bone('wa' + n, 'chest', [s * 0.17, 0.90, 0.10]); bone('wb' + n, 'wa' + n, [s * 0.46, 1.02, -0.02]); }
@@ -44,7 +44,7 @@ const lip = (phi) => { const a = Math.min(1.25, Math.abs(phi)); return -0.50 + 0
 function eye(G, s, t, hi) {
   const n = s > 0 ? 'L' : 'R', at = W0['eye' + n], [i0, i1] = t.i, seg = hi ? 26 : 12; G.at(at[0], at[1], at[2], 0, s * LOOK, 0);
   // пръстени от зеницата навън; зеницата е висок овал, ирисът свети отдолу
-  const rg = [[0, '#050304'], [0.46, '#050304'], [0.515, 0], [0.90, 1], [1.00, '#160a06'], [1.09, '#160a06'], [1.16, '#efe3cc'], [1.40, '#d8c4a4'], [1.9, '#7a5a44']]; if (!hi) rg.splice(7, 1);
+  const rg = [[0, '#050304'], [0.46, '#050304'], [0.515, 0], [0.95, 1], [1.05, '#160a06'], [1.14, '#160a06'], [1.20, '#efe3cc'], [1.42, '#d8c4a4'], [1.9, '#7a5a44']]; if (!hi) rg.splice(7, 1);
   G.bone(B['eye' + n]).set('#ffffff', L.plain, 1, 0.10); const v0 = G.p.length / 3, k0 = G.i.length;
   for (const [r, col] of rg) for (let j = 0; j <= seg; j++) { const a = j / seg * TAU, q = r * (r > 0 && r < 0.53 ? 1 + 0.16 * C(a) ** 2 : 1), up = C(a), solid = typeof col === 'string'; const cc = solid ? mix(col, col, 0) : mix(mix(i0, i1, smooth(0.75, -0.85, up)), i1, col ? 0.45 : 0.12); G.emi = solid ? 0.02 : 0.20 + 0.16 * smooth(0.3, -0.9, up); G.vert(S(q) * S(a) * ER, S(q) * C(a) * ER, C(q) * ER, 0, 0, cc); }
   const st = seg + 1; for (let k = 0; k < rg.length - 1; k++) for (let j = 0; j < seg; j++) { const A = v0 + k * st + j; G.quad(A, A + 1, A + st + 1, A + st); } G.finish(v0, k0);
@@ -134,7 +134,7 @@ export function zmeychePose(P, s, dt) {
   P.setE(B.head, -0.02 + 0.22 * sit - 0.03 * br * (1 - run) + run * 0.10 * S(ph - 0.7) + s.hp * 0.65 + 0.14 * sad + 0.10 * jh - 1.28 * sl - 0.12 * fear - 0.10 * fly, s.hy * 0.65 + 0.35 * sl, s.tl + joy * 0.14 * S(t * 3.7) + 0.05 * sl);
   P.setE(B.jaw, 0.30 * Math.max(s.open, joy * (0.75 + 0.25 * S(t * 9)), run * 0.55, 0.0) * aw + 0.02 * sl * (1 + br), 0, 0);
   for (const [sd, n] of [[1, 'L'], [-1, 'R']]) {
-    about(P, B['lu' + n], sd, lerp(-0.98 + 0.30 * sad - 0.18 * fear + ep * 0.6, lerp(0.78, 0.36, sl), lid)); about(P, B['ld' + n], sd, lerp(1.15, 0.10, Math.max(happy, sl * 0.80))); P.setE(B['eye' + n], ep, ey, 0); for (const b of ['eye', 'lu', 'ld']) { P.s[B[b + n]] = 1 - 0.16 * sl; P.t[B[b + n] * 3 + 2] -= 0.035 * sl; }
+    about(P, B['lu' + n], sd, lerp(-0.98 + 0.30 * sad - 0.18 * fear + ep * 0.6, lerp(0.78, 0.36, sl), lid)); about(P, B['ld' + n], sd, lerp(1.15, 0.10, Math.max(happy, sl * 0.80))); P.setE(B['eye' + n], ep, ey, 0); for (const b of ['eye', 'lu', 'ld']) { const i = B[b + n] * 3, k = 0.085 * sl + 0.022 * bl * aw; P.s[B[b + n]] = 1 - 0.10 * sl; P.t[i] -= sd * k * S(EYAW); P.t[i + 1] -= 0.012 * sl; P.t[i + 2] -= k * C(EYAW); }
     P.setE(B['ear' + n], 0, sd * (0.35 * run + 0.75 * fear + 0.3 * fly), sd * (0.10 + 0.07 * S(t * 2.1 + sd) - 0.95 * sad - 0.35 * fear - 0.75 * sl + 0.22 * joy + run * 0.28 * S(ph + 1.2) + (bl > 0.5 ? 0.08 : 0)));
     const flap = Math.max(fly, joy * 0.9, run * 0.35 * (S(t * 1.3 + s.seed) > 0 ? 1 : 0)), f = S(t * (fly > 0.5 ? 25 : 19)); P.setE(B['wa' + n], -0.1 * flap, sd * lerp(0.75, 0.05, flap), sd * (lerp(0.35, 0.18, flap) + 0.80 * flap * f - 0.35 * sl + 0.03 * br)); P.setE(B['wb' + n], 0, sd * lerp(0.45, 0.0, flap), sd * (-0.25 + 0.45 * flap * S(t * (fly > 0.5 ? 25 : 19) - 1.1)));
   }
