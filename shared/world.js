@@ -932,7 +932,7 @@ export function forestAt(x, z) {
   const free = (x, z, m = 0) => {
     if (caveAt(x, z) || Math.abs(hillAt(0, x + 1, z) - hillAt(0, x - 1, z)) + Math.abs(hillAt(0, x, z + 1) - hillAt(0, x, z - 1)) > 1.3) return false; // пещерата и отвесното на Каменната глава
     if (BND[gi(x, z)] < 3 || boundaryDist(x, z) < 1) return false;
-    const L = padsAt(x, z); if (L) for (const p of L) { const q = p.kind === 'city' ? p.radius + 7 + m : p.radius * 0.95 + 2; if ((x - p.x) ** 2 + (z - p.z) ** 2 < q * q) return false; }
+    const L = padsAt(x, z); if (L) for (const p of L) { if (p.bare) continue; const q = p.kind === 'city' ? p.radius + 7 + m : p.radius * 0.95 + 2; if ((x - p.x) ** 2 + (z - p.z) ** 2 < q * q) return false; }
     const k = lakesNear(x, z); if (k) for (const l of k) if (lakeAt(l, x, z) < 1.12) return false;
     return !(RV.at(x, z) && RV.e < 1.2 + m) && !(RD.at(x, z) && RD.e < 1 + m) && SEA[gi(x, z)] === 0;
   };

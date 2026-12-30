@@ -57,7 +57,7 @@ function plan(deps) {
   };
   const human = field((x, z) => { let d = roadDist(x, z); if (d > 90) d = 1e9; for (const p of pois) d = Math.min(d, Math.max(0, Math.hypot(p.x - x, p.z - z) - p.radius)); return Math.max(0, d); });
   const water = field((x, z) => (real && (WORLD.seaDist(x, z) < 6 || WORLD.riverDist(x, z) < 4 || WORLD.LAKES.some((l) => WORLD.lakeAt(l, x, z) < 1.1)) ? 0 : 1e9));
-  const camps = new Set(Object.values(MOBS).flatMap((m) => (m.count > 0 && m.behavior !== 'escort' && m.poi) || []));
+  const camps = new Set(Object.values(MOBS).flatMap((m) => (m.count > 0 && m.behavior !== 'escort' && m.poi?.filter((id) => !POIS[id]?.tight)) || [])); // нагъсто населеното (tight) не мести дивото наоколо
   const cells = {};
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) {
     const x = px(i), z = pz(j); if (real ? !WORLD.inBounds(x, z) : !dry(x, z)) continue;   // стръмното и заетото се отсяват при самото място, тук би струвало секунди

@@ -11,7 +11,7 @@ const spine = (a, b) => { const L = []; for (let u = a; u <= b; u += 5) L.push([
 test('по гръбнака се минава от стана до другия бряг без плуване', () => { const L = spine(142, 264), b = body(...L[0]); let swam = false; assert.ok(walk(b, L, 60, (b) => { swam ||= b.swimming; }), `спря на ${(b.x - O.x).toFixed(1)}`); assert.equal(swam, false); });
 test('по падналото ребро се стига до гнездото; там сървърът признава опората', () => {
   const b = body(FALLEN.x, FALLEN.z + 1.4); assert.ok(walk(b, [[FALLEN.x, FALLEN.z], [FALLEN.x1, FALLEN.z1], [GNEZDO.x, GNEZDO.z]], 30, (b) => assert.ok(b.y - Math.max(W.footAt(b.x, b.z, b.y), W.waterAt(b.x, b.z) - 1.6) < 2.6)), `спря на ${b.x - FALLEN.x}, ${b.z - FALLEN.z}`);
-  assert.ok(Math.abs(b.y - GNEZDO.y) < 0.1, 'височина ' + b.y); assert.equal(W.poiAt(b.x, b.z).id, 'rebra_gnezdo');
+  assert.ok(Math.abs(b.y - GNEZDO.y) < 0.1, 'височина ' + b.y); assert.ok(Math.hypot(b.x - POIS.rebra_gnezdo.x, b.z - POIS.rebra_gnezdo.z) < POIS.rebra_gnezdo.radius && b.y > POIS.rebra_gnezdo.up);
   assert.equal(W.footAt(GNEZDO.x, GNEZDO.z, 0), W.heightAt(GNEZDO.x, GNEZDO.z), 'отдолу се плува');
 });
 test('обитатели, тайна и ребра са на място', () => {

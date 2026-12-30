@@ -71,7 +71,7 @@ export const POIS = Object.fromEntries([
   at('glava_ezero', 'Сляпото езеро', 'landmark', 3984.8, -3896.5, 18, { level: 5, inner: true }),
   at('glava_legovishte', 'Леговището', 'landmark', 4016.8, -3870.5, 10, { level: 6, inner: true }),
   // --- Змейските ребра (shared/rebra.js): кости над лимана. Измислено място. bare = без площадка в терена, tight = обитателите са нагъсто, up = брои се само горе, от тази височина
-  at('ongal_rebra', 'Змейските ребра', 'landmark', 3755.8, -3904.5, 12, { level: 4, bare: true, tight: true }),
+  at('ongal_rebra', 'Змейските ребра', 'landmark', 3755.8, -3904.5, 38, { level: 4, bare: true, tight: true }),
   at('rebra_gnezdo', 'Гнездо на кост', 'landmark', 3769.6, -3926, 3.4, { level: 4, bare: true, inner: true, up: 4 }),
   // --- начала на другите родове: има ги само когато са включени (data/starts.js). Стоят последни, за да не местят нищо друго
   ...when('veregava', [P('veregava', 'Верегава', 'Ришкият проход', 'city', 26.92, 42.97, 42, { style: 'slav', level: 1, start: true }),
