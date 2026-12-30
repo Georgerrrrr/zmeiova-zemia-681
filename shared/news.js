@@ -8,6 +8,7 @@ export const NEWS = [
       ['Първите поръки водят навътре в земята, далеч от края', 'The first quests lead you inland, away from the edge'],
       ['Картата показва една ясна област за избраната поръка, там, където има най-много от търсеното, а другите поръки са малки точки', 'The map shows one clear area for the chosen quest, where what you seek is most plentiful, while other quests are small dots'],
       ['Щракни поръка до картата и я четеш веднага: какво остава, при кого се връщаш и цялата история', 'Click a quest beside the map to read it at once: what is left, whom to return to and the whole story'],
+      ['Влезеш ли в селище, виждаш всичките му хора веднага, от единия край до другия', 'Enter a town and you see all its people at once, from one end to the other'],
       ['Картата се влачи до самия край и героят ти може да остане в средата', 'The map can be dragged to its very edge, so your hero can stay in the middle']] },
   { v: '0.3.74', date: '2026-12-30',
     added: [['Още три хора: пайдушко, ръченица и дайчово, всяко със своя музика, ритъм и стъпки. Който започне, той избира, а другите се хващат в неговото', 'Three more dances: paydushko, rachenitsa and daychovo, each with its own music, rhythm and steps. Whoever starts sets the dance and the rest join in'],

@@ -120,6 +120,13 @@ test('движение: честното минава, измамата се в�
   assert.ok(far < 85, 'бързане ' + far); assert.ok(world);
 });
 
+test('в града се виждат всичките му хора, и от единия край до другия', async () => {
+  const { CITIES } = await import('../shared/world.js'), { client, run, world } = setup(), a = client().enter('grad681', 'Радан');
+  for (const c of CITIES) {
+    const all = [...world.entities.values()].filter((e) => e.kind === 'npc' && e.def.city === c.id).map((e) => e.id); assert.ok(all.length > 3, c.id);
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { a.at(c.x + dx * (c.radius - 2), c.z + dz * (c.radius - 2)); run(300); assert.deepEqual(all.filter((id) => !a.p.known.has(id)), [], `${c.id}: липсват хора`); }
+  }
+});
 test('снимки: добавяне, разлики, излизане от обсег', () => {
   const { client, run } = setup(), a = client().enter('igrach1', 'Кубрат'), b = client().enter('igrach2', 'Тервел', 'mage');
   a.at(wild.x, wild.z); b.at(wild.x + 5, wild.z); a.clear(); run(300);

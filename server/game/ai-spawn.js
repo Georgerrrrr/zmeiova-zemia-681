@@ -152,6 +152,7 @@ function plan(deps) {
         s *= clamp((WORLD.boundaryDist(c.x, c.z) - r) / 150, 0.02, 1) ** 2.5; // поръките водят навътре в света, а не към края му
         for (const o of dens) { const d = Math.hypot(o.x - c.x, o.z - c.z) / (o.r + r); if (d < 1) s *= 0.12 + 0.88 * d * d; }
         for (const o of list) s *= Math.min(1, Math.hypot(o.x - c.x, o.z - c.z) / 420);
+        if (near && WORLD.boundaryDist(c.x, c.z) < r + 100) s *= 0.04; // леговището за поръка не опира в края
         if (near) { const d = Math.hypot(near.x - c.x, near.z - c.z); s /= 1 + (Math.max(0, d - 190) / 90) ** 2; }
         if (s > bs) { bs = s; best = c; }
       }
