@@ -6,6 +6,8 @@ import { ITEMS } from '../../shared/data/items.js';
 import { NPCS } from '../../shared/data/npcs.js';
 import { own, isInt, within } from './util.js';
 import { countItem, exchange } from './inventory.js';
+import { spotOf } from '../../shared/nachalo.js';
+import { onSpine } from './zmeyche.js';
 import { tx } from './text.js';
 import { waterAt } from '../../shared/world.js';
 
@@ -17,7 +19,7 @@ const need = (o) => o.count || 1;
 /** Предметите за избор на този клас или null. */
 const picksOf = (p, q) => q.rewards?.choice?.[p.classId]?.filter((id) => own(ITEMS, id)) || null;
 
-const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e', defend: 'd', dive: 'g' }; // събирането се смята от раницата
+const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e', defend: 'd', dive: 'g', take: 'y', hatch: 'h', polet: 'p' }; // събирането се смята от раницата
 const keyOf = (o) => (LETTER[o.kind] ? LETTER[o.kind] + ':' + (o.mob ?? o.poi ?? o.npc) : '-');
 export const questKeys = (id) => QUESTS[id].objectives.map(keyOf);
 /** Целите отпреди записът да ги помни сам (версия 1): по тях старият напредък намира мястото си. */
@@ -39,7 +41,8 @@ export function installQuests(G) {
   for (const q of Object.values(QUESTS)) { push(byTurnIn, q.turnIn || q.giver, q); }
 
   const activeOf = (p, id) => p.quests.active.find((q) => q.id === id);
-  const available = (p, q) => (!q.start || q.start === p.start) && (!q.kin || q.kin === p.race) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r));
+  const available = (p, q) => (!q.spine || onSpine(p)) && (q.fresh !== false || !p.zmeyche && !onSpine(p)) && (!q.start || q.start === p.start) && (!q.kin || q.kin === p.race) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r) || QUESTS[r].spine && !onSpine(p)); // гръбнакът не спира героите отпреди него
+  G.canTake = (p, npc) => Object.values(QUESTS).filter((q) => q.giver === npc && available(p, q)).map((q) => q.id);
   // В един град се предлагат най-много толкова поръки заедно с вече взетите от него: първо главната, после по ниво. Една винаги има.
   const OFFERS = 3, cityOf = (q) => NPCS[q.giver]?.city, byCity = new Map(); for (const q of Object.values(QUESTS)) push(byCity, cityOf(q), q);
   for (const l of byCity.values()) l.sort((a, b) => !!b.main - !!a.main || a.level - b.level);
@@ -98,10 +101,11 @@ export function installQuests(G) {
   // --- отбрана: вълните са на мобовете (ai-defend), напредъкът е тук
   G.defendTick = (p) => {
     if (p.dead || p.ride || p.dungeon) return;
-    for (const a of p.quests.active) if (!a.ready) QUESTS[a.id].objectives.forEach((o, i) => { if (o.kind === 'defend' && a.progress[i] < need(o) && within(p, POIS_[o.poi], POIS_[o.poi].radius)) world.ai?.startDefend?.(a.id, o, i, a.progress[i]); });
+    for (const a of p.quests.active) if (!a.ready) QUESTS[a.id].objectives.forEach((o, i) => { if (o.kind !== 'defend' || a.progress[i] >= need(o) || o.after && QUESTS[a.id].objectives.slice(0, i).some((x, j) => a.progress[j] < need(x))) return; const c = spotOf(o, POIS_); if (within(p, c, c.radius) && !(o.scena && p.loading && world.now < p.loading)) world.ai?.startDefend?.(a.id, o, i, a.progress[i]); });
   };
-  world.defendDone = (who, D) => { for (const p of who) { const a = activeOf(p, D.id); if (!a) continue; a.progress[D.at] = Math.min(need(D.o), a.progress[D.at] + 1); world.dirty(p, 'quests'); G.refreshQuests(p); if (a.progress[D.at] >= need(D.o)) { world.toast(p, D.o.allies ? tx('Проходът удържа!') : tx('Валът удържа!'), 'boss'); world.emit({ k: 'siege', on: false }, p.x, p.z); } else world.toast(p, tx('Отблъснахте ги. Поеми дъх, идат пак.'), 'quest'); } };
-  world.defendNote = (who, what, D) => { for (const p of who) { if (what === 'start') world.toast(p, D.o.allies ? tx('Враговете идат!') : tx('Ромеите идат!'), 'boss'); else world.toast(p, tx('Вълна {n} от {all}', { n: D.wave + 1, all: D.o.waves.length }), 'boss'); } if (who.length) world.emit({ k: 'siege', on: true, n: D.wave + 1 }, D.c.x, D.c.z); };
+  const WON = { pateka: () => tx('Пътеката е чиста.'), ogan: () => tx('Огънят гори, яйцето е живо!') };
+  world.defendDone = (who, D) => { for (const p of who) { const a = activeOf(p, D.id); if (!a) continue; a.progress[D.at] = Math.min(need(D.o), a.progress[D.at] + 1); world.dirty(p, 'quests'); G.refreshQuests(p); if (a.progress[D.at] >= need(D.o)) { world.toast(p, WON[D.o.say]?.() || (D.o.allies ? tx('Проходът удържа!') : tx('Валът удържа!')), 'boss'); if (D.o.scena) G.scene(p, D.o.scena, 7000); world.emit({ k: 'siege', on: false }, p.x, p.z); } else world.toast(p, tx('Отблъснахте ги. Поеми дъх, идат пак.'), 'quest'); } };
+  world.defendNote = (who, what, D) => { for (const p of who) { if (what === 'start') world.toast(p, D.o.say === 'pateka' ? tx('Уплашени ромеи пазят пътеката!') : D.o.allies && !D.o.say ? tx('Враговете идат!') : tx('Ромеите идат!'), 'boss'); else if (D.o.waves.length > 1) world.toast(p, tx('Вълна {n} от {all}', { n: D.wave + 1, all: D.o.waves.length }), 'boss'); } if (who.length) world.emit({ k: 'siege', on: true, n: D.wave + 1 }, D.c.x, D.c.z); };
 
   /** Къде живее всеки вид: групите се смятат веднъж, местата не се менят. За помощника на картата. */
   const mobAreas = new Map();
@@ -121,6 +125,13 @@ export function installQuests(G) {
     s.send({ t: 'mobAreas', areas });
   });
 
+  /** Поръката е свършена: наградата и опитът. Вещите вече са в раницата. */
+  G.finishQuest = (p, q, a, items) => {
+    p.quests.active.splice(p.quests.active.indexOf(a), 1); p.quests.done.push(q.id); p.questVer++;
+    const gold = q.rewards?.gold || 0, xp = q.rewards?.xp || 0;
+    p.gold += gold; world.dirty(p, 'gold', 'quests'); G.invChanged(p);
+    world.send(p, { t: 'loot', items, gold, xp }); world.toast(p, tx('Изпълнена: {quest}', { quest: ['QUESTS', q.id] }), 'quest'); G.landsCheck(p); world.gainXp(p, xp);
+  };
   const nearNpc = (p, def) => { const e = G.npcByDef.get(def); return !!e && within(p, e, INTERACT_RANGE + 1.5); };
   G.on('quest', { state: 'game' }, (s, m) => {
     const p = s.player, q = own(QUESTS, m.id);
@@ -139,6 +150,7 @@ export function installQuests(G) {
       if (walking(p, q.id)) return s.error(tx('{npc} вече върви с теб.', { npc: ['MOBS', o.mob] }));
       startEscort(p, q);
     } else if (m.op === 'complete') {
+      if (q.auto) return; // завършва сама (zmeyche.js)
       const a = activeOf(p, q.id), turnIn = q.turnIn || q.giver;
       if (!a) return s.error(tx('Нямаш тази задача.'));
       if (!nearNpc(p, turnIn)) return s.error(tx('Върни се при {npc}.', { npc: ['NPCS', turnIn] }));
@@ -148,15 +160,12 @@ export function installQuests(G) {
       const items = [...(q.rewards?.items || []).filter((r) => G.itemOk(r.item)), ...(picks?.length ? [{ item: picks[m.pick], qty: 1 }] : [])];
       const err = exchange(p.inventory, q.objectives.filter((o) => o.kind === 'collect').map((o) => ({ item: o.item, qty: need(o) })), items);
       if (err) { s.error(err === 'space' ? tx('Нямаш място в раницата за наградата.') : tx('Липсват ти предмети.')); return G.sendNpc(p, G.npcByDef.get(turnIn)); } // прозорецът вече е скрил поръката: така се връща
-      p.quests.active.splice(p.quests.active.indexOf(a), 1); p.quests.done.push(q.id); p.questVer++;
-      const gold = q.rewards?.gold || 0, xp = q.rewards?.xp || 0;
-      p.gold += gold; world.dirty(p, 'gold', 'quests'); G.invChanged(p);
-      world.send(p, { t: 'loot', items, gold, xp }); world.toast(p, tx('Изпълнена: {quest}', { quest: ['QUESTS', q.id] }), 'quest'); G.landsCheck(p);
-      world.gainXp(p, xp); const ride = q.ride || q.id === startOf(p).end && giftRide(p, p.quests.done, p.visited); // след края на началната история конете водят до Плиска
+      G.finishQuest(p, q, a, items); const ride = q.ride || q.id === startOf(p).end && giftRide(p, p.quests.done, p.visited); // след края на началната история конете водят до Плиска
       if (ride && !p.dead && NPCS[turnIn].city !== ride && G.rideStart(p, NPCS[turnIn].city, ride)) return; G.sendNpc(p, G.npcByDef.get(turnIn));
     } else if (m.op === 'abandon') {
       const a = activeOf(p, q.id);
-      if (!a) return; world.ai?.stopEscort?.(p, q.id);
+      if (!a) return; if (q.spine) { a.progress = q.objectives.map(() => 0); a.ready = false; p.questVer++; world.dirty(p, 'quests'); G.refreshQuests(p); return world.toast(p, tx('{quest} започва отначало.', { quest: ['QUESTS', q.id] }), 'quest'); } // без гръбнака историята няма накъде
+      world.ai?.stopEscort?.(p, q.id);
       p.quests.active.splice(p.quests.active.indexOf(a), 1); p.questVer++; world.dirty(p, 'quests');
     }
   });

@@ -88,6 +88,12 @@ const ui = {
   'Няма връзка със сървъра.': 'Could not connect to the server.', 'Връзката със сървъра прекъсна.': 'The connection to the server was lost.',
   'Играта вече е отворена в друг раздел. Затвори го и презареди.': 'The game is already open in another tab. Close it and reload.',
   'Нещо се обърка.': 'Something went wrong.',
+  // ---------- първите 30 минути ----------
+  'Яйцето е топло и бие в ръцете ти.': 'The egg is warm and beats in your hands.', 'Излюпи се!': 'It hatched!', 'Още нямаш змейче.': 'You have no little dragon yet.',
+  'Името на змейчето се сменя веднъж на ден.': 'The little dragon can be renamed once a day.', '{name} вдигна глава. Това е името му.': '{name} lifted its head. That is its name.',
+  'Дръж се здраво, още летите.': 'Hold on tight, you are still flying.', 'Уплашени ромеи пазят пътеката!': 'Frightened Romans guard the path!', 'Пътеката е чиста.': 'The path is clear.', 'Огънят гори, яйцето е живо!': 'The fire burns, the egg is alive!',
+  '{quest} започва отначало.': '{quest} starts over.', '{npc} те търси, {poi}. Казва, че на Змейските ребра те чака нещо живо.': '{npc} is looking for you, {poi}. Something alive waits for you on the Dragon Ribs.',
+  'Вземи: {what}': 'Take: {what}', 'Стой до яйцето: {poi}': 'Stay by the egg: {poi}', 'Качи се на змеицата: {poi}': 'Climb onto the dragoness: {poi}',
   // ---------- герои ----------
   'Твоите герои': 'Your heroes', 'Нов герой': 'New hero', 'още {n}': '{n} more', '{name}, ниво {level}': '{name}, level {level}',
   '{name} · {name2} · ниво {level}': '{name} · {name2} · level {level}', 'Изтрий': 'Delete', 'Да изтриеш {name} завинаги?': 'Delete {name} forever?',

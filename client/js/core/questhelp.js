@@ -2,6 +2,7 @@
 import { state, bus } from './state.js';
 import { net } from './net.js';
 import { POIS } from '../../../shared/geo.js';
+import { spotOf } from '../../../shared/nachalo.js';
 import { T } from '../i18n/index.js';
 import { DUNGEON_LIST, dungeonAt } from '../../../shared/dungeons.js';
 import { ITEMS, MOBS, NPCS, QUESTS, RECIPES } from '../../../shared/data/index.js';
@@ -46,7 +47,7 @@ function mobSpots(ids) {
 }
 const recipeOf = (item) => Object.values(RECIPES).find((r) => r.out.item === item);
 function spotsOf(o, qid) {
-  if (o.kind === 'visit' || o.kind === 'defend') { const p = POIS[o.poi]; return p ? [{ x: p.x, z: p.z, r: p.radius || 0 }] : []; }
+  if (['visit', 'defend', 'take', 'hatch', 'polet'].includes(o.kind)) { const p = spotOf(o); return p ? [{ x: p.x, z: p.z, r: p.radius || 0 }] : []; }
   if (o.kind === 'dive') { const p = POIS[o.poi]; return p ? [{ x: p.x + o.dx, z: p.z + o.dz, r: o.r }] : []; }
   if (o.kind === 'escort') { const on = [...state.ents.values()].some((e) => e.escort === qid && e.owner === state.me.id), p = on ? POIS[o.to] : npcSpot(QUESTS[qid].giver); return p ? [{ x: p.x, z: p.z, r: 0 }] : []; }
   if (o.kind === 'talk') { const p = npcSpot(o.npc); return p ? [p] : []; }
@@ -81,7 +82,7 @@ export function questHelp() {
     const q = QUESTS[a.id]; if (!q) return null; let spots = [];
     if (a.ready) { const p = npcSpot(q.turnIn); if (p) spots = near([p], x, z); }
     else q.objectives.forEach((o, i) => {
-      if ((a.progress?.[i] || 0) >= (o.count || 1)) return;
+      if ((a.progress?.[i] || 0) >= (o.count || 1) || o.after && q.objectives.slice(0, i).some((x, j) => (a.progress?.[j] || 0) < (x.count || 1))) return;
       spots.push(...oneArea(near(spotsOf(o, a.id), x, z)).map((s) => ({ ...s, i, main: true, what: o.kind === 'kill' ? MOBS[o.mob]?.name : o.what || ITEMS[o.item]?.name || '', night: o.kind === 'kill' && !!MOBS[o.mob]?.night })));
     });
     spots.sort((p, r) => p.d - r.d); return { id: a.id, n: n + 1, ready: !!a.ready, spots };

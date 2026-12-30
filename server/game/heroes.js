@@ -10,13 +10,14 @@ import { stretchHero, TALENT_VER } from './migrate.js';
 import { CURVE } from '../../shared/scale.js';
 import { cleanLands } from '../../shared/lands.js';
 import { cleanTold } from './told.js';
+import { cleanZmeyche } from './zmeyche.js';
 import { tx } from './text.js';
 
 /** Донесените герои са над ограничението за създаване, но и те имат таван. */
 export const MAX_HELD = 24;
 const PACK_MS = 20e3, GOLD_MAX = 1e6, REV_MAX = 1e9, GONE_MAX = 5000;
 // Какво пътува. Без id, акаунт и нищо от самия свят (гробове, дължими вързопи).
-const LASTING = ['name', 'race', 'classId', 'look', 'level', 'xp', 'gold', 'dead', 'baseSlots', 'bags', 'inventory', 'equipment', 'quests', 'lands', 'told', 'talents', 'talentVer', 'bar', 'home', 'start', 'seen', 'visited', 'discovered', 'profs', 'pvp', 'created'];
+const LASTING = ['name', 'race', 'classId', 'look', 'level', 'xp', 'gold', 'dead', 'baseSlots', 'bags', 'inventory', 'equipment', 'quests', 'lands', 'told', 'zmeyche', 'talents', 'talentVer', 'bar', 'home', 'start', 'seen', 'visited', 'discovered', 'profs', 'pvp', 'created'];
 const PASSING = ['hp', 'res', 'gear', 'x', 'y', 'z', 'yaw', 'foods', 'cooldowns', 'auras']; // менят се непрекъснато: сами по себе си не са повод за нова снимка
 
 /** Снимка 2 носи нивото с 50 нагоре: свят отпреди четиридесетте нива я отказва, вместо да я приеме със старата мярка и после да я върне за второ разтягане. */
@@ -58,7 +59,7 @@ export function cleanHero(raw, now, extra = []) {
   return {
     uid: r.uid, rev: r.rev, name: name[0].toUpperCase() + name.slice(1).toLowerCase(), race: r.race, classId: cls.id, scale: MAX_LEVEL, look: sanitizeLook(r.look, r.race), gear: isNum(r.gear) ? Math.max(0, Math.min(100, r.gear)) : 100, level,
     xp: level >= MAX_LEVEL ? 0 : clamp(r.xp, 0, xpForLevel(level) - 1), gold: clamp(r.gold, 0, GOLD_MAX), dead: r.dead === true, baseSlots, bags, inventory, equipment,
-    quests: { active, done }, lands: cleanLands(r.lands, done, start), told: cleanTold(r.told), talents: r.talentVer === TALENT_VER ? cleanTalents(obj(r.talents), cls.id, level) : {}, talentVer: TALENT_VER,
+    quests: { active, done }, lands: cleanLands(r.lands, done, start), told: cleanTold(r.told), zmeyche: cleanZmeyche(r.zmeyche, now), talents: r.talentVer === TALENT_VER ? cleanTalents(obj(r.talents), cls.id, level) : {}, talentVer: TALENT_VER,
     bar: secondRow(r.bar, Array.from({ length: BAR_SIZE }, (_, i) => { const b = list(r.bar, BAR_SIZE)[i]; return typeof b === 'string' && (own(ABILITIES, b) || b.startsWith('item:') && own(ITEMS, b.slice(5))) ? b : null; }), { classId: cls.id, race: r.race, level }),
     home: own(POIS_, r.home)?.kind === 'city' ? r.home : startOf({ start }).home, start, seen: typeof r.seen === 'string' && /^[A-Za-z0-9+/=_-]{0,4096}$/.test(r.seen) ? r.seen : '',
     visited: ids(r.visited, (id) => own(POIS_, id)?.kind === 'city'), discovered: ids(r.discovered, (id) => own(POIS_, id)), profs, pvp: r.pvp === true, created: clamp(r.created, 0, now),
