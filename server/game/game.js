@@ -25,6 +25,7 @@ import { installLoot } from './loot.js';
 import { installTrade } from './trade.js';
 import { installDuel } from './duel.js';
 import { installDive } from './dive.js';
+import { BOT_USER, installBots } from './igrachi.js';
 import { refundStructs, stampHeroes, stretchHeroes, freshTalents } from './migrate.js';
 import { installHeroes } from './heroes.js';
 import { installLands } from './lands.js';
@@ -214,7 +215,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
     p.rested = isRested(p); if (p.rested) recalc(p);
     s.player = p; world.add(p); G.byChar.set(p.charId, p); G.partyEnter(p); G.refreshQuests(p, true);
     welcome(s, p); G.payRefund(p);
-    for (const q of world.players.values()) if (q !== p) world.system(q, tx('{name} влезе в играта.', { name: p.name }));
+    if (!p.bot) for (const q of world.players.values()) if (q !== p) world.system(q, tx('{name} влезе в играта.', { name: p.name }));
   };
   function welcome(s, p) {
     p.evFrom = events.length; p.dirtyKeys.clear();
@@ -239,7 +240,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
     G.horoStop(p); if (p.linger) G.heroPack(p, true); // какво е станало, докато е бил без стопанин
     G.chars.set(p.charId, G.toSave(p)); G.dungeonLost(p);
     world.remove(p.id); G.byChar.delete(p.charId); G.partyLeaveWorld(p);
-    for (const q of world.players.values()) world.system(q, tx('{name} напусна играта.', { name: p.name }));
+    if (!p.bot) for (const q of world.players.values()) world.system(q, tx('{name} напусна играта.', { name: p.name }));
   }
 
   // ---------- движение ----------
@@ -340,7 +341,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
   });
   G.on('ping', { state: 'any', dead: true }, (s, m) => s.send({ t: 'pong', c: isNum(m.c) || Number.isFinite(m.c) ? m.c : null, time: world.now, online: world.players.size }));
 
-  installAccounts(G); installHeroes(G, data.gone); installQuests(G); installLands(G); installTold(G); installAdmin(G); installHoro(G); installRide(G); installDungeon(G); installItems(G); installGather(G); installSocial(G); installLoot(G); installTrade(G); installDuel(G); installDive(G);
+  installAccounts(G); installHeroes(G, data.gone); installQuests(G); installLands(G); installTold(G); installAdmin(G); installHoro(G); installRide(G); installDungeon(G); installItems(G); installGather(G); installSocial(G); installLoot(G); installTrade(G); installDuel(G); installDive(G); installBots(G);
 
   for (const d of Object.values(NPCS)) {
     const c = Object.hasOwn(POIS_, d.city) ? POIS_[d.city] : null;
@@ -451,14 +452,14 @@ export function createGame({ storage, now, official = false, owner = null }) {
     if (!list.length) return;
     const rr = VIEW_RADIUS * VIEW_RADIUS;
     for (const p of world.players.values()) {
-      const out = [];
+      if (p.bot) { p.evFrom = 0; continue; } const out = [];
       for (let i = p.evFrom; i < list.length; i++) { const e = list[i]; if (e.all || (e.x - p.x) ** 2 + (e.z - p.z) ** 2 < rr) out.push(e.ev); }
       p.evFrom = 0;
       if (out.length) p.session.send({ t: 'ev', list: out });
     }
   }
   function flushSelf(p) {
-    if (!p.dirtyKeys.size) return;
+    if (p.bot) return p.dirtyKeys.clear(); if (!p.dirtyKeys.size) return;
     const o = selfOf(p, p.dirtyKeys); p.dirtyKeys.clear(); o.t = 'self'; p.session.send(o);
   }
 
@@ -469,19 +470,20 @@ export function createGame({ storage, now, official = false, owner = null }) {
     const t = Math.max(world.now, now());
     world.dt = Math.min(0.25, Math.max(0.001, (t - (world.lastTick ?? t - 1000 / TICK_HZ)) / 1000)); world.lastTick = world.now = t; tickNo++;
     for (const e of world.entities.values()) grids.ents.put(e);
-    safe('боя', world.combat.tick); safe('мобовете', world.ai.tick);
+    safe('боя', world.combat.tick); safe('мобовете', world.ai.tick); safe('тестовите играчи', () => G.botsTick(tickNo));
     for (const p of [...world.players.values()]) safe('героя', () => { G.rideTick(p); G.mountTick(p); G.pickTick(p); G.sheatheTick(p); });
     if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => { slowTick(p); G.defendTick(p); G.toldTick(p); });
-    if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); safe('подземията', G.dungeonTick); safe('снимките на героите', G.heroTick); }
+    if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); safe('подземията', G.dungeonTick); safe('снимките на героите', G.heroTick); safe('тестовите играчи', G.botsWatch); }
     if (tickNo % (TICK_HZ * 10) === 0) safe('гробовете', G.graveTick);
     if (tickNo % TICK_HZ === 0) safe('къде падна', G.fallTick);
-    if (tickNo % Math.round(TICK_HZ / SNAP_HZ) === 0) { seq++; for (const p of [...world.players.values()]) if (!p.linger) safe('снимката', () => snapshot(p)); }
+    if (tickNo % Math.round(TICK_HZ / SNAP_HZ) === 0) { seq++; for (const p of [...world.players.values()]) if (!p.linger && !p.bot) safe('снимката', () => snapshot(p)); }
     for (const p of [...world.players.values()]) if (p.linger && t >= p.linger) safe('излизането', () => removePlayer(p));
     safe('събитията', flushEvents);
     for (const p of [...world.players.values()]) safe('героя', () => flushSelf(p));
   }
 
   // ---------- връзки ----------
+  G.connect = connect;
   /** meta: {ip, close()}: незадължително, от транспорта. */
   function connect(send, meta = {}) {
     const flood = bucket(60, 150); let strikes = 0, errAt = 0, errMsg = '';
@@ -496,6 +498,7 @@ export function createGame({ storage, now, official = false, owner = null }) {
     };
     sessions.add(s);
     const conn = {
+      session: s,
       receive(m) {
         if (s.closed) return;
         world.now = Math.max(world.now, now());
@@ -515,12 +518,13 @@ export function createGame({ storage, now, official = false, owner = null }) {
     return conn;
   }
 
+  const isBot = (c) => !!c?.user?.startsWith(BOT_USER); // тестовите играчи не се записват
   function snapshotData() {
     for (const p of world.players.values()) G.chars.set(p.charId, G.toSave(p));
     const graves = [];
-    for (const e of world.entities.values()) if (e.kind === 'grave') { const at = G.dungeonOut(e); graves.push({ owner: e.owner, name: e.name, ...e.label, items: e.items, x: r2(at.x), y: r2(at.y), z: r2(at.z), until: e.until }); }
+    for (const e of world.entities.values()) if (e.kind === 'grave' && !isBot(G.chars.get(e.owner))) { const at = G.dungeonOut(e); graves.push({ owner: e.owner, name: e.name, ...e.label, items: e.items, x: r2(at.x), y: r2(at.y), z: r2(at.z), until: e.until }); }
     return {
-      version: 2, savedAt: world.now, ...G.meta, accounts: [...G.accounts.values()], chars: [...G.chars.values()], graves, falls: G.fallsOut(), down: [...G.down], refunds: [...G.refunds], gone: [...G.goneHeroes],
+      version: 2, savedAt: world.now, ...G.meta, accounts: [...G.accounts.values()], chars: [...G.chars.values()].filter((c) => !isBot(c)), graves, falls: G.fallsOut(), down: [...G.down], refunds: [...G.refunds], gone: [...G.goneHeroes],
     };
   }
   /** save(true): във фонов режим, ако хранилището го умее. */

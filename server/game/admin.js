@@ -10,7 +10,7 @@ import { tx } from './text.js';
 
 /** Полза от предмет: тежестите приравняват характеристиките към мощ. */
 const WEIGHT = { power: 4, hp: 1, armor: 0.5, res: 0.3, stamina: 1, crit: 400 };
-const worth = (it) => Object.entries(it.stats || {}).reduce((n, [k, v]) => n + v * (WEIGHT[k] || 0), 0) + (it.weapon?.damage ? 2 * (it.weapon.damage[0] + it.weapon.damage[1]) / (it.weapon.speed || 1) : 0) + (it.quality || 0) + (it.level || 0) / 100;
+export const worth = (it) => Object.entries(it.stats || {}).reduce((n, [k, v]) => n + v * (WEIGHT[k] || 0), 0) + (it.weapon?.damage ? 2 * (it.weapon.damage[0] + it.weapon.damage[1]) / (it.weapon.speed || 1) : 0) + (it.quality || 0) + (it.level || 0) / 100;
 /** Най-силният предмет за всяко място, който класът може да носи на това ниво. */
 export function bestGear(classId, level) {
   const out = {}, cls = CLASSES[classId];
@@ -62,6 +62,8 @@ export function installAdmin(G) {
     profs: (s, p) => profs(p),
     gold(s, p) { p.gold += 1000; world.dirty(p, 'gold'); },
     heal: (s, p) => revive(p),
+    /** Тестови играчи (igrachi.js): колко да са в света. */
+    bots(s, p, m) { if (isInt(m.n, 0, 100)) world.toast(p, tx('Тестови играчи в света: {n}', { n: G.botsSet(m.n, p) }), 'info'); },
     god(s, p, m) { p.god = m.on === true; if (p.god) refill(p); world.dirty(p, 'god'); },
     /** Летене: само админ, само горе по земята. Движението му се приема в game.js без запаса за тичане. */
     fly(s, p, m) {

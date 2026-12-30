@@ -89,7 +89,7 @@ export function installHeroes(G, gone = []) {
   };
   /** Влизането тежи повече от версиите, които прекъсната връзка може да не е предала: играното по-късно другаде печели. */
   G.heroEnter = (p) => { p.rev = Math.min(REV_MAX, p.rev + 9); G.heroPack(p, true); };
-  G.heroTick = () => { for (const p of world.players.values()) { if (!p.linger && world.now - (p.packAt ??= world.now) >= PACK_MS) { p.packAt = world.now; G.heroPack(p); } } };
+  G.heroTick = () => { for (const p of world.players.values()) { if (!p.linger && !p.bot && world.now - (p.packAt ??= world.now) >= PACK_MS) { p.packAt = world.now; G.heroPack(p); } } };
 
   /** Маха героя от света и оставя надгробен знак. */
   G.dropHero = (c) => {

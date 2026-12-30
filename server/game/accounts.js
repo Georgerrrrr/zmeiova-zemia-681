@@ -207,6 +207,7 @@ export function installAccounts(G) {
     login(s, bind(acc));
   });
 
+  G.newChar = newChar;
   G.on('createChar', { state: 'account' }, (s, m) => {
     const acc = s.account;
     if (acc.chars.filter((id) => liveChar(id).made).length >= MAX_CHARS) return s.error(tx('Можеш да имаш най-много {n} герои.', { n: MAX_CHARS }));
