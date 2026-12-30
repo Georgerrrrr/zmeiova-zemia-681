@@ -16,7 +16,7 @@ const CROWD = 46;                                          // най-много 
 const VIEWS = [[0, 0], [70, 0], [-70, 0], [0, 70], [0, -70]];
 const DEN = 60;                                            // бърлогите са поне толкова далеч от път и места
 const FIELD = 52;                                          // около място за отбрана не живее нищо: широк замах по нападателите не бива да вкарва в боя и глигани
-const BATTLE = [...new Set(Object.values(QUESTS).flatMap((q) => q.objectives.filter((o) => o.kind === 'defend').map((o) => JSON.stringify({ poi: o.poi, dx: o.dx, dz: o.dz, r: o.r }))))].map((s) => JSON.parse(s));
+const BATTLE = [...new Set(Object.values(QUESTS).flatMap((q) => q.objectives.filter((o) => o.kind === 'defend' && !o.loose).map((o) => JSON.stringify({ poi: o.poi, dx: o.dx, dz: o.dz, r: o.r }))))].map((s) => JSON.parse(s));
 /** Леговище: около толкова животни от един вид на едно място; радиусът расте с броя групи. Който търси вълци, намира вълци, а не един вълк на километър. */
 const HOME_N = 18, homeR = (n) => Math.min(92, 26 + 15 * Math.sqrt(n * 0.8));
 const ROAM = { hostile: 7, calm: 9, camp: 3 };           // колко се отдалечава водачът

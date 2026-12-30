@@ -18,7 +18,7 @@ const memory = (json = null) => ({ json, load() { return this.json && JSON.parse
 const clone = (v) => JSON.parse(JSON.stringify(v));
 /** Свят със свои часовник и запис. */
 function world(storage = memory()) {
-  const clock = { t: 1_700_000_000_000 }, game = createGame({ storage, now: () => clock.t });
+  const clock = { t: 1_700_000_000_000 }, game = createGame({ spine: false, storage, now: () => clock.t });
   const run = (ms) => { for (let i = 0; i < ms; i += 50) { clock.t += 50; for (const p of game.world.players.values()) p.hp = p.maxHp; game.tick(); } };
   return { game, storage, run, clock, W: game.world, join: (app, user, mode) => join(game, app, user, mode, clock) };
 }

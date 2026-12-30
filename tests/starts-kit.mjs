@@ -5,7 +5,7 @@ import { heightAt } from '../shared/world.js';
 const PASS = 'tri-dumi-tuk1';
 export function world(json = null) {
   let t = 1_700_000_000_000; const store = { json }, log = [];
-  const game = createGame({ now: () => t, storage: { load: () => store.json && JSON.parse(store.json), save: (d) => { store.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p } }), conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'x' });
+  const game = createGame({ spine: false, now: () => t, storage: { load: () => store.json && JSON.parse(store.json), save: (d) => { store.json = JSON.stringify(d); }, hash: (p) => 'h:' + p, verify: (p, s) => s === 'h:' + p } }), conn = game.connect((o) => log.push(JSON.parse(JSON.stringify(o))), { ip: 'x' });
   const w = { game, log, json: () => store.json, last: (k) => log.findLast((m) => m.t === k), send: (m) => { t += 1000; conn.receive(m); }, me: () => [...game.world.players.values()].find((p) => !p.bot),
     run(ms) { for (let i = 0; i < ms; i += 50) { t += 50; for (const p of game.world.players.values()) if (!p.dead) p.hp = p.maxHp; game.tick(); } },
     at(x, z) { const p = w.me(); game.world.place(p, x, heightAt(x, z), z); p.sync = null; },
