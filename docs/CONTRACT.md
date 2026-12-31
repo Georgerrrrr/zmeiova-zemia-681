@@ -434,6 +434,16 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 
 **Цветът на змейчето** е изненада. Сървърът го тегли веднъж, в мига на излюпването (`drawTint`: 0–4 по 19%, 5 „сняг“ 5%), и записва света, преди да пусне `n_izlyupvane`. Преди това го няма никъде: `zmeyche` е `null`, `yaytse` и `nosi` не носят цвят. Не дава сила, не се продава и не се сменя.
 
+**Всеки ден** (`docs/ВСЕКИ-ДЕН.md`, `docs/ЗМЕЙЧЕТО.md`). Данните са в `shared/data/zmeyche.js` (`ETAPI`, `NRAVI`, `DNI`) и `shared/data/vecher.js`; дните са по часа на сървъра в Europe/Sofia (`shared/dni.js`). Нищо не дава сила в боя.
+- `zmeyche.stage` е 0..6 при 1, 2, 3, 5, 7, 14, 21 дни с грижа; какво умее на етапа: `ETAPI['e' + stage].can` (`krile`, `ime`, `iskra`, `nosi`, `nyuh`, `shipove`, `leti`, `ezda`). Ездата още не е построена.
+- Нови полета в `zmeyche` (SELF): `cared: bool` (днешната грижа е направена), `next: { stage, left } | null` (следващият етап и след колко дни с грижа), `nrav: [id, id?]` (до два водещи нрава от `NRAVI`), `hrana: 0..30`, `nakiti: [id]` (спечелени украси, ключът е от `DNI`), `nakit: id | null` (сложената).
+- За другите в `snap`: `zm: { n, c, s, r, o }`; `s` етап, `r` водещ нрав или `null`, `o` украса или `null`.
+- `den: null | { id, n, of, poi, done }` (SELF): приключението на деня от `DNI`; `n` от `of` (места, секунди, врагове, находки или метри), `poi` = къде сега или `null`. Едно и също за всички в този ден, повтаря се на 16 дни.
+- Съобщения: `{t:'zmeyche', op:'grizha', how:'gali'|'hrani'}` (първата за деня е ден с грижа; храненето взима 1 `hrana`), `op:'nakit', id: id|null`. Завършеното приключение също е грижа и дава 1 `hrana` и украсата си.
+- Събития само до този играч: `{ k:'grizha', how:'gali'|'hrani'|'den', day: bool, up: bool, stage }` (`day`: броен е нов ден, `up`: порасна) и `{ k:'den', id, f:'text'|'done' }`.
+- Пропуснат ден не сменя нищо. Дните никога не са повече от календарните от излюпването; назад не се връща.
+- Вечерното събитие е само данни: `nextVecher(serverMs) → { at, end, kind, far }`.
+
 **Пътят на яйцето** (`docs/ПЪТЯТ-НА-ЯЙЦЕТО.md`). Местата и числата са в `shared/nachalo.js`: `LYUSPI[3]`, `SARTSE {period, lit, half, stops[5]}`, `sartse(serverMs) → {lit, k, left, beat}`, `KOPIE {x, y, z, quiet, fast, reach, hold, back}`, `OGNISHTA[2]`, `TOPLO {stop, cold}`, `toplina(put.t, serverMs) → 1..0`. Ново поле в SELF, само за този играч:
 - `put: null | { k, n, t, h }`. `k`: коя стъпка е сега. `n`: колко точки вече са направени. `t`, `h`: ms по часа на сървъра или `null`.
   - `lyuspi`: свети само `LYUSPI[n]` (n 0..2).

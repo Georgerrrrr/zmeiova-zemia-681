@@ -11,6 +11,8 @@ export { NPCS } from './npcs.js';
 export { QUESTS } from './quests.js';
 export { LANDS } from './lands.js';
 export { HISTORY } from './history.js';
+export { DNI, ETAPI, NRAVI } from './zmeyche.js';
+export { VECHER } from './vecher.js';
 export { PIECES } from './pieces.js';
 export { TALENTS } from './talents.js';
 export { VOICE } from './voice.js';
