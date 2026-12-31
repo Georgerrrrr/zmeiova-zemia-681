@@ -92,7 +92,7 @@ function vazduh(s, i, env, dt) {
   if (!forced) { if (press) { if (s.ft >= L.mah - L.prozorets) { const good = s.ft < L.mah + L.prozorets && s.t > 0.3; mah(s, good ? L.ritam : 1); if (good) s.takt++; else s.takt = 0; } else s.q = true; } else if ((i.up || s.q) && s.ft >= L.mah) mah(s, 1); }
   const beat = s.ft < L.mah ? sin(PI * min(1, s.ft / (L.mah * 0.62))) * (s.ft < L.mah * 0.62 ? 1 : 0) : 0; // тласъкът е в първите две трети на маха
   const lift = beat * s.k * L.podem * (PI / 2) / 0.62 * clamp(air / L.meko, 0, 1); if (s.sp < 25) s.sp += beat * s.k * L.napred * dt;
-  let sink = 0; if (forced) sink = i.kam && !i.land ? -clamp((s.y - env.ground(i.kam.x, i.kam.z)) / (hypot(i.kam.x - s.x, i.kam.z - s.z) / 14 + 1.5), 0, 22) : -clamp(h / max(0.8, (i.land || 6) - 0.8), 1.6, 45); else if (down) sink = -L.spusk * clamp(h / 7, 0.28, 1); else if (land) sink = -1.4;
+  let sink = 0; if (forced) sink = i.kam && !i.land ? -clamp((s.y - env.ground(i.kam.x, i.kam.z)) / (hypot(i.kam.x - s.x, i.kam.z - s.z) / 14 + 1.5), h < 3 ? 1.6 : 0, 22) : -clamp(h / max(0.8, (i.land || 6) - 0.8), 1.6, 45); else if (down) sink = -L.spusk * clamp(h / 7, 0.28, 1); else if (land) sink = -1.4;
   s.up += (lift - (s.up - sink) * (sink ? 3 : L.gasne)) * dt; if (air < 0) s.up += max(air, -30) * 0.5 * dt;
   // ---------- течения и краят на света
   const w = env.wind ? env.wind(s.x, s.y, s.z) : null, kw = 1 - exp(-1.8 * dt); s.wx += ((w ? w.x : 0) - s.wx) * kw; s.wy += ((w ? w.y : 0) - s.wy) * kw; s.wz += ((w ? w.z : 0) - s.wz) * kw;
