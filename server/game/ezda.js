@@ -30,12 +30,12 @@ export function installEzda(G) {
     if (p.y > heightAt(p.x, p.z) + 7) return tx('Тук няма място за криле. Излез на открито.');
     return null;
   };
-  function kachi(s) {
+  const kachi = G.ezdaKachi = (s, again = false) => {
     const p = s.player; if (p.yz) return; const no = why(p); if (no) return s.error(no, 'yazdi');
     G.horoStop(p); G.dismount(p); G.mountStop(p); G.pickStop(p); world.combat.setAttack(p, false); world.combat.setBlock?.(p, false); world.combat.cancelCast?.(p);
     p.yz = 1; p.nk = [0, 0, 2]; p.kaca = 0; p.leti = { way: 14, up: 12, bank: 30, t: world.now }; p.anim = 'ride'; p.fallTop = null; p.airAt = 0; world.dirty(p, 'yz');
-    if (!p.zmeyche.ezda) { p.zmeyche.ezda = true; G.scene(p, 'yazda_parva', 12000); }
-  }
+    const Q = p.zmeyche.proba || p.zmeyche; if (again || !Q.ezda) { Q.ezda = true; G.scene(p, 'yazda_parva', 12000); } // пробата не изяжда истинското първо качване
+  };
   /** Къде стъпва, ако слезе сега: на място, а ако там не се стои, наблизо. */
   G.ezdaDolu = (p) => { if (p.yz !== 2) return p; const { x, z } = p; if (isWalkable(x, z)) return { x, y: heightAt(x, z), z }; if (inBounds(x, z) && waterAt(x, z) - heightAt(x, z) > 1.1) return { x, y: waterAt(x, z) - 1.25, z }; return G.findSpot(x, z); };
   /** Край на ездата; от въздуха героят се озовава на земята. */

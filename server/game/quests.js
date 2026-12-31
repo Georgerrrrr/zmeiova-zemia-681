@@ -41,7 +41,7 @@ export function installQuests(G) {
   for (const q of Object.values(QUESTS)) { push(byTurnIn, q.turnIn || q.giver, q); }
 
   const activeOf = (p, id) => p.quests.active.find((q) => q.id === id);
-  const available = (p, q) => !q.rod && (!q.spine || onSpine(p)) && (q.fresh !== false || !p.zmeyche && (!onSpine(p) || p.quests.done.includes('q_n_ime'))) && (!q.start || q.start === p.start) && (!q.kin || q.kin === p.race) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r) || QUESTS[r].spine && !onSpine(p)); // гръбнакът не спира героите отпреди него
+  const available = (p, q) => !q.rod && (!q.spine || onSpine(p)) && (q.fresh !== false || (!p.zmeyche || p.zmeyche.proba?.dar) && (!onSpine(p) || p.quests.done.includes('q_n_ime'))) && (!q.start || q.start === p.start) && (!q.kin || q.kin === p.race) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r) || QUESTS[r].spine && !onSpine(p)); // гръбнакът не спира героите отпреди него
   G.canTake = (p, npc) => Object.values(QUESTS).filter((q) => q.giver === npc && available(p, q)).map((q) => q.id);
   // В един град се предлагат най-много толкова поръки заедно с вече взетите от него: първо главната, после по ниво. Една винаги има.
   const OFFERS = 3, cityOf = (q) => NPCS[q.giver]?.city, byCity = new Map(); for (const q of Object.values(QUESTS)) push(byCity, cityOf(q), q);

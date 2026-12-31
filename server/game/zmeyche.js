@@ -8,8 +8,9 @@ import { footAt } from '../../shared/world.js';
 import { own, isInt } from './util.js';
 import { NAME_RE } from './accounts.js';
 import { sofiaDay } from '../../shared/dni.js';
-import { cleanDni, installDni } from './dni.js';
+import { cleanDni, daysOf, installDni, stageOf } from './dni.js';
 import { tx } from './text.js';
+import { ETAPI } from '../../shared/data/zmeyche.js';
 
 /** Цветът е изненада: 0–4 по 19 на сто, 5 (сняг) 5 на сто. r: случайно 0..1. */
 export const drawTint = (r) => (r >= 0.95 ? 5 : Math.min(4, Math.max(0, Math.floor(r / 0.19))));
@@ -21,8 +22,11 @@ export const zmeyName = (v) => { const n = typeof v === 'string' && v.length <= 
 export function cleanZmeyche(raw, now) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !isInt(raw.tint, 0, TINTS - 1)) return null;
   const past = (v) => (Number.isFinite(v) ? Math.min(now, Math.max(0, Math.floor(v))) : 0);
-  const born = past(raw.born);
-  return { name: zmeyName(raw.name), tint: raw.tint, born, at: past(raw.at), hide: raw.hide === true, ...(raw.ezda === true ? { ezda: true } : {}), ...cleanDni(raw, born, now) };
+  const born = past(raw.born), q = cleanProba(raw.proba), z = { name: zmeyName(raw.name), tint: raw.tint, born, at: past(raw.at), hide: raw.hide === true, ...(raw.ezda === true ? { ezda: true } : {}), ...cleanDni(raw, born, now), ...(q ? { proba: q } : {}) }; if (q) z.stage = stageOf(daysOf(z)); return z;
+}
+/** Пробата на домакина стои отделно от истинското: days и tint (null: истинските), ezda: гледал ли е първото качване, dar: змейчето е само за проба. */
+function cleanProba(r) {
+  if (!r || typeof r !== 'object' || Array.isArray(r)) return null; const q = { days: isInt(r.days, 1, 1e4) ? r.days : null, tint: isInt(r.tint, 0, TINTS - 1) ? r.tint : null, ezda: r.ezda === true, dar: r.dar === true }; return q.days || q.tint !== null || q.dar ? q : null;
 }
 /** Героят е създаден с гръбнака: за него той е задължителен, за другите го няма. */
 export const onSpine = (p) => p.quests.active.some((a) => own(QUESTS, a.id)?.spine) || p.quests.done.some((id) => own(QUESTS, id)?.spine);
@@ -35,8 +39,27 @@ export function installZmeyche(G) {
   G.toSave = (p) => ({ ...save0(p), zmeyche: p.zmeyche, ...(p.rodHide ? { rodHide: true } : {}) });
   const scene = G.scene = (p, id, ms) => world.send(p, { t: 'ev', list: [{ k: 'scena', id, ms }] });
   const say = (p, q, f) => world.send(p, { t: 'ev', list: [{ k: 'duma', q, f }] });
-  G.zmeySelf = (p) => { const z = p.zmeyche; return z ? { name: z.name, tint: z.tint, born: z.born, stage: z.stage, days: z.days, hide: z.hide, ...G.zmeyMore(z) } : null; };
-  G.zmeySnap = (p) => { const z = p.zmeyche; return z && (!z.hide || p.yz) ? { n: z.name, c: z.tint, s: z.stage, r: z.top[0] || null, o: z.nakit } : null; };
+  G.zmeySelf = (p) => { const z = p.zmeyche; return z ? { name: z.name, tint: z.proba?.tint ?? z.tint, born: z.born, stage: z.stage, days: daysOf(z), hide: z.hide, ...(z.proba ? { proba: { days: z.days, dar: z.proba.dar } } : {}), ...G.zmeyMore(z) } : null; };
+  G.zmeySnap = (p) => { const z = p.zmeyche; return z && (!z.hide || p.yz) ? { n: z.name, c: z.proba?.tint ?? z.tint, s: z.stage, r: z.top[0] || null, o: z.nakit } : null; };
+
+  /** Маха пробата: остава истинското змейче с истинските му дни, а даденото само за проба си отива. */
+  function istina(p) { const z = p.zmeyche; if (z.proba.dar) p.zmeyche = null; else { delete z.proba; z.stage = stageOf(z.days); } }
+  const PROBA = {
+    dai(s, p, m) { if (p.zmeyche) return s.error(tx('Вече имаш змейче.'), 'zmeyche'); if (!isInt(m.tint, 0, TINTS - 1)) return; p.zmeyche = cleanZmeyche({ tint: m.tint, born: world.now, lastDay: sofiaDay(world.now), proba: { dar: true, days: 1 } }, world.now); },
+    tsvyat(s, p, m, q) { if (isInt(m.tint, 0, TINTS - 1)) q().tint = m.tint; },
+    den(s, p, m, q) { const d = daysOf(p.zmeyche); q().days = Math.min(1e4, d + 1); },
+    golyam(s, p, m, q) { const d = Math.max(daysOf(p.zmeyche), Object.values(ETAPI).at(-1).day); q().days = d; },
+    bebe(s, p, m, q) { q().days = 1; },
+    istina(s, p) { if (p.zmeyche.proba) istina(p); },
+    kachi(s, p) { if (p.yz) return s.error(tx('Първо слез от змея.'), 'yazdi'); G.ezdaKachi(s, true); },
+  };
+  /** Помощник за домакина (админ панел, „Змейче“). Пипа само z.proba на собствения му герой; правото вече е проверено в admin.js. */
+  G.zmeyProba = (s, p, m) => {
+    if (G.official) return s.error(tx('В официалния свят змейчето расте само с грижа.')); const f = typeof m.what === 'string' && own(PROBA, m.what); if (!f) return;
+    if (m.what !== 'dai' && !p.zmeyche) return s.error(tx('Още нямаш змейче.'), 'zmeyche'); const was = p.zmeyche?.stage;
+    f(s, p, m, () => (p.zmeyche.proba ||= { days: null, tint: null, ezda: false, dar: false })); const z = p.zmeyche; if (z) z.stage = stageOf(daysOf(z));
+    world.dirty(p, 'zmeyche', 'rod', 'den'); if (z && was !== undefined && z.stage !== was) world.toast(p, tx('Змейчето вече е: {stage}.', { stage: ['ETAPI', 'e' + z.stage] }), 'level');
+  };
 
   /** Дава поръка без разговор: следващата от гръбнака. */
   function begin(p, id) {
@@ -45,7 +68,7 @@ export function installZmeyche(G) {
     world.toast(p, tx('Нова задача: {quest}', { quest: ['QUESTS', id] }), 'quest'); say(p, id, 'text');
   }
   G.zmeyEnter = (p) => {
-    p.rodHide = G.chars.get(p.charId)?.rodHide === true; p.zmeyche = cleanZmeyche(G.chars.get(p.charId)?.zmeyche ?? p.zmeyche, world.now); p.yaytse = null; p.nestAt = 0; p.ogan = 0; p.later = false; p.awake = p.fireAt = 0; p.put = p.step = p.dni = null; p.stopAt = p.gusts = 0; p.warmAt = world.now; p.loading = world.now + 25e3; // бавна машина: враговете чакат, докато клиентът тръгне
+    p.rodHide = G.chars.get(p.charId)?.rodHide === true; p.zmeyche = cleanZmeyche(G.chars.get(p.charId)?.zmeyche ?? p.zmeyche, world.now); if (p.zmeyche?.proba && (G.official || !p.session?.admin)) istina(p); p.yaytse = null; p.nestAt = 0; p.ogan = 0; p.later = false; p.awake = p.fireAt = 0; p.put = p.step = p.dni = null; p.stopAt = p.gusts = 0; p.warmAt = world.now; p.loading = world.now + 25e3; // бавна машина: враговете чакат, докато клиентът тръгне
     if (!p.zmeyche) p.quests.done = p.quests.done.filter((id) => id !== 'q_n_dar'); // змейчето е изгубено (по-стар сървър, без копие): Тамира пак има яйце за него
     // от времето преди „Пътят на яйцето“: който е стигнал по-напред, не се връща заради новите стъпки
     const D = p.quests.done, past = LINE.findLastIndex((q) => D.includes(q.id) || p.quests.active.some((a) => a.id === q.id)); LINE.slice(0, Math.max(0, past)).forEach((q) => { if (!D.includes(q.id)) D.push(q.id); });
@@ -60,7 +83,7 @@ export function installZmeyche(G) {
   const prior = (q, a, i) => q.objectives.slice(0, i).every((o, j) => (a.progress[j] || 0) >= need(o));
   const got = (p, a, i, n = 1) => { a.progress[i] = n; world.dirty(p, 'quests'); G.refreshQuests(p); };
   function hatch(p) {
-    if (!p.zmeyche) { // тегли се веднъж и е на диска преди сцената: излизане, влизане или срив не дават втори опит
+    if (!p.zmeyche || p.zmeyche.proba?.dar) { // тегли се веднъж и е на диска преди сцената: излизане, влизане или срив не дават втори опит
       p.zmeyche = cleanZmeyche({ tint: drawTint(G.chance()), born: world.now, lastDay: sofiaDay(world.now) }, world.now);
       if (!p.bot) { G.heroPack(p, true); try { Promise.resolve(G.save(G.official)).catch((e) => console.error('Змейчето още не е записано:', e.message)); } catch (e) { console.error('Змейчето още не е записано:', e.message); } }
     }

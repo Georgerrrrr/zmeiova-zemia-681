@@ -113,6 +113,8 @@ export function installAdmin(G) {
       for (const o of new Set([q, c])) if (o) { o.name = n; delete o.trueName; if (o.zmeyche) o.zmeyche.name = null; } world.dirty(q, 'zmeyche');
       world.toast(p, tx('{old} вече се казва {name}.', { old, name: n }), 'info'); world.toast(q, tx('Името на героя ти беше сменено заради нарушени правила. Вече е {name}.', { name: n }), 'info');
     },
+    /** Змейчето на самия домакин: само в собствения свят (zmeyche.js). */
+    zmey: (s, p, m) => G.zmeyProba(s, p, m),
     kill(s, p) { const e = world.entities.get(p.target); if (e?.kind === 'mob' && !e.dead) world.combat.dealDamage(p, e, e.maxHp * 50, {}); },
     item(s, p, m) { if (!own(ITEMS, m.item)) return; if (addItem(p.inventory, m.item, isInt(m.qty, 1, 100) ? m.qty : 1)) s.error(tx('Раницата е пълна.')); G.invChanged(p); },
     quest(s, p, m) {

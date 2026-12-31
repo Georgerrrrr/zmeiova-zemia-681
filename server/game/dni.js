@@ -11,6 +11,8 @@ const CAP = 40, MIN = 15, FADE = 0.85, STAY = 1.15; // нрав: най-мног
 const KINDS = new Set(['landmark', 'altar', 'barrow', 'ruin']);
 const TRY = 1500, STEP = 5; // ms между две гальовки; най-много метри пеша за половин секунда
 export const stageOf = (days) => STEPS.findLast((e) => days >= e.day).stage;
+/** Дните, които се виждат: пробните на домакина, ако има, иначе истинските. */
+export const daysOf = (z) => z.proba?.days ?? z.days;
 export const nextOf = (days) => { const e = STEPS.find((x) => x.day > days); return e ? { stage: e.stage, left: e.day - days } : null; };
 export const dailyOf = (day) => LIST[((dayNo(day) % LIST.length) + LIST.length) % LIST.length];
 const DAY_RE = /^\d{4}-\d\d-\d\d$/, isDay = (v) => typeof v === 'string' && DAY_RE.test(v) && Number.isFinite(dayNo(v)), num = (v, max) => (Number.isFinite(v) ? Math.min(max, Math.max(0, v)) : 0), obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
@@ -30,7 +32,7 @@ export function installDni(G) {
   const { world } = G; let at = -1, day = '';
   const today = () => { const s = Math.floor(world.now / 1000); if (s !== at) { at = s; day = sofiaDay(world.now); } return day; };
   const dirty = (p) => world.dirty(p, 'zmeyche'), ev = (p, e) => world.send(p, { t: 'ev', list: [e] });
-  G.zmeyMore = (z) => ({ cared: z.lastDay >= today(), next: nextOf(z.days), nrav: z.top, hrana: z.hrana, nakiti: z.nakiti, nakit: z.nakit, spomeni: z.spomeni });
+  G.zmeyMore = (z) => ({ cared: z.lastDay >= today(), next: nextOf(daysOf(z)), nrav: z.top, hrana: z.hrana, nakiti: z.nakiti, nakit: z.nakit, spomeni: z.spomeni });
   G.denSelf = (p) => { const d = p.zmeyche?.den; if (!d) return null; const D = DNI[d.id]; return { id: d.id, n: Math.floor(d.n), of: D.n, poi: d.done ? null : d.places[D.do === 'tour' ? Math.floor(d.n) : 0] ?? null, done: d.done }; };
 
   // ---------- нрав
@@ -41,8 +43,8 @@ export function installDni(G) {
   function care(p, how) {
     const z = p.zmeyche, t = today(), fresh = t > z.lastDay; let up = false;
     if (fresh) { // пропуснатите дни не се броят и не наказват
-      settle(z); z.lastDay = t; const max = Math.max(1, dayNo(t) - dayNo(sofiaDay(z.born)) + 1), s = z.stage; z.days = Math.max(z.days, Math.min(z.days + 1, max)); z.stage = stageOf(z.days); up = z.stage > s;
-      const e = 'e' + z.stage, n = nextOf(z.days); if (up) world.toast(p, z.name ? tx('{name} порасна: {stage}.', { name: z.name, stage: ['ETAPI', e] }) : tx('Змейчето порасна: {stage}.', { stage: ['ETAPI', e] }), 'level');
+      settle(z); z.lastDay = t; const max = Math.max(1, dayNo(t) - dayNo(sofiaDay(z.born)) + 1), s = z.stage; z.days = Math.max(z.days, Math.min(z.days + 1, max)); if (z.proba?.days) z.proba.days = Math.min(1e4, z.proba.days + 1); z.stage = stageOf(daysOf(z)); up = z.stage > s;
+      const e = 'e' + z.stage, n = nextOf(daysOf(z)); if (up) world.toast(p, z.name ? tx('{name} порасна: {stage}.', { name: z.name, stage: ['ETAPI', e] }) : tx('Змейчето порасна: {stage}.', { stage: ['ETAPI', e] }), 'level');
       if (n) { const stage = ['ETAPI', 'e' + n.stage]; world.toast(p, n.left === 1 ? tx('Другия път, когато се погрижиш за него: {stage}.', { stage }) : tx('Още {n} дни грижа до следващото: {stage}.', { n: n.left, stage }), 'info'); }
     }
     ev(p, { k: 'grizha', how, day: fresh, up, stage: z.stage }); dirty(p);
