@@ -22,7 +22,7 @@ export function cleanZmeyche(raw, now) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !isInt(raw.tint, 0, TINTS - 1)) return null;
   const past = (v) => (Number.isFinite(v) ? Math.min(now, Math.max(0, Math.floor(v))) : 0);
   const born = past(raw.born);
-  return { name: zmeyName(raw.name), tint: raw.tint, born, at: past(raw.at), hide: raw.hide === true, ...cleanDni(raw, born, now) };
+  return { name: zmeyName(raw.name), tint: raw.tint, born, at: past(raw.at), hide: raw.hide === true, ...(raw.ezda === true ? { ezda: true } : {}), ...cleanDni(raw, born, now) };
 }
 /** Героят е създаден с гръбнака: за него той е задължителен, за другите го няма. */
 export const onSpine = (p) => p.quests.active.some((a) => own(QUESTS, a.id)?.spine) || p.quests.done.some((id) => own(QUESTS, id)?.spine);
@@ -36,7 +36,7 @@ export function installZmeyche(G) {
   const scene = G.scene = (p, id, ms) => world.send(p, { t: 'ev', list: [{ k: 'scena', id, ms }] });
   const say = (p, q, f) => world.send(p, { t: 'ev', list: [{ k: 'duma', q, f }] });
   G.zmeySelf = (p) => { const z = p.zmeyche; return z ? { name: z.name, tint: z.tint, born: z.born, stage: z.stage, days: z.days, hide: z.hide, ...G.zmeyMore(z) } : null; };
-  G.zmeySnap = (p) => { const z = p.zmeyche; return z && !z.hide ? { n: z.name, c: z.tint, s: z.stage, r: z.top[0] || null, o: z.nakit } : null; };
+  G.zmeySnap = (p) => { const z = p.zmeyche; return z && (!z.hide || p.yz) ? { n: z.name, c: z.tint, s: z.stage, r: z.top[0] || null, o: z.nakit } : null; };
 
   /** Дава поръка без разговор: следващата от гръбнака. */
   function begin(p, id) {
@@ -99,7 +99,7 @@ export function installZmeyche(G) {
   const cold = (p, on) => { const has = p.auras.find((x) => x.aura === 'n_stud'); if (!on) return has && world.combat.removeAura(p, 'n_stud'); if (!has) world.toast(p, tx('Яйцето изстина. Намери огнище.'), 'info'); if (!has || has.until - world.now < 1500) world.combat.addAura(p, p, 'n_stud'); };
   G.zmeyTick = (p) => {
     let egg = null;
-    if (!p.ride && !p.dungeon) for (const a of [...p.quests.active]) {
+    if (!p.ride && p.yz !== 2 && !p.dungeon) for (const a of [...p.quests.active]) {
       const q = QUESTS[a.id]; let mine = q.objectives.some((o, i) => o.kind === 'take' && a.progress[i] >= 1) || q.objectives.some((o) => o.hold);
       if (mine) { if (q.objectives.every((o, i) => o.hold ? a.progress[i] >= need(o) : true) && Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 8) p.ogan = 1; else if (q.objectives.some((o, i) => o.kind === 'defend' && a.progress[i] > 0)) p.ogan = 1; egg = p.ogan ? 'ogan' : 'nosi'; }
       if (q.objectives[0].kind === 'hatch' && !a.progress[0]) egg = 'ogan';
@@ -115,7 +115,7 @@ export function installZmeyche(G) {
     }
     if (egg !== p.yaytse) { p.yaytse = egg; world.dirty(p, 'yaytse'); }
     // поръките без разговор завършват сами
-    if (!p.dead && !p.ride) for (const a of [...p.quests.active]) { const q = QUESTS[a.id]; if (!q.auto || !a.ready) continue; say(p, q.id, 'done'); G.finishQuest(p, q, a, []); if (q.next) begin(p, q.next); }
+    if (!p.dead && !p.ride && p.yz !== 2) for (const a of [...p.quests.active]) { const q = QUESTS[a.id]; if (!q.auto || !a.ready) continue; say(p, q.id, 'done'); G.finishQuest(p, q, a, []); if (q.next) begin(p, q.next); }
     const way = putOf(p, egg); if (JSON.stringify(way) !== JSON.stringify(p.put ?? null)) { p.put = way; world.dirty(p, 'put'); }
     if (!p.dead) cold(p, way?.k === 'toplo' && toplina(way.t, world.now) <= 0);
   };

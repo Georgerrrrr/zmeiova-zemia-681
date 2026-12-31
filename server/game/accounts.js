@@ -136,7 +136,7 @@ export function installAccounts(G) {
     };
   }
   G.toSave = (p) => {
-    const now = world.now, cooldowns = {}, at = p.ride ? G.rideEnd(p) : p.dungeon ? G.dungeonDoor(p) : p;
+    const now = world.now, cooldowns = {}, at = p.ride ? G.rideEnd(p) : p.yz === 2 ? G.ezdaDolu(p) : p.dungeon ? G.dungeonDoor(p) : p;
     for (const id in p.cooldowns) if (p.cooldowns[id] > now) cooldowns[id] = p.cooldowns[id] - now;
     return {
       id: p.charId, uid: p.uid, rev: p.rev, made: p.made, trueName: p.trueName, user: p.user, name: p.name, race: p.race, classId: p.classId, look: p.look, gear: r2(p.gear), scale: MAX_LEVEL, level: p.level, xp: p.xp, gold: p.gold,

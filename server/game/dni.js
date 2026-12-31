@@ -60,14 +60,14 @@ export function installDni(G) {
     d.done = true; const first = !z.nakiti.includes(D.id); z.hrana = Math.min(MAX_HRANA, z.hrana + 1); if (first) z.nakiti = [...z.nakiti, D.id]; world.dirty(p, 'den'); world.toast(p, tx('Приключението свърши: {name}. Има лакомство и украса за змейчето.', { name: ['DNI', D.id] }), 'quest'); ev(p, { k: 'den', id: D.id, f: 'done' }); care(p, 'den');
   }
 
-  const busy = (p) => p.dead || p.ride || p.mounted || p.fly || p.dungeon;
+  const busy = (p) => p.dead || p.ride || p.mounted || p.yz || p.fly || p.dungeon;
   /** Случи се нещо, докато змейчето е с теб: kill, gather. */
   G.zmeyDid = world.zmeyDid = (p, what) => { const z = p?.zmeyche; if (!z || z.hide || p.bot) return; points(p, what === 'kill' ? 'smelo' : 'lyubopitno', 1); step(p, what); };
   /** Два пъти в секунда, след zmeyTick. */
   G.dniTick = (p) => {
     const z = p.zmeyche; if (!z || p.bot) return; const t = world.now, s = p.dni ||= { x: p.x, z: p.z, t, min: t, go: 0, party: 0, horo: 0, day: today() }, dt = Math.min(1, (t - s.t) / 1000), d = Math.hypot(p.x - s.x, p.z - s.z); s.x = p.x; s.z = p.z; s.t = t;
     if (s.day !== today()) { s.day = today(); dirty(p); }
-    const n = z.den; if ((!n || n.day < today() && (n.done || !n.n || s.fresh !== true)) && !p.dead && !p.ride && !p.dungeon && !p.quests.active.some((a) => QUESTS[a.id].spine)) give(p); s.fresh = true; // започнатото преди полунощ се довършва
+    const n = z.den; if ((!n || n.day < today() && (n.done || !n.n || s.fresh !== true)) && !p.dead && !p.ride && p.yz !== 2 && !p.dungeon && !p.quests.active.some((a) => QUESTS[a.id].spine)) give(p); s.fresh = true; // започнатото преди полунощ се довършва
     if (z.hide || busy(p)) return; const walked = d > 0.05 && d <= STEP ? d : 0; s.go += walked; if (p.ring) s.horo += dt; if (p.party && [...world.players.values()].some((q) => q !== p && world.sameParty(p, q) && Math.hypot(q.x - p.x, q.z - p.z) < 60)) s.party += dt;
     if (walked) step(p, 'walk', walked); if (p.ring) step(p, 'horo', dt);
     const e = z.den; if (e && !e.done && e.places.length) { const D = DNI[e.id], c = POIS_[e.places[D.do === 'tour' ? e.n : 0]]; if (Math.hypot(c.x - p.x, c.z - p.z) < Math.max(8, c.radius)) { if (D.do === 'tour') step(p, 'tour'); else if (p.combatUntil <= t) step(p, 'stay', dt); } }

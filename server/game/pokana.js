@@ -15,7 +15,7 @@ export function installPokana(G) {
   };
   /** Канещият, ако поканата още важи и той е в играта сега; гледа се и дали акаунтът е същият, а не нов със същото име. */
   const hostOf = (acc) => { const k = acc.kani, h = G.accounts.get(k.by); return h && h.created <= k.at ? G.online.get(k.by)?.player || null : null; };
-  const busy = (p) => p.dead || p.dungeon || p.ride || p.polet || p.linger || p.fly || p.trade || p.duel;
+  const busy = (p) => p.dead || p.dungeon || p.ride || p.yz === 2 || p.polet || p.linger || p.fly || p.trade || p.duel;
   const past = (p) => { const done = p.quests.done; return !p.quests.active.some((q) => QUESTS[q.id]?.spine) && (done.includes('q_n_polet') || !done.includes('q_n_rog')); };
   const used = (acc) => { acc.kaniBil = [...(acc.kaniBil || []).filter((k) => k !== acc.kani.by), acc.kani.by].slice(-50); delete acc.kani; };
   function step(s) {

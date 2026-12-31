@@ -69,7 +69,7 @@ export const menu = {
         check(T('По-плавна игра'), T('Сваля остротата, когато компютърът се затруднява.'), S.dynamicRes !== false, (v) => actions.setSetting('dynamicRes', v)),
         check(T('Кадри в секунда и забавяне'), null, store.get('fps', false), (v) => { store.set('fps', v); ctx.hudDirty(); })],
       sound: () => [slider('volume', T('Обща сила')), slider('music', T('Музика')), slider('voice', T('Гласове')), check(T('Надписи, когато някой говори'), null, store.get('subs', true), (v) => store.set('subs', v))],
-      controls: () => [slider('sensitivity', T('Чувствителност'), 0.3, 2.5), check(T('Втори ред на лентата'), T('Показва се сам, щом сложиш нещо в него. Включи го, за да стои винаги.'), store.get('bar2', false), (v) => { store.set('bar2', v); ctx.hudDirty(); }),
+      controls: () => [slider('sensitivity', T('Чувствителност'), 0.3, 2.5), check(T('По-спокойна камера'), T('В полет картината не се накланя и не се разширява.'), !!S.calmCam, (v) => actions.setSetting('calmCam', v)), check(T('Втори ред на лентата'), T('Показва се сам, щом сложиш нещо в него. Включи го, за да стои винаги.'), store.get('bar2', false), (v) => { store.set('bar2', v); ctx.hudDirty(); }),
         ...(state.isTouch ? [] : [h('p', { class: 'snote' }, T('Щракни върху клавиш и натисни новия. Delete го маха, Esc отказва.')),
           ...GROUPS.flatMap(([t, L]) => [h('h5', null, t), ...L.map(([id, n]) => row(n, null, h('button', { type: 'button', class: 'keyb' + (wait === id ? ' on' : ''), 'data-k': 'key-' + id, 'aria-label': n, onclick: () => { wait = wait === id ? null : id; paintKeys(); } }, wait === id ? T('Натисни клавиш…') : keyName(id) || '—')))]),
           h('h5', null, T('Други'))]),
@@ -79,7 +79,7 @@ export const menu = {
     };
 
     /** Връща само този раздел, както е бил в началото. */
-    const RESET = { picture: ['quality', 'view', 'brightness', 'dynamicRes'], sound: ['volume', 'music', 'voice'], controls: ['sensitivity'] };
+    const RESET = { picture: ['quality', 'view', 'brightness', 'dynamicRes'], sound: ['volume', 'music', 'voice'], controls: ['sensitivity', 'calmCam'] };
     function reset() {
       const D = { ...defaults(), view: 'mid' }; wait = null; for (const k of RESET[tab]) if (S[k] !== D[k]) actions.setSetting(k, D[k]);
       if (tab === 'picture') { store.set('fps', false); delete S.qualityPicked; saveSettings(); } if (tab === 'sound') store.set('subs', true); if (tab === 'controls') { store.set('bar2', false); resetKeys(); }

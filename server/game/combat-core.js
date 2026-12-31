@@ -224,10 +224,12 @@ export function buildCombat(world, deps) {
   }
 
   // ---------- кой кого може да удря ----------
+  const reach = (a) => (a.kind === 'mob' ? Math.max(4, (a.def?.range || 0) + 2) : (statsOf(a).weapon?.range || 0) > 6 ? 26 : 5);
   function canAttack(a, b) {
     if (!a || !b || a === b || a.dead || b.dead || a.kind === 'npc') return false;
     if (b.kind !== 'player' && b.kind !== 'mob') return false;
     if (b.state === 'return' || a.ride || b.ride) return false; // конската поща никой не я спира
+    if (a.yz === 2 || b.yz === 2 && b.y - a.y > reach(a)) return false; // от въздуха не се напада; летящият се улучва само от онова, което го достига
     if (b.escort) return a.kind === 'mob' && a.owner == null;   // пътникът: само враговете го нападат
     if (a.escort) return b.kind === 'mob' && b.owner == null;
     if (a.def?.behavior === 'escort' || b.def?.behavior === 'escort') return false; // домашно животно: не се бие и не го бият
