@@ -17,9 +17,17 @@ export async function webAuth(user, pass, have) {
   const r = await fetch('./world', { cache: 'no-store', signal: AbortSignal.timeout(15000) }); if (!r.ok) throw new Error('world');
   const k = webKeys(user, pass, String((await r.json()).id)); me = { user, key: k.world, pal: k.friends }; return { t: 'auth', mode: 'app', app: me.key, appUser: user, have };
 }
-/** След вход: двамата стават приятели в списъка на приложението. Не стане ли, играта продължава. */
-export function befriend() {
-  if (!WEB || !code || !me) return; let ws; try { ws = new WebSocket(at.origin.replace(/^http/, 'ws') + '/ws'); } catch { return; }
-  const c = code, end = setTimeout(() => ws.close(), 15000); ws.onclose = () => clearTimeout(end); ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', user: me.user, key: me.pal }));
-  ws.onmessage = (e) => { let m; try { m = JSON.parse(e.data); } catch { return; } if (m.t === 'me') ws.send(JSON.stringify({ t: 'use', code: c })); else if (m.t === 'ok' || m.t === 'no') ws.close(); };
+/** Един разговор със списъка с приятели: влиза и праща наред. → отговорите (null при повреда) */
+const talk = (m, asks) => new Promise((ok) => {
+  let ws, got = []; const end = (v) => { clearTimeout(t); ok(v); ws?.close(); }, t = setTimeout(() => end(null), 12000); try { ws = new WebSocket(at.origin.replace(/^http/, 'ws') + '/ws'); } catch { return end(null); }
+  ws.onclose = ws.onerror = () => end(null); ws.onopen = () => ws.send(JSON.stringify({ t: 'hi', user: m.user, key: m.pal }));
+  ws.onmessage = (e) => { let r; try { r = JSON.parse(e.data); } catch { return; } if (r.t === 'me') got = []; else if (['ok', 'no', 'code'].includes(r.t)) { got.push(r); if (r.code === 'gone' || r.code === 'full' || r.code === 'bad') return end(null); } else return; if (got.length === asks.length) end(got); else ws.send(JSON.stringify(asks[got.length])); };
+});
+let done = null;
+/** След вход, веднъж за акаунт: приятелството от поканата и личната покана на този играч ('applink', както от приложението). Не стане ли, играта продължава. */
+export async function befriend() {
+  if (!WEB || !me || done === me) return; const m = done = me, tell = (detail) => dispatchEvent(new CustomEvent('applink', { detail })); tell(null);
+  const r = await talk(m, [...(code ? [{ t: 'use', code }] : []), { t: 'code' }]), c = r?.at(-1); if (me === m && c?.t === 'code' && RE.test(c.code)) tell({ state: 'ready', url: at.origin + '/p/' + c.code });
 }
+/** Трайният код за картичката; fresh отменя стария. */
+export async function cardCode(fresh) { const c = me && (await talk(me, [{ t: 'code', keep: true, fresh }]))?.[0]; return c?.t === 'code' && c.keep === true && RE.test(c.code) ? c.code : ''; }

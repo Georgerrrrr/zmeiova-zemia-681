@@ -109,6 +109,14 @@ function startTunnel(port) {
 }
 /** Линкът и в играта, но само в прозореца на домакина. */
 function tellLink() { const w = gameWin; if (w && !w.isDestroyed() && !gameGuest && server?.mode === 'host' && link) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('applink',{detail:${JSON.stringify({ state: link.state, url: link.url })}}))`).catch(() => {}); }
+/** В официалния свят: личната покана на играча. Взима се веднъж за прозорец, щом списъкът с приятели е свързан; кодът за картичката само при поискване. */
+let mine = null;
+async function tellMine(card = '') {
+  const w = gameWin; if (!w || w.isDestroyed() || !gameOfficial || friends?.state.state !== 'on') return;
+  if (mine?.w !== w) { const m = mine = { w, url: '', card: '' }, r = await friends.code(); if (r.code) m.url = FRIENDS_WEB + r.code; else { if (mine === m) mine = null; return; } } else if (!mine.url) return;
+  const m = mine; if (card) { const r = await friends.card(card === 'nov'); m.card = r.code ? FRIENDS_WEB + r.code : ''; }
+  if (!w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('applink',{detail:${JSON.stringify({ state: 'ready', url: m.url, card: m.card, asked: !!card })}}))`).catch(() => {});
+}
 function stopLocal(keepLink = false) {
   if (!keepLink) { tunnel?.stop(); tunnel = link = null; askStop = 0; }
   if (!keepLink) friends?.world(false);
@@ -224,8 +232,8 @@ async function openGame(origin, guest = false, official = false) {
   const tell = () => { if (!win.isDestroyed()) win.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('appscreen',{detail:${JSON.stringify({ mode, hold: canHold })}}))`).catch(() => {}); };
   const setScreen = (m) => { if (m !== 'window') whole = m; mode = m; writePrefs({ screen: m, screenWhole: whole }); if (win.isFullScreen() !== (m !== 'window')) win.setFullScreen(m !== 'window'); mouse.check(); tell(); };
   let whole = readPrefs().screenWhole === 'free' ? 'free' : 'full';
-  win.webContents.on('did-finish-load', () => { tell(); tellLink(); tellUpdate(); tellFriendly(); }); win.on('enter-full-screen', mouse.check); win.on('leave-full-screen', mouse.check);
-  win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) return win.close(); if (url.endsWith('#quit')) { (server?.mode === 'host' && !guest ? guestsIn() : Promise.resolve(0)).catch(() => 0).then((n) => (n ? win.close() : app.quit())); return; } /* има ли гости, началният екран пита дали да спре света */ const pal = /#friend=(ask|[a-z2-7]{20})$/.exec(url)?.[1]; if (pal) { askFriendly(pal); return; } if (url.endsWith('#link=retry')) { if (!gameGuest && hostInfo()) tunnel?.retry(); return; } const up = /#update=(\w+)$/.exec(url)?.[1]; if (up) { if (up === 'start') updater.check(true); else if (up === 'reload') reloadGame(); tellUpdate(); return; } const m = /#screen=(\w+)$/.exec(url)?.[1]; if (m === 'ask') tell(); else if (SCREENS.includes(m)) setScreen(m); }); // от менюто на играта
+  win.webContents.on('did-finish-load', () => { tell(); tellLink(); mine = null; tellMine(); tellUpdate(); tellFriendly(); }); win.on('enter-full-screen', mouse.check); win.on('leave-full-screen', mouse.check);
+  win.webContents.on('did-navigate-in-page', (_e, url) => { if (url.endsWith('#exit')) return win.close(); if (url.endsWith('#quit')) { (server?.mode === 'host' && !guest ? guestsIn() : Promise.resolve(0)).catch(() => 0).then((n) => (n ? win.close() : app.quit())); return; } /* има ли гости, началният екран пита дали да спре света */ const pal = /#friend=(ask|[a-z2-7]{20})$/.exec(url)?.[1]; if (pal) { askFriendly(pal); return; } const card = /#link=(card|nov)$/.exec(url)?.[1]; if (card) { tellMine(card); return; } if (url.endsWith('#link=retry')) { if (!gameGuest && hostInfo()) tunnel?.retry(); return; } const up = /#update=(\w+)$/.exec(url)?.[1]; if (up) { if (up === 'start') updater.check(true); else if (up === 'reload') reloadGame(); tellUpdate(); return; } const m = /#screen=(\w+)$/.exec(url)?.[1]; if (m === 'ask') tell(); else if (SCREENS.includes(m)) setScreen(m); }); // от менюто на играта
   win.webContents.on('will-prevent-unload', (e) => e.preventDefault()); // „Сигурен ли си" на страницата не бива да блокира затварянето
   win.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
@@ -419,7 +427,7 @@ handle('openSaves', () => { fs.mkdirSync(SAVES, { recursive: true }); const own 
     const { REPORT_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
     reports = createReports({ dir: REPORTS, vault, receiver: receiverUrl(REPORT_URL), api: apiFor({ packaged: app.isPackaged, env: process.env }), fetch: (u, o) => net.fetch(u, { ...o, bypassCustomProtocolHandlers: true }), onState: (s) => { launcher?.webContents.send('reports', s); tellCollects(); } });
     const { FRIENDS_URL } = await import(pathToFileURL(path.join(GAME, 'shared', 'constants.js')).href);
-    friends = createFriends({ url: process.env.Z681_FRIENDS || (app.isPackaged ? FRIENDS_URL : ''), me: () => accounts.forFriends(), onState: (s) => { launcher?.webContents.send('friends', s); tellFriendly(); }, onRtc: (m) => direct.letter(m),
+    friends = createFriends({ url: process.env.Z681_FRIENDS || (app.isPackaged ? FRIENDS_URL : ''), me: () => accounts.forFriends(), onState: (s) => { launcher?.webContents.send('friends', s); tellFriendly(); if (!mine) tellMine(); }, onRtc: (m) => direct.letter(m),
       left: () => (readPrefs().friendsLeft || []).includes(accounts.current()?.key), setLeft: (on) => { const k = accounts.current()?.key; if (k) writePrefs({ friendsLeft: [...(readPrefs().friendsLeft || []).filter((x) => x !== k), ...(on ? [k] : [])].slice(-20) }); } }); if (pal) friends.use(pal); friends.start(); powerMonitor.on('resume', () => setTimeout(() => friends.start(), 3000)); app.on('browser-window-focus', () => friends.wake());
     const old = () => pruneReports(REPORTS); old(); setInterval(old, 6 * 3600e3).unref?.(); // над 90 дни
     reports.run(); setInterval(() => reports.run(), 300e3).unref?.();
