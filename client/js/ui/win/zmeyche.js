@@ -26,7 +26,7 @@ export const zmeyche = {
     const nameT = h('span'), name = h('button', { class: 'zmname', title: T('Смени името'), onclick: () => ctx.open('ime') }, nameT, svgEl('<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20L5 15.500L16 4.500L19.500 8L8.500 19Z"/></svg>'));
     const nrav = h('p', { class: 'zmnrav' }), worn = h('span', { class: 'zmworn', hidden: true }), wait = h('span', { class: 'zmwait' }), box = h('div', { class: 'zmbox', role: 'img' }, wait), motes = h('div', { class: 'zmmotes', 'aria-hidden': 'true' }), note = h('p', { class: 'zmnote', role: 'status', hidden: true }), trayEl = h('div', { class: 'zmtray', hidden: true });
     const treat = h('small'), pet = btn(T('Погали'), () => care('gali'), 'gold'), feed = btn(T('Нахрани'), () => care('hrani')), deco = btn(T('Украси'), () => { tray = !tray; pick = null; render(); }); feed.append(treat); for (const b of [pet, feed, deco]) b.classList.add('zmb');
-    const head = h('div', { class: 'zmhead' }, name, nrav), stage = h('div', { class: 'zmst' }, head, box, motes, worn, note, trayEl), acts = h('div', { class: 'zmacts' }, pet, feed, deco);
+    const head = h('div', { class: 'zmhead' }, name, nrav), stage = h('div', { class: 'zmst' }, head, box, motes, worn, note, trayEl), ride = h('button', { class: 'btn zmb', hidden: true, onclick: () => { ctx.close('zmeyche'); ctx.actions.yazdi?.(); } }, h('span', null, T('Яхни'))), acts = h('div', { class: 'zmacts' }, pet, feed, deco, ride);
     function say(t) { clearTimeout(noteT); setText(note, t); setShown(note, true); noteT = setTimeout(() => setShown(note, false), 3600); }
     function puff(how) {
       for (let i = 0; i < 7; i++) { const n = h('i', { style: { left: 30 + Math.random() * 40 + '%', top: 34 + Math.random() * 26 + '%', '--x': Math.round(Math.random() * 60 - 30) + 'px', animationDelay: i * 0.07 + 's' } }); motes.append(n); setTimeout(() => n.remove(), 1900); }
@@ -70,7 +70,7 @@ export const zmeyche = {
     function render() {
       const q = z(); if (!q) return ctx.close('zmeyche'); pageR(); setText(nameT, q.name || T('Дай му име')); setAttr(box, 'aria-label', q.name || T('Твоето змейче'));
       once('nrav', q.nrav, () => { const L = (q.nrav || []).filter((k) => Object.hasOwn(NRAVI, k)).map((k) => NRAVI[k]); fill(nrav, L[0] ? [h('b', null, L.map((n) => n.name).join(' · ')), h('span', null, L[0].text)] : h('span', null, T('Тепърва се опознавате. Гледа те и се учи от теб.'))); });
-      setText(treat, q.hrana ? q.hrana : ''); setShown(treat, !!q.hrana); roadR(q); dayR(q); trayR(q); pv?.days(q.days | 0);
+      setText(treat, q.hrana ? q.hrana : ''); setShown(treat, !!q.hrana); setShown(ride, !!ctx.actions.canYazdi?.() && !state.me?.yz); roadR(q); dayR(q); trayR(q); pv?.days(q.days | 0);
     }
     function live() {
       const q = z(), my = ++gen; once('wait', q.tint + '/' + q.stage, () => fill(wait, litse(q.tint, q.stage)));
@@ -82,7 +82,7 @@ export const zmeyche = {
       open() { if (!flip.isConnected) all.closest('.win').querySelector('.wh h2').after(flip); if (pv) return render(); two = false; tray = false; pick = null; setShown(note, false); render(); if (z()) live(); },
       close() { gen++; pv?.dispose(); pv = null; box.classList.remove('ready'); clearTimeout(noteT); motes.textContent = ''; },
       back() { if (!tray && !two) return false; tray = two = false; render(); return true; },
-      refresh(k) { if (k.has('zmeyche') || k.has('den') || k.has('rod')) render(); },
+      refresh(k) { if (k.has('zmeyche') || k.has('den') || k.has('rod') || k.has('yz')) render(); },
     };
   },
 };
