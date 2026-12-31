@@ -48,9 +48,9 @@ export function installDni(G) {
   }
 
   // ---------- приключение на деня
-  /** Близки места за нивото на героя, без градове и вражи станове. */
+  /** Близки места за нивото на героя, без вражи станове; града, в който стои, не го брои. */
   function near(p, n) {
-    const all = Object.values(POIS_).filter((c) => KINDS.has(c.kind) && !c.boss).map((c) => ({ c, d: Math.hypot(c.x - p.x, c.z - p.z) })).filter((o) => o.d > o.c.radius && o.d < 2500), by = (l) => l.sort((a, b) => a.d - b.d), ok = by(all.filter((o) => (o.c.level || 1) <= p.level + 2));
+    const all = Object.values(POIS_).filter((c) => (KINDS.has(c.kind) || c.kind === 'city') && !c.boss).map((c) => ({ c, d: Math.hypot(c.x - p.x, c.z - p.z) })).filter((o) => o.d > o.c.radius && o.d < 2500), by = (l) => l.sort((a, b) => a.d - b.d), fit = by(all.filter((o) => o.c.kind === 'city' || o.c.level <= p.level + 2)), ok = fit;
     return [...ok, ...all.filter((o) => !ok.includes(o)).sort((a, b) => a.c.level - b.c.level || a.d - b.d)].slice(0, n).map((o) => o.c.id); // малко са на това ниво: още най-леките наоколо
   }
   function give(p) { const z = p.zmeyche, D = dailyOf(today()), places = D.do === 'tour' ? near(p, D.n) : D.do === 'stay' ? near(p, 1) : []; if (['tour', 'stay'].includes(D.do) && places.length < (D.do === 'tour' ? D.n : 1)) return; z.den = { day: today(), id: D.id, places, n: 0, done: false }; world.dirty(p, 'den'); world.toast(p, tx('Приключение на деня: {name}', { name: ['DNI', D.id] }), 'quest'); ev(p, { k: 'den', id: D.id, f: 'text' }); }
