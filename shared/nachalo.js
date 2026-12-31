@@ -20,6 +20,8 @@ export const SARTSE = { period: 6000, lit: 3400, half: 11, stops: [0, 1, 2, 3, 4
 export function sartse(ms) { const P = SARTSE.period, t = ((ms % P) + P) % P, lit = t < SARTSE.lit; return { lit, k: lit ? t / SARTSE.lit : (t - SARTSE.lit) / (P - SARTSE.lit), left: (lit ? SARTSE.lit : P) - t, beat: Math.floor(ms / P) }; }
 /** Майката в гнездото: quiet = от колко близо се върви тихо; fast м/с вече я плаши и връща при back; reach = толкова близо копието се вади за hold ms. */
 export const KOPIE = (() => { const quiet = 11, u = 0.36; return { x: GNEZDO.x, z: GNEZDO.z, y: GNEZDO.y, quiet, fast: 3.9, reach: 3, hold: 3000, back: { x: FALLEN.x + (FALLEN.x1 - FALLEN.x) * u, z: FALLEN.z + (FALLEN.z1 - FALLEN.z) * u } }; })();
+/** Горе при нея ли е вече: тук се върви тихо (клиентът сам забавя крачка, спринтът я плаши). */
+export const tiho = (p) => Math.hypot(p.x - KOPIE.x, p.z - KOPIE.z) < KOPIE.quiet && p.y > 1.9;
 /** Старите огнища между ребрата и крайния огън: спираш до всяко stop ms. Яйцето е съвсем студено cold ms след последната топлина. */
 export const OGNISHTA = [by(146, -14, 3.2), by(134, 18, 3.2)], TOPLO = { stop: 2000, cold: 22000 };
 /** Колко е топло яйцето, 1..0: t = me.put.t (последната топлина), now = часът на сървъра. */

@@ -19,7 +19,7 @@ const need = (o) => o.count || 1;
 /** Предметите за избор на този клас или null. */
 const picksOf = (p, q) => q.rewards?.choice?.[p.classId]?.filter((id) => own(ITEMS, id)) || null;
 
-const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e', defend: 'd', dive: 'g', take: 'y', hatch: 'h', polet: 'p' }; // събирането се смята от раницата
+const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e', defend: 'd', dive: 'g', take: 'y', hatch: 'h', polet: 'p', lyuspi: 'l', sartse: 's', kopie: 'c', toplo: 'w' }; // събирането се смята от раницата
 const keyOf = (o) => (LETTER[o.kind] ? LETTER[o.kind] + ':' + (o.mob ?? o.poi ?? o.npc) : '-');
 export const questKeys = (id) => QUESTS[id].objectives.map(keyOf);
 /** Целите отпреди записът да ги помни сам (версия 1): по тях старият напредък намира мястото си. */

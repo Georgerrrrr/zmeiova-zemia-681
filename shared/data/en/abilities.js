@@ -181,7 +181,7 @@ export default {
   },
   AURAS: {
     stun_short: E('Dazed', 'Cannot act.'), stun: E('Knocked Down', 'Cannot act.'), terror: E('Frozen with Terror', 'The mask has shackled their mind.'),
-    bell_slow: E('Deafened', 'Moves 40% slower.'), chill: E('Chilled', 'Moves 30% slower and strikes 10% slower.'), frozen_feet: E('Locked in Ice', 'Cannot move.'),
+    bell_slow: E('Deafened', 'Moves 40% slower.'), n_stud: E('Cold Egg', 'The egg is cooling and you walk slower. Warm it at a hearth.'), chill: E('Chilled', 'Moves 30% slower and strikes 10% slower.'), frozen_feet: E('Locked in Ice', 'Cannot move.'),
     lame: E('Lame', 'Moves 35% slower.'), pit: E('In the Pit', 'Cannot move.'), shaken: E('Shaken', 'Deals 15% less damage.'),
     bleed: E('Bleeding', 'Loses blood every 1.5 sec.'), burn: E('Burning', 'Burns every 1.5 sec.'), holyburn: E('Heavenly Flame', 'Holy fire every 1.5 sec.'), venom: E('Snake Venom', 'The venom bites every 2 sec.'),
     braced: E('Braced', 'Takes 20% less damage, with +10% block chance.'), warcry: E('War Cry', '+10% damage and +30 armor.'), shieldwall: E('Wall of Shields', 'Takes 50% less damage, with +20% block chance.'),

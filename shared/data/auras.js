@@ -9,6 +9,7 @@ export const AURAS = byId([
   D('stun', 'Съборен', 'stun', '#ffe07a', 2, { stun: true, desc: 'Не може да действа.' }),
   D('terror', 'Вцепенен от ужас', 'mask_kuker', '#8a5cc8', 2, { stun: true, desc: 'Маската е сковала ума му.' }),
   D('bell_slow', 'Заглушен', 'bell', '#e0a850', 5, { mods: { speed: 0.6 }, desc: 'Движи се с 40% по-бавно.' }),
+  D('n_stud', 'Студено яйце', 'snowflake', '#8fc8ff', 4, { mods: { speed: 0.75 }, desc: 'Яйцето изстива и ти вървиш по-бавно. Стопли го на огнище.' }),
   D('chill', 'Премръзнал', 'snowflake', '#8fd8ff', 5, { mods: { speed: 0.7, attackSpeed: 0.9 }, desc: 'Движи се с 30% и удря с 10% по-бавно.' }),
   D('frozen_feet', 'Скован в лед', 'frost', '#8fd8ff', 3, { root: true, desc: 'Не може да се движи.' }),
   D('lame', 'Куца', 'mark', '#c8a070', 5, { mods: { speed: 0.65 }, desc: 'Движи се с 35% по-бавно.' }),
