@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { gotovo, gord } from './models-zmeyche-gotovo.js';
 import { lin, lerp } from './models-geo.js';
-const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, head = (x, y, z) => big ? [x * 1.26, 1.42 + y * 1.26, 0.66 + z * 1.26] : [x * 1.90, 1 + y * 1.90, 0.39 + z * 1.90]; let big = false; // мерките на главата са от tools/zmeyche/forma.mjs
+const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, head = (x, y, z) => big ? [x * 1.30, 1.42 + y * 1.30, 0.66 + z * 1.30] : [x * 1.90, 1 + y * 1.90, 0.39 + z * 1.90]; let big = false; // мерките на главата са от tools/zmeyche/forma.mjs
 const nrm = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix3 = (a, b, k) => a.map((v, j) => lerp(v, b[j], k));
 /** Гърбът: [z, горен ръб, кости]. */
 const BACK = [[0.22, 0.765, 'neck', 'chest'], [0.10, 0.765, 'chest', 'chest'], [-0.14, 0.735, 'body', 'chest'], [-0.34, 0.675, 'body', 'body'], [-0.50, 0.560, 't0', 'body'], [-0.66, 0.445, 't1', 't0'], [-0.89, 0.335, 't1', 't2'], [-1.10, 0.268, 't2', 't3'], [-1.30, 0.232, 't3', 't3']];
