@@ -110,10 +110,10 @@ export function installZmeyche(G) {
       });
     }
     if (egg !== p.yaytse) { p.yaytse = egg; world.dirty(p, 'yaytse'); }
-    const way = putOf(p, egg); if (JSON.stringify(way) !== JSON.stringify(p.put ?? null)) { p.put = way; world.dirty(p, 'put'); }
-    if (!p.dead) cold(p, way?.k === 'toplo' && toplina(way.t, world.now) <= 0);
     // поръките без разговор завършват сами
     if (!p.dead && !p.ride) for (const a of [...p.quests.active]) { const q = QUESTS[a.id]; if (!q.auto || !a.ready) continue; say(p, q.id, 'done'); G.finishQuest(p, q, a, []); if (q.next) begin(p, q.next); }
+    const way = putOf(p, egg); if (JSON.stringify(way) !== JSON.stringify(p.put ?? null)) { p.put = way; world.dirty(p, 'put'); }
+    if (!p.dead) cold(p, way?.k === 'toplo' && toplina(way.t, world.now) <= 0);
   };
 
   G.on('zmeyche', { state: 'game', dead: true }, (s, m) => {
