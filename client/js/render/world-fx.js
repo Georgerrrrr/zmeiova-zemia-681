@@ -52,7 +52,7 @@ export function createFx({ scene, noiseTex, quality }) {
   let amount = 1; const tgt = new THREE.Vector3(); const setQuality = (q) => { amount = { low: 0.35, medium: 0.7, high: 1 }[q]; }; setQuality(quality);
   return { setQuality, update(dt, focus, renderer, under) {
     pts.visible = mist.visible = !under; if (under) { birds.visible = false; return; }
-    const y = focus.y, r = regionAt(focus.x, focus.z), n = U.uNight.value, snow = THREE.MathUtils.smoothstep(y, 190, 212); tgt.set(snow * 0.9, (1 - snow) * n * (r === 'sea' ? 0 : 0.3), (1 - snow) * (1 - n) * 0.28).multiplyScalar(amount); const inn = innAt(focus.x, focus.z); if (inn) tgt.set(0, 0, 0.05 * amount); uni.uMix.value.lerp(tgt, Math.min(1, dt * (inn ? 5 : 1))); // под покрив не вали, остават няколко прашинки
+    const y = focus.y, r = regionAt(focus.x, focus.z), n = U.uNight.value, snow = THREE.MathUtils.smoothstep(y, 190, 212); tgt.set(snow * 0.9, (1 - snow) * n * (r === 'sea' ? 0 : 0.3), (1 - snow) * (1 - n) * 0.28).multiplyScalar(amount); const inn = innAt(focus.x, focus.z); if (inn) tgt.set(0, 0, 0.05 * amount); { const h = y - heightAt(focus.x, focus.z); if (h > 12) tgt.multiplyScalar(Math.max(0, 1 - (h - 12) / 25)); } uni.uMix.value.lerp(tgt, Math.min(1, dt * (inn ? 5 : 1))); // под покрив не вали, остават няколко прашинки
     uni.uPx.value = renderer.domElement.height * 0.87; birds.visible = n < 0.6;
   } };
 }

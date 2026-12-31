@@ -83,7 +83,7 @@ void main(){ vec4 t = texture2D(map, vU); vec3 k = texture2D(uNor, vU).rgb * 2.0
   #ifdef ALPHA_TO_COVERAGE
     al = clamp((al - 0.45) / max(fwidth(al), 0.12) + 0.5, 0.0, 1.0) * vFd; if (al < 0.05) discard;
   #else
-    if (al < 0.45 || vFd < 0.5) discard;
+    if (al < 0.45 || vFd < 0.5) discard; al = 1.0;
   #endif
   vec3 c = t.rgb * t.rgb * vTi.rgb, n = normalize(vec3(vR.z, 0.0, -vR.x) * k.x + vec3(0.0, k.y, 0.0) + vR * k.z);
   float nl = max(dot(n, uLightDir), 0.0) * (1.0 - 0.6 * smoothstep(0.0, 0.03, t.r - t.g)) + 0.05, b = max(dot(normalize(vW - cameraPosition), uLightDir), 0.0); vec3 l = uLightCol * (nl * mix(0.56, 0.88, vY) + 0.05 + vec3(0.62, 0.62, 0.3) * b * b * b * (0.4 + 0.6 * vY)) + uAmb * (0.62 + 0.30 * n.y) * mix(0.8, 1.0, vY);
@@ -161,7 +161,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   const putImp = (P, D, k, n, ty, tree) => { const h = tall(n, tree); P[k] = n.x; P[k + 1] = n.y; P[k + 2] = n.z; P[k + 3] = n.scale * h; D[k] = ty + wide(n, tree) / h / 2; D[k + 1] = hash2(n.x * 10 | 0, n.z * 10 | 0, 1); D[k + 2] = 1; D[k + 3] = n.rot; };
   const imp = createImpostors(renderer, treeTex), slot = new Map(), all = RESOURCE_NODES.filter((n) => n.type.startsWith('tree_')).concat(decor), solid = all.length; all.push(...beyond);
   const iP = new Float32Array(all.length * 4), iD = new Float32Array(all.length * 4); all.forEach((n, i) => { putImp(iP, iD, i * 4, n, TREES.indexOf(n.type), true); if (n.id >= 0) slot.set(n.id, i); });
-  const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); ig.setIndex([0, 1, 2, 0, 2, 3]); ig.setAttribute('iP', new THREE.InstancedBufferAttribute(iP, 4)); const dAttr = new THREE.InstancedBufferAttribute(iD, 4); ig.setAttribute('iD', dAttr); const impCount = (q) => (q === 'low' ? Math.min(solid, 15500) : q === 'high' ? all.length : solid); /* гората по скалите без колизия е последна в списъка */ ig.instanceCount = impCount(quality);
+  const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); ig.setIndex([0, 1, 2, 0, 2, 3]); ig.setAttribute('iP', new THREE.InstancedBufferAttribute(iP, 4)); const dAttr = new THREE.InstancedBufferAttribute(iD, 4); ig.setAttribute('iD', dAttr); const impCount = (q) => (q === 'high' ? all.length : solid); /* гората по скалите без колизия е последна в списъка */ ig.instanceCount = impCount(quality);
   const im = new THREE.ShaderMaterial({ vertexShader: IMP_V, fragmentShader: IMP_F, side: THREE.DoubleSide, uniforms: { ...U, map: { value: imp.map }, uNor: { value: imp.nor }, uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uSz: { value: imp.size }, uRows: imp.rows, uViews: imp.views } }), iMesh = new THREE.Mesh(ig, im); iMesh.frustumCulled = false; iMesh.name = 'impostors'; scene.add(iMesh);
 
   // храстите продължават и отвъд моделите: едно рисуване, списъкът се преправя на части, докато героят върви

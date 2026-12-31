@@ -20,6 +20,7 @@ import { createCave } from './world-cave.js';
 import { createRebra } from './world-rebra.js';
 import { createNachalo } from './world-nachalo.js';
 import { createPatyat } from './world-patyat.js';
+import { createVyatar } from './world-vyatar.js';
 import { createFx } from './world-fx.js';
 import { createDungeons, makeLand, maskGrass } from './world-dungeon.js';
 
@@ -34,7 +35,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   const mats = (q) => sets[q] ??= { town: buildMaterial(T, q, { FLAG: 1 }), rock: buildMaterial(T, q, { SHAKE: 1 }), leaf: leafMaterial(atlas, q), grass: maskGrass(leafMaterial(atlas, q, { GRASS: 1 })), meadow: maskGrass(leafMaterial(atlas, q, { GRASS: 1 })) };
   const land = makeLand(scene); // всичко над земята: скрива се наведнъж, докато героят е в подземие
   const sky = createSky({ scene: land, noiseTex }), terrain = createTerrain({ scene: land, tex: T, noiseTex, quality }), water = createWater({ scene: land, view: scene, noiseTex, renderer });
-  const flora = createFlora({ scene: land, renderer, atlas, quality: baseQuality(quality) }), towns = createTowns({ scene: land, atlas, noiseTex, quality: baseQuality(quality) }), fx = createFx({ scene: land, noiseTex, quality: baseQuality(quality) });
+  const vyatar = createVyatar({ scene: land, quality }), flora = createFlora({ scene: land, renderer, atlas, quality: baseQuality(quality) }), towns = createTowns({ scene: land, atlas, noiseTex, quality: baseQuality(quality) }), fx = createFx({ scene: land, noiseTex, quality: baseQuality(quality) });
   createRange({ scene: land, noiseTex }); const cave = createCave({ scene: land, noiseTex, ground: () => terrain.material() }); const rebra = createRebra({ scene: land }), nachalo = createNachalo({ scene: land, noiseTex, towns }), patyat = createPatyat({ scene: land, noiseTex, towns }); let gloom = 0;
   const seabed = createSeabed({ scene: land, noiseTex }), beacons = createBeacons({ scene: land, noiseTex });
   T.onLeaves(() => flora.bake());
@@ -52,7 +53,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     if (size) { sun.shadow.mapSize.set(size, size); sun.shadow.map?.dispose(); sun.shadow.map = null; const c = sun.shadow.camera; c.left = c.bottom = -ext; c.right = c.top = ext; c.near = 1; c.far = 420; c.updateProjectionMatrix(); }
     sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.06; sun.shadow.radius = 2.2; cascades.setQuality(q);
     const M = mats(q); terrain.setQuality(q); sky.setQuality(q); water.setQuality(b);
-    flora.setQuality(b, M); towns.setQuality(b, M); cave.setQuality(q, M.town); rebra.setQuality(q, M.town); nachalo.setQuality(q, M.town); patyat.setQuality(q, M.town); T.load(q);
+    flora.setQuality(b, M); towns.setQuality(b, M); cave.setQuality(q, M.town); rebra.setQuality(q, M.town); nachalo.setQuality(q, M.town); patyat.setQuality(q, M.town); vyatar.setQuality(q); T.load(q);
     fx.setQuality(b); seabed.setQuality(b, M); beacons.setQuality(b); dungeons.setQuality(q); caustics = { low: 0, medium: 0.8, high: 1.15 }[b];
     scene.traverse((o) => { if (o.material && !Array.isArray(o.material)) o.material.needsUpdate = true; });
   }
@@ -97,10 +98,11 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   const foc = new THREE.Vector3();
   return {
     update(dt, focus, timeMs) {
+      { const h = camera.position.y - heightAt(camera.position.x, camera.position.z), n = h > 34 ? 0.9 : h < 24 ? 0.1 : camera.near; if (n !== camera.near) { camera.near = n; camera.updateProjectionMatrix(); } } // високо във въздуха нищо не е пред окото: точната дълбочина пази реките и брега в далечината
       foc.set(focus.x, focus.y ?? heightAt(focus.x, focus.z), focus.z); region = landscapeAt(foc.x, foc.z);
       U.uTime.value = (U.uTime.value + dt) % 36000; U.uFocus.value.copy(foc); U.uCam.value.copy(camera.position);
       if (dungeons.update(dt, foc)) { aim(foc); T.hd.update(dt, region); return; } // под земята горният свят не струва нищо
-      gloom = cave.update(camera.position, foc, dt, first); patyat.update(foc, dt); rebra.update(foc); nachalo.update(foc); light(foc, timeMs, dt); terrain.update(camera.position, q === 'low' ? 3 : 5); water.update(camera, foc, scene);
+      gloom = cave.update(camera.position, foc, dt, first); patyat.update(foc, dt); vyatar.update(dt, foc, timeMs); rebra.update(foc); nachalo.update(foc); light(foc, timeMs, dt); terrain.update(camera.position, q === 'low' ? 3 : 5); water.update(camera, foc, scene);
       flora.update(camera.position, foc, first);
       towns.update(camera.position, foc, first);
       seabed.update(camera, foc, first); beacons.update(foc, first); fx.update(dt, foc, renderer, U.uSea.value.x > 0.5); T.hd.update(dt, region);
@@ -113,6 +115,6 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
     /** Видовете възли или предмети за активните поръки: местата им светят над тревата. */
     setQuestNodes(set) { beacons.setWanted(set); },
     setNodeAlive(id, alive) { flora.setAlive(id, alive); beacons.setAlive(id, alive); }, hitNode(id) { flora.hit(id); }, fallOf: (id) => flora.fallOf(id), pickNode(ray, max = 30) { return flora.pick(ray, max); },
-    setQuality, setView, sun, hemi, terrain, flora, towns, water, uniforms: U, textures: T, volume: () => (land.visible && U.uSea.value.x < 0.5 ? cascades.volume() : null), // обемна светлина само на „ултра“, навън и над водата
+    setQuality, setView, sun, hemi, terrain, flora, towns, water, vyatar, uniforms: U, textures: T, volume: () => (land.visible && U.uSea.value.x < 0.5 ? cascades.volume() : null), // обемна светлина само на „ултра“, навън и над водата
   };
 }

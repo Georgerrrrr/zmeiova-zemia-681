@@ -10,10 +10,12 @@ import { REBRA } from '../../shared/rebra.js';
 import { squareR } from '../../shared/town-walls.js';
 import { baseQuality, isHigh } from '../core/quality.js';
 import { groundHD, MACRO } from './hd-mats.js';
+import { OT_PARS, OT_FIELD, otTop, otgoreUniforms, plow } from './world-otgore.js';
 
 const HX = WORLD_W / 2, HZ = WORLD_D / 2, N = HTILE, V = N + 1, LEVELS = 5; // 64, 128, 256, 512, 1024 м
 const refl = (v, h) => (v > h ? 2 * h - v : v < -h ? -2 * h - v : v);
-const H = (x, z) => heightFar(refl(x, HX - 0.01), refl(z, HZ - 0.01));
+/** Отвъд северния край светът е огледален; огледалните заливи там нямат вода, затова отгоре са суша, а не кафяво дъно. */
+const H = (x, z) => { const h = heightFar(refl(x, HX - 0.01), refl(z, HZ - 0.01)); return z < -HZ && x < 4900 && h < 3 ? h + (3 - h) * smooth(0, 60, -HZ - z) : h; };
 
 // ---------- цвят на земята по области (sRGB 0..1), замъглен по границите
 //               лудогорие   море       дунав      балкан     тракия     странджа   родопи     рила       дъно
@@ -55,7 +57,7 @@ function fieldType(r, cu, cv, a) {
 const mix3 = (o, r, g, b, t) => { o[0] += (r - o[0]) * t; o[1] += (g - o[1]) * t; o[2] += (b - o[2]) * t; };
 const G = { c: [0, 0, 0], dirt: 0, sand: 0, forest: 0, field: 0, f: 0, pave: 0, city: 0, wear: 0 };
 /** Цвят и слоеве на земята в точка. Връща общ обект (без заделяне). */
-export function groundAt(x, z, y, fine = true) {
+export function groundAt(x, z, y, fine = true, bake = 3) { // bake: 1 нивите, 2 пътищата; без тях ги рисува шейдърът (world-otgore.js)
   x = refl(x, HX - 0.01); z = refl(z, HZ - 0.01);
   const fx = clamp((x + HX) / TC, 0, TNX - 1.001), fz = clamp((z + HZ) / TC, 0, TNZ - 1.001), i = fx | 0, j = fz | 0, u = fx - i, v = fz - j, k = (j * TNX + i) * 3, w = TNX * 3, c = G.c;
   for (let q = 0; q < 3; q++) c[q] = (TMAP[k + q] * (1 - u) + TMAP[k + 3 + q] * u) * (1 - v) + (TMAP[k + w + q] * (1 - u) + TMAP[k + w + 3 + q] * u) * v;
@@ -68,7 +70,7 @@ export function groundAt(x, z, y, fine = true) {
   const sd = seaDist(x, z); G.sand = y < -0.1 && sd < 12 ? 1 : smooth(30, 9, sd + n2 * 9) * smooth(2.6, 1.0, y);
   const rd = riverDist(x, z); if (rd < 5) { const s = smooth(3.4, 0.2, rd + n2 * 1.4 + Math.max(0, n1) * 3.4); G.sand = Math.max(G.sand, s * 0.75); }
   for (const l of LAKES) if (Math.abs(x - l.x) < l.rx * 1.3 && Math.abs(z - l.z) < l.rz * 1.3) { const s = smooth(1.12, 0.94, lakeAt(l, x, z)); if (s > 0) { G.sand = Math.max(G.sand, s); G.forest *= 1 - s; mix3(c, 0.52, 0.48, 0.38, s * 0.8); } } // езерното дъно е пясък и тиня, не трева
-  let dirt = 0; G.pave = G.city = G.wear = 0; const ro = roadDist(x, z); if (ro < 3) dirt = smooth(1.1, -0.9, ro + n2 * 0.8); dirt = Math.max(dirt, stone * 0.42);
+  let dirt = 0; G.pave = G.city = G.wear = 0; const ro = roadDist(x, z); if (ro < 3 && bake & 2) dirt = smooth(1.1, -0.9, ro + n2 * 0.8); dirt = Math.max(dirt, stone * 0.42);
   { const e = Math.hypot(x - OGAN.x, z - OGAN.z); if (e < 11) dirt = Math.max(dirt, smooth(8.5, 4.2, e + n2 * 2)); } // крайният огън: отъпкано наоколо
   const p = poiAt(x, z);
   if (p) {
@@ -81,7 +83,7 @@ export function groundAt(x, z, y, fine = true) {
     else if (p.kind !== 'landmark') dirt = Math.max(dirt, smooth(0.95, 0.35, d) * m * 1.1);
   }
   G.dirt = Math.min(1, dirt); G.field = 0; G.f = 0;
-  if (fine || true) { const f = fieldAt(x, z); G.f = f; if (f) { if (f === 1) { mix3(c, 0.62, 0.50, 0.29, 0.85); G.field = 0.35; } else if (f === 2) { G.field = 1; } else if (f === 3) { mix3(c, 0.42, 0.38, 0.46, 0.6); G.field = 0.4; } else if (f === 4) { mix3(c, 0.48, 0.38, 0.22, 0.4); } else { mix3(c, 0.46, 0.38, 0.28, 0.4); G.field = 0.35; } G.forest = 0; } }
+  if (bake & 1) { const f = fieldAt(x, z); G.f = f; if (f) { if (f === 1) { mix3(c, 0.62, 0.50, 0.29, 0.85); G.field = 0.35; } else if (f === 2) { G.field = 1; } else if (f === 3) { mix3(c, 0.42, 0.38, 0.46, 0.6); G.field = 0.4; } else if (f === 4) { mix3(c, 0.48, 0.38, 0.22, 0.4); } else { mix3(c, 0.46, 0.38, 0.28, 0.4); G.field = 0.35; } G.forest = 0; } }
   const cu = fine && caveUnder(x, z, 3.4); if (cu && y < cu.top - 2) { mix3(c, 0.42, 0.37, 0.31, 0.85); G.dirt = 0.9; G.forest = G.field = G.sand = 0; }
   const bd = boundaryDist(x, z); if (bd < 0) mix3(c, 0.38, 0.4, 0.33, clamp(-bd / 260, 0, 0.35));
   return G;
@@ -91,7 +93,7 @@ export function groundAt(x, z, y, fine = true) {
 function material(T, noiseTex, quality) {
   if (isHigh(quality)) return groundHD(T, noiseTex, quality); // снимкови материали с паралакс и влага
   const lo = quality === 'low', m = atmo(lo ? new THREE.MeshLambertMaterial({ color: 0xffffff }) : new THREE.MeshPhongMaterial({ color: 0xffffff, specular: 0x191919, shininess: 10 }), (s) => {
-    s.uniforms.uG = { value: T.ground }; s.uniforms.uGrassR = U.uGrassR; s.uniforms.uGN = { value: T.groundN }; s.uniforms.uNoise = { value: noiseTex }; s.uniforms.uMorph = m.userData.morph;
+    s.uniforms.uG = { value: T.ground }; s.uniforms.uGrassR = U.uGrassR; s.uniforms.uGN = { value: T.groundN }; s.uniforms.uNoise = { value: noiseTex }; Object.assign(s.uniforms, otgoreUniforms(noiseTex, lo ? 2 : 4)); s.uniforms.uMorph = m.userData.morph;
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
       attribute float aMorph; attribute vec4 aTint; attribute vec4 aSplat; varying vec4 vTint; varying vec4 vSplat; varying vec3 vN; uniform vec3 uCam; uniform vec2 uMorph;`)
       .replace('#include <begin_vertex>', `vec3 transformed = position; { vec2 wp = (modelMatrix * vec4(position, 1.0)).xz; float r = uMorph.x * exp2(floor(aTint.a * 255.0 / 40.0 + 0.2));
@@ -108,6 +110,7 @@ function material(T, noiseTex, quality) {
       #else
         #define GT 0.31
       #endif
+      ${OT_PARS}
       uniform vec4 uGrassR; vec3 gNW; float gSpec = 0.0, gLum;
       vec3 gt(vec2 u, float l, vec2 a, vec2 b){ return textureGrad(uG, vec3(u, l), a, b).rgb; }
       vec2 gn(vec2 u, float l, vec2 a, vec2 b){
@@ -119,7 +122,8 @@ function material(T, noiseTex, quality) {
       }
       float hb(float w, float h){ return smoothstep(0.0, 1.0, clamp((w - 0.5) * 2.4 + 0.5 + (h - 0.5) * 1.1 * step(0.001, w) * step(w, 0.999), 0.0, 1.0)); } // слоят минава първо по вдлъбнатото`)
       .replace('#include <map_fragment>', /* glsl */`
-      vec3 nW = normalize(vN); vec2 p = vWPos.xz, dx = dFdx(p) * 1.15, dy = dFdy(p) * 1.15; bool city = vTint.a > 0.5; float leafy = city ? 0.0 : vSplat.z, wear = city ? vSplat.z : smoothstep(0.62, 0.98, vSplat.x); float dist = distance(vWPos, cameraPosition);
+      vec3 nW = normalize(vN); vec2 p = vWPos.xz, dx = dFdx(p) * 1.15, dy = dFdy(p) * 1.15; bool city = vTint.a > 0.5; float leafy = city ? 0.0 : vSplat.z, wear = city ? vSplat.z : smoothstep(0.62, 0.98, vSplat.x); float dist = distance(vWPos, cameraPosition); ${OT_FIELD}
+      leafy *= 1.0 - otF;
       vec4 nz = texture2D(uNoise, p * 0.021), nf = texture2D(uNoise, p * 0.0043);
       float far = smoothstep(12.0, 90.0, dist), nearK = 1.0 - smoothstep(30.0, 95.0, dist); vec2 bump = vec2(0.0);
       vec3 g1 = gt(p * GT, 0.0, dx * GT, dy * GT);
@@ -127,18 +131,18 @@ function material(T, noiseTex, quality) {
       vec3 g2 = gt(p.yx * 0.071 + 0.37, 0.0, dx.yx * 0.071, dy.yx * 0.071); g1 = mix(g1, g2, far * 0.7 + 0.22); if (nearK > 0.0) bump = gn(p * 0.31, 0.0, dx * 0.31, dy * 0.31) * 0.5;
       #endif
       g1 *= 5.0; float lum = dot(g1, vec3(0.333)); g1 *= pow(max(lum, 0.05), mix(-0.20, -0.12, far)); /* меко: контрастът между стръковете се свива, цветът остава */
-      vec3 col = macro(vTint.rgb * vTint.rgb, nz.rg, nf.rg) * g1 * mix(1.0, 0.74, uGrassR.z * (1.0 - smoothstep(uGrassR.x, uGrassR.y, dist)) * (1.0 - clamp(vSplat.x * 1.6 - 0.2, 0.0, 1.0)));
+      vec3 col = macro(tn * tn, nz.rg, nf.rg) * g1 * mix(1.0, 0.74, uGrassR.z * (1.0 - smoothstep(uGrassR.x, uGrassR.y, dist)) * (1.0 - clamp(vSplat.x * 1.6 - 0.2, 0.0, 1.0)));
       vec3 gF = col; float gk = 0.0; { gk = uGrassR.z * smoothstep(uGrassR.x, uGrassR.y, dist) * step(vTint.a, 0.5); if (gk > 0.0) { float tu = texture2D(uNoise, p * 0.17).g * 0.55 + nz.g * 0.45; col *= mix(1.0, GRASS_K * mix(0.80, 1.18, smoothstep(0.3, 0.7, tu)), gk); gF = col; } } // отвъд тревата: нейният цвят и туфи, за да няма ръб
       float h = lum * 0.5;
       float wF = clamp(leafy * 1.25 - 0.22 + (nz.g - 0.5) * 0.9 + (nz.a - 0.5) * 0.5, 0.0, 1.0);
       if (wF > 0.06) { vec3 f = gt(p * 0.23, 5.0, dx * 0.23, dy * 0.23); f *= pow(max(dot(f, vec3(4.7)), 0.05), -0.45); wF = hb(wF, 1.0 - h) * (1.0 - far * 0.45); col = mix(col, f * vec3(0.90, 1.06, 1.18) * (1.0 + (nz.r - 0.5) * 0.9), wF); bump = mix(bump, gn(p * 0.23, 5.0, dx * 0.23, dy * 0.23), wF); }
-      if (vSplat.w > 0.01 && vTint.a < 0.5) { mat2 rt = mat2(0.92, -0.39, 0.39, 0.92); vec2 q = rt * p * 0.11, qa = rt * dx * 0.11, qb = rt * dy * 0.11; vec3 f = gt(q, 6.0, qa, qb); float k = smoothstep(0.0, 0.3, vSplat.w); col = mix(col, vSplat.w > 0.8 ? f : mix(col, f, 0.45), k); bump = mix(bump, transpose(rt) * gn(q, 6.0, qa, qb), k * 0.8); }
-      if (gk > 0.0 && vSplat.w < 0.01) col = mix(col, gF, gk * 0.6 * wF);
+      if (sw > 0.01 && vTint.a < 0.5) { mat2 rt = mat2(0.92, -0.39, 0.39, 0.92); vec2 q = rt * p * 0.11, qa = rt * dx * 0.11, qb = rt * dy * 0.11; vec3 f = gt(q, 6.0, qa, qb); float k = smoothstep(0.0, 0.3, sw); col = mix(col, sw > 0.8 ? f : mix(col, f, 0.45), k); bump = mix(bump, transpose(rt) * gn(q, 6.0, qa, qb), k * 0.8); }
+      if (gk > 0.0 && sw < 0.01) col = mix(col, gF, gk * 0.6 * wF);
       // високопланински тревник с камъни и сипеи
       float hy = vWPos.y + (nz.r - 0.5) * 24.0 + (nf.g - 0.5) * 34.0, st = nW.y + (nz.r - 0.5) * 0.14 + (nz.a - 0.5) * 0.06, dry1 = 1.0 - clamp(vSplat.x * 1.6 + vSplat.y * 1.6, 0.0, 1.0);
       float wA = smoothstep(78.0, 128.0, hy) * smoothstep(0.98, 0.9, nW.y + (nf.r - 0.5) * 0.12) * dry1;
       wA = max(wA, smoothstep(128.0, 165.0, hy) * smoothstep(0.42, 0.62, nz.g) * dry1) * 0.92;
-      if (wA > 0.01) { vec3 a = gt(p * 0.085, 9.0, dx * 0.085, dy * 0.085); wA = hb(wA, dot(a, vec3(2.2))); col = mix(col, a * mix(vec3(1.0), vTint.rgb * 2.4, 0.4), wA); bump = mix(bump, gn(p * 0.085, 9.0, dx * 0.085, dy * 0.085), wA); }
+      if (wA > 0.01) { vec3 a = gt(p * 0.085, 9.0, dx * 0.085, dy * 0.085); wA = hb(wA, dot(a, vec3(2.2))); col = mix(col, a * mix(vec3(1.0), tn * 2.4, 0.4), wA); bump = mix(bump, gn(p * 0.085, 9.0, dx * 0.085, dy * 0.085), wA); }
       float wC = smoothstep(0.88, 0.8, st) * smoothstep(0.62, 0.76, st) * smoothstep(0.38, 0.6, nz.g + 0.12) * smoothstep(24.0, 90.0, hy); wC = max(wC, smoothstep(150.0, 190.0, hy) * smoothstep(0.56, 0.66, nz.r * 0.6 + nf.r * 0.4) * dry1);
       wC = max(wC, smoothstep(0.05, 0.5, vSplat.y) * smoothstep(3.0, 9.0, vWPos.y)); // чакъл край планинските реки
       if (wC > 0.01) { vec3 a = gt(p * 0.16, 8.0, dx * 0.16, dy * 0.16); wC = hb(wC, dot(a, vec3(1.6))); col = mix(col, a * 0.9, wC); bump = mix(bump, gn(p * 0.16, 8.0, dx * 0.16, dy * 0.16) * 1.2, wC); }
@@ -152,7 +156,7 @@ function material(T, noiseTex, quality) {
         float dh = dot(d1, vec3(2.9)), rim; d1 *= pow(max(dh, 0.05), -0.42) * (1.02 + (nz.r - 0.5) * 1.1 + (nf.g - 0.5) * 0.9) * vec3(1.02, 1.0, 1.0); wD = clamp((wD - 0.12) * 1.35, 0.0, 1.0); rim = smoothstep(0.03, 0.3, wD) * (1.0 - smoothstep(0.4, 0.85, wD)); wD = hb(wD, 1.0 - h);
         { float k = wear * mix(0.88, smoothstep(1.7, 0.7, dh), 0.5) * (1.0 - far * 0.35); d1 = mix(d1, mix(0.135, dot(d1, vec3(0.3, 0.6, 0.1)), 0.42) * (1.0 + (nz.g - 0.5) * 1.1 + (nf.r - 0.5) * 0.6) * vec3(1.36, 1.0, 0.60), k * 0.85); bump *= 1.0 - 0.5 * k; } // утъпкано: прах пълни ниското
         col = mix(col, d1, wD) * (1.0 - 0.20 * rim - 0.30 * wD * (1.0 - wear) * smoothstep(0.50, 0.60, nz.r * 0.6 + nz.a * 0.4)); bump = mix(bump, gn(p * 0.27, 1.0, dx * 0.27, dy * 0.27) * (1.0 - 0.5 * wear), wD); }
-      if (vTint.a > 0.5 && vSplat.w > 0.02) { float wP = hb(clamp(vSplat.w * 1.3 - 0.15 + (nz.r - 0.5) * 0.5, 0.0, 1.0), 0.5); vec3 q = gt(p * 0.36, 7.0, dx * 0.36, dy * 0.36); col = mix(col, q * vec3(1.03, 0.97, 0.88) * (0.82 + 0.35 * nz.g), wP); bump = mix(bump, gn(p * 0.36, 7.0, dx * 0.36, dy * 0.36) * 1.2, wP); gSpec = max(gSpec, wP * 0.25); }
+      if (vTint.a > 0.5 && sw > 0.02) { float wP = hb(clamp(sw * 1.3 - 0.15 + (nz.r - 0.5) * 0.5, 0.0, 1.0), 0.5); vec3 q = gt(p * 0.36, 7.0, dx * 0.36, dy * 0.36); col = mix(col, q * vec3(1.03, 0.97, 0.88) * (0.82 + 0.35 * nz.g), wP); bump = mix(bump, gn(p * 0.36, 7.0, dx * 0.36, dy * 0.36) * 1.2, wP); gSpec = max(gSpec, wP * 0.25); }
       gNW = nW + vec3(bump.x, 0.0, bump.y) * nearK * 0.9;
       float wood = leafy * smoothstep(30.0, 60.0, vWPos.y); col = mix(col, vec3(0.040, 0.062, 0.026) * (0.55 + 1.1 * nf.g), wood * smoothstep(90.0, 260.0, dist) * 0.72); /* отдалеч склонът се слива в гора */
       float wR = 1.0 - smoothstep(0.7 - wood * 0.17, 0.82 - wood * 0.17, st);
@@ -168,6 +172,7 @@ function material(T, noiseTex, quality) {
       }
       float wN = smoothstep(182.0, 226.0, vWPos.y + (nz.r - 0.5) * 40.0 + (nz.a - 0.5) * 22.0 + (nf.r - 0.5) * 44.0 + (nW.y - 0.8) * 46.0 - nW.z * 46.0) * smoothstep(0.5, 0.74, st);
       if (wN > 0.01) { vec3 sn = gt(p * 0.13, 4.0, dx * 0.13, dy * 0.13); wN = mix(wN, hb(wN, 1.0 - h), 0.5); /* мек преход: рехав сняг между тревата и камъка */ col = mix(col, sn * 0.88, wN); gNW = mix(gNW, nW + vec3(gn(p * 0.13, 4.0, dx * 0.13, dy * 0.13) * 0.8, 0.0).xzy, wN); gSpec = mix(gSpec, 1.2, wN); }
+      { float otDry = clamp(1.0 - max(max(wD, wS * 1.4), max(max(wR, wN), max(wA * 0.7, wC))), 0.0, 1.0), otFree = 1.0 - max(wN, step(0.6, vSplat.y) * step(vWPos.y, 1.0)), lf = leafy; ${otTop('col')} }
       if (vWPos.y < 0.12) col *= mix(1.0, 0.6, smoothstep(0.12, -0.35, vWPos.y));
       float cl = smoothstep(0.5, 0.72, texture2D(uNoise, p * 0.0011 + vec2(uTime * 0.0016, uTime * 0.0007)).r) * (1.0 - uNight);
       col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.24 * uNight); gLum = dot(col, vec3(0.333)); diffuseColor.rgb = col * (1.0 - 0.38 * cl);`)
@@ -197,8 +202,8 @@ const rocky = (l, i, j) => { const s = 64 << l, x = -HX + i * s, z = -HZ + j * s
 export function createTerrain({ scene, tex, noiseTex, quality }) {
   NZ = noiseTex.image.data; NS = noiseTex.image.width;
   const group = new THREE.Group(); group.name = 'terrain'; scene.add(group); const shade = [];
-  const chunks = new Map(); let mat, view = 1, Q = quality, base = 100, sel = [], px = 1e9, pz = 1e9, stamp = 0, pending = [];
-  const setQuality = (q) => { mat?.dispose(); mat = material(tex, noiseTex, q); Q = q; base = { low: 78, medium: 104, high: 150 }[baseQuality(q)] * (1 + (view - 1) * 0.35); mat.userData.morph.value.x = base; for (const c of chunks.values()) c.mesh.material = mat; px = 1e9; };
+  const chunks = new Map(); let first = true, plowed = false, up = 0, upAt = 0, vx = 0, vz = 0, lastT = 0, mat, view = 1, Q = quality, base = 100, base0 = 100, sel = [], px = 1e9, pz = 1e9, stamp = 0, pending = [];
+  const setQuality = (q) => { mat?.dispose(); mat = material(tex, noiseTex, q); Q = q; base0 = base = { low: 78, medium: 104, high: 150 }[baseQuality(q)] * (1 + (view - 1) * 0.35); mat.userData.morph.value.x = base; for (const c of chunks.values()) c.mesh.material = mat; px = 1e9; };
   function build(l, ci, cj) {
     const cave = l === 0 && rocky(l, ci, cj), size = 64 << l, cell = size / N, x0 = -HX + ci * size, z0 = -HZ + cj * size, W = V + 2, h = new Float32Array(W * W);
     if (l === 0) for (let b = 0; b < W; b++) for (let a = 0; a < W; a++) { // общи точки с плочките на heightAt
@@ -213,7 +218,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
       mor[k] = a & 1 ? (b & 1 ? (at(a + 1, b - 1) + at(a - 1, b + 1)) / 2 : (at(a - 1, b) + at(a + 1, b)) / 2) : b & 1 ? (at(a, b - 1) + at(a, b + 1)) / 2 : y; if (cave) mor[k] = y;
       let dx, dz; if (l > 1) { dx = (H(x + e, z) - H(x - e, z)) / (2 * e); dz = (H(x, z + e) - H(x, z - e)) / (2 * e); } else { dx = (at(a + 1, b) - at(a - 1, b)) / (2 * cell); dz = (at(a, b + 1) - at(a, b - 1)) / (2 * cell); }
       const s = 127 / Math.sqrt(1 + dx * dx + dz * dz); nor[k * 4] = -dx * s; nor[k * 4 + 1] = s; nor[k * 4 + 2] = -dz * s;
-      const g = groundAt(x, z, y); // леко засенчване в падините
+      const g = groundAt(x, z, y, true, l ? 0 : 2); // леко засенчване в падините
       let ao = clamp(1 - ((at(a - 1, b) + at(a + 1, b) + at(a, b - 1) + at(a, b + 1)) / 4 - y) / cell * 0.55, 0.66, 1.12);
       if (shade.length) { let w = 0; for (const q of shade) { const r2 = (4.6 * q.scale) ** 2, d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < r2) w = Math.max(w, 1 - d / r2); } if (w) { ao *= 1 - w * 0.34; if (!g.city) g.forest = Math.max(g.forest, Math.min(0.5, w * 0.7)); } }
       if (l < 2 && poiAt(x, z) && colliderAt(x, z, 1.6)) { ao *= colliderAt(x, z, 0.5) ? 0.55 : 0.74; g.dirt = Math.max(g.dirt, 0.42); g.wear *= 0.6; }
@@ -238,23 +243,30 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
     const c = get(l, i, j, boxDist(l, i, j)); if (c) { out.push(c); return true; } return false;
   }
   const TOP = LEVELS - 1, S = 64 << TOP, RI = [-1, Math.ceil(WORLD_W / S)], RJ = [-1, Math.ceil(WORLD_D / S)];
+  /** Отвисоко далечните нива са по-подробни (иначе реките и брегът се губят в едрата мрежа). */
+  const rise = () => 1 + { low: 0.8, medium: 0.5, high: 0.25 }[baseQuality(Q)] * smooth(30, 140, up);
+  /** Плочките, които ще трябват след малко по посоката на движение: строят се след спешните, без да се показват. */
+  function ahead() { const s = Math.hypot(vx, vz); if (s < 9) return; const ox = px, oz = pz, n = pending.length, t = Math.min(3, 90 / s); px += vx * t; pz += vz * t; const have = new Set(pending.map((p) => p.k)); for (let j = RJ[0]; j <= RJ[1]; j++) for (let i = RI[0]; i <= RI[1]; i++) visit(TOP, i, j, []); px = ox; pz = oz; pending = pending.filter((p, i) => i < n || !have.has(p.k) && (p.later = true)); }
   function select() {
+    base = base0 * rise(); mat.userData.morph.value.x = base;
     pending = []; stamp++; const out = [];
     for (let j = RJ[0]; j <= RJ[1]; j++) for (let i = RI[0]; i <= RI[1]; i++) visit(TOP, i, j, out);
-    for (const c of sel) c.mesh.visible = false; for (const c of out) { c.mesh.visible = true; c.stamp = stamp; } sel = out;
+    ahead(); for (const c of sel) c.mesh.visible = false; for (const c of out) { c.mesh.visible = true; c.stamp = stamp; } sel = out;
   }
   setQuality(quality);
   return {
     material: () => mat,
-    group, setQuality, setView(v) { if (v !== view) { view = v; setQuality(Q); } }, count: () => sel.length,
+    group, setQuality, setView(v) { if (v !== view) { view = v; setQuality(Q); } }, count: () => sel.length, chaka: () => pending.filter((p) => !p.later).length,
     update(cam, budgetMs = 5) {
-      const jump = Math.hypot(cam.x - px, cam.z - pz);
-      if (jump > 5 || pending.length) {
-        if (jump > 5) { px = cam.x; pz = cam.z; select(); }
+      if (!plowed) { plowed = plow(cam.x, cam.z, (u, v, a) => { const q = 1 / (1 + a * a), cx = (u + 0.5) * 52, cz = (v + 0.5) * 36, X = (cx - cz * a) * q, Z = (cz + cx * a) * q; if (Math.abs(X) > HX || Math.abs(Z) > HZ) return 0; const k = regionIndexAt(X, Z); return k === 0 || k === 1 || k === 2 || k === 4 ? fieldType(k, u, v, a) : 0; }, first ? 90 : 1.5); first = false; }
+      const jump = Math.hypot(cam.x - px, cam.z - pz), tn = performance.now(), dt = (tn - lastT) / 1000; if (jump > 5 && dt > 0.02) { const k = jump > 200 ? 0 : 1; vx += ((cam.x - px) / dt * k - vx) * 0.3; vz += ((cam.z - pz) / dt * k - vz) * 0.3; lastT = tn; const l = Math.hypot(vx, vz); if (l > 60) { vx *= 60 / l; vz *= 60 / l; } }
+      up = cam.y - H(cam.x, cam.z);
+      const tall = Math.abs(up - upAt) > 12; if (jump > 5 || tall || pending.length) {
+        if (jump > 5 || tall) { upAt = up; px = cam.x; pz = cam.z; select(); }
         if (pending.length) {
           const t0 = performance.now(), limit = jump > 200 ? 2500 : budgetMs; // при телепорт се догонва наведнъж
           do {
-            pending.sort((a, b) => b.l - a.l || a.d - b.d);
+            pending.sort((a, b) => (a.later ? 1 : 0) - (b.later ? 1 : 0) || b.l - a.l || a.d - b.d);
             for (const p of pending) { if (!chunks.has(p.k)) { const c = build(p.l, p.i, p.j); chunks.set(p.k, c); } if (performance.now() - t0 > limit) break; }
             select();
           } while (pending.length && performance.now() - t0 < limit);
