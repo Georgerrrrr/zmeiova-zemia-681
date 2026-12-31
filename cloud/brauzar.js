@@ -2,7 +2,7 @@
 // Играчът вижда само адреса на услугата. Заявки тръгват само към адреса, който сървърът сам е обявил с подпис, само по пътищата долу,
 // без пренасочвания; отговорите се сглобяват наново, за да не изтече откъде идват.
 const CODE = /^[a-z2-7]{20}$/, HOME = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/, KEY = /^[0-9a-f]{64}$/;
-const FOREVER = /^\/igra\/(?:b|a-[0-9a-f]{10}\/assets)\/(?!\.|.*(?:\.\.|\/\/|\/\.))[\w@/.-]+$/; // отпечатъкът е в адреса: съдържанието никога не се сменя
+const FOREVER = /^\/igra\/(?:b|a-[0-9a-f]{10}\/assets)\/(?![./]|.*(?:\.\.|\/\/|\/\.))[\w@/.-]+$/; // отпечатъкът е в адреса: съдържанието никога не се сменя
 const DOWN = ['content-type', 'content-encoding', 'cache-control', 'etag', 'content-range', 'accept-ranges', 'content-security-policy', 'vary'], MB = 1024 * 1024;
 const SAFE = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' };
 const PAGE = { ...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
