@@ -5,7 +5,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main, claude/nov-instalator]
-    paths: ['cloud/priyateli*', 'tools/ci/friends-check.mjs', 'tools/ci/kopie-check.mjs', '.github/workflows/priyateli.yml']
+    paths: ['cloud/priyateli*', 'cloud/brauzar.js', 'cloud/pokana.webp', 'tools/ci/friends-check.mjs', 'tools/ci/kopie-check.mjs', '.github/workflows/priyateli.yml']
 permissions: { contents: read }
 concurrency: { group: priyateli }
 jobs:
@@ -24,6 +24,7 @@ jobs:
           for i in $(seq 1 40); do curl -sf http://127.0.0.1:8787/ && break; sleep 1; done
           node tools/ci/friends-check.mjs
           node tools/ci/kopie-check.mjs /tmp/w/node_modules/.bin/wrangler
+          npm ci && node tools/build-brauzar.mjs && MINIFLARE=/tmp/w/node_modules node tools/ci/brauzar-check.mjs
       - name: Качване
         env: { CLOUDFLARE_API_TOKEN: '${{ secrets.CLOUDFLARE_API_TOKEN }}' }
         run: |
