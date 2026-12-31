@@ -1,8 +1,8 @@
 // Порасналите рога и шипове и украсите на змейчето: малка отделна геометрия върху същия скелет, в материала на готовия модел (вид 2 рог, вид 6 чист цвят).
 import * as THREE from 'three';
-import { gotovo } from './models-zmeyche-gotovo.js';
+import { gotovo, gord } from './models-zmeyche-gotovo.js';
 import { lin, lerp } from './models-geo.js';
-const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, HO = [0, 1.000, 0.39], HS = 1.90, head = (x, y, z) => [x * HS, HO[1] + y * HS, HO[2] + z * HS];
+const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, head = (x, y, z) => big ? [x * 1.30, 1.42 + y * 1.30, 0.66 + z * 1.30] : [x * 1.90, 1 + y * 1.90, 0.39 + z * 1.90]; let big = false; // мерките на главата са от tools/zmeyche/forma.mjs
 const nrm = (a) => { const l = Math.hypot(...a) || 1; return a.map((v) => v / l); }, cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], mix3 = (a, b, k) => a.map((v, j) => lerp(v, b[j], k));
 /** Гърбът: [z, горен ръб, кости]. */
 const BACK = [[0.22, 0.765, 'neck', 'chest'], [0.10, 0.765, 'chest', 'chest'], [-0.14, 0.735, 'body', 'chest'], [-0.34, 0.675, 'body', 'body'], [-0.50, 0.560, 't0', 'body'], [-0.66, 0.445, 't1', 't0'], [-0.89, 0.335, 't1', 't2'], [-1.10, 0.268, 't2', 't3'], [-1.30, 0.232, 't3', 't3']];
@@ -18,7 +18,7 @@ class Sb { constructor() { this.p = []; this.n = []; this.t = []; this.uv = []; 
   geo() { const g = new THREE.BufferGeometry(), A = (T, a, s, nm) => new THREE.BufferAttribute(new T(a), s, nm); g.setAttribute('position', A(Float32Array, this.p, 3)); g.setAttribute('normal', A(Float32Array, this.n, 3)); g.setAttribute('tangent', A(Float32Array, this.t, 4)); g.setAttribute('uv', A(Float32Array, this.uv, 2)); g.setAttribute('aKind', A(Uint8Array, this.k, 1)); g.setAttribute('skinIndex', A(Uint8Array, this.si, 4)); g.setAttribute('skinWeight', A(Float32Array, this.sw, 4)); g.setIndex(this.i); return g; } }
 
 /** Шийката: пръстен около врата; a = 0 отпред. */
-const ring = (a, k = 1) => { const f = C(a) * 0.262 * k; return [S(a) * 0.234 * k, 0.675 - f * 0.62, 0.285 + f * 0.84]; }, NW = [['chest', 0.65], ['neck', 0.35]], HW = [['head', 1]];
+const ring = (a, k = 1) => { if (big) { const f = C(a) * 0.236 * k; return [S(a) * 0.200 * k, 1.085 - f * 0.55, 0.465 + f * 0.84]; } const f = C(a) * 0.262 * k; return [S(a) * 0.234 * k, 0.675 - f * 0.62, 0.285 + f * 0.84]; }, NW = [['chest', 0.65], ['neck', 0.35]], HW = [['head', 1]];
 const strand = (b, col, r, o) => b.tube(Array.from({ length: 21 }, (_, i) => ring(i / 20 * TAU)), new Array(21).fill(r), NW, 6, col, { n: 6, gloss: 0.8, sd: [0, 0.9, 0.42], ...o });
 function nakit(b, id) {
   const [k, c1, c2] = KIND[id] || ['bead', BEAD[id] || '#c8281e'], F = ring(0, 1.06), at = (x, y, z) => [F[0] + x * 1.4, F[1] + y * 1.4, F[2] + z * 1.4];
@@ -32,10 +32,10 @@ function nakit(b, id) {
 }
 const cache = new Map();
 /** Геометрия за етап stage (0..6) и украса id; null, ако няма какво да се добави. */
-export function nakitGeo(stage, id) {
-  const e = Math.max(0, stage - 2), key = e + '|' + (id || ''); if (cache.has(key)) return cache.get(key); let g = null;
+export function nakitGeo(stage, id, vd = gotovo) {
+  big = vd === gord; const e = big ? 0 : Math.max(0, stage - 2), key = (big ? 'g' : '') + e + '|' + (id || ''); if (cache.has(key)) return cache.get(key); let g = null;
   if (e || id) { const b = new Sb(); if (e) { const k = [0, 0.18, 0.40, 0.72, 1][e]; for (const s of [1, -1]) { b.horn(head(s * 0.088, 0.150, 0.043), [s * 0.42, 0.62, -0.66], [s * 0.10, 0.34, -0.10], lerp(0.13, 0.50, k), lerp(0.049, 0.082, k), [['head', 1]], 10, 12); if (e > 1) b.horn(head(s * 0.150, 0.075, -0.010), [s * 0.72, 0.18, -0.70], [0, 0.22, -0.1], lerp(0.06, 0.24, k), lerp(0.022, 0.042, k), [['head', 1]]); }
       if (e > 1) { const n = 9; for (let i = 0; i < n; i++) { const z = lerp(0.18, -1.20, i / (n - 1)); let j = 0; while (j < BACK.length - 2 && BACK[j + 1][0] > z) j++; const A = BACK[j], Z = BACK[j + 1], u = (A[0] - z) / (A[0] - Z[0]), y = lerp(A[1], Z[1], u), l = lerp(0.09, 0.27, k) * (0.45 + 0.65 * S((i / (n - 1) * 0.85 + 0.15) * Math.PI)), W = u < 0.5 ? A : Z; b.horn([0, y - 0.03, z], [0, 0.85, -0.55], [0, 0.05, -0.22], l, l * 0.24, W[2] === W[3] ? [[W[2], 1]] : [[W[2], 0.5], [W[3], 0.5]], 5, 7); } } }
     if (id) nakit(b, id); g = b.geo(); } cache.set(key, g); return g; }
 /** Слага рогата, шиповете и украсата върху готов SkinnedMesh h (makeSkinned). */
-export function dress(h, stage, id, mat) { const key = Math.max(0, stage - 2) + '|' + (id || ''); if (h.dressed === key && h.extra?.material === (h.extra ? mat : undefined)) return; h.dressed = key; if (h.extra) { h.mesh.remove(h.extra); h.extra = null; } const g = nakitGeo(stage, id); if (!g) return; const m = h.extra = new THREE.SkinnedMesh(g, mat); m.bindMode = 'detached'; m.bind(h.sk, new THREE.Matrix4()); m.boundingSphere = h.mesh.boundingSphere; m.castShadow = h.mesh.castShadow; m.receiveShadow = true; m.raycast = () => {}; h.mesh.add(m); }
+export function dress(h, stage, id, mat, vd = gotovo) { const key = vd.file + Math.max(0, stage - 2) + '|' + (id || ''); if (h.dressed === key && h.extra?.material === (h.extra ? mat : undefined)) return; h.dressed = key; if (h.extra) { h.mesh.remove(h.extra); h.extra = null; } const g = nakitGeo(stage, id, vd); if (!g) return; const m = h.extra = new THREE.SkinnedMesh(g, mat); m.bindMode = 'detached'; m.bind(h.sk, new THREE.Matrix4()); m.boundingSphere = h.mesh.boundingSphere; m.castShadow = h.mesh.castShadow; m.receiveShadow = true; m.raycast = () => {}; h.mesh.add(m); }
