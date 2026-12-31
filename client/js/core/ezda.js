@@ -15,7 +15,7 @@ export function createEzda({ state, input, cam, body, ents, net, bus, now, srvNo
   /** Земята отдолу заедно с покривите и стените: змеят ги прескача, вместо да мине през тях. */
   const ground = (x, z) => { let g = heightAt(x, z); for (const c of townNear(x, z)) { if (!c.h || c.low != null) continue; const t = c.base + c.h; if (t > g && t < g + 40 && colliderAt(x, z, 1.2)) g = t; } return g; };
   const env = {
-    ground, water: waterAt, edge: boundaryDist, wind: (x, y, z) => { const w = vyatar(x, y, z, srvNow()); env.kind = w.kind; return w; }, wake: 0, kind: null, kaca: (x, z) => isWalkable(x, z),
+    ground, water: waterAt, edge: boundaryDist, wind: (x, y, z) => { const w = vyatar(x, y, z, srvNow()); env.kind = w.kind; return w; }, wake: 0, kind: null, kaca: (x, z) => isWalkable(x, z) && ground(x, z) < heightAt(x, z) + 0.3, // не върху покрив или кула
     hodi(q, vx, vz, dt) { const up = q.up; body.x = q.x; body.y = q.y; body.z = q.z; body.vy = up; body.grounded = up <= 0 && q.y <= groundAt(q.x, q.z, q.y) + 0.06; body.lift = 0; body.under = false; step(body, vx, vz, dt); q.x = body.x; q.y = body.y; q.z = body.z; q.up = body.grounded || body.swimming ? 0 : body.vy; },
   };
   const walk = { ...env, get wake() { return 0; } }; walk.ground = heightAt; // на земята покривите и стените са препятствия, а не под

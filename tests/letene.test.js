@@ -54,6 +54,9 @@ test('Ребрата: излита, обикаля ги ниско и каца �
   fly(s, () => { const k = Math.atan2(s.x - REBRA.x, s.z - REBRA.z) + 0.35; return { f: 1, yaw: Math.atan2(REBRA.x + Math.sin(k) * 95 - s.x, REBRA.z + Math.cos(k) * 95 - s.z), pitch: 0.02 }; }, 45, WORLD, 30, (q) => { const b = Math.atan2(q.x - REBRA.x, q.z - REBRA.z); turn += wrap(b - a); a = b; low = Math.min(low, q.y - Math.max(heightAt(q.x, q.z), waterAt(q.x, q.z))); }); assert.ok(turn > 2 * Math.PI, 'обиколка ' + turn); assert.ok(low > 1, 'най-ниско ' + low);
   const at = namestiKaca(WORLD, s.x, s.z); assert.ok(at && mozheKaca(WORLD, at.x, at.z)); fly(s, () => (s.mode === 'ground' ? {} : { kam: at, land: 6 }), 25, WORLD, 30); assert.equal(s.mode, 'ground', JSON.stringify(s)); assert.ok(mozheKaca(WORLD, s.x, s.z)); assert.ok(Math.abs(s.y - heightAt(s.x, s.z)) < 0.05); assert.ok(Math.hypot(s.x - at.x, s.z - at.z) < 25);
 });
+test('покрив и кула: не каца върху тях и не увисва във въздуха, а се плъзва и каца долу', () => {
+  const roof = (x, z) => (Math.abs(z - 40) < 9 && Math.abs(x) < 12 ? 8 : 0), env = { ground: roof, kaca: (x, z) => !roof(x, z) }, s = vis(9.6, 14, { z: 20 }); let hang = 0; fly(s, () => ({}), 25, env, 60, (q) => { if (q.mode === 'land' && q.y - roof(q.x, q.z) > 3.2) hang++; }); assert.equal(s.mode, 'ground'); assert.equal(s.y, 0); assert.ok(hang < 3, 'виси ' + hang);
+});
 test('над вода не каца, а се плъзга ниско; принудителното кацане стига земята навреме', () => {
   const sea = { ground: () => -9, water: () => 0 }, s = vis(3, 14); fly(s, () => ({}), 20, sea); assert.equal(s.mode, 'air'); assert.ok(s.y > 0.5 && s.y < 3, 'на ' + s.y); assert.equal(namestiKaca(sea, 0, 0), null);
   const k = vis(70); let at = 0; fly(k, (t) => ({ f: 1, up: 1, pitch: 1, land: Math.max(0.1, 6 - t) }), 9, FLAT, 60, (q, t) => { if (q.mode === 'ground' && !at) at = t; }); assert.ok(at > 2 && at < 7.5, 'кацна след ' + at);
