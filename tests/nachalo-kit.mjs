@@ -5,7 +5,7 @@ import { ABILITIES, AURAS, CLASSES, ITEMS, NPCS, QUESTS } from '../shared/data/i
 import * as W from '../shared/world.js';
 import { buildPathfinder } from '../server/game/ai-path.js';
 import { FALLEN, GNEZDO, spineZ } from '../shared/rebra.js';
-import { KOPIE, LYUSPI, OGAN, OGNISHTA, PATEKA as PATEKA_, SARTSE, sartse, tiho } from '../shared/nachalo.js';
+import { LYUSPI, OGAN, OGNISHTA, PATEKA as PATEKA_, SARTSE, sartse, tiho } from '../shared/nachalo.js';
 
 const { POIS, isWalkable, footAt, waterAt } = W, PF = buildPathfinder({ ...W });
 export const CLASS = ['warrior', 'ranger', 'priest', 'mage', 'rogue', 'berserker'], PASS = 'tri-dumi-tuk1';
@@ -50,7 +50,7 @@ export function bot(w, c, classId) {
   // по косата и падналото ребро: x на стана + отместване
   const O = POIS.ongal, HEAD = [[O.x + 142, spineZ(O.x + 142)]], ALONG = []; for (let x = O.x + 147; x <= FALLEN.x; x += 5) ALONG.push([x, spineZ(x)]); ALONG.push([FALLEN.x, FALLEN.z + 1.2]);
   const direct = (x, z) => { const d = Math.hypot(x - p.x, z - p.z); if (d < 0.8) return true; const s = Math.min(d, (p.put?.k === 'kopie' && tiho(p) && !p.runs ? 2.4 : 4.5) * 0.05 * world.combat.modsOf(p).speed); p.yaw = Math.atan2(x - p.x, z - p.z); put(p.x + (x - p.x) / d * s, p.z + (z - p.z) / d * s); return false; };
-  let trail = null; const follow = (pts, key = pts) => { if (!trail || trail.key !== key) { trail = { key, pts, i: pts.reduce((b, q, i) => (Math.hypot(q[0] - p.x, q[1] - p.z) < Math.hypot(pts[b][0] - p.x, pts[b][1] - p.z) ? i : b), 0) }; } pts = trail.pts; while (trail.i < pts.length && direct(...pts[trail.i])) trail.i++; return trail.i >= pts.length; };
+  let dash = 0, trail = null; const follow = (pts, key = pts) => { if (!trail || trail.key !== key) { trail = { key, pts, i: pts.reduce((b, q, i) => (Math.hypot(q[0] - p.x, q[1] - p.z) < Math.hypot(pts[b][0] - p.x, pts[b][1] - p.z) ? i : b), 0) }; } pts = trail.pts; while (trail.i < pts.length && direct(...pts[trail.i])) trail.i++; return trail.i >= pts.length; };
   const UP = [...ALONG, [FALLEN.x1, FALLEN.z1], [GNEZDO.x, GNEZDO.z]], DOWN = [...UP].reverse().concat(HEAD, [[O.x + 132, HEAD[0][1]]]), onBones = () => p.x > O.x + (trail ? 134 : 140.5) && Math.abs(p.z - O.z + 12) < 45;
   function step() {
     if (!M.hit && p.damageDone) M.hit = world.now - t0; const q = (id) => p.quests.active.find((a) => a.id === id);
@@ -63,10 +63,11 @@ export function bot(w, c, classId) {
     if (q('q_n_rog')) return q('q_n_rog').ready ? talk('ohsun', () => c.send({ t: 'quest', op: 'complete', id: 'q_n_rog', pick: 0 })) : walk(POIS.ongal_val.x + 1, POIS.ongal_val.z - 4);
     if (p.inventory.some((s) => s?.item.startsWith('on_') && ITEMS[s.item].slot === 'weapon')) c.send({ t: 'equip', inv: p.inventory.findIndex((s) => s?.item.startsWith('on_')) });
     const a = q('q_n_senkya'); if (a) { const c = LYUSPI[a.progress[0]]; return c ? walk(c.x, c.z) : walk(PATEKA_.x, PATEKA_.z); }
-    const h = q('q_n_sartse'); if (h) { if (!M.ribs) M.ribs = world.now - t0; const n = h.progress[0], c = SARTSE.stops[n], u = sartse(world.now); if (!onBones() && p.x < O.x + 140) return walk(...HEAD[0]); const go = u.lit && u.left > 2700 || p.x > c.x + 2.8, to = go ? SARTSE.stops[n + 1] : c; return follow(p.x < to.x ? ALONG.filter((v) => v[0] <= to.x).concat([[to.x, to.z]]) : [[to.x, to.z]], to.x); }
+    const h = q('q_n_sartse'); if (h) { if (!M.ribs) M.ribs = world.now - t0; const n = h.progress[0], c = SARTSE.stops[n], u = sartse(world.now); if (!onBones() && p.x < O.x + 140) return walk(...HEAD[0]); if (!u.lit) dash = 0; else if (u.left > 2900) dash = n + 1; const go = dash === n + 1 || p.x > c.x + 2.8, to = go ? SARTSE.stops[n + 1] : c; return follow(p.x < to.x ? ALONG.filter((v) => v[0] <= to.x).concat([[to.x, to.z]]) : [[to.x, to.z]], to.x); }
     if (q('q_n_kopie') || q('q_n_gnezdo') || q('q_n_dar') && !q('q_n_dar').progress[1]) { if (!M.nest) M.nest = world.now - t0; return onBones() ? follow(UP) : walk(...HEAD[0]); }
-    if (onBones()) return follow(DOWN); trail = null;
-    const g = q('q_n_ogan'); if (g && g.progress[0] < 2) { const c = OGNISHTA[g.progress[0]]; return walk(c.x, c.z); } if (g && !M.fire) M.fire = world.now - t0;
+    const g = q('q_n_ogan'); if (g && !g.progress[0] && onBones() && p.x < O.x + 149) { trail = null; return void direct(OGNISHTA[0].x, OGNISHTA[0].z); }
+    if (onBones() && !(g?.progress[0] === 1)) return follow(DOWN); trail = null;
+    if (g && g.progress[0] < 2) { const c = OGNISHTA[g.progress[0]]; return walk(c.x, c.z); } if (g && !M.fire) M.fire = world.now - t0;
     if (q('q_n_ime') && M.baby && !p.zmeyche.name) c.send({ t: 'zmeyche', op: 'name', name: 'Искра' });
     if (q('q_n_polet') && !p.zmeyche.name && world.now - p.awake > 12000) c.send({ t: 'zmeyche', op: 'name', name: 'Искра' });
     if (q('q_n_ogan') || q('q_n_ime') || q('q_n_polet')) return walk(OGAN.x + 2, OGAN.z + 2);
