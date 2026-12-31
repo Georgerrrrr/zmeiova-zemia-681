@@ -14,7 +14,7 @@ import { state } from '../core/state.js';
 
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, R = Math.random, HB = humanDef.ix, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); }, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angd = (a) => Math.atan2(S(a), C(a));
 /** Мигове от първото качване, в секунди. */
-export const PARVA = { stop: 2.2, bow: 2.5, touch: 3.2, rise: 4.5, side: 5.5, lie: 6.1, climb: 6.5, on: 7.4, up: 8.0, wings: 8.1, squat: 8.95, leap: 9.25, give: 9.9, end: 11.9 };
+export const PARVA = { stop: 2.2, bow: 2.5, touch: 3.2, rise: 4.5, side: 5.5, lie: 6.1, climb: 6.5, on: 7.4, up: 8.0, wings: 8.1, squat: 8.95, leap: 9.25, give: 10.55, end: 11.9 };
 const V = () => new THREE.Vector3(), va = V(), vb = V(), vc = V(), vd = V(), seat = V(), q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), m0 = new THREE.Matrix4(), TR = 22;
 
 export function createEzda({ scene, heightAt, vfx, ents, self, zmey, shake }) {
@@ -122,10 +122,10 @@ export function createEzda({ scene, heightAt, vfx, ents, self, zmey, shake }) {
     if (!o.ch?.zmey) { o.e.yz ||= 1; ents_patch(id, { yz: o.e.yz }); } const M = o.ch?.M; if (!M) return null; M.from = null; M.off = null; M.on = 0; M.parva = { t: 0, F, sd, x, z, y: y0, hx: x, hz: z, hyaw: F + Math.PI, yaw: F, v: 0, pitch: 0, on: 0, hand: 0, x0: x, z0: z, y0, given: false }; path(M.parva); return { F, at: at3, air, rise: riseAt };
   }
   let ents_patch = () => {};
-  const riseAt = (u) => ({ f: 3 * u + 3 * u * u, h: 2.6 * u + 0.55 * u * u - 0.9 * Math.min(u, 0.35) });
+  const GU = 1.30, riseAt = (u) => { const w = Math.max(0, u - GU), v = u - w; return { f: 3 * v + 4.5 * v * v + 17.5 * w, h: 2.6 * v + 0.55 * v * v - 0.9 * Math.min(v, 0.35) + 3.6 * w }; }; // след GU полетът вече е на играча, а камерата очаква същата бързина
   function path(D) {
     const t = D.t, q = Math.min(1, t / PARVA.stop), s1 = lerp(-6.8, -1.78, q * (2 - q)), b = sm(PARVA.rise, PARVA.side, t), f0 = lerp(s1, 0.05, b), l0 = D.sd * LAT * sm(PARVA.rise + 0.05, PARVA.side - 0.25, t); const u = Math.max(0, t - PARVA.leap), r = riseAt(u), f = f0 + (u ? r.f : 0);
-    const nx = D.x0 + S(D.F) * f + C(D.F) * l0, nz = D.z0 + C(D.F) * f - S(D.F) * l0, g = heightAt(nx, nz); D.x = nx; D.z = nz; D.y = u ? Math.max(D.y0 + r.h, g + Math.min(r.h, 1.5)) : g; D.yaw = D.F + D.sd * 0.62 * S(clamp((t - PARVA.rise) / (PARVA.side - PARVA.rise), 0, 1) * Math.PI) * (1 - 1.7 * sm(PARVA.rise + 0.5, PARVA.side, t)); D.v = u ? 3 + 6 * u : t < PARVA.stop ? 4.6 * (1 - t / PARVA.stop) : 1.9 * S(clamp((t - PARVA.rise) / (PARVA.side - PARVA.rise), 0, 1) * Math.PI); D.pitch = u ? 0.42 * sm(0, 0.4, u) * (1 - 0.45 * sm(1.4, 2.6, u)) : 0;
+    const nx = D.x0 + S(D.F) * f + C(D.F) * l0, nz = D.z0 + C(D.F) * f - S(D.F) * l0, g = heightAt(nx, nz); D.x = nx; D.z = nz; D.y = u ? Math.max(D.y0 + r.h, g + Math.min(r.h, 1.5)) : g; D.yaw = D.F + D.sd * 0.62 * S(clamp((t - PARVA.rise) / (PARVA.side - PARVA.rise), 0, 1) * Math.PI) * (1 - 1.7 * sm(PARVA.rise + 0.5, PARVA.side, t)); D.v = u ? Math.min(17.5, 3 + 9 * u) : t < PARVA.stop ? 4.6 * (1 - t / PARVA.stop) : 1.9 * S(clamp((t - PARVA.rise) / (PARVA.side - PARVA.rise), 0, 1) * Math.PI); D.pitch = u ? 0.42 * sm(0, 0.4, u) * (1 - 0.45 * sm(1.4, 2.6, u)) : 0;
   }
   function parvaTick(D, dt) {
     const M = [...all].find((m) => m.parva === D), { L, st } = M, t = D.t; path(D);
@@ -135,7 +135,7 @@ export function createEzda({ scene, heightAt, vfx, ents, self, zmey, shake }) {
     const once = (n, w, f) => { if (t >= w && !D[n]) { D[n] = 1; f(); } }; once('a1', 0.15, () => cry('zmeitsa_mrr', 0.5)); once('a2', PARVA.touch, () => { cry('zm_mrr', 1); const [x, y, z] = [D.x0 - S(D.F) * 0.5, D.y0 + 0.95, D.z0 - C(D.F) * 0.5]; for (let i = 0; i < 26 * few(); i++) vfx.emit(x + (R() - 0.5) * 0.7, y + (R() - 0.5) * 0.4, z + (R() - 0.5) * 0.7, (R() - 0.5) * 0.35, 0.25 + R() * 0.45, (R() - 0.5) * 0.35, vfx.SP.glow, R() < 0.5 ? '#ffd070' : '#ff9a60', 0.06, 0.015, 1.4 + R(), { g: -0.15 }); }); once('a3', PARVA.lie + 0.15, () => cry('zm_pisuk', 0.8)); once('a4', PARVA.wings, () => cry('zmeitsa_krila', 0.7)); once('a5', PARVA.leap, () => { cry('zmeitsa_krila', 1); shake(0.35); }); once('a6', PARVA.leap + 0.9, () => cry('zm_radost', 1));
   }
   /** Сцената вика това на всеки кадър с часа си. */
-  function parvaAt(t, give) { const M = ents.get(self())?.ch?.M, D = M?.parva; if (!D) return; D.t = t; if (t > PARVA.give && !D.given) { D.given = true; path(D); give?.({ x: D.x, y: D.y, z: D.z, yaw: D.yaw, pitch: D.pitch, sp: D.v }); }
+  function parvaAt(t, give) { const M = ents.get(self())?.ch?.M, D = M?.parva; if (!D) return; D.t = t; if (t > PARVA.give && !D.given) { D.given = true; path(D); give?.({ x: D.x, y: D.y, z: D.z, yaw: D.yaw, pitch: D.pitch, sp: Math.max(17, D.v) }); }
     // истинското място догонва: щом полетът е поет, показаното се слива с него
     if (D.given && t > PARVA.give + 0.15) release(M); }
   function release(M) { const D = M.parva; if (!D) return; const p = M.o.g.position, up = p.y - heightAt(p.x, p.z) > 1.5; if (!up && D.t < PARVA.end) return; M.parva = null; M.on = 1; M.off = { x: D.x - p.x, y: D.y - p.y, z: D.z - p.z, yaw: angd(D.yaw - M.o.g.rotation.y) }; }
