@@ -534,7 +534,7 @@ bus.on('ev', (e) => {
   if (e.k === 'death' && e.id === state.targetId) setAttack(false);
   if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
 });
-const SELF_VISUAL = new Set(['hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'sheathed', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'horoHeat', 'ride']);
+const SELF_VISUAL = new Set(['polet', 'yaytse', 'zmeyche', 'hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'sheathed', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'horoHeat', 'ride']);
 bus.on('self', (keys) => { if (keys.includes('sheathed')) audio.play(me().sheathed ? 'sheathe' : 'unsheathe', null, { gain: 0.8 }); if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } else if (keys.includes('attacking')) attacking = !!me().attacking; });
 // сигнали за боя: интерфейсът и звукът само слушат (договор §16)
 const FAIL = { no_mana: 'res', range: 'range', cooldown: 'cd', no_target: 'target', facing: 'face', stunned: 'other', rooted: 'other', cant: 'other', stamina: 'other' };
