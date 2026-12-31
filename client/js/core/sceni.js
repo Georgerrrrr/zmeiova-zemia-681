@@ -76,26 +76,30 @@ export const SCENES = {
   // ---------- първите 30 минути: измислица върху истинската обсада ----------
   /** Нощ. Отвън, между ромеите: факлите им вървят нагоре, а огньовете по вала избухват един след друг. После отвътре: назад през портата, до героя. */
   n_nachalo() {
+    const MEN = 6; // своите в списъка са първи, после ромеите
     const v = POIS.ongal_val, p = state.pos, low = state.settings?.quality === 'low', N = low ? 6 : 12, v0 = Math.max(0, heightAt(v.x, v.z)); let rang = 0;
     const F = BASKETS.slice().sort((a, b) => Math.abs(a.x - v.x) - Math.abs(b.x - v.x)), at = (x, z, h) => up(v.x + x, v.z + z, h), mid = [(v.x + p.x) / 2, p.y + 2.5, (v.z + p.z) / 2];
     return {
-      len: 9, wait: 3, day: [0.925, 0.93], hold: true, lines: [[0.5, 3.4, T('Рогът! Ромеите са под вала.')], [4.9, 7.6, T('Портата е отворена. Някой трябва да застане на нея.')]],
-      shots: [
-        { to: 4.3, ease: 0.2, eye: [at(1.2, 66, 1.2), at(0.8, 63.5, 1.3), at(0, 60, 1.7), at(-0.6, 56, 2.4)], look: [at(-2, 20, 6), at(-1, 8, 5), at(1, 2, 4.5), at(1, 0, 4.5)] },
-        { to: 9, ease: 0.16, eye: [at(0.4, 13, 2.5), at(0, 6, 2.3), at(0, 0.5, 2.3), mid, END], look: [at(3, 46, 0.6), at(1, 40, 1.2), at(0, 30, 2), [v.x, v0 + 2.2, v.z + 14], END], ks: [0, 0.22, 0.44, 0.72, 1] },
+      len: 8, wait: 3, day: [0.925, 0.93], hold: true, lines: [[0.5, 3.3, T('Рогът! Ромеите са под вала.')], [4.6, 7.4, T('Портата е отворена. Някой трябва да застане на нея.')]],
+      shots: [ // рогът при портата; ромеите от тъмното; пак при своите, зад героя
+        { to: 3.4, ease: 0.2, eye: [at(1.5, 1.9, 1.5), at(0.7, 1.7, 1.55), at(-0.1, 1.3, 1.6)], look: [at(-1.7, -2.1, 1.7), at(-1.8, -2.1, 1.75), at(-2.0, -2.1, 1.8)] },
+        { to: 6.1, ease: 0.2, eye: [at(1.2, 66, 1.2), at(0.6, 62.5, 1.4), at(-0.4, 58, 2.1)], look: [at(-2, 20, 6), at(0, 8, 5), at(1, 2, 4.5)] },
+        { to: 8, ease: 0.2, eye: [at(-3.2, -6.2, 2.0), at(-2.4, -7.4, 2.5), END], look: [at(0.6, 4, 1.6), at(0.6, 4, 1.5), END], ks: [0, 0.4, 1] },
       ],
       cast: [
-        ...Array.from({ length: N }, (_, i) => { const s = i & 1 ? 1 : -1, r = i >> 1, x = s * (2.3 + (r % 3) * 2.1 + (r > 2 ? 0.9 : 0)), z = 55 + r * 2.2 + (i % 3) * 0.5; return { e: roman(i % 4 ? 'ongal_stratiot' : 'ongal_podpalvach'), path: [[v.x + x * 1.3, v.z + z], [v.x + x, v.z + 24 + r * 2.6]], speed: 4.3 + (i % 3) * 0.15, at: 0, rest: 'idle' }; }),
-        ...[[-2.7, -1.6], [2.8, -1.9]].map(([x, z], i) => ({ e: man(i * 2, { equip: ARMED[i] }), x: v.x + x, z: v.z + z, yaw: 0 })),
-        ...[0, 1].map((i) => ({ e: man(i * 2, { equip: ARMED[1 - i] }), path: [[p.x - 3.4 + i * 6.4, p.z - 9 - i * 3], [v.x - 3.4 + i * 7, v.z - 3.4]], speed: 5, at: 5.2 + i * 0.5 })),
+        { e: man(4, { equip: { chest: 'leather_chest_1', legs: 'leather_legs_1', cape: 'cape_1' } }), x: v.x - 2.3, z: v.z - 2.2, yaw: 0.1 },
+        ...[[-0.7, -3.4], [1.6, -2.4], [3.0, -1.6]].map(([x, z], i) => ({ e: man(i * 2, { equip: ARMED[i & 1] }), x: v.x + x, z: v.z + z, yaw: 0 })),
+        ...[0, 1].map((i) => ({ e: man(i * 2, { equip: ARMED[1 - i] }), path: [[v.x + 7 + i * 1.6, v.z - 13 - i * 2], [v.x + 4.4 + i * 1.5, v.z - 1.8 - i]], speed: 5, at: 0.4 + i * 0.5 })),
+        ...Array.from({ length: N }, (_, i) => { const s = i & 1 ? 1 : -1, r = i >> 1, x = s * (2.3 + (r % 3) * 2.1 + (r > 2 ? 0.9 : 0)), z = 55 + r * 2.2 + (i % 3) * 0.5; return { e: roman(i % 4 ? 'ongal_stratiot' : 'ongal_podpalvach'), path: [[v.x + x * 1.3, v.z + z], [v.x + x, v.z + 24 + r * 2.6]], speed: 4.3 + (i % 3) * 0.15, at: 3.1, rest: 'idle' }; }),
       ],
+      start(ents) { ents.stage.horn('scena0'); },
       tick(dt, t, ents) {
         const V = ents.vfx, R = Math.random, k = low ? 0.5 : 1;
         F.forEach((b, i) => { const a = t - 0.9 - i * 0.3; if (a < 0) return; const w = Math.exp(-a * 0.9), y = b.y; if (i >= rang) { rang = i + 1; if (i % 3 === 0) cry('hit_fire', b, { gain: 0.7 }); V.emit(b.x, y + 0.5, b.z, 0, 0, 0, V.SP.glow, '#ff9a40', 2, 9, 0.5, { a: 0.5 }); for (let n = 0; n < 14 * k; n++) V.emit(b.x, y, b.z, (R() - 0.5) * 3, 2 + R() * 4, (R() - 0.5) * 3, V.SP.glow, '#ffb060', 0.12, 0.03, 1.2 + R(), { g: 2.5 }); }
           for (let n = dt * 30 * k * w + R(); n >= 1; n--) V.emit(b.x + (R() - 0.5) * 0.5, y + 0.1, b.z + (R() - 0.5) * 0.5, 0.3, 2.2 + R() * 2, 0, V.SP.flame, R() < 0.5 ? '#ff7a24' : '#ffb84a', 0.9 + 1.3 * w, 0.2, 0.55 + R() * 0.4, { a: 0.85 }); });
-        for (let i = 0; i < N; i++) if (i % 3 !== 2) torch(ents, 'scena' + i, dt * k); const A = ents._ents.get('scena0')?.g.position; if (t < 4.3 && A) ents.stage.light(v.x, A.y + 2.6, A.z - 1, 34 * (0.9 + 0.1 * Math.sin(t * 23)), '#ff9548'); else ents.stage.light(v.x + 1, v0 + 3.4, v.z + 1.5, 30, '#ff8a3c');
+        for (let i = 0; i < N; i++) if (i % 3 !== 2) torch(ents, 'scena' + (i + MEN), dt * k); const A = ents._ents.get('scena' + MEN)?.g.position; if (t > 6.1) ents.stage.hornEnd(); if (t > 3.4 && t < 6.1 && A) ents.stage.light(v.x, A.y + 2.6, A.z - 1, 34 * (0.9 + 0.1 * Math.sin(t * 23)), '#ff9548'); else ents.stage.light(v.x + 1.6, v0 + 3.0, v.z + 1.2, 13, '#ffa45c');
       },
-      stop(ents) { ents.stage.dark(); },
+      stop(ents) { ents.stage.hornEnd(); ents.stage.dark(); },
     };
   },
   /** Змеицата минава ниско над главите. Камерата остава на играча: сцената само я побутва нагоре. */
