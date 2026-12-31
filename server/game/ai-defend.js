@@ -27,6 +27,12 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
       const e = make(def, Math.max(def.level[0], Math.min(def.level[1], o.level)), ok ? x : o.x, ok ? z : o.z); e.owner = o.id; e.state = 'pet'; e.noReward = true; e.expires = world.now + 240000; roamers.add(e); world.add(e); D.allies.push(e);
     }
   }
+  const GOSTI = 90e3; // колко остават край огъня след победата
+  /** След победата идват хора от стана да видят и остават при огъня с конниците. */
+  function guests(D, who) {
+    const def = D.o.gosti && MOBS[D.o.gosti[0]]; if (!def || !who.length) return;
+    for (let i = 0; i < D.o.gosti[1]; i++) { const a = 2.2 + i * 1.3, x = D.c.x + Math.sin(a) * 7, z = D.c.z + Math.cos(a) * 7; if (!isWalkable(x, z)) continue; const e = make(def, def.level[0], x, z); e.owner = who[i % who.length].id; e.state = 'pet'; e.noReward = true; e.expires = world.now + GOSTI; e.yaw = yawTo(e, D.c); roamers.add(e); world.add(e); }
+  }
   /** Удрят най-близкия враг, а стопанинът им се сменя, ако е паднал или си е тръгнал. */
   function lead(D, who, foes) {
     if (!D.allies?.length || !who.length) return;
@@ -63,7 +69,7 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
         lead(D, who, left); if (left.length) continue;
         D.fighting = false; D.foes = []; D.next = world.now + DEFEND.rest; D.wave++;
         world.defendDone?.(who, D);
-        if (!team(D).length) { for (const e of D.allies || []) if (alive(e)) e.expires = world.now + 8000; live.delete(D.id); continue; }
+        if (!team(D).length) { for (const e of D.allies || []) if (alive(e)) e.expires = world.now + (D.o.gosti ? GOSTI : 8000); guests(D, who); live.delete(D.id); continue; }
         D.wave = Math.min(D.wave, D.o.waves.length - 1);
       } else if (who.length && world.now >= D.next) { D.fighting = true; world.defendNote?.(who, 'wave', D); send(D, who); help(D, who); if (!D.foes.length) { D.fighting = false; D.next = world.now + DEFEND.rest; } }
     }

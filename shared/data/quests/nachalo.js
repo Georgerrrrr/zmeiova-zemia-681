@@ -28,7 +28,7 @@ const LIST = [
   spine(Q('q_n_gnezdo', 1, 'Две яйца', 'ohsun', ['q_n_kopie'], [take('rebra_gnezdo', 2.5, 'Топлото яйце')], 0.2, '',
     'Побутва едното яйце към теб. Сложи длан върху него.',
     'Бие под дланта ти. Другото чака твой побратим. Виж я, отлита с болното крило, за да подмами флота далеч от вас.', true), 20, { day: 0.27, auto: true, next: 'q_n_ogan' }),
-  spine(Q('q_n_ogan', 1, 'Пази огъня', 'tamira', ['q_n_gnezdo'], [{ kind: 'toplo', poi: 'ongal', count: 2, hold: true }, { ...defend('ongal', 0.35, [['ongal_podpalvach', 2]], [['ongal_stratiot', 2]], [['n_kentarh', 1], ['ongal_podpalvach', 1]]), ...FIRE, after: true, first: 5000, xp: 0.4, say: 'ogan', allies: ['n_konnik', 2], from: 0 }], 0.6, '',
+  spine(Q('q_n_ogan', 1, 'Пази огъня', 'tamira', ['q_n_gnezdo'], [{ kind: 'toplo', poi: 'ongal', count: 2, hold: true }, { ...defend('ongal', 0.35, [['ongal_podpalvach', 2]], [['ongal_stratiot', 2]], [['n_kentarh', 1], ['ongal_podpalvach', 1]]), ...FIRE, after: true, first: 5000, xp: 0.4, say: 'ogan', allies: ['n_konnik', 2], from: 0, gosti: ['n_stan', 2] }], 0.6, '',
     'Носиш живо яйце, а нощта иде студена. По пътя има две стари огнища. Спри до всяко и го стопли, после тичай при крайния огън, на изток от юртите.',
     'Бягат! А черупката пука. Чуваш ли го? Отвътре някой чука и иска навън.', true), 90, { day: 0.79, auto: true, next: 'q_n_ime' }),
   spine(Q('q_n_ime', 1, 'Име', 'tamira', ['q_n_ogan'], [{ kind: 'hatch', ...FIRE }], 0.4, '',
