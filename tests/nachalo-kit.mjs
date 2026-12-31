@@ -56,7 +56,7 @@ export function bot(w, c, classId) {
     if (!M.hit && p.damageDone) M.hit = world.now - t0; const q = (id) => p.quests.active.find((a) => a.id === id);
     if (p.dead) { if (!p.wasDown) { p.wasDown = true; M.deaths++; } c.send({ t: 'respawn' }); if (!p.dead) p.wasDown = false; trail = null; return; }
     if (world.now < t0 + LOAD) return; if (!moved) { moved = 1; p.loading = 0; }
-    if (!M.egg && p.yaytse) M.egg = world.now - t0; if (!M.baby && p.zmeyche) M.baby = world.now - t0; if (!M.end && p.quests.done.includes('q_n_polet')) { M.end = world.now - t0; return; }
+    if (!M.egg && p.yaytse) M.egg = world.now - t0; if (!M.baby && p.zmeyche) { M.baby = world.now - t0; M.souls = [...world.entities.values()].filter((e) => (e.mob === 'n_stan' || e.mob === 'n_konnik') && !e.dead && Math.hypot(e.x - OGAN.x, e.z - OGAN.z) < 20).length; } if (!M.end && p.quests.done.includes('q_n_polet')) { M.end = world.now - t0; return; }
     if (p.ride) return; const m = foes()[0], near = m && dist(m);
     if (m && (m.target === p.id && !onBones() || near < (far ? 28 : 14))) { if (!M.hit && near < (far ? 24 : 3.2)) M.hit = world.now - t0; return fight(m); }
     if (p.hp < p.maxHp * 0.7 && p.combatUntil <= world.now) { if (world.now > ate) { ate = world.now + 20000; eat(true); } if (p.hp < p.maxHp * 0.5) return; }
@@ -79,6 +79,6 @@ export function bot(w, c, classId) {
 export function spineRun(classId, seed, max = 30 * 60e3) {
   let r = seed * 7919 + 1; const rnd = Math.random; Math.random = () => (r = (r * 1103515245 + 12345) % 2147483648) / 2147483648;
   try { const w = make(), c = w.join('igrach' + seed, classId), b = bot(w, c, classId), t0 = w.clock.t; while (!b.done && w.clock.t - t0 < max) w.run(50, b.step);
-    const s = (v) => Math.round(v / 1000); return { hit: s(b.M.hit), ribs: s(b.M.ribs), nest: s(b.M.nest), egg: s(b.M.egg), fire: s(b.M.fire), baby: s(b.M.baby), end: s(b.M.end), deaths: b.M.deaths, level: b.p.level, xp: b.p.xp, at: b.p.quests.active.map((a) => a.id + ':' + a.progress).join(), scenes: c.scenes().length };
+    const s = (v) => Math.round(v / 1000); return { hit: s(b.M.hit), ribs: s(b.M.ribs), nest: s(b.M.nest), egg: s(b.M.egg), fire: s(b.M.fire), baby: s(b.M.baby), end: s(b.M.end), deaths: b.M.deaths, level: b.p.level, xp: b.p.xp, at: b.p.quests.active.map((a) => a.id + ':' + a.progress).join(), scenes: c.scenes().length, souls: b.M.souls };
   } finally { Math.random = rnd; }
 }

@@ -147,7 +147,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
       const hide = items.find((q) => q.item === 'hide' || q.item === 'thick_hide'); if (hide && Math.random() < perk(p.race, 'extraHide', 0)) hide.qty++;
       G.leaveLoot(mob, p, items, gold); // чака в трупа
       if (xp) world.send(p, { t: 'loot', items: [], gold: 0, xp });
-      G.questEvent(p, 'kill', mob.mob);
+      G.questEvent(p, 'kill', mob.mob); if (xp || p.level >= MAX_LEVEL) G.zmeyDid(p, 'kill');
       gainXp(p, xp);
     }
     if (def.boss) for (const p of mob.lair ? mob.lair.members : world.players.values()) world.toast(p, tx('{mob} е повален от {names}!', { mob: ['MOBS', def.id], names: list.map((q) => q.name).join(', ') }), 'boss');
@@ -188,7 +188,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
     inventory: (p) => p.inventory, bags: (p) => p.bags, baseSlots: (p) => p.baseSlots, breath: (p) => G.breathOf(p), equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, attacking: (p) => !!p.attacking, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, lands: (p) => p.lands, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
-    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : p.pick ? { ability: 'gather', start: p.pick.start, end: p.pick.end } : netCast(p.cast)), blessAt: (p) => (p.ring ? p.horoFrom + HORO_MS : 0), bind: (p) => G.homeOf(p), start: (p) => p.start, seen: (p) => p.seen || '', ride: (p) => (p.ride && !p.ride.polet ? p.ride : null), polet: (p) => (p.ride?.polet ? { t0: p.ride.t0, ms: p.ride.ms } : null), zmeyche: (p) => G.zmeySelf(p), yaytse: (p) => p.yaytse || null, put: (p) => p.put || null, dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, fly: (p) => !!p.fly, horo: (p) => p.horo || null, horoHeat: (p) => (p.ring && p.horoHeat) || null, pvp: (p) => p.pvp, target: (p) => p.target,
+    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : p.pick ? { ability: 'gather', start: p.pick.start, end: p.pick.end } : netCast(p.cast)), blessAt: (p) => (p.ring ? p.horoFrom + HORO_MS : 0), bind: (p) => G.homeOf(p), start: (p) => p.start, seen: (p) => p.seen || '', ride: (p) => (p.ride && !p.ride.polet ? p.ride : null), polet: (p) => (p.ride?.polet ? { t0: p.ride.t0, ms: p.ride.ms } : null), zmeyche: (p) => G.zmeySelf(p), yaytse: (p) => p.yaytse || null, put: (p) => p.put || null, den: (p) => G.denSelf(p), dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, fly: (p) => !!p.fly, horo: (p) => p.horo || null, horoHeat: (p) => (p.ring && p.horoHeat) || null, pvp: (p) => p.pvp, target: (p) => p.target,
   };
   const SELF_KEYS = Object.keys(SELF);
   const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
@@ -418,7 +418,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     set(e, 'anim', e.dead ? 'dead' : e.blocking ? 'block' : e.anim || 'idle');
     set(e, 'hp', Math.ceil(e.hp)); set(e, 'maxHp', e.maxHp); set(e, 'level', e.level); set(e, 'target', e.target ?? null);
     set(e, 'auras', auraKey(e), netAuras); set(e, 'cast', e.cast ? e.cast.ability + e.cast.start : null, (x) => netCast(x.cast));
-    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'sheathed', !!e.sheathed); set(e, 'ride', !!e.ride && !e.ride.polet); set(e, 'polet', !!e.ride?.polet); set(e, 'nosi', e.yaytse === 'nosi'); { const z = e.zmeyche; set(e, 'zm', z && !z.hide ? `${z.name}/${z.tint}/${z.stage}` : null, (x) => G.zmeySnap(x)); } set(e, 'pvp', e.pvp); set(e, 'hpow', e.horo && e.horoPow || 0); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); { const v = Math.round(e.res), was = e._net.res; if (was === undefined || seq - e._ch.res >= SNAP_HZ || Math.abs(v - was) * 5 > e.maxRes || (!v && was)) set(e, 'res', v); } set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
+    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'sheathed', !!e.sheathed); set(e, 'ride', !!e.ride && !e.ride.polet); set(e, 'polet', !!e.ride?.polet); set(e, 'nosi', e.yaytse === 'nosi'); { const z = e.zmeyche; set(e, 'zm', z && !z.hide ? `${z.name}/${z.tint}/${z.stage}/${z.top[0]}/${z.nakit}` : null, (x) => G.zmeySnap(x)); } set(e, 'pvp', e.pvp); set(e, 'hpow', e.horo && e.horoPow || 0); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); { const v = Math.round(e.res), was = e._net.res; if (was === undefined || seq - e._ch.res >= SNAP_HZ || Math.abs(v - was) * 5 > e.maxRes || (!v && was)) set(e, 'res', v); } set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
   }
   function fullEnt(e, mark, loot) {
     const o = { id: e.id, kind: e.kind, name: e.name, ...e._net };
@@ -484,7 +484,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     for (const e of world.entities.values()) grids.ents.put(e);
     safe('боя', world.combat.tick); safe('мобовете', world.ai.tick);
     for (const p of [...world.players.values()]) safe('героя', () => { G.rideTick(p); G.mountTick(p); G.pickTick(p); G.sheatheTick(p); });
-    if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => { slowTick(p); G.defendTick(p); G.zmeyTick(p); G.toldTick(p); });
+    if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => { slowTick(p); G.defendTick(p); G.zmeyTick(p); G.dniTick(p); G.toldTick(p); });
     if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); safe('подземията', G.dungeonTick); safe('снимките на героите', G.heroTick); }
     safe('пробните играчи', G.botTick); if (ledger) safe('дневника на златото', () => ledger.settle('tick'));
     if (tickNo % (TICK_HZ * 10) === 0) safe('гробовете', G.graveTick);

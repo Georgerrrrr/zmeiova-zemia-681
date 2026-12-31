@@ -12,7 +12,7 @@ export function patLine(p, t, at) {
   const w = toplina(p.t, t); return [w > 0 ? T('Топлина на яйцето') : T('Яйцето е студено. Вървиш по-бавно'), w, w > 0.4 ? 'linear-gradient(90deg,#c0461a,#ffb04a)' : 'linear-gradient(90deg,#26406a,#8fc8ff)'];
 }
 export function createPat({ state }) {
-  const say = h('span', { class: 'rs' }), fill = h('i'), bar = h('div', { class: 'rh' }, fill), el = h('div', { class: 'ritm', hidden: true, style: { top: '21%', bottom: 'auto' } }, say, bar); let on = false;
+  const say = h('span', { class: 'rs' }), fill = h('i'), bar = h('div', { class: 'rh' }, fill), el = h('div', { class: 'ritm pat', hidden: true }, say, bar); let on = false;
   const now = () => { const m = state.me; return m?.put && !m.dead && !m.polet && !m.horo ? patLine(m.put, state.serverTime(), state.pos) : null; };
   function frame() { const l = now(); if (!l) { on = false; setShown(el, false); return; } requestAnimationFrame(frame); setText(say, l[0]); setShown(bar, !!l[2]); if (l[2]) { if (fill.style.background !== l[2] && fill.dataset.c !== l[2]) { fill.dataset.c = l[2]; fill.style.background = l[2]; } fill.style.transform = `scaleX(${Math.max(0, Math.min(1, l[1]))})`; } }
   return { el, tick() { if (on || !now()) return; on = true; setShown(el, true); frame(); } };

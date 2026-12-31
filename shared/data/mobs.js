@@ -185,6 +185,7 @@ const TRAVELERS = [
   // Първата нощ (quests/nachalo.js): идват само с вълните
   mob('n_kentarh', 'Кентарх Прокъл', [3, 4], ['ongal'], 0, 'humanoid', ['#b82a2a', '#f0d070'], 'copper_ore:1:1-2 bread:0.6', { elite: true, xp: 0.3, hp: 1.1, dps: 0.6, as: 2.4, armor: 6, model: { weapon: 'sword', scale: 1.1 }, abilities: ab(['mob_slam', 12]) }),
   mob('n_konnik', 'Конник на Аспарух', [1, 5], ['ongal'], 0, 'humanoid', ['#8a3a2e', '#caa05a'], '', { behavior: 'neutral', ally: true, aggro: 0, leash: 400, xp: 0, gold: [0, 0], hp: 0.8, dps: 0.3, armor: 8, model: { weapon: 'sword', race: 'bulgar', sex: 'm' } }),
+  mob('n_stan', 'Жена от стана', [1, 5], ['ongal'], 0, 'humanoid', ['#a8583a', '#e8d8b0'], '', { behavior: 'neutral', ally: true, aggro: 0, leash: 400, xp: 0, gold: [0, 0], hp: 0.8, dps: 0.1, armor: 0, model: { race: 'bulgar', sex: 'f' } }),
   traveler('putnik_irna', 'Ирна с покъщнината', 5, 'ongal', ['#a8583a', '#e8d8b0'], { race: 'bulgar', sex: 'f' }),
   traveler('putnik_malka', 'Малка с кошницата', 3, 'ongal', ['#c8b080', '#a03028'], { sex: 'f', kid: true, scale: 0.68 }),
   traveler('putnik_kulin', 'Кулин Каменоделеца', 5.5, 'ludogorie', ['#8a7a60', '#c8b890'], { race: 'bulgar' }),

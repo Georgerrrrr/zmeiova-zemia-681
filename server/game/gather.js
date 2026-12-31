@@ -61,7 +61,7 @@ export function installGather(G) {
     // опитна ръка: до +50% вероятност за още едно
     if (items.length && nt.prof && Math.random() < G.profLevel(p, nt.prof) * 0.005) items[0].qty++;
     if (items.length && nt.prof === 'herbalism' && Math.random() < perk(p.race, 'extraHerb', 0)) items[0].qty++;
-    G.give(p, items); world.send(p, { t: 'loot', items, gold: 0, xp });
+    G.give(p, items); world.send(p, { t: 'loot', items, gold: 0, xp }); G.zmeyDid(p, 'gather');
     if (nt.prof) G.gainProf(p, nt.prof, nt.xp || 1);
     world.gainXp(p, xp);
   }
