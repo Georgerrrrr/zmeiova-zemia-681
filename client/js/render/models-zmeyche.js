@@ -119,8 +119,8 @@ const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export function zmeychePose(P, s, dt) {
   P.reset(); s.t += dt; const t = s.t, sl = smooth(0, 1, s.sleep), aw = 1 - sl, sit = smooth(0, 1, s.sit) * aw * (1 - s.run) * (1 - s.fly), run = s.run * aw * (1 - s.fly), fly = s.fly, joy = s.joy * aw, fear = s.fear * aw, sad = s.sad * aw;
   // --- поглед: очите стигат първи, главата след тях ---
-  s.look -= dt; if (s.look <= 0) { s.look = 0.9 + 2.8 * Math.abs(S(t * 37.7 + s.seed)); const wild = S(t * 91.3) > 0.1; s.gy = wild ? 0.75 * S(t * 53.1) : 0; s.gp = wild ? 0.22 * S(t * 23.7) : 0; s.tilt = S(t * 17.3) > 0.45 ? 0.30 * Math.sign(S(t * 71.9)) : 0; }
-  const free = (1 - run) * (1 - fly) * (1 - fear), wy = Math.max(-0.95, Math.min(0.95, s.lookY + s.gy * free * (1 - s.joy))) * aw, wp = Math.max(-0.55, Math.min(0.45, s.lookP + s.gp * free)) * aw; s.hy = damp(s.hy || 0, wy, 5.5, dt); s.hp = damp(s.hp || 0, wp, 5.5, dt); s.tl = damp(s.tl || 0, (s.tilt || 0) * free * aw, 5, dt);
+  s.look -= dt; if (s.look <= 0) { s.look = 0.9 + 2.8 * Math.abs(S(t * 37.7 + s.seed)); const wild = S(t * 91.3) > (s.calm ? 0.72 : 0.1); s.gy = wild ? 0.75 * S(t * 53.1) : 0; s.gp = wild ? 0.22 * S(t * 23.7) : 0; s.tilt = S(t * 17.3) > 0.45 ? 0.30 * Math.sign(S(t * 71.9)) : 0; }
+  const free = (1 - run) * (1 - fly) * (1 - fear), wy = Math.max(-0.95, Math.min(0.95, s.lookY + s.gy * free * (1 - s.joy))) * aw, wp = Math.max(-0.55, Math.min(0.45, s.lookP + s.gp * free)) * aw; s.hy = damp(s.hy || 0, wy, 5.5, dt); s.hp = damp(s.hp || 0, wp, 5.5, dt); s.tl = damp(s.tl || 0, (s.tilt || 0) * free * aw, 5, dt); if (s.ask != null) s.tl = damp(s.tl, s.ask * aw, 7, dt);
   const ey = Math.max(-0.42, Math.min(0.42, (wy - s.hy) * 0.9)), ep = Math.max(-0.30, Math.min(0.30, (wp - s.hp) * 0.9));
   // --- мигане ---
   s.blinkT -= dt; let bl = 0; if (s.blinkT < 0.17) { bl = S(Math.max(0, Math.min(1, 1 - s.blinkT / 0.17)) * Math.PI); if (s.blinkT <= 0) s.blinkT = Math.abs(S(t * 13.7)) < 0.18 ? 0.26 : 1.6 + 2.8 * Math.abs(S(t * 5.3)); }
