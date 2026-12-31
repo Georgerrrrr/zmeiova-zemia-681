@@ -11,6 +11,7 @@ import { POIS } from '../../../shared/geo.js';
 import { state } from '../core/state.js';
 import { landing, shiftAt, KAC } from '../core/kacane.js';
 import { POLET } from '../../../shared/polet.js';
+import { createMayka } from './entities-mayka.js';
 import * as THREE from 'three';
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, R = Math.random, clamp = (x, a, b) => x < a ? a : x > b ? b : x, lerp = (a, b, t) => a + (b - a) * t, sm = (a, b, x) => { x = clamp((x - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
 const ZM = BEASTS.zmey, BIG = 4.2, RIDE = 3.6, SEAT = [0, 0.335, 0.03], LOOK = { shape: 'zmey', id: 'zmeitsa', color: '#b04652', color2: '#ffc274', scale: 1 }, EK = 0.29, FIRES = new Set(['q_n_ogan', 'q_n_ime', 'q_n_polet', 'q_n_dar']), angd = (a) => Math.atan2(S(a), C(a));
@@ -29,6 +30,7 @@ export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, egg
       pose(dt, { flap = 1, tuck = 1, roar = 0, neck = 0 } = {}) { st.t += dt; st.flap = flap; st.roar = roar; const P = h.pose, B = P.def.ix; P.reset(); ZM.pose(P, st); if (tuck > 0) { for (const n of ['uFL', 'uFR', 'uRL', 'uRR']) if (B[n] !== undefined) P.addE(B[n], (n[1] === 'R' ? 1.15 : 0.95) * tuck, 0, 0); for (const n of ['fFL', 'fFR', 'fRL', 'fRR']) if (B[n] !== undefined) P.addE(B[n], (n[1] === 'R' ? 0.5 : -0.9) * tuck, 0, 0); } if (neck) for (let k = 0; k < 3; k++) if (B['n0' + k] !== undefined) P.addE(B['n0' + k], neck / 3, 0, 0); P.solve(); h.flush(); },
       drop() { parent.remove(m); h.dispose(); g.refs--; } };
   }
+  const cry = (n) => { try { globalThis.__game?.audio?.play?.(n, null, { gain: 0.9 }); } catch { /* без звук */ } }, mayka = createMayka({ scene, dragon, vfx, ents, self, shake, cry });
   const wind = (x, y, z, dx, dz, k) => { for (let i = 0; i < k * f1(); i++) { const a = R() * TAU, r = R() * 9, px = x + S(a) * r, pz = z + C(a) * r, g = heightAt(px, pz); vfx.emit(px, g + 0.15 + R() * 0.5, pz, S(a) * 3 + dx * 5, 0.5 + R() * 1.6, C(a) * 3 + dz * 5, ...(R() < 0.78 ? [vfx.SP.smoke, '#9a8a6a', 0.6, 2.4] : [vfx.SP.leaf, '#7c8a52', 0.13, 0.09]), 1.1 + R() * 0.8, { add: 0, a: 0.38, drag: 1.1 }); } };
   /** По ключове [сек, x, y, z]: плавна крива с истинската бързина между тях. */
   const keyed = (K, t) => { let i = 0; while (i < K.length - 2 && t > K[i + 1][0]) i++; const a = K[i], b = K[i + 1], h = b[0] - a[0], u = clamp((t - a[0]) / h, 0, 1), v = (n, j) => { const p = K[Math.max(0, n - 1)], q = K[Math.min(K.length - 1, n + 1)]; return (q[j] - p[j]) / (q[0] - p[0]); }, u2 = u * u, u3 = u2 * u; return [1, 2, 3].map((j) => (2 * u3 - 3 * u2 + 1) * a[j] + (u3 - 2 * u2 + u) * h * v(i, j) + (3 * u2 - 2 * u3) * b[j] + (u3 - u2) * h * v(i + 1, j)); };
@@ -59,8 +61,8 @@ export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, egg
   /** Погледът на играча се вдига след нея, най-много с 35 градуса; мишката му я отнема веднага. */
   function gaze(camera, dt, busy) {
     if (!fly) camera.getWorldDirection(cdir);
-    const w = fly && !busy ? sm(0.9, 2.2, fly.t) * (1 - sm(4.4, 6.2, fly.t)) : 0; gz = lerp(gz, w, 1 - Math.exp(-(busy ? 9 : 5) * dt)); if (gz < 0.004 || !fly) return;
-    camera.getWorldDirection(va); vb.copy(fly.d.m.position); vb.y += 1.1 * BIG; vb.sub(camera.position).normalize(); const a = va.angleTo(vb); if (a < 0.01) return; qa.setFromUnitVectors(va, vb); const k = Math.min(1, 0.62 / a) * 0.85 * gz; camera.quaternion.premultiply(new THREE.Quaternion().slerp(qa, k)); va.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position); camera.lookAt(va); // без накланяне настрани
+    const ey = mayka.eyeT, eye = !fly && ey < 5; const w = eye && !busy ? 0.8 * sm(0.2, 1.2, ey) * (1 - sm(2.6, 4.6, ey)) : fly && !busy ? sm(0.9, 2.2, fly.t) * (1 - sm(4.4, 6.2, fly.t)) : 0; gz = lerp(gz, w, 1 - Math.exp(-(busy ? 9 : 5) * dt)); if (gz < 0.004 || !fly && !eye) return;
+    camera.getWorldDirection(va); if (eye) mayka.eye(vb); else { vb.copy(fly.d.m.position); vb.y += 1.1 * BIG; } vb.sub(camera.position).normalize(); const a = va.angleTo(vb); if (a < 0.01) return; qa.setFromUnitVectors(va, vb); const k = Math.min(1, 0.62 / a) * 0.85 * gz; camera.quaternion.premultiply(new THREE.Quaternion().slerp(qa, k)); va.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position); camera.lookAt(va); // без накланяне настрани
   }
   /** Свалила го е: поглежда го, набира и си отива. */
   function leave(d, p, yaw) { gone.add({ d, x: p.x, y: p.y, z: p.z, yaw, t: 0 }); scene.add(d.m); }
@@ -129,5 +131,5 @@ export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, egg
   }
   function hatchEnd() { const k = hatch; if (!k) return; hatch = null; scene.remove(k.egg.mesh); k.egg.dispose(); k.eg.dispose(); if (k.p) { scene.remove(k.p.mesh, k.chip); k.p.dispose(); k.cg.refs--; } dark(); eggs.hold(false); zmey.place(self(), OGAN.x + S(k.yaw) * 0.7, OGAN.z + C(k.yaw) * 0.7, k.yaw); zmey.hold(self(), false); }
 
-  return { mount, flyby, gaze, hatch: hatchStart, hatchEnd, light, dark, get hatchAt() { return hatch?.t ?? -1; }, get flying() { return !!fly; }, setQuality(q) { Q = q; }, update(dt, cam, blob) { const n = performance.now(), r = (n - seenAt) / 1000; seenAt = n; if ((fly || hatch) && !globalThis.__stop && r > dt * 1.2 && r < 5) dt = Math.min(1.2, r); /* по часовника, заедно със звука */ time += dt; if (fly) flyTick(dt, blob); for (const G of gone) leaveTick(G, dt); fireTick(dt, cam); if (hatch) hatchTick(dt); } };
+  return { mount, flyby, gaze, hatch: hatchStart, hatchEnd, light, dark, get hatchAt() { return hatch?.t ?? -1; }, get flying() { return !!fly; }, mayka, setQuality(q) { Q = q; mayka.setQuality(q); }, update(dt, cam, blob) { const n = performance.now(), r = (n - seenAt) / 1000; seenAt = n; if ((fly || hatch) && !globalThis.__stop && r > dt * 1.2 && r < 5) dt = Math.min(1.2, r); /* по часовника, заедно със звука */ time += dt; if (fly) flyTick(dt, blob); for (const G of gone) leaveTick(G, dt); fireTick(dt, cam); mayka.update(dt, cam); if (hatch) hatchTick(dt); } };
 }
