@@ -6,7 +6,7 @@ import { QUESTS } from '../shared/data/index.js';
 import { POIS, heightAt, inSafeZone, isWalkable, waterAt } from '../shared/world.js';
 import { KACANE, KOPIE, LYUSPI, OGAN, OGNISHTA, PATEKA, SARTSE, TOPLO, sartse, spotOf, toplina } from '../shared/nachalo.js';
 import { POLET, poletPose } from '../shared/polet.js';
-import { GNEZDO } from '../shared/rebra.js';
+import { GNEZDO, spineZ } from '../shared/rebra.js';
 import { cleanZmeyche, drawTint, sofiaDay } from '../server/game/zmeyche.js';
 import { cleanHero } from '../server/game/heroes.js';
 import { shownTime } from '../client/js/core/chas.js';
@@ -120,6 +120,9 @@ test('сърцето: на тъмно вятърът връща в заслон�
   put(w, p, S[1].x, S[1].z); w.run(600); assert.equal(prog(p), 'q_n_sartse:1'); w.run(7000); assert.ok(Math.hypot(p.x - S[1].x, p.z - S[1].z) < 0.1, 'в заслона е тихо');
   until(w, () => sartse(w.clock.t).lit && sartse(w.clock.t).k < 0.1); put(w, p, S[1].x + 5, S[1].z); w.run(2500); assert.ok(p.x > S[1].x + 4, 'на светло не духа'); w.run(2500); assert.ok(Math.abs(p.x - S[1].x) < 0.1); assert.equal(prog(p), 'q_n_sartse:1');
   for (const i of [2, 3, 4]) { put(w, p, S[i].x, S[i].z); w.run(600); } assert.equal(prog(p), 'q_n_kopie:0'); assert.deepEqual(evs(c, 'udar').map((e) => e.n), [1, 2, 3, 4]);
+});
+test('сърцето: и с метър и половина в секунда се минава (слаб компютър)', () => {
+  const { w, c } = at('q_n_sartse', [0]), { p } = c, S = SARTSE.stops; put(w, p, S[0].x, S[0].z); let ms = 0; for (; ms < 180e3 && prog(p) !== 'q_n_kopie:0'; ms += 50) w.run(50, () => { const x = p.x + 0.075; put(w, p, x, spineZ(x)); }); assert.equal(prog(p), 'q_n_kopie:0'); assert.ok(ms < 150e3, String(ms));
 });
 test('майката: тичането я плаши, бавното не; копието иска 3 секунди на място; двама вадят своето', () => {
   const { w, c } = at('q_n_kopie', [0]), { p } = c, hp = p.hp, B = KOPIE.back, go = (v, ms) => { const d = Math.hypot(KOPIE.x - p.x, KOPIE.z - p.z); w.run(ms, () => { const l = Math.hypot(KOPIE.x - p.x, KOPIE.z - p.z); if (l < 0.3) return; const s = v * 0.05; p.x += (KOPIE.x - p.x) / l * s; p.z += (KOPIE.z - p.z) / l * s; p.y = GNEZDO.y; }); return d; };
