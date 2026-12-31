@@ -1,6 +1,6 @@
 // Теченията на въздуха за езда на змея (docs/ЕЗДА.md): топли стълбове и въздушни реки. Чиста функция, еднаква за сървъра, клиента и рисуването.
 // Местата са измислени, но следват земята: огньове, огрени скали, Дунав, брега, подножието на Хемус, дефилето на Искър.
-import { POIS, RIVER_PATHS, heightAt, waterAt } from './world.js';
+import { POIS, RIVER_PATHS, heightAt, waterAt, boundaryDist } from './world.js';
 import { OGAN } from './nachalo.js';
 import { dayFraction } from './constants.js';
 import { smooth, clamp } from './noise.js';
@@ -18,13 +18,15 @@ export const STULBOVE = [
   ...[['altar_madara', -30, 24], ['altar_kaliakra', 0, 20], ['altar_botev', 0, 40], ['altar_trajan', 0, 24], ['altar_musala', 0, 44], ['altar_dyavolsko', 0, 24], ['vihren', 0, 40], ['vitosha', 0, 40], ['rila_lakes', 34, 30], ['belogradchik', 0, 24], ['perperikon', 0, 24], ['beglik_tash', 0, 0], ['pobiti_kamani', 0, 0]].map(([id, x, z]) => S(id, P(id, x, z), 42, 185, 6.8, true)),
 ];
 
-const bed = (id, from, to, h) => { const r = RIVER_PATHS.filter((q) => q.id === id).sort((a, b) => b.p.length - a.p.length)[0].p, near = ([x, z]) => r.reduce((b, q, i) => (Math.hypot(q[0] - x, q[1] - z) < Math.hypot(r[b][0] - x, r[b][1] - z) ? i : b), 0), a = near(from), b = near(to), n = Math.max(2, Math.round(Math.abs(b - a) / 26)); return Array.from({ length: n + 1 }, (_, k) => { const q = r[Math.round(a + (b - a) * k / n)]; return [q[0], q[1], h]; }); };
+/** Дунав е самата граница: точката се дърпа навътре, докато реката цяла е в света. */
+const inward = ([x, z]) => { for (let k = 0; k < 40 && boundaryDist(x, z) < 45; k++) { const e = 12, gx = boundaryDist(x + e, z) - boundaryDist(x - e, z), gz = boundaryDist(x, z + e) - boundaryDist(x, z - e), l = Math.hypot(gx, gz); if (l < 1e-6) z += 6; else { x += gx / l * 6; z += gz / l * 6; } } return [x, z]; };
+const bed = (id, from, to, h) => { const r = RIVER_PATHS.filter((q) => q.id === id).sort((a, b) => b.p.length - a.p.length)[0].p, near = ([x, z]) => r.reduce((b, q, i) => (Math.hypot(q[0] - x, q[1] - z) < Math.hypot(r[b][0] - x, r[b][1] - z) ? i : b), 0), a = near(from), b = near(to), n = Math.max(2, Math.round(Math.abs(b - a) / 26)); let L = Array.from({ length: n + 1 }, (_, k) => r[Math.round(a + (b - a) * k / n)].slice(0, 2)); for (let m = 0; m < 24; m++) L = (m % 2 ? L : L.map(inward)).map((q, i) => { const c = L[Math.max(0, i - 1)], d = L[Math.min(n, i + 1)]; return [(c[0] + 2 * q[0] + d[0]) / 4, (c[1] + 2 * q[1] + d[1]) / 4]; }); return L.map((q) => [q[0], q[1], h]); }; // завоите са заоблени: змеят не може да свие като вода
 /** Въздушна река: точки [x, z, височина над земята], r полуширина, v скорост. loop: затворен кръг. */
 const LINES = [
-  { id: 'rebra', r: 21, v: 11, loop: true, p: [[O.x - 10, O.z - 4, 62], [O.x + 82, O.z - 6, 44], [O.x + 148, O.z - 12, 20], [O.x + 205, O.z - 12, 14], [O.x + 262, O.z - 8, 22], [3872, -3835, 52], [3950, -3796, 72], [4046, -3834, 80], [4062, -3930, 80], [3972, -3990, 72], [3850, -4014, 62], [3724, -4010, 56], [3610, -3966, 60]] },
+  { id: 'rebra', r: 21, v: 11, loop: true, p: [[O.x - 62, O.z - 30, 62], [O.x - 30, O.z + 26, 62], [O.x + 60, O.z + 22, 48], [O.x + 148, O.z - 12, 20], [O.x + 205, O.z - 12, 14], [O.x + 262, O.z - 8, 22], [3872, -3835, 52], [3950, -3796, 72], [4046, -3834, 80], [4062, -3930, 80], [3972, -3990, 72], [3850, -4014, 62], [3724, -4014, 56], [3590, -4000, 60]] },
   { id: 'liman', r: 24, v: 11, p: [[O.x + 20, O.z + 40, 56], [3560, -3770, 40], [3590, -3680, 46], [3690, -3600, 52], [3740, -3480, 60], [3660, -3380, 66], [3540, -3350, 60]] },
   // голямата обиколка: брегът на юг, Хемус на запад, Искър на север, Дунав обратно до Онгъл
-  { id: 'bryag', r: 34, v: 13, p: [[3690, -3560, 60], [3860, -3200, 66], [3990, -2800, 66], [3970, -2400, 62], [3890, -2000, 62], [3780, -1500, 62], [3750, -1000, 62], [3650, -500, 66], [3430, -170, 76], [3120, -40, 66], [2830, 170, 58], [2810, 480, 56], [2740, 820, 58], [2530, 1160, 60], [2330, 1420, 60], [2060, 1580, 66]] },
+  { id: 'bryag', r: 34, v: 13, p: [[3690, -3560, 60], [3860, -3200, 66], [3990, -2800, 66], [3970, -2400, 62], [3890, -2000, 62], [3780, -1500, 62], [3750, -1000, 62], [3650, -500, 66], [3370, -190, 76], [3120, -40, 66], [2830, 170, 58], [2810, 480, 56], [2740, 820, 58], [2530, 1160, 60], [2330, 1420, 60], [2060, 1580, 66]] },
   { id: 'hemus', r: 36, v: 13, p: [[2450, 1130, 66], [2080, 1040, 70], [1500, 960, 76], [900, 1080, 80], [300, 1150, 80], [-300, 1180, 80], [-800, 1240, 80], [-1300, 1200, 84], [-1900, 1190, 84], [-2560, 1010, 80], [-3140, 1010, 76], [-3440, 1120, 70]] },
   { id: 'iskar', r: 28, v: 13, p: bed('iskar', [-3390, 1300], [-1960, -700], 46) },
   { id: 'dunav', r: 34, v: 13, p: [...bed('danube', [-4113, -998], [3440, -3780], 50), [O.x - 40, O.z + 60, 62]] },
