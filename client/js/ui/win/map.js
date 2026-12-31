@@ -191,7 +191,7 @@ export default {
     return {
       el: body,
       open(o) {
-        sel = null; fq = null; hot = null; era.textContent = eraText(); fold(innerWidth < 760 || !o?.quest && store.get('map.bare', false)); size(); z = innerWidth < 620 ? vh / MH : 0; center(here().x, here().z); select(null); if (o?.quest) focus(o.quest); else if (o?.poi) { const s = ['city', 'boss', 'place'].flatMap((k) => SPOTS[k]).find((q) => q.id === o.poi); if (s) go(s); }
+        sel = null; fq = null; hot = null; era.textContent = eraText(); fold(innerWidth < 760 || !o?.quest && store.get('map.bare', false)); size(); z = innerWidth < 620 ? vh / MH : 0; center(here().x, here().z); select(null); if (o?.quest) focus(o.quest); else if (o?.poi) { const s = ['city', 'boss', 'place'].flatMap((k) => SPOTS[k]).find((q) => q.id === o.poi); if (s) { setMark({ key: s.key, name: s.name, x: s.x, z: s.z }); go(s); } }
         const fresh = takeFresh(); clear = fresh ? 0 : 1; t0 = 0; mapArt().then((a) => { art = a; dirty = true; }); document.fonts?.load?.('16px Madara').then(() => { dirty = true; });
       },
       close() { hot = null; clear = 1; },

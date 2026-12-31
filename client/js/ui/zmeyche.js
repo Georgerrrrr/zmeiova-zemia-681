@@ -24,7 +24,7 @@ export function litse(tint, stage = 1) {
 export function createZnak(ctx) {
   const { state, tips } = ctx, face = h('span', { class: 'zf' }), el = h('button', { class: 'znak', hidden: true, onclick: () => ctx.toggle('zmeyche') }, face, h('i', { class: 'zt' })); let sig = '';
   const name = () => state.me?.zmeyche?.name || T('Твоето змейче');
-  tips.attach(el, () => state.me?.zmeyche ? h('div', { class: 'card' }, h('h4', null, name()), state.me.zmeyche.cared ? null : h('p', { class: 'dim' }, T('Радва се, че си тук.'))) : null);
+  tips.attach(el, () => state.me?.zmeyche && !state.isTouch ? h('div', { class: 'card' }, h('h4', null, name()), state.me.zmeyche.cared ? null : h('p', { class: 'dim' }, T('Радва се, че си тук.'))) : null);
   return { el, tick() {
     const z = state.me?.zmeyche; setShown(el, !!z); if (!z) { sig = ''; return; }
     const s = z.tint + '/' + z.stage; if (s !== sig) { sig = s; fill(face, litse(z.tint, z.stage)); } setClass(el, 'wait', !z.cared); setAttr(el, 'aria-label', name());

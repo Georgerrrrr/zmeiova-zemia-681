@@ -5,7 +5,6 @@ import { POIS } from '../../../shared/geo.js';
 import { h, fill, btn, ico, svgEl, setText, setShown, setAttr } from '../dom.js';
 import { STEPS, litse } from '../zmeyche.js';
 import { poiName } from '../names.js';
-import { setMark } from '../mapsigns.js';
 import { T } from '../../i18n/index.js';
 
 const NAKIT = { d_sledi: ['claw', '#d8c0a0'], d_kamacheta: ['leaf', '#8fc45a'], d_oblatsi: ['feather', '#f2efe6'], d_pazach: ['thread', '#e0523e'], d_patishta: ['horse', '#c9ced6'], d_ritam: ['bell', '#ffd35a'], d_vartove: ['ring', '#b8b2a6'], d_ogledalo: ['pearl', '#6fb4f0'], d_bilki: ['herb', '#7fcf7a'], d_ehoto: ['horn', '#e6d3a8'], d_smelost: ['fang', '#f4ead2'], d_svatba: ['daisy', '#ffe08a'], d_granitsi: ['oak', '#a8c05a'], d_grea: ['gem', '#f5a13a'], d_vrah: ['feather_eagle', '#c79a6a'] };
@@ -24,7 +23,7 @@ export const zmeyche = {
     const nameT = h('span'), name = h('button', { class: 'zmname', title: T('Смени името'), onclick: () => ctx.open('ime') }, nameT, svgEl('<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20L5 15.500L16 4.500L19.500 8L8.500 19Z"/></svg>'));
     const nrav = h('p', { class: 'zmnrav' }), worn = h('span', { class: 'zmworn', hidden: true }), wait = h('span', { class: 'zmwait' }), box = h('div', { class: 'zmbox', role: 'img' }, wait), motes = h('div', { class: 'zmmotes', 'aria-hidden': 'true' }), note = h('p', { class: 'zmnote', role: 'status', hidden: true }), trayEl = h('div', { class: 'zmtray', hidden: true });
     const treat = h('small'), pet = btn(T('Погали'), () => care('gali'), 'gold'), feed = btn(T('Нахрани'), () => care('hrani')), deco = btn(T('Украси'), () => { tray = !tray; pick = null; render(); }); feed.append(treat); for (const b of [pet, feed, deco]) b.classList.add('zmb');
-    const stage = h('div', { class: 'zmst' }, h('div', { class: 'zmhead' }, name, nrav), box, motes, worn, note, trayEl), acts = h('div', { class: 'zmacts' }, pet, feed, deco);
+    const head = h('div', { class: 'zmhead' }, name, nrav), stage = h('div', { class: 'zmst' }, head, box, motes, worn, note, trayEl), acts = h('div', { class: 'zmacts' }, pet, feed, deco);
     function say(t) { clearTimeout(noteT); setText(note, t); setShown(note, true); noteT = setTimeout(() => setShown(note, false), 3600); }
     function puff(how) {
       for (let i = 0; i < 7; i++) { const n = h('i', { style: { left: 30 + Math.random() * 40 + '%', top: 34 + Math.random() * 26 + '%', '--x': Math.round(Math.random() * 60 - 30) + 'px', animationDelay: i * 0.07 + 's' } }); motes.append(n); setTimeout(() => n.remove(), 1900); }
@@ -53,7 +52,7 @@ export const zmeyche = {
         if (!D) return fill(day, h('h4', null, T('Днешното приключение')), h('p', null, T('Още го измисля. Ще ти каже, като тръгнете.')));
         if (e.done) return fill(day, h('small', null, T('Днешното приключение')), h('h4', null, D.name), h('p', null, D.done));
         fill(day, h('small', null, T('Днешното приключение')), h('h4', null, D.name), h('p', null, D.text), e.n ? h('span', { class: 'zmbar', role: 'img', 'aria-label': T('Стигнахте до {n} от {of}', { n: e.n, of: e.of }) }, h('i', { style: { '--v': Math.min(1, e.n / Math.max(1, e.of)).toFixed(3) } })) : null,
-          q.hide ? h('div', { class: 'zmgo' }, h('p', { class: 'dim' }, T('Сега се е скрило. Покажи го и тръгвайте.')), btn(T('Покажи го'), () => net.send({ t: 'zmeyche', op: 'show' }), 'small')) : P ? h('div', { class: 'zmgo' }, btn(T('Покажи къде'), () => { setMark({ key: 'p:' + e.poi, name: P.name, x: P.x, z: P.z }); ctx.open('map', { poi: e.poi }); }, '', 'map'), h('span', { class: 'dim' }, poiName(e.poi))) : h('p', { class: 'dim' }, FREE[D.do] || ''));
+          q.hide ? h('div', { class: 'zmgo' }, h('p', { class: 'dim' }, T('Сега се е скрило. Покажи го и тръгвайте.')), btn(T('Покажи го'), () => net.send({ t: 'zmeyche', op: 'show' }), 'small')) : P ? h('div', { class: 'zmgo' }, btn(T('Покажи къде'), () => ctx.open('map', { poi: e.poi }), '', 'map'), h('span', { class: 'dim' }, poiName(e.poi))) : h('p', { class: 'dim' }, FREE[D.do] || ''));
       });
     }
     // ---------- украсите ----------
@@ -64,12 +63,12 @@ export const zmeyche = {
     }
     function render() {
       const q = z(); if (!q) return ctx.close('zmeyche'); setText(nameT, q.name || T('Дай му име')); setAttr(box, 'aria-label', q.name || T('Твоето змейче'));
-      once('nrav', q.nrav, () => { const L = (q.nrav || []).filter((k) => Object.hasOwn(NRAVI, k)).map((k) => NRAVI[k]); fill(nrav, L[0] ? [h('b', null, L.map((n) => n.name).join(' · ')), ' ', h('span', null, L[0].text)] : h('span', null, T('Тепърва се опознавате. Гледа те и се учи от теб.'))); });
+      once('nrav', q.nrav, () => { const L = (q.nrav || []).filter((k) => Object.hasOwn(NRAVI, k)).map((k) => NRAVI[k]); fill(nrav, L[0] ? [h('b', null, L.map((n) => n.name).join(' · ')), h('span', null, L[0].text)] : h('span', null, T('Тепърва се опознавате. Гледа те и се учи от теб.'))); });
       setText(treat, q.hrana ? q.hrana : ''); setShown(treat, !!q.hrana); roadR(q); dayR(q); trayR(q); pv?.days(q.days | 0);
     }
     function live() {
       const q = z(), my = ++gen; once('wait', q.tint + '/' + q.stage, () => fill(wait, litse(q.tint, q.stage)));
-      import('../../render/zmeyche-preview.js').then((m) => { if (my !== gen) return; pv = m.zmeychePreview(box, { tint: q.tint, days: q.days | 0, quality: state.settings.quality, small: !!state.isTouch, onTap: () => care('gali'), onReady: () => { if (my === gen) box.classList.add('ready'); } }); }).catch((e) => console.warn('[ui] без живо змейче:', e.message)); // остава рисуваното лице
+      import('../../render/zmeyche-preview.js').then((m) => { if (my !== gen) return; pv = m.zmeychePreview(box, { tint: q.tint, days: q.days | 0, quality: state.settings.quality, small: !!state.isTouch, onTap: () => care('gali'), headroom: () => (head.offsetWidth < stage.clientWidth ? 0 : head.offsetHeight + 6), onReady: () => { if (my === gen) box.classList.add('ready'); } }); }).catch((e) => console.warn('[ui] без живо змейче:', e.message)); // остава рисуваното лице
     }
     return {
       el: h('div', { class: 'zmbody' }, stage, acts, h('div', { class: 'zmside scroll' }, h('section', null, road, roadT), day)),

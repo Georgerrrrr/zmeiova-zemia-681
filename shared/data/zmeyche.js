@@ -8,7 +8,7 @@ export const ETAPI = byId([
   { id: 'e3', stage: 3, day: 5, name: 'Носи и намира', text: 'Мъкне камъчета и души земята за скрити неща.', can: ['krile', 'ime', 'iskra', 'nosi', 'nyuh'] },
   { id: 'e4', stage: 4, day: 7, name: 'Юноша', text: 'Пробиха първите шипчета. Вече не се побира в скута.', can: ['krile', 'ime', 'iskra', 'nosi', 'nyuh', 'shipove'] },
   { id: 'e5', stage: 5, day: 14, name: 'Лети до теб', text: 'Сянката му върви до твоята.', can: ['krile', 'ime', 'iskra', 'nosi', 'nyuh', 'shipove', 'leti'] },
-  { id: 'e6', stage: 6, day: 21, name: 'Горд змей', text: 'Навежда гръб и чака да се качиш.', can: ['krile', 'ime', 'iskra', 'nosi', 'nyuh', 'shipove', 'leti', 'ezda'] },
+  { id: 'e6', stage: 6, day: 21, name: 'Горд змей', text: 'Гледа далеч като змей, а после пак слага глава в ръката ти.', can: ['krile', 'ime', 'iskra', 'nosi', 'nyuh', 'shipove', 'leti', 'ezda'] },
 ]);
 /** Нравът идва от това, което правиш, докато змейчето е с теб. */
 export const NRAVI = byId([
