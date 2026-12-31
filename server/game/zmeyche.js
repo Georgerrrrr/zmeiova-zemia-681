@@ -82,9 +82,9 @@ export function installZmeyche(G) {
     kopie(p, o, a, i) {
       if (!tiho(p)) { p.step = null; p.stopAt = 0; return; } const s = p.step, t = world.now; p.step = { x: p.x, z: p.z, t }; const d = s ? Math.hypot(p.x - s.x, p.z - s.z) : 0;
       if (s && t > s.t && d / (t - s.t) * 1000 > KOPIE.fast) { p.stopAt = 0; push(p, KOPIE.back, 'plashi', 0); return world.toast(p, tx('Тичането я плаши. Върви бавно.'), 'info'); }
-      if (Math.hypot(p.x - KOPIE.x, p.z - KOPIE.z) > KOPIE.reach || p.y < KOPIE.y - 1 || d > 0.8) p.stopAt = 0; else if (!p.stopAt) p.stopAt = t; else if (t - p.stopAt >= KOPIE.hold) { p.stopAt = 0; got(p, a, i); put(p, 'kopie', 0, KOPIE); world.toast(p, tx('Копието излезе. Тя наведе глава.'), 'level'); }
+      if (Math.hypot(p.x - KOPIE.x, p.z - KOPIE.z) > KOPIE.reach || p.y < KOPIE.y - 1 || d > 0.8) p.stopAt = 0; else if (!p.stopAt) p.stopAt = t; else if (t - p.stopAt >= KOPIE.hold) { p.stopAt = 0; got(p, a, i); put(p, 'kopie', 0, KOPIE); world.toast(p, tx('Копието излезе. Тя наведе глава.'), 'info'); }
     },
-    toplo(p, o, a, i, n) { const c = spotOf(o, POIS_, n); if (Math.hypot(p.x - c.x, p.z - c.z) >= c.radius) p.stopAt = 0; else if (!p.stopAt) p.stopAt = world.now; else if (world.now - p.stopAt >= TOPLO.stop) { p.stopAt = 0; p.warmAt = world.now; got(p, a, i, n + 1); put(p, 'ognishte', n, c); world.toast(p, tx('Огнището пламна. Яйцето изписука.'), 'level'); } },
+    toplo(p, o, a, i, n) { const c = spotOf(o, POIS_, n); if (Math.hypot(p.x - c.x, p.z - c.z) >= c.radius) p.stopAt = 0; else if (!p.stopAt) p.stopAt = world.now; else if (world.now - p.stopAt >= TOPLO.stop) { p.stopAt = 0; p.warmAt = world.now; got(p, a, i, n + 1); put(p, 'ognishte', n, c); world.toast(p, tx('Огнището пламна. Яйцето изписука.'), 'info'); } },
   };
   /** Какво да се рисува по пътя: {k, n, t, h} или null. */
   function putOf(p, egg) {
@@ -106,7 +106,7 @@ export function installZmeyche(G) {
       q.objectives.forEach((o, i) => {
         if (a.progress[i] >= need(o) || o.after && !prior(q, a, i)) return;
         if (Object.hasOwn(STEP, o.kind)) STEP[o.kind](p, o, a, i, a.progress[i] || 0);
-        else if (o.kind === 'take') { const c = POIS_[o.poi], in_ = Math.hypot(p.x - c.x, p.z - c.z) < c.radius && p.y >= (c.up ?? -1e9); if (!in_) p.nestAt = 0; else if (!p.nestAt) p.nestAt = world.now; else if (world.now - p.nestAt >= o.sec * 1000) { p.nestAt = 0; p.ogan = 0; p.warmAt = world.now; got(p, a, i); put(p, 'otlita', 0, KOPIE); world.toast(p, tx('Яйцето е топло и бие в ръцете ти.'), 'level'); } }
+        else if (o.kind === 'take') { const c = POIS_[o.poi], in_ = Math.hypot(p.x - c.x, p.z - c.z) < c.radius && p.y >= (c.up ?? -1e9); if (!in_) p.nestAt = 0; else if (!p.nestAt) p.nestAt = world.now; else if (world.now - p.nestAt >= o.sec * 1000) { p.nestAt = 0; p.ogan = 0; p.warmAt = world.now; got(p, a, i); put(p, 'otlita', 0, KOPIE); world.toast(p, tx('Яйцето е топло и бие в ръцете ти.'), 'info'); } }
         else if (p.combatUntil > world.now) p.fireAt = 0;
         else if (o.kind === 'hatch') { if (!near(p, o)) p.fireAt = 0; else if (!p.fireAt) p.fireAt = world.now; else if (world.now - p.fireAt >= 3000) { p.fireAt = 0; egg = null; got(p, a, i); hatch(p); } }
         else if (o.kind === 'polet' && near(p, o)) { p.awake ||= world.now - SEE; const t = world.now - p.awake; if (t >= SEE && (p.zmeyche?.name || p.later || t >= WAIT_NAME)) { const ms = G.poletStart(p); if (ms) { got(p, a, i); scene(p, 'n_polet', ms); } } } // брои се от тръгването: прекъсната връзка не го връща
