@@ -1,8 +1,10 @@
 // Ездата при играча: клавиши, мишка и палец → вход за letiStep, предвиждане, камера. Числата за усещането са в shared/letene.js.
 import { LETI, letiStep, namestiKaca, novo, wrap } from '../../../shared/letene.js';
 import { vyatar } from '../../../shared/vyatar.js';
-import { boundaryDist, colliderAt, heightAt, isWalkable, waterAt } from '../../../shared/world.js';
-import { groundAt, step, townNear } from './physics.js';
+import { doKraya, prechki } from '../../../shared/prechki.js';
+import { boundaryDist, heightAt, isWalkable, waterAt } from '../../../shared/world.js';
+import { MOBS } from '../../../shared/data/mobs.js';
+import { groundAt, step } from './physics.js';
 
 /** Обичайният лек наклон на камерата е „право напред“; около него има малко място, в което височината се пази. */
 const REST = 0.28, DEAD = 0.07, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), ease = (k, dt) => 1 - Math.exp(-k * dt);
@@ -12,15 +14,15 @@ export const pogled = (pitch) => { const d = REST - pitch; return clamp(Math.sig
 export function createEzda({ state, input, cam, body, ents, net, bus, now, srvNow }) {
   let s = null, sent = 0, scene = 0, kam = null, wantOff = false, looked = -1e9, wake = 0; const off = { x: 0, y: 0, z: 0 }, lag = { x: 0, y: 0, z: 0 };
   const me = () => state.me, calm = () => !!state.settings.calmCam;
-  /** Земята отдолу заедно с покривите и стените: змеят ги прескача, вместо да мине през тях. */
-  const ground = (x, z) => { let g = heightAt(x, z); for (const c of townNear(x, z)) { if (!c.h || c.low != null) continue; const t = c.base + c.h; if (t > g && t < g + 40 && colliderAt(x, z, 1.2)) g = t; } return g; };
+  const n = { x: 0, z: 0 }, hits = (x, z, y, m) => prechki(x, z, 7, y, state.nodesDown).some((o) => o.y0 < y + 5 && doKraya(o, x, Math.max(y, o.y0), z, n) < m);
+  /** Където ще кацаме, няма враг наблизо. */
+  const quiet = () => { const foes = [...state.ents.values()].filter((e) => e.kind === 'mob' && !e.dead && !e.escort && e.owner == null && MOBS[e.mob]?.behavior === 'hostile'); return (x, z) => !foes.some((e) => Math.hypot(e.x - x, e.z - z) < 24); };
   const env = {
-    ground, water: waterAt, edge: boundaryDist, wind: (x, y, z) => { const w = vyatar(x, y, z, srvNow()); env.kind = w.kind; return w; }, wake: 0, kind: null, kaca: (x, z) => isWalkable(x, z) && ground(x, z) < heightAt(x, z) + 0.3, // не върху покрив или кула
+    ground: heightAt, water: waterAt, prechki: (x, z, r, y) => prechki(x, z, r, y, state.nodesDown), edge: boundaryDist, wind: (x, y, z) => { const w = vyatar(x, y, z, srvNow()); env.kind = w.kind; return w; }, wake: 0, kind: null, kaca: (x, z) => isWalkable(x, z) && !hits(x, z, heightAt(x, z) + 0.5, 1.6), // не в дърво, стена или покрив
     hodi(q, vx, vz, dt) { const up = q.up; body.x = q.x; body.y = q.y; body.z = q.z; body.vy = up; body.grounded = up <= 0 && q.y <= groundAt(q.x, q.z, q.y) + 0.06; body.lift = 0; body.under = false; step(body, vx, vz, dt); q.x = body.x; q.y = body.y; q.z = body.z; q.up = body.grounded || body.swimming ? 0 : body.vy; },
   };
-  const walk = { ...env, get wake() { return 0; } }; walk.ground = heightAt; // на земята покривите и стените са препятствия, а не под
-  const airEnv = env;
 
+  const place = () => { const q = quiet(), wide = (x, z) => q(x, z) && !hits(x, z, heightAt(x, z) + 0.5, 3.2); return namestiKaca(env, s.x, s.z, 90, wide) || namestiKaca(env, s.x, s.z, 140, q) || namestiKaca(env, s.x, s.z); };
   function begin() {
     const p = state.pos; s = novo(p.x, p.y, p.z, p.yaw); s.was = !!(input.on('jump') || input.held.jump); scene = 0; kam = null; wantOff = false; wake = 0; Object.assign(off, { x: 0, y: 0, z: 0 }); Object.assign(lag, off);
     state.ezda = { s, takt: 0, kind: null, first: false }; bus.emit('ezda', { on: true });
@@ -48,7 +50,7 @@ export function createEzda({ state, input, cam, body, ents, net, bus, now, srvNo
     get on() { return !!me()?.yz && !me().dead; }, get air() { return !!s && s.mode !== 'ground' || me()?.yz === 2; }, get s() { return s; },
     toggle() { if (me()?.yz) return api.off(); if (api.can() && !me().dead) net.send({ t: 'yazdi', op: 'kachi' }); },
     /** X: на земята слиза; високо змеят сам намира равно място. */
-    off() { if (!s) return; if (s.mode === 'ground') return net.send({ t: 'yazdi', op: 'slez' }); wantOff = true; net.send({ t: 'yazdi', op: 'slez' }); kam = namestiKaca(airEnv, s.x, s.z); },
+    off() { if (!s) return; if (s.mode === 'ground') return net.send({ t: 'yazdi', op: 'slez' }); wantOff = true; net.send({ t: 'yazdi', op: 'slez' }); kam = place(); },
     look() { looked = now(); },
     correct(m) { if (!s) return false; const d = Math.hypot(m.x - s.x, m.y - s.y, m.z - s.z); if (d < 60) { off.x += s.x - m.x; off.y += s.y - m.y; off.z += s.z - m.z; } else Object.assign(off, { x: 0, y: 0, z: 0 }); s.x = m.x; s.y = m.y; s.z = m.z; if (d < 60 && s.sp > 0) s.sp *= 0.9; return true; },
     /** → true: този кадър е на ездата. */
@@ -56,7 +58,7 @@ export function createEzda({ state, input, cam, body, ents, net, bus, now, srvNo
       if (!api.on) { if (s) end(); return false; } if (!s) begin(); const m = me(), p = state.pos;
       if (scene > now()) { state.ezda.first = true; return true; } state.ezda.first = false;
       let i = keys(dt, typing); if (m.kaca) { const left = (m.kaca - srvNow()) / 1000; i = wantOff && kam ? { yaw: s.yaw, kam } : { yaw: s.yaw, land: Math.max(0.1, wantOff ? 6 : left) }; }
-      wake += (wakeOf() - wake) * ease(1.5, dt); env.wake = wake; const was = s.mode; letiStep(s, i, s.mode === 'ground' ? walk : airEnv, dt);
+      wake += (wakeOf() - wake) * ease(1.5, dt); env.wake = wake; const was = s.mode; letiStep(s, i, env, dt);
       if (s.mode === 'ground' && was !== 'ground') { bus.emit('ezdaKaca', { x: s.x, y: s.y, z: s.z }); if (wantOff) { flush(now()); net.send({ t: 'yazdi', op: 'slez' }); } } if (s.mode === 'air' && was === 'ground') bus.emit('ezdaIzlita', {});
       const k = ease(7, dt); off.x -= off.x * k; off.y -= off.y * k; off.z -= off.z * k;
       Object.assign(p, { x: s.x + off.x, y: s.y + off.y, z: s.z + off.z, yaw: s.yaw }); Object.assign(body, { x: s.x, y: s.y, z: s.z, vx: 0, vz: 0, vy: 0, ax: 0, az: 0, grounded: s.mode === 'ground', swimming: false, under: false, lift: 0 });

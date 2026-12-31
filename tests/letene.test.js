@@ -61,3 +61,16 @@ test('над вода не каца, а се плъзга ниско; прину
   const sea = { ground: () => -9, water: () => 0 }, s = vis(3, 14); fly(s, () => ({}), 20, sea); assert.equal(s.mode, 'air'); assert.ok(s.y > 0.5 && s.y < 3, 'на ' + s.y); assert.equal(namestiKaca(sea, 0, 0), null);
   const k = vis(70); let at = 0; fly(k, (t) => ({ f: 1, up: 1, pitch: 1, land: Math.max(0.1, 6 - t) }), 9, FLAT, 60, (q, t) => { if (q.mode === 'ground' && !at) at = t; }); assert.ok(at > 2 && at < 7.5, 'кацна след ' + at);
 });
+
+test('дървета, стени и кули: не се минава през тях, не се спира и не се върти', async () => {
+  const { prechki, doKraya } = await import('../shared/prechki.js'), W = await import('../shared/world.js'), n = { x: 0, z: 0 };
+  const env = { ground: W.heightAt, water: W.waterAt, edge: W.boundaryDist, prechki: (x, z, r, y) => prechki(x, z, r, y) }, pick = (l, m) => Array.from({ length: m }, (_, i) => l[Math.floor(i * l.length / m)]);
+  const trees = pick(W.RESOURCE_NODES.filter((q) => q.type.startsWith('tree_') && W.boundaryDist(q.x, q.z) > 200), 60), walls = pick(W.townColliders().filter((c) => c.h > 4 && W.boundaryDist(c.x, c.z) > 150), 60);
+  for (const [name, list, h] of [['дървета', trees, 5], ['селища', walls, 6]]) {
+    let deep = 0, stop = 0, all = 0; list.forEach((q, k) => {
+      const a = k * 2.4, x = q.x + Math.sin(a) * 45, z = q.z + Math.cos(a) * 45, s = novo(x, Math.max(W.heightAt(x, z), W.waterAt(x, z)) + h, z, a + Math.PI, 'air'); s.sp = 18; s.t = 9; const yaw = s.yaw; let turn = 0, ly = yaw;
+      for (let i = 0; i < 160; i++) { letiStep(s, { yaw, pitch: 0, f: 1 }, env, 0.05); all++; const d = Math.abs(s.yaw - ly); turn += d > 3 ? 0 : d; ly = s.yaw; if (Math.hypot(s.vx, s.vy, s.vz) < 3) stop++; if (prechki(s.x, s.z, 6, s.y).some((o) => s.y > o.y0 + 0.4 && s.y < o.y1 - 0.8 && doKraya(o, s.x, s.y, s.z, n) < -(o.tree ? 1.2 : 0.1))) deep++; }
+      assert.ok(turn < 8, name + ' върти се ' + k);
+    }); assert.ok(deep / all < 0.004, `${name}: вътре ${deep}/${all}`); assert.ok(stop / all < 0.004, `${name}: спрял ${stop}/${all}`);
+  }
+});

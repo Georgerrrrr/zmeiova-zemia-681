@@ -59,3 +59,11 @@ test('двама се виждат: скрито змейче се показв�
   const w = make(), a = rider(w, 'igrach1'), b = rider(w, 'igrach2', 'mage'); a.p.zmeyche.hide = true; w.run(500); const seen = (k) => b.log.filter((m) => m.t === 'snap').flatMap((m) => [...(m.add || []), ...(m.upd || [])]).filter((e) => e.id === a.p.id && k in e).at(-1)?.[k]; assert.equal(seen('yz'), 0); assert.equal(seen('zm'), null);
   const q = up(w, a); q.fly(1500, () => ({ f: 1, r: 1 })); w.run(300); assert.equal(seen('yz'), 2); assert.equal(seen('zm').s, 6); assert.ok(seen('nk')[1] < -0.3, 'наклон надясно'); assert.equal(seen('mounted'), false); assert.equal(seen('anim'), 'ride'); q.fly(40e3, () => ({ down: 1 })); a.send({ t: 'yazdi', op: 'slez' }); w.run(300); assert.equal(a.p.yz, 0);
 });
+test('след кацане от полет: 3 секунди враговете не нападат първи; удариш ли, спокойствието свършва', () => {
+  const run = (hit) => {
+    const w = make(), c = rider(w), q = up(w, c), { p } = c; for (let i = 0; i < 300 && p.yz === 2; i++) q.fly(200, () => ({ down: 1 })); c.send({ t: 'yazdi', op: 'slez' }); assert.equal(p.yz, 0); assert.ok(p.mir > w.world.now + 2500);
+    const foe = [...w.world.entities.values()].find((e) => e.kind === 'mob' && e.def.behavior === 'hostile' && e.def.aggro > 0 && !e.escort && e.owner == null && !e.lair && !e.dead); at(w, p, foe.x + 2, foe.z); p.mir = w.world.now + 3000; const t0 = w.world.now, hp = p.hp;
+    if (hit) { w.world.combat.dealDamage(p, foe, 1, { noMods: true }); assert.equal(p.mir, 0); return; }
+    w.run(2700); assert.ok(p.hp >= hp); assert.ok(!(p.combatUntil > w.world.now), 'още е спокойно'); for (let i = 0; i < 40 && !(p.combatUntil > w.world.now); i++) { p.x = foe.x + 1.5; p.z = foe.z; p.y = foe.y; w.run(200); } assert.ok(p.combatUntil > w.world.now, 'после пак е враг'); assert.ok(w.world.now - t0 >= 3000);
+  }; run(false); run(true);
+});

@@ -1,5 +1,6 @@
 // Ездата и летенето на змея: чиста стъпка, еднаква за клиента, сървъра и пробите. Няма браузър, часовник и случайност.
 // Скоростта (sp) е по посоката (yaw, g); подемът (up) е отделно и идва от маховете и слизането. Теченията се прибавят към пътя, не към скоростта.
+import { doKraya } from './prechki.js';
 const { PI, sin, cos, abs, min, max, exp, hypot, atan2 } = Math;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const wrap = (a) => { a = (a + PI) % (2 * PI); return a < 0 ? a + PI : a - PI; };
@@ -24,7 +25,7 @@ export const LETI = {
 export const KRILE = ['ree', 'mah', 'prib', 'spir'];
 
 /** Ново състояние. mode: 'ground' | 'air' | 'land'. */
-export const novo = (x, y, z, yaw = 0, mode = 'ground') => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, roll: 0, sp: 0, flap: 0, mode, g: 0, yr: 0, gr: 0, sila: 0, up: 0, kr: 0, wx: 0, wy: 0, wz: 0, hold: 0, was: false, ft: 9, k: 1, q: false, takt: 0, t: 0, d: 0, low: 0 });
+export const novo = (x, y, z, yaw = 0, mode = 'ground') => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, roll: 0, sp: 0, flap: 0, mode, g: 0, yr: 0, gr: 0, sila: 0, up: 0, kr: 0, wx: 0, wy: 0, wz: 0, hold: 0, was: false, ft: 9, k: 1, q: false, takt: 0, vest: 0, px: 0, pz: 0, kt: 0, t: 0, d: 0, low: 0 });
 
 /** Критично затихване към цел: вярно при всяка стъпка. → [стойност, скорост] */
 const spring = (v, r, to, w, dt) => { const d = v - to, q = (r + w * d) * dt, e = exp(-w * dt); return [to + (d + q) * e, (r - w * q) * e]; };
@@ -32,11 +33,13 @@ const spring = (v, r, to, w, dt) => { const d = v - to, q = (r + w * d) * dt, e 
 /**
  * Една стъпка; мени s и го връща. dt до 0,1 с се дели на малки, затова пътят е същият при 20 и при 120 кадъра.
  * in: {f,b,l,r,up,dive,down: 0..1, yaw,pitch: погледът (pitch > 0 е нагоре), vodi: мишката води и без W, land: оставащи секунди до принудително кацане, kam: {x,z} къде да кацне}
+ * prechki(x,z,r,y)→какво стърчи наоколо (shared/prechki.js); без него се лети само над терена
  * env: {ground(x,z), water(x,z), wind(x,y,z)→{x,y,z}, edge(x,z)→метри до края, wake 0..1, hodi(s,vx,vz,dt) ходене с препятствия, kaca(x,z)→може ли да стъпи}
  */
 export function letiStep(s, inp, env, dt) {
   dt = clamp(+dt || 0, 0, 0.1); const n = Math.ceil(dt / LETI.sekunda - 1e-6);
-  for (let i = 0; i < n; i++) (s.mode === 'ground' ? zemya : vazduh)(s, inp, env, dt / n);
+  const around = env.prechki && s.mode !== 'ground' ? env.prechki(s.x, s.z, max(10, abs(s.sp) * 1.75 + 6), s.y - 3) : null; // веднъж на кадър
+  for (let i = 0; i < n; i++) (s.mode === 'ground' ? zemya : vazduh)(s, inp, env, dt / n, around);
   return s;
 }
 const under = (env, x, z) => max(env.ground(x, z), env.water ? env.water(x, z) : -1e9);
@@ -60,24 +63,33 @@ function zemya(s, i, env, dt) {
 /** Отскок от земята с един силен мах. */
 export function izliti(s) { s.mode = 'air'; s.up = max(s.up, 4); s.sp = max(s.sp, 5); s.g = 0; s.gr = 0; s.ft = 0; s.k = 1.6; s.q = false; s.was = true; s.hold = 0; s.t = 0; s.kr = 1; return s; }
 
-function vazduh(s, i, env, dt) {
+const N = { x: 0, z: 0 };
+function vazduh(s, i, env, dt, L0) {
   const L = LETI; s.t += dt;
   const base = under(env, s.x, s.z), h = s.y - base; s.low = clamp(1 - h / L.nisko, 0, 1);
   const forced = i.land > 0 || !!i.kam; if (forced) i = { yaw: i.yaw, land: i.land, kam: i.kam }; // змеят каца сам: управлението чака
+  s.kt = forced ? s.kt + dt : 0; const meko = forced ? clamp((9 - s.kt) / 4, 0, 1) * (i.kam ? clamp((hypot(i.kam.x - s.x, i.kam.z - s.z) - 1) / 6, 0, 1) : 1) : 1; // meko: при самокацане короните отстъпват, за да не заклещят змея
   const f = i.f || 0, b = i.b || 0, side = (i.r || 0) - (i.l || 0), down = forced ? 1 : i.down || 0, dive = i.dive && !forced ? 1 : 0;
   if (i.up && !forced && s.mode === 'land') { s.mode = 'air'; s.t = 0; }
   const land = s.mode === 'land', lp = clamp(i.pitch || 0, -L.kachi, L.kachi);
   const slow = s.sp < 16.5 && !i.up && !(f > 0.05 && lp > -0.12) && b < 0.05; // оставен на себе си: ако земята е близо, каца
+  // ---------- какво стърчи отпред: ниското се прескача, високото се заобикаля
+  let over = -9, aside = 0;
+  if (L0 && s.sp > 2) { const sx = sin(s.yaw), sz = cos(s.yaw); for (const o of L0) { if (o.y1 + 1.4 < s.y) continue;
+    for (const t of [0.3, 0.7, 1.15, 1.7]) { const d = max(3, s.sp * t), y = s.y + sin(s.g) * d; if (y < o.y0 - 2.2 || y > o.y1 + 1.6) continue; const k = doKraya(o, s.x + sx * d, y, s.z + sz * d, N) - 1.8; if (k > 0) continue;
+      const e = atan2(o.y1 + 1.8 - s.y, max(2, d - 1.5)); if (e < 0.85 && !o.stvol) over = max(over, e); else { const right = N.x * -sz + N.z * sx, v = min(1, -k / 1.5 + 0.3) * max(0.3, 1.25 - t * 0.6); aside += (abs(right) < 0.05 ? s.vest || 1 : right > 0 ? 1 : -1) * v; } break; } }
+    aside = clamp(aside, -1, 1) * meko; if (meko < 0.5) over = -9; if (abs(aside) > 0.1) s.vest = aside > 0 ? 1 : -1; } // vest: веднъж избраната страна се пази, за да не се колебае
   // ---------- завой: догонва погледа, A/D се прибавят; носът и наклонът идват от самия завой
   let aim = f > 0.05 || b > 0.05 || i.vodi || i.up || dive ? wrap(i.yaw - s.yaw) : null;
   if (i.kam) { const dx = i.kam.x - s.x, dz = i.kam.z - s.z; aim = hypot(dx, dz) > 3 ? wrap(atan2(dx, dz) - s.yaw) : null; }
-  const top = L.zavoy + (L.zavoyBarz - L.zavoy) * clamp((s.sp - 20) / 18, 0, 1), turn = clamp((aim === null || abs(side) > 0.05 && !f ? 0 : clamp(aim * 2.3, -top, top)) - side * top * 0.8, -top, top);
+  const top = L.zavoy + (L.zavoyBarz - L.zavoy) * clamp((s.sp - 20) / 18, 0, 1), turn = clamp((aim === null || abs(side) > 0.05 && !f ? 0 : clamp(aim * 2.3, -top, top)) - side * top * 0.8 - aside * top, -top, top);
   s.yr += (turn - s.yr) * (1 - exp(-4.5 * dt)); s.yaw = wrap(s.yaw + s.yr * dt);
   // ---------- посока нагоре и надолу
   let g = -L.tone / L.ree; // рее се
   if (dive) g = clamp((f > 0.05 ? lp : -0.2) - 0.6, -1.25, -0.3); else if (b > 0.05) g = s.sp > 2.5 ? 0.12 : lp; else if (f > 0.05) g = lp * f; else if (down || land) g = 0; else if (i.up) g = 0.03;
   // терен отпред: сам вдига нос, преди да опре
   if (!land && s.sp > 3) { const sx = sin(s.yaw), sz = cos(s.yaw); let need = -9; for (const t of [0.35, 0.8, 1.4]) { const d = max(3, s.sp * t); need = max(need, atan2(under(env, s.x + sx * d, s.z + sz * d) + (down || slow ? 0.1 : L.dolu + 0.9) - s.y, d)); } if (need > g) g = min(need, L.kachi); }
+  if (over > g && !land) g = min(over, 0.95);
   const air = base + L.tavan - s.y; if (g > 0) g *= clamp(air / L.meko, 0, 1); // към тавана се изправя
   [s.g, s.gr] = spring(s.g, s.gr, g, s.sp < 4 ? 9 : 4.6 - 1.5 * clamp((s.sp - 20) / 18, 0, 1), dt); s.g = clamp(s.g, -1.3, 1.3);
   // ---------- скорост: спускането печели, издигането харчи, засилката гасне бавно
@@ -98,12 +110,20 @@ function vazduh(s, i, env, dt) {
   const w = env.wind ? env.wind(s.x, s.y, s.z) : null, kw = 1 - exp(-1.8 * dt); s.wx += ((w ? w.x : 0) - s.wx) * kw; s.wy += ((w ? w.y : 0) - s.wy) * kw; s.wz += ((w ? w.z : 0) - s.wz) * kw;
   let ex = 0, ez = 0; if (env.edge) { const e = env.edge(s.x, s.z); if (e < L.stena) { const q = 8, gx = env.edge(s.x + q, s.z) - env.edge(s.x - q, s.z), gz = env.edge(s.x, s.z + q) - env.edge(s.x, s.z - q), l = hypot(gx, gz) || 1, k = (1 - max(0, e) / L.stena) ** 2 * L.stenaV; ex = gx / l * k; ez = gz / l * k; } }
   const cg = cos(s.g), damp = land || down && h < 6 ? 0.2 : 1; s.vx = sin(s.yaw) * cg * s.sp + s.wx * damp + ex; s.vz = cos(s.yaw) * cg * s.sp + s.wz * damp + ez; s.vy = sin(s.g) * s.sp + s.up + s.wy * damp * clamp(air / L.meko, 0, 1);
+  // допре ли се до нещо: плъзга се покрай него и леко нагоре; никога не спира на място
+  let top0 = -1e9, px = 0, pz = 0; if (L0) for (const o of L0) {
+    if (s.y > o.y1 + 1.5 || s.y < o.y0 - 2 || o.tree && meko < 0.05) continue; const q = o.tree ? meko : 1; const k = doKraya(o, s.x, s.y, s.z, N) - (o.stvol ? 0.7 : 1.1); if (k > 0.6) continue;
+    if (s.y > o.y1 - 0.7) { if (k < 0) { top0 = max(top0, o.y1); if (o.tree && (down || slow)) { px += N.x * 3; pz += N.z * 3; } } continue; } // отгоре: стъпва на въздуха над него, а от корона се изхлузва към просвета
+    const vn = s.vx * N.x + s.vz * N.z, near = clamp(1 - k / 0.6, 0, 1), hit = vn < 0 ? -vn * near * (o.tree ? 0.85 * q : 1) : 0, out = k < 0 ? min(9, 1.5 - k * 4) * q : 0; px += N.x * (hit + out); pz += N.z * (hit + out);
+    if (hit > 1) s.up += min(o.tree ? 26 : 30, hit * 4) * dt;
+  }
+  { const l = hypot(px, pz), m = l > 24 ? 24 / l : 1, kp = 1 - exp(-13 * dt); s.px += (px * m - s.px) * kp; s.pz += (pz * m - s.pz) * kp; s.vx += s.px; s.vz += s.pz; }
   const nx = s.x + s.vx * dt, nz = s.z + s.vz * dt; if (!env.edge || env.edge(nx, nz) > 3 || env.edge(nx, nz) > env.edge(s.x, s.z)) { s.x = nx; s.z = nz; } s.y += s.vy * dt;
   // ---------- земя: възглавница от въздух, после меко кацане
-  const nb = under(env, s.x, s.z), water = wet(env, s.x, s.z), calm = s.t > 1.2 && slow, floor = nb + (land || down && !water ? 0 : calm && !water ? 0.3 : L.dolu);
+  const nb = max(under(env, s.x, s.z), top0), water = wet(env, s.x, s.z), calm = s.t > 1.2 && slow, floor = nb + (land || down && !water ? 0 : calm && !water ? 0.3 : L.dolu);
   if (s.y < floor + 1.2 && s.vy < 0 && !land) { const k = clamp((s.y - floor) / 1.2, 0, 1); s.y -= s.vy * dt * (1 - k) * 0.6; if (s.up < 0) s.up *= 1 - (1 - k) * min(1, 6 * dt); }
   if (s.y < floor) { s.y = min(floor, s.y + max((floor - s.y) * 0.35, 14 * dt)); if (floor - s.y > 2.5) s.y = floor - 2.5; if (s.up < 0) s.up = 0; if (s.g < 0) { s.g *= 1 - min(1, 9 * dt); } }
-  if (!land && calm && s.y - nb < 1.3 && mozheKaca(env, s.x, s.z)) { s.mode = 'land'; s.d = 0; }
+  if (!land && calm && top0 < -1e8 && s.y - nb < 1.3 && mozheKaca(env, s.x, s.z)) { s.mode = 'land'; s.d = 0; }
   if (land) { s.d += dt; if (water || s.y - nb > 3 || !mozheKaca(env, s.x, s.z) && s.sp > 3) { s.mode = 'air'; s.t = 0; } else if (s.sp < 2.2 && s.y - nb < 0.12 || s.d > 3 && s.y - nb < 0.5) { s.mode = 'ground'; s.y = env.ground(s.x, s.z); s.sp = min(s.sp, 2); s.up = 0; s.g = s.gr = 0; s.hold = 0; s.was = !!i.up; s.flap = 0; return; } }
   // ---------- за рисуването: нос, наклон, криле
   const hov = clamp(1 - s.sp / 9, 0, 1), nose = s.g * (1 - hov * 0.8) + (b > 0.05 && s.sp > 1 ? 0.35 : 0) + (land ? 0.28 : 0) + (sink < -14 ? -0.5 : 0) + clamp(s.up * 0.02, -0.12, 0.2); s.pitch += (nose - s.pitch) * (1 - exp(-7 * dt));
@@ -114,8 +134,8 @@ function vazduh(s, i, env, dt) {
 }
 function mah(s, k) { s.ft = 0; s.k = k; s.q = false; s.flap = 0; }
 
-/** Най-близкото равно място за кацане, в кръгове около точката; null, ако наблизо няма. */
-export function namestiKaca(env, x, z, far = 140) {
-  for (let r = 0; r <= far; r += 7) for (let k = 0, n = r ? Math.ceil(r * 0.7) + 5 : 1; k < n; k++) { const a = k / n * 2 * PI, X = x + sin(a) * r, Z = z + cos(a) * r; if ((!env.edge || env.edge(X, Z) > LETI.stena) && mozheKaca(env, X, Z)) return { x: X, z: Z }; }
+/** Най-близкото равно място за кацане, в кръгове около точката; pazi(x,z): и още нещо, например без врагове; null, ако наблизо няма. */
+export function namestiKaca(env, x, z, far = 140, pazi = null) {
+  for (let r = 0; r <= far; r += 7) for (let k = 0, n = r ? Math.ceil(r * 0.7) + 5 : 1; k < n; k++) { const a = k / n * 2 * PI, X = x + sin(a) * r, Z = z + cos(a) * r; if ((!env.edge || env.edge(X, Z) > LETI.stena) && mozheKaca(env, X, Z) && (!pazi || pazi(X, Z))) return { x: X, z: Z }; }
   return null;
 }

@@ -9,6 +9,8 @@ import { tx } from './text.js';
 
 /** От въздуха: ръцете са заети. Останалото (чат, карта, раница, дружина) е свободно. */
 const HANDS = new Set(['attack', 'cast', 'use', 'mount', 'gather', 'interact', 'travel', 'bind', 'trade', 'duel', 'emote', 'dodge', 'craft', 'vendor', 'quest', 'lootOpen', 'lootTake', 'dungeonEnter', 'dungeonLeave', 'altar', 'learnProf', 'horoHit', 'target']);
+/** След кацане от полет враговете не нападат първи толкова мс, освен ако героят не удари. */
+const MIR = 3000;
 const FREE = new Set(['target', 'emote', 'quest', 'use', 'craft', 'vendor', 'interact']), CALM = 8000; // CALM: след последния удар
 /** Най-много: равен полет с течение и попътна следа; повече само за сметка на вече изгубена височина. */
 const V = (LETI.leti + LETI.vyatar + LETI.niskoV + LETI.sledaV) * 1.08, UP = 27, BANK = 160, SLACK = 2.5;
@@ -38,9 +40,10 @@ export function installEzda(G) {
   G.ezdaDolu = (p) => { if (p.yz !== 2) return p; const { x, z } = p; if (isWalkable(x, z)) return { x, y: heightAt(x, z), z }; if (inBounds(x, z) && waterAt(x, z) - heightAt(x, z) > 1.1) return { x, y: waterAt(x, z) - 1.25, z }; return G.findSpot(x, z); };
   /** Край на ездата; от въздуха героят се озовава на земята. */
   G.ezdaOff = (p) => {
-    if (!p.yz) return; const at = p.yz === 2 ? G.ezdaDolu(p) : null; p.yz = 0; p.nk = null; p.leti = null; if (p.kaca) { p.kaca = 0; world.dirty(p, 'kaca'); } if (p.anim === 'ride') p.anim = 'idle'; p.fallTop = null; p.airAt = 0; p.budget = 3; world.dirty(p, 'yz');
+    if (!p.yz) return; const at = p.yz === 2 ? G.ezdaDolu(p) : null; if (at || p.leti?.dolu > world.now - 5000) mir(p); p.yz = 0; p.nk = null; p.leti = null; if (p.kaca) { p.kaca = 0; world.dirty(p, 'kaca'); } if (p.anim === 'ride') p.anim = 'idle'; p.fallTop = null; p.airAt = 0; p.budget = 3; world.dirty(p, 'yz');
     if (at) world.place(p, at.x, at.y, at.z);
   };
+  function mir(p) { if (!p.dead && p.combatUntil <= world.now) p.mir = world.now + MIR; }
   G.on('yazdi', { state: 'game' }, (s, m) => {
     const p = s.player; if (m.op === 'kachi') return kachi(s); if (m.op !== 'slez' || !p.yz) return;
     if (p.yz === 2 && p.y > floorAt(p.x, p.z) + 4) { if (!p.kaca) down(p, false); return; } // високо: змеят първо каца
@@ -69,7 +72,7 @@ export function installEzda(G) {
     if (m.y > Math.max(land, floorAt(p.x, p.z)) + LETI.tavan + 25) return back(p);
     p.x = m.x; p.z = m.z; p.y = Math.max(m.y, foot - 0.3, wet(m.x, m.z) ? land : -1e9); p.yaw = wrapAngle(m.yaw); p.anim = 'ride'; p.fallTop = null; p.airAt = 0;
     const n = Array.isArray(m.nk) ? m.nk : [], a = r05(n[0], 1.4), b = r05(n[1], 1), k = n[2] === 0 || n[2] === 1 || n[2] === 3 ? n[2] : 2; if (!p.nk || a !== p.nk[0] || b !== p.nk[1] || k !== p.nk[2]) p.nk = [a, b, k];
-    const yz = ground ? 1 : 2; if (yz !== p.yz) { p.yz = yz; world.dirty(p, 'yz'); if (yz === 2) G.horoStop(p); }
+    const yz = ground ? 1 : 2; if (yz !== p.yz) { p.yz = yz; world.dirty(p, 'yz'); if (yz === 2) G.horoStop(p); else { L.dolu = t; mir(p); } }
   };
   /** Всеки тик: удар, срок, забранено място. */
   G.ezdaTick = (p) => {

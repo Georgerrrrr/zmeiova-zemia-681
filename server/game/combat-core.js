@@ -282,7 +282,7 @@ export function buildCombat(world, deps) {
     if (!tgt || tgt.dead || tgt.god || tgt.fly || !(amount > 0) || tgt.state === 'return') return none;
     const { school = 'physical', ability = null, dot = false } = opts;
     src = src || tgt;
-    const owner = ownerOf(src) || src;
+    const owner = ownerOf(src) || src; if (owner.mir && owner !== tgt) owner.mir = 0; // нападнал е пръв: спокойствието след кацане свършва
     const ev = { k: 'dmg', src: src.id, tgt: tgt.id, amount: 0, school, ability, result: 'hit' };
     if (opts.aura) ev.aura = opts.aura;
     if (!dot && tgt.kind === 'player' && tgt.dodgeUntil > world.now) { ev.result = 'dodge'; emit(ev, tgt); markCombat(src, tgt); return { result: 'dodge', amount: 0 }; }
