@@ -27,11 +27,20 @@ export function installPokana(G) {
     s.kaniAsk = { id: q.charId, until: world.now + ASK_MS }; world.send(p, { t: 'pokana', from: q.name });
   }
   G.pokanaTick = () => { for (const s of G.online.values()) step(s); };
-  G.on('pokana', { state: 'game' }, (s) => {
+  const free = (p, q) => !busy(p) && !busy(q) && p.combatUntil <= world.now && past(p) && (inSafeZone(q.x, q.z) || !isRisky(landAt(q.x, q.z), p.lands || [], p.level));
+  /** Гостът иска (без yes), канещият пуска (yes): картичката с покана може да е стигнала и до непознат. */
+  G.on('pokana', { state: 'game' }, (s, m) => {
+    if (m.yes === true) return come(s);
     const p = s.player, a = s.kaniAsk; s.kaniAsk = null; if (!a || a.until < world.now || !s.account.kani) return s.error(tx('Поканата е изтекла.'));
     const q = hostOf(s.account); if (!q || q.charId !== a.id) return s.error(tx('Този, който те покани, вече не е в играта.'));
-    if (busy(p) || busy(q) || p.combatUntil > world.now || !past(p) || !inSafeZone(q.x, q.z) && isRisky(landAt(q.x, q.z), p.lands || [], p.level)) { s.kaniAt = world.now + 30e3; return s.error(tx('Сега не може. Опитай пак след малко.')); }
+    if (!free(p, q)) { s.kaniAt = world.now + 30e3; return s.error(tx('Сега не може. Опитай пак след малко.')); }
+    q.kaniGost = { key: s.account.key, id: p.charId, until: world.now + ASK_MS }; world.send(q, { t: 'pokana', from: p.name, gost: true }); s.kaniAt = world.now + 30 * 60e3; world.system(p, tx('Попитах {name} дали да дойдеш.', { name: q.name }));
+  });
+  function come(h) {
+    const q = h.player, a = q.kaniGost; q.kaniGost = null; if (!a || a.until < world.now) return h.error(tx('Поканата е изтекла.'));
+    const s = G.online.get(a.key), p = s?.player; if (!p || p.charId !== a.id || !s.account.kani || hostOf(s.account) !== q) return h.error(tx('Гостът вече не е в играта.'));
+    if (!free(p, q)) { s.kaniAt = world.now + 30e3; return h.error(tx('Сега не може. Опитай пак след малко.')); }
     G.dismount(p); world.combat.cancelCast(p); world.combat.setAttack(p, false); const at = G.findSpot(q.x, q.z); world.place(p, at.x, at.y, at.z);
     delete s.account.kani; G.partyJoin(q, p); world.system(q, tx('{name} е при теб.', { name: p.name }));
-  });
+  }
 }

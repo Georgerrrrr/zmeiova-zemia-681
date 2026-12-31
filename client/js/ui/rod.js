@@ -2,7 +2,7 @@
 // Никакви броячи и подканяне: яйцето чака спокойно. Имената са от играчи и влизат само като текст.
 import { h, fill, btn, svgEl } from './dom.js';
 import { litse } from './zmeyche.js';
-import { copyInvite, invite, onInvite, retryInvite } from '../core/invite.js';
+import { cardInvite, copyInvite, invite, onInvite, retryInvite } from '../core/invite.js';
 import { NRAVI } from '../../shared/data/index.js';
 import { T } from '../i18n/index.js';
 
@@ -39,20 +39,23 @@ export function createRod(ctx, shot) {
       h('div', { class: 'zmacts' }, r.dar ? btn(T('Покани приятел'), give, 'gold') : null, card)); for (const b of left.querySelectorAll('.btn')) b.classList.add('zmb');
   }
   // ---------- картичката: змейчето, името му, нравът и поканата; името на героя не влиза ----------
-  async function draw(pic) {
+  async function draw(pic, url) {
     const z = state.me.zmeyche, c = h('canvas', { width: 1080, height: 1350, class: 'rdcard', role: 'img', 'aria-label': T('Картичка с {name}', { name: z.name || T('Моето малко змейче') }) }), g = c.getContext('2d'), W = 1080; await document.fonts?.load?.('60px Madara').catch(() => 0);
     const ell = (x, y, a, b, col) => { g.save(); g.translate(x, y); g.scale(1, b / a); const q = g.createRadialGradient(0, 0, 0, 0, 0, a); q.addColorStop(0, col); q.addColorStop(1, col.slice(0, 7) + '00'); g.fillStyle = q; g.fillRect(-a, -a, a * 2, a * 2); g.restore(); };
     g.fillStyle = '#1c110a'; g.fillRect(0, 0, W, 1350); ell(540, 640, 760, 640, '#5a3018ff'); ell(540, 1000, 560, 190, '#f0964690'); g.drawImage(pic, 70, 120, 940, 940);
     const line = (t, y, size, col, max = 940) => { g.font = `${size}px Madara, Georgia, serif`; const w = g.measureText(t).width; if (w > max) g.font = `${Math.floor(size * max / w)}px Madara, Georgia, serif`; g.fillStyle = col; g.fillText(t, 540, y); }; g.textAlign = 'center'; g.textBaseline = 'alphabetic';
     line(z.name || T('Моето малко змейче'), 150, 104, '#ffe9a8'); const n = (z.nrav || []).filter((k) => Object.hasOwn(NRAVI, k)).map((k) => NRAVI[k]); if (n[0]) { line(n[0].name, 1100, 56, '#ffc27a'); line(n[0].text, 1152, 34, '#e6d6b4'); }
-    const v = invite(), u = v?.state === 'ready' ? v.url.replace(/^https:\/\//, '') : ''; if (u) { line(T('Излюпи и ти едно:'), 1226, 30, '#c9b48a'); g.font = '28px "Segoe UI", Roboto, sans-serif'; const w = g.measureText(u).width; if (w > 980) g.font = `${Math.floor(28 * 980 / w)}px "Segoe UI", Roboto, sans-serif`; g.fillStyle = '#ffe9a8'; g.fillText(u, 540, 1264); }
+    const u = url.replace(/^https?:\/\//, ''); if (u) { line(T('Излюпи и ти едно:'), 1226, 30, '#c9b48a'); g.font = '28px "Segoe UI", Roboto, sans-serif'; const w = g.measureText(u).width; if (w > 980) g.font = `${Math.floor(28 * 980 / w)}px "Segoe UI", Roboto, sans-serif`; g.fillStyle = '#ffe9a8'; g.fillText(u, 540, 1264); }
     line(T('681: Земя на змейове'), 1316, 30, '#c9a66a'); return c;
   }
   async function share() {
     const pic = shot(); if (!pic) return ctx.toast(T('Още миг, змейчето се намества.'), 'info');
     try {
-      const c = await draw(pic), save = () => c.toBlob((b) => { if (!b) return ctx.toast(T('Картичката не стана. Опитай пак.'), 'error'); const a = h('a', { href: URL.createObjectURL(b), download: 'zmeyche.png' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }, 'image/png');
-      ctx.sheet(T('Картичка'), h('div', { class: 'rdshare' }, c, btn(T('Свали картичката'), save, 'gold')));
+      const url = await cardInvite(), box = h('div', { class: 'rdshare' }), save = () => c.toBlob((b) => { if (!b) return ctx.toast(T('Картичката не стана. Опитай пак.'), 'error'); const a = h('a', { href: URL.createObjectURL(b), download: 'zmeyche.png' }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); }, 'image/png');
+      let c = await draw(pic, url);
+      // поканата на картичката няма срок, затова играчът може да я отмени оттук
+      const swap = async (e) => { const b = e.currentTarget; b.disabled = true; const u = await cardInvite(true); if (u) { c = await draw(pic, u); show(true); ctx.toast(T('Старите картички вече не канят от твое име. Тази е с нова покана.'), 'info'); } else { b.disabled = false; ctx.toast(T('Не стана. Опитай пак.'), 'error'); } };
+      const show = (has) => fill(box, c, btn(T('Свали картичката'), save, 'gold'), has ? btn(T('Отмени старата покана'), swap, 'small') : null, has ? h('p', { class: 'dim' }, T('Поканата важи, докато не я отмениш. Който я ползва, ти праща молба за приятелство.')) : null); show(!!url); ctx.sheet(T('Картичка'), box);
     } catch (e) { console.warn('Картичка', e.message); ctx.toast(T('Картичката не стана. Опитай пак.'), 'error'); }
   }
   bus.on('phase', () => { list = null; sig = ''; });

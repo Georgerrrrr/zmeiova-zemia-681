@@ -416,6 +416,9 @@ const ui = {
   'Прескочи': 'Skip',
   'Другата половина я сънува побратимът ти.': 'Your sworn friend is dreaming the other half.',
   'Стойте един до друг.': 'Stay close to each other.',
+  ' дойде по твоята покана и иска да е при теб. Да дойде ли?': ' came on your invitation and wants to join you. Let them come?', 'Старите картички вече не канят от твое име. Тази е с нова покана.': 'Old cards no longer invite in your name. This one has a new invitation.',
+  'Отмени старата покана': 'Cancel the old invitation', 'Поканата важи, докато не я отмениш. Който я ползва, ти праща молба за приятелство.': 'The invitation works until you cancel it. Whoever uses it sends you a friend request.',
+  'Не стана. Опитай пак.': 'It did not work. Try again.',
 };
 
 const server = {
@@ -473,6 +476,7 @@ const server = {
   '{name} дойде по твоята покана.': '{name} came on your invitation.', '{name} е в играта. След първите ти мигове ще можеш да отидеш при него.': '{name} is in the game. After your first adventure you will be able to join them.', '{name} е при теб.': '{name} is with you.',
   '{name} иска да дойде при теб, но там е опасно за него. Влез в някое селище.': '{name} wants to join you, but it is too dangerous there. Go into a settlement.', 'Сега не може. Опитай пак след малко.': 'Not possible right now. Try again soon.',
   'Това име вече е заето. Избери друго или влез с „Вече имам акаунт“.': 'This name is taken. Pick another one or use “I already have an account”.',
+  'Попитах {name} дали да дойдеш.': 'I asked {name} whether you may come.', 'Гостът вече не е в играта.': 'Your guest is no longer in the game.',
 };
 
 export default { ...ui, ...server };

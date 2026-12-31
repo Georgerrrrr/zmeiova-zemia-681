@@ -113,12 +113,11 @@ const applyEvent = {
   structOpen: (e) => { const s = state.structs.get(e.id); if (s) s.open = e.open; },
 };
 
-let freed = false; // приятелството от поканата се записва веднъж
 const apply = {
   authOk(m) {
     state.official = m.official === true; state.chars = m.chars; back.token = m.token; back.until = 0; const id = back.enter ?? takeAgain(); back.enter = null;
     if (id && m.chars.some((c) => c.id === id)) { net.send({ t: 'enter', charId: id }); bringHeroes(true); return; }
-    if (!freed) { freed = true; befriend(); }
+    befriend();
     const at = link; if (bringHeroes()) setTimeout(() => { if (link === at && state.phase === 'login') setPhase('chars'); }, 8000); else setPhase('chars'); // иначе ги показва отговорът 'chars'
   },
   /** Акаунтът в официалния свят вече го няма: на входа, без нов опит за връзка. */

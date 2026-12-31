@@ -17,7 +17,7 @@ export function createFriends({ url, me, onState = () => {}, onRtc = () => {}, l
     w.onmessage = (e) => {
       heard = Date.now(); if (e.data === 'p') return; let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m.t === 'me') { tries = 0; if (back) { back = false; setLeft(false); } set({ state: 'on', left: false, me: { id: m.id, name: m.name } }); if (want) { const c = want; want = ''; use(c); } if (world.on) send({ t: 'world', ...world }); if (hero) send({ t: 'play', hero }); }
-      else if (m.t === 'list') set({ friends: m.friends, asks: m.asks, sent: m.sent }); else if (m.t === 'rtc') onRtc(m); else if (m.t === 'ok') answer({ what: m.what, name: m.name }); else if (m.t === 'code') answer({ code: m.code });
+      else if (m.t === 'list') set({ friends: m.friends, asks: m.asks, sent: m.sent }); else if (m.t === 'rtc') onRtc(m); else if (m.t === 'ok') answer({ what: m.what, name: m.name }); else if (m.t === 'code') answer({ code: m.code, keep: m.keep === true });
       else if (m.t === 'no') { if (m.code === 'gone') gone(); else if (m.code === 'rtc') onRtc({ n: m.n, gone: true }); else if (m.code === 'bad' || m.code === 'full') { close(); set({ state: 'off', ...empty(), why: SAY[m.code] }); } else answer({ error: SAY[m.code] || 'Не стана. Опитай пак.' }); }
     };
   }
@@ -26,6 +26,8 @@ export function createFriends({ url, me, onState = () => {}, onRtc = () => {}, l
   async function use(code) { if (s.state !== 'on') { want = code; return { what: 'later' }; } const r = await request({ t: 'use', code }); set({ note: r.error || `Вече сте приятели с ${r.name}.` }); return r; }
   return {
     use, code: (once = false) => request({ t: 'code', once }),
+    /** Траен код за картичката; fresh отменя стария. Стара услуга не го познава и връща седмичен: той не става за картичка. */
+    async card(fresh = false) { const r = await request({ t: 'code', keep: true, fresh }); return r.error || r.keep ? r : { error: 'Не стана. Опитай пак.' }; },
     get state() { return s; }, start() { tries = 0; back = false; s.why = s.note = ''; s.left = false; open(); }, stop() { back = false; close(); set({ state: 'off', ...empty(), left: false }); },
     /** Изтрива името, приятелствата и поканите от услугата. */
     async erase() { const r = await request({ t: 'erase', sure: true, key: me()?.key }); if (r.what === 'erased') gone(); return r; },
