@@ -72,5 +72,7 @@ export function vyatar(x, y, z, t) {
     if (!B || bd >= R.r * R.r) continue; const q = Math.sqrt(bd) / R.r, a = B.a, b = B.b, w = sm((1 - q) / 0.55) * (a[6] + (b[6] - a[6]) * u); if (w <= 0) continue; const v = R.v * w, p = 3.4 * w / R.r;
     wx += (a[3] + (b[3] - a[3]) * u) * v + bx * p; wy += (a[4] + (b[4] - a[4]) * u) * v + by * p + 0.9 * w; wz += (a[5] + (b[5] - a[5]) * u) * v + bz * p; kr += v; // държи те в средата и малко те носи
   }
-  if (ks + kr <= 0) return NONE; return { x: wx, y: wy, z: wz, kind: kr * 0.5 > ks ? 'reka' : 'stulb' };
+  if (ks + kr <= 0) return NONE;
+  const l = Math.sqrt(wx * wx + wy * wy + wz * wz); if (l > 9) { const e = l - 9, m = (9 + 3 * e / (e + 3)) / l; wx *= m; wy *= m; wz *= m; } // никога над 12 м/с (LETI.vyatar), и там, където теченията се пресичат
+  return { x: wx, y: wy, z: wz, kind: kr * 0.5 > ks ? 'reka' : 'stulb' };
 }

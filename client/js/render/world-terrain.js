@@ -246,7 +246,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
   setQuality(quality);
   return {
     material: () => mat,
-    group, setQuality, setView(v) { if (v !== view) { view = v; setQuality(Q); } }, count: () => sel.length,
+    group, setQuality, setView(v) { if (v !== view) { view = v; setQuality(Q); } }, count: () => sel.length, chaka: () => pending.length,
     update(cam, budgetMs = 5) {
       const jump = Math.hypot(cam.x - px, cam.z - pz);
       if (jump > 5 || pending.length) {

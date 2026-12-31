@@ -5,6 +5,7 @@ import { OGAN } from '../../shared/nachalo.js';
 import { bus, state } from './state.js';
 import { landingNow } from './kacane.js';
 import { torch } from '../render/entities-scena.js';
+import { PARVA } from '../render/entities-ezda.js';
 
 const up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z], END = [0, 0, 0];
 const roman = (mob = 'ongal_stratiot') => ({ kind: 'mob', mob, level: 8 });
@@ -117,6 +118,22 @@ export const SCENES = {
       tick: (dt, t, ents) => ents.setSelfHidden?.(state.me?.id, t < 9.2),
       start: (ents) => { ents.setSelfHidden?.(state.me?.id, true); ents.stage.hatch({ yaw: a, tint: state.me?.zmeyche?.tint | 0 }); }, stop: (ents) => { ents.stage.hatchEnd(); ents.setSelfHidden?.(state.me?.id, false); },
       after: () => { if (state.me?.zmeyche && !state.me.zmeyche.name) bus.emit('zmeycheIme'); },
+    };
+  },
+  /** Първото качване: пораслото змейче идва само, навежда чело под дланта му, ляга и го кани; после двамата излитат. */
+  yazda_parva() {
+    const ents = globalThis.__game.ents, K = ents.ezda.parva(state.me?.id), T1 = PARVA; if (!K) return { free: true, run() {} }; const { at, air, rise } = K, fly = (t, f, s, h) => { const r = rise(t - T1.leap); return air(r.f + f, 1.4 + s, r.h + h); };
+    return {
+      len: T1.end, lines: [[T1.leap + 0.35, T1.end - 0.3, T('Дръж се здраво.')]],
+      shots: [ // идва към него; челото под дланта; ляга и чака; крилете се отварят; нагоре
+        { to: T1.bow - 0.1, ease: 0.15, eye: [at(2.0, -1.0, 1.75), at(1.75, -0.95, 1.65)], look: [at(-3.4, 0.2, 1.1), at(-1.8, 0.1, 1.2)] },
+        { to: T1.rise + 0.15, ease: 0.2, eye: [at(-0.55, -2.5, 1.35), at(-0.75, -2.05, 1.25)], look: [at(-0.75, 0, 1.12), at(-0.72, 0, 1.1)] },
+        { to: T1.on + 0.2, ease: 0.2, eye: [at(3.3, -1.9, 1.7), at(3.0, -1.4, 1.55)], look: [at(0.2, 0.7, 0.95), at(0.2, 1.0, 1.25)] },
+        { to: T1.leap + 0.75, ease: 0.15, eye: [at(5.6, 0.3, 1.0), at(5.9, 0.5, 0.8)], look: [at(0.4, 1.4, 1.5), air(1.2, 1.4, 2.6)], },
+        { to: T1.end, ease: 0.12, eye: [fly(T1.leap + 0.75, -5.4, -2.2, 1.9), fly(T1.end - 0.7, -5.8, -0.6, 2.4), END], look: [fly(T1.leap + 0.75, 1.5, 0, 1.4), fly(T1.end - 0.7, 3, 0, 1.6), END], ks: [0, 0.62, 1] },
+      ],
+      tick: (dt, t, e) => e.ezda.parvaAt(t, (p) => bus.emit('yazdaIzlita', p)),
+      stop: (e) => { e.ezda.parvaEnd(); bus.emit('yazdaParvaKraj', {}); },
     };
   },
   /** Змеицата каца до героя и навежда крило; той тича до него и се качва, после камерата застава зад тях. */
