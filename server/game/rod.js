@@ -60,7 +60,7 @@ export function installRod(G, saved) {
   function dream(p, moved) {
     const o = QUESTS[QID].objectives[0], l = mates(p);
     if (!pairOf(p).length) { stop(p); return drop(p); } // побратимът е изтрил героя си
-    if (p.rodAsked && !quest(p) && !has(p)) p.rodNo = true; // отказа я: до следващото влизане не го питаме пак
+    if (quest(p)) p.rodAsked = true; else if (p.rodAsked && !has(p)) p.rodNo = true; // отказа я: до следващото влизане не го питаме пак
     if (l.length && !has(p) && !quest(p) && !p.rodNo && past(p) && p.quests.active.length < 20 && !p.quests.done.includes(QID)) { p.quests.active.push({ id: QID, progress: [0], ready: false }); p.questVer++; p.rodAsked = true; world.dirty(p, 'quests'); world.toast(p, tx('Нова задача: {quest}', { quest: ['QUESTS', QID] }), 'quest'); }
     const m = !moved.has(p) && calm(p) && past(p) && l.find(({ q }) => !moved.has(q) && calm(q) && (quest(p) || quest(q)) && Math.hypot(p.x - q.x, p.z - q.z) < o.r && Math.abs(p.y - q.y) < 4); if (!m) return stop(p);
     if (!p.spomen || p.spomen.with !== m.q.uid) { p.spomen = { id: DREAM, t: world.now, with: m.q.uid, half: m.half }; world.dirty(p, 'spomen'); ev(p, { k: 'spomen', id: DREAM, half: m.half, f: 'half' }); }
