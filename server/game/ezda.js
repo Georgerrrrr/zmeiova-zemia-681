@@ -22,7 +22,7 @@ export function installEzda(G) {
     if (!z) return tx('Още нямаш змейче.'); if (z.stage < LETI.etap) return tx('Змеят ти още расте. Ще те носи, когато стане горд змей.');
     if (p.ride || p.linger || p.fly) return tx('Сега не може. Опитай пак след малко.');
     if (p.dungeon || p.x > DUNGEON_X || Number.isFinite(ceilingAt(p.x, p.z)) || caveUnder(p.x, p.z)) return tx('Тук няма място за криле. Излез на открито.');
-    if (p.combatUntil - COMBAT_MS + CALM > world.now || p.duel || p.cast) return tx('Не може по време на бой.');
+    if (p.combatUntil > world.now || (p.fightAt || 0) + CALM > world.now || p.duel || p.cast) return tx('Не може по време на бой.');
     if (p.trade) return tx('Първо довърши размяната.'); if (p.yaytse) return tx('Първо занеси яйцето.');
     if (p.anim === 'swim' || p.anim === 'dive' || waterAt(p.x, p.z) - heightAt(p.x, p.z) > 1.1) return tx('Змеят не иска във водата.');
     if (p.y > heightAt(p.x, p.z) + 7) return tx('Тук няма място за криле. Излез на открито.');
@@ -73,7 +73,7 @@ export function installEzda(G) {
   };
   /** Всеки тик: удар, срок, забранено място. */
   G.ezdaTick = (p) => {
-    if (!p.yz) return; const z = p.zmeyche;
+    if (p.combatUntil > world.now) p.fightAt = p.combatUntil - COMBAT_MS; if (!p.yz) return; const z = p.zmeyche;
     if (p.dead || p.ride || p.dungeon || !z || z.stage < LETI.etap) return G.ezdaOff(p);
     const fight = p.combatUntil > world.now;
     if (p.yz === 1) { if (fight || p.kaca) G.ezdaOff(p); return; }

@@ -17,20 +17,20 @@ function rider(w, user = 'yazdach', cls = 'warrior', days = 21) {
 /** Клиентът: същата стъпка, съобщение на 100 ms. */
 function pilot(w, c) {
   const { p } = c, s = novo(p.x, p.y, p.z, p.yaw), env = { ground: heightAt, water: waterAt, edge: boundaryDist, wind: (x, y, z) => vyatar(x, y, z, w.clock.t) }; let n = 0; const out = { s, back: 0, fly(ms, plan) { w.run(ms, () => {
-    letiStep(s, { yaw: s.yaw, pitch: 0, ...plan(s), ...(p.kaca && s.mode !== 'ground' ? { land: Math.max(0.1, (p.kaca - w.clock.t) / 1000) } : {}) }, env, 0.05); if (++n % 2) return; const k = c.log.length; if (p.yz) c.send({ t: 'move', x: s.x, y: s.y, z: s.z, yaw: s.yaw, anim: 'ride', yz: s.mode === 'ground' ? 1 : 2, nk: [s.pitch, s.roll, s.kr] });
+    letiStep(s, { yaw: s.yaw, pitch: 0, ...(p.yz ? plan(s) : {}), ...(p.kaca ? { land: Math.max(0.1, (p.kaca - w.clock.t) / 1000) } : {}) }, env, 0.05); if (++n % 2) return; const k = c.log.length; if (p.yz) c.send({ t: 'move', x: s.x, y: s.y, z: s.z, yaw: s.yaw, anim: 'ride', yz: s.mode === 'ground' ? 1 : 2, nk: [s.pitch, s.roll, s.kr] });
     const m = c.log.slice(k).find((q) => q.t === 'correct'); if (m) { out.back++; Object.assign(s, { x: m.x, y: m.y, z: m.z }); } }); } }; return out;
 }
 const up = (w, c) => { c.send({ t: 'yazdi', op: 'kachi' }); assert.equal(c.p.yz, 1, c.last('error')?.msg); const q = pilot(w, c); q.fly(3000, () => ({ up: 1 })); assert.equal(c.p.yz, 2); return q; };
 
 test('само собственият горд змей: малкият, боят, водата, размяната и подземието не пускат', () => {
   const w = make(), c = rider(w, 'igrach1', 'warrior', 14), no = (re) => { c.send({ t: 'yazdi', op: 'kachi' }); assert.equal(c.p.yz, 0); assert.match(c.last('error').msg, re); w.run(500); };
-  no(/още расте/); const z = c.p.zmeyche; c.p.zmeyche = null; no(/нямаш/); c.p.zmeyche = z; z.stage = 6; c.p.combatUntil = w.world.now + 3000; no(/бой/); c.p.combatUntil = w.world.now - 1; no(/бой/); c.p.combatUntil = 0; c.p.anim = 'swim'; no(/водата/); c.p.anim = 'idle'; c.p.dungeon = { id: 'x' }; no(/място/); c.p.dungeon = null; c.p.yaytse = 'nosi'; no(/яйцето/); c.p.yaytse = null;
+  no(/още расте/); const z = c.p.zmeyche; c.p.zmeyche = null; no(/нямаш/); c.p.zmeyche = z; z.stage = 6; c.p.combatUntil = w.world.now + 3000; no(/бой/); w.run(1000); c.p.combatUntil = 0; no(/бой/); w.run(8000); c.p.anim = 'swim'; no(/водата/); c.p.anim = 'idle'; c.p.dungeon = { id: 'x' }; no(/място/); c.p.dungeon = null; c.p.yaytse = 'nosi'; no(/яйцето/); c.p.yaytse = null;
   for (const op of [null, 5, {}, '__proto__', 'slez']) c.send({ t: 'yazdi', op }); assert.equal(c.p.yz, 0); c.send({ t: 'yazdi', op: 'kachi' }); assert.equal(c.p.yz, 1); assert.deepEqual(c.scenes().filter((s) => s === 'yazda_parva'), ['yazda_parva']); c.send({ t: 'yazdi', op: 'slez' }); assert.equal(c.p.yz, 0); c.send({ t: 'yazdi', op: 'kachi' }); assert.equal(c.scenes().filter((s) => s === 'yazda_parva').length, 1, 'сцената е веднъж'); w.run(400); assert.equal(c.log.findLast((m) => 'yz' in m && m.t === 'self').yz, 1);
 });
 test('две минути честен полет: махове, пикиране, река, стълб; сървърът никъде не дърпа', () => {
   const w = make(), c = rider(w), q = up(w, c); let k = 0; q.fly(120e3, () => { k++; const t = k * 0.05; return { f: t % 20 < 15 ? 1 : 0, yaw: Math.atan2(O.x + Math.sin(t / 9) * 180 - q.s.x, O.z + Math.cos(t / 9) * 180 - q.s.z), pitch: Math.sin(t / 3) * 0.8, dive: t % 17 > 13 ? 1 : 0, up: t % 11 > 8 ? 1 : 0 }; });
   assert.equal(q.back, 0, 'връщания'); assert.ok(Math.hypot(c.p.x - q.s.x, c.p.z - q.s.z) < 5); assert.equal(c.p.discovered.size, c.p.discovered.size);
-  q.fly(60e3, () => ({ down: 1 })); assert.equal(c.p.yz, 1, 'кацна'); c.send({ t: 'yazdi', op: 'slez' }); assert.equal(c.p.yz, 0); assert.ok(Math.abs(c.p.y - heightAt(c.p.x, c.p.z)) < 0.5); assert.equal(c.p.hp, c.p.maxHp, 'без щета от падане');
+  for (let i = 0; i < 300 && c.p.yz === 2; i++) q.fly(200, () => ({ down: 1 })); assert.equal(c.p.yz, 1, 'кацна'); c.send({ t: 'yazdi', op: 'slez' }); assert.equal(c.p.yz, 0); assert.ok(Math.abs(c.p.y - heightAt(c.p.x, c.p.z)) < 0.5); assert.equal(c.p.hp, c.p.maxHp, 'без щета от падане');
 });
 test('измама: пренасяне, бързина, изкачване, край на света, боклук; тежко съобщение не чупи нищо', () => {
   const w = make(), c = rider(w); up(w, c); const { p } = c, x0 = p.x, mv = (o) => c.send({ t: 'move', x: p.x, y: p.y, z: p.z, yaw: 0, yz: 2, nk: [0, 0, 0], ...o });
@@ -57,5 +57,5 @@ test('излизане по време на полет: героят остав�
 });
 test('двама се виждат: скрито змейче се показва, докато носи; наклонът върви със снимките', () => {
   const w = make(), a = rider(w, 'igrach1'), b = rider(w, 'igrach2', 'mage'); a.p.zmeyche.hide = true; w.run(500); const seen = (k) => b.log.filter((m) => m.t === 'snap').flatMap((m) => [...(m.add || []), ...(m.upd || [])]).filter((e) => e.id === a.p.id && k in e).at(-1)?.[k]; assert.equal(seen('yz'), 0); assert.equal(seen('zm'), null);
-  const q = up(w, a); q.fly(1500, () => ({ f: 1, r: 1 })); w.run(300); assert.equal(seen('yz'), 2); assert.equal(seen('zm').s, 6); assert.ok(seen('nk')[1] > 0.3, 'наклон надясно'); assert.equal(seen('mounted'), false); assert.equal(seen('anim'), 'ride'); q.fly(40e3, () => ({ down: 1 })); a.send({ t: 'yazdi', op: 'slez' }); w.run(300); assert.equal(a.p.yz, 0);
+  const q = up(w, a); q.fly(1500, () => ({ f: 1, r: 1 })); w.run(300); assert.equal(seen('yz'), 2); assert.equal(seen('zm').s, 6); assert.ok(seen('nk')[1] < -0.3, 'наклон надясно'); assert.equal(seen('mounted'), false); assert.equal(seen('anim'), 'ride'); q.fly(40e3, () => ({ down: 1 })); a.send({ t: 'yazdi', op: 'slez' }); w.run(300); assert.equal(a.p.yz, 0);
 });

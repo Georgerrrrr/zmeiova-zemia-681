@@ -17,6 +17,7 @@ import { poletPose } from '../shared/polet.js';
 import { tiho } from '../shared/nachalo.js';
 import { landingNow, shiftAt, poletCam, KAC } from './core/kacane.js';
 import { step, groundAt } from './core/physics.js';
+import { createEzda } from './core/ezda.js';
 import { horoPose, nearHit, HIT_WINDOW } from '../shared/horo.js';
 import { rideRoute, ridePose } from '../shared/ride.js';
 import { createRobbers } from './core/razboynici.js';
@@ -171,6 +172,7 @@ function updatePlayer(dt) {
   if (m.ride && !m.dead) return runRide(dt, m.ride); route = null;
   if (m.polet && !m.dead) return runPolet(dt, m.polet); state.poletPose = state.kacane = null;
   if (m.fly && !m.dead) return runFly(dt);
+  if (ezda.update(dt, typing)) { dash = dodge = null; setAutoRun(false); heading = cam.yaw; strafe = 0; speedNow = ezda.s ? Math.abs(ezda.s.sp) : 0; anim = 'ride'; if (state.follow) follow(null); return; }
   if (dash && !m.dead) return runDash(dt);
   if (dash) { Object.assign(body, { x: dash.tx, y: heightAt(dash.tx, dash.tz), z: dash.tz }); dash = null; }
   const a = typing ? { x: 0, y: 0, turn: 0, free: false } : input.axis(), mods = auraMods(), t = now();
@@ -238,11 +240,17 @@ let wet = false, lookedAt = 0;
 const eye = new THREE.Vector3();
 /** Скалата над и край пещерата: камерата не влиза в нея. */
 const rocky = (x, z, y) => { const c = caveUnder(x, z, 3); return !!c && c.top < 1e3 && y < c.top + 0.3 && (c.d > -0.35 || y > c.roof - 0.35); };
+/** Полето и наклонът на камерата в полет; на земята се връщат сами. */
+let wide = 0, lean = 0;
+function lens(f, dt) {
+  const w0 = wide, k = 1 - Math.exp(-2.6 * dt); wide += ((f ? f.fov : 0) - wide) * k; lean += ((f ? f.roll : 0) - lean) * k; if (Math.abs(wide) < 0.01) wide = 0; if (Math.abs(lean) < 0.0005) lean = 0;
+  if (wide !== w0) { camera.fov = (innerWidth < innerHeight ? 72 : 60) + wide; camera.updateProjectionMatrix(); } if (lean) camera.rotateZ(lean);
+}
 function updateCamera(dt) {
-  const cart = !!me().ride; cam.dist += ((me().polet ? state.poletDist || Math.max(cam.want, 13) : cart ? Math.max(cam.want, 10) : cam.want) - cam.dist) * Math.min(1, dt * 10);
-  const p = state.pos, h = cart ? 1.5 : me().mounted ? 2.5 : 1.75; cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
+  const cart = !!me().ride, fl = ezda.on ? ezda.camera(dt) : null; cam.dist += ((fl ? fl.dist : me().polet ? state.poletDist || Math.max(cam.want, 13) : cart ? Math.max(cam.want, 10) : cam.want) - cam.dist) * Math.min(1, dt * 10);
+  const p = state.pos, h = fl ? fl.h : cart ? 1.5 : me().mounted ? 2.5 : 1.75; cam.y += (p.y + h - cam.y) * Math.min(1, dt * (Math.abs(p.y + h - cam.y) > 6 ? 100 : 16));
   const cp = Math.cos(cam.pitch), dx = -Math.sin(cam.yaw) * cp, dz = -Math.cos(cam.yaw) * cp, dy = Math.sin(cam.pitch);
-  const off = Math.min(0.55, cam.dist * 0.06), sx = p.x - Math.cos(cam.yaw) * off, sz = p.z + Math.sin(cam.yaw) * off;
+  const off = Math.min(0.55, cam.dist * 0.06), lx = fl ? fl.lag.x : 0, lz = fl ? fl.lag.z : 0, sx = p.x - Math.cos(cam.yaw) * off - lx, sz = p.z + Math.sin(cam.yaw) * off - lz;
   const surf = waterAt(p.x, p.z), deep = body.under && cam.y < surf - 0.3; // главата е под водата: камерата остава с нея
   state.camYaw = cam.yaw; let d = cam.dist;
   for (let t = 0.6; t <= cam.dist; t += 0.5) { const g = Math.max(footAt(sx + dx * t, sz + dz * t, cam.y + dy * t), deep ? -1e9 : waterAt(sx + dx * t, sz + dz * t)) + 0.35; if (cam.y + dy * t < g) { d = Math.max(0.6, t - 0.5); break; } }
@@ -255,7 +263,7 @@ function updateCamera(dt) {
   const cw = waterAt(camera.position.x, camera.position.z), g = Math.max(footAt(camera.position.x, camera.position.z, camera.position.y), deep ? -1e9 : cw) + 0.3;
   if (deep && camera.position.y > cw - 0.25) camera.position.y = cw - 0.25; if (camera.position.y < g) camera.position.y = g;
   const sunk = deep ? Math.max(0.01, cw - camera.position.y) : 0; world.setUnderwater?.(sunk); if (!!sunk !== wet) { wet = !!sunk; audio.setUnderwater?.(wet); }
-  camera.lookAt(sx, cam.y, sz); if (!intro.on) ents.stage?.gaze(camera, dt, input.dragging() || now() - lookedAt < 1200);
+  camera.lookAt(sx, cam.y, sz); lens(fl, dt); if (!intro.on) ents.stage?.gaze(camera, dt, input.dragging() || now() - lookedAt < 1200);
   ents.setSelfHidden?.(me().id, camera.position.distanceTo(eye.set(p.x, cam.y - 0.2, p.z)) < 0.75 || Math.hypot(camera.position.x - p.x, camera.position.z - p.z) < 0.5 && camera.position.y < p.y + 1.9 && camera.position.y > p.y); // опре ли в главата, гледаш през очите му
 }
 
@@ -300,9 +308,9 @@ function castAbility(id) {
 }
 /** В хорото скокът е тропот: сървърът брои кой е в такта. */
 function tropot(h) { const at = srvNow(), { i, off } = nearHit(h, at), ok = Math.abs(off) <= HIT_WINDOW; net.send({ t: 'horoHit', at }); bus.emit('tropot', { ok, i, off }); audio.play(ok ? 'tropot' : 'tropot_miss'); }
-function jump() { const h = me()?.horo; if (h && horoOff !== h.t0 && !me().dead) return tropot(h); if (dash || me()?.dead || body.under) return; emoteSit = false; if ((body.grounded || body.swimming) && myStamina() > K.STAMINA.jump && !auraMods().stop) { body.vy = K.JUMP_V; body.grounded = false; if (body.swimming) { body.vy = 4; body.swimming = false; body.y += 0.3; } } }
+function jump() { if (ezda.on) return; const h = me()?.horo; if (h && horoOff !== h.t0 && !me().dead) return tropot(h); if (dash || me()?.dead || body.under) return; emoteSit = false; if ((body.grounded || body.swimming) && myStamina() > K.STAMINA.jump && !auraMods().stop) { body.vy = K.JUMP_V; body.grounded = false; if (body.swimming) { body.vy = 4; body.swimming = false; body.y += 0.3; } } }
 function doDodge() {
-  const m = me(); if (!m || m.dead || dodge || dash || m.mounted || !body.grounded || myStamina() < K.STAMINA.dodge || auraMods().stop || auraMods().root) return;
+  const m = me(); if (!m || m.dead || dodge || dash || m.mounted || ezda.on || !body.grounded || myStamina() < K.STAMINA.dodge || auraMods().stop || auraMods().root) return;
   const a = input.axis(); let dx, dz;
   if (Math.hypot(a.x, a.y) > 0.1) { const y = a.free ? cam.yaw : heading, s = Math.sin(y), c = Math.cos(y); dx = s * a.y - c * a.x; dz = c * a.y + s * a.x; } else { dx = -Math.sin(state.pos.yaw); dz = -Math.cos(state.pos.yaw); }
   const l = Math.hypot(dx, dz); dodge = { t0: now(), dx: dx / l, dz: dz / l }; net.send({ t: 'dodge', dx: dodge.dx, dz: dodge.dz });
@@ -389,7 +397,7 @@ function hoverCursor() {
 initFullscreen(() => { if (state.phase === 'game' && !ui.isOpen('menu')) { ui.closeAll(); ui.toggle('menu'); } });
 const input = createInput(canvas, {
   typing: () => ui.isTyping(),
-  look(dx, dy) { if (!dx && !dy) return setCursor('default'); lookedAt = now(); if (!state.isTouch) setCursor('camera'); const k = 0.0045 * S.sensitivity; cam.yaw -= dx * k; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy * k)); },
+  look(dx, dy) { if (!dx && !dy) return setCursor('default'); lookedAt = now(); ezda.look(); if (!state.isTouch) setCursor('camera'); const k = 0.0045 * S.sensitivity; cam.yaw -= dx * k; cam.pitch = Math.max(-1.5, Math.min(1.5, cam.pitch + dy * k)); },
   wheel(d) { cam.want = Math.max(2, Math.min(18, cam.want + d * 0.006)); },
   click,
   key(code, e) {
@@ -408,10 +416,14 @@ const input = createInput(canvas, {
       case 'ControlLeft': case 'ControlRight': ui.ctrl(doDodge); break; // в интерфейса Ctrl + клик е преглед на предмет
       case 'dodge': doDodge(); break;
       case 'sheathe': net.send({ t: 'sheathe', on: !me().sheathed }); break;
+      case 'zmey': ezda.toggle(); break;
+      case 'down': if (ezda.on) ezda.off(); break;
       case 'mount': net.send({ t: 'mount', on: !me().mounted }); break;
     }
   },
 });
+
+const ezda = createEzda({ state, input, cam, body, ents, net, bus, now, srvNow });
 
 const actions = {
   async login(mode, user, pass, server) {
@@ -461,9 +473,10 @@ const actions = {
     bus.emit('settings', k);
   },
   emote(id) { emoteSit = id === 'sit'; net.send({ t: 'emote', id }); },
+  yazdi: () => ezda.toggle(), canYazdi: () => ezda.can(),
   touch(name, down) {
-    if (name === 'sprint') { input.held.sprint = down; return; } if (!down) return;
-    ({ jump, dodge: doDodge, attack: () => setAttack(!attacking), interact, target: tabTarget, mount: () => net.send({ t: 'mount', on: !me().mounted }), menu: () => ui.toggle('menu') })[name]?.();
+    if (name === 'sprint') { input.held.sprint = down; return; } if (name === 'jump' || name === 'spusk') input.held[name] = down; if (!down) return;
+    ({ jump, dodge: doDodge, attack: () => setAttack(!attacking), interact, target: tabTarget, zmey: () => ezda.toggle(), mount: () => net.send({ t: 'mount', on: !me().mounted }), menu: () => ui.toggle('menu') })[name]?.();
   },
   audio,
 };
@@ -561,7 +574,7 @@ function signals() {
   const f = !!me().combat && !me().dead; if (f !== wasCombat) { wasCombat = f; bus.emit('combat', { on: f }); }
   if (attacking !== state.attacking) { state.attacking = attacking; bus.emit('swingOn', { on: attacking }); }
 }
-bus.on('msg:correct', (m) => { dodge = null; dash = null; if (m.dash) { dash = { ...m.dash, x: body.x, y: body.y, z: body.z, t0: now() }; return; } Object.assign(body, { x: m.x, y: m.y, z: m.z, vy: 0 }); if (Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 30) cam.y = m.y + 1.75; dodge = null; });
+bus.on('msg:correct', (m) => { dodge = null; dash = null; if (ezda.on && ezda.correct(m)) return; if (m.dash) { dash = { ...m.dash, x: body.x, y: body.y, z: body.z, t0: now() }; return; } Object.assign(body, { x: m.x, y: m.y, z: m.z, vy: 0 }); if (Math.hypot(m.x - state.pos.x, m.z - state.pos.z) > 30) cam.y = m.y + 1.75; dodge = null; });
 bus.on('target', (id) => { ents.setTarget(id); if (id == null) attacking = false; });
 // говор
 const subtitle = (r) => { if (r?.text) bus.emit('subtitle', r); };
@@ -653,4 +666,4 @@ if (state.solo) {
   let tried = false; bus.on('msg:error', () => { if (state.phase === 'login' && !tried) { tried = true; actions.login('register', 'solo', 'solo-681'); } });
   actions.login('login', 'solo', 'solo-681');
 }
-window.__game = { intro, state, net, audio, actions, body, cam, world, ents, renderer, ui, bus, scene, camera, get fps() { return fps; } };
+window.__game = { ezda, intro, state, net, audio, actions, body, cam, world, ents, renderer, ui, bus, scene, camera, get fps() { return fps; } };

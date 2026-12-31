@@ -24,7 +24,7 @@ export const LETI = {
 export const KRILE = ['ree', 'mah', 'prib', 'spir'];
 
 /** Ново състояние. mode: 'ground' | 'air' | 'land'. */
-export const novo = (x, y, z, yaw = 0, mode = 'ground') => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, roll: 0, sp: 0, flap: 0, mode, g: 0, yr: 0, gr: 0, up: 0, kr: 0, wx: 0, wy: 0, wz: 0, hold: 0, was: false, ft: 9, k: 1, q: false, takt: 0, t: 0, d: 0, low: 0 });
+export const novo = (x, y, z, yaw = 0, mode = 'ground') => ({ x, y, z, vx: 0, vy: 0, vz: 0, yaw, pitch: 0, roll: 0, sp: 0, flap: 0, mode, g: 0, yr: 0, gr: 0, sila: 0, up: 0, kr: 0, wx: 0, wy: 0, wz: 0, hold: 0, was: false, ft: 9, k: 1, q: false, takt: 0, t: 0, d: 0, low: 0 });
 
 /** Критично затихване към цел: вярно при всяка стъпка. → [стойност, скорост] */
 const spring = (v, r, to, w, dt) => { const d = v - to, q = (r + w * d) * dt, e = exp(-w * dt); return [to + (d + q) * e, (r - w * q) * e]; };
@@ -45,15 +45,17 @@ const flat = (env, x, z) => { const h = env.ground(x, z); return hypot(env.groun
 export const mozheKaca = (env, x, z) => !wet(env, x, z) && flat(env, x, z) && (!env.kaca || env.kaca(x, z));
 
 function zemya(s, i, env, dt) {
+  if (i.land > 0 || i.kam) i = { yaw: s.yaw }; if (wet(env, s.x, s.z)) return izliti(s); // от водата излита сам
   const f = (i.f || 0) - (i.b || 0) * 0.45, side = (i.r || 0) - (i.l || 0), go = abs(f) > 0.05;
   const want = go && !i.free ? i.yaw : null, to = want === null ? -side * 2.4 : clamp(wrap(want - s.yaw) * 6, -3.4, 3.4) - side * 1.2;
   s.yr += (to - s.yr) * (1 - exp(-10 * dt)); s.yaw = wrap(s.yaw + s.yr * dt);
   s.sp += (f * (i.dive ? LETI.galop : LETI.tich) - s.sp) * (1 - exp(-(go ? 3.2 : 6) * dt));
   const vx = sin(s.yaw) * s.sp, vz = cos(s.yaw) * s.sp, ox = s.x, oz = s.z, oy = s.y;
-  if (env.hodi) env.hodi(s, vx, vz, dt); else { s.x += vx * dt; s.z += vz * dt; const h = env.ground(s.x, s.z); s.up = s.y > h + 0.02 || s.up > 0 ? s.up - 20 * dt : 0; s.y += s.up * dt; if (s.y <= h || s.up === 0) { s.y = h; s.up = 0; } }
+  if (env.hodi) env.hodi(s, vx, vz, dt); // с препятствия: мени x, y, z и up
+  else { s.x += vx * dt; s.z += vz * dt; const h = env.ground(s.x, s.z); s.up = s.y > h + 0.02 || s.up > 0 ? s.up - 20 * dt : 0; s.y += s.up * dt; if (s.y <= h || s.up === 0) { s.y = h; s.up = 0; } }
   s.vx = (s.x - ox) / dt; s.vz = (s.z - oz) / dt; s.vy = (s.y - oy) / dt;
   if (i.up) { s.hold += dt; if (s.hold >= LETI.kacva) return izliti(s); } else { if (s.was && s.hold > 0 && s.up <= 0.01) s.up = LETI.skok; s.hold = 0; }
-  s.was = !!i.up; s.g = s.gr = 0; s.pitch += (0 - s.pitch) * (1 - exp(-8 * dt)); s.roll += (clamp(s.yr * s.sp * 0.02, -0.2, 0.2) - s.roll) * (1 - exp(-8 * dt)); s.flap = 0; s.kr = 2; s.t = 0; s.d = 0;
+  s.was = !!i.up; s.g = s.gr = 0; s.pitch += (0 - s.pitch) * (1 - exp(-8 * dt)); s.roll += (clamp(s.yr * s.sp * 0.02, -0.2, 0.2) - s.roll) * (1 - exp(-8 * dt)); s.flap = 0; s.sila = 0; s.kr = 2; s.t = 0; s.d = 0;
 }
 /** Отскок от земята с един силен мах. */
 export function izliti(s) { s.mode = 'air'; s.up = max(s.up, 4); s.sp = max(s.sp, 5); s.g = 0; s.gr = 0; s.ft = 0; s.k = 1.6; s.q = false; s.was = true; s.hold = 0; s.t = 0; s.kr = 1; return s; }
@@ -90,7 +92,7 @@ function vazduh(s, i, env, dt) {
   if (!forced) { if (press) { if (s.ft >= L.mah - L.prozorets) { const good = s.ft < L.mah + L.prozorets && s.t > 0.3; mah(s, good ? L.ritam : 1); if (good) s.takt++; else s.takt = 0; } else s.q = true; } else if ((i.up || s.q) && s.ft >= L.mah) mah(s, 1); }
   const beat = s.ft < L.mah ? sin(PI * min(1, s.ft / (L.mah * 0.62))) * (s.ft < L.mah * 0.62 ? 1 : 0) : 0; // тласъкът е в първите две трети на маха
   const lift = beat * s.k * L.podem * (PI / 2) / 0.62 * clamp(air / L.meko, 0, 1); if (s.sp < 25) s.sp += beat * s.k * L.napred * dt;
-  let sink = 0; if (forced) sink = i.kam && i.kam.d > 12 ? -2 : -clamp(h / max(0.8, (i.land || 6) - 0.8), 1.6, 45); else if (down) sink = -L.spusk * clamp(h / 7, 0.28, 1); else if (land) sink = -1.4;
+  let sink = 0; if (forced) sink = i.kam && !i.land ? -clamp((s.y - env.ground(i.kam.x, i.kam.z)) / (hypot(i.kam.x - s.x, i.kam.z - s.z) / 14 + 1.5), 0, 22) : -clamp(h / max(0.8, (i.land || 6) - 0.8), 1.6, 45); else if (down) sink = -L.spusk * clamp(h / 7, 0.28, 1); else if (land) sink = -1.4;
   s.up += (lift - (s.up - sink) * (sink ? 3 : L.gasne)) * dt; if (air < 0) s.up += max(air, -30) * 0.5 * dt;
   // ---------- течения и краят на света
   const w = env.wind ? env.wind(s.x, s.y, s.z) : null, kw = 1 - exp(-1.8 * dt); s.wx += ((w ? w.x : 0) - s.wx) * kw; s.wy += ((w ? w.y : 0) - s.wy) * kw; s.wz += ((w ? w.z : 0) - s.wz) * kw;
@@ -105,8 +107,9 @@ function vazduh(s, i, env, dt) {
   if (land) { s.d += dt; if (water) s.mode = 'air'; else if (s.sp < 2.2 && s.y - nb < 0.12 || s.d > 3 && s.y - nb < 0.5) { s.mode = 'ground'; s.y = env.ground(s.x, s.z); s.sp = min(s.sp, 2); s.up = 0; s.g = s.gr = 0; s.hold = 0; s.was = !!i.up; s.flap = 0; return; } }
   // ---------- за рисуването: нос, наклон, криле
   const hov = clamp(1 - s.sp / 9, 0, 1), nose = s.g * (1 - hov * 0.8) + (b > 0.05 && s.sp > 1 ? 0.35 : 0) + (land ? 0.28 : 0) + (sink < -14 ? -0.5 : 0) + clamp(s.up * 0.02, -0.12, 0.2); s.pitch += (nose - s.pitch) * (1 - exp(-7 * dt));
-  s.roll += (clamp(-s.yr / top, -1, 1) * L.naklon * clamp(s.sp / 14, 0.15, 1) - s.roll) * (1 - exp(-6 * dt));
+  s.roll += (clamp(s.yr / top, -1, 1) * L.naklon * clamp(s.sp / 14, 0.15, 1) - s.roll) * (1 - exp(-6 * dt));
   const work = s.ft >= L.mah && !dive && (hov > 0.3 || land || (f > 0.05 && s.g > -0.08 && s.sp < L.leti + 1.5)); // бавно маха и сам, когато лети с W или виси на място
+  const sila = s.ft < L.mah ? min(1, 0.8 * s.k) : work || land ? 0.45 : 0; s.sila += (sila - s.sila) * (1 - exp(-7 * dt));
   s.kr = dive || sink < -14 ? 2 : land || b > 0.05 && s.sp > 1 ? 3 : s.ft < L.mah || work ? 1 : 0; if (s.kr === 1 || s.kr === 3) s.flap = s.ft < L.mah ? s.ft / L.mah : (s.flap + dt / (hov > 0.3 ? 0.7 : 1.05)) % 1; else s.flap = 0;
 }
 function mah(s, k) { s.ft = 0; s.k = k; s.q = false; s.flap = 0; }

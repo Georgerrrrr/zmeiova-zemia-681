@@ -11,7 +11,7 @@ function guessQuality() {
   if (cores <= 2 || mem <= 4) return 'low';
   return matchMedia('(pointer: coarse)').matches ? 'low' : 'medium';
 }
-export const defaults = () => ({ quality: guessQuality(), volume: 0.8, music: 0.5, voice: 0.9, sensitivity: 1, brightness: 1, dynamicRes: true, lang: 'bg' });
+export const defaults = () => ({ quality: guessQuality(), volume: 0.8, music: 0.5, voice: 0.9, sensitivity: 1, brightness: 1, dynamicRes: true, calmCam: false, lang: 'bg' });
 function loadSettings() {
   const def = defaults();
   try { return { ...def, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') }; } catch { return def; }
