@@ -193,6 +193,12 @@ function chordOf(T, phrase, b) {
 const PESEN = { A: ['0 - 2 - 4 - 2 | 5 - 4 - - - - | 2 - 4 - 1 - 2 | 0 - - - - - -', '0 - 2 - 4 - 2 | 5 - 7 - - - - | 5 - 4 - 2 - 1 | 0 - - - - - -'], B: ['4 - 5 - 7 - - | 6 - 5 - 4 - - | 3 - 4 - 5 - 3 | 4 - - - - - -'] };
 THEMES.izlyupvane = { p: 0.2, m: [2, 2, 3], scale: 'mixo', root: 67, loud: 0.06, wet: 0.4, drone: '', ph: PESEN, perc: ['', '', 'd . . . . . .'], form: [['A', 'kaval', '', 0, 1, ''], ['A', 'gadulka', '', 0, 1, 'choir']] };
 THEMES.polet = { p: 0.155, m: [2, 2, 3], scale: 'mixo', root: 67, loud: 0.075, wet: 0.34, drone: 'gaida', ph: PESEN, perc: ['', 'd . . . d . .', 'D . t . D . s', 'D . t s D t s'], form: [['-', '', '', 1, 1, 'bass'], ['A', 'kaval', '', 1, 1, ''], ['A', 'kaval', 'gadulka', 1, 1, 'choir'], ['B', 'gadulka', '', 2, 1, 'horn'], ['A', 'gaida', 'gadulka', 2, 1, 'choir']] };
+// Резерва, ако записът липсва: главната тема и музиката на Пътя на яйцето (записите са от tools/music/glavna.py и patyat.py).
+THEMES.glavna = { p: 0.24, m: [2, 2, 3], scale: 'dorian', root: 62, loud: 0.075, wet: 0.4, drone: 'gaida', ph: { A: ['0 - 4 - 3 4 - | 2 - 1 - 0 - - | 2 - 3 - 4 - 5 | 4 - - - - - -', '7 - 6 - 5 4 - | 5 - 4 - 2 - - | 3 - 2 - 1 2 -1 | 0 - - - - - -'] }, perc: ['', 'd . . . d . .', 'D . t . D . s'], form: [['A', 'kaval', '', 0, 1, ''], ['A', 'gadulka', 'kaval', 1, 1, 'horn'], ['A', 'gaida', 'gadulka', 2, 1, 'choir']] };
+THEMES.glavna2 = THEMES.glavna;
+THEMES.rebra = { p: 0.42, m: [2, 2, 3], scale: 'dorian', root: 62, loud: 0.05, wet: 0.5, drone: '', ph: { A: ['. . 4 - 3 4 - | 2 - - - - - - | . . . . . . . | . . . . . . .', '. . 7 - 5 4 - | 5 - 4 - 2 - - | . . . . . . . | . . . . . . .'] }, perc: ['', 'd . . . . . .'], form: [['A', 'kaval', '', 1, 1, 'bass']] };
+THEMES.mayka = { p: 0.45, m: [2, 2, 3], scale: 'hijaz', root: 62, loud: 0.05, wet: 0.45, drone: '', ph: { A: ['4 - - - 5 - - | 4 - - - - - - | 1 - - - 0 - - | 0 - - - - - -', '7 - - - 8 - - | 7 - 5 - 4 - - | 3 - - - 1 - - | 0 - - - - - -'] }, perc: ['', 'd d . . . . .'], form: [['A', 'gadulka', '', 1, 1, 'bass']] };
+THEMES.dar = { ...THEMES.izlyupvane, form: [['A', 'gadulka', '', 0, 1, 'horn'], ['A', 'kaval', 'gadulka', 0, 1, 'choir']] };
 
 export function themeInfo(name) { const T = THEMES[name]; return T ? { bar: T.p * T.m.reduce((a, b) => a + b, 0), blocks: T.form.length } : null; }
 

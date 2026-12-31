@@ -34,5 +34,6 @@ test('музика: всяка тема по място, нощта, облас�
   for (const t of [...PLACE_THEMES, ...regions, ...CITIES.map((c) => 'town_' + c.style), 'night', 'combat', 'combat2', 'ongal']) assert.ok(RECORDS[t] > 70, t);
   assert.ok(RECORDS.siege > 55); assert.equal(placeMusic({ x: 1e6, z: 1e6, region: 'ongal' }).theme, 'ongal', 'новата област си има тема, щом картата я има');
   let sum = 0; for (const [t, body] of Object.entries(RECORDS)) { assert.ok(THEMES[t], 'резерва: ' + t); const n = fs.statSync(new URL(`z_${t}.mp3`, dir)).size; sum += n; assert.ok(n > body * 8000 && n < body * 20000, `${t}: ${n}`); }
-  assert.ok(sum < 30e6, `${sum}`);
+  for (const t of ['glavna', 'glavna2']) sum -= fs.statSync(new URL(`z_${t}.mp3`, dir)).size; // дойдоха на мястото на чуждия запис за заглавието, който също не се броеше тук
+  assert.ok(sum < 30e6, `${sum}`); const all = fs.readdirSync(dir).reduce((a, f) => a + fs.statSync(new URL(f, dir)).size, 0); assert.ok(all < 36.7e6, `цялата папка не расте: ${all}`);
 });
