@@ -19,17 +19,20 @@ SONG = '3 - 5 - 7 - 5 | 8 - 7 - - - - | 5 - 7 - 4 - 5 | 3 - - - - - -; | 3 - 5 -
 OST = '0 . 2 0 3 0 2 / 0 . 2 0 3 2 0'
 
 
+GAIN = dict(harp=9, glock=12, tamb=10, timp=6, men=-5, women=-2, cb=-4, tbn=-3, vln1=3, vln2=1, drums=3, cym=5, ob=6, gadulka=-2)  # везната след измерване по дялове
+
+
 def build():
     slow = [.262, .255, .262, .285, .258, .252, .262, .30]; s = Score([2, 2, 3], slow + [.25] * 7 + [.256] + [.243] * 7 + [.25] + [.238] * 23 + [.25] + [.262, .285, .33] + [.268] * 6 + [.30, .37], SCALES['dorian'], 62, 7.5, 2.6)
     # 1–8 сам кавал над далечен бордун
     s.line('kaval', K, 0, [(0, .62), (4, .66), (5.5, .8), (8, .6)], breath=2); s.harmony([('cb=', 26, 38), ('vc=', 38, 50)], '0 0 0 0 0 0 0 0', 0, [(0, .05), (3, .30), (6, .36), (8, .32)]); s.harmony([('vlntr', 69, 81), ('vlatr', 62, 71)], '0 0 2 3', 4, [(4, .05), (6.5, .24), (8, .28)])
     s.pluck('harp', 'harp', '. . . . . . . | . . . . . . . | . . . . . . . | 0 2 4 7 9 11 - | . . . . . . . | . . . . . . . | . . . . . . . | 0 2 4 7 9 11 14', 0, .42)
     # 9–16 струните поемат мелодията, кавалът отговаря
-    s.line('vla', A, 8, [(8, .36), (11, .5), (13, .6), (16, .5)]); s.line('vc', A, 8, [(8, .38), (11, .54), (13, .64), (16, .55)], octv=-12)
-    s.harmony([('cb=', 28, 40), ('vln2', 62, 74), ('vln1', 69, 84)], CA, 8, [(8, .16), (12, .40), (14, .46), (16, .42)], avoid=('vla',)); s.line('kaval', REPLY, 8, .72, breath=9); s.line('hn', HORN, 8, [(8, .08), (12, .30), (16, .36)], octv=-12, g=.8)
+    s.line('vla', A, 8, [(8, .46), (11, .66), (13, .78), (16, .62)]); s.line('vc', A, 8, [(8, .50), (11, .70), (13, .80), (16, .66)], octv=-12)
+    s.harmony([('cb=', 28, 40), ('vln2', 62, 74), ('vln1', 69, 84)], CA, 8, [(8, .30), (12, .56), (14, .64), (16, .50)], avoid=('vla',)); s.line('kaval', REPLY, 8, .72, breath=9); s.line('hn', HORN, 8, [(8, .12), (12, .44), (16, .44)], octv=-12, g=.8)
     s.motor('harp', '0 . 2 3 4 3 2 / 0 . 2 3 5 4 3', CA, 8, .42, 50, name='harp')
     # 17–24 гъдулката води, ходът тръгва, всичко расте
-    s.line('gadulka', A, 16, [(16, .72), (20, .85), (24, .95)], breath=4); s.line('vln1', A, 16, [(16, .10), (18, .30), (20, .58), (24, .82)], octv=12, g=.8); s.line('ob', A, 20 - 4 + 0, [(16, .3), (24, .7)], octv=12, g=.45, orn=False)
+    s.line('gadulka', A, 16, [(16, .72), (20, .85), (24, .95)], breath=4); s.line('vln1', A, 16, [(16, .28), (18, .44), (20, .64), (24, .84)], octv=12, g=.8); s.line('ob', A, 20 - 4 + 0, [(16, .3), (24, .7)], octv=12, g=.45, orn=False)
     s.harmony([('cb=', 28, 40), ('vc=', 38, 52), ('vla', 57, 69), ('vln2', 62, 76)], CA, 16, [(16, .30), (20, .46), (24, .80)], avoid=('gadulka',)); s.line('hn', HORN, 16, [(16, .3), (20, .5), (24, .86)], octv=-12)
     s.motor('vc', OST, CA, 16, [(16, .34), (20, .52), (24, .86)], 38); s.motor('vla', '. . 1 . 2 . 1 / . . 1 . 2 1 .', CA, 16, [(16, .3), (24, .8)], 57); s.motor('tamb', '0 . 2 3 0 3 2', CA, 16, [(16, .5), (24, .75)], 50, .8, 'tamb', .9)
     s.drums('f . m . f . m / f . m m f m m', 16, 8, [(16, .55), (24, .95)]); s.drums('d . . . d . . / d . . . D . d', 20, 4, [(20, .45), (24, .92)]); s.harmony([('tbn=', 38, 50), ('tbn', 45, 57)], '3 0 6 0', 20, [(20, .12), (24, .72)]); s.timproll(22.6, 24, 50, .12, .92); s.hit('swell', 24, c=.9, g=.9, back=4.05)
@@ -66,4 +69,4 @@ if __name__ == '__main__':
     if len(sys.argv) > 4:
         from scipy.signal import resample_poly
         for a in sys.argv[4:]: f, t, g = a.split('@'); z = resample_poly(np.fromfile(f, np.float32), 441, 320); s.H.put('fx', s.bt[-1] + float(t), z[:, None], float(g))
-    x = O.master(s.H.mix(1.)); print({k: round(float(v), 1) for k, v in sorted(s.H.levels.items(), key=lambda q: -q[1])}); print('LUFS', round(float(O.E.loudness(x)), 1), 'връх', round(float(np.abs(x).max()), 2)); wavfile.write(sys.argv[3], SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
+    x = O.master(s.H.mix(1., GAIN)); print({k: round(float(v), 1) for k, v in sorted(s.H.levels.items(), key=lambda q: -q[1])}); print('LUFS', round(float(O.E.loudness(x)), 1), 'връх', round(float(np.abs(x).max()), 2)); wavfile.write(sys.argv[3], SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
