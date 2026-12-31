@@ -1,6 +1,7 @@
 // Отбрана на място: вълни от врагове, докато има защитници с поръка за него. Общо за всички наоколо, не за всеки поотделно.
 import { dist2d, yawTo } from './combat-util.js';
 import { spotOf } from '../../shared/nachalo.js';
+import { QUESTS } from '../../shared/data/index.js';
 
 export const DEFEND = { near: 62, rest: 9000, first: 5000, lost: 20000, from: [40, 52] };
 /** Общата тежест на вълна за сам герой: два слаби врага са колкото един равен. С всеки защитник расте. */
@@ -8,7 +9,9 @@ const power = (n, team) => Math.min(1, Math.sqrt(2 / (n * (n + 1))) * Math.pow(t
 
 export function buildDefend(ctx, { make, engage, drop, roamers }) {
   const { world, combat, deps, between } = ctx, { MOBS, POIS, isWalkable, inSafeZone, roadDist } = deps, live = new Map();
-  const goalOf = (p, id) => { const a = p.quests?.active?.find((q) => q.id === id), o = live.get(id)?.o; return a && o && (a.progress?.[live.get(id).at] || 0) < o.waves.length ? a : null; };
+  /** Предишните цели на героя, ако отбраната ги чака (after): който още носи яйцето, не е защитник. */
+  const readyFor = (a, D) => !D.o.after || QUESTS[a.id].objectives.slice(0, D.at).every((x, j) => (a.progress?.[j] || 0) >= (x.count || 1));
+  const goalOf = (p, id) => { const a = p.quests?.active?.find((q) => q.id === id), o = live.get(id)?.o; return a && o && (a.progress?.[live.get(id).at] || 0) < o.waves.length && readyFor(a, live.get(id)) ? a : null; };
   const team = (D) => [...world.players.values()].filter((p) => !p.dead && !p.ride && dist2d(p, D.c) < DEFEND.near && goalOf(p, D.id));
 
   /** Герой с тази цел е на мястото. at = коя поред цел е. Вече започната отбрана го приема в движение. */

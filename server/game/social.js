@@ -41,6 +41,8 @@ export function installSocial(G) {
   }
   /** Изтрит герой: и дружината му го забравя. */
   /** p влиза в дружината на q; няма ли, прави се нова. → false, ако е пълна или p вече е в друга */
+  /** Може ли p да влезе при q: ok, same (вече са заедно), own (в друга дружина е), full. */
+  G.partyCan = (q, p) => { const g = partyOf(q); return p.party ? (g && p.party === g.id ? 'same' : 'own') : g && g.members.length >= PARTY_MAX ? 'full' : 'ok'; };
   G.partyJoin = (q, p) => {
     let g = partyOf(q); if (p.party || g && g.members.length >= PARTY_MAX) return false;
     if (!g) { g = { id: nextParty++, leader: q.charId, members: [q.charId], cache: new Map() }; parties.set(g.id, g); q.party = g.id; }

@@ -58,8 +58,8 @@ export const zmeyche = {
     }
     // ---------- украсите ----------
     function trayR(q) {
-      const L = (q.nakiti || []).filter((k) => Object.hasOwn(DNI, k)); setShown(trayEl, tray); setAttr(deco, 'aria-expanded', String(tray));
-      once('tray', [L, q.nakit], () => { fill(trayEl, L.length ? L.map((k) => h('button', { class: 'zmn' + (k === q.nakit ? ' on' : ''), 'aria-pressed': String(k === q.nakit), onclick: () => net.send({ t: 'zmeyche', op: 'nakit', id: k === z()?.nakit ? null : k }) }, nakitIco(k), h('span', null, DNI[k].nakit))) : h('p', null, T('Още няма украси. Всяко приключение носи по една за спомен.'))); fill(worn, q.nakit ? nakitIco(q.nakit) : null); worn.title = q.nakit && Object.hasOwn(DNI, q.nakit) ? DNI[q.nakit].nakit : ''; });
+      const L = (q.nakiti || []).filter(nakitIme); setShown(trayEl, tray); setAttr(deco, 'aria-expanded', String(tray));
+      once('tray', [L, q.nakit], () => { fill(trayEl, L.length ? L.map((k) => h('button', { class: 'zmn' + (k === q.nakit ? ' on' : ''), 'aria-pressed': String(k === q.nakit), onclick: () => net.send({ t: 'zmeyche', op: 'nakit', id: k === z()?.nakit ? null : k }) }, nakitIco(k), h('span', null, nakitIme(k)))) : h('p', null, T('Още няма украси. Всяко приключение носи по една за спомен.'))); fill(worn, q.nakit ? nakitIco(q.nakit) : null); worn.title = q.nakit && Object.hasOwn(DNI, q.nakit) ? DNI[q.nakit].nakit : ''; });
       setShown(worn, !!q.nakit && !tray);
     }
     // ---------- втората страница: побратимите. Само в официалния свят (rod не е null) ----------

@@ -2,6 +2,7 @@
 import { QUESTS } from '../../shared/data/index.js';
 import { HEX_UID, isInt } from './util.js';
 import { tx } from './text.js';
+import { pack, unpack } from './pazi.js';
 
 const KEEP_MS = 14 * 864e5, DAY = 864e5, QID = 'q_n_spomen', DREAM = 'ogan', DEEP = 4;
 const PLACE = 2, HOME = 1; // за едно денонощие от един адрес: нови побратими; от адреса на самия канещ
@@ -14,8 +15,8 @@ export function cleanRod(raw, has) {
 }
 
 export function installRod(G, saved) {
-  const { world, accounts, chars } = G, { ot, na } = cleanRod(saved, (u) => G.byUid.has(u)), from = new Map();
-  G.rodOut = () => [...ot.values()];
+  const { world, accounts, chars } = G, { ot, na } = cleanRod([...(Array.isArray(saved) ? saved : []), ...unpack(accounts, chars)], (u) => G.byUid.has(u)), from = new Map();
+  G.rodOut = () => { pack(accounts, chars, ot); return [...ot.values()]; };
   const charOf = (u) => { const id = G.byUid.get(u); return id === undefined ? null : G.byChar.get(id) || chars.get(id); }, live = (u) => { const p = G.byChar.get(G.byUid.get(u)); return p && !p.linger ? p : null; }, accOf = (c) => accounts.get(chars.get(G.byUid.get(c.uid))?.user);
   const heroes = (acc) => acc.chars.map((id) => G.byChar.get(id) || chars.get(id)).filter(Boolean), gave = (acc) => heroes(acc).some((c) => na.has(c.uid));
   const nameOf = (u) => { const c = charOf(u); return !c || c.rodHide || accOf(c)?.banned ? null : c.name; };
@@ -82,5 +83,5 @@ export function installRod(G, saved) {
   const drop0 = G.dropHero;
   G.dropHero = (c) => { const o = ot.get(c.uid), n = na.get(c.uid); if (o) { ot.delete(o.b); na.delete(o.a); } if (n) { ot.delete(n.b); na.delete(n.a); } drop0(c); if (o) dirtyAround(o.a); if (n) dirtyAround(n.b); };
   /** Изтрит акаунт: и чакащите покани от негово име си отиват. */
-  G.rodForget = (key) => { for (const a of accounts.values()) { if (a.rodBy?.by === key) delete a.rodBy; if (a.kani?.by === key) delete a.kani; } };
+  G.rodForget = (key) => { for (const a of accounts.values()) { if (a.rodBy?.by === key) delete a.rodBy; if (a.kani?.by === key) delete a.kani; if (a.kaniBil) a.kaniBil = a.kaniBil.filter((k) => k !== key); } };
 }

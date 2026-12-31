@@ -41,7 +41,7 @@ export function installQuests(G) {
   for (const q of Object.values(QUESTS)) { push(byTurnIn, q.turnIn || q.giver, q); }
 
   const activeOf = (p, id) => p.quests.active.find((q) => q.id === id);
-  const available = (p, q) => !q.rod && (!q.spine || onSpine(p)) && (q.fresh !== false || !p.zmeyche && !onSpine(p)) && (!q.start || q.start === p.start) && (!q.kin || q.kin === p.race) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r) || QUESTS[r].spine && !onSpine(p)); // гръбнакът не спира героите отпреди него
+  const available = (p, q) => !q.rod && (!q.spine || onSpine(p)) && (q.fresh !== false || !p.zmeyche && (!onSpine(p) || p.quests.done.includes('q_n_ime'))) && (!q.start || q.start === p.start) && (!q.kin || q.kin === p.race) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r) || QUESTS[r].spine && !onSpine(p)); // гръбнакът не спира героите отпреди него
   G.canTake = (p, npc) => Object.values(QUESTS).filter((q) => q.giver === npc && available(p, q)).map((q) => q.id);
   // В един град се предлагат най-много толкова поръки заедно с вече взетите от него: първо главната, после по ниво. Една винаги има.
   const OFFERS = 3, cityOf = (q) => NPCS[q.giver]?.city, byCity = new Map(); for (const q of Object.values(QUESTS)) push(byCity, cityOf(q), q);
@@ -164,7 +164,7 @@ export function installQuests(G) {
       if (ride && !p.dead && NPCS[turnIn].city !== ride && G.rideStart(p, NPCS[turnIn].city, ride)) return; G.sendNpc(p, G.npcByDef.get(turnIn));
     } else if (m.op === 'abandon') {
       const a = activeOf(p, q.id);
-      if (!a) return; if (q.spine) { a.progress = q.objectives.map(() => 0); a.ready = false; p.questVer++; world.dirty(p, 'quests'); G.refreshQuests(p); return world.toast(p, tx('{quest} започва отначало.', { quest: ['QUESTS', q.id] }), 'quest'); } // без гръбнака историята няма накъде
+      if (!a || q.auto && a.ready) return; /* свършена е и се затваря сама: полетът не почва отначало */ if (q.spine) { a.progress = q.objectives.map(() => 0); a.ready = false; p.questVer++; world.dirty(p, 'quests'); G.refreshQuests(p); return world.toast(p, tx('{quest} започва отначало.', { quest: ['QUESTS', q.id] }), 'quest'); } // без гръбнака историята няма накъде
       world.ai?.stopEscort?.(p, q.id);
       p.quests.active.splice(p.quests.active.indexOf(a), 1); p.questVer++; world.dirty(p, 'quests');
     }
