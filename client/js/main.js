@@ -101,7 +101,7 @@ function playerAsEnt() {
   const m = me(), equip = {};
   for (const k in m.equipment || {}) if (m.equipment[k]) equip[k] = m.equipment[k].item;
   return { id: m.id, kind: 'player', self: true, horo: m.horo || null, hpow: m.horoHeat?.[1] || 0, name: m.name, race: m.race, classId: m.classId, look: m.look, equip, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.pos.yaw,
-    anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, sheathed: !!m.sheathed, ride: !!m.ride, polet: !!m.polet, nosi: m.yaytse === 'nosi', zm: m.zmeyche && !m.zmeyche.hide ? { n: m.zmeyche.name, c: m.zmeyche.tint, s: m.zmeyche.stage, r: m.zmeyche.nrav?.[0] || null, o: m.zmeyche.nakit || null } : null, pvp: m.pvp };
+    anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, sheathed: !!m.sheathed, ride: !!m.ride, polet: !!m.polet, yz: m.yz || 0, nosi: m.yaytse === 'nosi', zm: m.zmeyche && (!m.zmeyche.hide || m.yz) ? { n: m.zmeyche.name, c: m.zmeyche.tint, s: m.zmeyche.stage, r: m.zmeyche.nrav?.[0] || null, o: m.zmeyche.nakit || null } : null, pvp: m.pvp };
 }
 function auraMods() {
   let speed = me().stats?.speed ?? 1, stop = false, root = false;
@@ -550,7 +550,7 @@ bus.on('ev', (e) => {
   if (e.k === 'death' && e.id === state.targetId) setAttack(false);
   if (e.k === 'castStart' && e.src === me()?.id) casting.moveSent = false;
 });
-const SELF_VISUAL = new Set(['polet', 'yaytse', 'zmeyche', 'hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'sheathed', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'horoHeat', 'ride']);
+const SELF_VISUAL = new Set(['polet', 'yz', 'yaytse', 'zmeyche', 'hp', 'maxHp', 'level', 'auras', 'cast', 'mounted', 'sheathed', 'pvp', 'res', 'maxRes', 'equipment', 'dead', 'horo', 'horoHeat', 'ride']);
 bus.on('self', (keys) => { if (keys.includes('sheathed')) audio.play(me().sheathed ? 'sheathe' : 'unsheathe', null, { gain: 0.8 }); if (keys.some((k) => SELF_VISUAL.has(k))) { const { x, y, z, yaw, anim: _a, ...rest } = playerAsEnt(); ents.patch(me().id, rest); } if (keys.includes('dead')) { attacking = false; } else if (keys.includes('attacking')) attacking = !!me().attacking; });
 // сигнали за боя: интерфейсът и звукът само слушат (договор §16)
 const FAIL = { no_mana: 'res', range: 'range', cooldown: 'cd', no_target: 'target', facing: 'face', stunned: 'other', rooted: 'other', cant: 'other', stamina: 'other' };
