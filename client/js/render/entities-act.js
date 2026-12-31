@@ -36,7 +36,7 @@ export const TOOL = { chop: ['axe', 'toolChop'], mine: ['pick', 'toolMine'], pic
  * Вика се последна, след всички промени по позата.
  */
 export function stowPose(o, P, dt, dead) {
-  const a = o.M.a, tl = o.toolK, put = o.e.sheathed && !(o.combatT > 0) && !o.cast && !o.act?.atk, want = !dead && (tl || put || o.wSwim > 0.3) ? 1 : 0, s0 = o.stow || 0; if (!want && s0 <= 0) { if (o.tool) o.tool.visible = false; return; }
+  const a = o.M.a, tl = o.toolK, put = (o.e.sheathed || o.ch?.zmey) && !(o.combatT > 0) && !o.cast && !o.act?.atk, want = !dead && (tl || put || o.wSwim > 0.3) ? 1 : 0, s0 = o.stow || 0; if (!want && s0 <= 0) { if (o.tool) o.tool.visible = false; return; }
   const s = o.stow = clamp(s0 + (want ? dt : -dt) / (o.wSwim > 0.3 || dead ? 0.2 : tl || o.toolG ? 0.34 : o.combatT > 0 ? 0.26 : 0.5), 0, 1); if (!tl && put) o.toolG = null; P.solve(0, 12);
   if (o.wSwim < 0.3 && s < 1 && !dead && (a.weapon || tl)) { // ръцете посягат към мястото на оръжието
     const w = S(Math.PI * s) ** 0.8, W = P.w, hr = homeOf(a.weapon) || 'belt', hl = a.weapon?.dual ? homeOf(a.weapon, true) : a.offhand && a.offhand.kind !== 'shield' ? homeOf(a.offhand, true) : null;

@@ -17,7 +17,7 @@ export const PROBA = { users: [['yazdach1', 'Борил', 'warrior', 2, 'Иск�
 /** Пише нов свят в dir; отказва, ако там вече има нещо. */
 export function posei(dir, { parva = true } = {}) {
   if (fs.existsSync(dir) && fs.readdirSync(dir).length) throw new Error('Папката не е празна. Пробата прави само нов свят.');
-  const g = createGame({ storage: createStorage(dir) }), now = Date.now(), O = POIS.ongal;
+  const g = createGame({ storage: createStorage(dir), now: () => Date.now() }), now = Date.now(), O = POIS.ongal;
   PROBA.users.forEach(([user, name, classId, tint, zname], i) => {
     let id; const c = g.connect((m) => { id = m.chars?.[0]?.id ?? id; }, { ip: 'proba' + i, close() {} }); c.receive({ t: 'auth', mode: 'register', user, pass: PROBA.pass }); c.receive({ t: 'createChar', name, race: 'bulgar', classId, look: {} }); c.receive({ t: 'enter', charId: id });
     const p = [...g.world.players.values()].find((q) => q.name === name); p.quests = { active: [], done: Object.values(QUESTS).filter((q) => q.spine || q.id === 'q_n_dar').map((q) => q.id) }; p.zmeyche = cleanZmeyche({ tint, name: zname, born: now - 40 * 864e5, days: 21, at: now, ezda: !parva }, now); p.x = O.x + 10 + i * 6; p.z = O.z + 42; p.y = heightAt(p.x, p.z); c.close();
