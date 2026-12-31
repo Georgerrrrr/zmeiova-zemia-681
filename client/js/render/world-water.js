@@ -169,4 +169,4 @@ export function createWater({ scene, view = scene, noiseTex, renderer }) {
     },
   };
 }
-const SKIP = new Set(['nachalo-glow', 'nachalo-streli', 'sea', 'rivers', 'grass', 'motes', 'birds', 'mushroom', 'branch', 'flint', 'fish_spot', 'sky']);
+const SKIP = new Set(['nachalo-glow', 'nachalo-pool', 'nachalo-streli', 'sea', 'rivers', 'grass', 'motes', 'birds', 'mushroom', 'branch', 'flint', 'fish_spot', 'sky']);

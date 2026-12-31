@@ -45,39 +45,53 @@ function oganGeo(low) {
   return g.build();
 }
 
-// ---------- сияния, петна светлина по земята, зарево и мъгла: едно рисуване, само събира светлина
+// ---------- сияния, петна светлина по земята, зарево и мъгла: едно рисуване; петната по земята са второ
 const HALO = 0, POOL = 1, MIST = 2, WATER = 3, SKY = 4;
 function glows() {
-  const R = rng(6813), L = [], add = (k, x, y, z, s, c, a = 1) => { const q = new THREE.Color(c); L.push([x, y, z, s, q.r * a, q.g * a, q.b * a, k]); }, F = '#ff7a26';
+  const R = rng(6813), L = [], add = (k, x, y, z, s, c, a = 1) => { const q = new THREE.Color(c); L.push([x, y, z, s, q.r * a, q.g * a, q.b * a, k]); }, F = '#ff8a34';
   for (const b of BASKETS) { add(HALO, b.x, b.top + 0.35, b.z, 3.4, F, 0.5); add(POOL, b.x, b.y + 0.35, b.z - 2.2, 7, F, 0.34); add(POOL, b.x, heightAt(b.x, b.z + 5) + 0.3, b.z + 5, 7, F, 0.26); }
-  for (const p of POLES) add(HALO, p.x, p.y + 2.5, p.z, 1.9, F, 0.45); add(HALO, OGAN.x, heightAt(OGAN.x, OGAN.z) + 1.1, OGAN.z, 6, F, 0.26); add(POOL, OGAN.x, heightAt(OGAN.x, OGAN.z) + 0.25, OGAN.z, 10, F, 0.17);
+  for (const p of POLES) add(HALO, p.x, p.y + 2.5, p.z, 1.9, F, 0.45); add(HALO, OGAN.x, heightAt(OGAN.x, OGAN.z) + 1.1, OGAN.z, 6, F, 0.12); add(POOL, OGAN.x, heightAt(OGAN.x, OGAN.z) + 0.25, OGAN.z, 10, F, 0.17);
   for (const s of SHIPS) { const w = Math.max(0, waterAt(s.x, s.z)), c = Math.cos(s.rot), n = Math.sin(s.rot); for (const [d, h, k] of [[7.2, 3.1, 1], [-7.2, 3.1, 1], [0.6, 9.4, 0.8]]) { const x = s.x + n * d, z = s.z + c * d; add(HALO, x, w + h, z, 5.5 * k, F, 0.95); add(WATER, x, w + 0.08, z, 5 * k, F, 0.5); } }
   // зарево над ромейския бряг и опожарената тръстика: личи над коловете на вала
-  const T = POIS.ongal_trastika, B = POIS.romei_stan; add(SKY, B.x, 9, B.z + 26, 105, '#ff4a18', 0.13); add(SKY, B.x - 95, 7, B.z - 5, 70, '#ff5a1c', 0.1); add(SKY, T.x + 5, 8, T.z + 14, 72, '#ff4814', 0.16);
+  const T = POIS.ongal_trastika, B = POIS.romei_stan; add(SKY, B.x, 9, B.z + 26, 105, '#ff7a30', 0.1); add(SKY, B.x - 95, 7, B.z - 5, 70, '#ff7a30', 0.08); add(SKY, T.x + 5, 8, T.z + 14, 72, '#ff7428', 0.12);
   // мъглата тръгва рядка от брега и се сгъстява към гнездото; осветена е отвътре
   for (let i = 0; i < 40; i++) { const u = 150 + (i % 20) / 20 * 108 + (R() - 0.5) * 5, x = O.x + u, near = Math.exp(-(((x - GNEZDO.x) / 26) ** 2)), side = i % 2 ? 1 : -1, z = spineZ(x) + side * (7 + R() * 15) - near * 8; add(MIST, x, Math.max(0, waterAt(x, z)) + 0.9 + R() * 0.7, z, 11 + R() * 7, near > 0.45 ? '#7fd8b4' : '#4f9fae', 0.05 + near * 0.075); }
   add(HALO, GNEZDO.x, GNEZDO.y + 0.9, GNEZDO.z, 10, '#ff8a3a', 0.42); add(POOL, GNEZDO.x, GNEZDO.y + 0.2, GNEZDO.z, 3.2, '#ff7a2a', 0.42);
   return L;
 }
+/** Кръгло петно светлина, което приляга по терена: решетка с височините му, без режещи ръбове. */
+const LIGHT = /* glsl */`void light(vec3 c, float a, float k){ // топло върху синьо: покрива малко, вместо само да събира, иначе нощното небе порозовява
+  #ifdef TONE_MAPPING
+    float t = max(c.r, max(c.g, c.b)), m = pow(t * a, 0.72); gl_FragColor = vec4(pow(c / max(t, 1e-4), vec3(0.4545)) * m * 0.72, min(m * k * 0.7, 0.85));
+  #else
+    gl_FragColor = vec4(c * a, min(max(c.r, max(c.g, c.b)) * a * k, 0.85));
+  #endif
+}`;
+const BLEND = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+function poolMesh(L) {
+  const N = 8, p = [], q = [], c = [], ix = []; for (const [x, y, z, s, r, g, b] of L) { const o = p.length / 3, flat = y > 4.9 && Math.abs(x - GNEZDO.x) < 1; for (let j = 0; j <= N; j++) for (let i = 0; i <= N; i++) { const u = i / N * 2 - 1, v = j / N * 2 - 1; p.push(x + u * s, flat ? y : heightAt(x + u * s, z + v * s) + 0.12, z + v * s); q.push(u, v, (x * 0.37 + z * 0.71) % 1); c.push(r, g, b); } for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = o + j * (N + 1) + i, d = a + N + 1; ix.push(a, d, d + 1, a, d + 1, a + 1); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 3)); g.setAttribute('aC', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(ix);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ ...BLEND, uniforms: U, vertexShader: 'attribute vec3 aQ, aC; uniform float uTime, uNight; varying vec2 vQ; varying vec3 vC; void main(){ vQ = aQ.xy; vC = aC * uNight * (0.88 + 0.08 * sin(uTime * 9.0 + aQ.z * 50.0) + 0.06 * sin(uTime * 17.0 + aQ.z * 31.0)); vec4 e = viewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * e; e.xyz *= 1.0 - min(0.9 / length(e.xyz), 0.2); vec4 n = projectionMatrix * e; gl_Position.z = n.z / n.w * gl_Position.w; }',
+    fragmentShader: 'precision highp float; varying vec2 vQ; varying vec3 vC; ' + LIGHT + ' void main(){ float a = max(1.0 - length(vQ), 0.0); a = a * a * (3.0 - 2.0 * a) * 0.8; if (a < 0.002) discard; light(vC, a, 0.5); }' }));
+  m.renderOrder = 7; m.name = 'nachalo-pool'; return m;
+}
 const GV = /* glsl */`attribute vec4 iG, iH; uniform float uTime, uNight; varying vec2 vQ; varying vec3 vC; varying float vK;
 void main(){ vec2 q = position.xy; float s = iG.w, k = iH.w, h = fract(iG.x * 0.37 + iG.z * 0.71), d = distance(cameraPosition, iG.xyz); vK = k; vQ = q; vec3 w = iG.xyz, r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - w)), up = normalize(cross(cameraPosition - w, r));
   float f = 0.88 + 0.08 * sin(uTime * 9.0 + h * 50.0) + 0.06 * sin(uTime * 17.0 + h * 31.0), a = uNight * f;
   if (k < 0.5) { w += (r * q.x + up * q.y) * s; a *= smoothstep(1.5, 9.0, d); }
-  else if (k < 1.5) w += vec3(q.x, 0.0, q.y) * s;
   else if (k < 2.5) { w.x += sin(uTime * 0.05 + h * 40.0) * 5.0; w += r * q.x * s + vec3(0.0, q.y * s * 0.2, 0.0); a = max(uNight, 0.0) * smoothstep(9.0, 26.0, d) * (0.8 + 0.2 * sin(uTime * 0.5 + h * 30.0)); }
   else if (k < 3.5) { vec3 v = normalize(vec3(cameraPosition.x - w.x, 0.0, cameraPosition.z - w.z)); w += r * q.x * s * 0.16 + v * (q.y * 0.5 + 0.5) * s * 2.2; a *= 0.8 + 0.2 * sin(uTime * 3.0 + h * 9.0); }
   else { w += r * q.x * s + vec3(0.0, q.y * s * 0.3, 0.0); a = uNight * (0.86 + 0.1 * sin(uTime * 1.7 + h * 9.0) + 0.06 * sin(uTime * 4.1)) * smoothstep(40.0, 110.0, d); }
-  vC = iH.rgb * a; gl_Position = a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0); if (k > 0.5 && k < 1.5) gl_Position.z -= 0.0008 * gl_Position.w; }`;
+  vC = iH.rgb * a; gl_Position = a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
 const GF = /* glsl */`precision highp float; varying vec2 vQ; varying vec3 vC; varying float vK; uniform float uTime; uniform sampler2D uNoise;
-void main(){ float r = length(vQ), a = max(1.0 - r, 0.0); if (a <= 0.0) discard; if (vK < 0.5) a = a * a * 0.45 + pow(a, 7.0) * 1.6; else if (vK < 1.5) a = a * a; else { float n = texture2D(uNoise, vQ * vec2(0.35, 0.12) + vC.rg * 3.0 + uTime * 0.004).r; a = a * a * (3.0 - 2.0 * a) * mix(1.0, smoothstep(0.25, 0.75, n) * 1.5, vK < 2.5 ? 0.8 : 0.35); }
-  gl_FragColor = vec4(vC * a, 1.0);
-  #include <tonemapping_fragment>
-  #include <colorspace_fragment>
+${LIGHT}
+void main(){ float r = length(vQ), a = max(1.0 - r, 0.0); if (a <= 0.0) discard; if (vK < 0.5) a = a * a * 0.45 + pow(a, 7.0) * 1.6; else { float n = texture2D(uNoise, vQ * vec2(0.35, 0.12) + vC.rg * 3.0 + uTime * 0.004).r; a = a * a * (3.0 - 2.0 * a) * mix(1.0, smoothstep(0.25, 0.75, n) * 1.5, vK < 2.5 ? 0.8 : 0.35); }
+  light(vC, a, vK < 0.5 ? 0.35 : vK > 1.5 && vK < 2.5 ? 0.6 : 0.9);
 }`;
-function glowMesh(noiseTex) {
-  const L = glows(), g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+function glowMesh(noiseTex, L) {
+  const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
   g.setAttribute('iG', new THREE.InstancedBufferAttribute(new Float32Array(L.flatMap((q) => q.slice(0, 4))), 4)); g.setAttribute('iH', new THREE.InstancedBufferAttribute(new Float32Array(L.flatMap((q) => q.slice(4))), 4)); g.instanceCount = L.length;
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: GV, fragmentShader: GF, uniforms: { ...U, uNoise: { value: noiseTex } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.frustumCulled = false; m.renderOrder = 7; m.name = 'nachalo-glow'; return m;
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: GV, fragmentShader: GF, uniforms: { ...U, uNoise: { value: noiseTex } }, ...BLEND })); m.frustumCulled = false; m.renderOrder = 7; m.name = 'nachalo-glow'; return m;
 }
 
 // ---------- пламтящи стрели: залп отвън, после отговор отвътре; забитата още гори малко
@@ -102,13 +116,13 @@ function arrowMesh(n) {
 
 export function createNachalo({ scene, noiseTex, towns }) {
   let q = 'medium', mat = null, on = null;
-  const drop = () => { if (!on) return; for (const m of [on.val, on.ogan, on.glow, on.arrows]) { scene.remove(m); m.geometry.dispose(); } on.glow.material.dispose(); on.arrows.material.dispose(); on = null; };
+  const drop = () => { if (!on) return; on.pool.material.dispose(); for (const m of [on.val, on.ogan, on.glow, on.pool, on.arrows]) { scene.remove(m); m.geometry.dispose(); } on.glow.material.dispose(); on.arrows.material.dispose(); on = null; };
   function build() {
-    const low = baseQuality(q) === 'low', solid = (g, x, y, z, name) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.name = name; tagVariants(g, isHigh(q)); scene.add(m); return m; };
-    const o = { val: solid(valGeo(low), V.x, 0, V.z, 'nachalo-val'), ogan: solid(oganGeo(low), OGAN.x, heightAt(OGAN.x, OGAN.z), OGAN.z, 'nachalo-ogan'), glow: glowMesh(noiseTex), arrows: arrowMesh(low ? 18 : 48) }; scene.add(o.glow, o.arrows);
+    const low = baseQuality(q) === 'low', vg = valGeo(low), L = glows(), solid = (g, x, y, z, name) => { const m = new THREE.Mesh(g, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; m.matrixAutoUpdate = false; m.updateMatrix(); m.name = name; tagVariants(g, isHigh(q)); scene.add(m); return m; };
+    const o = { val: solid(vg, V.x, 0, V.z, 'nachalo-val'), ogan: solid(oganGeo(low), OGAN.x, heightAt(OGAN.x, OGAN.z), OGAN.z, 'nachalo-ogan'), glow: glowMesh(noiseTex, L.filter((q) => q[7] !== POOL)), pool: poolMesh(L.filter((q) => q[7] === POOL)), arrows: arrowMesh(low ? 18 : 48) }; scene.add(o.glow, o.pool, o.arrows);
     // отрицателен размер = гори само нощем (world-towns.js)
-    const oy = heightAt(OGAN.x, OGAN.z), R = rng(6815), ring = [0.9, 1.75, 2.5, 3.3].map((a, i) => [OGAN.x + Math.sin(a) * 0.98, oy + 0.1, OGAN.z + Math.cos(a) * 0.98, i === 1 || i === 2 ? 0.72 : 0.5, 99, false]), small = [4.3, 5.2, 6.1].map((a) => [OGAN.x + Math.sin(a) * 0.95, oy + 0.08, OGAN.z + Math.cos(a) * 0.95, 0.24, 99, false]);
-    towns.addFx('nachalo-ogan', { x: OGAN.x, z: OGAN.z, r: 14, fires: [...ring, ...small, ...POLES.map((p) => [p.x, p.y + 2.3, p.z, -0.42, 9, false])], smokes: [[OGAN.x, oy + 1.4, OGAN.z, 0.8]] });
+    const oy = heightAt(OGAN.x, OGAN.z), R = rng(6815), ring = [0.75, 1.55, 2.3, 3.2].map((a, i) => [OGAN.x + Math.sin(a) * 1.12, oy + 0.08, OGAN.z + Math.cos(a) * 1.12, i === 1 || i === 2 ? 0.4 : 0.3, 99, false]); /* откъм юртите няма пламъци: оттам гледа сцената с излюпването */
+    towns.addFx('nachalo-ogan', { x: OGAN.x, z: OGAN.z, r: 14, fires: [...ring, ...POLES.map((p) => [p.x, p.y + 2.3, p.z, -0.42, 9, false])], smokes: [[OGAN.x, oy + 1.4, OGAN.z, 0.8]] });
     const reeds = []; for (let i = 0; i < 16; i++) { const t = i < 7, a = R() * TAU, r = 8 + R() * 24, x = t ? POIS.ongal_trastika.x + Math.sin(a) * r : V.x - 50 + (i - 7) * 17 + R() * 9, z = t ? POIS.ongal_trastika.z + Math.cos(a) * r : V.z + 26 + R() * 40, y = heightAt(x, z); if (waterAt(x, z) < y) reeds.push([x, y + 0.05, z, -(0.8 + R() * 0.8), 14, false]); } // опожарената тръстика и стрелите, подпалили тревата отвън
     towns.addFx('nachalo-val', { x: V.x + 20, z: V.z, r: 90, fires: [...BASKETS.map((b) => [b.x, b.top, b.z, -0.95, 17, false]), ...reeds], smokes: reeds.filter((_, i) => i % 2 === 0).map((f) => [f[0], f[1] + 1.2, f[2], -1.5]) });
     towns.addFx('nachalo-flot', { x: POIS.romei_stan.x, z: POIS.romei_stan.z + 60, r: 80, fires: SHIPS.flatMap((s) => [7.2, -7.2].map((d) => [s.x + Math.sin(s.rot) * d, Math.max(0, waterAt(s.x, s.z)) + 2.7, s.z + Math.cos(s.rot) * d, -0.7, 12, false])), smokes: [] });
@@ -119,7 +133,7 @@ export function createNachalo({ scene, noiseTex, towns }) {
     setQuality(nq, m) { const re = on && baseQuality(nq) !== baseQuality(q); q = nq; mat = m; if (re) drop(); if (on) for (const o of [on.val, on.ogan]) { o.material = m; tagVariants(o.geometry, isHigh(q)); } },
     update(foc) {
       const dv = Math.hypot(foc.x - V.x, foc.z - V.z); if (!on && dv < 620) on = build(); if (!on) return; const n = U.uNight.value > 0.02;
-      on.val.visible = dv < 420; on.ogan.visible = Math.hypot(foc.x - OGAN.x, foc.z - OGAN.z) < 240; on.glow.visible = n && dv < 760; on.arrows.visible = n && dv < 380;
+      on.val.visible = dv < 420; on.ogan.visible = Math.hypot(foc.x - OGAN.x, foc.z - OGAN.z) < 240; on.glow.visible = n && dv < 760; on.pool.visible = n && dv < 420; on.arrows.visible = n && dv < 380;
     },
   };
 }
