@@ -40,6 +40,12 @@ export function installSocial(G) {
     pushParty(pt);
   }
   /** Изтрит герой: и дружината му го забравя. */
+  /** p влиза в дружината на q; няма ли, прави се нова. → false, ако е пълна или p вече е в друга */
+  G.partyJoin = (q, p) => {
+    let g = partyOf(q); if (p.party || g && g.members.length >= PARTY_MAX) return false;
+    if (!g) { g = { id: nextParty++, leader: q.charId, members: [q.charId], cache: new Map() }; parties.set(g.id, g); q.party = g.id; }
+    g.members.push(p.charId); p.party = g.id; system(g, tx('{name} се присъедини към дружината.', { name: p.name })); pushParty(g); return true;
+  };
   G.partyForget = (id) => { for (const pt of [...parties.values()]) if (pt.members.includes(id)) removeMember(pt, id); };
   G.partyTick = () => { for (const pt of parties.values()) pushParty(pt); };
   G.partyEnter = (p) => { p.party = null; for (const pt of parties.values()) if (pt.members.includes(p.charId)) { p.party = pt.id; pt.sig = null; } };
@@ -77,12 +83,10 @@ export function installSocial(G) {
       if (!q) return s.error(tx('Този, който те покани, вече не е в играта.'));
       if (m.op === 'decline') return world.system(q, tx('{name} отказа поканата.', { name: p.name }));
       if (p.party) return s.error(tx('Вече си в дружина.'));
-      let g = partyOf(q);
+      const g = partyOf(q);
       if (g && g.leader !== q.charId) return s.error(tx('Поканата вече не важи.'));
       if (g && g.members.length >= PARTY_MAX) return s.error(tx('Дружината е пълна.'));
-      if (!g) { g = { id: nextParty++, leader: q.charId, members: [q.charId], cache: new Map() }; parties.set(g.id, g); q.party = g.id; }
-      g.members.push(p.charId); p.party = g.id;
-      system(g, tx('{name} се присъедини към дружината.', { name: p.name })); pushParty(g);
+      G.partyJoin(q, p);
     } else if (m.op === 'leave') {
       if (!pt) return s.error(tx('Не си в дружина.'));
       system(pt, tx('{name} напусна дружината.', { name: p.name })); removeMember(pt, p.charId);

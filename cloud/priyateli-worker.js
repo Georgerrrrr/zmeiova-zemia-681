@@ -1,7 +1,9 @@
 // Приятелите в лаунчера на „681: Земя на змейове“: кой е онлайн, кой е пуснал свят и запознаване на два компютъра за пряка връзка.
 // Cloudflare Worker с един Durable Object (безплатният план стига). Качва се от .github/workflows/priyateli.yml. Тайни тук няма.
-// Играта не минава оттук: минават само имена, състояние и по едно писмо от двете страни при влизане (WebRTC).
+// Оттук минават имена, състояние и по едно писмо от двете страни при влизане (WebRTC). При BRAUZAR = "1" през /igra/ минава и играта за поканените в браузър (brauzar.js).
 import { PAGES } from './priyateli-stranici.js';
+import { createDoor, PICTURE } from './brauzar.js';
+import KARTINA from './pokana.webp';
 const USER_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}$/u, NAME_RE = /^[\p{Script=Latin}\p{Script=Cyrillic}0-9_-]{3,20}(#\d{1,2})?$/u, KEY_RE = /^[0-9a-f]{64}$/;
 const LINK_RE = /^https:\/\/[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9-]+)*\.trycloudflare\.com$/;
 const HOME_RE = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/; // официалният свят може да има и постоянен адрес: пази го подписът на сървъра
@@ -19,12 +21,16 @@ const COPY = { size: 60e6, part: 1.5e6, keep: 28, days: 30, late: 600e3 }, COPY_
 /** Отпечатъци на изтрито име: name го пази заето, owner познава само същия човек (името и ключа му заедно). */
 const marksOf = async (name, hash) => ({ name: await hex('681-ime|' + name.toLowerCase()), owner: await hex(`681-ime|${name.toLowerCase()}|${hash}`) });
 
+let door = null; // помни се, докато тази част на услугата е жива
+const doorOf = (env) => (env.BRAUZAR === '1' ? (door ||= createDoor({ picture: KARTINA, ask: (code) => env.ZALA.get(env.ZALA.idFromName('1')).fetch('https://zala/_vrata?p=' + code).then((r) => r.json()) })) : null);
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const at = new URL(req.url).pathname, code = at.startsWith('/p/') ? at.slice(3) : '';
+    const web = doorOf(env); if (web && CODE_RE.test(code)) return web.invite(req, code); if (web && at === PICTURE) return web.picture(); if (web && /^\/igra(\/|$)/.test(at)) return web.game(req, ctx);
     if (CODE_RE.test(code)) return new Response(page(code), { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer' } });
     if (Object.hasOwn(PAGES, at)) return new Response(PAGES[at], { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'", 'Referrer-Policy': 'no-referrer', 'Cache-Control': 'public, max-age=3600' } }); // поверителност и правила
-    if (at === '/official') return env.ZALA.get(env.ZALA.idFromName('1')).fetch(req);
+    if (at === '/official' || at === '/official/vrata') return env.ZALA.get(env.ZALA.idFromName('1')).fetch(req);
     if (at === '/kopie' || at.startsWith('/kopie/')) return env.SKLAD.get(env.SKLAD.idFromName('1')).fetch(req);
     if (at !== '/ws') return new Response('681: услугата за приятели работи.', { headers: { 'Content-Type': 'text/plain; charset=utf-8' } });
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('Само WebSocket.', { status: 426 });
@@ -66,13 +72,14 @@ export class Sklad {
 
 export class Zala {
   constructor(state, env) {
-    this.state = state; this.officialKey = env?.OFFICIAL_KEY || ''; this.sql = state.storage.sql; this.rate = new Map();
+    this.state = state; this.web = env?.BRAUZAR === '1'; this.officialKey = env?.OFFICIAL_KEY || ''; this.sql = state.storage.sql; this.rate = new Map();
     this.sql.exec(`CREATE TABLE IF NOT EXISTS users (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, low TEXT NOT NULL UNIQUE, hash TEXT NOT NULL, made INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS links (a INTEGER NOT NULL, b INTEGER NOT NULL, PRIMARY KEY (a, b)) WITHOUT ROWID; CREATE INDEX IF NOT EXISTS links_b ON links (b);
       CREATE TABLE IF NOT EXISTS codes (code TEXT PRIMARY KEY, user INTEGER NOT NULL, until INTEGER NOT NULL, left INTEGER NOT NULL) WITHOUT ROWID; CREATE INDEX IF NOT EXISTS codes_user ON codes (user);
       CREATE TABLE IF NOT EXISTS regs (ip TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER NOT NULL, PRIMARY KEY (ip, day)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS gone (name TEXT PRIMARY KEY, owner TEXT NOT NULL, until INTEGER NOT NULL) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS official (one INTEGER PRIMARY KEY CHECK (one = 1), url TEXT, at INTEGER NOT NULL);`);
+      CREATE TABLE IF NOT EXISTS official (one INTEGER PRIMARY KEY CHECK (one = 1), url TEXT, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS vrata (one INTEGER PRIMARY KEY CHECK (one = 1), door TEXT NOT NULL, at INTEGER NOT NULL);`);
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('p', 'p')); // проверката „жив ли си“ не буди обекта и не се брои
   }
   q(sql, ...a) { return this.sql.exec(sql, ...a).toArray(); }
@@ -95,8 +102,23 @@ export class Zala {
     this.q('INSERT INTO official VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET url = excluded.url, at = excluded.at', m.url, m.at); return say({ ok: true });
   }
 
+  /** Ключът на вратата за браузъри: праща го само официалният сървър, с подпис. Навън не излиза никога. */
+  async setDoor(req) {
+    const say = (o, status = 200) => Response.json(o, { status, headers: { 'Cache-Control': 'no-store' } }); if (req.method !== 'POST' || +(req.headers.get('Content-Length') || 1e9) > 1000) return say({ error: 'bad' }, 400);
+    let m; try { m = await req.json(); } catch { return say({ error: 'bad' }, 400); } if (!m || typeof m.door !== 'string' || !KEY_RE.test(m.door) || !Number.isSafeInteger(m.at) || typeof m.sig !== 'string' || !/^[0-9a-f]{128}$/.test(m.sig)) return say({ error: 'bad' }, 400);
+    if (!KEY_RE.test(this.officialKey)) return say({ error: 'key' }, 403); const un = (h) => Uint8Array.from(h.match(/../g), (x) => parseInt(x, 16)), key = await crypto.subtle.importKey('raw', un(this.officialKey), 'Ed25519', false, ['verify']);
+    if (!(await crypto.subtle.verify('Ed25519', key, un(m.sig), new TextEncoder().encode(`681-vrata|${m.door}|${m.at}`)))) return say({ error: 'key' }, 403);
+    if (Math.abs(Date.now() - m.at) > OFFICIAL_MS || m.at <= (this.q('SELECT at FROM vrata')[0]?.at || 0)) return say({ error: 'old' }, 409);
+    this.q('INSERT INTO vrata VALUES (1, ?, ?) ON CONFLICT (one) DO UPDATE SET door = excluded.door, at = excluded.at', m.door, m.at); return say({ ok: true, on: this.web });
+  }
+  /** Само за самата услуга (brauzar.js): къде е сървърът, ключът на вратата и чия е поканата. */
+  inside(code) {
+    const now = Date.now(), o = this.q('SELECT url, at FROM official')[0], c = CODE_RE.test(code) ? this.q('SELECT u.name FROM codes c JOIN users u ON u.id = c.user WHERE c.code = ? AND c.until > ?', code, now)[0] : null;
+    return Response.json({ url: o?.url && now - o.at < OFFICIAL_MS ? o.url : null, door: this.q('SELECT door FROM vrata')[0]?.door || null, who: c?.name || '' });
+  }
+
   async fetch(req) {
-    if (new URL(req.url).pathname === '/official') return this.official(req);
+    const u = new URL(req.url); if (u.pathname === '/official') return this.official(req); if (u.pathname === '/official/vrata') return this.setDoor(req); if (u.pathname === '/_vrata') return this.inside(u.searchParams.get('p') || '');
     const ip = (await hex('681|' + (req.headers.get('cf-connecting-ip') || '?').split(':').slice(0, 4).join(':'))).slice(0, 24), on = this.all();
     if (on.length >= MAX.sockets || on.filter((x) => x.d.ip === ip).length >= MAX.perIp) return new Response('Твърде много връзки.', { status: 429 });
     const [client, ws] = Object.values(new WebSocketPair()); this.state.acceptWebSocket(ws); ws.serializeAttachment({ ip, at: Date.now(), sid: crypto.randomUUID() });

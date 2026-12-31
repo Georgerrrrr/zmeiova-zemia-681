@@ -6,6 +6,7 @@ import { actionFor, WINDOWS } from './core/keys.js';
 import { state, bus, saveSettings, setPhase, setTarget } from './core/state.js';
 import { net, connect, setSnapSink } from './core/net.js';
 import { worldKey } from './core/accountkey.js';
+import { WEB, webAuth, webMe } from './core/pokana.js';
 import { interp, dashAt } from './core/interp.js';
 import { initFullscreen } from './core/fullscreen.js';
 import { createInput } from './core/input.js';
@@ -416,14 +417,16 @@ const actions = {
   async login(mode, user, pass, server) {
     audio.resume(); if (server !== undefined) try { localStorage.setItem('z681.server', server || ''); } catch { /* */ }
     const A = window.__account; // от приложението: ключът важи само за този свят
+    if (WEB && (mode === 'web-new' || mode === 'web-have')) { let m; try { m = await webAuth(user, pass, mode === 'web-have'); } catch { bus.emit('msg:error', { t: 'error', msg: T('Няма връзка със сървъра.') }); return; } try { await connect(server); net.send(m); } catch (e) { bus.emit('msg:error', { t: 'error', msg: e.message }); } return; }
     try { await connect(server); net.send({ t: 'auth', mode, user, pass, ...(A ? { app: A.key, appUser: A.user, own: A.own, owner: A.owner } : {}) }); } catch (e) { bus.emit('msg:error', { t: 'error', msg: e.message }); }
   },
+  webLink: (user, pass) => net.send({ t: 'auth', mode: 'login', user, pass, app: webMe().key, appUser: user }),
   createChar: (c) => net.send({ t: 'createChar', ...c }), deleteChar: (charId) => net.send({ t: 'deleteChar', charId }),
   enter: (charId) => { audio.resume(); net.send({ t: 'enter', charId }); }, leave: () => net.send({ t: 'leave' }),
   logout() { net.close(); setPhase('login'); },
   /** Изтрива акаунта в официалния свят. Паролата се пита отново; от приложението към сървъра тръгва само ключът, изведен от нея. */
   async eraseAccount(pass) {
-    const A = window.__account; if (!A) return net.send({ t: 'deleteAccount', sure: true, pass });
+    const A = window.__account || webMe(); if (!A) return net.send({ t: 'deleteAccount', sure: true, pass });
     const { id } = await fetch('./world', { cache: 'no-store', signal: AbortSignal.timeout(10000) }).then((r) => r.json());
     net.send({ t: 'deleteAccount', sure: true, app: worldKey(A.user, pass, String(id)) });
   },
@@ -644,7 +647,7 @@ audio.setVolumes({ master: S.volume, music: S.music, voice: S.voice });
 addEventListener('pointerdown', () => audio.resume(), { once: true });
 await setupComposer(); resize();
 requestAnimationFrame((t) => { last = t; frame(t); setTimeout(() => { const b = $('boot'); b.style.opacity = 0; setTimeout(() => b.remove(), 700); }, 300); });
-if ('serviceWorker' in navigator && !state.solo && (location.protocol === 'https:' || location.hostname === 'localhost') && !navigator.userAgent.includes('Electron')) navigator.serviceWorker.register('./sw.js').catch(() => {});
+if ('serviceWorker' in navigator && !WEB && !state.solo && (location.protocol === 'https:' || location.hostname === 'localhost') && !navigator.userAgent.includes('Electron')) navigator.serviceWorker.register('./sw.js').catch(() => {});
 // Соло: влиза се направо, без акаунт (данните са само в този браузър)
 if (state.solo) {
   let tried = false; bus.on('msg:error', () => { if (state.phase === 'login' && !tried) { tried = true; actions.login('register', 'solo', 'solo-681'); } });

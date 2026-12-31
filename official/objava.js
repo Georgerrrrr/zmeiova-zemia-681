@@ -20,6 +20,8 @@ export function serverKey(dir) {
 export function signed(key, url, at = Date.now()) {
   return { url, at, sig: crypto.sign(null, Buffer.from(`681-official|${url || '-'}|${at}`), key).toString('hex') };
 }
+/** Ключът на вратата за браузъри (server/vrata.js), подписан от този сървър. */
+export const signedDoor = (key, door, at = Date.now()) => ({ door, at, sig: crypto.sign(null, Buffer.from(`681-vrata|${door}|${at}`), key).toString('hex') });
 
 /** set(url) при нов линк, stop() при спиране. onDead се вика, когато линкът вече не отговаря, а интернет има. */
 export function createAnnouncer({ dir, where = WHERE, beat = BEAT_MS, onDead = () => {}, say = console.log, fetch: get = fetch }) {

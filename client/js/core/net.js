@@ -4,6 +4,7 @@ import { T, LANG, trMsg } from '../i18n/index.js';
 import { MOBS } from '../../shared/data/mobs.js';
 import { NPCS } from '../../shared/data/npcs.js';
 import { unpack } from '../../shared/wire.js';
+import { WEB, befriend, wsPath } from './pokana.js';
 
 let link = null;         // {send(obj), close()}
 let snaps = null;        // приемник за снимките (interp)
@@ -17,7 +18,7 @@ function wsUrl(server) {
   s = s.replace(/^https?:\/\//, '').replace(/\/.*$/, '');
   if (!secure && !/:\d+$/.test(s) && s !== location.host) s += ':8080';
   const key = s === location.host && /^#host=([\w-]+)$/.exec(location.hash)?.[1]; // приложението дава на домакина ключ за админ панела
-  return `${secure ? 'wss' : 'ws'}://${s}/ws${key ? '?k=' + key : ''}`;
+  return `${secure ? 'wss' : 'ws'}://${s}${s === location.host ? wsPath() : '/ws'}${key ? '?k=' + key : ''}`;
 }
 
 // Кратко прекъсване (домашен интернет, тунел): връща се сам в същия герой, без нова парола
@@ -112,10 +113,12 @@ const applyEvent = {
   structOpen: (e) => { const s = state.structs.get(e.id); if (s) s.open = e.open; },
 };
 
+let freed = false; // приятелството от поканата се записва веднъж
 const apply = {
   authOk(m) {
     state.official = m.official === true; state.chars = m.chars; back.token = m.token; back.until = 0; const id = back.enter ?? takeAgain(); back.enter = null;
     if (id && m.chars.some((c) => c.id === id)) { net.send({ t: 'enter', charId: id }); bringHeroes(true); return; }
+    if (!freed) { freed = true; befriend(); }
     const at = link; if (bringHeroes()) setTimeout(() => { if (link === at && state.phase === 'login') setPhase('chars'); }, 8000); else setPhase('chars'); // иначе ги показва отговорът 'chars'
   },
   /** Акаунтът в официалния свят вече го няма: на входа, без нов опит за връзка. */
@@ -124,7 +127,7 @@ const apply = {
     lost(m.late ? T('Акаунтът ти е изтрит, но сървърът още го записва. Провери пак след няколко минути.') : T('Акаунтът ти и героите в него са изтрити от официалния свят. Влезеш ли пак, започваш отначало.'));
   },
   /** Сървърът е пускан наново и вече не помни сесията. */
-  error(m) { if (m.code === 'auth' && back.until && state.phase !== 'login') { if (window.__account && !state.solo) { net.again(); location.reload(); return; } /* домакинът е пуснал нова версия: взимаме я и влизаме пак */ net.close(); back.token = null; lost(trMsg(m, 'msg')); } },
+  error(m) { if (m.code === 'auth' && back.until && state.phase !== 'login') { if ((window.__account || WEB) && !state.solo) { net.again(); location.reload(); return; } /* домакинът е пуснал нова версия: взимаме я и влизаме пак */ net.close(); back.token = null; lost(trMsg(m, 'msg')); } },
   chars(m) { state.chars = m.chars; if (state.phase === 'game') reset(); setPhase('chars'); },
   heroPack(m) { const h = m.hero; if (typeof h?.uid !== 'string') return; state.heroPacks[h.uid] = h; state.heroVer++; },
   heroGone(m) { for (const u of m.uids || []) { delete state.heroPacks[u]; if (!state.heroGone.includes(u)) state.heroGone.push(u); if (deleting.has(m.charId)) state.heroMine.push(u); } state.heroWorld = String(m.world || ''); state.heroVer++; },

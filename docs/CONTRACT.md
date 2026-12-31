@@ -470,3 +470,10 @@ createAudio() → {resume(), play(name,{x,y,z}?), event(EVENT, state), ui(name),
 - Местата са в `shared/nachalo.js`: `OGAN {x,z,r}` (крайният огън, на изток от юртите, вън от сигурната зона) и `PATEKA`.
 
 **Клиент**: часът на екрана, движението по полета и пускането на сцените от `ev:scena` в `client/js/main.js` ги прави server-core; `SCENES`, рисуването и прозорецът за име са на character-artist.
+
+## 29. Влизане през браузъра (`docs/БРАУЗЪР.md`)
+- **Адреси на услугата** (`cloud/brauzar.js`, само при `BRAUZAR = "1"`): `/p/<код>` страница, `/igra/?p=<код>&lang=` играта, `/igra/ws`, `/igra/world`, `/igra/report` (POST), `/igra/koi?p=` → `{name}`, `/igra/b/…` код, `/igra/a-<отпечатък>/assets/…`. Друго не минава. Нов път на сървъра за браузъра се добавя и там.
+- **Код:** `node tools/build-brauzar.mjs` → `dist/brauzar` (в пакета `brauzar/`), сървърът го дава на `/igra/`. Няма ли го, няма и врата. `WEB` от `client/js/core/pokana.js` казва, че играта е отворена така.
+- **Врата:** `server/vrata.js`. `vrata.key` в папката на записа; `POST /official/vrata {door, at, sig}`. Към `/ws` услугата праща `X-681-Ip`, `-At`, `-Kani`, `-Podpis`; важат само с верен подпис и от тунела (`startServer({door})`).
+- **Вход:** `auth {mode:'app', app, appUser, have}`. `have:true` не създава акаунт (`auth` при грешка), `have:false` не влиза в чужд (`taken`), без `have` е както досега.
+- **Среща:** `server/game/pokana.js`. `acc.kani = {by, at}` до 14 дни, само в официалния свят. Сървър → `{t:'pokana', from}` след `q_n_polet`; клиент → `{t:'pokana'}`: отива при поканилия и влиза в дружината му, веднъж. Канещ в бой, подземие или опасна за новия земя чака.
