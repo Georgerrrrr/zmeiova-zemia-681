@@ -1,5 +1,5 @@
 // Как се виждат теченията (docs/ЕЗДА.md), само за който язди: прашинки и листа, които се вият нагоре в топлите стълбове, птици над тях
-// и тънки светли нишки по въздушните реки. Три рисувания; местата и часът са от shared/vyatar.js. Нищо твърдо.
+// и тънки светли нишки по въздушните реки. Четири рисувания; местата и часът са от shared/vyatar.js. Нищо твърдо.
 import * as THREE from 'three';
 import { STULBOVE, REKI, sreda, sluntse } from '../../shared/vyatar.js';
 import { rng } from '../../shared/noise.js';
@@ -22,7 +22,7 @@ export function createVyatar({ scene, quality }) {
     void main(){ int i = int(aK.x + 0.5); vec4 S = uS[i], T = uT[i]; vU = position.xy; vL = aK.y; float life = fract(aS.x + uTime * (0.026 + aS.y * 0.02) * 165.0 / max(T.x, 1.0)), h = life * T.x * 0.94;
       float r = S.w * (0.46 + 0.22 * (aS.z - 0.5)) * (0.7 + 0.5 * life) + sin(uTime * 0.7 + aS.w * 40.0) * 1.3, a = floor(aS.w * 3.0) * 2.094 + (fract(aS.w * 3.0) - 0.5) * (0.5 + 1.1 * aS.z * aS.z) + uTime * 0.42 + life * 9.5;
       vec3 w = S.xyz + vec3(cos(a) * r, h + 1.5 + sin(uTime * 0.9 + aS.y * 30.0) * 0.8, sin(a) * r); float d = distance(w, uCam);
-      float s = vL > 0.5 ? 0.2 + aS.y * 0.16 : 0.07 + aS.y * 0.09; s = max(s, d * (vL > 0.5 ? 0.0022 : 0.0019) * (0.6 + 0.8 * aS.y)); float al = T.y * uShow * smoothstep(0.0, 0.08, life) * smoothstep(1.0, 0.72, life) * smoothstep(${FAR_S}.0, 260.0, d) * smoothstep(3.0, 11.0, d);
+      float s = vL > 0.5 ? 0.24 + aS.y * 0.2 : 0.10 + aS.y * 0.10; s = max(s, d * (vL > 0.5 ? 0.0032 : 0.0028) * (0.6 + 0.8 * aS.y)); float al = T.y * uShow * smoothstep(0.0, 0.08, life) * smoothstep(1.0, 0.72, life) * smoothstep(${FAR_S}.0, 260.0, d) * smoothstep(3.0, 11.0, d);
       vec4 p = viewMatrix * vec4(w, 1.0); vec2 q = position.xy; if (vL > 0.5) { float t = uTime * (1.4 + aS.x * 2.0) + aS.w * 50.0; q.y *= 0.25 + 0.75 * abs(sin(t)); q = mat2(cos(t * 0.6), sin(t * 0.6), -sin(t * 0.6), cos(t * 0.6)) * q; }
       p.xy += q * s; gl_Position = al < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * p;
       vec3 lit = uAmb * 1.1 + uLightCol * 0.75, leaf = mix(mix(vec3(0.42, 0.36, 0.09), vec3(0.55, 0.24, 0.06), aS.z), vec3(0.24, 0.33, 0.09), step(0.72, aS.x)), dust = vec3(1.25, 1.12, 0.82), ember = vec3(1.7, 0.62, 0.16) * (0.5 + 0.5 * sin(uTime * 3.0 + aS.w * 60.0));
@@ -32,6 +32,16 @@ export function createVyatar({ scene, quality }) {
     if (dust) { scene.remove(dust); dust.geometry.dispose(); } const n = q === 'low' ? 70 : q === 'medium' ? 130 : 230, R = rng(6841), g = new THREE.InstancedBufferGeometry(), S = [], A = []; g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
     for (let i = 0; i < K; i++) for (let k = 0; k < n; k++) { S.push(R(), R(), R(), R()); A.push(i, k % 4 === 0 ? 1 : 0); } g.setAttribute('aS', new THREE.InstancedBufferAttribute(new Float32Array(S), 4)); g.setAttribute('aK', new THREE.InstancedBufferAttribute(new Float32Array(A), 2)); g.instanceCount = n * K; dust = add(g, PM, 'vyatar-prah', 8);
   }
+
+  // ---------- меки витла в стълба: три ленти въздух, по които светлината се качва
+  const NV = 56, hp = [], hk = [], hi = []; for (let i = 0; i < K; i++) for (let k = 0; k < 3; k++) for (let j = 0; j <= NV; j++) { const q = hp.length / 3; for (const e of [-1, 1]) { hp.push(j / NV, e, k); hk.push(i); } if (j < NV) hi.push(q, q + 1, q + 3, q, q + 3, q + 2); }
+  const hg = new THREE.BufferGeometry(); hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute('aI', new THREE.Float32BufferAttribute(hk, 1)); hg.setIndex(hi);
+  const vitla = add(hg, new THREE.ShaderMaterial({ ...blend, uniforms: uni, side: THREE.DoubleSide, vertexShader: `${COMMON} attribute float aI; varying float vE, vA; varying vec3 vC;
+    vec3 at(float l, float k, vec4 S, vec4 T){ float r = S.w * (0.7 + 0.5 * l) * (0.44 + 0.05 * sin(l * 9.0 + k * 2.0 + uTime * 0.3)), a = k * 2.094 + uTime * 0.42 + l * 9.5; return S.xyz + vec3(cos(a) * r, l * T.x * 0.94 + 1.5, sin(a) * r); }
+    void main(){ int i = int(aI + 0.5); vec4 S = uS[i], T = uT[i]; float l = position.x, k = position.z; vec3 w = at(l, k, S, T), g = normalize(at(l + 0.01, k, S, T) - w); float d = distance(w, uCam), t = fract(l * 2.3 - uTime * 0.075 + k * 0.37), run = smoothstep(0.0, 0.6, t) * smoothstep(1.0, 0.75, t);
+      w += normalize(cross(g, normalize(uCam - w) + 1e-4)) * position.y * (0.5 + d * 0.0035) * (0.4 + 0.6 * run); vE = position.y; vA = T.y * uShow * run * smoothstep(0.0, 0.1, l) * smoothstep(1.0, 0.65, l) * smoothstep(${FAR_S}.0, 300.0, d) * smoothstep(8.0, 40.0, d) * mix(0.30, 0.15, uNight);
+      vC = (uAmb * 1.5 + uLightCol * 0.8) * vec3(1.12, 1.04, 0.86); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
+  fragmentShader: `varying float vE, vA; varying vec3 vC; void main(){ float e = 1.0 - vE * vE, a = vA * e * e; if (a < 0.005) discard; gl_FragColor = vec4(vC, 1.0);${END.replace('}', '  gl_FragColor = vec4(gl_FragColor.rgb * a, a);\n    }')}` }), 'vyatar-vitla', 8);
 
   // ---------- птици: реят се в кръг горе в стълба; личат отдалеч и показват къде носи нагоре
   const bp = [], bi = [], bs = [], bk = [], R = rng(6842); for (let i = 0; i < K; i++) for (let b = 0; b < 5; b++) { const q = bp.length / 3, S = [R(), R(), b / 5 + R() * 0.12, R()]; for (const v of [[0, 0, 0.6], [0, 0, -0.55], [-0.62, 0, -0.02], [-1.45, 0, -0.32], [0.62, 0, -0.02], [1.45, 0, -0.32], [-0.2, 0, -0.85], [0.2, 0, -0.85]]) { bp.push(...v); bs.push(...S); bk.push(i); } bi.push(q, q + 1, q + 2, q + 2, q + 1, q + 3, q, q + 4, q + 1, q + 4, q + 5, q + 1, q + 1, q + 7, q + 6); }
@@ -48,7 +58,7 @@ export function createVyatar({ scene, quality }) {
   const lines = add(rg, new THREE.ShaderMaterial({ ...blend, uniforms: uni, side: THREE.DoubleSide, vertexShader: `uniform float uTime, uShow, uNight; uniform vec3 uCam, uLightCol, uAmb; attribute vec3 aD; attribute vec4 aS; varying float vE, vA; varying vec3 vC;
     void main(){ float s = aS.x, k = aS.y, r = aS.z, a = k * 2.399 + sin(s * 0.013 + k * 1.7) * 1.1 + s * 0.006, q = r * (0.18 + 0.52 * fract(k * 0.618)) * (0.85 + 0.25 * sin(s * 0.021 + k * 3.0 + uTime * 0.3)); vec3 sd = normalize(vec3(aD.z, 0.0, -aD.x) + 1e-5), T = normalize(aD), up = cross(T, sd);
       vec3 w = position + sd * cos(a) * q + up * sin(a) * q * 0.7; float d = distance(w, uCam), t = fract(s / 104.0 - uTime * (0.2 + 0.05 * fract(k * 0.37)) + k * 0.413), run = smoothstep(0.3, 0.78, t) * smoothstep(1.0, 0.84, t); run *= 0.55 + 0.45 * sin(s * 0.017 + k * 5.0);
-      vec3 v = normalize(cross(T, normalize(uCam - w) + 1e-4)); vE = aS.w; w += v * aS.w * (0.05 + min(d, 260.0) * 0.0017) * (0.25 + run); vA = uShow * run * smoothstep(${FAR_R}.0, 210.0, d) * smoothstep(6.0, 34.0, d) * mix(0.5, 0.34, uNight);
+      vec3 v = normalize(cross(T, normalize(uCam - w) + 1e-4)); vE = aS.w; w += v * aS.w * (0.07 + d * 0.0026) * (0.35 + 0.65 * run); vA = uShow * run * smoothstep(${FAR_R}.0, 210.0, d) * smoothstep(6.0, 34.0, d) * mix(0.40, 0.26, uNight);
       vC = (uAmb * 1.5 + uLightCol * 0.75 + vec3(0.05, 0.07, 0.09)) * vec3(1.02, 1.08, 1.1); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`,
   fragmentShader: `varying float vE, vA; varying vec3 vC; void main(){ float e = 1.0 - vE * vE, a = vA * e * e; if (a < 0.005) discard; gl_FragColor = vec4(vC, 1.0);${END.replace('}', '  gl_FragColor = vec4(gl_FragColor.rgb * a, a);\n    }')}` }), 'vyatar-reki', 8);
   let lx = 1e9, lz = 1e9, thr = TH;
@@ -69,10 +79,10 @@ export function createVyatar({ scene, quality }) {
   return {
     setQuality, proba: false,
     update(dt, foc, timeMs) {
-      const on = this.proba || state.me?.yz > 0, s = uni.uShow; s.value += ((on ? 1 : 0) - s.value) * Math.min(1, dt * 1.6); if (!on && s.value < 0.01) { s.value = 0; dust.visible = birds.visible = lines.visible = false; return; }
+      const on = this.proba || state.me?.yz > 0, s = uni.uShow; s.value += ((on ? 1 : 0) - s.value) * Math.min(1, dt * 1.6); if (!on && s.value < 0.01) { s.value = 0; dust.visible = vitla.visible = birds.visible = lines.visible = false; return; }
       if ((pick -= dt) <= 0) { pick = 0.4; const near = STULBOVE.map((q) => [q, Math.hypot(q.x - foc.x, q.z - foc.z)]).filter((q) => q[1] < FAR_S).sort((a, b) => a[1] - b[1]).slice(0, K).map((q) => q[0]); for (let i = 0; i < K; i++) if (slots[i] && !near.includes(slots[i]) && pow[i] < 0.02) slots[i] = null; for (const q of near) if (!slots.includes(q)) { const i = slots.indexOf(null); if (i >= 0) { slots[i] = q; pow[i] = 0; } } this.near = near; }
       const sun = sluntse(timeMs); let any = false; for (let i = 0; i < K; i++) { const q = slots[i]; if (!q) { uT[i].y = 0; continue; } const to = this.near.includes(q) ? (q.day ? sun : 1) : 0; pow[i] += (to - pow[i]) * Math.min(1, dt * 1.2); const [x, z] = sreda(q, timeMs); uS[i].set(x, q.y, z, q.r); uT[i].set(q.h, pow[i], q.ph, q.day ? 0 : 1); any ||= pow[i] > 0.01; }
-      dust.visible = any; birds.visible = any && U.uNight.value < 0.6; if (Math.hypot(foc.x - lx, foc.z - lz) > 60) weave(foc.x, foc.z); lines.visible = rg.drawRange.count > 0;
+      dust.visible = vitla.visible = any; birds.visible = any && U.uNight.value < 0.6; if (Math.hypot(foc.x - lx, foc.z - lz) > 60) weave(foc.x, foc.z); lines.visible = rg.drawRange.count > 0;
     },
   };
 }
