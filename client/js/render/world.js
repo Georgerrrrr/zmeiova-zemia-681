@@ -35,7 +35,7 @@ export function createWorldRenderer({ scene, renderer, camera, quality = 'medium
   const mats = (q) => sets[q] ??= { town: buildMaterial(T, q, { FLAG: 1 }), rock: buildMaterial(T, q, { SHAKE: 1 }), leaf: leafMaterial(atlas, q), grass: maskGrass(leafMaterial(atlas, q, { GRASS: 1 })), meadow: maskGrass(leafMaterial(atlas, q, { GRASS: 1 })) };
   const land = makeLand(scene); // всичко над земята: скрива се наведнъж, докато героят е в подземие
   const sky = createSky({ scene: land, noiseTex }), terrain = createTerrain({ scene: land, tex: T, noiseTex, quality }), water = createWater({ scene: land, view: scene, noiseTex, renderer });
-  const vyatar = createVyatar({ scene: land, quality }), flora = createFlora({ scene: land, renderer, atlas, quality: baseQuality(quality) }), towns = createTowns({ scene: land, atlas, noiseTex, quality: baseQuality(quality) }), fx = createFx({ scene: land, noiseTex, quality: baseQuality(quality) });
+  const vyatar = createVyatar({ scene: land, quality }), flora = createFlora({ scene: land, renderer, atlas, noiseTex, quality: baseQuality(quality) }), towns = createTowns({ scene: land, atlas, noiseTex, quality: baseQuality(quality) }), fx = createFx({ scene: land, noiseTex, quality: baseQuality(quality) });
   createRange({ scene: land, noiseTex }); const cave = createCave({ scene: land, noiseTex, ground: () => terrain.material() }); const rebra = createRebra({ scene: land }), nachalo = createNachalo({ scene: land, noiseTex, towns }), patyat = createPatyat({ scene: land, noiseTex, towns }); let gloom = 0;
   const seabed = createSeabed({ scene: land, noiseTex }), beacons = createBeacons({ scene: land, noiseTex });
   T.onLeaves(() => flora.bake());

@@ -1,5 +1,0 @@
-import fs from 'node:fs';const W=await import('/tmp/claude-0/s/460741210382/scratchpad/svyat/shared/world.js');
-const c=W.POIS.ongal,n=W.POIS.noviodunum;console.log('ongal',c.x|0,c.z|0,'novio',n.x|0,n.z|0,n.y,'ford',JSON.stringify(W.FORDS.filter(f=>f.R)));
-for(const r of W.ROADS.slice(0,2)){let L=0;r.p.forEach((q,i)=>{if(i)L+=Math.hypot(q[0]-r.p[i-1][0],q[1]-r.p[i-1][1])});let bad=0,mw=0;for(const q of r.p){if(!W.isWalkable(q[0],q[1]))bad++;mw=Math.max(mw,W.waterAt(q[0],q[1])-W.heightAt(q[0],q[1]))}console.log(r.from,r.to,'дължина',L|0,'непроходими',bad,'дълбоко',mw.toFixed(2));}
-const S=2,X=3000,Z=-4200,w=600,h=450,o=Buffer.alloc(w*h*3);let k=0;for(let j=0;j<h;j++)for(let i=0;i<w;i++){const x=X+i*S,z=Z+j*S,y=W.heightAt(x,z),wa=W.waterAt(x,z)>y;let q=wa?(W.waterAt(x,z)-y<.6?[120,190,210]:[45,100,130]):[120+y*3,150,80];const s=1+Math.max(-.5,Math.min(.5,(y-W.heightAt(x+3,z))*.3));if(!wa&&W.roadDist(x,z)<0)q=[230,200,140];if(W.colliderAt(x,z,0))q=[60,30,20];if(!W.inBounds(x,z))q=q.map(v=>v*.5);if(x%100<2||z%100>-2&&z%100<=0)q=q.map(v=>v*.8);for(const v of q)o[k++]=Math.max(0,Math.min(255,v*s))}
-fs.writeFileSync(process.argv[1].replace('loc.mjs','loc.raw'),o);
