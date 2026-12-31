@@ -72,8 +72,8 @@ test('по-стар сървър изпуска змейчето и рода: п
 });
 test('донесен от по-стара версия герой не губи змейчето, а цветът не се тегли втори път', () => {
   const w = world(null, T0, false), a = w.join('Асен'); Object.assign(a.p.zmeyche, { name: 'Искра', tint: 5 }); w.run(1000); a.send({ t: 'leave' }); w.run(500); const saved = () => JSON.parse(w.save()).chars.find((x) => x.id === a.p.charId), { uid } = saved();
-  const bring = (f) => { const h = JSON.parse(JSON.stringify(saved())); h.v = 2; h.rev += 5; f(h); w.clock.t += 5000; a.send({ t: 'heroBring', hero: h }); return saved(); };
-  let c = bring((h) => { h.level = 6; delete h.zmeyche; h.quests = { active: [], done: ['q_on_hands'] }; }); assert.equal(c.level, 6, 'донесеното е прието'); assert.deepEqual([c.uid, c.zmeyche.name, c.zmeyche.tint], [uid, 'Искра', 5]); assert.ok(LINE.every((q) => c.quests.done.includes(q)) && c.quests.done.includes('q_on_hands'));
+  const bring = (f) => { const h = JSON.parse(JSON.stringify(saved())); h.v = 1; h.rev += 5; f(h); w.clock.t += 5000; a.send({ t: 'heroBring', hero: h }); return saved(); };
+  let c = bring((h) => { h.gold = 77; delete h.zmeyche; h.quests = { active: [], done: ['q_on_hands'] }; }); assert.equal(c.gold, 77, 'донесеното е прието'); assert.deepEqual([c.uid, c.zmeyche.name, c.zmeyche.tint], [uid, 'Искра', 5]); assert.ok(LINE.every((q) => c.quests.done.includes(q)) && c.quests.done.includes('q_on_hands'));
   c = bring((h) => { h.zmeyche = { ...h.zmeyche, tint: 2, born: h.zmeyche.born + 9e5, name: 'Друга' }; }); assert.deepEqual([c.zmeyche.name, c.zmeyche.tint], ['Искра', 5]); c = bring((h) => { h.zmeyche.name = 'Роса'; }); assert.equal(c.zmeyche.name, 'Роса', 'същото змейче носи новото си име');
 });
 test('срещата по покана: веднъж завинаги за канещ; пълна или чужда дружина не я изхабява', () => {
