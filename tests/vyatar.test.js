@@ -1,6 +1,6 @@
 // Теченията за летене: гладки, евтини, еднакви навсякъде и достатъчни да стигнеш далеч само с реене.
 import test from 'node:test'; import assert from 'node:assert/strict'; import { execFileSync } from 'node:child_process';
-import { vyatar, STULBOVE, REKI, sreda } from '../shared/vyatar.js'; import { heightAt, waterAt, inBounds } from '../shared/world.js'; import { DAY_MS } from '../shared/constants.js'; import { REBRA } from '../shared/rebra.js';
+import { vyatar, STULBOVE, REKI, sreda } from '../shared/vyatar.js'; import { heightAt, waterAt, inBounds, boundaryDist } from '../shared/world.js'; import { DAY_MS } from '../shared/constants.js'; import { REBRA } from '../shared/rebra.js';
 const NOON = DAY_MS * 0.5, ground = (x, z) => Math.max(heightAt(x, z), waterAt(x, z), 0);
 let seed = 7; const R = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 /** Точка близо до течение. */
@@ -11,7 +11,7 @@ test('сила: стълбът вдига до 7, реката носи до 14,
   for (const r of REKI) { const p = r.p[r.p.length >> 1], v = vyatar(p[0], p[1], p[2], 0), f = v.x * p[3] + v.y * p[4] + v.z * p[5]; assert.ok(f > 9 && f < 17, `${r.id}: ${f}`); }
   for (let i = 0; i < 40000; i++) { const [x, y, z] = near(), v = vyatar(x, y, z, NOON); assert.ok(Math.hypot(v.x, v.y, v.z) < 27, `${x | 0},${y | 0},${z | 0}`); } assert.deepEqual({ ...vyatar(0, 80, 3900, 0) }, { x: 0, y: 0, z: 0, kind: null });
 });
-test('местата: в света, над земята, под тавана; минават през Ребрата', () => { for (const s of STULBOVE) assert.ok(inBounds(s.x, s.z) && s.h <= 200, s.id); for (const r of REKI) for (const p of r.p) { const h = p[1] - ground(p[0], p[2]); assert.ok(h > 8 && h < 150, `${r.id} ${p[0] | 0},${p[2] | 0}: ${h | 0} м`); assert.ok(inBounds(p[0], p[2]), `${r.id} ${p[0] | 0},${p[2] | 0}: извън света`); } assert.ok(REKI.find((r) => r.id === 'rebra').p.some((p) => Math.hypot(p[0] - REBRA.x, p[2] - REBRA.z) < 14)); });
+test('местата: в света, над земята, под тавана; минават през Ребрата', () => { for (const s of STULBOVE) assert.ok(inBounds(s.x, s.z) && s.h <= 200, s.id); for (const r of REKI) for (const p of r.p) { const h = p[1] - ground(p[0], p[2]); assert.ok(h > 8 && h < 150, `${r.id} ${p[0] | 0},${p[2] | 0}: ${h | 0} м`); assert.ok(boundaryDist(p[0], p[2]) > 30, `${r.id} ${p[0] | 0},${p[2] | 0}: в стената от вятър`); } assert.ok(REKI.find((r) => r.id === 'rebra').p.some((p) => Math.hypot(p[0] - REBRA.x, p[2] - REBRA.z) < 14)); });
 test('далеч само с реене: 14 м/с, губи 0.6 м/с, държи посоката на реката', () => {
   for (const [id, need] of [['dunav', 7000], ['bryag', 4500], ['hemus', 4500], ['trakiya', 4500]]) { const r = REKI.find((q) => q.id === id), s = r.p[8]; let [x, y, z] = s, way = 0, t = 0, hx = s[3], hz = s[5]; for (; t < 900 && way < need; t += 0.05) { const v = vyatar(x, y, z, t * 1000), l = Math.hypot(v.x, v.z); if (l < 1.5) break; const k = 0.04; hx += (v.x / l - hx) * k; hz += (v.z / l - hz) * k; const n = Math.hypot(hx, hz) || 1, dx = (hx / n * 14 + v.x) * 0.05, dz = (hz / n * 14 + v.z) * 0.05; x += dx; z += dz; y += (v.y - 0.6) * 0.05; way += Math.hypot(dx, dz); assert.ok(y > ground(x, z) + 3, `${id}: удари земята при ${x | 0},${z | 0}`); } assert.ok(way >= need, `${id}: ${way | 0} м, спря при ${x | 0},${y | 0},${z | 0}`); }
 });
