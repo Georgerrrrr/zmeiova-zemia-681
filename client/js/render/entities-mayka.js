@@ -26,7 +26,7 @@ function scaleTex() {
 /** Своя копие на върховете, за да се прибират зъбите зад устните: k 0 = оголени, 1 = прибрани. */
 function lips(mesh) {
   const a = mesh.geometry, g = new THREE.BufferGeometry(); for (const n in a.attributes) g.setAttribute(n, n === 'position' ? a.attributes[n].clone() : a.attributes[n]); g.setIndex(a.index); g.boundingSphere = a.boundingSphere; g.boundingBox = a.boundingBox; g.userData = a.userData; mesh.geometry = g; const P = g.attributes.position, L = g.attributes.aMat, I = g.attributes.skinIndex, W = ZM.def.bindW, o = B.h0 * 16, T = [];
-  for (let i = 0; i < P.count; i++) { const b = I.getX(i); if (b !== B.h0 && b !== B.j0 || L.getX(i) !== BONE) continue; const y = (P.getY(i) - W[o + 13]) / HK, z = (P.getZ(i) - W[o + 14]) / HK; if (z > 0.09 && (b === B.h0 ? y < -0.005 : y > -0.068)) T.push(i, P.getY(i), b === B.h0 ? 0.043 * HK : -0.026 * HK); }
+  for (let i = 0; i < P.count; i++) { const b = I.getX(i); if (b !== B.h0 && b !== B.j0 || L.getX(i) !== BONE) continue; const y = (P.getY(i) - W[o + 13]) / HK, z = (P.getZ(i) - W[o + 14]) / HK; const gum = b === B.h0 ? -0.034 : -0.058; if (z > 0.09 && (b === B.h0 ? y < gum : y > gum)) T.push(i, P.getY(i), (gum - y) * 0.94 * HK); }
   let was = 0; return { free: () => g.dispose(), set(k) { k = Math.round(k * 24) / 24; if (k === was) return; was = k; for (let q = 0; q < T.length; q += 3) P.setY(T[q], T[q + 1] + T[q + 2] * k); P.needsUpdate = true; } };
 }
 export function createMayka({ scene, dragon, vfx, ents, self, shake, cry }) {
@@ -69,5 +69,5 @@ export function createMayka({ scene, dragon, vfx, ents, self, shake, cry }) {
     M.br -= dt; if (M.br < 0 && M.away < 0) M.br = M.open > 0.5 ? 2.6 : 3.8; if (M.br > (M.open > 0.5 ? 1.7 : 2.6) && near < 60 && M.away < 0) for (let i = dt * (low ? 8 : 22) + R(); i >= 1; i--) for (const s of [1, -1]) { world(B.h0, s * 0.03 * HK, 0.012, 0.365 * HK, v); const x = v.x, y = v.y, z = v.z; world(B.h0, s * 0.05 * HK, -0.01, 0.62 * HK, v); const l = 2.4 / (v.distanceTo(w1.set(x, y, z)) || 1); vfx.emit(x, y, z, (v.x - x) * l, (v.y - y) * l + 0.25, (v.z - z) * l, vfx.SP.smoke, '#cfc4bc', 0.10, 1.1, 1.6, { add: 0, a: 0.085, drag: 1.1 }); }
     if (hd < 12 && M.growl > 1.2 && !low) shake(0.10);
   }
-  return { update, setQuality(q) { if ((q === 'low') !== low) { low = q === 'low'; drop(); } }, get on() { return !!M; }, get eyeT() { return M?.wake && M.away < 0 ? eyeT : 99; }, eye(out) { return M && world(B.h0, -EYE[0], EYE[1], EYE[2], out); } };
+  return { update, setQuality(q) { if ((q === 'low') !== low) { low = q === 'low'; drop(); } }, get on() { return !!M; }, get eyeT() { return M?.wake && M.away < 0 ? eyeT : 99; }, eye(out, s = -1) { return M && world(B.h0, s * EYE[0], EYE[1], EYE[2], out); } };
 }
