@@ -104,7 +104,7 @@ function vazduh(s, i, env, dt) {
   if (s.y < floor + 1.2 && s.vy < 0 && !land) { const k = clamp((s.y - floor) / 1.2, 0, 1); s.y -= s.vy * dt * (1 - k) * 0.6; if (s.up < 0) s.up *= 1 - (1 - k) * min(1, 6 * dt); }
   if (s.y < floor) { s.y = min(floor, s.y + max((floor - s.y) * 0.35, 14 * dt)); if (floor - s.y > 2.5) s.y = floor - 2.5; if (s.up < 0) s.up = 0; if (s.g < 0) { s.g *= 1 - min(1, 9 * dt); } }
   if (!land && calm && s.y - nb < 1.3 && mozheKaca(env, s.x, s.z)) { s.mode = 'land'; s.d = 0; }
-  if (land) { s.d += dt; if (water) s.mode = 'air'; else if (s.sp < 2.2 && s.y - nb < 0.12 || s.d > 3 && s.y - nb < 0.5) { s.mode = 'ground'; s.y = env.ground(s.x, s.z); s.sp = min(s.sp, 2); s.up = 0; s.g = s.gr = 0; s.hold = 0; s.was = !!i.up; s.flap = 0; return; } }
+  if (land) { s.d += dt; if (water || s.y - nb > 3 || !mozheKaca(env, s.x, s.z) && s.sp > 3) { s.mode = 'air'; s.t = 0; } else if (s.sp < 2.2 && s.y - nb < 0.12 || s.d > 3 && s.y - nb < 0.5) { s.mode = 'ground'; s.y = env.ground(s.x, s.z); s.sp = min(s.sp, 2); s.up = 0; s.g = s.gr = 0; s.hold = 0; s.was = !!i.up; s.flap = 0; return; } }
   // ---------- за рисуването: нос, наклон, криле
   const hov = clamp(1 - s.sp / 9, 0, 1), nose = s.g * (1 - hov * 0.8) + (b > 0.05 && s.sp > 1 ? 0.35 : 0) + (land ? 0.28 : 0) + (sink < -14 ? -0.5 : 0) + clamp(s.up * 0.02, -0.12, 0.2); s.pitch += (nose - s.pitch) * (1 - exp(-7 * dt));
   s.roll += (clamp(s.yr / top, -1, 1) * L.naklon * clamp(s.sp / 14, 0.15, 1) - s.roll) * (1 - exp(-6 * dt));
