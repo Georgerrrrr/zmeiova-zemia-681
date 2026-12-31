@@ -6,7 +6,7 @@ import { GNEZDO } from '../../../shared/rebra.js';
 import { OGAN } from '../../../shared/nachalo.js';
 import { state } from '../core/state.js';
 
-const TAKE = new Set(['q_n_gnezdo', 'q_n_dar']), EK = 0.29;
+const TAKE = new Set(['kopie', 'take']), EK = 0.29;
 export function createEggs({ scene, heightAt, vfx, ents, self }) {
   const geos = new Map(), eggs = new Map(); let Q = 'medium', low = false;
   const geo = (tint) => { let g = geos.get(tint); if (!g) geos.set(tint, g = buildEgg(tint, Q === 'high' || Q === 'ultra' ? 1 : 0.55).build()); return g; };
@@ -18,7 +18,7 @@ export function createEggs({ scene, heightAt, vfx, ents, self }) {
   function update(dt, cam, wpt, v) {
     for (const e of eggs.values()) e.seen = false; const me = ents.get(self()), q = state.me;
     if (Math.hypot(cam.x - GNEZDO.x, cam.z - GNEZDO.z) < 90) { // гнездото: едното чака теб, другото остава за побратим
-      const mine = !q?.yaytse && (q?.quests?.active || []).some((a) => TAKE.has(a.id) && !a.done && !(a.progress?.[0] > 0)), n = me ? Math.hypot(me.g.position.x - GNEZDO.x, me.g.position.y - GNEZDO.y, me.g.position.z - GNEZDO.z) : 99;
+      const mine = !q?.yaytse && TAKE.has(q?.put?.k), n = me ? Math.hypot(me.g.position.x - GNEZDO.x, me.g.position.y - GNEZDO.y, me.g.position.z - GNEZDO.z) : 99;
       { const e = egg('gA', 1, dt); e.warm = 0.12; show(e, GNEZDO.x + 0.42, GNEZDO.y - 0.05, GNEZDO.z - 0.30, 1.1, {}, 0.12, -0.22); }
       if (mine) { const e = egg('gB', 0, dt), near = Math.max(0, Math.min(1, (6 - n) / 4.5)); e.warm += (0.15 + 1.1 * near - e.warm) * Math.min(1, dt * 3); show(e, GNEZDO.x - 0.36, GNEZDO.y - 0.05, GNEZDO.z + 0.22, -0.4, { wobble: near > 0.6 ? 0.5 : 0 }, -0.10, 0.18); puff(GNEZDO.x - 0.36, GNEZDO.y, GNEZDO.z + 0.22, dt, near); }
     }
