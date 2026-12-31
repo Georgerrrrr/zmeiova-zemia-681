@@ -4,7 +4,7 @@ const S = Math.sin, C = Math.cos, hyp = Math.hypot; export const cl = (x, a = 0,
 const smin = (a, b, k) => { const h = cl(0.5 + 0.5 * (b - a) / k); return b + (a - b) * h - k * h * (1 - h); }, smax = (a, b, k) => -smin(-a, -b, k), sabs = (x) => Math.sqrt(x * x + 0.0003);
 /** Мерки на вида: глава (hs мащаб, sn муцуна, cr череп, re око, ey мястото му, gy накъде гледа), zc ъгълът на устата. */
 export const VID = {
-  A: { hs: 1.74, sn: 0.425, cr: [0.176, 0.158, 0.186], re: 0.0690, ey: [0.108, 0.052, 0.246], gy: 0.50, sw: 0.044, sh: [0.076, 0.058], open: [0.98, 0.90], brow: [0.108, 0.130, 0.026], zc: 0.232 },
+  A: { hs: 1.74, sn: 0.425, cr: [0.176, 0.158, 0.186], re: 0.0690, ey: [0.108, 0.052, 0.246], gy: 0.50, sw: 0.044, sh: [0.076, 0.058], open: [0.98, 0.90], brow: [0.108, 0.130, 0.026], zc: 0.258 },
 };
 export const p = VID.A, HO = [0, 0.985, 0.40], JO = 0.30, JP = [0, -0.030, 0.060]; const [ex, ey, ez] = p.ey, { sn, re, zc, hs } = p;
 const H2 = (x, y, z) => [HO[0] + x * hs, HO[1] + y * hs, HO[2] + z * hs]; export const headAt = H2;
