@@ -62,7 +62,7 @@ function glows() {
 /** Кръгло петно светлина, което приляга по терена: решетка с височините му, без режещи ръбове. */
 const LIGHT = /* glsl */`void light(vec3 c, float a, float k){ // топло върху синьо: покрива малко, вместо само да събира, иначе нощното небе порозовява
   #ifdef TONE_MAPPING
-    float t = max(c.r, max(c.g, c.b)), m = pow(t * a, 0.72); gl_FragColor = vec4(pow(c / max(t, 1e-4), vec3(0.4545)) * m * 0.72, min(m * k * 0.7, 0.85));
+    float t = max(c.r, max(c.g, c.b)), m = pow(t * a, 0.68); gl_FragColor = vec4(pow(c / max(t, 1e-4), vec3(0.4545)) * m * 0.95, min(m * k * 0.8, 0.85));
   #else
     gl_FragColor = vec4(c * a, min(max(c.r, max(c.g, c.b)) * a * k, 0.85));
   #endif
