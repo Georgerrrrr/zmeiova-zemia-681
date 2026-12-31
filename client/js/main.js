@@ -99,7 +99,7 @@ function playerAsEnt() {
   const m = me(), equip = {};
   for (const k in m.equipment || {}) if (m.equipment[k]) equip[k] = m.equipment[k].item;
   return { id: m.id, kind: 'player', self: true, horo: m.horo || null, hpow: m.horoHeat?.[1] || 0, name: m.name, race: m.race, classId: m.classId, look: m.look, equip, x: state.pos.x, y: state.pos.y, z: state.pos.z, yaw: state.pos.yaw,
-    anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, sheathed: !!m.sheathed, ride: !!m.ride, polet: !!m.polet, nosi: m.yaytse === 'nosi', zm: m.zmeyche && !m.zmeyche.hide ? { n: m.zmeyche.name, c: m.zmeyche.tint, s: m.zmeyche.stage } : null, pvp: m.pvp };
+    anim, hp: m.hp, maxHp: m.maxHp, res: m.res, maxRes: m.maxRes, level: m.level, auras: m.auras || [], cast: m.cast, mounted: m.mounted, sheathed: !!m.sheathed, ride: !!m.ride, polet: !!m.polet, nosi: m.yaytse === 'nosi', zm: m.zmeyche && !m.zmeyche.hide ? { n: m.zmeyche.name, c: m.zmeyche.tint, s: m.zmeyche.stage, r: m.zmeyche.nrav?.[0] || null, o: m.zmeyche.nakit || null } : null, pvp: m.pvp };
 }
 function auraMods() {
   let speed = me().stats?.speed ?? 1, stop = false, root = false;

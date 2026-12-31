@@ -7,7 +7,8 @@ import { POIS, heightAt, inSafeZone, isWalkable, waterAt } from '../shared/world
 import { KACANE, KOPIE, LYUSPI, OGAN, OGNISHTA, PATEKA, SARTSE, TOPLO, sartse, spotOf, toplina } from '../shared/nachalo.js';
 import { POLET, poletPose } from '../shared/polet.js';
 import { GNEZDO, spineZ } from '../shared/rebra.js';
-import { cleanZmeyche, drawTint, sofiaDay } from '../server/game/zmeyche.js';
+import { cleanZmeyche, drawTint } from '../server/game/zmeyche.js';
+import { sofiaDay } from '../shared/dni.js';
 import { cleanHero } from '../server/game/heroes.js';
 import { shownTime } from '../client/js/core/chas.js';
 
@@ -56,7 +57,7 @@ test('пълна чанта, смърт с яйцето и двама на гн�
 test('огънят не почва, преди двете огнища', () => { const { w, c } = at('q_n_ogan', [1, 0]); put(w, c.p, OGAN.x, OGAN.z); w.run(3000); assert.equal(w.world.ai.defending.size, 0); });
 test('излюпване, име и полет; прекъсната връзка в полета го брои', () => {
   const { w, c } = at('q_n_ime', [0]), { p } = c; c.send({ t: 'zmeyche', op: 'name', name: 'Искра' }); assert.equal(c.last('error').code, 'zmeyche'); assert.equal(p.zmeyche, null);
-  put(w, p, OGAN.x, OGAN.z); w.run(4500); assert.ok(p.zmeyche); assert.ok(c.scenes().includes('n_izlyupvane')); const z = c.last('self').zmeyche || c.log.findLast((m) => m.zmeyche)?.zmeyche; assert.deepEqual(Object.keys(z).sort(), ['born', 'days', 'hide', 'name', 'stage', 'tint']); assert.equal(z.name, null);
+  put(w, p, OGAN.x, OGAN.z); w.run(4500); assert.ok(p.zmeyche); assert.ok(c.scenes().includes('n_izlyupvane')); const z = c.last('self').zmeyche || c.log.findLast((m) => m.zmeyche)?.zmeyche; assert.deepEqual(Object.keys(z).sort(), ['born', 'cared', 'days', 'hide', 'hrana', 'nakit', 'nakiti', 'name', 'next', 'nrav', 'stage', 'tint']); assert.equal(z.name, null);
   for (const bad of ['', 'а', 'Искra', '<b>', 'x'.repeat(17), 'Две думи', 7, null, {}, ['Искра'], '__proto__', undefined, 'ш'.repeat(5000)]) { c.send({ t: 'zmeyche', op: 'name', name: bad }); assert.equal(p.zmeyche.name, null, String(bad).slice(0, 20)); }
   for (const op of ['constructor', '__proto__', 5, null, {}]) c.send({ t: 'zmeyche', op });
   w.run(20000); assert.ok(!p.ride, 'чака името'); c.send({ t: 'zmeyche', op: 'name', name: ' искра ' }); assert.equal(p.zmeyche.name, 'Искра'); c.send({ t: 'zmeyche', op: 'name', name: 'Друга' }); assert.equal(p.zmeyche.name, 'Искра', 'веднъж на ден');
@@ -68,7 +69,7 @@ test('излюпване, име и полет; прекъсната връзк�
 });
 test('другите виждат змейчето и яйцето; координатата z си остава число', () => {
   const { w, c } = at('q_n_ime', [0]), d = w.join('igrach2', 'mage'); put(w, c.p, OGAN.x, OGAN.z); put(w, d.p, OGAN.x + 4, OGAN.z); w.run(5000); c.send({ t: 'zmeyche', op: 'name', name: 'Искра' }); w.run(500);
-  const seen = {}; for (const m of d.log) if (m.t === 'snap') for (const e of [...m.add, ...m.upd]) if (e.id === c.p.id) Object.assign(seen, e); assert.deepEqual(seen.zm, { n: 'Искра', c: c.p.zmeyche.tint, s: 0 }); assert.equal(typeof seen.z, 'number'); assert.equal(seen.nosi, false);
+  const seen = {}; for (const m of d.log) if (m.t === 'snap') for (const e of [...m.add, ...m.upd]) if (e.id === c.p.id) Object.assign(seen, e); assert.deepEqual(seen.zm, { n: 'Искра', c: c.p.zmeyche.tint, s: 0, r: null, o: null }); assert.equal(typeof seen.z, 'number'); assert.equal(seen.nosi, false);
   c.send({ t: 'zmeyche', op: 'hide' }); w.run(500); for (const m of d.log) if (m.t === 'snap') for (const e of m.upd) if (e.id === c.p.id) Object.assign(seen, e); assert.equal(seen.zm, null); assert.ok(!d.scenes().includes('n_izlyupvane'), 'сцената е само за единия');
 });
 test('двама заедно минават гръбнака и никой не остава назад', () => {
@@ -83,7 +84,7 @@ test('стар герой: историята му не спира, Тамира
 });
 test('записаното и донесеното змейче е чисто', () => {
   const now = 1.7e12; for (const bad of [null, 7, 'x', [], {}, { tint: 6 }, { tint: -1 }, { tint: 1.5 }, { tint: '1' }]) assert.equal(cleanZmeyche(bad, now), null);
-  const z = cleanZmeyche({ tint: 3, name: '<b>', born: 9e99, stage: 50, days: NaN, lastDay: 'x', at: Infinity, hide: 1, power: 9 }, now); assert.deepEqual(z, { name: null, tint: 3, born: now, stage: 0, days: 1, lastDay: sofiaDay(now), at: 0, hide: false }); assert.equal(sofiaDay(Date.UTC(2026, 11, 30, 22, 30)), '2026-12-31');
+  const z = cleanZmeyche({ tint: 3, name: '<b>', born: 9e99, stage: 50, days: NaN, lastDay: 'x', at: Infinity, hide: 1, power: 9 }, now); assert.deepEqual([z.name, z.tint, z.born, z.stage, z.days, z.lastDay, z.at, z.hide, z.power], [null, 3, now, 0, 1, sofiaDay(now), 0, false, undefined]); assert.equal(sofiaDay(Date.UTC(2026, 11, 30, 22, 30)), '2026-12-31');
   assert.equal(cleanHero({ v: 2, uid: 'a'.repeat(32), rev: 1, name: 'Крум', race: 'bulgar', classId: 'warrior', level: 51, zmeyche: { tint: 2, name: 'Искра', born: 5 } }, now).zmeyche.name, 'Искра');
 });
 test('часът на екрана: нощ за поръката, после плавно към истинския', () => { const D = 1200e3, noon = D * 10.5, f = (ms) => (ms / D) % 1; assert.ok(Math.abs(f(shownTime(noon, D, 0.93, 1)) - 0.93) < 0.001); let v, o = 0.93; for (let t = 1.05; t < 30; t += 0.05) { v = f(shownTime(noon, D, null, t)); assert.ok(Math.abs(((v - o + 1.5) % 1) - 0.5) < 0.03); o = v; } assert.ok(Math.abs(v - 0.5) < 0.01); });

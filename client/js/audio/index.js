@@ -21,9 +21,10 @@ const ALIAS = {
 // колко се отдръпват другите звуци: [без говор, вик в боя, разговор]
 const OPEN = 20000; // честота на филтъра на сухо
 const DUCK = { music: [1, 0.55, 0.28], sfx: [1, 0.8, 0.55], amb: [1, 0.7, 0.45] };
+const PO_PATYA = /^(rebra|mayka|dar|tiho)$/; // музиката на мисията отстъпва на боя
 const VARIANTS = 3, UI_GAP = 0.03;
 // мин. интервал между еднакви звуци (сек)
-const gapOf = (n) => SIG_GAP[n] ?? (/^(level|horo_|quest_complete|discover|boss_|death_self|respawn)/.test(n) ? 3 : /^(step_|hoof)/.test(n) ? 0.09 : /^(zmeitsa_(rev|prelita)|rog_)/.test(n) ? 3 : n === 'zmeitsa_krila' ? 0.3 : n === 'zm_stapka' ? 0.02 : /_(aggro|death)$/.test(n) ? 0.35 : 0.055);
+const gapOf = (n) => SIG_GAP[n] ?? (/^(level|horo_|quest_complete|discover|boss_|death_self|respawn)/.test(n) ? 3 : /^(step_|hoof)/.test(n) ? 0.09 : /^(zmeitsa_(rev|prelita)|rog_)/.test(n) ? 3 : n === 'zmeitsa_krila' ? 0.3 : n === 'zmeitsa_ramzhi' ? 1.5 : n === 'zm_stapka' ? 0.02 : /_(aggro|death)$/.test(n) ? 0.35 : 0.055);
 const FIXED = /^(zm_(radost|ime)|rog_|zmeitsa_prelita|level|quest_|discover|boss_|death_self|respawn|talent|trade_|horo_|invite|whisper|coin|kaval_far|cuckoo|cast_holy|rel_holy|heal)/; // без случайна промяна на тона
 const PREWARM = ['danger', 'combat_on', 'combat_off', 'interrupt', 'no_res_rage', 'no_res_mana', 'no_res_energy', 'no_res_focus', 'out_of_range', 'not_ready', 'swing_on', 'swing_off', 'dot_tick', 'hot_tick', 'click', 'open', 'close', 'hover', 'error', 'coin', 'loot', 'equip', 'page', 'target', 'step_grass', 'step_stone', 'step_sand', 'step_snow', 'step_wood', 'step_water', 'jump', 'land', 'roll', 'swing_sword', 'swing_axe', 'swing_mace', 'swing_dagger', 'swing_staff', 'swing_claw', 'bow', 'hit_flesh', 'crit', 'block', 'dodge', 'chop', 'mine', 'pick', 'effort_m', 'effort_f', 'hurt_m', 'hurt_f', 'quest_accept', 'quest_progress', 'quest_complete', 'level', 'heal', 'hoof', 'build', 'cast_fire', 'rel_fire', 'hit_fire', 'cast_frost', 'rel_frost', 'hit_frost', 'cast_holy', 'rel_holy', 'hit_holy', 'cast_nature', 'rel_nature', 'hit_nature', 'rel_physical', 'buff', 'debuff', 'telegraph', 'boss_spawn', 'shout', 'spin', 'charge', 'chop_soft', 'mine_ore', 'swim', 'dive_in', 'surface', 'bubbles', 'swim_under', 'arrow_hit', 'staff_shot', 'staff_hit', 'parry', 'loot_open', 'loot_take', 'bag_on', 'trade_open', 'trade_put', 'trade_ok', 'trade_done', 'trade_cancel', 'horo_blessing'];
 const WET = /^(bubbles|swim_under|dive_in|surface)$/; // минават покрай подводния филтър
@@ -136,14 +137,15 @@ export function createAudio() {
   function ambience(a) {
     amb = a; if (!ctx) return; ambient.set(a); const now = ctx.currentTime;
     if (!a?.region) { music.set('title'); return; }
-    if (turn && now < turn.until) { music.set(turn.theme, 0, turn.at); return; } turn = null; // своя тема на сцената: излюпване, полет
+    if (turn && now >= turn.until) turn = null;
+    if (turn && !(PO_PATYA.test(turn.theme) && (a.boss || a.siege || a.combat))) { music.set(turn.theme, 0, turn.at); return; } // своя тема на сцената: излюпване, полет
     if (a.boss) { music.set('boss'); combatOff = now; return; }
     if (a.siege) { music.set('siege'); combatOff = now; return; } // щурмът на вала: една тема, без прескачане към обикновения бой
     if (a.combat) { music.set('combat'); combatOff = now; return; }
     if (a.horo) { music.set('horo', 0, a.horo); return; } // функция: секунди от началото на хорото
     if (now - combatOff < 5) return; // кратко задържане след бой
     here = placeMusic({ x: L.x, z: L.z, region: a.region, night: a.night, inTown: a.inTown }, here);
-    music.set(here.theme, /^(combat|siege|horo|boss|title|izlyupvane|polet)/.test(music.info().want) ? 0 : here.delay);
+    music.set(here.theme, /^(combat|siege|horo|boss|title|izlyupvane|polet|glavna|rebra|mayka|dar|tiho)/.test(music.info().want) ? 0 : here.delay);
   }
 
   // по-стари версии пазеха избрана от играча песен за хорото; вече свири само мелодията от играта
@@ -160,7 +162,7 @@ export function createAudio() {
     /** Вика се при първия жест на играча; може да се вика многократно. */
     async resume() { if (!ctx && !build()) return false; if (ctx.state !== 'running') { try { await ctx.resume(); } catch { return false; } } return ctx.state === 'running'; },
     play: (name, pos, o) => play(name, pos, o),
-    event(ev, state) { if (state) lastState = state; if (ctx && ev?.k === 'scena') { api.scena(ev.id); return; } if (ctx) events.event(ev, state || lastState); },
+    event(ev, state) { if (state) lastState = state; if (ctx?.state === 'running' && ev?.k === 'put') zmeyche.put(ev); if (ctx && ev?.k === 'scena') { api.scena(ev.id); return; } if (ctx) events.event(ev, state || lastState); },
     /** Интерфейс и местни сигнали (договор §16). 'danger'/'danger_off' = примка, виж danger(). 'no_res' сам избира звука по ресурса на класа. */
     ui(name) {
       if (name === 'danger' || name === 'danger_off') { api.danger(name === 'danger'); return; }

@@ -7,22 +7,22 @@ import { FALLEN, spineZ } from '../../shared/rebra.js';
 import { footAt } from '../../shared/world.js';
 import { own, isInt } from './util.js';
 import { NAME_RE } from './accounts.js';
+import { sofiaDay } from '../../shared/dni.js';
+import { cleanDni, installDni } from './dni.js';
 import { tx } from './text.js';
 
 /** Цветът е изненада: 0–4 по 19 на сто, 5 (сняг) 5 на сто. r: случайно 0..1. */
 export const drawTint = (r) => (r >= 0.95 ? 5 : Math.min(4, Math.max(0, Math.floor(r / 0.19))));
 export const TINTS = 6, RENAME_MS = 24 * 3600e3;
 const WAIT_NAME = 45e3, SEE = 14e3; // колко чака змеицата за името; колко трае първото гледане
-const DAY_RE = /^\d{4}-\d\d-\d\d$/;
-/** Денят по българско време: по него ще расте змейчето. */
-export const sofiaDay = (ms) => { try { return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ms); } catch { return new Date(ms).toISOString().slice(0, 10); } };
 /** Име като на герой: само кирилица или само латиница, първата буква главна. */
 export const zmeyName = (v) => { const n = typeof v === 'string' && v.length <= 40 ? v.trim().normalize('NFC') : ''; return NAME_RE.test(n) ? n[0].toUpperCase() + n.slice(1).toLowerCase() : null; };
 /** Записаното или донесеното → чисто змейче или null. */
 export function cleanZmeyche(raw, now) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw) || !isInt(raw.tint, 0, TINTS - 1)) return null;
   const past = (v) => (Number.isFinite(v) ? Math.min(now, Math.max(0, Math.floor(v))) : 0);
-  return { name: zmeyName(raw.name), tint: raw.tint, born: past(raw.born), stage: 0, days: isInt(raw.days, 1, 1e4) ? raw.days : 1, lastDay: typeof raw.lastDay === 'string' && DAY_RE.test(raw.lastDay) ? raw.lastDay : sofiaDay(past(raw.born)), at: past(raw.at), hide: raw.hide === true };
+  const born = past(raw.born);
+  return { name: zmeyName(raw.name), tint: raw.tint, born, at: past(raw.at), hide: raw.hide === true, ...cleanDni(raw, born, now) };
 }
 /** Героят е създаден с гръбнака: за него той е задължителен, за другите го няма. */
 export const onSpine = (p) => p.quests.active.some((a) => own(QUESTS, a.id)?.spine) || p.quests.done.some((id) => own(QUESTS, id)?.spine);
@@ -31,12 +31,12 @@ export const firstQuest = (start) => { const id = own(STARTS, start)?.first; ret
 const LINE = Object.values(QUESTS).filter((q) => q.spine), need = (o) => o.count || 1;
 
 export function installZmeyche(G) {
-  const { world } = G, save0 = G.toSave;
+  const { world } = G, save0 = G.toSave; installDni(G);
   G.toSave = (p) => ({ ...save0(p), zmeyche: p.zmeyche });
   const scene = G.scene = (p, id, ms) => world.send(p, { t: 'ev', list: [{ k: 'scena', id, ms }] });
   const say = (p, q, f) => world.send(p, { t: 'ev', list: [{ k: 'duma', q, f }] });
-  G.zmeySelf = (p) => { const z = p.zmeyche; return z ? { name: z.name, tint: z.tint, born: z.born, stage: z.stage, days: z.days, hide: z.hide } : null; };
-  G.zmeySnap = (p) => { const z = p.zmeyche; return z && !z.hide ? { n: z.name, c: z.tint, s: z.stage } : null; };
+  G.zmeySelf = (p) => { const z = p.zmeyche; return z ? { name: z.name, tint: z.tint, born: z.born, stage: z.stage, days: z.days, hide: z.hide, ...G.zmeyMore(z) } : null; };
+  G.zmeySnap = (p) => { const z = p.zmeyche; return z && !z.hide ? { n: z.name, c: z.tint, s: z.stage, r: z.top[0] || null, o: z.nakit } : null; };
 
   /** Дава поръка без разговор: следващата от гръбнака. */
   function begin(p, id) {
@@ -45,7 +45,7 @@ export function installZmeyche(G) {
     world.toast(p, tx('Нова задача: {quest}', { quest: ['QUESTS', id] }), 'quest'); say(p, id, 'text');
   }
   G.zmeyEnter = (p) => {
-    p.zmeyche = cleanZmeyche(G.chars.get(p.charId)?.zmeyche ?? p.zmeyche, world.now); p.yaytse = null; p.nestAt = 0; p.ogan = 0; p.later = false; p.awake = p.fireAt = 0; p.put = p.step = null; p.stopAt = p.gusts = 0; p.warmAt = world.now; p.loading = world.now + 25e3; // бавна машина: враговете чакат, докато клиентът тръгне
+    p.zmeyche = cleanZmeyche(G.chars.get(p.charId)?.zmeyche ?? p.zmeyche, world.now); p.yaytse = null; p.nestAt = 0; p.ogan = 0; p.later = false; p.awake = p.fireAt = 0; p.put = p.step = p.dni = null; p.stopAt = p.gusts = 0; p.warmAt = world.now; p.loading = world.now + 25e3; // бавна машина: враговете чакат, докато клиентът тръгне
     // от времето преди „Пътят на яйцето“: който е стигнал по-напред, не се връща заради новите стъпки
     const D = p.quests.done, past = LINE.findLastIndex((q) => D.includes(q.id) || p.quests.active.some((a) => a.id === q.id)); LINE.slice(0, Math.max(0, past)).forEach((q) => { if (!D.includes(q.id)) D.push(q.id); });
     p.quests.active = p.quests.active.filter((a) => !QUESTS[a.id].spine || !D.includes(a.id));
@@ -121,6 +121,7 @@ export function installZmeyche(G) {
 
   G.on('zmeyche', { state: 'game', dead: true }, (s, m) => {
     const p = s.player, z = p.zmeyche; if (!z) return s.error(tx('Още нямаш змейче.'), 'zmeyche');
+    if (G.dniMsg(s, m)) return;
     if (m.op === 'later') { p.later = true; return; }
     if (m.op === 'hide' || m.op === 'show') { z.hide = m.op === 'hide'; world.dirty(p, 'zmeyche'); return; }
     if (m.op !== 'name') return;
