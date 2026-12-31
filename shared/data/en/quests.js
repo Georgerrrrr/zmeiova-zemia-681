@@ -34,6 +34,9 @@ const out = { QUESTS: {
   q_n_dar: { ...Q('The Egg on the Ribs',
     'Wait, I was looking for you. On the Dragon Ribs, to the east above the liman, lies a wounded dragoness with a Roman spear in her wing. She guards two eggs and growls at all of us. Climb the fallen rib slowly and pull the spear out. If she gives you an egg, bring it to the outer fire, east of the yurts.',
     'It hatched, and it looks only at you. So it was waiting for you. Give it a name when you are ready.'), objectives: [{}, { what: 'The warm egg' }, { place: 'The outer fire' }] },
+  q_n_spomen: Q('Half a Dream',
+    'Your egg and the egg of your blood brother lay in the same nest. They are dreaming the same dream, but each knows only half of it. Sit side by side and keep still.',
+    'So that is the whole dream. Nobody can remember it alone.'),
   // ===== Ongal =====
   q_on_hands: Q('New Hands',
     'You came alive, that is a good beginning. Look at this fire: we have carried it from the land of the Khan\'s father for weeks, ember by ember. There are children around it, and the pot is empty. Boars are rooting in the meadows by the liman. Bring us supper. Five will do.',

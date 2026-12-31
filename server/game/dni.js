@@ -1,5 +1,5 @@
 // Змейчето всеки ден: грижа, растеж, нрав, приключение на деня и украси. Данните са в shared/data/zmeyche.js, дните в shared/dni.js.
-import { DNI, ETAPI, NRAVI, QUESTS } from '../../shared/data/index.js';
+import { DNI, ETAPI, NRAVI, QUESTS, SPOMENI } from '../../shared/data/index.js';
 import { dayNo, sofiaDay } from '../../shared/dni.js';
 import { POIS_ } from './refs.js';
 import { own, isInt } from './util.js';
@@ -18,9 +18,10 @@ const DAY_RE = /^\d{4}-\d\d-\d\d$/, isDay = (v) => typeof v === 'string' && DAY_
 export function cleanDni(raw, born, now) {
   const today = sofiaDay(now), b = sofiaDay(born) > FIRST ? sofiaDay(born) : FIRST, days = Math.min(isInt(raw.days, 1, 1e4) ? raw.days : 1, Math.max(1, dayNo(today) - dayNo(b) + 1));
   const lastDay = isDay(raw.lastDay) ? (raw.lastDay > today ? today : raw.lastDay) : sofiaDay(born), nr = obj(raw.nr), dn = obj(raw.dn), top = [...new Set(Array.isArray(raw.top) ? raw.top : [])].filter((k) => own(NRAVI, k)).slice(0, 2);
-  const nakiti = [...new Set(Array.isArray(raw.nakiti) ? raw.nakiti.slice(0, 200) : [])].filter((k) => typeof k === 'string' && own(DNI, k)), d = obj(raw.den), D = typeof d.id === 'string' && own(DNI, d.id);
+  const nakiti = [...new Set(Array.isArray(raw.nakiti) ? raw.nakiti.slice(0, 200) : [])].filter((k) => typeof k === 'string' && (own(DNI, k) || own(SPOMENI, k))), d = obj(raw.den), D = typeof d.id === 'string' && own(DNI, d.id);
   const places = Array.isArray(d.places) ? d.places.filter((x) => typeof x === 'string' && own(POIS_, x)).slice(0, 3) : [];
-  return { days, stage: stageOf(days), lastDay, nr: Object.fromEntries(KEYS.map((k) => [k, num(nr[k], 400)])), dn: { day: isDay(dn.day) ? dn.day : today, ...Object.fromEntries(KEYS.map((k) => [k, num(dn[k], CAP)])) }, top,
+  const spomeni = [...new Set(Array.isArray(raw.spomeni) ? raw.spomeni.slice(0, 50) : [])].filter((k) => typeof k === 'string' && own(SPOMENI, k));
+  return { spomeni, days, stage: stageOf(days), lastDay, nr: Object.fromEntries(KEYS.map((k) => [k, num(nr[k], 400)])), dn: { day: isDay(dn.day) ? dn.day : today, ...Object.fromEntries(KEYS.map((k) => [k, num(dn[k], CAP)])) }, top,
     hrana: isInt(raw.hrana, 0, MAX_HRANA) ? raw.hrana : 0, nakiti, nakit: typeof raw.nakit === 'string' && nakiti.includes(raw.nakit) ? raw.nakit : null,
     den: D && isDay(d.day) && d.day <= today && (!['tour', 'stay'].includes(D.do) || places.length === (D.do === 'tour' ? D.n : 1)) ? { day: d.day, id: D.id, places, n: num(d.n, D.n), done: d.done === true } : null };
 }
@@ -29,7 +30,7 @@ export function installDni(G) {
   const { world } = G; let at = -1, day = '';
   const today = () => { const s = Math.floor(world.now / 1000); if (s !== at) { at = s; day = sofiaDay(world.now); } return day; };
   const dirty = (p) => world.dirty(p, 'zmeyche'), ev = (p, e) => world.send(p, { t: 'ev', list: [e] });
-  G.zmeyMore = (z) => ({ cared: z.lastDay >= today(), next: nextOf(z.days), nrav: z.top, hrana: z.hrana, nakiti: z.nakiti, nakit: z.nakit });
+  G.zmeyMore = (z) => ({ cared: z.lastDay >= today(), next: nextOf(z.days), nrav: z.top, hrana: z.hrana, nakiti: z.nakiti, nakit: z.nakit, spomeni: z.spomeni });
   G.denSelf = (p) => { const d = p.zmeyche?.den; if (!d) return null; const D = DNI[d.id]; return { id: d.id, n: Math.floor(d.n), of: D.n, poi: d.done ? null : d.places[D.do === 'tour' ? Math.floor(d.n) : 0] ?? null, done: d.done }; };
 
   // ---------- нрав

@@ -19,7 +19,7 @@ const need = (o) => o.count || 1;
 /** Предметите за избор на този клас или null. */
 const picksOf = (p, q) => q.rewards?.choice?.[p.classId]?.filter((id) => own(ITEMS, id)) || null;
 
-const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e', defend: 'd', dive: 'g', take: 'y', hatch: 'h', polet: 'p', lyuspi: 'l', sartse: 's', kopie: 'c', toplo: 'w' }; // събирането се смята от раницата
+const LETTER = { kill: 'k', visit: 'v', talk: 't', escort: 'e', defend: 'd', dive: 'g', take: 'y', hatch: 'h', polet: 'p', zaedno: 'z', lyuspi: 'l', sartse: 's', kopie: 'c', toplo: 'w' }; // събирането се смята от раницата
 const keyOf = (o) => (LETTER[o.kind] ? LETTER[o.kind] + ':' + (o.mob ?? o.poi ?? o.npc) : '-');
 export const questKeys = (id) => QUESTS[id].objectives.map(keyOf);
 /** Целите отпреди записът да ги помни сам (версия 1): по тях старият напредък намира мястото си. */
@@ -41,7 +41,7 @@ export function installQuests(G) {
   for (const q of Object.values(QUESTS)) { push(byTurnIn, q.turnIn || q.giver, q); }
 
   const activeOf = (p, id) => p.quests.active.find((q) => q.id === id);
-  const available = (p, q) => (!q.spine || onSpine(p)) && (q.fresh !== false || !p.zmeyche && !onSpine(p)) && (!q.start || q.start === p.start) && (!q.kin || q.kin === p.race) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r) || QUESTS[r].spine && !onSpine(p)); // гръбнакът не спира героите отпреди него
+  const available = (p, q) => !q.rod && (!q.spine || onSpine(p)) && (q.fresh !== false || !p.zmeyche && !onSpine(p)) && (!q.start || q.start === p.start) && (!q.kin || q.kin === p.race) && q.level <= p.level && !p.quests.done.includes(q.id) && !activeOf(p, q.id) && (q.requires || []).every((r) => p.quests.done.includes(r) || QUESTS[r].spine && !onSpine(p)); // гръбнакът не спира героите отпреди него
   G.canTake = (p, npc) => Object.values(QUESTS).filter((q) => q.giver === npc && available(p, q)).map((q) => q.id);
   // В един град се предлагат най-много толкова поръки заедно с вече взетите от него: първо главната, после по ниво. Една винаги има.
   const OFFERS = 3, cityOf = (q) => NPCS[q.giver]?.city, byCity = new Map(); for (const q of Object.values(QUESTS)) push(byCity, cityOf(q), q);
