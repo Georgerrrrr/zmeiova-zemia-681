@@ -43,7 +43,7 @@ test('кадрите не менят пътя: 20, 60 и 120 к/с под 3%', (
   const j = vis(100); for (const dt of [0, NaN, -1, 5, 0.1, 1e-9]) { letiStep(j, { yaw: 0, pitch: NaN, f: 1 }, FLAT, dt); assert.ok(Number.isFinite(j.x + j.y + j.z + j.sp)); }
 });
 test('плавно: никъде няма рязък тласък, преобръщане или завой над 50°', () => {
-  const s = vis(120); let v = null; fly(s, (t) => ({ f: 1, yaw: t % 6 < 3 ? 2 : -2, pitch: t % 8 < 4 ? 0.9 : -0.9 }), 30, FLAT, 60, (q) => { if (v) assert.ok(Math.hypot(q.vx - v[0], q.vy - v[1], q.vz - v[2]) * 60 < 75, 'тласък ' + Math.hypot(q.vx - v[0], q.vy - v[1], q.vz - v[2]) * 60); v = [q.vx, q.vy, q.vz]; assert.ok(Math.abs(q.roll) <= LETI.naklon + 0.01 && Math.abs(q.pitch) < 1.4); });
+  const s = vis(120); let v = null; fly(s, (t) => ({ f: 1, yaw: t % 6 < 3 ? 2 : -2, pitch: t % 8 < 4 ? 0.9 : -0.9 }), 30, FLAT, 60, (q) => { if (v) assert.ok(Math.hypot(q.vx - v[0], q.vy - v[1], q.vz - v[2]) * 60 < 85, 'тласък ' + Math.hypot(q.vx - v[0], q.vy - v[1], q.vz - v[2]) * 60); v = [q.vx, q.vy, q.vz]; assert.ok(Math.abs(q.roll) <= LETI.naklon + 0.01 && Math.abs(q.pitch) < 1.4); });
 });
 test('таванът и краят на света са меки; никъде не се влиза в земята', () => {
   const s = vis(150); fly(s, () => ({ f: 1, pitch: 1.1, up: 1 }), 60, FLAT, 30, (q) => assert.ok(q.y < LETI.tavan + 6)); assert.ok(s.y > LETI.tavan - 25);

@@ -269,12 +269,12 @@ export function installItems(G) {
   // --- кон
   /** Прекъсва викането на коня. */
   G.mountStop = (p) => { if (!p.mountAt) return; p.mountAt = 0; world.dirty(p, 'cast'); world.emit({ k: 'castStop', src: p.id }, p.x, p.z); };
-  G.dismount = (p) => { G.mountStop(p); if (p.mounted) { p.mounted = false; if (p.anim === 'ride') p.anim = 'idle'; world.dirty(p, 'mounted'); } };
+  G.dismount = (p) => { G.mountStop(p); G.ezdaOff(p); if (p.mounted) { p.mounted = false; if (p.anim === 'ride') p.anim = 'idle'; world.dirty(p, 'mounted'); } };
   function mount(s, on) {
     const p = s.player;
     if (!on) return G.dismount(p);
     if (p.mounted || p.mountAt) return;
-    if (p.dungeon) return s.error(tx('Конят не иска под земята.'));
+    G.ezdaOff(p); if (p.dungeon) return s.error(tx('Конят не иска под земята.'));
     if (!countItem(p.inventory, SADDLE)) return s.error(tx('Трябва ти оседлан кон. Питай коняря.'));
     if (p.level < MOUNT_LEVEL) return s.error(tx('Нужно е ниво {level}.', { level: MOUNT_LEVEL }));
     if (p.combatUntil > world.now || p.cast) return s.error(tx('Не може по време на бой.'));

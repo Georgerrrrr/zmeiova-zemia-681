@@ -18,7 +18,7 @@ export const LETI = {
   dolu: 1.5, nisko: 6, niskoV: 2.5, sledaV: 3, // най-ниско над земята; близо до нея е малко по-бързо; зад друг змей
   tavan: 220, meko: 45, stena: 70, stenaV: 34, // таван над терена и мекият му пояс; стената от вятър в края на света
   tich: 9, galop: 13, skok: 6, kacva: 0.25,  // на земята; колко се държи за излитане
-  vyatar: 12,                                // най-силното течение, което сървърът допуска
+  vyatar: 14,                                // най-силното течение, което сървърът допуска
   sekunda: 1 / 60,
 };
 export const KRILE = ['ree', 'mah', 'prib', 'spir'];
@@ -61,7 +61,8 @@ export function izliti(s) { s.mode = 'air'; s.up = max(s.up, 4); s.sp = max(s.sp
 function vazduh(s, i, env, dt) {
   const L = LETI; s.t += dt;
   const base = under(env, s.x, s.z), h = s.y - base; s.low = clamp(1 - h / L.nisko, 0, 1);
-  const f = i.f || 0, b = i.b || 0, side = (i.r || 0) - (i.l || 0), forced = i.land > 0 || !!i.kam, down = forced ? 1 : i.down || 0, dive = i.dive && !forced ? 1 : 0;
+  const forced = i.land > 0 || !!i.kam; if (forced) i = { yaw: i.yaw, land: i.land, kam: i.kam }; // змеят каца сам: управлението чака
+  const f = i.f || 0, b = i.b || 0, side = (i.r || 0) - (i.l || 0), down = forced ? 1 : i.down || 0, dive = i.dive && !forced ? 1 : 0;
   if (i.up && !forced && s.mode === 'land') { s.mode = 'air'; s.t = 0; }
   const land = s.mode === 'land', lp = clamp(i.pitch || 0, -L.kachi, L.kachi);
   const slow = s.sp < 16.5 && !i.up && !(f > 0.05 && lp > -0.12) && b < 0.05; // оставен на себе си: ако земята е близо, каца

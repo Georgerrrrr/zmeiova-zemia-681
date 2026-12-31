@@ -244,7 +244,7 @@ export function buildAI(world, combat, deps) {
     const aggro = e._slot?.camp ? Math.min(def.aggro, CAMP_AGGRO) : def.aggro;
     let best = null, bd = Infinity;
     for (const p of world.players.values()) {
-      if (p.dead || p.fly) continue;
+      if (p.dead || p.fly || p.yz === 2) continue;
       const d = dist2d(p, e); if (d > aggro * 1.4 + 2 || Math.abs(p.y - e.y) > 12) continue;
       let r = clamp(aggro + (e.level - p.level) * 0.4, aggro * 0.35, aggro * 1.4);
       if (p.anim === 'walk' || p.anim === 'sit') r *= 0.8; else if (p.anim === 'dive') r *= 0.25; // под водата почти не се вижда

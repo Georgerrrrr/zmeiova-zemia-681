@@ -29,7 +29,7 @@ export function installHoro(G) {
   }
   const near = (R, p) => !R.still && R.list.length < 30 && Math.hypot(R.x - p.x, R.z - p.z) < R.r + HORO_JOIN;
   G.horoStart = (p) => {
-    const fight = p.combatUntil > world.now; if (p.dead || p.mounted || p.cast || fight && !p.ring && ![...rings].some((R) => R.pow && near(R, p))) return false;
+    const fight = p.combatUntil > world.now; if (p.dead || p.mounted || p.yz || p.cast || fight && !p.ring && ![...rings].some((R) => R.pow && near(R, p))) return false;
     p.horoUntil = world.now + HORO_MS; p.horoAt = world.now;
     if (p.ring) return true; // още една минута
     p.horoFrom = world.now; p.horoHit = 0;
@@ -76,7 +76,7 @@ export function installHoro(G) {
     q.krag = R; a.stacks = R.pow; a.until = world.now + 6000; q._mods = null; world.dirty(q, 'auras');
   }
   /** На всяка бавна проверка. */
-  G.horoTick = (p) => { if (!p.ring) return; heat(p.ring); if (p.dead || p.mounted || p.cast || p.linger || p.combatUntil > world.now && !(p.ring.pow && (world.now - p.horoHit < KEEP || world.now - p.horoAt < KEEP)) || world.combat.modsOf(p).stunned) return G.horoStop(p); bless(p); if (world.now >= p.horoUntil) G.horoStop(p); };
+  G.horoTick = (p) => { if (!p.ring) return; heat(p.ring); if (p.dead || p.mounted || p.yz || p.cast || p.linger || p.combatUntil > world.now && !(p.ring.pow && (world.now - p.horoHit < KEEP || world.now - p.horoAt < KEEP)) || world.combat.modsOf(p).stunned) return G.horoStop(p); bless(p); if (world.now >= p.horoUntil) G.horoStop(p); };
   /** Тръгне ли нанякъде, излиза от хорото; половин секунда за първите съобщения. Далеч от кръга също не се танцува. */
   G.horoMove = (p, anim) => { const R = p.ring; if (R && world.now - p.horoAt > 500 && (anim !== 'dance' && anim !== 'idle' || !R.still && Math.hypot(R.x - p.x, R.z - p.z) > R.r + HORO_JOIN + 3)) G.horoStop(p); };
 }

@@ -16,6 +16,7 @@ import { installAdmin } from './admin.js';
 import { installHoro } from './horo.js';
 import { HORO_MS } from '../../shared/horo.js';
 import { installRide, RIDE_BUSY } from './ride.js';
+import { installEzda } from './ezda.js';
 import { installDungeon } from './dungeon.js';
 import { inDungeon, DUNGEON_X } from '../../shared/dungeons.js';
 import { FLY_SPEED, FLY_TOP } from '../../shared/constants.js';
@@ -190,7 +191,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     stats: (p) => p.stats, x: (p) => r2(p.x), y: (p) => r2(p.y), z: (p) => r2(p.z), dead: (p) => p.dead, combat: (p) => p.combatUntil > world.now, rested: (p) => p.rested,
     inventory: (p) => p.inventory, bags: (p) => p.bags, baseSlots: (p) => p.baseSlots, breath: (p) => G.breathOf(p), equipment: (p) => p.equipment, foods: (p) => p.foods, cooldowns: (p) => p.cooldowns, attacking: (p) => !!p.attacking, gcdUntil: (p) => p.gcdUntil,
     quests: (p) => p.quests, lands: (p) => p.lands, talents: (p) => p.talents, talentPoints: (p) => G.talentPoints(p), bar: (p) => p.bar,
-    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : p.pick ? { ability: 'gather', start: p.pick.start, end: p.pick.end } : netCast(p.cast)), blessAt: (p) => (p.ring ? p.horoFrom + HORO_MS : 0), bind: (p) => G.homeOf(p), start: (p) => p.start, seen: (p) => p.seen || '', ride: (p) => (p.ride && !p.ride.polet ? p.ride : null), polet: (p) => (p.ride?.polet ? { t0: p.ride.t0, ms: p.ride.ms } : null), zmeyche: (p) => G.zmeySelf(p), yaytse: (p) => p.yaytse || null, put: (p) => p.put || null, den: (p) => G.denSelf(p), rod: (p) => G.rodSelf(p), spomen: (p) => (p.spomen ? { id: p.spomen.id, t: p.spomen.t } : null), dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, fly: (p) => !!p.fly, horo: (p) => p.horo || null, horoHeat: (p) => (p.ring && p.horoHeat) || null, pvp: (p) => p.pvp, target: (p) => p.target,
+    auras: netAuras, cast: (p) => (p.mountAt ? { ability: 'mount', start: p.mountAt - (p.mountMs || MOUNT_CAST_MS), end: p.mountAt } : p.pick ? { ability: 'gather', start: p.pick.start, end: p.pick.end } : netCast(p.cast)), blessAt: (p) => (p.ring ? p.horoFrom + HORO_MS : 0), bind: (p) => G.homeOf(p), start: (p) => p.start, seen: (p) => p.seen || '', ride: (p) => (p.ride && !p.ride.polet ? p.ride : null), polet: (p) => (p.ride?.polet ? { t0: p.ride.t0, ms: p.ride.ms } : null), zmeyche: (p) => G.zmeySelf(p), yz: (p) => p.yz || 0, kaca: (p) => p.kaca || 0, yaytse: (p) => p.yaytse || null, put: (p) => p.put || null, den: (p) => G.denSelf(p), rod: (p) => G.rodSelf(p), spomen: (p) => (p.spomen ? { id: p.spomen.id, t: p.spomen.t } : null), dungeon: (p) => G.dungeonNet(p), graves: (p) => G.gravesOf(p), god: (p) => !!p.god, fly: (p) => !!p.fly, horo: (p) => p.horo || null, horoHeat: (p) => (p.ring && p.horoHeat) || null, pvp: (p) => p.pvp, target: (p) => p.target,
   };
   const SELF_KEYS = Object.keys(SELF);
   const selfOf = (p, keys = SELF_KEYS) => { const o = {}; for (const k of keys) if (Object.hasOwn(SELF, k)) o[k] = SELF[k](p); return o; };
@@ -201,7 +202,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     const p = {
       id: world.newId(), kind: 'player', ...rest, session: s, dirtyKeys: new Set(), known: new Map(), questVer: 1, evFrom: 0,
       anim: 'idle', auras: (rest.auras || []).map((a) => ({ ...a })), cast: null, target: null, dead: false, combatUntil: 0, gcdUntil: 0, attacking: false, nextSwing: 0, blocking: false, dodgeUntil: 0,
-      mounted: false, mountAt: 0, pick: null, rested: false, dungeon: null, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, trade: null, tradeAsk: null, breathLeft: BREATH_MS * perk(rest.race, 'breath'), fallTop: null, riseBudget: 1, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
+      mounted: false, yz: 0, nk: null, kaca: 0, mountAt: 0, pick: null, rested: false, dungeon: null, party: null, invite: null, sync: null, budget: 3, lastMove: world.now, jumpUntil: 0, sprintPaid: 0, linger: 0, airAt: 0, airY: 0, trade: null, tradeAsk: null, breathLeft: BREATH_MS * perk(rest.race, 'breath'), fallTop: null, riseBudget: 1, region: '', hp: 1, maxHp: 0, res: 0, stamina: 0,
     };
     G.landsEnter(p); G.toldEnter(p); G.zmeyEnter(p);
     p.knew = new Set(abilitiesOf(p).filter((a) => knowsAbility(p, a)));
@@ -230,7 +231,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
   G.leaveWorld = (s) => {
     const p = s.player; if (!p) return;
     world.combat.setAttack(p, false); world.combat.setBlock(p, false); world.combat.cancelCast(p);
-    G.tradeStop(p); G.duelStop(p); world.ai.stopEscort?.(p); G.heroPack(p, true); s.player = null;
+    G.tradeStop(p); G.duelStop(p); G.ezdaOff(p); world.ai.stopEscort?.(p); G.heroPack(p, true); s.player = null;
     if (p.dead || p.combatUntil <= world.now) return removePlayer(p);
     // бягство от бой: героят остава без стопанин и може да загине
     p.session = NOBODY; p.linger = world.now + LINGER_MS; p.anim = 'idle'; p.mountAt = 0; p.pick = null; p.sync = null;
@@ -259,6 +260,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
       if (Math.hypot(m.x - p.sync.x, m.z - p.sync.z) > SYNC_RADIUS) { if (t - p.sync.at > SYNC_MS) resync(p); return; }
       p.sync = null;
     }
+    if (p.yz) return G.ezdaMove(p, m, resync);
     if (p.fly) { // админ (admin.js): скоростта е ограничена само колкото картата да смогва
       const dt = Math.min(1, (t - p.lastMove) / 1000); p.budget = Math.min(FLY_SPEED, p.budget + FLY_SPEED * dt); p.lastMove = t; const d = Math.hypot(m.x - p.x, m.z - p.z);
       if (d > p.budget + 2 || m.x > DUNGEON_X || !inBounds(m.x, m.z)) return resync(p);
@@ -349,7 +351,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
   });
   G.on('ping', { state: 'any', dead: true }, (s, m) => s.send({ t: 'pong', c: isNum(m.c) || Number.isFinite(m.c) ? m.c : null, time: world.now, online: world.players.size }));
 
-  installAccounts(G); installHeroes(G, data.gone); installQuests(G); installLands(G); installTold(G); installZmeyche(G); installAdmin(G); installHoro(G); installRide(G); installDungeon(G); installItems(G); installGather(G); installSocial(G); installPokana(G); installRod(G, data.rod); installLoot(G); installTrade(G); installDuel(G); installDive(G);
+  installAccounts(G); installHeroes(G, data.gone); installQuests(G); installLands(G); installTold(G); installZmeyche(G); installAdmin(G); installHoro(G); installRide(G); installEzda(G); installDungeon(G); installItems(G); installGather(G); installSocial(G); installPokana(G); installRod(G, data.rod); installLoot(G); installTrade(G); installDuel(G); installDive(G);
 
   for (const d of Object.values(NPCS)) {
     const c = Object.hasOwn(POIS_, d.city) ? POIS_[d.city] : null;
@@ -390,7 +392,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     if (rested !== p.rested) { p.rested = rested; changed = true; world.dirty(p, 'rested'); }
     if (changed) recalc(p);
     const region = regionAt(p.x, p.z);
-    if (p.ride) { if (region !== p.region) { p.region = region; world.dirty(p, 'region'); } return; } // от седлото нищо не се открива
+    if (p.ride || p.yz === 2) { if (region !== p.region) { p.region = region; world.dirty(p, 'region'); } return; } // от седлото нищо не се открива
     if (region !== p.region) { p.region = region; world.dirty(p, 'region'); }
     const poi = G.poiAt(p);
     if (!poi || poi.id === p.poi) { p.poi = poi?.id; return; }
@@ -420,7 +422,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     set(e, 'anim', e.dead ? 'dead' : e.blocking ? 'block' : e.anim || 'idle');
     set(e, 'hp', Math.ceil(e.hp)); set(e, 'maxHp', e.maxHp); set(e, 'level', e.level); set(e, 'target', e.target ?? null);
     set(e, 'auras', auraKey(e), netAuras); set(e, 'cast', e.cast ? e.cast.ability + e.cast.start : null, (x) => netCast(x.cast));
-    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'sheathed', !!e.sheathed); set(e, 'ride', !!e.ride && !e.ride.polet); set(e, 'polet', !!e.ride?.polet); set(e, 'nosi', e.yaytse === 'nosi'); { const z = e.zmeyche; set(e, 'zm', z && !z.hide ? `${z.name}/${z.tint}/${z.stage}/${z.top[0]}/${z.nakit}` : null, (x) => G.zmeySnap(x)); } set(e, 'pvp', e.pvp); set(e, 'hpow', e.horo && e.horoPow || 0); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); { const v = Math.round(e.res), was = e._net.res; if (was === undefined || seq - e._ch.res >= SNAP_HZ || Math.abs(v - was) * 5 > e.maxRes || (!v && was)) set(e, 'res', v); } set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
+    if (e.kind === 'player') { set(e, 'mounted', e.mounted); set(e, 'yz', e.yz || 0); if (e.nk || e._net.nk) set(e, 'nk', e.nk ? e.nk.join() : null, (x) => x.nk); set(e, 'sheathed', !!e.sheathed); set(e, 'ride', !!e.ride && !e.ride.polet); set(e, 'polet', !!e.ride?.polet); set(e, 'nosi', e.yaytse === 'nosi'); { const z = e.zmeyche; set(e, 'zm', z && (!z.hide || e.yz) ? `${z.name}/${z.tint}/${z.stage}/${z.top[0]}/${z.nakit}` : null, (x) => G.zmeySnap(x)); } set(e, 'pvp', e.pvp); set(e, 'hpow', e.horo && e.horoPow || 0); set(e, 'horo', e.horo ? e.horo.t0 + '/' + e.horo.ver + '/' + e.horo.slot : null, (x) => x.horo || null); { const v = Math.round(e.res), was = e._net.res; if (was === undefined || seq - e._ch.res >= SNAP_HZ || Math.abs(v - was) * 5 > e.maxRes || (!v && was)) set(e, 'res', v); } set(e, 'maxRes', e.maxRes); set(e, 'equip', equipKey(e), equipOf); }
   }
   function fullEnt(e, mark, loot) {
     const o = { id: e.id, kind: e.kind, name: e.name, ...e._net };
@@ -485,7 +487,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     world.dt = Math.min(0.25, Math.max(0.001, (t - (world.lastTick ?? t - 1000 / TICK_HZ)) / 1000)); world.lastTick = world.now = t; tickNo++;
     for (const e of world.entities.values()) grids.ents.put(e);
     safe('боя', world.combat.tick); safe('мобовете', world.ai.tick);
-    for (const p of [...world.players.values()]) safe('героя', () => { G.rideTick(p); G.mountTick(p); G.pickTick(p); G.sheatheTick(p); });
+    for (const p of [...world.players.values()]) safe('героя', () => { G.rideTick(p); G.ezdaTick(p); G.mountTick(p); G.pickTick(p); G.sheatheTick(p); });
     if (tickNo % (TICK_HZ / 2) === 0) for (const p of [...world.players.values()]) safe('героя', () => { slowTick(p); G.defendTick(p); G.zmeyTick(p); G.dniTick(p); G.toldTick(p); });
     if (tickNo % TICK_HZ === 0) { safe('ресурсите', G.nodeTick); safe('групите', G.partyTick); safe('поканите', G.pokanaTick); safe('рода', G.rodTick); safe('подземията', G.dungeonTick); safe('снимките на героите', G.heroTick); }
     safe('пробните играчи', G.botTick); if (ledger) safe('дневника на златото', () => ledger.settle('tick'));
@@ -521,6 +523,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
         if (!h) return;
         if (h.state === 'account' && (!s.account || s.player)) return s.error(s.account ? tx('Първо излез от играта.') : tx('Първо влез в акаунта си.'));
         if (h.state === 'game') { if (!s.player) return; if (s.player.dead && !h.dead) return; if (s.player.ride && RIDE_BUSY.has(m.t)) return s.error(s.player.ride.polet ? tx('Дръж се здраво, още летите.') : tx('Почакай да слезеш от коня.')); }
+        if (h.state === 'game' && s.player.yz && G.ezdaBusy(s, m)) return;
         try { ledger?.settle('tick'); h.fn(s, m); ledger?.settle(m.t); } catch (e) { warn(`съобщение „${m.t.slice(0, 20)}“`, e); s.error(tx('Нещо се обърка. Опитай пак.')); }
       },
       close() {

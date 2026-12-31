@@ -100,7 +100,7 @@ export function installQuests(G) {
 
   // --- отбрана: вълните са на мобовете (ai-defend), напредъкът е тук
   G.defendTick = (p) => {
-    if (p.dead || p.ride || p.dungeon) return;
+    if (p.dead || p.ride || p.yz === 2 || p.dungeon) return;
     for (const a of p.quests.active) if (!a.ready) QUESTS[a.id].objectives.forEach((o, i) => { if (o.kind !== 'defend' || a.progress[i] >= need(o) || o.after && QUESTS[a.id].objectives.slice(0, i).some((x, j) => a.progress[j] < need(x))) return; const c = spotOf(o, POIS_); if (within(p, c, c.radius) && !(o.scena && p.loading && world.now < p.loading)) world.ai?.startDefend?.(a.id, o, i, a.progress[i]); });
   };
   const WON = { pateka: () => tx('Пътеката е чиста.'), ogan: () => tx('Огънят гори, яйцето е живо!') };

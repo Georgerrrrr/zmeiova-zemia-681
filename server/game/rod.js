@@ -52,7 +52,7 @@ export function installRod(G, saved) {
   const mates = (p) => pairOf(p).map(([u, half]) => ({ q: live(u), half })).filter((m) => m.q?.zmeyche && past(m.q) && !(has(p) && has(m.q)));
   function drop(p) { const a = quest(p); if (!a) return; p.quests.active.splice(p.quests.active.indexOf(a), 1); p.questVer++; world.dirty(p, 'quests'); }
   const stop = (p) => { if (p.spomen) { p.spomen = null; world.dirty(p, 'spomen'); } };
-  const calm = (p) => !p.dead && !p.ride && !p.mounted && !p.fly && !p.dungeon && !p.ring && p.combatUntil <= world.now;
+  const calm = (p) => !p.dead && !p.ride && !p.mounted && !p.yz && !p.fly && !p.dungeon && !p.ring && p.combatUntil <= world.now;
   const still = (p) => { const o = p.rodPos, ok = o && Math.hypot(o.x - p.x, o.z - p.z) < 1; p.rodPos = { x: p.x, z: p.z }; return ok; };
   function finish(p, half) {
     stop(p); const z = p.zmeyche, a = quest(p); if (!z.spomeni.includes(DREAM)) { z.spomeni = [...z.spomeni, DREAM]; z.nakiti = [...z.nakiti, DREAM]; world.dirty(p, 'zmeyche'); }
