@@ -15,7 +15,7 @@ import { shownTime } from '../client/js/core/chas.js';
 const RUNS = +process.env.RUNS || 1, ONLY = process.env.CLASS?.split(',') || CLASS, LINE = ['q_n_rog', 'q_n_senkya', 'q_n_sartse', 'q_n_kopie', 'q_n_gnezdo', 'q_n_ogan', 'q_n_ime', 'q_n_polet'];
 for (const c of ONLY) test(`гръбнакът сам: ${c}`, () => {
   const l = Array.from({ length: RUNS }, (_, i) => spineRun(c, i + 1)); if (process.env.SHOW) for (const r of l) console.log(c, JSON.stringify(r));
-  for (const r of l) { assert.ok(r.end, 'спря на ' + r.at); assert.ok(r.hit > 0 && r.hit < 60, `първи удар ${r.hit}`); assert.ok(r.egg < 13 * 60 && r.baby < 25 * 60); assert.ok(r.level >= 3 && r.level <= 4, 'ниво ' + r.level); assert.equal(r.scenes, 4); }
+  for (const r of l) { assert.ok(r.end, 'спря на ' + r.at); assert.ok(r.hit > 0 && r.hit < 60, `първи удар ${r.hit}`); assert.ok(r.egg < 13 * 60 && r.baby < 25 * 60); assert.ok(r.level >= 3 && r.level <= 4, 'ниво ' + r.level); assert.equal(r.scenes, 4); assert.ok(r.souls >= 2 && r.souls <= 4, 'души край огъня ' + r.souls); }
   assert.ok(l.filter((r) => !r.deaths).length >= l.length * 0.9, 'смърти');
 });
 
