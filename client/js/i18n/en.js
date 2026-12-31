@@ -379,6 +379,9 @@ const ui = {
   'Още няма украси. Всяко приключение носи по една за спомен.': 'No keepsakes yet. Every adventure brings one to remember it by.',
   'Дай му име': 'Give it a name',
   'Тепърва се опознавате. Гледа те и се учи от теб.': 'You are just getting to know each other. It watches and learns from you.',
+  // влизане през браузъра (core/pokana.js)
+  'Приятел те кани да играете заедно': 'A friend invites you to play together', ' те кани да играете заедно': ' invites you to play together', 'Как да те наричаме?': 'What should we call you?', 'Започни': 'Start', 'Нов съм тук': 'I am new here', 'Вече имам акаунт': 'I already have an account',
+  'Същите име и парола като в приложението.': 'The same name and password as in the app.', 'Без имейл. Паролата е поне 8 знака: запомни я, с нея се връщаш при героя си.': 'No email. At least 8 characters for the password: remember it, it brings you back to your hero.', ' те чака. Отиваш ли при него?': ' is waiting. Go and join them?',
 };
 
 const server = {
@@ -433,6 +436,9 @@ const server = {
   'Акаунт се трие оттук само в официалния свят.': 'An account can be deleted here only in the official world.',
   'Това е акаунтът на собственика и не се трие оттук.': 'This is the owner\'s account and cannot be deleted here.',
   'Паролата не е вярна. Нищо не е изтрито.': 'Wrong password. Nothing was deleted.',
+  '{name} дойде по твоята покана.': '{name} came on your invitation.', '{name} е в играта. След първите ти мигове ще можеш да отидеш при него.': '{name} is in the game. After your first adventure you will be able to join them.', '{name} е при теб.': '{name} is with you.',
+  '{name} иска да дойде при теб, но там е опасно за него. Влез в някое селище.': '{name} wants to join you, but it is too dangerous there. Go into a settlement.', 'Сега не може. Опитай пак след малко.': 'Not possible right now. Try again soon.',
+  'Това име вече е заето. Избери друго или влез с „Вече имам акаунт“.': 'This name is taken. Pick another one or use “I already have an account”.',
 };
 
 export default { ...ui, ...server };

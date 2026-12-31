@@ -420,6 +420,7 @@ const actions = {
     if (WEB && (mode === 'web-new' || mode === 'web-have')) { let m; try { m = await webAuth(user, pass, mode === 'web-have'); } catch { bus.emit('msg:error', { t: 'error', msg: T('Няма връзка със сървъра.') }); return; } try { await connect(server); net.send(m); } catch (e) { bus.emit('msg:error', { t: 'error', msg: e.message }); } return; }
     try { await connect(server); net.send({ t: 'auth', mode, user, pass, ...(A ? { app: A.key, appUser: A.user, own: A.own, owner: A.owner } : {}) }); } catch (e) { bus.emit('msg:error', { t: 'error', msg: e.message }); }
   },
+  webLink: (user, pass) => net.send({ t: 'auth', mode: 'login', user, pass, app: webMe().key, appUser: user }),
   createChar: (c) => net.send({ t: 'createChar', ...c }), deleteChar: (charId) => net.send({ t: 'deleteChar', charId }),
   enter: (charId) => { audio.resume(); net.send({ t: 'enter', charId }); }, leave: () => net.send({ t: 'leave' }),
   logout() { net.close(); setPhase('login'); },
