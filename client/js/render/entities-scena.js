@@ -5,8 +5,7 @@ import { L, bodyMaterial } from './models-mat.js';
 import { makeSkinned } from './models-rig.js';
 import { BEASTS } from './models-dragon.js';
 import { buildEgg, eggDef, eggPose } from './models-zmeyche.js';
-import { warmZmeyche } from './models-zmeyche-hd.js';
-import { makeBaby, babyGlow } from './scena-mladenec.js';
+import { makeBaby, babyGlow, warmBaby } from './scena-mladenec.js';
 import { OGAN } from '../../../shared/nachalo.js';
 import { POIS } from '../../../shared/geo.js';
 import { state } from '../core/state.js';
@@ -22,7 +21,7 @@ export function torch(ents, id, dt) {
 }
 
 export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, eggs, shake }) {
-  let Q = 'medium', time = 0, lamp = null, lamps = null, lit = null, warm = false, hatch = null, fly = null, gz = 0, api = null, seenAt = 0; const gone = new Set(); const f1 = () => Q === 'low' ? 0.4 : 1;
+  let Q = 'medium', time = 0, lamp = null, lamps = null, lit = null, warm = false, hatch = null, fly = null, gz = 0, api = null, seenAt = 0; const cdir = new THREE.Vector3(); const gone = new Set(); const f1 = () => Q === 'low' ? 0.4 : 1;
   // ---------- змеицата ----------
   function dragon(parent, K = BIG) {
     const g = geoOf('zmeitsa' + (Q === 'low' ? 0 : 1), () => ZM.make(LOOK, Q === 'low' ? 0.5 : 1)); g.refs++; const h = makeSkinned(g.geo, ZM.def, bodyMaterial, 5, 1.2), m = h.mesh; m.scale.setScalar(K); m.rotation.order = 'YXZ'; m.receiveShadow = true; m.frustumCulled = false; parent.add(m); const st = { t: 0, seed: 0.3, phase: 0, speed: 0, atk: -1, cast: 0, dead: 0, flap: 1, roar: 0, alert: true };
@@ -36,8 +35,8 @@ export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, egg
   const T0 = 8.5; // звукът (audio/zmeyche.js) я чака над главата в 3,4-тата секунда
   /** Идва от тъмното над ромеите, минава косо над портата и над главата на играча, после към Ребрата. Камерата остава негова. */
   function flyby(a) {
-    if (fly) return; api = a; const V = POIS.ongal_val, E = POIS.ongal_rebra, me = ents.get(self())?.g.position, by = me && Math.hypot(me.x - V.x, me.z - V.z) < 70, X = by ? me.x : V.x, Z = by ? me.z : V.z - 8, G = Math.max(0, heightAt(V.x, V.z)), g1 = (x, z) => Math.max(0, heightAt(x, z));
-    fly = { t: 0, d: dragon(scene), roar: 0, yaw: null, bank: 0, men: [], K: [[0, V.x - 58, G + 58, V.z + 124], [1.3, V.x - 30, G + 34, V.z + 66], [2.4, V.x - 10, G + 19, V.z + 27], [3.4, X + 1, G + 11.5, Z + 3], [4.4, X + 30, G + 17, Z - 24], [6.0, X + 96, G + 32, Z - 66], [T0, E.x, g1(E.x, E.z) + 40, E.z]] };
+    if (fly) return; api = a; const V = POIS.ongal_val, E = POIS.ongal_rebra, me = ents.get(self())?.g.position, by = me && Math.hypot(me.x - V.x, me.z - V.z) < 70, X = by ? me.x : V.x, Z = by ? me.z : V.z - 8, va0 = cdir.x || cdir.z ? clamp(angd(Math.atan2(cdir.x, cdir.z)), -2.2, 2.2) : 0, A = by ? va0 : 0, at = (d, s, h) => [X + S(A) * d + C(A) * s, G + h, Z + C(A) * d - S(A) * s], /* идва откъм погледа му: този миг не бива да мине зад гърба */ G = Math.max(0, heightAt(V.x, V.z)), g1 = (x, z) => Math.max(0, heightAt(x, z));
+    fly = { t: 0, d: dragon(scene), roar: 0, yaw: null, bank: 0, men: [], K: [[0, ...at(118, -34, 52)], [1.3, ...at(66, -17, 31)], [2.4, ...at(31, -5, 18)], [3.4, ...at(3, 1, 11)], [4.4, X + 30, G + 17, Z - 24], [6.0, X + 96, G + 32, Z - 66], [T0, E.x, g1(E.x, E.z) + 40, E.z]] };
     fly.d.st.t = -0.15; fly.d.h.fx[8] = 1; const n = Q === 'low' ? 4 : 9; // ромеите, които още стоят отвън, хвърлят всичко и бягат
     for (let i = 0; i < n; i++) { const id = 'bezhi' + i, a = (i - n / 2) * 0.22 + (R() - 0.5) * 0.2, x = V.x + (i - (n - 1) / 2) * 2.6 + (R() - 0.5) * 2, z = V.z + 17 + (i % 3) * 4 + R() * 3; api.spawn({ id, kind: 'mob', mob: i % 3 ? 'ongal_stratiot' : 'ongal_podpalvach', name: '', hp: 100, maxHp: 100, level: 4, x, y: g1(x, z), z, yaw: Math.PI, anim: 'idle', scena: true }); fly.men.push({ id, x, z, a, at: 2.3 + R() * 1.1, v: 5.6 + R() * 1.4, d: 0, drop: false }); }
   }
@@ -57,10 +56,11 @@ export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, egg
     for (const q of F.men) { const r = t - q.at; if (r > 0) { q.d = q.v; q.x += S(q.a) * q.v * dt; q.z += C(q.a) * q.v * dt; if (!q.drop) { q.drop = true; const y = heightAt(q.x, q.z); for (let i = 0; i < 5; i++) vfx.emit(q.x, y + 1.2, q.z, (R() - 0.5) * 3, 2 + R() * 2, (R() - 0.5) * 3, vfx.SP.flame, '#ff9a40', 0.3, 0.1, 0.8, { g: 7 }); } } const go = r > 0; api.setTransform(q.id, q.x, heightAt(q.x, q.z), q.z, go ? q.a : Math.PI + 0.3 * S(q.a * 9), go ? 'run' : 'idle', go ? q.v : 0); if (!go) torch(api, q.id, dt); }
   }
   const qa = new THREE.Quaternion(), va = new THREE.Vector3(), vb = new THREE.Vector3();
-  /** Погледът на играча се вдига след нея, най-много с 26 градуса; мишката му я отнема веднага. */
+  /** Погледът на играча се вдига след нея, най-много с 35 градуса; мишката му я отнема веднага. */
   function gaze(camera, dt, busy) {
+    if (!fly) camera.getWorldDirection(cdir);
     const w = fly && !busy ? sm(0.9, 2.2, fly.t) * (1 - sm(4.4, 6.2, fly.t)) : 0; gz = lerp(gz, w, 1 - Math.exp(-(busy ? 9 : 5) * dt)); if (gz < 0.004 || !fly) return;
-    camera.getWorldDirection(va); vb.copy(fly.d.m.position); vb.y += 1.1 * BIG; vb.sub(camera.position).normalize(); const a = va.angleTo(vb); if (a < 0.01) return; qa.setFromUnitVectors(va, vb); const k = Math.min(1, 0.46 / a) * 0.85 * gz; camera.quaternion.premultiply(new THREE.Quaternion().slerp(qa, k)); va.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position); camera.lookAt(va); // без накланяне настрани
+    camera.getWorldDirection(va); vb.copy(fly.d.m.position); vb.y += 1.1 * BIG; vb.sub(camera.position).normalize(); const a = va.angleTo(vb); if (a < 0.01) return; qa.setFromUnitVectors(va, vb); const k = Math.min(1, 0.62 / a) * 0.85 * gz; camera.quaternion.premultiply(new THREE.Quaternion().slerp(qa, k)); va.set(0, 0, -1).applyQuaternion(camera.quaternion).add(camera.position); camera.lookAt(va); // без накланяне настрани
   }
   /** Свалила го е: поглежда го, набира и си отива. */
   function leave(d, p, yaw) { gone.add({ d, x: p.x, y: p.y, z: p.z, yaw, t: 0 }); scene.add(d.m); }
@@ -102,7 +102,7 @@ export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, egg
   /** Самият огън е в света (world-nachalo.js); тук е само светлината му и подготовката за излюпването. */
   function fireTick(dt, cam) {
     const near = Math.hypot(cam.x - OGAN.x, cam.z - OGAN.z), on = near < 60 && (hatch || state.me?.yaytse === 'ogan' || (state.me?.quests?.active || []).some((a) => FIRES.has(a.id))); if (!on) { if (lit) { lit = null; if (!fly) dark(); } return; }
-    lit = true; if (!warm && Q !== 'low') { warm = true; warmZmeyche(); } if (!hatch && !fly) light(OGAN.x, heightAt(OGAN.x, OGAN.z) + 1.3, OGAN.z, near < 40 ? 18 * (0.9 + 0.1 * S(time * 11) + 0.06 * S(time * 23)) : 0);
+    lit = true; if (!warm) { warm = true; warmBaby(Q === 'low', Q === 'medium'); } if (!hatch && !fly) light(OGAN.x, heightAt(OGAN.x, OGAN.z) + 1.3, OGAN.z, near < 40 ? 18 * (0.9 + 0.1 * S(time * 11) + 0.06 * S(time * 23)) : 0);
   }
 
   // ---------- излюпването ----------
@@ -112,7 +112,7 @@ export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, egg
   function hatchStart({ yaw = 0, tint = 0 } = {}) {
     hatchEnd(); const y = heightAt(OGAN.x, OGAN.z), [col, hot] = babyGlow(tint), k = { t: 0, yaw, tint, col, hot, y, d: false, fall: 0, v: new THREE.Vector3() }; k.eg = buildEgg(tint, Q === 'low' ? 0.55 : 1).build(); k.egg = makeSkinned(k.eg, eggDef, bodyMaterial, 6, 0.7); k.egg.mesh.scale.setScalar(EK); k.egg.mesh.position.set(OGAN.x, y + 0.07, OGAN.z); k.egg.mesh.rotation.y = 0.3; k.egg.mesh.castShadow = true; scene.add(k.egg.mesh); hatch = k; eggs.hold(true); zmey.hold(self(), true);
   }
-  function pet(k) { if (k.p) return k.p; k.p = makeBaby(k.tint, Q === 'low'); k.p.mesh.scale.setScalar(0.01); scene.add(k.p.mesh); const c = chip(); c.refs++; k.cg = c; k.chip = new THREE.Mesh(c.geo, bodyMaterial); k.chip.visible = false; k.chip.castShadow = true; scene.add(k.chip); return k.p; }
+  function pet(k) { if (k.p) return k.p; k.p = makeBaby(k.tint, Q === 'low', Q === 'medium'); k.p.mesh.scale.setScalar(0.01); scene.add(k.p.mesh); const c = chip(); c.refs++; k.cg = c; k.chip = new THREE.Mesh(c.geo, bodyMaterial); k.chip.visible = false; k.chip.castShadow = true; scene.add(k.chip); return k.p; }
   function hatchTick(dt) {
     const k = hatch, t = k.t += dt, x = OGAN.x, z = OGAN.z, y = k.y, E = vfx.emit, SP = vfx.SP, crack = t < T.c1 ? 0 : t < T.c2 ? sm(T.c1, T.c1 + 0.7, t) : t < T.burst ? 1 + sm(T.c2, T.c2 + 0.9, t) : 2 + sm(T.burst, T.burst + 0.16, t), fl = Math.max(0, t - T.burst); if (t > 0.5) pet(k);
     const beat = Math.exp(-(((t * 1.6) % 1 - 0.2) ** 2) * 60), wob = t < T.burst ? 0.3 + 0.9 * sm(T.c1 - 0.4, T.burst, t) : 0.5 * sm(T.joy - 0.1, T.joy + 0.1, t) * (1 - sm(T.joy + 0.3, T.joy + 0.7, t)), f9 = eggPose(k.egg.pose, { t, crack, fly: fl * 0.8, warm: 0.7, wobble: wob }), glow = sm(T.c1, T.burst - 0.2, t) * (1 - sm(T.burst + 0.3, T.burst + 1.8, t)); k.egg.pose.solve(); k.egg.flush(); k.egg.fx[9] = f9 * (1 + 1.6 * glow * (0.7 + 0.5 * beat));
@@ -123,9 +123,9 @@ export function createStage({ scene, geoOf, heightAt, vfx, ents, self, zmey, egg
     if (k.tint === 5 && t > T.burst) { for (let n = dt * 26 * f1() + R(); n >= 1; n--) { const a = R() * TAU, r = 0.2 + R() * 1.3; E(x + S(a) * r, y + 1.1 + R() * 0.7, z + C(a) * r, 0.1 * S(time + a), -0.32, 0.1 * C(time + a), R() < 0.75 ? SP.snow : SP.star, R() < 0.5 ? '#ffffff' : '#bfe6ff', 0.045 + R() * 0.04, 0.02, 2.4, { add: 0.4, a: 0.95 }); } }
     if (!k.p) return; const m = k.p.mesh, H = k.p.tall, up = sm(T.burst + 0.05, T.burst + 0.85, t), hop = sm(T.joy + 0.05, T.joy + 0.55, t); m.visible = t > T.burst - 0.02; m.scale.setScalar(k.p.unit * lerp(0.82, 1, up)); // показва се от черупката, оглежда се от нея и чак накрая скача навън
     const out = 0.34 * hop; m.position.set(x + S(k.yaw) * out, y + lerp(lerp(-0.02, 0.15 * H / 0.45, up), 0.05, hop) + 0.17 * S(hop * Math.PI), z + C(k.yaw) * out); m.rotation.y = k.yaw + 0.55 * (1 - sm(T.look - 0.7, T.look, t));
-    k.p.pose({ sleep: 1 - sm(T.burst + 0.1, T.burst + 0.8, t), sit: sm(T.burst + 0.9, T.look, t) * (1 - hop), joy: sm(T.joy, T.joy + 0.35, t) * (1 - sm(8.4, 8.9, t)), open: 0.55 * sm(T.burst + 0.9, T.burst + 1.05, t) * (1 - sm(T.burst + 1.35, T.burst + 1.55, t)) + 0.30 * sm(T.look + 0.5, T.look + 0.7, t) * (1 - sm(T.look + 0.9, T.look + 1.1, t)), blink: Math.abs(t - T.look - 0.1) < dt ? 0.17 : 0, awake: t < T.look, lookP: -0.30 * sm(T.look - 0.4, T.look, t), tilt: t > T.look ? 0.26 * sm(T.look + 0.2, T.look + 0.6, t) * (1 - sm(T.joy - 0.2, T.joy, t)) : 0, shake: 0.5 * sm(T.burst + 0.8, T.burst + 0.95, t) * (1 - sm(T.burst + 1.2, T.burst + 1.35, t)) + sm(T.joy + 0.5, T.joy + 0.6, t) * (1 - sm(T.joy + 0.9, T.joy + 1.05, t)) }, dt);
+    k.p.pose({ sleep: 1 - sm(T.burst + 0.1, T.burst + 0.8, t), sit: sm(T.burst + 0.9, T.look, t) * (1 - hop), joy: 0.55 * sm(T.joy, T.joy + 0.35, t) * (1 - sm(8.4, 8.9, t)), open: 0.55 * sm(T.burst + 0.9, T.burst + 1.05, t) * (1 - sm(T.burst + 1.35, T.burst + 1.55, t)) + 0.30 * sm(T.look + 0.5, T.look + 0.7, t) * (1 - sm(T.look + 0.9, T.look + 1.1, t)), blink: Math.abs(t - T.look - 0.1) < dt ? 0.17 : 0, awake: t < T.look, lookP: 0.16 * sm(T.look - 0.8, T.look - 0.2, t), tilt: t > T.look ? 0.26 * sm(T.look + 0.2, T.look + 0.6, t) * (1 - sm(T.joy - 0.2, T.joy, t)) : 0, shake: 0.5 * sm(T.burst + 0.8, T.burst + 0.95, t) * (1 - sm(T.burst + 1.2, T.burst + 1.35, t)) + sm(T.joy + 0.5, T.joy + 0.6, t) * (1 - sm(T.joy + 0.9, T.joy + 1.05, t)) }, dt);
     // черупката седи накриво на главата му, докато не се отърси
-    const c = k.chip; c.visible = m.visible; if (t < T.joy + 0.62) { k.p.crown(k.v); c.position.copy(k.v).multiplyScalar(lerp(0.82, 1, up)).applyEuler(m.rotation).add(m.position); c.rotation.set(0.12, m.rotation.y + 0.4, -0.22 + 0.10 * S(t * 3)); c.scale.setScalar(H / 0.45); } else { k.fall += dt; const f = k.fall; c.position.x += dt * 0.7 * C(k.yaw); c.position.z -= dt * 0.7 * S(k.yaw); c.position.y = Math.max(y + 0.05, c.position.y + dt * (0.9 - 9 * f)); if (c.position.y > y + 0.06) { c.rotation.x += dt * 7; c.rotation.z += dt * 9; } }
+    const c = k.chip; c.visible = m.visible && !k.p.cap; if (t < T.joy + 0.62) { k.p.crown(k.v); c.position.copy(k.v).multiplyScalar(lerp(0.82, 1, up)).applyEuler(m.rotation).add(m.position); c.rotation.set(0.12, m.rotation.y + 0.4, -0.22 + 0.10 * S(t * 3)); c.scale.setScalar(H / 0.45); } else { k.fall += dt; const f = k.fall; c.position.x += dt * 0.7 * C(k.yaw); c.position.z -= dt * 0.7 * S(k.yaw); c.position.y = Math.max(y + 0.05, c.position.y + dt * (0.9 - 9 * f)); if (c.position.y > y + 0.06) { c.rotation.x += dt * 7; c.rotation.z += dt * 9; } }
   }
   function hatchEnd() { const k = hatch; if (!k) return; hatch = null; scene.remove(k.egg.mesh); k.egg.dispose(); k.eg.dispose(); if (k.p) { scene.remove(k.p.mesh, k.chip); k.p.dispose(); k.cg.refs--; } dark(); eggs.hold(false); zmey.place(self(), OGAN.x + S(k.yaw) * 0.7, OGAN.z + C(k.yaw) * 0.7, k.yaw); zmey.hold(self(), false); }
 
