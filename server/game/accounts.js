@@ -238,7 +238,7 @@ export function installAccounts(G) {
       const live = G.byChar.get(id); if (live) G.removePlayer(live); // останал в света заради бой
       const c = chars.get(id); if (!c) continue; uids.push(c.uid); G.partyForget(id); G.dropHero(c); G.goneHeroes.delete(c.uid);
     }
-    accounts.delete(acc.key); wrong.delete(acc.key); wrong.delete(mine); for (const [k, v] of tokens) if (v === acc.key) tokens.delete(k);
+    accounts.delete(acc.key); G.rodForget(acc.key); wrong.delete(acc.key); wrong.delete(mine); for (const [k, v] of tokens) if (v === acc.key) tokens.delete(k);
     G.logout(s); storage.forget?.({ key: acc.key, created: acc.created });
     const bye = (late) => { s.send({ t: 'accountGone', ...(late ? { late: true } : {}) }); s.drop(); }; // late: базата се бави; изтриването чака следващия запис
     Promise.resolve().then(() => G.save(true)).then(() => bye(false), (e) => { console.error('Изтриването още не е записано:', e.message); bye(true); });

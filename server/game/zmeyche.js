@@ -32,7 +32,7 @@ const LINE = Object.values(QUESTS).filter((q) => q.spine), need = (o) => o.count
 
 export function installZmeyche(G) {
   const { world } = G, save0 = G.toSave; installDni(G);
-  G.toSave = (p) => ({ ...save0(p), zmeyche: p.zmeyche });
+  G.toSave = (p) => ({ ...save0(p), zmeyche: p.zmeyche, ...(p.rodHide ? { rodHide: true } : {}) });
   const scene = G.scene = (p, id, ms) => world.send(p, { t: 'ev', list: [{ k: 'scena', id, ms }] });
   const say = (p, q, f) => world.send(p, { t: 'ev', list: [{ k: 'duma', q, f }] });
   G.zmeySelf = (p) => { const z = p.zmeyche; return z ? { name: z.name, tint: z.tint, born: z.born, stage: z.stage, days: z.days, hide: z.hide, ...G.zmeyMore(z) } : null; };
@@ -45,7 +45,7 @@ export function installZmeyche(G) {
     world.toast(p, tx('Нова задача: {quest}', { quest: ['QUESTS', id] }), 'quest'); say(p, id, 'text');
   }
   G.zmeyEnter = (p) => {
-    p.zmeyche = cleanZmeyche(G.chars.get(p.charId)?.zmeyche ?? p.zmeyche, world.now); p.yaytse = null; p.nestAt = 0; p.ogan = 0; p.later = false; p.awake = p.fireAt = 0; p.put = p.step = p.dni = null; p.stopAt = p.gusts = 0; p.warmAt = world.now; p.loading = world.now + 25e3; // бавна машина: враговете чакат, докато клиентът тръгне
+    p.rodHide = G.chars.get(p.charId)?.rodHide === true; p.zmeyche = cleanZmeyche(G.chars.get(p.charId)?.zmeyche ?? p.zmeyche, world.now); p.yaytse = null; p.nestAt = 0; p.ogan = 0; p.later = false; p.awake = p.fireAt = 0; p.put = p.step = p.dni = null; p.stopAt = p.gusts = 0; p.warmAt = world.now; p.loading = world.now + 25e3; // бавна машина: враговете чакат, докато клиентът тръгне
     // от времето преди „Пътят на яйцето“: който е стигнал по-напред, не се връща заради новите стъпки
     const D = p.quests.done, past = LINE.findLastIndex((q) => D.includes(q.id) || p.quests.active.some((a) => a.id === q.id)); LINE.slice(0, Math.max(0, past)).forEach((q) => { if (!D.includes(q.id)) D.push(q.id); });
     p.quests.active = p.quests.active.filter((a) => !QUESTS[a.id].spine || !D.includes(a.id));
@@ -63,7 +63,7 @@ export function installZmeyche(G) {
       p.zmeyche = cleanZmeyche({ tint: drawTint(G.chance()), born: world.now, lastDay: sofiaDay(world.now) }, world.now);
       if (!p.bot) { G.heroPack(p, true); try { Promise.resolve(G.save(G.official)).catch((e) => console.error('Змейчето още не е записано:', e.message)); } catch (e) { console.error('Змейчето още не е записано:', e.message); } }
     }
-    p.later = false; p.awake = world.now; world.dirty(p, 'zmeyche'); scene(p, 'n_izlyupvane', 9000); world.toast(p, tx('Излюпи се!'), 'level');
+    p.later = false; p.awake = world.now; world.dirty(p, 'zmeyche', 'rod'); scene(p, 'n_izlyupvane', 9000); world.toast(p, tx('Излюпи се!'), 'level');
   }
   const near = (p, o) => { const c = spotOf(o, POIS_); return Math.hypot(p.x - c.x, p.z - c.z) < (c.radius || o.r); };
   /** Случка по пътя на яйцето, само за този играч: рисуването и звукът я чакат. */
