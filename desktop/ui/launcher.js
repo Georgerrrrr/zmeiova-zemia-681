@@ -33,14 +33,21 @@ async function enter(text, call, away = false) {
 api.onStage((n) => wake.stage(n));
 
 // Режимите: истинска група за избор, стрелките работят сами
+/** На коя версия ще играеш: своите светове вървят с приложението, официалният се обновява отделно. */
+let own = '', there = '';
+const older = (a, b) => { const x = a.split('.').map(Number), y = b.split('.').map(Number), i = x.findIndex((n, k) => n !== y[k]); return i >= 0 && x[i] < y[i]; };
+function modeVer() {
+  const away = mode === 'official', v = away ? there : own; $('modeVer').hidden = !v;
+  if (v) put($('modeVer'), away && own && older(v, own) ? 'Тук се играе на версия {v}. Твоето приложение е {own}: новото идва тук по-късно.' : 'Тук се играе на версия {v}.', { v, own });
+}
 function pick(m, keep) {
-  mode = m; $({ solo: 'modeSolo', host: 'modeHost', official: 'modeOfficial' }[m]).checked = true; put($('modeText'), TEXT[m]);
+  mode = m; $({ solo: 'modeSolo', host: 'modeHost', official: 'modeOfficial' }[m]).checked = true; put($('modeText'), TEXT[m]); modeVer();
   if (keep) { wanted = m; api.mode(m); }
 }
 for (const id of ['modeSolo', 'modeHost', 'modeOfficial']) $(id).onchange = (e) => pick(e.target.value, true);
 async function askOfficial() {
-  const r = await api.official(); official = r.ok && r.on; $('modeOfficial').disabled = !official; $('soon').hidden = official; put($('soon'), r.ok && r.lost ? 'Няма връзка' : 'Не е пуснат');
-  if (official && wanted === 'official' && mode !== 'official') pick('official'); else if (!official && mode === 'official') pick('solo');
+  const r = await api.official(); official = r.ok && r.on; there = r.ok && r.version || (official ? there : ''); $('modeOfficial').disabled = !official; $('soon').hidden = official; put($('soon'), r.ok && r.lost ? 'Няма връзка' : 'Не е пуснат');
+  if (official && wanted === 'official' && mode !== 'official') pick('official'); else if (!official && mode === 'official') pick('solo'); else modeVer();
 }
 askOfficial(); setInterval(() => { if (!document.hidden && !$('home').hidden && (!official || ++beat % 4 === 0)) askOfficial(); }, 15e3); // изключеният бутон се проверява по-често
 function play() {
@@ -66,7 +73,7 @@ function askStop(n) { put($('leaveText'), n === 1 ? 'Вътре има още е
 /** Кое се вижда: вход, избор как да играеш или „Светът ти работи“. */
 async function refresh() {
   const i = await api.info(); if (!i.ok) return fail(i.error);
-  wake.lang(i.lang); $('gfx').value = i.gfx; $('lang').value = i.lang; put($('version'), 'Версия {v}', { v: i.version }); hosting = i.hosting; $('signin').hidden = !!i.account; $('home').hidden = $('account').hidden = !i.account; $('accName').textContent = i.account || ''; $('accMenu').hidden = true; $('accOpen').setAttribute('aria-expanded', 'false');
+  wake.lang(i.lang); $('gfx').value = i.gfx; $('lang').value = i.lang; put($('version'), 'Версия {v}', { v: i.version }); own = i.version; modeVer(); hosting = i.hosting; $('signin').hidden = !!i.account; $('home').hidden = $('account').hidden = !i.account; $('accName').textContent = i.account || ''; $('accMenu').hidden = true; $('accOpen').setAttribute('aria-expanded', 'false');
   $('playForm').hidden = $('join').hidden = !!hosting; $('hosting').hidden = !hosting; if (hosting) showLink(hosting.link);
   if (wanted === null) { wanted = i.mode || 'solo'; pick(wanted === 'official' && !official ? 'solo' : wanted); }
   $('recent').replaceChildren(...i.recent.map((a) => new Option(a, a)));
@@ -169,7 +176,7 @@ function showUpdate(s) {
     found: 'Има голямо обновяване до версия {v}. Героите ти се запазват.', loading: 'Свалям новата версия: {load}.',
     ready: 'Отнема около минута. Иконата няма да работи, докато не свърши. Играта ще се пусне сама.', failed: 'Обновяването не стана. Провери интернета си и опитай пак.',
   })[st] || '', { v: s.version, load, why: { k: s.why || (s.again ? 'Връзката прекъсна за момент.' : '') } });
-  if (st === 'done') { put($('version'), 'Версия {v}', { v: s.version }); api.info().then((i) => { if (i.ok) showNews(i.news); }); }
+  if (st === 'done') { put($('version'), 'Версия {v}', { v: s.version }); own = s.version; modeVer(); api.info().then((i) => { if (i.ok) showNews(i.news); }); }
 }
 $('updateGo').onclick = () => run('', api.update);
 // Какво е ново: само се показва веднъж след обновяване, после е от бутона долу.

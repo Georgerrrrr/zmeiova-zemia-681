@@ -18,6 +18,7 @@
     'Играй': 'Play', 'Светът ти работи': 'Your world is running', 'Влез пак': 'Return to the game', 'Копирай линка': 'Copy the link', 'Опитай пак': 'Try again', 'Спри': 'Stop',
     'Имаш линк от приятел?': 'Got a link from a friend?', 'Постави го тук': 'Paste it here', 'Линк от приятеля ти': 'Your friend\'s link', 'Откажи': 'Cancel', 'Обнови': 'Update', 'Играй сега': 'Play now',
     'Снимки от играта': 'Pictures from the game', 'Какво е ново': 'What is new', 'Версия {v}': 'Version {v}',
+    'Тук се играе на версия {v}.': 'You play version {v} here.', 'Тук се играе на версия {v}. Твоето приложение е {own}: новото идва тук по-късно.': 'This world runs version {v}. Your app is {own}: the new things come here later.',
     // Докато светът тръгва
     'Светът тръгва': 'Starting the world', 'Играта се отваря': 'Opening the game', 'Влизаш': 'Entering', 'Търся света': 'Finding the world',
     'Още се свързвам. При по-бавен интернет отнема до минута.': 'Still connecting. On a slow connection it takes up to a minute.', 'Още малко. На по-бавен компютър светът се подрежда до минута.': 'Almost there. On a slower computer the world takes up to a minute.',

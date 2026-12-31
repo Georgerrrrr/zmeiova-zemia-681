@@ -2,6 +2,8 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.80', date: '2026-12-31',
+    added: [['Началният екран показва на коя версия се играе във всеки свят: сам, с приятели и в официалния', 'The launcher shows which version each world runs: alone, with friends and in the official world']] },
   { v: '0.3.79', date: '2026-12-31',
     added: [['Порасналото змейче се язди: на 21-вия ден грижа то ляга пред теб и те кани на гърба си. G качва и слиза', 'Ride your grown dragon: on the 21st day of care it lies down before you and invites you onto its back. G mounts and dismounts'],
       ['Свободно летене: лети натам, накъдето гледаш, маха с Space, пикира с Shift и се рее, щом пуснеш всичко', 'Free flight: go where you look, flap with Space, dive with Shift and glide when you let go of everything'],

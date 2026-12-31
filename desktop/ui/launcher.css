@@ -31,7 +31,9 @@ main{flex:1;display:grid;grid-template-columns:minmax(0,470px) minmax(250px,300p
 .modes{display:flex;gap:4px;padding:5px;background:var(--glass);border:1px solid var(--edge);border-radius:12px}.modes label{flex:1 1 auto;cursor:pointer}.modes input{position:absolute;opacity:0;pointer-events:none}
 .modes span{display:block;padding:12px 10px;border-radius:8px;text-align:center;white-space:nowrap;color:var(--dim)}.modes label:hover span{color:var(--ink)}.modes :checked+span{background:#3b2a18;color:var(--soft);box-shadow:inset 0 0 0 1px var(--rim)}.modes :focus-visible+span{outline:3px solid #fff3c4;outline-offset:2px}
 .modes :disabled+span{color:#a3967f;cursor:default}.modes small{margin-left:5px;padding:2px 7px;border-radius:9px;background:#ffffff1a;font-size:12px}
-#modeText{margin:clamp(10px,2.4vh,18px) 2px clamp(12px,3vh,22px);min-height:46px;color:#e4d6b8}
+#modeText{margin:clamp(10px,2.4vh,18px) 2px 6px;min-height:46px;color:#e4d6b8}
+#modeVer{margin:0 2px;font-size:14px;color:#f0c75e}
+#modeVer+*{margin-top:clamp(10px,2.4vh,18px)}
 #play[data-do=busy]{color:var(--ink);background:#3b2a18;box-shadow:inset 0 0 0 1px var(--rim)}#playBar{position:absolute;inset:0;background:#b07a26;transform:scaleX(0);transform-origin:0;transition:transform .3s}#playText{position:relative}
 #join{margin-top:clamp(10px,2.6vh,20px);color:var(--dim);font-size:15px}#joinForm label{display:block;margin-bottom:6px}
 #update{margin-top:14px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;color:var(--dim);font-size:14px}

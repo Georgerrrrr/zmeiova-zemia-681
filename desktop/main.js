@@ -358,7 +358,9 @@ async function officialAt() {
   const r = await ask((u, o) => net.fetch(u, o)).catch((e) => { console.error('[официален свят]', e.message); return ask(fetch); }); // при някои мрежи единият път е спрян, а другият минава
   const { url } = await r.json(); return typeof url === 'string' && (/^https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(url) || (process.env.Z681_OFFICIAL && /^http:\/\/127\.0\.0\.1:\d+$/.test(url))) ? url : null;
 }
-handle('official', async () => { try { return { on: !!(await officialAt()) }; } catch (e) { console.error('[официален свят]', e.message); return { on: false, lost: true }; } });
+/** Версията на официалния сървър: той се обновява отделно от приложението. Не отговори ли, просто не се показва. */
+async function versionAt(url) { try { const r = await net.fetch(url + '/world', { signal: AbortSignal.timeout(6000), cache: 'no-store' }), v = r.ok ? (await r.json()).version : ''; return /^\d+\.\d+\.\d+$/.test(v) ? v : ''; } catch { return ''; } }
+handle('official', async () => { try { const url = await officialAt(); return { on: !!url, version: url ? await versionAt(url) : '' }; } catch (e) { console.error('[официален свят]', e.message); return { on: false, lost: true }; } });
 let wantAccount = false; handle('quit', () => { launcher?.close(); });
 const toOfficial = async () => {
   let url; try { url = await officialAt(); } catch (e) { throw new Error('Няма връзка с интернет или страницата не отговаря. Опитай пак след малко.', { cause: e }); }
