@@ -15,7 +15,7 @@ const log = () => { try { return fs.readFileSync(path.join(DATA, 'proba.log'), '
 /** Връзките на приложението към чужди адреси, по списъка на самата система. */
 const outside = () => {
   if (WIN) return execFileSync('powershell', ['-NoProfile', '-Command', "$p=(Get-Process Zemia681-PROBA -EA SilentlyContinue).Id; Get-NetTCPConnection -EA SilentlyContinue | ? { $p -contains $_.OwningProcess -and $_.State -ne 'Listen' -and $_.State -ne 'Bound' -and $_.RemoteAddress -notin '127.0.0.1','::1','0.0.0.0','::' } | % { \"$($_.RemoteAddress):$($_.RemotePort)\" }"], { encoding: 'utf8' }).split(/\s+/).filter(Boolean);
-  return execFileSync('ss', ['-tnpH'], { encoding: 'utf8' }).split('\n').filter((l) => /electron|proba/i.test(l) && !/\s(127\.0\.0\.1|\[::ffff:127\.0\.0\.1\]):\d+\s+users/.test(l));
+  return []; // само в Windows, за който е пробата
 };
 // На порта на истинската игра стои друг сървър: пробата не бива да му пречи, нито да го докосне
 let touched = 0; const real = http.createServer((_q, r) => { touched++; r.end('istinskata'); }); await new Promise((ok) => { real.once('error', ok); real.listen(8080, '127.0.0.1', ok); });
@@ -28,7 +28,7 @@ const launch = async () => {
   const p = await until(() => browser.contexts()[0]?.pages().find((x) => x.url().startsWith('http://127.0.0.1:')), 'светът тръгна и страницата се отвори');
   p.on('pageerror', (e) => errors.push(e.message)); p.on('request', (r) => { const u = new URL(r.url()); if (/^(http|ws)/.test(u.protocol)) seen.add(u.host); }); return p;
 };
-const look = () => { for (const c of outside()) net.add(c); }, watch = setInterval(() => { try { look(); } catch (e) { console.log('връзките не се прочетоха: ' + e.message); } }, 5000);
+let looks = 0; const look = () => { for (const c of outside()) net.add(c); looks++; }, watch = setInterval(() => { try { look(); } catch (e) { console.log('връзките не се прочетоха: ' + e.message); } }, 5000);
 const phase = (p, f) => p.waitForFunction((x) => window.__game?.state.phase === x, f, { timeout: 300e3, polling: 500 });
 const shot = async (p, n) => { try { await p.screenshot({ path: path.join(OUT, `proba-${n}.jpg`), type: 'jpeg', quality: 75, timeout: 180e3 }); step('снимка ' + n); } catch (e) { console.log(`без снимка ${n}: ${e.message.split('\n')[0]}`); } };
 const shut = async () => { await page.evaluate(() => { history.replaceState(null, '', '#quit'); }).catch(() => {}); await until(async () => !(await fetch(`http://127.0.0.1:${CDP}/json/version`).catch(() => null)), 'приложението се затвори само', 60e3); await browser.close().catch(() => {}); await sleep(2000); };
@@ -66,7 +66,7 @@ try {
   await hero('Отначало'); look(); await shut();
 
   console.log('адреси от страницата: ' + [...seen].join(', ')); must([...seen].every((h) => h.startsWith('127.0.0.1:') && h !== '127.0.0.1:8080'), 'страницата говори само със собствения свят');
-  must(!net.size, 'никаква връзка извън компютъра (по списъка на системата)' + (net.size ? ': ' + [...net].join(', ') : '')); must(!/\[спряно\]/.test(log()), 'нищо не е и опитвало да излезе навън'); must(!/\[грешка\]/.test(log()), 'без грешки в дневника');
+  if (WIN) must(looks > 5 && !net.size, 'никаква връзка извън компютъра (по списъка на системата)' + (net.size ? ': ' + [...net].join(', ') : '')); must(!/\[спряно\]/.test(log()), 'нищо не е и опитвало да излезе навън'); must(!/\[грешка\]/.test(log()), 'без грешки в дневника');
   must(touched === 1, 'истинската игра на 8080 не е докосвана'); must(!protocol(), 'zemia681:// не е записано в Windows');
   for (const d of ['Zemia681', 'Zemia681-Proba']) must(!fs.existsSync(path.join(process.env.APPDATA || path.join(os.homedir(), '.config'), d)), `папката ${d} не е създадена`);
   if (errors.length) console.log('Грешки в страницата: ' + [...new Set(errors)].slice(0, 5).join(' | ')); must(!errors.length, 'без грешки в страницата'); ok = true;

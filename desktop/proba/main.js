@@ -12,7 +12,7 @@ import { giveLenta } from './lenta.js';
 const DIR = path.dirname(fileURLToPath(import.meta.url)), GAME = app.isPackaged ? path.join(process.resourcesPath, 'game') : path.join(DIR, '..', '..');
 const DATA = process.env.Z681_PROBA_DATA || path.join(app.getPath('appData'), 'Zemia681-Proba'), SAVES = path.join(DATA, 'save'), NOTE = path.join(DATA, 'proba.json'), LOG = path.join(DATA, 'proba.log'), PORT = 18681; // истинската игра е на 8080, официалният сървър на 8681
 app.setName('681 ПРОБА'); app.setAppUserModelId('bg.zmeiova.zemia681.proba'); app.setPath('userData', DATA); // преди ключалката: тя е за папката с данни, затова истинската игра може да е пусната
-for (const [k, v] of [['ignore-gpu-blocklist'], ['force_high_performance_gpu'], ['disable-component-update'], ['disable-background-networking'], ['host-resolver-rules', 'MAP * ~NOTFOUND , EXCLUDE 127.0.0.1']]) app.commandLine.appendSwitch(k, v);
+for (const [k, v] of [['ignore-gpu-blocklist'], ['force_high_performance_gpu'], ['disable-component-update'], ['disable-background-networking'], ['no-proxy-server'], ['host-resolver-rules', 'MAP * ~NOTFOUND , EXCLUDE 127.0.0.1']]) app.commandLine.appendSwitch(k, v);
 
 /** Вход без въпроси: страницата влиза с този ключ, както при истинското приложение. */
 const giveAccount = () => `window.__account=${JSON.stringify({ user: 'Проба', key: note.key })};window.dispatchEvent(new Event('appaccount'));0`;
@@ -53,7 +53,7 @@ if (!app.requestSingleInstanceLock()) app.quit();
 else {
   app.on('second-instance', () => { if (win?.isMinimized()) win.restore(); win?.focus(); });
   app.whenReady().then(async () => {
-    write(); Menu.setApplicationMenu(null); const ses = session.defaultSession; ses.setSpellCheckerEnabled(false);
+    write(); Menu.setApplicationMenu(null); const ses = session.defaultSession; ses.setSpellCheckerEnabled(false); ses.setSpellCheckerDictionaryDownloadURL('http://127.0.0.1:9/');
     // Навън не излиза нищо: пуска се само собственият свят
     ses.webRequest.onBeforeRequest((d, cb) => { const u = new URL(d.url), ok = !/^(https?|wss?):$/.test(u.protocol) || u.hostname === '127.0.0.1' && Number(u.port) === world?.port; if (!ok) log(`[спряно] ${u.protocol}//${u.host}`); cb({ cancel: !ok }); });
     const may = new Set(['pointerLock', 'fullscreen', 'clipboard-sanitized-write', 'keyboardLock']); ses.setPermissionRequestHandler((_w, p, cb) => cb(may.has(p))); ses.setPermissionCheckHandler((_w, p) => may.has(p));
