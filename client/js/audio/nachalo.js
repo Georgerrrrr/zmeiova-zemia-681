@@ -31,12 +31,12 @@ export function throat(r, { d, f, open = 0.5, purr = null, breath = 0.12, rough 
 const VOW = { m: [300, 1150, 0.16], u: [430, 1250, 0.62], o: [640, 1450, 0.85], a: [1050, 2100, 1], i: [470, 3000, 0.75], e: [720, 2500, 0.9] };
 /**
  * Гласчето: кръгъл, мек тон от хармоници през уста, която сменя гласни (v: „mui“). Плъзга се меко, трепка накрая, диша. За разлика от throat няма стържене:
- * мъркането (purr) само го люлее. f: височина по точки (Хц); loud: сила по точки; purr: [Хц, дълбочина по точки].
+ * мъркането (purr) само го люлее. f: височина по точки (Хц); loud: сила по точки; purr: [Хц, дълбочина по точки]; big: устата (1 = бебе, 0.6 = пораснал змей).
  */
-export function cute(r, { d, f, v = 'u', loud = [0.7, 1, 0.8], purr = null, breath = 0.05, a = 0.03, end = 0.09, vib = 0.012 }) {
+export function cute(r, { d, f, v = 'u', loud = [0.7, 1, 0.8], purr = null, breath = 0.05, a = 0.03, end = 0.09, vib = 0.012, big = 1 }) {
   const n = Math.floor(d * SR), o = new Float32Array(n), V = [...v].map((c) => VOW[c]), at = (j, x) => (V.length < 2 ? V[0][j] : pts(V.map((q) => q[j]), x)), A = new Float32Array(16), P = r.range(5.6, 6.6), ph = r() * 6; let p = 0, j = 0, nz = 0, z = 0;
   for (let i = 0; i < n; i++) {
-    const x = i / n, t = i / SR; if (i % 64 === 0) { j += 0.2 * ((r() * 2 - 1) * 0.010 - j); const F = pts(f, x), f1 = at(0, x), f2 = at(1, x), op = at(2, x); for (let k = 1; k < 16; k++) { const h = k * F; A[k] = h > 9000 ? 0 : (k ** -0.75) * (0.16 + 0.8 / (1 + ((h - f1) / 380) ** 2) + 0.95 / (1 + ((h - f2) / 520) ** 2)) * (k === 1 ? 0.8 : 0.45 + 0.75 * op); } }
+    const x = i / n, t = i / SR; if (i % 64 === 0) { j += 0.2 * ((r() * 2 - 1) * 0.010 - j); const F = pts(f, x), f1 = at(0, x) * big, f2 = at(1, x) * big, op = at(2, x); for (let k = 1; k < 16; k++) { const h = k * F; A[k] = h > 9000 ? 0 : (k ** -0.75) * (0.16 + 0.8 / (1 + ((h - f1) / (380 * big)) ** 2) + 0.95 / (1 + ((h - f2) / (520 * big)) ** 2)) * (k === 1 ? 0.8 : 0.45 + 0.75 * op); } }
     p += pts(f, x) * (1 + j + vib * x * x * Math.sin(TAU * P * t + ph)) / SR; let s = 0; const w = TAU * (p - Math.floor(p)); for (let k = 1; k < 16 && A[k]; k++) s += A[k] * Math.sin(k * w + k * k * 0.4);
     nz += 0.35 * (r() * 2 - 1 - nz); z += 0.12 * (nz - z); s += (nz - z) * breath * 6 * (0.5 + 0.5 * Math.sin(w)); let m = 1; if (purr) { const u = (t * purr[0]) % 1, k = pts(purr[1], x); m = 1 - k + k * 1.6 * Math.sin(Math.PI * u) ** 2; }
     o[i] = s * m * pts(loud, x) * Math.sin(Math.min(1, t / a) * Math.PI / 2) ** 2 * Math.sin(Math.min(1, (d - t) / end) * Math.PI / 2) ** 2;
@@ -57,7 +57,7 @@ export function crack(s, r, t, d, k, g, body = 520) {
   for (let i = 0; i < k; i++) { const u = t + d * r() ** 1.8; s.nz({ t: u, d: 0.03, f: r.range(1100, 3600), q: r.range(1.2, 3), a: 0.0005, dec: 0.002 + r() * 0.005, g: g * r.range(0.25, 1) }); if (r() < 0.3) s.tone({ t: u, d: 0.05, f: r.range(700, 1500), a: 0.0006, dec: 0.007, g: g * 0.22 }); }
 }
 /** Едно махване на криле от 12 м: тежък въздух, платнен плясък, вихър след него. */
-function wing(s, r, t, g = 1, low = 1) {
+export function wing(s, r, t, g = 1, low = 1) {
   s.nz({ t, d: 0.62, f: [90 * low, 260 * low, 110 * low, 70], type: 'lp', a: 0.16, dec: 0.16, g: 1.5 * g }); s.tone({ t: t + 0.10, d: 0.4, f: [70, 42], a: 0.05, dec: 0.10, g: 0.30 * g });
   s.nz({ t: t + 0.08, d: 0.30, f: [420 * low, 900 * low, 380 * low], q: 0.8, a: 0.09, dec: 0.08, g: 1.9 * g }); for (let i = 0; i < 4; i++) s.nz({ t: t + 0.12 + i * 0.022 + r() * 0.012, d: 0.05, f: r.range(700, 1300), q: 1.1, a: 0.004, dec: 0.012, g: 0.6 * g });
 }

@@ -8,6 +8,7 @@ import { createVoice } from './voice.js';
 import { createEvents } from './events.js';
 import { createSignals, SIG_GAP, REFUSE } from './signals.js';
 import { createZmeyche } from './zmeyche.js';
+import { GORD, createEzdaZvuk, golyam } from './ezda.js';
 import { SFX_NAMES, BED_NAMES, SHAPES } from './sfx.js';
 
 const KNOWN = new Set(SFX_NAMES), BEDS = new Set(BED_NAMES), CREATURE = new RegExp(`^(${SHAPES.join('|')})_`);
@@ -21,7 +22,7 @@ const ALIAS = {
 // колко се отдръпват другите звуци: [без говор, вик в боя, разговор]
 const OPEN = 20000; // честота на филтъра на сухо
 const DUCK = { music: [1, 0.55, 0.28], sfx: [1, 0.8, 0.55], amb: [1, 0.7, 0.45] };
-const PO_PATYA = /^(rebra|mayka|dar|tiho)$/; // музиката на мисията отстъпва на боя
+const PO_PATYA = /^(rebra|mayka|dar|tiho|leti2?)$/; // музиката на мисията и на полета отстъпва на боя
 const VARIANTS = 3, UI_GAP = 0.03;
 // мин. интервал между еднакви звуци (сек)
 const gapOf = (n) => SIG_GAP[n] ?? (/^(level|horo_|quest_complete|discover|boss_|death_self|respawn)/.test(n) ? 3 : /^(step_|hoof)/.test(n) ? 0.09 : /^(zmeitsa_(rev|prelita)|rog_)/.test(n) ? 3 : n === 'zmeitsa_krila' ? 0.3 : n === 'zmeitsa_ramzhi' ? 1.5 : n === 'zm_stapka' ? 0.02 : /_(aggro|death)$/.test(n) ? 0.35 : 0.055);
@@ -31,7 +32,7 @@ const WET = /^(bubbles|swim_under|dive_in|surface)$/; // минават покр
 const STEP_BY = { rila: 'step_snow', coast: 'step_sand', sea: 'step_water' };
 
 export function createAudio() {
-  let ctx = null, bus = null, pool = null, music = null, ambient = null, amb = null, lastState = null, data = null, timer = 0, quality = 'medium', combatOff = -99, active = 0, duck = 0, stepAcc = 0, lastAnim = 'idle', depth = 0, told = false, bubbleAt = 0, signals = null, zmeyche = null, turn = null, refusedAt = -9, lastErr = null;
+  let ctx = null, bus = null, pool = null, music = null, ambient = null, amb = null, lastState = null, data = null, timer = 0, quality = 'medium', combatOff = -99, active = 0, duck = 0, stepAcc = 0, lastAnim = 'idle', depth = 0, told = false, bubbleAt = 0, signals = null, zmeyche = null, ezda = null, turn = null, refusedAt = -9, lastErr = null;
   const vol = { master: 0.8, music: 0.6, voice: 1, sfx: 1, ambience: 0.8 }, L = { x: 0, y: 0, z: 0, yaw: 0 }, lastAt = new Map(), lastVar = new Map();
   import('../../../shared/data/index.js').then((d) => { data = d; }).catch(() => {});
   const curve = (v) => Math.max(0, Math.min(1, v)) ** 1.5;
@@ -78,6 +79,7 @@ export function createAudio() {
   function play(name, pos = null, o = {}) {
     if (!ctx || ctx.state !== 'running') return null;
     name = KNOWN.has(name) ? name : ALIAS[name] || name; if (!KNOWN.has(name)) return null;
+    if (GORD[name] && lastState?.me?.yz && golyam(lastState.me.zmeyche?.stage) && (!pos || Math.hypot(pos.x - L.x, pos.z - L.z) < 6)) name = GORD[name]; // рисуването вика бебето по име, а се обажда порасналият
     const now = ctx.currentTime, big = o.far || /^(boss_|thunder|zmeitsa_|zmey_|lamya_|tree_fall|slam|wolf_howl)/.test(name), sp = spatial(pos, o.ref || (big ? 26 : 11));
     if (sp.g * (o.gain ?? 1) < 0.012) return null;
     if (!o.scene && !o.step && now - (lastAt.get(name) ?? -9) < (o.ui ? SIG_GAP[name] ?? UI_GAP : gapOf(name))) return null;
@@ -88,7 +90,7 @@ export function createAudio() {
     if (!buf) { for (let k = 0; k < count && !buf; k++) buf = bank.peek(name, k); bank.get(name, v); } // друг вариант сега, този за следващия път
     if (buf) return start(buf, name, sp, o, out);
     // първо срещане: рендира се (няколко ms) и тръгва, ако не е закъсняло осезаемо
-    let h = null, stopped = false; const long = o.scene || gapOf(name) >= 3 || /^(zm|yaytse)/.test(name) || CREATURE.test(name) || /^(cast|ab|charge)_/.test(name) ? 0.8 : 0.22, sync = /^(ab|charge)_/.test(name);
+    let h = null, stopped = false; const long = o.scene || gapOf(name) >= 3 || /^(zm|yaytse|gord|leti)/.test(name) || CREATURE.test(name) || /^(cast|ab|charge)_/.test(name) ? 0.8 : 0.22, sync = /^(ab|charge)_/.test(name);
     bank.get(name, v).then((b) => { if (b && !stopped && ctx.currentTime - now < long + (o.delay || 0)) { const late = ctx.currentTime - now, wait = (o.delay || 0) - late; h = start(b, name, sp, { ...o, delay: Math.max(0, wait), late: sync && wait < 0 ? -wait : 0 }, out); } });
     return { stop(f) { stopped = true; h?.stop(f); } };
   }
@@ -118,11 +120,12 @@ export function createAudio() {
     bus.master.connect(comp).connect(trim).connect(clip).connect(ctx.destination); bus.voice.connect(clip); bus.out = clip;
     music = createMusic({ ctx, out: bus.music, pool });
     signals = createSignals({ ctx, bank, dry: bus.dry, sfx: bus.sfx, L, spatial, getState: () => lastState });
-    zmeyche = createZmeyche({ ctx, bank, sfx: bus.sfx, play, L, getState: () => lastState, turn: (theme, sec, at) => { turn = theme ? { theme, at, until: ctx.currentTime + sec } : null; if (amb?.region) ambience(amb); } });
+    const turnTo = (theme, sec, at) => { turn = theme ? { theme, at, until: ctx.currentTime + sec } : null; if (amb?.region) ambience(amb); };
+    ezda = createEzdaZvuk({ ctx, bank, sfx: bus.sfx, play, L, getState: () => lastState, turn: turnTo }); zmeyche = createZmeyche({ ctx, bank, sfx: bus.sfx, play, L, getState: () => lastState, turn: turnTo, ezda });
     ambient = createAmbience({ ctx, out: bus.amb, bank, playAt: (n2, p, g) => (n2 === 'kaval_far' && !music.info().resting ? null : play(n2, p, { gain: g, ref: 30 })) /* далечният кавал е в друг тон: само докато музиката мълчи */, getListener: () => L, getState: () => lastState, quality: () => quality });
     if (amb) ambience(amb); applyVolumes(); if (depth) submerge(depth, true);
     PREWARM.reduce((p, n2) => p.then(() => bank.get(n2, 0)), Promise.resolve());
-    timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); signals.tick(!amb?.region); if (amb?.region) { events.quests(lastState); warm(); } if (amb?.region) zmeyche.tick(); if (amb?.region) events.travel(lastState, L, voice.status().speaking); if (depth && ctx.currentTime > bubbleAt) { bubbleAt = ctx.currentTime + 1.6 + Math.random() * 3.2; play('bubbles', null, { gain: 0.5 + Math.random() * 0.4 }); } }, 250); timer?.unref?.();
+    timer = setInterval(() => { if (ctx.state !== 'running') return; music.tick(); ambient.tick(); signals.tick(!amb?.region); if (amb?.region) { events.quests(lastState); warm(); } if (amb?.region) { zmeyche.tick(); ezda.tick(); } else ezda.stop(); if (amb?.region) events.travel(lastState, L, voice.status().speaking); if (depth && ctx.currentTime > bubbleAt) { bubbleAt = ctx.currentTime + 1.6 + Math.random() * 3.2; play('bubbles', null, { gain: 0.5 + Math.random() * 0.4 }); } }, 250); timer?.unref?.();
     return true;
   }
 
@@ -145,7 +148,7 @@ export function createAudio() {
     if (a.horo) { music.set('horo', 0, a.horo); return; } // функция: секунди от началото на хорото
     if (now - combatOff < 5) return; // кратко задържане след бой
     here = placeMusic({ x: L.x, z: L.z, region: a.region, night: a.night, inTown: a.inTown }, here);
-    music.set(here.theme, /^(combat|siege|horo|boss|title|izlyupvane|polet|glavna|rebra|mayka|dar|tiho)/.test(music.info().want) ? 0 : here.delay);
+    music.set(here.theme, /^(combat|siege|horo|boss|title|izlyupvane|polet|glavna|rebra|mayka|dar|tiho|yazda|leti)/.test(music.info().want) ? 0 : here.delay);
   }
 
   // по-стари версии пазеха избрана от играча песен за хорото; вече свири само мелодията от играта
@@ -208,7 +211,7 @@ export function createAudio() {
     },
     say: (text, o) => voice.say(text, o), stopSpeech: () => voice.stop(),
     names: () => [...SFX_NAMES], beds: () => [...BEDS],
-    stats: () => ({ state: ctx?.state || 'off', active, buffers: bufs.size, mb: +(bytes / 1e6).toFixed(1), music: music?.info(), ambience: ambient?.info(), signals: signals?.info(), zmeyche: zmeyche?.info(), voice: voice.status() }),
+    stats: () => ({ state: ctx?.state || 'off', active, buffers: bufs.size, mb: +(bytes / 1e6).toFixed(1), music: music?.info(), ambience: ambient?.info(), signals: signals?.info(), zmeyche: zmeyche?.info(), ezda: ezda?.info(), voice: voice.status() }),
     get _debug() { return { ctx, bus, bank }; },
   };
   return api;

@@ -8,7 +8,7 @@ import { THEMES } from '../client/js/audio/composer.js';
 import { POLET } from '../shared/polet.js';
 import { SARTSE } from '../shared/nachalo.js';
 
-const own = SFX_NAMES.filter((n) => /^(zm_|yaytse_|zmeitsa_|rog_|sartse_|rebra_|lyuspa_|kopie_|ognishte_)/.test(n));
+const own = SFX_NAMES.filter((n) => /^(zm_|yaytse_|zmeitsa_|rog_|sartse_|rebra_|lyuspa_|kopie_|ognishte_|leti_|gord_)/.test(n));
 test('първите 30 минути: всеки звук е чист, без изрязване и без щракване в краищата', () => {
   assert.ok(own.length >= 34, String(own.length));
   for (const n of own) for (let v = 0; v < 3; v++) { const b = renderSfx(n, v).b; let p = 0; for (const x of b) { assert.ok(Number.isFinite(x), n); p = Math.max(p, Math.abs(x)); } assert.ok(p > 0.05 && p < 0.9, `${n}: ${p}`); assert.ok(Math.abs(b[0]) < 0.01 && Math.abs(b[b.length - 1]) < 0.01, n); }
@@ -19,7 +19,7 @@ test('първите 30 минути: змейчето и стъпките им�
 });
 test('първите 30 минути: сцените и имената сочат към съществуващи звуци и теми', () => {
   for (const n of Object.values(ZM_SOUNDS)) assert.ok(own.includes(n), n);
-  assert.deepEqual(Object.keys(SCENES), ['n_nachalo', 'n_zmeitsa', 'n_izlyupvane', 'n_polet']);
+  assert.deepEqual(Object.keys(SCENES), ['n_nachalo', 'n_zmeitsa', 'n_izlyupvane', 'n_polet', 'yazda_parva']);
   for (const [id, L] of Object.entries(SCENES)) { let last = -1; for (const [t, n] of L) { assert.ok(own.includes(n), `${id}: ${n}`); assert.ok(t >= last); last = t; } }
   for (const [t] of Object.values(SCENE_MUSIC)) { assert.ok(THEMES[t], t); assert.ok(RECORDS[t], t); }
   assert.ok(RECORDS.izlyupvane >= 20 && RECORDS.izlyupvane <= 30); assert.ok(Math.abs(RECORDS.polet - POLET.ms / 1000) < 2.5, String(RECORDS.polet));

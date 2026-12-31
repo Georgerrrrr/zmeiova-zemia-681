@@ -3,6 +3,7 @@ import { SR, rngOf, hashStr, noise, pink, biquad, formants, normalize, mix, loop
 import { spells } from './spells.js';
 import { nachaloSfx, POLET_BED } from './nachalo.js';
 import { patyatSfx } from './patyat.js';
+import { ezdaSfx, EZDA_BEDS } from './ezda.js';
 import { pluck, drum, bell, play, drone } from './instruments.js';
 const TAU = Math.PI * 2;
 const lerpPts = (p, x) => { if (typeof p === 'number') return p; const n = p.length - 1, q = Math.min(n - 1e-6, Math.max(0, x * n)), i = q | 0; return p[i] + (p[i + 1] - p[i]) * (q - i); };
@@ -266,7 +267,7 @@ for (const [k, [f, fm, ro, br, g, d]] of Object.entries(CRE)) {
   R[k + '_death'] = [g * 0.95, d * 1.5 + 0.6, (s, r) => { const x = f * r.range(0.95, 1.1); s.vox({ d: d * 1.4, f: [x * 1.5, x * 1.2, x * 0.8, x * 0.5], form: F, rough: Math.min(1, ro + 0.2), breath: br * 0.5, a: 0.03, dec: d * 0.7, sub: 0.4 }); s.tone({ t: d * 1.1, d: 0.3, f: [100, 45], dec: 0.07, g: 0.5 }); extra(s, r, 1.2); }];
 }
 
-Object.assign(R, spells({ FA, FE, FO }), nachaloSfx(), patyatSfx());
+Object.assign(R, spells({ FA, FE, FO }), nachaloSfx(), patyatSfx(), ezdaSfx());
 
 /** Ръкостискане: сух плясък на длани. */
 const clapHand = (r) => { const s = new Snd(0.15, r); return s.nz({ d: 0.12, f: [1300, 800], q: 0.8, dec: 0.022 }).tone({ d: 0.1, f: [190, 100], dec: 0.03, g: 0.6 }).b; };
@@ -290,7 +291,7 @@ function sweptPink(r, n, fc, q, type = 'bp') { // fc: масив честоти
   return x;
 }
 const BEDS = {
-  polet_vyatar: POLET_BED,
+  polet_vyatar: POLET_BED, ...EZDA_BEDS,
   wind: [0.34, 9, (r, n) => { const b = sweptPink(r, n, slow(r, n, 220, 700, 1.7), 0.9), a = slow(r, n, 0.3, 1, 1.3); for (let i = 0; i < n; i++) b[i] *= a[i]; return b; }],
   wind_high: [0.42, 10, (r, n) => { const b = sweptPink(r, n, slow(r, n, 350, 1300, 1.4), 3.5), c = sweptPink(r, n, slow(r, n, 120, 320, 2), 0.8), a = slow(r, n, 0.2, 1, 1.6); for (let i = 0; i < n; i++) b[i] = b[i] * a[i] * 1.3 + c[i]; return b; }],
   waves: [0.42, 14, (r, n) => { const b = sweptPink(r, n, slow(r, n, 500, 1200, 1.5), 0.6, 'lp'), P = 7 * SR; for (let i = 0; i < n; i++) { const x = (i % P) / P, y = ((i + P * 0.45) % P) / P, e = (z) => (z < 0.35 ? (z / 0.35) ** 2 : Math.exp(-(z - 0.35) * 5)); b[i] *= 0.16 + e(x) + 0.55 * e(y); } return b; }],
