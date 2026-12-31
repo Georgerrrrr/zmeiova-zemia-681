@@ -33,12 +33,12 @@ export const TAYNA = { x: O.x + 204.5, z: spineZ(O.x + 204.5) + HALF + 1.5 };
 /** Борд от клони около гнездото, отворен към падналото ребро: спира, който тича, а който скочи, минава. low: под него се плува свободно. */
 const BORD = (() => { const F = FALLEN, a = Math.atan2(F.x - F.x1, F.z - F.z1), r = 2.95, n = 12, gap = 0.43, s = (Math.PI * 2 - gap * 2) / n; return Array.from({ length: n }, (_, i) => { const q = a + gap + (i + 0.5) * s; return { x: GNEZDO.x + Math.sin(q) * r, z: GNEZDO.z + Math.cos(q) * r, w: 2 * (r + 0.25) * Math.tan(s / 2), d: 0.5, rot: q, base: GNEZDO.y - 0.4, h: 1.55, low: GNEZDO.y - 0.6 }; }); })();
 /** Клинът под падналото ребро, където няма място за човек: заобикаля се, вместо да се опреш в ръба отдолу. */
-const KLIN = (ground) => [0.115, 0.15, 0.185, 0.22].map((t) => { const F = FALLEN, x = lerp(F.x, F.x1, t), z = lerp(F.z, F.z1, t), base = ground(x, z) - 0.5; return { x, z, w: 1.3, d: 0.66, rot: Math.atan2(F.x1 - F.x, F.z1 - F.z), base, h: lerp(F.y0, F.y1, t) - 0.15 - base }; });
+const KLIN = (ground) => [0.14, 0.17, 0.2, 0.23].map((t) => { const F = FALLEN, x = lerp(F.x, F.x1, t), z = lerp(F.z, F.z1, t), base = ground(x, z) - 0.5; return { x, z, w: 1.3, d: 0.66, rot: Math.atan2(F.x1 - F.x, F.z1 - F.z), base, h: lerp(F.y0, F.y1, t) - 0.15 - base }; });
 /** Твърдото: петите на ребрата, бордът на гнездото и клинът под падналото ребро. */
 export const rebraColliders = (ground) => [...RIBS.map((b) => ({ x: b.x, z: b.z0, r: b.r + 0.12, h: b.h * 0.8, base: ground(b.x, b.z0) - 0.4 })), ...BORD, ...KLIN(ground)];
 /** Височината на падналото ребро и на гнездото в точка, или -Infinity. Под тях се плува свободно. */
 export function boneAt(x, z) {
-  if (Math.abs(x - GNEZDO.x) > 8 || z < GNEZDO.z - 4 || z > FALLEN.z + 2) return -Infinity; if (Math.hypot(x - GNEZDO.x, z - GNEZDO.z) < GNEZDO.r) return GNEZDO.y;
+  if (Math.abs(x - GNEZDO.x) > 8 || z < GNEZDO.z - 4 || z > FALLEN.z + 2) return -Infinity; const g = Math.hypot(x - GNEZDO.x, z - GNEZDO.z); if (g < GNEZDO.r) return GNEZDO.y - 0.27 * smooth(2.05, 2.5, g); /* ръбът слиза до реброто: иначе е стъпало, което бавната крачка не качва */
   const F = FALLEN, dx = F.x1 - F.x, dz = F.z1 - F.z, t = ((x - F.x) * dx + (z - F.z) * dz) / (dx * dx + dz * dz), e = Math.hypot(x - F.x - dx * t, z - F.z - dz * t); const o = e - F.w / 2, y = lerp(F.y0, F.y1, Math.min(1, t));
   return t < 0 || t > 1.05 || o > (t < 0.2 ? 0.6 : 0) ? -Infinity : o > 0 ? y - o * 1.1 : y; // ниско долу ръбът е скосен, за да се качваш и отстрани
 }

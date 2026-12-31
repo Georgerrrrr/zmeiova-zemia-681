@@ -1,6 +1,6 @@
 // „Моето змейче“: живото змейче, нравът му, пътят от яйце до змей, грижата, украсите и приключението на деня.
 // Сървърът решава всичко (docs/CONTRACT.md §30); тук няма срокове, наказания, цени и сила.
-import { DNI, NRAVI } from '../../../shared/data/index.js';
+import { DNI, NRAVI, SPOMENI } from '../../../shared/data/index.js';
 import { POIS } from '../../../shared/geo.js';
 import { h, fill, btn, ico, svgEl, setText, setShown, setAttr } from '../dom.js';
 import { STEPS, litse } from '../zmeyche.js';
@@ -11,6 +11,8 @@ import { T } from '../../i18n/index.js';
 const NAKIT = { d_sledi: ['claw', '#d8c0a0'], d_kamacheta: ['leaf', '#8fc45a'], d_oblatsi: ['feather', '#f2efe6'], d_pazach: ['thread', '#e0523e'], d_patishta: ['horse', '#c9ced6'], d_ritam: ['bell', '#ffd35a'], d_vartove: ['ring', '#b8b2a6'], d_ogledalo: ['pearl', '#6fb4f0'], d_bilki: ['herb', '#7fcf7a'], d_ehoto: ['horn', '#e6d3a8'], d_smelost: ['fang', '#f4ead2'], d_svatba: ['daisy', '#ffe08a'], d_granitsi: ['oak', '#a8c05a'], d_grea: ['gem', '#f5a13a'], d_vrah: ['feather_eagle', '#c79a6a'] };
 const bow = () => svgEl('<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="#e2574c" d="M12 9C9 5 4 4 2 6C1 9 2 13 4 15C7 15 10 13 12 11C14 13 17 15 20 15C22 13 23 9 22 6C20 4 15 5 12 9Z"/><path fill="#b83a34" d="M11 12L6 21L9 20L11 22L12 15L13 22L15 20L18 21L13 12Z"/><circle cx="12" cy="11" r="2.6" fill="#f0776a"/></svg>');
 const nakitIco = (id) => (NAKIT[id] ? ico(...NAKIT[id]) : bow());
+/** Украсите идват от приключенията и от общите спомени. */
+const nakitIme = (id) => [DNI, SPOMENI].find((t) => Object.hasOwn(t, id))?.[id].nakit;
 /** Какво се прави, когато мястото не е едно. */
 const FREE = { kill: T('Всеки враг наоколо се брои.'), gather: T('Всяка билка, дърво или камък се брои.'), horo: T('Става на всяко хоро.'), walk: T('Накъдето ти се ходи, само да е пеша.') };
 const GAP = 1600; // сървърът приема една грижа на 1,5 сек
@@ -59,7 +61,7 @@ export const zmeyche = {
     // ---------- украсите ----------
     function trayR(q) {
       const L = (q.nakiti || []).filter(nakitIme); setShown(trayEl, tray); setAttr(deco, 'aria-expanded', String(tray));
-      once('tray', [L, q.nakit], () => { fill(trayEl, L.length ? L.map((k) => h('button', { class: 'zmn' + (k === q.nakit ? ' on' : ''), 'aria-pressed': String(k === q.nakit), onclick: () => net.send({ t: 'zmeyche', op: 'nakit', id: k === z()?.nakit ? null : k }) }, nakitIco(k), h('span', null, nakitIme(k)))) : h('p', null, T('Още няма украси. Всяко приключение носи по една за спомен.'))); fill(worn, q.nakit ? nakitIco(q.nakit) : null); worn.title = q.nakit && Object.hasOwn(DNI, q.nakit) ? DNI[q.nakit].nakit : ''; });
+      once('tray', [L, q.nakit], () => { fill(trayEl, L.length ? L.map((k) => h('button', { class: 'zmn' + (k === q.nakit ? ' on' : ''), 'aria-pressed': String(k === q.nakit), onclick: () => net.send({ t: 'zmeyche', op: 'nakit', id: k === z()?.nakit ? null : k }) }, nakitIco(k), h('span', null, nakitIme(k)))) : h('p', null, T('Още няма украси. Всяко приключение носи по една за спомен.'))); fill(worn, q.nakit ? nakitIco(q.nakit) : null); worn.title = (q.nakit && nakitIme(q.nakit)) || ''; });
       setShown(worn, !!q.nakit && !tray);
     }
     // ---------- втората страница: побратимите. Само в официалния свят (rod не е null) ----------
