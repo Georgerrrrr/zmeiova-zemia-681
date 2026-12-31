@@ -234,4 +234,4 @@ class Score:
         t, z = self.at(b), self.at(e); n = int((z - t + .3) * SR); L = X['H']['timproll'][1]; root, x = min(L, key=lambda q: abs(q[0] - m)); x = x.astype(np.float32) / 32767; r = 2 ** ((m - root) / 12); L0 = len(x); f = int(.5 * SR); lo, hi = int(.6 * SR), min(L0 - 3000, int(5 * SR)); y = np.zeros((n, 2)); p = 0; first = True
         while p < n:
             s = read(x, np.arange(int((hi - (0 if first else lo)) / r)) * r + (1 if first else lo)); w = np.ones(len(s)); w[-f:] = np.cos(np.linspace(0, np.pi / 2, f)); w[:f] *= 1 if first else np.sin(np.linspace(0, np.pi / 2, f)); k = min(len(s), n - p); y[p:p + k] += (s * w[:, None])[:k]; p += len(s) - f; first = False
-        e = AMP(np.interp(np.arange(n), [0, n - .3 * SR, n], [c0, c1, c1 - .5])); self.H.put('timp', t, y * e[:, None] * .8, g)
+        e = AMP(np.interp(np.arange(n), [0, n - .3 * SR, n], [c0, c1, c1 - .5])) * np.minimum(1, np.arange(n)[::-1] / (.25 * SR)); self.H.put('timp', t, y * e[:, None] * .8, g)

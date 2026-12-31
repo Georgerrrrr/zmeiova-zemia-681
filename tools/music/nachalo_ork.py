@@ -10,7 +10,8 @@ from themes import PESEN
 
 A, A2, B, L, R = (PESEN[k] for k in ('A', 'A2', 'B', 'L', 'r')); CA, CB, C4 = '0 3 4 0 0 3 4 0', '0 3 6 4 0 3 4 2', '0 3 4 0'
 H1, H2 = '0 . 2 . 4 . 3 / 0 . 2 . 3 . 4', '0 . 2 3 4 3 2 / 0 . 2 3 5 4 3'
-GAIN = dict(harp=8, glock=11, tamb=9, timp=6, men=-5, women=-2, cb=-4, tbn=-3, vln1=3, vln2=1, drums=3, cym=4, gadulka=-1, girls=3)
+GAIN = dict(harp=8, glock=11, tamb=9, timp=6, men=-5, women=-2, cb=-4, tbn=-3, vln1=3, vln2=1, drums=3, cym=4, gadulka=-1, girls=0)
+SOFT = {**GAIN, 'vc': 7, 'vla': 7, 'vln2': 6, 'vln1': 9, 'cb': 2, 'hn': 4, 'girls': -1, 'glock': 14}  # при излюпването струните са по-близо
 
 
 def izlyupvane():
@@ -53,5 +54,5 @@ def polet():
 
 
 if __name__ == '__main__':
-    O.load(sys.argv[1], sys.argv[2]); s, end = globals()[sys.argv[3]](); x = O.master(s.H.mix(1., GAIN))[:int(end * SR)]; f = int(1.6 * SR); x[-f:] *= np.cos(np.linspace(0, np.pi / 2, f))[:, None] ** 2
+    O.load(sys.argv[1], sys.argv[2]); s, end = globals()[sys.argv[3]](); x = O.master(s.H.mix(1., SOFT if sys.argv[3] == 'izlyupvane' else GAIN))[:int(end * SR)]; f = int(1.6 * SR); x[-f:] *= np.cos(np.linspace(0, np.pi / 2, f))[:, None] ** 2
     print(sys.argv[3], 'последен такт', round(s.bt[-1], 1), 'дължина', round(len(x) / SR, 1), 'LUFS', round(float(O.E.loudness(x)), 1), 'връх', round(float(np.abs(x).max()), 2)); wavfile.write(sys.argv[4], SR, (np.clip(x, -1, 1) * 32767).astype(np.int16))
