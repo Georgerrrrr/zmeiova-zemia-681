@@ -90,7 +90,7 @@ function collide(p) {
     if (p.y < n.y + 3) pushCircle(p, n.x, n.z, t.radius * (n.scale || 1));
   }
   for (const c of townNear(p.x, p.z)) {
-    if (c.h && p.y >= c.base + c.h - 0.55) continue;
+    if (c.h && p.y >= c.base + c.h - 0.55 || p.y + 1.7 <= c.low) continue;
     if (c.r != null) pushCircle(p, c.x, c.z, c.r);
     else { box.x = c.x; box.z = c.z; box.rot = c.rot || 0; pushBox(p, box, 0, c.w / 2, c.d / 2); }
   }
