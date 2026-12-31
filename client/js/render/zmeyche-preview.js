@@ -28,7 +28,7 @@ function make() {
   /** Черупката на главата е само първия ден, както в света. */
   const stage = () => Object.values(ETAPI).reduce((a, e) => (days >= e.day ? Math.max(a, e.stage) : a), 0), shell = () => { if (geo) geo.setDrawRange(0, days > 1 ? geo.userData.shell : Infinity); };
   /** Леко отгоре, от очите на героя; top: колко точки отгоре са за името. */
-  function aim(hh, over) { const half = Math.tan(cam.fov * Math.PI / 360), top = Math.min(hh * 0.4, over), e = st.et, need = 1.012 * tallOf(e, vd === gord) * (1 + 0.05 * e) * hh / (hh - top), H = Math.max(need, 1.72 * (1 + 0.075 * e) / cam.aspect), d = H / (2 * half), y = (vd === gord ? -0.46 : -0.16) + H / 2 - (H - need) * 0.35; cam.position.set(0, y + d * 0.36, d * 0.94); cam.lookAt(0, y, 0); }
+  function aim(hh, over) { const half = Math.tan(cam.fov * Math.PI / 360), top = Math.min(hh * 0.4, over), e = st.et, need = 1.012 * tallOf(e, vd === gord) * (1 + 0.05 * e) * hh / (hh - top), H = Math.max(need, 1.72 * (1 + 0.075 * e) / cam.aspect), d = H / (2 * half), y = (vd === gord ? -0.60 : -0.16) + H / 2 - (H - need) * 0.35; cam.position.set(0, y + d * 0.36, d * 0.94); cam.lookAt(0, y, 0); }
   /** Снимка n×n с прозрачен фон за картичката или null, ако моделът още не е тук. */
   function shot(n) {
     if (!m || lost) return null; const pr = r.getPixelRatio(), c = document.createElement('canvas'); c.width = c.height = n; const p = petState(0.4); p.calm = true; p.sit = 1; p.blinkT = 9; p.look = 9; p.lookY = 0.16; p.joy = 0.12; p.et = st.et = stage(); for (let i = 0; i < 40; i++) gotovoPose(m.pose, p, 0.03);
