@@ -66,15 +66,15 @@ function createImpostors(renderer, atlas) {
   return { map: rt.texture, nor: rn.texture, size, rows, views, bake };
 }
 // iP: място и мащаб по височина; iD: вид + съотношение на ширината, оттенък, праг (0 = отсечено), завъртане
-const IMP_V = /* glsl */`attribute vec4 iP; attribute vec4 iD; uniform vec4 uNear; uniform vec2 uSz[9]; uniform float uRows, uViews; varying vec2 vU; varying vec3 vW; varying vec4 vTi; varying vec3 vR; varying float vFd; varying float vX; varying float vY; varying vec3 vM; uniform float uTime;
-void main(){ vec3 b = iP.xyz; float d = distance(b.xz, uNear.xz), ty = floor(iD.x), ra = fract(iD.x) * 2.0; vec2 sz = uSz[int(ty + 0.5)] * iP.w * vec2(ra, 1.0), to = normalize(cameraPosition.xz - b.xz); vec3 r = vec3(to.y, 0.0, -to.x); vR = vec3(to.x, 0.0, to.y);
+const IMP_V = /* glsl */`attribute vec4 iP; attribute vec4 iD; uniform vec4 uNear; uniform vec2 uSz[9]; uniform float uRows, uViews, uUp; varying vec2 vU; varying vec3 vW; varying vec4 vTi; varying vec3 vR; varying float vFd; varying float vX; varying float vY; varying vec3 vM; uniform float uTime;
+void main(){ vec3 b = iP.xyz; float d = distance(b.xz, uNear.xz), ty = floor(iD.x), ra = fract(iD.x) * 2.0; vec2 sz = uSz[int(ty + 0.5)] * iP.w * uUp * vec2(ra, 1.0), to = normalize(cameraPosition.xz - b.xz); vec3 r = vec3(to.y, 0.0, -to.x); vR = vec3(to.x, 0.0, to.y);
   // изгледът, снет най-близо до посоката на камерата; между два изгледа се прелива, вместо да прескача
   float tile = 6.0 * uViews + ty - 6.0, t2 = tile, f1 = 1.0, f2 = 1.0; vM = vec3(0.0); if (ty < 5.5) { float a = (atan(to.x, to.y) - iD.w) / 3.14159265 * uViews + 4.0 * uViews, j = floor(a), k = a - j, M = 2.0 * uViews; k = smoothstep(0.3, 0.7, k); if (k > 0.5) { j += 1.0; k = 1.0 - k; a = -1.0; } else a = 1.0;
     float j1 = mod(j, M), j2 = mod(j + a, M); f1 = j1 > uViews - 0.5 ? -1.0 : 1.0; f2 = j2 > uViews - 0.5 ? -1.0 : 1.0; tile = ty * uViews + mod(j1, uViews); t2 = ty * uViews + mod(j2, uViews); vM.z = k; }
   vFd = smoothstep(uNear.w - 14.0, uNear.w - 7.0, d) * step(0.5, iD.z); vec2 q = position.xy; vec3 w = b + (r * q.x * sz.x + vec3(0.0, (q.y - 0.012) * sz.y, 0.0)) * step(0.004, vFd);
   vec2 g = vec2(4.0, uRows), e = vec2(q.x, q.y * 0.985 + 0.0075); vU = (vec2(e.x * 0.985 * f1 + 0.5, e.y) + vec2(mod(tile, 4.0), floor(tile / 4.0 + 0.01))) / g; vM.xy = (vec2(e.x * 0.985 * f2 + 0.5, e.y) + vec2(mod(t2, 4.0), floor(t2 / 4.0 + 0.01))) / g;
   vW = w; vY = q.y; vX = q.x; vTi = vec4(vec3(0.86) + vec3(0.30, 0.24, 0.16) * iD.y, f1); gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
-const IMP_F = /* glsl */`precision highp float; uniform sampler2D map, uNor; uniform vec3 uLightDir, uLightCol, uAmb; varying vec2 vU; varying vec3 vW; varying vec4 vTi; varying vec3 vR; varying float vFd; varying float vX; varying float vY; varying vec3 vM; ${ATMO_GLSL}
+const IMP_F = /* glsl */`precision highp float; uniform sampler2D map, uNor, uNoise; uniform vec3 uLightDir, uLightCol, uAmb; varying vec2 vU; varying vec3 vW; varying vec4 vTi; varying vec3 vR; varying float vFd; varying float vX; varying float vY; varying vec3 vM; ${ATMO_GLSL}
 void main(){ vec4 t = texture2D(map, vU); vec3 k = texture2D(uNor, vU).rgb * 2.0 - 1.0; k.x *= vTi.w; vec2 dx = dFdx(vM.xy), dy = dFdy(vM.xy);
   #ifndef LOWQ
   if (vM.z > 0.01) { t = mix(t, textureGrad(map, vM.xy, dx, dy), vM.z); }
@@ -87,6 +87,7 @@ void main(){ vec4 t = texture2D(map, vU); vec3 k = texture2D(uNor, vU).rgb * 2.0
   #endif
   vec3 c = t.rgb * t.rgb * vTi.rgb, n = normalize(vec3(vR.z, 0.0, -vR.x) * k.x + vec3(0.0, k.y, 0.0) + vR * k.z);
   float nl = max(dot(n, uLightDir), 0.0) * (1.0 - 0.6 * smoothstep(0.0, 0.03, t.r - t.g)) + 0.05, b = max(dot(normalize(vW - cameraPosition), uLightDir), 0.0); vec3 l = uLightCol * (nl * mix(0.56, 0.88, vY) + 0.05 + vec3(0.62, 0.62, 0.3) * b * b * b * (0.4 + 0.6 * vY)) + uAmb * (0.62 + 0.30 * n.y) * mix(0.8, 1.0, vY);
+  c *= 1.0 - 0.46 * smoothstep(0.5, 0.72, texture2D(uNoise, vW.xz * 0.0011 + vec2(uTime * 0.0034, uTime * 0.0015)).r) * (1.0 - uNight) * smoothstep(45.0, 130.0, dist); // сянката на облака е същата като по земята
   gl_FragColor = vec4(atmoFog(c * l, vW, cameraPosition), al);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
@@ -121,7 +122,7 @@ export const FALL_HIT = 1.35, FALL_LIE = 3.2;
 const HEIGHTS = { tree_oak: 9.5, tree_beech: 12, tree_birch: 10, tree_pine: 12.5, tree_spruce: 14.5, tree_dead: 7 };
 function fallAngle(t, end) { if (t < FALL_HIT) { const k = t / FALL_HIT; return end * k * k * k; } const u = t - FALL_HIT; return end - (u < 0.42 ? 0.075 * Math.sin(u / 0.42 * Math.PI) : u < 0.66 ? 0.022 * Math.sin((u - 0.42) / 0.24 * Math.PI) : 0); }
 const logYaw = (n) => (n.id * 2.399) % 6.283;
-export function createFlora({ scene, renderer, atlas, quality }) {
+export function createFlora({ scene, renderer, atlas, noiseTex, quality }) {
   const rad = { tree: 80, small: 60, grass: 40 }; let G = {}, rockMat = null, leafMat = null, treeMat = null, grassMat = null, farMat = null, texOk = false; const fishMat = fishSpotMat();
   const treeTex = new THREE.DataTexture(new Uint8Array(4), 1, 1); treeTex.colorSpace = THREE.SRGBColorSpace; treeTex.magFilter = THREE.LinearFilter; treeTex.minFilter = THREE.LinearMipmapLinearFilter; treeTex.generateMipmaps = true; treeTex.needsUpdate = true; const treeMats = {}, uFade = { value: new THREE.Vector4(0, 0, 0, 0) };
   const onTree = (t) => t.startsWith('tree_') || ['bush_berry', 'herb_rose', 'x_klek', 'x_shrub', 'branch', 'stump', 'logs'].includes(t);
@@ -129,11 +130,11 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   const mk = (t, cap) => { const g = G[t], m = new THREE.InstancedMesh(g, isRock.has(t) ? rockMat : t === 'fish_spot' ? fishMat : onTree(t) ? treeMat : leafMat, cap), a = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); g.setAttribute('aInst', a); m.count = 0; m.frustumCulled = false; m.receiveShadow = true; m.castShadow = t.startsWith('tree') || (isRock.has(t) && t !== 'x_pebble') || t === 'x_klek' || t === 'x_shrub' || t.includes('bush') || t === 'herb_rose'; m.name = t; if (t === 'fish_spot') m.renderOrder = 4; /* над водата */ if (M[t]) { scene.remove(M[t]); M[t].dispose(); } scene.add(m); return M[t] = m; };
 
   // ---- декоративни дървета там, където не се стига: извън границата и по урвите
-  const decor = [], beyond = [], DC = 32, dgrid = new Map();
+  const masa = [], decor = [], beyond = [], DC = 32, dgrid = new Map();
   { const R = rng(77), kinds = [0, 0, 0, 1, 0, 0, 3, 4, 0, 0];
     for (let z = -WORLD_D / 2 + 20; z < WORLD_D / 2 - 20; z += 9.5) for (let x = -WORLD_W / 2 + 20; x < WORLD_W / 2 - 20; x += 9.5) {
       const px = x + R() * 8.5, pz = z + R() * 8.5, u = R(), v = R(), s = R(); if (isSea(px, pz)) continue; const b = boundaryDist(px, pz); if (b < -520 || b > 0 && b < 4) continue;
-      const f = forestAt(px, pz); if (u > (b < 0 ? f * 0.27 + 0.01 : f * 0.62)) { if (b < -150 && u < f * 0.27 + 0.01 + 0.16 * clamp(noise2(px / 95, pz / 95) * 2.2 - 0.25, 0, 1) && riverDist(px, pz) > 3) { const y = heightRaw(px, pz), k = kinds[regionIndexAt(px, pz)]; if (y < 110) beyond.push({ id: -1, type: TREES[v < 0.5 ? k : v < 0.8 ? 2 : 1], x: px, y, z: pz, rot: s * TAU, scale: 0.6 + s * 0.6 }); } continue; } /* горички по отсрещния бряг: само плоски, само на високо */ const y = heightRaw(px, pz); if (y > 150) continue;
+      const f = forestAt(px, pz); if (b > 4 && f > 0.4 && (u > f * 0.62 || s < 0.7) && riverDist(px, pz) > 4 && roadDist(px, pz) > 4 && !poiAt(px, pz)) { const y = heightRaw(px, pz), t = y > 84 ? 4 : v < 0.7 ? kinds[regionIndexAt(px, pz)] : 1; masa.push({ id: -1, type: TREES[t], x: px + 3, y: y - 0.4, z: pz + 3, rot: s * TAU, scale: 0.72 + 0.42 * u }); } if (u > (b < 0 ? f * 0.27 + 0.01 : f * 0.62)) { if (b < -150 && u < f * 0.27 + 0.01 + 0.16 * clamp(noise2(px / 95, pz / 95) * 2.2 - 0.25, 0, 1) && riverDist(px, pz) > 3) { const y = heightRaw(px, pz), k = kinds[regionIndexAt(px, pz)]; if (y < 110) beyond.push({ id: -1, type: TREES[v < 0.5 ? k : v < 0.8 ? 2 : 1], x: px, y, z: pz, rot: s * TAU, scale: 0.6 + s * 0.6 }); } continue; } /* горички по отсрещния бряг: само плоски, само на високо */ const y = heightRaw(px, pz); if (y > 150) continue;
       if (b >= 0) { const dx = (heightRaw(px + 3, pz) - heightRaw(px - 3, pz)) / 6, dz = (heightRaw(px, pz + 3) - heightRaw(px, pz - 3)) / 6, g = dx * dx + dz * dz; if (g < 1.5 || g > 4 || riverDist(px, pz) < 2 || roadDist(px, pz) < 3 || poiAt(px, pz)) continue; } else if (riverDist(px, pz) < 2) continue;
       const r = regionIndexAt(px, pz), t = y > 84 ? 4 : v < 0.65 ? kinds[r] : v < 0.85 ? (r === 7 ? 3 : r === 6 ? 4 : 2) : 1, n = { id: -1, type: TREES[t], x: px, y, z: pz, rot: s * TAU, scale: 0.8 + s * 0.5 }; decor.push(n); const k = Math.floor(px / DC) * 4096 + Math.floor(pz / DC); let c = dgrid.get(k); if (!c) dgrid.set(k, c = []); c.push(n);
     } }
@@ -162,7 +163,13 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   const imp = createImpostors(renderer, treeTex), slot = new Map(), all = RESOURCE_NODES.filter((n) => n.type.startsWith('tree_')).concat(decor), solid = all.length; all.push(...beyond);
   const iP = new Float32Array(all.length * 4), iD = new Float32Array(all.length * 4); all.forEach((n, i) => { putImp(iP, iD, i * 4, n, TREES.indexOf(n.type), true); if (n.id >= 0) slot.set(n.id, i); });
   const ig = new THREE.InstancedBufferGeometry(); ig.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0.5, 1, 0, -0.5, 1, 0], 3)); ig.setIndex([0, 1, 2, 0, 2, 3]); ig.setAttribute('iP', new THREE.InstancedBufferAttribute(iP, 4)); const dAttr = new THREE.InstancedBufferAttribute(iD, 4); ig.setAttribute('iD', dAttr); const impCount = (q) => (q === 'high' ? all.length : solid); /* гората по скалите без колизия е последна в списъка */ ig.instanceCount = impCount(quality);
-  const im = new THREE.ShaderMaterial({ vertexShader: IMP_V, fragmentShader: IMP_F, side: THREE.DoubleSide, uniforms: { ...U, map: { value: imp.map }, uNor: { value: imp.nor }, uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uSz: { value: imp.size }, uRows: imp.rows, uViews: imp.views } }), iMesh = new THREE.Mesh(ig, im); iMesh.frustumCulled = false; iMesh.name = 'impostors'; scene.add(iMesh);
+  const im = new THREE.ShaderMaterial({ vertexShader: IMP_V, fragmentShader: IMP_F, side: THREE.DoubleSide, uniforms: { ...U, map: { value: imp.map }, uNor: { value: imp.nor }, uNear: { value: new THREE.Vector4(0, 0, 0, 0) }, uSz: { value: imp.size }, uRows: imp.rows, uViews: imp.views, uUp: { value: 1 }, uNoise: { value: noiseTex } } }), iMesh = new THREE.Mesh(ig, im); iMesh.frustumCulled = false; iMesh.name = 'impostors'; scene.add(iMesh);
+
+  // гората отвисоко: още дървета между истинските, за да е гъста маса. Само за летящия; при слизане се прибират в земята, преди да стигнеш до тях
+  { const R = rng(78); for (let i = masa.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [masa[i], masa[j]] = [masa[j], masa[i]]; } }
+  const gP = new Float32Array(masa.length * 4), gD = new Float32Array(masa.length * 4); masa.forEach((n, i) => putImp(gP, gD, i * 4, n, TREES.indexOf(n.type), true)); const masaN = masa.length, masaCount = (q) => Math.min(masaN, { low: 45000, medium: 80000, high: 200000 }[q]); masa.length = 0;
+  const gg = new THREE.InstancedBufferGeometry(); gg.setAttribute('position', ig.attributes.position); gg.setIndex(ig.index); gg.setAttribute('iP', new THREE.InstancedBufferAttribute(gP, 4)); gg.setAttribute('iD', new THREE.InstancedBufferAttribute(gD, 4)); gg.instanceCount = masaCount(quality);
+  const gNear = { value: new THREE.Vector4() }, gUp = { value: 0 }, gMat = im.clone(); Object.assign(gMat.uniforms, im.uniforms, { uNear: gNear, uUp: gUp }); const gMesh = new THREE.Mesh(gg, gMat); gMesh.frustumCulled = false; gMesh.visible = false; gMesh.name = 'gora-otgore'; scene.add(gMesh);
 
   // храстите продължават и отвъд моделите: едно рисуване, списъкът се преправя на части, докато героят върви
   const BR = 640, BCAP = 7000, bP = new Float32Array(BCAP * 4), bD = new Float32Array(BCAP * 4), bg = new THREE.InstancedBufferGeometry(); bg.setAttribute('position', ig.attributes.position); bg.setIndex(ig.index); bg.setAttribute('iP', new THREE.InstancedBufferAttribute(bP, 4)); bg.setAttribute('iD', new THREE.InstancedBufferAttribute(bD, 4)); bg.instanceCount = 0;
@@ -257,7 +264,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   }
   function setQuality(qq, mats) {
     reach(qq);
-    ({ rock: rockMat, leaf: leafMat, grass: grassMat, meadow: farMat } = mats); quality = qq; treeMat = treeMats[qq] ??= leafMaterial(treeTex, qq, { TREE: 1 }); treeMat.userData.fade = uFade; for (const m of [im, bMat]) { m.alphaToCoverage = qq !== 'low'; m.defines = qq === 'low' ? { LOWQ: 1 } : {}; m.needsUpdate = true; } cl.clear(); ig.instanceCount = impCount(qq); for (const t in M) M[t].geometry.dispose(); GB.fine = qq !== 'low'; G = makeGeos(qq); for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32); if (texOk) bake();
+    ({ rock: rockMat, leaf: leafMat, grass: grassMat, meadow: farMat } = mats); quality = qq; treeMat = treeMats[qq] ??= leafMaterial(treeTex, qq, { TREE: 1 }); treeMat.userData.fade = uFade; gg.instanceCount = masaCount(qq); for (const m of [im, bMat, gMat]) { m.alphaToCoverage = qq !== 'low'; m.defines = qq === 'low' ? { LOWQ: 1 } : {}; m.needsUpdate = true; } cl.clear(); ig.instanceCount = impCount(qq); for (const t in M) M[t].geometry.dispose(); GB.fine = qq !== 'low'; G = makeGeos(qq); for (const t in G) mk(t, t.startsWith('tree') ? 96 : 32); if (texOk) bake();
     mkAll(); dirty = true;
   }
   const bake = () => { // атласът за дърветата се сглобява от картинката с листа, после дърветата се снимат за далечината
@@ -267,6 +274,7 @@ export function createFlora({ scene, renderer, atlas, quality }) {
   return {
     setQuality, bake, setView(v) { if (v === view) return; view = v; reach(quality); mkAll(); dirty = true; },
     update(cam, focus, first) {
+      { const h = cam.y - heightAt(cam.x, cam.z), k = clamp((h - 34) / 40, 0, 1); gUp.value = k * k * (3 - 2 * k); gMesh.visible = k > 0; if (k) gNear.value.set(cam.x, 0, cam.z, 190 * (1 - clamp((h - 55) / 60, 0, 1))); }
       const t = U.uTime.value; for (const [id, f] of falls) { dirty = true; if (t - f.t > FALL_LIE + 0.45 || t < f.t) falls.delete(id); } for (const [id, h] of shakes) if (t - h > 2) shakes.delete(id);
       const mv = Math.hypot(focus.x - cx, focus.z - cz); if (mv > 5 * Math.max(1, view) || dirty) refill(focus.x, focus.z); { const lo = quality === 'low', st = lo ? -4 : 5 * Math.max(1, view) + 1, a = rad.tree - st, b = Math.min(rad.small, rad.clutter) - st, X = lo ? cx : focus.x, Z = lo ? cz : focus.z; im.uniforms.uNear.value.set(X, 0, Z, lo ? rad.tree + 10 : a); bNear.value.set(X, 0, Z, b); uFade.value.set(X, Z, b, a); } /* на ниско няма преливане: рязка смяна на самата граница */ lawn.upd(focus.x, focus.z, first || mv > 60); meadow.upd(focus.x, focus.z, first || mv > 200); farBushes(focus.x, focus.z, first || mv > 200);
     },

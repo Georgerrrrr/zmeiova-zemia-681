@@ -141,8 +141,8 @@ float wN = smoothstep(182.0, 226.0, vWPos.y + (nz.r - 0.5) * 40.0 + (nz.a - 0.5)
 if (wN > 0.01) { Sur q = AT(4, 0.13); q.c *= 0.88; float t = mix(wN, hw(A.h, q.h, wN), 0.5); A = mx(A, q, t); gNW = mix(gNW, nW + vec3(q.n.x, 0.0, q.n.y) * 0.8, t); }
 { float otDry = clamp(1.0 - max(max(wD, wS * 1.4), max(max(wR, wN), max(wA * 0.7, wC))), 0.0, 1.0), otFree = 1.0 - max(wN, step(0.6, vSplat.y) * step(vWPos.y, 1.0)), lf = leafy; ${otTop('A.c')} }
 if (vWPos.y < 0.12) A.c *= mix(1.0, 0.6, smoothstep(0.12, -0.35, vWPos.y));
-float cl = smoothstep(0.5, 0.72, texture2D(uNoise, vWPos.xz * 0.0011 + vec2(uTime * 0.0016, uTime * 0.0007)).r) * (1.0 - uNight);
-gR = clamp(mix(A.r, 0.92, far * 0.6), 0.05, 1.0); gA = mix(A.a, 1.0, far * 0.6); A.c = max(mix(vec3(dot(A.c, vec3(0.3, 0.55, 0.15))), A.c, 1.08 - 0.28 * uNight), 0.0); diffuseColor.rgb = A.c * (1.0 - 0.38 * cl);`;
+float cl = smoothstep(0.5, 0.72, texture2D(uNoise, vWPos.xz * 0.0011 + vec2(uTime * 0.0034, uTime * 0.0015)).r) * (1.0 - uNight);
+gR = clamp(mix(A.r, 0.92, far * 0.6), 0.05, 1.0); gA = mix(A.a, 1.0, far * 0.6); A.c = max(mix(vec3(dot(A.c, vec3(0.3, 0.55, 0.15))), A.c, 1.08 - 0.28 * uNight), 0.0); diffuseColor.rgb = A.c * (1.0 - (0.38 + 0.12 * otK) * cl);`;
 
 /** Земя за високо/ултра. Геометрията, цветът по области и маските идват от world-terrain.js. */
 export function groundHD(T, noiseTex, quality) {
