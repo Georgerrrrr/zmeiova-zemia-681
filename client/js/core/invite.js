@@ -4,6 +4,7 @@ import { tellApp } from './tellapp.js';
 import { WEB, cardCode } from './pokana.js';
 const lichna = (u = '') => LICHEN.test(u) || WEB && u.startsWith(location.origin + '/p/');
 let host = null; const subs = new Set(), LINK = /^https:\/\/[a-z0-9.-]+\.trycloudflare\.com$/, LICHEN = /^https:\/\/[a-z0-9.-]+\/p\/[a-z2-7]{20}$/; // личната покана за официалния свят; дава я приложението
+globalThis.__lichnaPokana = true; // приложението праща личната покана само на страница, която я разбира (официалният сървър може да е по-стар)
 addEventListener('applink', (e) => { host = e.detail && typeof e.detail === 'object' ? e.detail : null; for (const f of subs) f(); });
 export const onInvite = (f) => subs.add(f);
 /** → null | {state, url} */
