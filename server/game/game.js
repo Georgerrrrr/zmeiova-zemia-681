@@ -538,7 +538,7 @@ export function createGame({ storage, now, spine = true, official = false, owner
     const graves = [];
     for (const e of world.entities.values()) if (e.kind === 'grave') { const at = G.dungeonOut(e); graves.push({ owner: e.owner, name: e.name, ...e.label, items: e.items, x: r2(at.x), y: r2(at.y), z: r2(at.z), until: e.until }); }
     return {
-      version: 2, savedAt: world.now, ...G.meta, accounts: [...G.accounts.values()], chars: [...G.chars.values()], graves, falls: G.fallsOut(), rod: G.rodOut(), down: [...G.down], refunds: [...G.refunds], gone: [...G.goneHeroes],
+      version: 2, savedAt: world.now, ...G.meta, rod: G.rodOut(), accounts: [...G.accounts.values()], chars: [...G.chars.values()], graves, falls: G.fallsOut(), down: [...G.down], refunds: [...G.refunds], gone: [...G.goneHeroes],
     };
   }
   /** save(true): във фонов режим, ако хранилището го умее. */

@@ -64,10 +64,11 @@ test('доклад: колкото иска човекът, жетон и мет
 });
 test('доклад: до 300 на диска', async (t) => {
   const { dir, post } = await inbox(t);
-  for (let i = 0; i < MAX_ON_DISK - 1; i++) fs.mkdirSync(path.join(dir, `20260101-000000-${i.toString(16).padStart(8, '0')}`), { recursive: true });
+  // в срока от 90 дни: иначе чистенето при създаването на приемника ги трие по средата на теста
+  for (let i = 0; i < MAX_ON_DISK - 1; i++) fs.mkdirSync(path.join(dir, `20261201-000000-${i.toString(16).padStart(8, '0')}`), { recursive: true });
   assert.equal((await post(good())).status, 200); const r = await post(good()); assert.equal(r.status, 507); assert.equal(r.code, 'full'); assert.equal(ls(dir).length, MAX_ON_DISK);
-  fs.writeFileSync(path.join(dir, '20260101-000000-00000005', 'sent'), ''); assert.equal((await post(good())).status, 200); // качен доклад прави място, некачените остават
-  assert.equal(ls(dir).length, MAX_ON_DISK); assert.ok(!fs.existsSync(path.join(dir, '20260101-000000-00000005'))); assert.ok(fs.existsSync(path.join(dir, '20260101-000000-00000000')));
+  fs.writeFileSync(path.join(dir, '20261201-000000-00000005', 'sent'), ''); assert.equal((await post(good())).status, 200); // качен доклад прави място, некачените остават
+  assert.equal(ls(dir).length, MAX_ON_DISK); assert.ok(!fs.existsSync(path.join(dir, '20261201-000000-00000005'))); assert.ok(fs.existsSync(path.join(dir, '20261201-000000-00000000')));
 });
 /** Суров HTTP: праща каквото му кажем и връща отговора. */
 const rawPost = (port, head, chunks, hang) => new Promise((ok) => {
@@ -299,7 +300,7 @@ test('приложение → приемник: без ключ, веднъж, 
   assert.equal(await a.up.forward('http://127.0.0.1:1'), 0, 'с приемник не се минава през чужд домакин'); await a.up.run(); assert.ok(a.sent(two)); assert.equal(g.commits, 4); b.noKey();
 });
 test('приложение → приемник: лимит, отказан доклад и чужда страница за вход', async (t) => {
-  const g = await fakeGitHub(t), b = await receiver(t, g), a = await viaApp(t, b, g), bad = '20260101-000000-00000001';
+  const g = await fakeGitHub(t), b = await receiver(t, g), a = await viaApp(t, b, g), bad = '20261201-000000-00000001';
   fs.mkdirSync(path.join(a.box.dir, bad), { recursive: true }); fs.writeFileSync(path.join(a.box.dir, bad, 'report.json'), '{"kind":"x","text":"y"}');
   const { id } = await a.box.post(good()); await a.up.run(); assert.ok(a.sent(id) && !a.sent(bad)); assert.match(a.up.state().error, /отказа/); const n = b.answers.length; await a.up.run(); assert.equal(b.answers.length, n, 'отказаният не се праща пак');
   fs.rmSync(path.join(a.box.dir, bad), { recursive: true }); b.env.DAY_MAX = '1'; const late = (await a.box.post(good())).id; await a.up.run(); assert.match(a.up.state().error, /изчакаме/); const m = b.answers.length; await a.up.run(); assert.equal(b.answers.length, m); assert.ok(!a.sent(late));

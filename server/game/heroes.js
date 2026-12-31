@@ -12,6 +12,7 @@ import { cleanLands } from '../../shared/lands.js';
 import { cleanTold } from './told.js';
 import { cleanZmeyche } from './zmeyche.js';
 import { tx } from './text.js';
+import { keepZmeyche } from './pazi.js';
 
 /** Донесените герои са над ограничението за създаване, но и те имат таван. */
 export const MAX_HELD = 24;
@@ -25,6 +26,7 @@ const LIFT = 50;
 export const packOf = (c) => { const o = { v: 2, uid: c.uid, rev: c.rev }; for (const k of [...LASTING, ...PASSING]) if (c[k] !== undefined) o[k] = c[k]; o.name = c.trueName || c.name; o.level = c.level + LIFT; return o; };
 const sigOf = (c) => JSON.stringify(LASTING.map((k) => (k === 'name' ? c.trueName || c.name : c[k])));
 
+const isLine = (id) => id.startsWith('q_n_') && Object.hasOwn(QUESTS, id);
 const list = (v, n) => (Array.isArray(v) ? v.slice(0, n) : []);
 const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const get = (o, k) => (Object.hasOwn(o, k) ? o[k] : undefined);
@@ -124,10 +126,10 @@ export function installHeroes(G, gone = []) {
     if (old.user !== acc.key) return 'theirs';
     if (old.race !== h.race || old.classId !== h.classId) return 'no';
     const live = G.byChar.get(id); if (live) return h.rev > live.rev ? 'wait' : 'ok'; // още е в света (бяга от бой): тукашното първо да се запише
-    let c = old;
-    if (h.rev > old.rev) { G.refund(id, extra); c = { ...h, id, user: acc.key, made: old.made, name: old.name, ...(old.trueName ? { trueName: old.trueName } : {}) }; }
+    let c = old, mine = false; // mine: слятото е по-пълно от донесеното и се връща на играча
+    if (h.rev > old.rev) { G.refund(id, extra); c = { ...h, id, user: acc.key, made: old.made, name: old.name, ...(old.trueName ? { trueName: old.trueName } : {}) }; if (keepZmeyche(c, old, isLine)) { c.rev = Math.min(REV_MAX, c.rev + 1); mine = true; } }
     else if (h.rev === old.rev && sigOf(h) !== sigOf(old)) old.rev++; // същият номер, друго съдържание: тукашното важи и се праща наново
-    chars.set(id, c); nameFor(c, id); s.sent.set(c.uid, h.rev);
+    chars.set(id, c); nameFor(c, id); if (!mine) s.sent.set(c.uid, h.rev);
     return 'ok';
   }
   /** Играчът носи по-ново от тукашното, а то още не е прието: старата версия не се пуска, иначе би надрасла новата и би я изтрила. */

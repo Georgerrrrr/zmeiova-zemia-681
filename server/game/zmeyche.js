@@ -46,6 +46,7 @@ export function installZmeyche(G) {
   }
   G.zmeyEnter = (p) => {
     p.rodHide = G.chars.get(p.charId)?.rodHide === true; p.zmeyche = cleanZmeyche(G.chars.get(p.charId)?.zmeyche ?? p.zmeyche, world.now); p.yaytse = null; p.nestAt = 0; p.ogan = 0; p.later = false; p.awake = p.fireAt = 0; p.put = p.step = p.dni = null; p.stopAt = p.gusts = 0; p.warmAt = world.now; p.loading = world.now + 25e3; // бавна машина: враговете чакат, докато клиентът тръгне
+    if (!p.zmeyche) p.quests.done = p.quests.done.filter((id) => id !== 'q_n_dar'); // змейчето е изгубено (по-стар сървър, без копие): Тамира пак има яйце за него
     // от времето преди „Пътят на яйцето“: който е стигнал по-напред, не се връща заради новите стъпки
     const D = p.quests.done, past = LINE.findLastIndex((q) => D.includes(q.id) || p.quests.active.some((a) => a.id === q.id)); LINE.slice(0, Math.max(0, past)).forEach((q) => { if (!D.includes(q.id)) D.push(q.id); });
     p.quests.active = p.quests.active.filter((a) => !QUESTS[a.id].spine || !D.includes(a.id));
