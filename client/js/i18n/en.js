@@ -263,7 +263,7 @@ const ui = {
   '/с на всички, /д към дружината, /ш Име текст тайно. Жестове: /хоро, /поклон, /махай, /викни, /седни.': '/w to everyone, /p to your party, /t Name text to whisper, /r to reply. Gestures: /dance, /bow, /wave, /cheer, /sit.',
   // ---------- авторство ----------
   'Музика: Kevin MacLeod (incompetech.com), CC BY 4.0': 'Music: Kevin MacLeod (incompetech.com), CC BY 4.0',
-  '„Long Road Ahead“, „Black Vortex“, „Volatile Reaction“. Записите са прекодирани и изравнени по сила.': '“Long Road Ahead”, “Black Vortex”, “Volatile Reaction”. The recordings were re-encoded and leveled.',
+  '„Black Vortex“, „Volatile Reaction“. Записите са прекодирани и изравнени по сила.': '“Black Vortex”, “Volatile Reaction”. The recordings were re-encoded and leveled.',
   'Останалата музика и всички звуци са създадени за играта.': 'All other music and all sounds were made for this game.', 'Лиценз CC BY 4.0': 'CC BY 4.0 license', 'Лиценз CC BY 3.0': 'CC BY 3.0 license',
   'Икони': 'Icons', 'Икони: game-icons.net, CC BY 3.0': 'Icons: game-icons.net, CC BY 3.0', 'Автори: %A. Фонът е премахнат, цветовете са променени.': 'Authors: %A. Backgrounds removed, colors changed.',
   'Говорът в играта е машинно генериран със Supertonic 3 (Supertone).': 'All speech in the game is machine-generated with Supertonic 3 (Supertone).',
