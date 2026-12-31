@@ -2,6 +2,13 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.79', date: '2026-12-31',
+    added: [['Порасналото змейче се язди: на 21-вия ден грижа то ляга пред теб и те кани на гърба си. G качва и слиза', 'Ride your grown dragon: on the 21st day of care it lies down before you and invites you onto its back. G mounts and dismounts'],
+      ['Свободно летене: лети натам, накъдето гледаш, маха с Space, пикира с Shift и се рее, щом пуснеш всичко', 'Free flight: go where you look, flap with Space, dive with Shift and glide when you let go of everything'],
+      ['Топли въздушни стълбове те вдигат, а въздушни реки те носят надалеч', 'Warm air columns lift you and rivers of wind carry you far'],
+      ['Музика и звуци за полета и глас за порасналия змей', 'Music and sounds for flight and a voice for the grown dragon']],
+    changed: [['Земята се вижда по-ясно отвисоко: ниви, пътища, храсти и дървета', 'The land is clearer from above: fields, roads, bushes and trees'],
+      ['Новото е в твоя свят и при приятели с тази версия. В официалния свят идва по-късно', 'All this is in your own world and with friends on this version. It comes to the official world later']] },
   { v: '0.3.78', date: '2026-12-31',
     added: [['Ново начало на приключението: нощна битка на вала, ранена змеица и път до гнездото над водата', 'A new beginning to the adventure: a night battle at the rampart, a wounded dragon and a path to the nest above the water'],
       ['Твое змейче: спасяваш яйцето, топлиш го и то се излюпва пред теб в един от шест цвята, един от които е рядък. Името избираш ти', 'A baby dragon of your own: you save the egg, keep it warm and it hatches before you in one of six colours, one of them rare. You choose the name'],
