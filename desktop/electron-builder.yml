@@ -9,6 +9,7 @@ extraResources:
   - { from: ../client, to: game/client }
   - { from: ../shared, to: game/shared }
   - { from: ../server, to: game/server }
+  - { from: ../dist/brauzar, to: game/brauzar } # влизане през браузъра: tools/build-brauzar.mjs; дава го официалният сървър
   - { from: ., to: game/desktop, filter: [main.js, server-host.js, net-util.js, tunnel.js, local-assets.js, reports.js, updater.js, quick.js, heroes.js, accounts.js, mouse.js, place.js, friends.js, direct.js, preload.cjs, direct-preload.cjs, 'ui/**'] }
   - { from: ../official, to: game/official, filter: [start.js, run.js, db.js, pg-local.js, objava.js, adres.js, obnova.js, import.js, baza.js, kopie.js] } # официалният сървър се обновява от същия пакет; играта не го пуска
   - { from: ../package.json, to: game/package.json }

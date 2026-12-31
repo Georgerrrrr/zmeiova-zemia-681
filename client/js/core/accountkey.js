@@ -55,4 +55,8 @@ export function scrypt(pass, salt, size = 32) {
   return pbkdf2(pass, first, size);
 }
 /** user: името в приложението; world: id от GET /world. → 64 шестнайсетични знака */
-export const worldKey = (user, pass, world) => [...hmac(scrypt(utf8(pass.normalize('NFC')), utf8('zemia681:' + user.normalize('NFC').toLowerCase())), utf8('world:' + world))].map((b) => b.toString(16).padStart(2, '0')).join('');
+const hex = (a) => [...a].map((b) => b.toString(16).padStart(2, '0')).join('');
+const master = (user, pass) => scrypt(utf8(pass.normalize('NFC')), utf8('zemia681:' + user.normalize('NFC').toLowerCase()));
+export const worldKey = (user, pass, world) => hex(hmac(master(user, pass), utf8('world:' + world)));
+/** За браузъра: ключът за света и ключът за списъка с приятели (desktop/accounts.js forWorld, forFriends). */
+export function webKeys(user, pass, world) { const m = master(user, pass); return { world: hex(hmac(m, utf8('world:' + world))), friends: hex(hmac(m, utf8('priyateli'))) }; }

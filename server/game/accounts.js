@@ -158,7 +158,7 @@ export function installAccounts(G) {
     if (proved) wrong.delete(acc.key); if (!acc.seenFrom) Object.defineProperty(acc, 'seenFrom', { value: new Set() }); /* само в паметта, не се записва */ acc.seenFrom.add(s.ip); if (acc.seenFrom.size > 8) acc.seenFrom.delete(acc.seenFrom.values().next().value);
     const old = online.get(acc.key);
     if (old && old !== s) { old.error(tx('Влязоха в акаунта ти от друго място.'), 'replaced'); old.drop(); }
-    s.account = acc; online.set(acc.key, s);
+    s.account = acc; online.set(acc.key, s); G.pokanaLogin(s);
     // Админ в официалния свят е само собственикът: акаунт от приложението (парола може да се налучка), направен преди да бъде вписан (иначе някой може да заеме името пръв)
     const o = G.owner?.(); s.owner = !!o && acc.key === o.name.normalize('NFC').toLowerCase() && !!acc.app && !acc.pass && acc.created <= o.at && o.fits(s.ownerKey);
     const tk = token(); tokens.set(tk, acc.key);
@@ -190,6 +190,9 @@ export function installAccounts(G) {
       if (hit) return login(s, hit);
       if (acc && s.admin && m.own === true && !acc.app) return login(s, bind(acc));
       if (acc?.app) miss(appUser);
+      // От браузъра играчът сам казва дали акаунтът е стар (have): тогава нов не се прави заради сбъркано име
+      if (m.have === true && !acc?.pass) return s.error(tx('Грешно име или парола.'), 'auth');
+      if (m.have === false && acc) return s.error(tx('Това име вече е заето. Избери друго или влез с „Вече имам акаунт“.'), 'taken');
       if (acc) return s.error(tx('В този свят вече има акаунт {name}. Ако е твой, въведи паролата му веднъж. Ако не е, направи нов с друго име.', { name: acc.user }), 'link');
       if (crowded(s)) return s.error(tx('От този адрес днес са направени твърде много акаунти. Опитай пак утре.'), 'rate');
       const a = bind({ key: appUser, user: m.appUser.normalize('NFC'), chars: [], created: world.now }); accounts.set(a.key, a); return login(s, a);
