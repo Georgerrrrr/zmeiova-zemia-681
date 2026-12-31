@@ -21,5 +21,9 @@ export default {
     d_dar: D('A Gift for Tamira', 'It is plotting something in secret. Gather with it and do not ask.', 'Tamira got a lump of earth with a ribbon and said it was just what she needed.', 'Ribbon'),
     d_vrah: D('Where the Wind Blows', 'It spreads its wings at every gust. Set out on foot and let it lead.', 'The wind was blowing in circles, but the walk was a good one.', 'Eagle feather'),
   },
+  SPOMENI: { ogan: { name: 'The First Fire',
+    gore: 'You dream that you are high up. Snow is falling below, and people without a fire press against one another. You are warm and do not understand why they tremble.',
+    dolu: 'You dream that you are small and cold. Something huge comes down from the dark, and everyone runs. Only one child stays and holds out an empty palm.',
+    cyal: 'The dragon breathed into the child\'s palm, and the first fire was lit. Since then the dragons lay their eggs near people. But who later put the dragons themselves out?', nakit: 'Half a shell' } },
   VECHER: { horo: N('The Great Horo', 'The fire is high and the circle grows.'), nabeg: N('Attack on the Rampart', 'The horn sounds. Who will stand at the gate?'), burya: N('Storm with a Dragon', 'The sky turns black, and a dragon is fighting in the cloud.') },
 };
