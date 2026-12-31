@@ -33,7 +33,7 @@ export function objective(o) {
     case 'dive': return { text: T('Гмурни се край: ') + poiName(o.poi), icon: 'hourglass', n: 1 };
     case 'talk': return { text: o.carry ? T('Занеси на {name}: {what}', { name: own(NPCS, o.npc)?.name || o.npc, what: o.carry }) : T('Говори с ') + (own(NPCS, o.npc)?.name || o.npc), icon: 'talk', n: 1 };
     case 'escort': return { text: T('Преведи {name} до {poi}', { name: own(MOBS, o.mob)?.name || own(NPCS, o.npc)?.name || '', poi: poiName(o.to) }), icon: 'person', n: 1 };
-    case 'defend': return { text: T('Удръж: {poi}', { poi: placeName(o) }), icon: 'shield', n: o.count || 1 };
+    case 'defend': return { text: o.say === 'pateka' ? T('Прогони ромеите от пътеката с двамата конници') : T('Удръж: {poi}', { poi: placeName(o) }), icon: 'shield', n: o.count || 1 };
     case 'take': return { text: T('Вземи: {what}', { what: o.what }), icon: 'quest', n: 1 };
     case 'lyuspi': return { text: T('Горещи люспи по следата'), icon: 'dragon', n: o.count };
     case 'sartse': return { text: T('Удари на сърцето до падналото ребро'), icon: 'heart', n: o.count };

@@ -18,7 +18,7 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
   function start(id, o, at, wave) {
     if (live.has(id) || !POIS[o.poi]) return;
     const c = spotOf(o, POIS); live.set(id, { id, o, at, c, wave: Math.min(wave || 0, o.waves.length - 1), foes: [], next: world.now + (o.first ?? DEFEND.first), seen: world.now, fighting: false });
-    world.defendNote?.(team(live.get(id)), 'start', live.get(id));
+    const D = live.get(id), who = team(D); world.defendNote?.(who, 'start', D); if (o.rano && who.length) help(D, who); // rano: своите идват преди врага
   }
   const alive = (e) => !e.dead && world.entities.get(e.id) === e;
   /** Свои бойци до защитниците: преди вълна from броят им се допълва. Ничия плячка, водят се на най-близкия герой. */
@@ -50,7 +50,7 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
   function send(D, who) {
     const list = D.o.waves[D.wave].flatMap(([mob, n]) => new Array(n).fill(mob)), extra = Math.min(6, Math.floor((who.length - 1) * 0.7));
     for (let i = 0; i < extra; i++) list.push(D.o.waves[D.wave][0][0]);
-    const k = power(list.length, who.length), top = Math.round(who.reduce((s, p) => s + p.level, 0) / who.length); let i = 0;
+    const k = power(list.length, who.length) * (D.o.lek ?? 1), top = Math.round(who.reduce((s, p) => s + p.level, 0) / who.length); let i = 0;
     for (const id of list) {
       const def = MOBS[id]; let at = null; // нивото слиза и под обичайното за вида: стар герой със започната отбрана среща враг по силите си
       for (let j = 0; j < 40 && !at; j++) { const a = (D.o.dir || 0) + between(-0.3, 0.3), r = between(...DEFEND.from), x = D.c.x + Math.sin(a) * r, z = D.c.z + Math.cos(a) * r; if (isWalkable(x, z) && !inSafeZone(x, z)) at = { x, z }; }
@@ -72,7 +72,7 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
         lead(D, who, left); if (left.length) continue;
         D.fighting = false; D.foes = []; D.next = world.now + DEFEND.rest; D.wave++;
         world.defendDone?.(who, D);
-        if (!team(D).length) { for (const e of D.allies || []) if (alive(e)) e.expires = world.now + (D.o.gosti ? GOSTI : 8000); guests(D, who); live.delete(D.id); continue; }
+        if (!team(D).length) { for (const e of D.allies || []) if (alive(e)) e.expires = world.now + (D.o.sled ?? (D.o.gosti ? GOSTI : 8000)); guests(D, who); live.delete(D.id); continue; }
         D.wave = Math.min(D.wave, D.o.waves.length - 1);
       } else if (who.length && world.now >= D.next) { D.fighting = true; world.defendNote?.(who, 'wave', D); send(D, who); help(D, who); if (!D.foes.length) { D.fighting = false; D.next = world.now + DEFEND.rest; } }
     }

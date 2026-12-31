@@ -2,6 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.81', date: '2026-12-31',
+    changed: [['Първите минути са по-лесни: двама конници на Аспарух идват на пътеката, бият се до теб и те изпращат до ребрата', 'The first minutes are easier: two of Asparuh\'s horsemen join you on the path, fight beside you and walk you to the ribs']],
+    fixed: [['Боят на пътеката е при последната люспа. Вече не се налага да се връщаш назад', 'The fight on the path is at the last scale. You no longer have to turn back']] },
   { v: '0.3.80', date: '2026-12-31',
     added: [['Началният екран показва на коя версия се играе във всеки свят: сам, с приятели и в официалния', 'The launcher shows which version each world runs: alone, with friends and in the official world']] },
   { v: '0.3.79', date: '2026-12-31',

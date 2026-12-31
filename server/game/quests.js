@@ -103,9 +103,9 @@ export function installQuests(G) {
     if (p.dead || p.ride || p.yz === 2 || p.dungeon) return;
     for (const a of p.quests.active) if (!a.ready) QUESTS[a.id].objectives.forEach((o, i) => { if (o.kind !== 'defend' || a.progress[i] >= need(o) || o.after && QUESTS[a.id].objectives.slice(0, i).some((x, j) => a.progress[j] < need(x))) return; const c = spotOf(o, POIS_); if (within(p, c, c.radius) && !(o.scena && p.loading && world.now < p.loading)) world.ai?.startDefend?.(a.id, o, i, a.progress[i]); });
   };
-  const WON = { pateka: () => tx('Пътеката е чиста.'), ogan: () => tx('Огънят гори, яйцето е живо!') };
+  const WON = { pateka: () => tx('Пътеката е чиста. Конниците вървят с теб към ребрата.'), ogan: () => tx('Огънят гори, яйцето е живо!') };
   world.defendDone = (who, D) => { for (const p of who) { const a = activeOf(p, D.id); if (!a) continue; a.progress[D.at] = Math.min(need(D.o), a.progress[D.at] + 1); world.dirty(p, 'quests'); G.refreshQuests(p); if (a.progress[D.at] >= need(D.o)) { world.toast(p, WON[D.o.say]?.() || (D.o.allies ? tx('Проходът удържа!') : tx('Валът удържа!')), 'boss'); if (D.o.scena) G.scene(p, D.o.scena, 7000); world.emit({ k: 'siege', on: false }, p.x, p.z); } else world.toast(p, tx('Отблъснахте ги. Поеми дъх, идат пак.'), 'quest'); } };
-  world.defendNote = (who, what, D) => { for (const p of who) { if (what === 'start') world.toast(p, D.o.say === 'pateka' ? tx('Уплашени ромеи пазят пътеката!') : D.o.allies && !D.o.say ? tx('Враговете идат!') : tx('Ромеите идат!'), 'boss'); else if (D.o.waves.length > 1) world.toast(p, tx('Вълна {n} от {all}', { n: D.wave + 1, all: D.o.waves.length }), 'boss'); } if (who.length) world.emit({ k: 'siege', on: true, n: D.wave + 1 }, D.c.x, D.c.z); };
+  world.defendNote = (who, what, D) => { for (const p of who) { if (what === 'start') world.toast(p, D.o.say === 'pateka' ? tx('Ромеи на пътеката! Двама конници на Аспарух идват да ти помогнат.') : D.o.allies && !D.o.say ? tx('Враговете идат!') : tx('Ромеите идат!'), 'boss'); else if (D.o.waves.length > 1) world.toast(p, tx('Вълна {n} от {all}', { n: D.wave + 1, all: D.o.waves.length }), 'boss'); } if (who.length) world.emit({ k: 'siege', on: true, n: D.wave + 1 }, D.c.x, D.c.z); };
 
   /** Къде живее всеки вид: групите се смятат веднъж, местата не се менят. За помощника на картата. */
   const mobAreas = new Map();

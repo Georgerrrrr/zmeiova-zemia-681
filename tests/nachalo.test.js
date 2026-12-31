@@ -47,6 +47,13 @@ test('излизане по средата на всяка стъпка: пор�
   const e = [...b.w.world.entities.values()].find((x) => x.npc === 'ohsun'); put(b.w, b.c.p, e.x + 1, e.z); b.c.send({ t: 'interact', id: e.id }); assert.deepEqual(b.c.last('npc').offers, ['q_n_senkya']);
   const g = at('q_n_ogan', [0, 0]); g.c.p.quests.done.push('q_n_ogan'); g.c.p.quests.active = []; assert.deepEqual(again(g.w, 'igrach1').c.p.quests.active.map((a) => a.id), ['q_n_ime'], 'запис между две поръки');
 });
+test('пътеката (доклад 20261231-153449): боят чака последната люспа и е при нея, а двама конници идват преди врага', () => {
+  assert.ok(Math.hypot(PATEKA.x - LYUSPI[2].x, PATEKA.z - LYUSPI[2].z) < 5, 'никой не се връща назад'); const { w, c } = at('q_n_senkya', [1, 0]), { p } = c;
+  put(w, p, LYUSPI[1].x, LYUSPI[1].z); w.run(6000); assert.equal(prog(p), 'q_n_senkya:2,0'); assert.equal(w.world.ai.defending.size, 0, 'преди третата няма засада');
+  put(w, p, LYUSPI[2].x, LYUSPI[2].z); until(w, () => w.world.ai.defending.size); const own = () => [...w.world.entities.values()].filter((e) => e.owner === p.id && e.noReward && !e.dead); assert.equal(own().length, 2); assert.ok(![...w.world.entities.values()].some((e) => e.siege), 'врагът още го няма');
+  until(w, () => !prog(p).startsWith('q_n_senkya'), 60000); assert.equal(p.dead, false, 'и без да удари, героят остава жив'); assert.ok(p.hp > p.maxHp * 0.4, `живот ${p.hp}/${p.maxHp}`); assert.equal(own().length, 2, 'конниците вървят с него');
+  put(w, p, SARTSE.stops[0].x, SARTSE.stops[0].z); w.run(15000); assert.ok(own().every((e) => Math.hypot(e.x - p.x, e.z - p.z) < 15), 'стигат до ребрата'); w.run(120e3); assert.equal(own().length, 0, 'после си тръгват');
+});
 test('пълна чанта, смърт с яйцето и двама на гнездото', () => {
   const { w, c } = at('q_n_gnezdo', [0]), d = w.join('igrach2', 'mage'); d.p.quests.done = LINE.slice(0, 4); d.p.quests.active = [{ id: 'q_n_gnezdo', progress: [0], ready: false }];
   for (const x of [c, d]) { x.p.inventory.fill({ item: 'bread', qty: 1 }); put(w, x.p, GNEZDO.x, GNEZDO.z, GNEZDO.y); } w.run(1500); assert.equal(c.p.yaytse, null, 'иска миг горе'); w.run(3000);

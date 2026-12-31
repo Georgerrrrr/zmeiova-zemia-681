@@ -16,7 +16,7 @@ const LIST = [
   spine(Q('q_n_rog', 1, 'Рогът', 'ohsun', [], [{ ...defend('ongal_val', 0, [['ongal_podpalvach', 2]], [['ongal_stratiot', 3]]), first: 9000, xp: 0.4, say: 'val', scena: 'n_zmeitsa' }], 0.5, 'potion_heal_1:2',
     'Чу ли рога? Ромеите лазят към портата, а половината ми хора още си търсят обувките. Ти си буден. Застани до мен и не пускай никого вътре.',
     'Видя ли я и ти? Крилете ѝ скриха луната, а ромеите захвърлиха и щитовете. Който е стоял прав тази нощ, не стои с празни ръце. Избери.', true), 60, { day: 0.93 }),
-  spine(Q('q_n_senkya', 1, 'Горещите люспи', 'ohsun', ['q_n_rog'], [{ kind: 'lyuspi', poi: 'ongal', count: 3 }, { ...defend('ongal', 2.35, [['ongal_podpalvach', 2]]), ...PATEKA_AT, place: 'Пътеката към Ребрата', first: 600, xp: 0.4, loose: true, say: 'pateka' }], 0.2, '',
+  spine(Q('q_n_senkya', 1, 'Горещите люспи', 'ohsun', ['q_n_rog'], [{ kind: 'lyuspi', poi: 'ongal', count: 3 }, { ...defend('ongal', 2.35, [['ongal_podpalvach', 2]]), ...PATEKA_AT, place: 'Пътеката към Ребрата', after: true, first: 4500, xp: 0.4, loose: true, say: 'pateka', allies: ['n_konnik', 2], from: 0, rano: true, lek: 0.7, sled: 120e3 }], 0.2, '',
     'Видях я да пада, не да каца. Ранена е и рони люспи. Тревата пуши там, където е минала. Върви по тях, преди ромеите да са я намерили.',
     'Още пари в шепата ти. Следата свършва при Ребрата, а там земята тупти.', true), 25, { day: 0.2, auto: true, next: 'q_n_sartse' }),
   spine(Q('q_n_sartse', 1, 'Сърцето на Ребрата', 'ohsun', ['q_n_senkya'], [{ kind: 'sartse', poi: 'ongal', count: 4 }], 0.2, '',

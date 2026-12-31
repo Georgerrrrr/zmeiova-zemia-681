@@ -73,7 +73,7 @@ export function installZmeyche(G) {
     // от времето преди „Пътят на яйцето“: който е стигнал по-напред, не се връща заради новите стъпки
     const D = p.quests.done, past = LINE.findLastIndex((q) => D.includes(q.id) || p.quests.active.some((a) => a.id === q.id)); LINE.slice(0, Math.max(0, past)).forEach((q) => { if (!D.includes(q.id)) D.push(q.id); });
     p.quests.active = p.quests.active.filter((a) => !QUESTS[a.id].spine || !D.includes(a.id));
-    for (const a of p.quests.active) { const l = QUESTS[a.id].objectives; if (QUESTS[a.id].spine || a.id === 'q_n_dar') l.forEach((o, i) => { if (l.some((x, j) => j > i && x.after && a.progress[j] > 0)) a.progress[i] = need(o); }); }
+    for (const a of p.quests.active) { const l = QUESTS[a.id].objectives; if (QUESTS[a.id].spine || a.id === 'q_n_dar') l.forEach((o, i) => { if (l.some((x, j) => j > i && x.after && !x.loose && a.progress[j] > 0)) a.progress[i] = need(o); }); }
     if (onSpine(p) && !p.quests.active.some((a) => QUESTS[a.id].spine)) { const q = LINE.find((x) => !p.quests.done.includes(x.id)); if (q && (q.auto && q.id !== 'q_n_senkya')) begin(p, q.id); } // записът е между две поръки
   };
   /** След „welcome“: сцената на новия герой. */

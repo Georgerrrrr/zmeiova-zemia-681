@@ -4,8 +4,8 @@ import { FALLEN, GNEZDO, spineZ } from './rebra.js';
 const O = POIS.ongal;
 /** Крайният огън: поляната на изток от юртите, вън от сигурната зона. Спрямо стана. */
 export const OGAN_AT = { poi: 'ongal', dx: 108, dz: 8, r: 16 };
-/** Пътеката от вала към Змейските ребра, където ги пресрещат. */
-export const PATEKA_AT = { poi: 'ongal', dx: 62, dz: 70, r: 26 };
+/** Пътеката към Змейските ребра: при последната люспа, за да не се връща никой назад. */
+export const PATEKA_AT = { poi: 'ongal', dx: 116, dz: 24, r: 26 };
 const at = (o) => ({ x: POIS[o.poi].x + o.dx, z: POIS[o.poi].z + o.dz, r: o.r });
 export const OGAN = at(OGAN_AT), PATEKA = at(PATEKA_AT);
 
