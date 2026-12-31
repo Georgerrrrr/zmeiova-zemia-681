@@ -140,7 +140,7 @@ export function zmeychePose(P, s, dt) {
   }
   // --- лапи: тича на тромави подскоци, предните и задните почти по двойки ---
   for (const [n, o, rear, sd] of [['FL', 0, 0, 1], ['FR', 0.13, 0, -1], ['RL', 0.50, 1, 1], ['RR', 0.61, 1, -1]]) {
-    const a = (s.phase + o) * TAU, sw = run * 0.85 * S(a), lift = run * Math.max(0, C(a)); let x = -sw, z = 0; x += rear ? -0.90 * sit : 0.32 * sit; x += (rear ? 0.55 : 0.35) * fly + (rear ? 0.12 : -0.35) * jh; x += rear ? -0.95 * sl : -1.42 * sl; z += sd * ((rear ? 0.18 : -0.17) * sit + 0.25 * sl);
+    const a = (s.phase + o) * TAU, sw = run * 0.85 * S(a), lift = run * Math.max(0, C(a)); let x = -sw, z = 0; x += rear ? -0.90 * sit : 0.32 * sit; x += (rear ? 0.55 : 0.35) * fly + (rear ? 0.12 : -0.35) * jh; x += rear ? -0.95 * sl : -1.42 * sl; z += sd * ((rear ? 0.18 : -0.22) * sit + 0.25 * sl);
     P.setE(B['u' + n], x, 0, z); P.setE(B['f' + n], (rear ? 1.25 : 0.02) * sit * 1.04 + 0.55 * lift + 0.45 * fly + (rear ? 0.95 : 1.05) * sl * 0.9 + sw * 0.35, 0, -z); P.t[B['u' + n] * 3 + 1] += 0.05 * lift + 0.05 * sl; }
   // --- опашка: маха от радост, спи увита около тялото ---
   const wag = Math.max(joy, 0.35 * sit * (1 - sl), 0.16 * (1 - run)) * aw * (1 - fear), wr = lerp(3.2, 12, joy); for (let i = 0; i < 4; i++) { const u = i + 1; P.setE(B['t' + i], [0.46, 0.06, -0.05, -0.08][i] * sit - 0.05 * u * joy + run * 0.10 * S(ph - u * 0.8) + (i ? -0.05 : 0.22) * fear + 0.04 * sl, 0.16 * (1 - run) * aw + (0.10 + 0.13 * u) * wag * S(t * wr - u * 0.7) + 0.72 * sl + s.turn * 0.2 * run, 0); }

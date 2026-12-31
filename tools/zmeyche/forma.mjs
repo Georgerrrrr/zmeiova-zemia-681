@@ -4,7 +4,7 @@ const S = Math.sin, C = Math.cos, hyp = Math.hypot; export const cl = (x, a = 0,
 const smin = (a, b, k) => { const h = cl(0.5 + 0.5 * (b - a) / k); return b + (a - b) * h - k * h * (1 - h); }, smax = (a, b, k) => -smin(-a, -b, k), sabs = (x) => Math.sqrt(x * x + 0.0003);
 /** Мерки на вида: глава (hs мащаб, sn муцуна, cr череп, re око, ey мястото му, gy накъде гледа), zc ъгълът на устата. */
 export const VID = {
-  A: { hs: 1.90, sn: 0.388, cr: [0.178, 0.166, 0.184], re: 0.0720, ey: [0.099, 0.036, 0.250], gy: 0.22, sw: 0.034, sh: [0.076, 0.056], open: [0.98, 0.96], brow: [0.124, 0.116, 0.021], zc: 0.262 },
+  A: { hs: 1.90, sn: 0.388, cr: [0.178, 0.166, 0.184], re: 0.0720, ey: [0.099, 0.036, 0.250], gy: 0.22, sw: 0.034, sh: [0.076, 0.056], open: [0.98, 0.96], brow: [0.122, 0.114, 0.0165], zc: 0.262 },
 };
 export const p = VID.A, HO = [0, 1.000, 0.39], JO = 0.30, JP = [0, -0.030, 0.060]; const [ex, ey, ez] = p.ey, { sn, re, zc, hs } = p;
 const H2 = (x, y, z) => [HO[0] + x * hs, HO[1] + y * hs, HO[2] + z * hs]; export const headAt = H2;
@@ -54,8 +54,8 @@ export function slit(x, y, z) { const X = x - ex, Y = y - ey, Z = z - ez; if (X 
 export const lipY = (z) => { const u = cl((z - 0.12) / (sn - 0.12)); return -0.050 - 0.017 * S(u * Math.PI * 1.10) + 0.078 * (1 - u) ** 2.3 - 0.004 * S(u * 7) + 0.020 * smooth(0.330, 0.255, z); };
 /** Главата със затворена уста, в собствени мерки. */
 export function headC(x, y, z) { x = sabs(x + 0.004 * S(y * 17 + z * 9)); let d = run(hc, he, x, y, z, 9); if (d > 0.06) return d; const l = hyp(x - ex, y - ey, z - ez), [op, e, c] = slit(x, y, z), L = y - lipY(z), on = smooth(zc - 0.012, zc + 0.03, z);
-  d -= on * (0.0075 * gs(L, 0.0160, 0.012) + 0.0062 * gs(L, -0.0170, 0.012)) + 0.0070 * gs(z, zc - 0.004, 0.015) * gs(L, 0.004, 0.015); d += on * 0.0040 * gs(L, 0.034, 0.006) * smooth(sn - 0.05, sn - 0.10, z); // устни и браздата над тях
-  { const q = hyp(z - zc - 0.006, L * 0.9); d += 0.0046 * gs(q, 0.036, 0.0060) * smooth(zc + 0.02, zc - 0.012, z) + 0.0030 * gs(q, 0.054, 0.006) * smooth(zc + 0.0, zc - 0.02, z); } // гънки зад ъгъла на устата
+  d -= on * (0.0075 * gs(L, 0.0160, 0.012) + 0.0062 * gs(L, -0.0170, 0.012)) + 0.0035 * gs(z, zc - 0.004, 0.015) * gs(L, 0.004, 0.015); d += on * 0.0040 * gs(L, 0.034, 0.006) * smooth(sn - 0.05, sn - 0.10, z); // устни и браздата над тях
+  { const q = hyp(z - zc - 0.006, L * 0.9); d += 0.0018 * gs(q, 0.036, 0.0060) * smooth(zc + 0.02, zc - 0.012, z) + 0.0010 * gs(q, 0.054, 0.006) * smooth(zc + 0.0, zc - 0.02, z); } // гънки зад ъгъла на устата
   d -= on * 0.0015 * (0.5 + 0.5 * S(z * 150)) * gs(L, 0.018, 0.010); d += 0.0034 * smooth(-0.075, -0.12, y) * S((z + 0.25 * x) * 95 + 2 * S(x * 21)) * smooth(0.30, 0.10, z);
   d += 0.0022 * gs(y, 0.055, 0.03) * smooth(ez + 0.09, ez + 0.12, z) * smooth(sn - 0.05, sn - 0.09, z) * S(z * 130); d += 0.0012 * smooth(0.06, 0.09, y) * smooth(0.36, 0.28, z) * smooth(0.12, 0.20, z) * smooth(0.10, 0.05, x) * S(z * 105 + 2.2 * S(x * 38));
   d = smax(d, re * 1.115 - l, 0.010); const fo = 0.0046 * S(cl(-op, 0, 1.2) * 14.5) * smooth(1.15, 0.1, -op) * (e > 0 ? 1 : 0.75) * (0.8 + 0.2 * S(c * 9)); return smin(d, smax(Math.max(l - re * 1.27, re * 1.10 - l) + (l > re * 1.18 ? fo : 0), op * re * 0.85 + 0.002, 0.011), 0.016); }
