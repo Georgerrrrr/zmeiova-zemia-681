@@ -57,12 +57,12 @@ test('пълна чанта, смърт с яйцето и двама на гн�
 test('огънят не почва, преди двете огнища', () => { const { w, c } = at('q_n_ogan', [1, 0]); put(w, c.p, OGAN.x, OGAN.z); w.run(3000); assert.equal(w.world.ai.defending.size, 0); });
 test('двама нови на огъня: който още носи яйцето, не получава чужда победа и не остава заключен', () => {
   const { w, c } = at('q_n_ogan', [2, 0]), d = w.join('igrach2', 'mage'); d.p.quests = { done: LINE.slice(0, 5), active: [{ id: 'q_n_ogan', progress: [1, 0], ready: false }] }; const quiet = () => { for (const p of [c.p, d.p]) { p.hp = p.maxHp; p.combatUntil = 0; } };
-  put(w, c.p, OGAN.x, OGAN.z); put(w, d.p, OGAN.x + 1, OGAN.z); const kill = (n) => { for (let i = 0; i < n; i++) { quiet(); w.run(1000); for (const e of [...w.world.entities.values()]) if (e.kind === 'mob' && !e.dead && !e.noReward && Math.hypot(e.x - OGAN.x, e.z - OGAN.z) < 70 && w.world.combat.canAttack(c.p, e)) w.world.combat.damage(c.p, e, 1e6); } };
+  put(w, c.p, OGAN.x, OGAN.z); put(w, d.p, OGAN.x + 1, OGAN.z); const kill = (n) => { for (let i = 0; i < n; i++) { quiet(); w.run(1000); for (const e of [...w.world.entities.values()]) if (e.kind === 'mob' && !e.dead && !e.noReward && Math.hypot(e.x - OGAN.x, e.z - OGAN.z) < 70 && w.world.combat.canAttack(c.p, e)) w.world.combat.dealDamage(c.p, e, 1e6, {}); } };
   for (let i = 0; i < 90 && prog(c.p).startsWith('q_n_ogan'); i++) { d.p.quests.active[0].progress[0] = Math.min(1, d.p.quests.active[0].progress[0]); kill(1); } assert.ok(!prog(c.p).startsWith('q_n_ogan'), prog(c.p)); assert.equal(d.p.quests.active[0].progress[1], 0, 'вълните не са негови');
   d.p.quests.active[0].progress = [2, 0]; put(w, d.p, OGAN.x, OGAN.z); for (let i = 0; i < 90 && prog(d.p).startsWith('q_n_ogan'); i++) kill(1); assert.ok(!prog(d.p).startsWith('q_n_ogan'), prog(d.p));
 });
 test('полетът е един: свършената поръка не се отказва, за да почне отначало', () => {
-  const { w, c } = at('q_n_polet', [0]), { p } = c; p.zmeyche = cleanZmeyche({ tint: 1, born: w.clock.t, name: 'Искра' }, w.clock.t); let fl = 0, was = false, no = 0;
+  const { w, c } = at('q_n_polet', [0]), { p } = c; p.zmeyche = cleanZmeyche({ tint: 1, born: w.clock.t, name: 'Искра' }, w.clock.t); put(w, p, OGAN.x, OGAN.z); let fl = 0, was = false, no = 0;
   for (let i = 0; i < 1200; i++) { w.run(200); if (p.ride && !was) fl++; was = !!p.ride; if (i % 6 === 0) { c.send({ t: 'quest', op: 'abandon', id: 'q_n_polet' }); no++; } } assert.ok(no > 100); assert.equal(fl, 1); assert.ok(p.quests.done.includes('q_n_polet'));
   const r = at('q_n_polet', [0]); r.c.p.quests.active[0] = { id: 'q_n_polet', progress: [1], ready: true }; r.c.send({ t: 'quest', op: 'abandon', id: 'q_n_polet' }); assert.ok(prog(r.c.p) !== 'q_n_polet:0');
 });
