@@ -169,7 +169,43 @@ def build_gm():
     B['P'] = P; return B
 
 
-if __name__ == '__main__' and sys.argv[1] == '--gm': pickle.dump(build_gm(), open(sys.argv[2], 'wb'), protocol=4)
+def kettle(x):
+    """Височината на тимпан: най-силният тон между 60 и 210 Хц (автокорелацията тук греши)."""
+    y = x.astype(float).mean(1)[2000:2000 + SR]; Y = np.abs(np.fft.rfft(y * np.hanning(len(y)), 1 << 18)); fr = np.fft.rfftfreq(1 << 18, 1 / SR); k = (fr > 60) & (fr < 210); return float(69 + 12 * np.log2(fr[k][Y[k].argmax()] / 440))
+
+
+def build_layers(root):
+    """Банка за оркестъра (orkestar.py): всеки инструмент със слоеве по сила и редуване на пробите. {'S': {име: [слой от тихо към силно: [(височина, звук)]]}, 'H': {име: [слой: [(височина, звук)]]}, 'D': {удар: [слой: [звук]]}}."""
+    O, V = root + '/VSCO-2-CE/', root + '/VCSL/'; g = lambda d, pat='*.wav': sorted(glob.glob(glob.escape(d) + '/' + pat)); S, H, D = {}, {}, {}
+    pack = lambda x: np.clip(x * 32767, -32767, 32767).astype(np.int16)
+    def cut(x, sec=7.0): x = x[:int(sec * SR)].copy(); n = min(len(x), 2000); x[-n:] *= np.linspace(1, 0, n)[:, None]; return x
+    def sus(name, d, layers, mono=False): S[name] = [[(m, pack(cut(x) * 2)) for m, x in sustained(g(d), mono, pick=lambda n, l=l: any(q in n for q in l))] for l in layers]
+    def hit(name, d, layers, sec=1.5, mono=False): H[name] = [[(m, pack(x)) for m, x in struck([f for f in g(d) if any(q in os.path.basename(f) for q in l)], mono, sec)] for l in layers]
+    st = O + 'Strings/'; br = O + 'Brass/'; ww = O + 'Woodwinds/'
+    sus('vln', st + 'Violin Section/susVib', [['_v1'], ['_v2']]); sus('vla', st + 'Viola Section/susvib', [['_v1'], ['_v2']]); sus('vc', st + 'Cello Section/susvib', [['_v1'], ['_v3']]); sus('cb', st + 'Solo Contrabass/SusVib', [['_v1'], ['_v3']])
+    sus('vlntrem', st + 'Violin Section/Trem', [['_v1'], ['_v2']]); sus('vlatrem', st + 'Viola Section/trem', [['_v1'], ['_v2']]); sus('vctrem', st + 'Cello Section/trem', [['_v1'], ['_v2']]); sus('solo', st + 'Solo Violin/Arco Vib', [['_p.'], ['_f.']], True)
+    sus('hn', br + 'F Horn/sus', [['_v1'], ['_v2'], ['_v3', '_v4']], True); sus('tpt', br + 'Trumpet/sus', [['_v1'], ['_v3']], True); sus('tbn', br + 'Tenor Trombone/sus', [['_v1'], ['_v2'], ['_v3', '_v4']], True); sus('tba', br + 'Tuba/sus', [['_v1'], ['_v2'], ['_v3']], True)
+    sus('fl', ww + 'Flute/susvib', [['_v1']], True); sus('ob', ww + 'Oboe/Vib', [['_v1'], ['_v3']], True); sus('cl', ww + 'Clarinet/susLong', [['_v1'], ['_v2'], ['_v3']], True); sus('bn', ww + 'Bassoon/vib', [['_v1'], ['_v2']], True)
+    for n, d in {'vln': 'Violin Section/Spic', 'vla': 'Viola Section/spic', 'vc': 'Cello Section/spic', 'cb': 'Solo Contrabass/Spic'}.items(): hit(n, st + d, [['_v1_'], ['_v2_', '_v3_']], 1.0)
+    for n, d in {'vlnpizz': 'Violin Section/Pizz', 'vlapizz': 'Viola Section/pizz', 'vcpizz': 'Cello Section/pizzT', 'cbpizz': 'Solo Contrabass/Pizz'}.items(): hit(n, st + d, [['_v1_'], ['_v2_', '_v3_']], 1.8)
+    hit('hn', br + 'F Horn/stac', [['_v1'], ['_v2'], ['_v3']], 1.2, True); hit('tpt', br + 'Trumpet/stac', [['_v1'], ['_v2'], ['_v3']], 1.0, True); hit('tbn', br + 'Tenor Trombone/stac', [['_v1'], ['_v2'], ['_v3', '_v4']], 1.2, True); hit('tba', br + 'Tuba/stac', [['_v1'], ['_v2']], 1.2, True)
+    hit('harp', V + 'Chordophones/Composite Chordophones/Folk Harp', [['_v2_'], ['_v3_']], 5); hit('glock', V + 'Idiophones/Struck Idiophones/Glockenspiel', [['soft'], ['medium']], 3, True); hit('timp', O + 'Percussion/Timpani', [['_v1_'], ['_v3_'], ['_v4_']], 4); hit('tamb', V + 'Chordophones/Composite Chordophones/Strumstick/Finger', [['vl2'], ['vl3']], 4, True)
+    hit('timproll', O + 'Percussion/Timpani/Rolls', [['_v3_'], ['_v5_', '_v4_']], 8)
+    for n in ('timp', 'timproll'): H[n] = [[(kettle(x), x) for _, x in l] for l in H[n]]
+    dr = O + 'VSCO 1 Percussion/drums/'; mt = O + 'VSCO 1 Percussion/varMetal/'; me = V + 'Membranophones/Struck Membranophones/'; idi = V + 'Idiophones/Struck Idiophones/'
+    def drum(name, d, layers, sec=2.5): D[name] = [[pack(x) for _, x in struck([f for f in g(d) if any(q in os.path.basename(f) for q in l)], False, sec, False)] for l in layers]
+    drum('taiko', dr + 'other/ethnic/giant/mallet', [['_pp_'], ['_mf_'], ['_f_'], ['_ff_']], 3); drum('hand', dr + 'other/ethnic/giant/hand', [['_ppp_', '_pp_'], ['_p_', '_mp_'], ['_f_'], ['_ff_']]); drum('stick', dr + 'other/ethnic/giant/sticks', [['_ppp_', '_pp_', '_p_'], ['_mf_', '_mp_'], ['_f_'], ['_ff', '_fff_']], 2)
+    drum('bd', me + 'Bass Drum 2', [['hit_pp'], ['hit_mp'], ['hit_mf'], ['hit_f']], 5); drum('tenor', dr + 'tenor/tenor_lower', [['_pp'], ['_mf', '_mp'], ['_f_'], ['_ff']], 2); drum('frame', me + 'Frame Drum', [['HDrumL_Hit_v2'], ['HDrumL_Hit_v3']], 2); drum('framem', me + 'Frame Drum', [['HDrumS_HitMuted_v2'], ['HDrumS_HitMuted_v3']], 1)
+    drum('clash', mt + 'Cymbals/clash', [['mp_loose', 'pp_loose'], ['ff_loose'], ['fff_loose']], 7); drum('swell', idi + 'Suspended Cymbal 1', [['cresc_2s'], ['cresc_4s']], 9); drum('gong', mt + 'Gong', [['hit_pp.', 'hit_p.'], ['hit_mp.', 'hit_mf.'], ['hit_f.', 'hit_ff.']], 10); drum('nep', idi + 'Hand Bells, Nepalese', [['.wav']], 5)
+    return {'S': S, 'H': H, 'D': D}
+
+
+if __name__ == '__main__' and sys.argv[1] == '--orch':
+    B = build_layers(sys.argv[2]); pickle.dump(B, open(sys.argv[3], 'wb'), protocol=4)
+    for k in 'SH':
+        for n, L in B[k].items(): print(k, f'{n:9}', ' | '.join(f'{len(l)} проби {l[0][0]:.1f}..{l[-1][0]:.1f}' if l else 'ПРАЗНО' for l in L))
+    print({n: [len(l) for l in L] for n, L in B['D'].items()})
+elif __name__ == '__main__' and sys.argv[1] == '--gm': pickle.dump(build_gm(), open(sys.argv[2], 'wb'), protocol=4)
 elif __name__ == '__main__':
     B = build(sys.argv[1]); pickle.dump(B, open(sys.argv[2], 'wb'), protocol=4)
     for k, v in B.items():
