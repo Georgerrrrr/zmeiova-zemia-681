@@ -3,7 +3,7 @@ import { QUESTS } from '../../shared/data/quests.js';
 import { KOPIE, OGAN, SARTSE, TOPLO, sartse, spotOf, tiho, toplina } from '../../shared/nachalo.js';
 import { STARTS } from '../../shared/data/starts.js';
 import { POIS_ } from './refs.js';
-import { FALLEN } from '../../shared/rebra.js';
+import { FALLEN, spineZ } from '../../shared/rebra.js';
 import { footAt } from '../../shared/world.js';
 import { own, isInt } from './util.js';
 import { NAME_RE } from './accounts.js';
@@ -45,7 +45,7 @@ export function installZmeyche(G) {
     world.toast(p, tx('Нова задача: {quest}', { quest: ['QUESTS', id] }), 'quest'); say(p, id, 'text');
   }
   G.zmeyEnter = (p) => {
-    p.zmeyche = cleanZmeyche(G.chars.get(p.charId)?.zmeyche ?? p.zmeyche, world.now); p.yaytse = null; p.nestAt = 0; p.ogan = 0; p.later = false; p.awake = p.fireAt = 0; p.put = p.step = null; p.stopAt = 0; p.warmAt = world.now; p.loading = world.now + 25e3; // бавна машина: враговете чакат, докато клиентът тръгне
+    p.zmeyche = cleanZmeyche(G.chars.get(p.charId)?.zmeyche ?? p.zmeyche, world.now); p.yaytse = null; p.nestAt = 0; p.ogan = 0; p.later = false; p.awake = p.fireAt = 0; p.put = p.step = null; p.stopAt = p.gusts = 0; p.warmAt = world.now; p.loading = world.now + 25e3; // бавна машина: враговете чакат, докато клиентът тръгне
     // от времето преди „Пътят на яйцето“: който е стигнал по-напред, не се връща заради новите стъпки
     const D = p.quests.done, past = LINE.findLastIndex((q) => D.includes(q.id) || p.quests.active.some((a) => a.id === q.id)); LINE.slice(0, Math.max(0, past)).forEach((q) => { if (!D.includes(q.id)) D.push(q.id); });
     p.quests.active = p.quests.active.filter((a) => !QUESTS[a.id].spine || !D.includes(a.id));
@@ -73,8 +73,11 @@ export function installZmeyche(G) {
   const STEP = {
     lyuspi(p, o, a, i, n) { const c = spotOf(o, POIS_, n); if (Math.hypot(p.x - c.x, p.z - c.z) >= c.radius) return; got(p, a, i, n + 1); put(p, 'lyuspa', n, c); world.toast(p, n + 1 < need(o) ? tx('Люспата пари. Напред проблясва друга.') : tx('Последната люспа. Следата води към Ребрата.'), 'info'); },
     sartse(p, o, a, i, n) {
-      const c = SARTSE.stops[n + 1], from = SARTSE.stops[n], u = sartse(world.now); if (Math.hypot(p.x - c.x, p.z - c.z) < c.r) { got(p, a, i, n + 1); return put(p, 'udar', n + 1, c); }
-      if (u.lit || u.k < 0.1 || p.x < from.x + from.r || p.x > FALLEN.x || Math.abs(p.z - from.z) > SARTSE.half) return; push(p, from, 'vyatar', n); world.toast(p, tx('Вятърът те върна. Изчакай ребрата да светнат.'), 'info');
+      const c = SARTSE.stops[n + 1], from = SARTSE.stops[n], u = sartse(world.now); if (Math.hypot(p.x - c.x, p.z - c.z) < c.r) { p.gusts = 0; got(p, a, i, n + 1); return put(p, 'udar', n + 1, c); }
+      if (u.lit || u.k < 0.1 || p.x < from.x + from.r || p.x > FALLEN.x || Math.abs(p.z - from.z) > SARTSE.half) return;
+      // бавен компютър или бавни пръсти: след два неуспеха вятърът духа веднъж на удар и връща само две крачки, та всеки минава
+      const soft = (p.gusts || 0) >= 2; if (soft && p.gustAt === u.beat) return; p.gustAt = u.beat; p.gusts = (p.gusts || 0) + 1; const x = Math.max(from.x, p.x - 2);
+      push(p, soft ? { x, z: spineZ(x) } : from, 'vyatar', n); world.toast(p, tx('Вятърът те върна. Изчакай ребрата да светнат.'), 'info');
     },
     kopie(p, o, a, i) {
       if (!tiho(p)) { p.step = null; p.stopAt = 0; return; } const s = p.step, t = world.now; p.step = { x: p.x, z: p.z, t }; const d = s ? Math.hypot(p.x - s.x, p.z - s.z) : 0;
