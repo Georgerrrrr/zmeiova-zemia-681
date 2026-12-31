@@ -10,7 +10,7 @@ const why = (n) => (!n ? '' : /\s/.test(n) ? T('Името е една дума,
 let turn = 0;
 
 export const ime = {
-  id: 'ime', title: T('Името на змейчето'), icon: 'dragon', cls: 'w-ime', center: true,
+  id: 'ime', title: T('Името на змейчето'), icon: 'dragon', cls: 'w-ime', center: true, over: true,
   build(ctx) {
     const { net, state, bus } = ctx; let sent = '', busy = 0, done = false;
     const input = h('input', { type: 'text', maxLength: 16, autocomplete: 'off', autocapitalize: 'words', spellcheck: false, enterKeyHint: 'done', 'aria-label': T('Име на змейчето'), placeholder: T('Свое име'), oninput: () => { sent = ''; check(); }, onkeydown: (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); give(); } if (e.key === 'Escape') { e.preventDefault(); ctx.close('ime'); } } });
