@@ -2,6 +2,8 @@
 name: Инсталатор за Windows
 on:
   workflow_dispatch:
+    # Официалният сървър се обновява само по изрично решение на собственика; иначе новата версия стига само до приложенията на играчите.
+    inputs: { sarvar: { description: 'Да се обнови ли и официалният сървър', type: boolean, default: false } }
   push:
     branches: [main]
     paths: ['desktop/**', 'tools/ci/**', '!tools/ci/start-check.mjs', '.github/workflows/windows.yml']
@@ -61,7 +63,7 @@ jobs:
       # Само след минала проверка: инсталаторът сменя този в изданието, адресът остава същият.
       - name: Издание за сваляне
         shell: bash
-        env: { GH_TOKEN: '${{ github.token }}' }
+        env: { GH_TOKEN: '${{ github.token }}', SARVAR: '${{ inputs.sarvar }}' }
         run: |
           # заседнало качване се прекъсва и се опитва пак (0.3.62 вися над 20 минути)
           up() { local n; for n in 1 2 3; do /usr/bin/timeout -k 10 420 gh release upload windows "$@" --clobber && return 0; echo "качването не мина, опит $n: $*"; sleep 10; done; return 1; }
@@ -72,7 +74,8 @@ jobs:
           up "$f" "$f.blockmap"
           up dist/desktop/latest.yml
           # бързото обновяване: първо пакетът, накрая списъкът, който сочи към него
-          up dist/Oficialen-sarvar.zip
+          # без official/start.js в списъка сървърът подминава версията (official/obnova.js) и остава на своята
+          if [ "$SARVAR" = true ]; then up dist/Oficialen-sarvar.zip; else node tools/bez-sarvar.mjs dist/quick/igra.json; fi
           up dist/quick/*.pack
           up dist/quick/igra.json
           gh release view windows --json assets --jq '[.assets[]|select(.name|test("^igra-.*[.]pack$"))]|sort_by(.createdAt)|.[:-2][].name' | tr -d '\r' | while read -r n; do gh release delete-asset windows "$n" --yes; done

@@ -2,6 +2,14 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.78', date: '2026-12-31',
+    added: [['Ново начало на приключението: нощна битка на вала, ранена змеица и път до гнездото над водата', 'A new beginning to the adventure: a night battle at the rampart, a wounded dragon and a path to the nest above the water'],
+      ['Твое змейче: спасяваш яйцето, топлиш го и то се излюпва пред теб в един от шест цвята, един от които е рядък. Името избираш ти', 'A baby dragon of your own: you save the egg, keep it warm and it hatches before you in one of six colours, one of them rare. You choose the name'],
+      ['Полет на гърба на змеицата над Онгъла', 'A flight over Ongal on the back of the mother dragon'],
+      ['Змейчето расте с всеки ден, в който се грижиш за него, има свой нрав, малки приключения и украси. Пропуснат ден не те наказва', 'Your little dragon grows with every day you care for it and has its own nature, small adventures and ornaments. A missed day is never punished'],
+      ['Имаш ли вече герой, потърси Тамира: и за теб има яйце', 'Already have a hero? Look for Tamira: there is an egg for you too'],
+      ['Нова музика и звуци за началото и за змейчето', 'New music and sounds for the beginning and the little dragon']],
+    changed: [['Новото е в твоя свят и в световете на приятели с тази версия. В официалния свят идва малко по-късно', 'All this is in your own world and in the worlds of friends with this version. It comes to the official world a little later']] },
   { v: '0.3.77', date: '2026-12-30',
     added: [['На брега при Рибарското селище лежат Змейските ребра: кости, по които се качваш, гнездо горе, раци долу и светла следа нощем', 'On the shore by the fishing village lie the Dragon Ribs: bones you can climb, a nest at the top, crabs below and a glowing trail at night'],
       ['Две нови поръки и легендата за спящия змей', 'Two new quests and the legend of the sleeping dragon'],

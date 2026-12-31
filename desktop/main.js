@@ -115,7 +115,7 @@ async function tellMine(card = '') {
   const w = gameWin; if (!w || w.isDestroyed() || !gameOfficial || friends?.state.state !== 'on') return;
   if (mine?.w !== w) { const m = mine = { w, url: '', card: '' }, r = await friends.code(); if (r.code) m.url = FRIENDS_WEB + r.code; else { if (mine === m) mine = null; return; } } else if (!mine.url) return;
   const m = mine; if (card) { const r = await friends.card(card === 'nov'); m.card = r.code ? FRIENDS_WEB + r.code : ''; }
-  if (!w.isDestroyed()) w.webContents.executeJavaScript(`window.dispatchEvent(new CustomEvent('applink',{detail:${JSON.stringify({ state: 'ready', url: m.url, card: m.card, asked: !!card })}}))`).catch(() => {});
+  if (!w.isDestroyed()) w.webContents.executeJavaScript(`window.__lichnaPokana&&window.dispatchEvent(new CustomEvent('applink',{detail:${JSON.stringify({ state: 'ready', url: m.url, card: m.card, asked: !!card })}}))`).catch(() => {});
 }
 function stopLocal(keepLink = false) {
   if (!keepLink) { tunnel?.stop(); tunnel = link = null; askStop = 0; }
