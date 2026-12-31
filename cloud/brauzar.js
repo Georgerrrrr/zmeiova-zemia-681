@@ -2,7 +2,7 @@
 // Играчът вижда само адреса на услугата. Заявки тръгват само към адреса, който сървърът сам е обявил с подпис, само по пътищата долу,
 // без пренасочвания; отговорите се сглобяват наново, за да не изтече откъде идват.
 const CODE = /^[a-z2-7]{20}$/, HOME = /^https:\/\/[a-z0-9-]+(?:\.[a-z0-9-]+)+$/, KEY = /^[0-9a-f]{64}$/;
-const FOREVER = /^\/igra\/(?:b|a-[0-9a-f]{10}\/assets)\/(?!.*(?:\.\.|\/\/|\/\.))[\w@/.-]+$/; // отпечатъкът е в адреса: съдържанието никога не се сменя
+const FOREVER = /^\/igra\/(?:b|a-[0-9a-f]{10}\/assets)\/(?!\.|.*(?:\.\.|\/\/|\/\.))[\w@/.-]+$/; // отпечатъкът е в адреса: съдържанието никога не се сменя
 const DOWN = ['content-type', 'content-encoding', 'cache-control', 'etag', 'content-range', 'accept-ranges', 'content-security-policy', 'vary'], MB = 1024 * 1024;
 const SAFE = { 'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'no-referrer', 'X-Frame-Options': 'DENY', 'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()' };
 const PAGE = { ...SAFE, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'private, no-store', 'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'" };
@@ -44,7 +44,7 @@ export function createDoor({ ask, fetch: get = (...a) => fetch(...a), cache = ()
 
   async function ever(req, h, path, ctx) {
     const box = cache(), key = new URL(req.url).origin + path, range = req.headers.get('Range'), whole = !range || range === 'bytes=0-'; let r = box && await box.match(new Request(key, range && !whole ? { headers: { Range: range } } : {})).catch(() => null);
-    if (r) return r; const full = async () => { const q = await send(h, path); if (q.status !== 200) { q.body?.cancel(); return null; } const c = clean(q); c.headers.delete('vary'); return c; };
+    if (r) return r; const full = async () => { const q = await send(h, path); if (q.status !== 200 || /html/.test(q.headers.get('content-type') || '')) { q.body?.cancel(); return null; } /* страница за проверка от Cloudflare не е файл на играта */ const c = clean(q); c.headers.delete('vary'); return c; };
     const save = (c) => box?.put(new Request(key), c).catch(() => {});
     if (whole) { r = await full(); if (!r) return say('404', 404); if (box) ctx.waitUntil(save(r.clone())); return r; }
     r = await send(h, path, { headers: { Range: range } }); if (r.status !== 206 && r.status !== 200) { r.body?.cancel(); return say('404', 404); }
