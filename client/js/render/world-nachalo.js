@@ -9,6 +9,7 @@ import { GNEZDO, spineZ } from '../../shared/rebra.js';
 import { rng, noise2 } from '../../shared/noise.js';
 import { GB } from './world-geo.js';
 import { U } from './world-atmo.js';
+import { UDAR } from './world-udar.js';
 import { tagVariants } from './hd-mats.js';
 import { isHigh, baseQuality } from '../core/quality.js';
 
@@ -75,14 +76,14 @@ function poolMesh(L) {
     fragmentShader: 'precision highp float; varying vec2 vQ; varying vec3 vC; ' + LIGHT + ' void main(){ float a = max(1.0 - length(vQ), 0.0); a = a * a * (3.0 - 2.0 * a) * 0.8; if (a < 0.002) discard; light(vC, a, 0.5); }' }));
   m.renderOrder = 7; m.name = 'nachalo-pool'; return m;
 }
-const GV = /* glsl */`attribute vec4 iG, iH; uniform float uTime, uNight; varying vec2 vQ; varying vec3 vC; varying float vK;
+const GV = /* glsl */`attribute vec4 iG, iH; uniform float uTime, uNight; varying vec2 vQ; varying vec3 vC; varying float vK; ${UDAR}
 void main(){ vec2 q = position.xy; float s = iG.w, k = iH.w, h = fract(iG.x * 0.37 + iG.z * 0.71), d = distance(cameraPosition, iG.xyz); vK = k; vQ = q; vec3 w = iG.xyz, r = normalize(cross(vec3(0.0, 1.0, 0.0), cameraPosition - w)), up = normalize(cross(cameraPosition - w, r));
   float f = 0.88 + 0.08 * sin(uTime * 9.0 + h * 50.0) + 0.06 * sin(uTime * 17.0 + h * 31.0), a = uNight * f;
   if (k < 0.5) { w += (r * q.x + up * q.y) * s; a *= smoothstep(1.5, 9.0, d); }
-  else if (k < 2.5) { w.x += sin(uTime * 0.05 + h * 40.0) * 5.0; w += r * q.x * s + vec3(0.0, q.y * s * 0.2, 0.0); a = max(uNight, 0.0) * smoothstep(9.0, 26.0, d) * (0.8 + 0.2 * sin(uTime * 0.5 + h * 30.0)); }
+  else if (k < 2.5) { w.x += sin(uTime * 0.05 + h * 40.0) * 5.0; w += r * q.x * s + vec3(0.0, q.y * s * 0.2, 0.0); a = max(uNight, 0.0) * smoothstep(9.0, 26.0, d) * (0.8 + 0.2 * sin(uTime * 0.5 + h * 30.0)); if (uPat.x > 0.0) a *= mix(1.0, mix(1.5, 0.35, udar(iG.x)), uPat.x); }
   else if (k < 3.5) { vec3 v = normalize(vec3(cameraPosition.x - w.x, 0.0, cameraPosition.z - w.z)); w += r * q.x * s * 0.16 + v * (q.y * 0.5 + 0.5) * s * 2.2; a *= 0.8 + 0.2 * sin(uTime * 3.0 + h * 9.0); }
   else { w += r * q.x * s + vec3(0.0, q.y * s * 0.3, 0.0); a = uNight * (0.86 + 0.1 * sin(uTime * 1.7 + h * 9.0) + 0.06 * sin(uTime * 4.1)) * smoothstep(40.0, 110.0, d); }
-  vC = iH.rgb * a; gl_Position = a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0); }`;
+  vC = iH.rgb * a; gl_Position = a < 0.004 ? vec4(2.0, 2.0, 2.0, 1.0) : projectionMatrix * viewMatrix * vec4(w, 1.0); if (k < 0.5 && a >= 0.004) { vec4 n = projectionMatrix * viewMatrix * vec4(w + (cameraPosition - w) / d * min(min(s * 0.45, 2.6), d * 0.4), 1.0); gl_Position.z = n.z / n.w * gl_Position.w; } }`; // сиянието не се реже от земята под него
 const GF = /* glsl */`precision highp float; varying vec2 vQ; varying vec3 vC; varying float vK; uniform float uTime; uniform sampler2D uNoise;
 ${LIGHT}
 void main(){ float r = length(vQ), a = max(1.0 - r, 0.0); if (a <= 0.0) discard; if (vK < 0.5) a = a * a * 0.45 + pow(a, 7.0) * 1.6; else { float n = texture2D(uNoise, vQ * vec2(0.35, 0.12) + vC.rg * 3.0 + uTime * 0.004).r; a = a * a * (3.0 - 2.0 * a) * mix(1.0, smoothstep(0.25, 0.75, n) * 1.5, vK < 2.5 ? 0.8 : 0.35); }
@@ -114,6 +115,7 @@ function arrowMesh(n) {
   const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ vertexShader: AV, fragmentShader: AF, uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending })); m.frustumCulled = false; m.renderOrder = 8; m.name = 'nachalo-streli'; return m;
 }
 
+export { LIGHT, BLEND, HALO, POOL, glowMesh, poolMesh };
 export function createNachalo({ scene, noiseTex, towns }) {
   let q = 'medium', mat = null, on = null;
   const drop = () => { if (!on) return; on.pool.material.dispose(); for (const m of [on.val, on.ogan, on.glow, on.pool, on.arrows]) { scene.remove(m); m.geometry.dispose(); } on.glow.material.dispose(); on.arrows.material.dispose(); on = null; };

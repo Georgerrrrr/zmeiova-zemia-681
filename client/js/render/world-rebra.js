@@ -7,6 +7,7 @@ import { POIS } from '../../shared/geo.js';
 import { noise2, rng } from '../../shared/noise.js';
 import { GB } from './world-geo.js';
 import { U } from './world-atmo.js';
+import { UDAR } from './world-udar.js';
 import { tagVariants } from './hd-mats.js';
 import { isHigh, baseQuality } from '../core/quality.js';
 
@@ -76,9 +77,9 @@ function trail() {
   for (const b of RIBS) { const y0 = heightAt(b.x, b.z0) - 0.7, P = (t) => { const [x, y, z] = ribAt(b, t); return [x, y0 + y * (1 + 0.7 / b.h), z]; }; for (const k of [-1, 1]) for (const ph of [b.i, b.i + 3.3]) vein((t) => { t = 0.05 + t * 0.85 * b.cut; const a = P(t - 0.02), c = P(t), d = P(t + 0.02); return [c, b.r * (1 - t * 0.68) * 1.04, [d[0] - a[0], d[1] - a[1], d[2] - a[2]]]; }, 16, k, ph); }
   { const F = FALLEN; for (const k of [-1, 1]) vein((t) => { const r = F.w * 0.56 * (1 - t * 0.12); return [[F.x + (F.x1 - F.x) * t, F.y0 + (F.y1 - F.y0) * t - r * 0.9, F.z + (F.z1 - F.z) * t], r * 1.18, [F.x1 - F.x, F.y1 - F.y0, F.z1 - F.z]]; }, 20, k, 1.7); }
   const g = new THREE.BufferGeometry(); g.setAttribute('aN', new THREE.Float32BufferAttribute(nr, 1)); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('aQ', new THREE.Float32BufferAttribute(q, 3)); g.setIndex(ix);
-  return new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: U, vertexShader: 'attribute vec3 aQ; attribute float aN; varying vec3 vQ; varying float vN; void main(){ vQ = aQ; vN = aN; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_Position.z -= 0.0006 * gl_Position.w; }',
-    fragmentShader: `precision highp float; varying vec3 vQ; varying float vN; uniform float uTime, uNight; void main(){ if (vQ.z > 1.5) { float t = vQ.z - 2.0, e = 1.0 - abs(vQ.y), b = 0.55 + 0.45 * sin(uTime * 1.3 - t * 7.0), a = (e * e * 0.55 + smoothstep(0.55, 0.95, e) * 0.9) * (0.25 + 0.75 * b * b) * smoothstep(1.0, 0.7, t) * vN * uNight; if (a < 0.004) discard;
-      gl_FragColor = vec4(mix(vec3(0.10, 0.75, 0.62), vec3(1.0, 0.50, 0.16), smoothstep(0.55, 0.95, vN) * (1.0 - t * 0.6)) * a * 1.25, 1.0); } else { float r = length(vQ.xy), w = fract(uTime * 0.11 - vQ.z * 0.8), k = 0.1 + 0.6 * exp(-w * 5.0) * smoothstep(0.0, 0.04, w); float a = exp(-r * r * 4.5) * smoothstep(1.0, 0.7, r) * k * uNight; if (a < 0.004) discard; gl_FragColor = vec4(vec3(0.16, 0.78, 0.68) * a * 0.75, 1.0); }
+  return new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: U, vertexShader: 'attribute vec3 aQ; attribute float aN; varying vec3 vQ; varying float vN, vP; uniform float uNight; ' + UDAR + 'void main(){ vP = udar(position.x); vQ = aQ; vN = aN; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); gl_Position.z -= 0.0006 * gl_Position.w; }',
+    fragmentShader: `precision highp float; varying vec3 vQ; varying float vN, vP; uniform float uTime, uNight; uniform vec4 uPat; void main(){ float night = max(uNight, uPat.x * 0.85); if (vQ.z > 1.5) { float t = vQ.z - 2.0, e = 1.0 - abs(vQ.y), b = 0.55 + 0.45 * sin(uTime * 1.3 - t * 7.0), a = (e * e * 0.55 + smoothstep(0.55, 0.95, e) * 0.9) * (0.25 + 0.75 * b * b) * smoothstep(1.0, 0.7, t) * night; a *= mix(vN, 0.03 + 2.1 * vP, uPat.x); if (a < 0.004) discard;
+      gl_FragColor = vec4(mix(vec3(0.10, 0.75, 0.62), vec3(1.0, 0.50, 0.16), smoothstep(0.55, 0.95, vN) * (1.0 - t * 0.6)) * a * 1.25, 1.0); } else { float r = length(vQ.xy), w = fract(uTime * 0.11 - vQ.z * 0.8), k = 0.1 + 0.6 * exp(-w * 5.0) * smoothstep(0.0, 0.04, w); k = mix(k, 0.03 + 1.1 * vP, uPat.x); float a = exp(-r * r * 4.5) * smoothstep(1.0, 0.7, r) * k * night; if (a < 0.004) discard; gl_FragColor = vec4(vec3(0.16, 0.78, 0.68) * a * 0.75, 1.0); }
       #include <tonemapping_fragment>
       #include <colorspace_fragment>
     }` }));
@@ -92,6 +93,6 @@ export function createRebra({ scene }) {
   }
   return {
     setQuality(nq, m) { const re = on && baseQuality(nq) !== baseQuality(q); q = nq; mat = m; if (re) drop(); if (on) { on.bones.material = m; tagVariants(on.bones.geometry, isHigh(q)); } },
-    update(foc) { const d = Math.hypot(foc.x - X, foc.z - Z); if (!on && d < 700) on = build(); if (!on) return; on.group.visible = d < 820; on.glow.visible = d < 420 && U.uNight.value > 0.02; },
+    update(foc) { const d = Math.hypot(foc.x - X, foc.z - Z); if (!on && d < 700) on = build(); if (!on) return; on.group.visible = d < 820; on.glow.visible = d < 420 && (U.uNight.value > 0.02 || U.uPat.value.x > 0.01); },
   };
 }

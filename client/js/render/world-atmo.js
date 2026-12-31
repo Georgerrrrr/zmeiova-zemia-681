@@ -25,6 +25,7 @@ export const U = {
   uCave: { value: null }, uCaveB: { value: new THREE.Vector4() }, uCaveF: { value: new THREE.Vector4() }, // пещерата: карта на светлината | начало, 1/размер (z = 0: няма) | героят с огънче
   uInnA: { value: new THREE.Vector4(0, 0, 1, 0) }, uInnB: { value: new THREE.Vector4() }, uInnC: { value: new THREE.Vector4(3.2, 2, 0, 0) }, uInnP0: { value: new THREE.Vector3() }, uInnP1: { value: new THREE.Vector3() }, uInnP2: { value: new THREE.Vector3() }, // близкият хан: x, z, cos, sin | полуширини, под, героят вътре | стена, било | огнище, тезгях, трапеза
   uGrassR: { value: new THREE.Vector4(1e6, 2e6, 0, 0) }, // къде свършва тревата: начало и край на прехода, сила; отвъд него земята поема цвета и шарката ѝ
+  uPat: { value: new THREE.Vector4(0, 99, 3.4, 0) }, // ударите на Ребрата (world-patyat.js): сила 0..1, секунди от началото на удара, колко трае светлото, брой минати заслони
   uMist: { value: new THREE.Vector4(0, 0, 0.12, 0) }, // мъгла в ниското: гъстота, ниво на долината, спад, движение
 };
 export const ATMO_GLSL = /* glsl */`
