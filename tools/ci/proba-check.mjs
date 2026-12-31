@@ -54,7 +54,7 @@ try {
   const full = process.env.PROBA_DAYS ? +process.env.PROBA_DAYS : 21;
   for (let d = 2; d <= full; d++) {
     const t = Date.now(); await page.waitForSelector('#probaDen', { state: 'visible', timeout: 60e3 }); await page.evaluate(() => document.getElementById('probaDen').click());
-    await page.waitForFunction((n) => document.getElementById('proba')?.innerText.includes('Ден ' + n) && window.__game?.state.phase === 'game' && __game.state.me?.zmeyche, d, { timeout: 300e3, polling: 300 }); slow = Math.max(slow, Date.now() - t);
+    await page.waitForFunction((n) => document.getElementById('proba')?.innerText.match(/Ден (\d+)/)?.[1] === String(n) && window.__game?.state.phase === 'game' && __game.state.me?.zmeyche, d, { timeout: 300e3, polling: 300 }); slow = Math.max(slow, Date.now() - t);
     if ((await Z()).cared) throw new Error(`НЕ МИНА: ден ${d} не е нов за змейчето`);
     for (let n = 0; !(await Z()).cared; n++) { if (n > 20) throw new Error(`НЕ МИНА: грижата на ден ${d} не се отчете`); await page.evaluate(() => __game.net.send({ t: 'zmeyche', op: 'grizha', how: 'gali' })); await sleep(1600); }
     const s = (await Z()).stage; if (s !== stages.at(-1)) { stages.push(s); console.log(`  ден ${d}: етап ${s}`); }
@@ -62,7 +62,7 @@ try {
   step(`„Следващ ден“ до ден ${full}: етапи ${stages.join(', ')}; най-бавната смяна ${Math.round(slow / 1000)} с`); if (full >= 21) must(stages.at(-1) === 6 && stages.length === 6, 'на 21-вия ден змейчето е пораснало докрай');
   await sleep(4000); await shot(page, '3-den-' + full);
   await page.evaluate(() => document.getElementById('probaOtnachalo').click()); must(/Да изтрия ли/.test(await DAY()), '„Започни отначало“ първо пита'); await page.evaluate(() => document.getElementById('probaOtnachalo').click());
-  await page.waitForFunction(() => document.getElementById('proba')?.innerText.includes('Ден 1 ') || /Ден 1\n/.test(document.getElementById('proba')?.innerText || ''), null, { timeout: 300e3, polling: 300 }).catch(async () => { throw new Error('НЕ МИНА: отначало: ' + await DAY()); });
+  await page.waitForFunction(() => document.getElementById('proba')?.innerText.match(/Ден (\d+)/)?.[1] === '1', null, { timeout: 300e3, polling: 300 }).catch(async () => { throw new Error('НЕ МИНА: отначало: ' + await DAY()); });
   await hero('Отначало'); look(); await shut();
 
   console.log('адреси от страницата: ' + [...seen].join(', ')); must([...seen].every((h) => h.startsWith('127.0.0.1:') && h !== '127.0.0.1:8080'), 'страницата говори само със собствения свят');
