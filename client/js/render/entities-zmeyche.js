@@ -6,6 +6,8 @@ import { Pose, makeSkinned } from './models-rig.js';
 import { zmeycheDef as D, buildZmeyche, zmeychePose, petState, ZK } from './models-zmeyche.js';
 import { buildZmeycheHD, zmeycheMaterial } from './models-zmeyche-hd.js';
 import { gotovo, loadGotovo, gotovoGeo, gotovoMaterial, gotovoPose, dropGotovo } from './models-zmeyche-gotovo.js';
+import { OGAN } from '../../../shared/nachalo.js';
+import { isNight } from '../../../shared/constants.js';
 import { waterAt } from '../../../shared/world.js';
 
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angd = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
@@ -44,29 +46,48 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
   const ground = (x, z) => heightAt(x, z), wetAt = (x, z, g) => waterAt(x, z) > g + 0.22;
   const from = new Map();
   function make(o) { const F = from.get(o.id); if (F) { from.delete(o.id); return { x: F.x, y: ground(F.x, F.z), z: F.z, yaw: F.yaw, v: 0, idle: 0, joy: 1.5, side: 1, st: petState(0.4), P: newPose(), acc: 9, moving: false, wake: 0 }; } const seed = Math.abs(S(String(o.id).length * 7.3 + (o.seed || 0) * 3.1)), a = o.yawS + 1.9, p = o.g.position, x = p.x + S(a) * 1.1, z = p.z + C(a) * 1.1; return { x, y: ground(x, z), z, yaw: o.yawS, v: 0, idle: 0, joy: 0, side: seed > 0.5 ? 1 : -1, st: petState(seed), P: newPose(), acc: 9, moving: false, wake: 0 }; }
+  // ---------- какво му се прави, докато героят си почива ----------
+  const R = Math.random, ACTS = ['glava', 'glava', 'kraka', 'opashka', 'muzuna', 'kiha', 'glava'], LONG = { glava: 2.4, kraka: 4.2, opashka: 2.6, muzuna: 2.6, kiha: 1.5, stop: 6 };
+  const nose = (q, f = 0.30, h = 0.26) => [q.x + S(q.yaw) * f, q.y + h, q.z + C(q.yaw) * f], spark = (q, n, k = 1) => { const [x, y, z] = nose(q); for (let i = 0; i < n; i++) vfx.emit(x, y, z, S(q.yaw) * (0.8 + R()) * k + (R() - 0.5) * 0.7, 0.35 + R() * 0.7, C(q.yaw) * (0.8 + R()) * k + (R() - 0.5) * 0.7, vfx.SP.glow, R() < 0.5 ? '#ff9a30' : '#ffe08a', 0.05, 0.01, 0.45 + R() * 0.35, { g: 2.2 }); };
+  /** Погалено: радва се и мърка. */
+  function stroke(id) { const q = pets.get(id); if (!q) return false; const A = globalThis.__game?.audio, more = q.joy > 0.3; q.joy = Math.max(q.joy, 2.4); q.love = 3.2; q.act = null; q.idle = Math.min(q.idle, 8); q.rest = 3; A?.zmeyche?.(more ? 'mrr' : 'radost', { x: q.x, y: q.y, z: q.z }); const [x, y, z] = nose(q, 0.1, 0.42); for (let i = 0; i < 7; i++) vfx.emit(x + (R() - 0.5) * 0.3, y, z + (R() - 0.5) * 0.3, (R() - 0.5) * 0.3, 0.45 + R() * 0.4, (R() - 0.5) * 0.3, vfx.SP.glow, R() < 0.5 ? '#ffd070' : '#ff9a70', 0.06, 0.02, 0.9, { g: -0.2 }); return true; }
   /** Мозъкът: къде иска да бъде и какво му е. */
   function think(o, q, dt, time) {
-    const p = o.g.position, st = q.st, dead = o.anim === 'dead', sp = o.sp, fast = o.mounted || o.e.polet || sp > 8.4; q.idle = sp > 0.4 || o.combatT > 0 || o.act && !o.act.c?.loop || o.cast ? 0 : q.idle + dt; q.joy = Math.max(0, q.joy - dt);
-    const fight = o.combatT > 0.5 && !dead, wait = o.anim === 'sit' ? 14 : 50, sleep = !dead && q.idle > wait && q.joy <= 0 && q.scene == null, yh = o.yawS;
-    // тичат: отстрани и малко назад; бой: зад гърба; иначе стои, където е, докато героят не се отдалечи
-    const side = q.side * (fight ? 0.7 : fast ? 1.5 : 1.05), back = fight ? 1.9 : 0.55, tx = p.x + C(yh) * side - S(yh) * back, tz = p.z - S(yh) * side - C(yh) * back; let dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz); const dh = Math.hypot(p.x - q.x, p.z - q.z);
-    if (dh > 26 || Math.abs(p.y - q.y) > 30) { q.x = tx; q.z = tz; q.y = ground(tx, tz); q.v = 0; d = 0; q.pop = 1; }
-    q.moving = q.moving ? d > 0.30 : sp > 0.6 ? d > 0.75 : d > 2.3 || dh < 0.45 || fight && d > 1.2;
-    const want = q.moving && !dead ? clamp(d * 3.1, 0.7, Math.max(6.8, sp * 1.35 + 2)) : 0; q.v = damp(q.v, want * (1 - st.sleep), want > q.v ? 7 : 11, dt); if (q.v > 0.02 && d > 1e-3) { const k = Math.min(1, q.v * dt / d); q.x += dx * k; q.z += dz * k; }
+    const p = o.g.position, st = q.st, dead = o.anim === 'dead', sp = o.sp, fast = o.mounted || o.e.polet || sp > 8.4; q.idle = sp > 0.4 || o.combatT > 0 || o.act && !o.act.c?.loop || o.cast ? 0 : q.idle + dt; q.joy = Math.max(0, q.joy - dt); q.love = Math.max(0, (q.love || 0) - dt);
+    const fight = o.combatT > 0.5 && !dead, wait = o.anim === 'sit' ? 26 : 55, sleep = !dead && q.idle > wait && q.joy <= 0 && q.scene == null, yh = o.yawS, calm = q.idle > 0.9 && !fight && !dead && !o.e.polet && !o.mounted && !sleep;
+    // спре ли героят, идва пред него; после си намира работа
+    if (!calm) q.act = null; else if (q.act) { q.actT += dt; if (q.actT > LONG[q.act]) { q.act = null; q.rest = 3 + R() * 5; } } else if (st.sit > 0.7 && (q.rest = (q.rest ?? 2) - dt) < 0) { const own = o.id === self(), fire = Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 7 && R() < 0.4; q.act = q.next || (fire ? 'stop' : own ? ACTS[R() * ACTS.length | 0] : 'glava'); q.next = null; q.actT = 0; q.a0 = Math.atan2(q.x - p.x, q.z - p.z); q.sn = 0; }
+    const A = calm ? q.act : null, T0 = q.actT || 0, side = q.side * (fight ? 0.7 : fast ? 1.5 : 1.05), back = fight ? 1.9 : 0.55; let tx = p.x + C(yh) * side - S(yh) * back, tz = p.z - S(yh) * side - C(yh) * back, near = 0.30, start = sp > 0.6 ? 0.75 : 2.3, cap = Math.max(6.8, sp * 1.35 + 2);
+    if (calm) { const a = yh + q.side * 0.45, r = o.anim === 'sit' ? 1.25 : 1.05; tx = p.x + S(a) * r; tz = p.z + C(a) * r; near = 0.12; start = 0.45; cap = 3.2;
+      if (A === 'kraka') { const w = q.a0 + q.side * Math.min(1, T0 / 3.6) * TAU, rr = 0.46 + 0.5 * Math.max(0, 1 - T0 * 2) + 0.4 * Math.max(0, T0 - 3.6); tx = p.x + S(w) * rr; tz = p.z + C(w) * rr; near = 0.02; start = 0.05; cap = 1.7; }
+      else if (A === 'muzuna') { const k = T0 < 1.9 ? 0.52 : r; tx = p.x + S(a) * k; tz = p.z + C(a) * k; near = 0.06; start = 0.10; cap = 1.5; }
+      else if (A === 'stop') { const fx = OGAN.x - p.x, fz = OGAN.z - p.z, l = Math.hypot(fx, fz) || 1; tx = OGAN.x - fx / l * 1.75; tz = OGAN.z - fz / l * 1.75; start = 0.4; }
+      else if (A) start = 9; }
+    let dx = tx - q.x, dz = tz - q.z, d = Math.hypot(dx, dz); const dh = Math.hypot(p.x - q.x, p.z - q.z);
+    if (dh > 26 || Math.abs(p.y - q.y) > 30) { const a = yh + 0.5; q.x = p.x + S(a) * 7; q.z = p.z + C(a) * 7; q.y = ground(q.x, q.z); q.v = 0; q.act = null; q.joy = 2.2; dx = tx - q.x; dz = tz - q.z; d = Math.hypot(dx, dz); q.moving = true; } // върна се: тича насреща
+    q.moving = q.moving ? d > near : d > start || !calm && dh < 0.45 || fight && d > 1.2; if (sleep) q.moving = false;
+    const want = q.moving && !dead ? clamp(d * 3.1, A === 'kraka' ? 1.1 : 0.7, cap) : 0; q.v = damp(q.v, want * (1 - st.sleep), want > q.v ? 7 : 11, dt); if (q.v > 0.02 && d > 1e-3) { const k = Math.min(1, q.v * dt / d); q.x += dx * k; q.z += dz * k; }
+    const chase = A === 'opashka' && T0 < 2.2; if (chase) { q.x += S(q.yaw) * 0.55 * dt; q.z += C(q.yaw) * 0.55 * dt; }
     // накъде гледа: по пътя си, а щом спре, към героя
-    const mv = q.v > 0.5, ty = mv ? Math.atan2(dx, dz) : fight ? yh : Math.atan2(p.x - q.x, p.z - q.z), da = angd(ty - q.yaw), rate = mv ? 11 : Math.abs(da) > 0.9 || st.turning ? 3.6 : 0; st.turning = !mv && Math.abs(da) > 0.25 && (st.turning || Math.abs(da) > 0.9); const tn = clamp(da * rate, -7, 7) * (1 - st.sleep); q.yaw += tn * dt; st.turn = damp(st.turn, clamp(tn * 0.3, -1, 1), 8, dt);
+    const mv = q.v > 0.5, fireLook = A === 'stop' && !mv && T0 < 4.6, ty = mv ? Math.atan2(dx, dz) : fight ? yh : fireLook ? Math.atan2(OGAN.x - q.x, OGAN.z - q.z) : Math.atan2(p.x - q.x, p.z - q.z), da = angd(ty - q.yaw), rate = mv ? 11 : Math.abs(da) > 0.5 || st.turning ? 3.6 : 0; st.turning = !mv && Math.abs(da) > 0.15 && (st.turning || Math.abs(da) > 0.5); const tn = chase ? 6.4 * q.side : clamp(da * rate, -7, 7) * (1 - st.sleep); q.yaw += tn * dt; st.turn = damp(st.turn, clamp(tn * 0.3, -1, 1), 8, dt); st.curl = damp(st.curl || 0, chase ? q.side : 0, 6, dt);
     const g = ground(q.x, q.z), wet = wetAt(q.x, q.z, g), high = p.y - ground(p.x, p.z) > 0.7, up = high || wet || (fast && q.v > 7.5), base = high ? p.y + 0.35 : wet ? Math.max(waterAt(q.x, q.z), g) + 0.45 : g + 0.75; st.fly = damp(st.fly, up ? 1 : 0, up ? 6 : 4, dt); const yy = up ? base : lerp3(g, q.y, st.fly); q.y = up ? damp(q.y, yy, 6, dt) : Math.max(g, damp(q.y, g, st.fly > 0.1 ? 5 : 22, dt));
-    st.run = damp(st.run, clamp(q.v / 2.6, 0, 1), 10, dt); const step = st.turning && !mv ? 1.6 : 0; st.phase = (st.phase + dt * Math.min(6.2, q.v > 0.15 ? 1.5 + q.v * 0.8 : step)) % 1; if (step) st.run = Math.max(st.run, 0.28);
-    const joy = q.joy > 0 && !fight && !dead; st.joy = damp(st.joy, joy ? 1 : 0, 7, dt); st.fear = damp(st.fear, fight ? 1 : 0, 4, dt); st.sad = damp(st.sad, dead ? 1 : 0, 2, dt); st.sit = damp(st.sit, !mv && !fight && q.idle > 9 && !joy || dead ? 1 : 0, 3, dt);
+    const run = chase ? 0.75 : clamp(q.v / 2.6, 0, 1); st.run = damp(st.run, run, 10, dt); const step = chase ? 2.3 : st.turning && !mv ? 1.6 : 0, p0 = st.phase; st.phase = (st.phase + dt * Math.min(6.2, q.v > 0.15 ? 1.5 + q.v * 0.8 : step)) % 1; if (step) st.run = Math.max(st.run, 0.28);
+    if (st.run > 0.3 && st.fly < 0.3 && o.dist < 30 && (p0 > st.phase || p0 < 0.5 && st.phase >= 0.5) && isNight(ms)) vfx.emit(q.x + C(q.yaw) * (st.phase < 0.5 ? 0.06 : -0.06), g + 0.035, q.z - S(q.yaw) * (st.phase < 0.5 ? 0.06 : -0.06), 0, 0, 0, vfx.SP.glow, STEP[q.tint] || '#ffb050', 0.13, 0.05, 1.3, { a: 0.75, spin: 0 }); // стъпката свети за миг на тъмно
+    const joy = q.joy > 0 && !fight && !dead; st.joy = damp(st.joy, joy ? (q.love > 0 ? 0.62 : 1) : 0, 7, dt); st.fear = damp(st.fear, fight ? 1 : 0, 4, dt); st.sad = damp(st.sad, dead ? 1 : 0, 2, dt); st.sit = damp(st.sit, !mv && !chase && !fight && (calm && !q.moving && A !== 'kraka' && A !== 'muzuna' && q.idle > 1.6 || q.idle > 9) && !(joy && !(q.love > 0)) || dead ? 1 : 0, 4, dt);
     const was = st.sleep; st.sleep = damp(st.sleep, sleep ? 1 : 0, sleep ? 1.1 : 6, dt); if (!sleep && was > 0.8 && !q.woke) { q.woke = true; if (!fight) q.joy = 1.3; } if (sleep && st.sleep > 0.8) q.woke = false;
     // погледът: към лицето на героя, към врага му или по пътя
-    const T = fight && ents.get(o.e.target) || o, tp = T.g.position, a = angd(Math.atan2(tp.x - q.x, tp.z - q.z) - q.yaw), near = Math.hypot(tp.x - q.x, tp.z - q.z), watch = !mv && Math.abs(a) < 1.9 ? 1 : 0.25; st.lookY = clamp(a, -1, 1) * watch; st.lookP = watch < 1 ? 0 : -clamp(Math.atan2(tp.y + (T.M?.h || 1.8) * 0.85 - q.y - 0.3, Math.max(0.5, near)) * 0.75, -0.3, 0.55);
-    if (st.sleep > 0.7 && o.dist < 16 && Math.random() < dt * 0.5) vfx.emit(q.x + S(q.yaw) * 0.2, q.y + 0.22, q.z + C(q.yaw) * 0.2, 0.05, 0.16, 0, vfx.SP.smoke, '#e8dcc8', 0.03, 0.16, 1.6, { add: 0, a: 0.30 }); // топъл дъх
-    if (joy && o.dist < 20 && Math.random() < dt * 9) vfx.emit(q.x + S(q.yaw) * 0.26, q.y + 0.34, q.z + C(q.yaw) * 0.26, S(q.yaw) * 0.6 + (Math.random() - 0.5) * 0.3, 0.6, C(q.yaw) * 0.6 + (Math.random() - 0.5) * 0.3, vfx.SP.glow, Math.random() < 0.5 ? '#ffb040' : '#ffe08a', 0.07, 0.02, 0.5, { g: 1 }); // искрици от радост
+    const T = fight && ents.get(o.e.target) || o, tp = T.g.position, a = angd(Math.atan2(tp.x - q.x, tp.z - q.z) - q.yaw), nr = Math.hypot(tp.x - q.x, tp.z - q.z), watch = fireLook ? 0 : !mv && Math.abs(a) < 1.9 ? 1 : 0.25; st.lookY = clamp(a, -1, 1) * watch; st.lookP = watch < 1 ? 0 : -clamp(Math.atan2(tp.y + (T.M?.h || 1.8) * 0.85 - q.y - 0.3, Math.max(0.5, nr)) * 0.75, -0.3, 0.55); st.calm = calm ? 1 : 0;
+    // накланя глава, бута с муцуна, киха искри
+    st.ask = A === 'glava' ? (T0 < 1.2 ? 1 : -1) * q.side * 0.42 : q.love > 0 ? 0.30 * q.side : null; st.nudge = damp(st.nudge || 0, A === 'muzuna' && T0 > 0.55 && T0 < 1.9 ? Math.max(0, S((T0 - 0.55) * 9.3)) : 0, 18, dt); st.lean = damp(st.lean || 0, A === 'kraka' && T0 > 0.4 && T0 < 3.6 ? -q.side : 0, 6, dt);
+    st.sneeze = A === 'kiha' ? T0 : 0; if (A === 'kiha' && T0 > 0.78 && !q.sn) { q.sn = 1; spark(q, 16); if (o.id === self()) globalThis.__game?.audio?.play?.('zm_pisuk', { x: q.x, y: q.y, z: q.z }, { gain: 0.6 }); }
+    if (st.sleep > 0.7 && o.dist < 16 && R() < dt * 0.5) vfx.emit(q.x + S(q.yaw) * 0.2, q.y + 0.22, q.z + C(q.yaw) * 0.2, 0.05, 0.16, 0, vfx.SP.smoke, '#e8dcc8', 0.03, 0.16, 1.6, { add: 0, a: 0.30 }); // топъл дъх
+    if (joy && o.dist < 20 && R() < dt * 5) spark(q, 1, 0.6); // искрици от радост
     void time;
   }
   const lerp3 = (g, y, f) => g + (y - g) * f;
-  function update(dt, time, fr, blob, sph) {
+  let ms = 0; const STEP = ['#ff8a3a', '#9fe060', '#6ac8ff', '#ffc84a', '#d090ff', '#d8f2ff'];
+  function update(dt, time, fr, blob, sph, now = 0) {
+    ms = now;
     if (!mode) return;
     draw.length = 0; for (const o of ents.values()) {
       const z = o.M?.type === 'human' && o.e.kind === 'player' && !hold.has(o.id) && !(o.id !== self() && o.alphaT < 0.5) ? petOf(o.e) : null; let q = pets.get(o.id); if (!z) { if (q) pets.delete(o.id); continue; } if (!q) pets.set(o.id, q = make(o)); q.o = o; q.tint = clamp(z.c, 0, 5); q.name = z.n;
@@ -81,7 +102,9 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
     }
     if (hero && !shown) hero.h.mesh.visible = false; for (const f of flocks.values()) { f.count = f.i; f.visible = f.i > 0; f.castShadow = f.lod < 2 && (Q === 'high' || Q === 'ultra'); if (f.i) { f.instanceMatrix.needsUpdate = true; f.skeleton.boneTexture.needsUpdate = true; } }
   }
-  return { update, pets, fineFor: heroOf, get hero() { return hero; },
+  // погалване: клик (без влачене) върху своето змейче
+  { const cv = globalThis.document?.getElementById?.('game') || globalThis.document?.querySelector?.('canvas'), v = new THREE.Vector3(); let dn = null; cv?.addEventListener('pointerdown', (e) => { dn = [e.clientX, e.clientY, performance.now()]; }); cv?.addEventListener('pointerup', (e) => { const G = globalThis.__game, q = pets.get(self()); if (!dn || !q || !G?.camera || G.state.phase !== 'game' || G.intro?.on || Math.hypot(e.clientX - dn[0], e.clientY - dn[1]) > 8 || performance.now() - dn[2] > 450) return; const r = cv.getBoundingClientRect(), hit = (h) => { v.set(q.x, q.y + h, q.z).project(G.camera); return v.z < 1 ? [(v.x + 1) / 2 * r.width + r.left, (1 - v.y) / 2 * r.height + r.top] : null; }, a = hit(0.02), b = hit(0.42); if (!a || !b) return; const R0 = Math.max(16, Math.abs(a[1] - b[1]) * 0.62); if (Math.hypot(e.clientX - (a[0] + b[0]) / 2, e.clientY - (a[1] + b[1]) / 2) < R0 && q.o.dist < 14) stroke(self()); }); }
+  return { update, pets, stroke, act(id, a) { const q = pets.get(id); if (q) { q.act = null; q.next = a; q.rest = 0; } }, fineFor: heroOf, get hero() { return hero; },
     /** Радва се: след битка, ново ниво, поздрав. */
     joy(id, s = 2.6) { const q = pets.get(id); if (q) { q.joy = Math.max(q.joy, s); q.idle = 0; } },
     /** Докато сцената го показва сама, обикновеното не се рисува. */

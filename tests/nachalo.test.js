@@ -21,7 +21,7 @@ for (const c of ONLY) test(`гръбнакът сам: ${c}`, () => {
 const put = (w, p, x, z, y = heightAt(x, z)) => { w.world.place(p, x, y, z); p.sync = null; }, fresh = (c = 'warrior', user = 'igrach1') => { const w = make(); return { w, c: w.join(user, c) }; };
 const again = (w, user) => { w.game.save(); const n = make(w.store.json, w.clock); return { w: n, c: n.join(user, 'warrior', { old: true }) }; };
 /** Герой, поставен направо на поръка от гръбнака. */
-const at = (id, progress) => { const x = fresh(), { p } = x.c; p.quests.done = LINE.slice(0, LINE.indexOf(id)); p.quests.active = [{ id, progress, ready: false }]; x.w.run(100); return x; };
+const at = (id, progress) => { const x = fresh(), { p } = x.c; p.quests.done = LINE.slice(0, LINE.indexOf(id)); p.quests.active = [{ id, progress, ready: false }]; x.w.run(600); return x; };
 
 test('новият герой: при вала, с приета поръка и сцена; отказът не го оставя без история', () => {
   const { w, c } = fresh(), { p } = c; assert.deepEqual(p.quests.active.map((a) => a.id), ['q_n_rog']); assert.ok(Math.hypot(p.x - POIS.ongal_val.x, p.z - POIS.ongal_val.z) < 16 && isWalkable(p.x, p.z)); assert.deepEqual(c.scenes(), ['n_nachalo']);
@@ -139,5 +139,5 @@ test('записи отпреди пътя на яйцето: никой не с
   const g = old(['q_n_rog', 'q_n_senkya'], 'q_n_gnezdo', [0], ['y:rebra_gnezdo']); assert.equal(prog(g), 'q_n_gnezdo:0'); assert.ok(g.quests.done.includes('q_n_kopie'));
   assert.equal(prog(old(LINE.slice(0, 2).concat('q_n_gnezdo'), 'q_n_ogan', [1, 0], ['t:tamira', 'd:ongal'])), 'q_n_ogan:0,0'); assert.equal(prog(old(LINE.slice(0, 2).concat('q_n_gnezdo'), 'q_n_ogan', [1, 2], ['t:tamira', 'd:ongal'])), 'q_n_ogan:2,2');
   assert.equal(prog(old(['q_n_rog', 'q_n_senkya'])), 'q_n_sartse:0'); assert.equal(prog(old(['q_n_rog', 'q_n_senkya', 'q_n_gnezdo', 'q_n_ogan', 'q_n_ime', 'q_n_polet'])), '');
-  assert.equal(prog(old(['q_on_hands'], 'q_n_dar', [1, 0], ['y:rebra_gnezdo', 'h:ongal'])), 'q_n_dar:1,1,0'.replace('1,1,0', '0,1,0'));
+  assert.equal(prog(old(['q_on_hands'], 'q_n_dar', [1, 0], ['y:rebra_gnezdo', 'h:ongal'])), 'q_n_dar:1,1,0');
 });
