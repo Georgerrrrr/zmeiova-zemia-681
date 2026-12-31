@@ -8,13 +8,20 @@ const S = Math.sin, C = Math.cos, R = Math.random, clamp = (x, a, b) => (x < a ?
 const K = 3.1, ZM = BEASTS.zmey, B = ZM.def.ix, HK = 1.32, EYE = [0.0635 * HK, 0.028 * HK, 0.120 * HK], NEST = KOPIE, STEP = new Set(['kopie', 'take']);
 const AT = { x: NEST.x - 0.9, y: NEST.y - 1.75, z: NEST.z - 3.3, yaw: Math.PI / 2 }; // тялото е зад гнездото, шията обикаля от изток, опашката от запад
 
+const ER = 0.031 * HK;
+/** Окото: златен ирис с нишки и тясна зеница; центърът на картината гледа към +z. */
+function irisTex() {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256; const g = c.getContext('2d'), x = 128 + 256, y = 128; g.fillStyle = '#1a0805'; g.fillRect(0, 0, 512, 256); const r = g.createRadialGradient(x, y, 6, x, y, 74); r.addColorStop(0, '#fff0a0'); r.addColorStop(0.35, '#ffc22e'); r.addColorStop(0.75, '#d8680f'); r.addColorStop(1, '#3a1206'); g.fillStyle = r; g.beginPath(); g.arc(x, y, 74, 0, 7); g.fill();
+  for (let i = 0; i < 90; i++) { const a = i * 0.0698 + R() * 0.05, b = 26 + R() * 14, e = 52 + R() * 20; g.strokeStyle = i % 3 ? 'rgba(120,40,0,.35)' : 'rgba(255,240,170,.45)'; g.lineWidth = 1 + R() * 1.6; g.beginPath(); g.moveTo(x + C(a) * b, y + S(a) * b); g.lineTo(x + C(a) * e, y + S(a) * e); g.stroke(); }
+  g.fillStyle = '#050102'; g.beginPath(); g.ellipse(x, y, 10, 58, 0, 0, 7); g.fill(); g.fillStyle = '#fffbe8'; g.beginPath(); g.arc(x - 20, y - 26, 8, 0, 7); g.fill(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 export function createMayka({ scene, dragon, vfx, ents, self, shake, cry }) {
-  let M = null, eyeT = 0, low = false; const v = new THREE.Vector3(), m4 = new THREE.Matrix4();
-  const lidMat = new THREE.MeshStandardMaterial({ color: '#5a1c22', roughness: 0.55 }), lidGeo = new THREE.SphereGeometry(0.0235 * HK, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.60), wood = new THREE.MeshStandardMaterial({ color: '#6b4a2c', roughness: 0.8 }), iron = new THREE.MeshStandardMaterial({ color: '#aab0b4', roughness: 0.35, metalness: 0.7 }), cloth = new THREE.MeshStandardMaterial({ color: '#a02a2a', roughness: 0.9, side: THREE.DoubleSide });
+  let M = null, eyeT = 0, low = false; const v = new THREE.Vector3(), m4 = new THREE.Matrix4(), t4 = new THREE.Matrix4(), eu = new THREE.Euler(), w1 = new THREE.Vector3();
+  const lidMat = new THREE.MeshStandardMaterial({ color: '#5a1c22', roughness: 0.55 }), lidGeo = new THREE.SphereGeometry(ER * 1.12, 22, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), ballGeo = new THREE.SphereGeometry(ER, 26, 18), iris = irisTex(), ballMat = new THREE.MeshStandardMaterial({ map: iris, emissiveMap: iris, emissive: '#ffffff', emissiveIntensity: 0.55, roughness: 0.12 }), wood = new THREE.MeshStandardMaterial({ color: '#6b4a2c', roughness: 0.8 }), iron = new THREE.MeshStandardMaterial({ color: '#aab0b4', roughness: 0.35, metalness: 0.7 }), cloth = new THREE.MeshStandardMaterial({ color: '#a02a2a', roughness: 0.9, side: THREE.DoubleSide });
   /** Ромейското копие: дръжка, железен връх и червено парче плат. Дължините са в метри. */
   function lance() { const g = new THREE.Group(), a = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 2.5, 8).translate(0, 1.05, 0), wood), b = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.42, 6).rotateX(Math.PI).translate(0, -0.36, 0), iron), c = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.24, 4, 1).translate(0.27, 1.95, 0), cloth); g.add(a, b, c); g.traverse((q) => { q.castShadow = true; }); g.cloth = c; return g; }
   function make() {
-    const d = dragon(scene, K); d.m.position.set(AT.x, AT.y, AT.z); d.m.rotation.set(0, AT.yaw, 0); d.m.castShadow = true; const lids = [1, -1].map((s) => { const l = new THREE.Mesh(lidGeo, lidMat); l.matrixAutoUpdate = false; l.frustumCulled = false; l.s = s; d.m.add(l); return l; }), k = lance(); scene.add(k);
+    const d = dragon(scene, K); d.m.position.set(AT.x, AT.y, AT.z); d.m.rotation.set(0, AT.yaw, 0); d.m.castShadow = true; const lids = [1, -1].map((s) => { const l = new THREE.Mesh(lidGeo, lidMat); l.matrixAutoUpdate = false; l.frustumCulled = false; l.s = s; d.m.add(l); const b = l.ball = new THREE.Mesh(ballGeo, ballMat); b.matrixAutoUpdate = false; b.frustumCulled = false; d.m.add(b); return l; }), k = lance(); scene.add(k);
     M = { d, lids, k, t: 0, open: 0, wake: 0, free: state.me?.put?.k === 'take' ? 9 : -1, growl: 0, away: -1, br: 0, pull: 0, drop: 0, fall: null }; if (M.free > 0) k.visible = false;
   }
   function drop() { if (!M) return; scene.remove(M.k); M.k.traverse((q) => q.geometry?.dispose()); M.d.drop(); M = null; }
@@ -31,7 +38,7 @@ export function createMayka({ scene, dragon, vfx, ents, self, shake, cry }) {
       const hurt = c * (1 - 0.5 * o.eased); P.addE(B.waR, 0, 0.30 * hurt, -0.42 * hurt); P.addE(B.wbR, 0, -0.35 * hurt, 0.30 * hurt + 0.03 * S(st.t * 7) * o.growl); // раненото крило е отпуснато над ръба
     }
     if (w > 0) for (const n of ['uFL', 'uFR', 'uRL', 'uRR']) P.addE(B[n], (n[1] === 'R' ? 1.15 : 0.95) * w, 0, 0); P.solve(); d.h.fx[9] = 0.35 + 1.5 * o.open; d.h.flush();
-    for (const l of M.lids) { m4.fromArray(P.w, B.h0 * 16); l.matrix.copy(m4).multiply(new THREE.Matrix4().makeTranslation(l.s * EYE[0], EYE[1], EYE[2])).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(Math.PI / 2 - 0.15 - 1.75 * o.open, l.s * 0.5 * 0, -l.s * 1.05 * (1 - 0.5 * o.open), 'YXZ'))); l.matrixWorldNeedsUpdate = true; }
+    for (const l of M.lids) { m4.fromArray(P.w, B.h0 * 16).multiply(t4.makeTranslation(l.s * EYE[0], EYE[1], EYE[2])); l.ball.matrix.copy(m4).multiply(t4.makeRotationFromEuler(eu.set(0.10, l.s * (1.05 - 0.30 * o.open), 0, 'YXZ'))); l.matrix.copy(m4).multiply(t4.makeRotationFromEuler(eu.set(Math.PI / 2 - 1.72 * o.open, l.s * 1.05, 0, 'YXZ'))); l.matrixWorldNeedsUpdate = l.ball.matrixWorldNeedsUpdate = true; }
   }
   const world = (bone, x, y, z, out) => { M.d.h.pose.point(bone, x, y, z, out); return out.multiplyScalar(K).applyEuler(M.d.m.rotation).add(M.d.m.position); };
   function update(dt, cam) {
@@ -44,8 +51,8 @@ export function createMayka({ scene, dragon, vfx, ents, self, shake, cry }) {
     // копието стои в крилото, потрепва с дъха ѝ; като го теглиш, излиза; после пада до гнездото
     if (M.k.visible) { if (f < 0) { world(B.wbR, -0.30, 0.02, 0.0, v); M.k.position.copy(v); M.k.position.y += 0.15 + 0.55 * M.pull * (holding ? Math.min(1, (state.serverTime() - q.h) / KOPIE.hold) : 0) + 0.02 * S(M.t * 25) * M.pull; M.k.rotation.set(0.42 + 0.02 * S(M.t * 1.2), 0.3, -0.30); M.fall = null; } else { const F = M.fall ||= { vy: 2.2, x: 0 }; F.vy -= 9.8 * dt; M.k.position.y += F.vy * dt; M.k.position.z += dt * 1.6; M.k.rotation.x += dt * 2.2; if (M.k.position.y < NEST.y - 5) M.k.visible = false; } M.k.cloth.rotation.y = 0.3 * S(M.t * 2.1); }
     // дъхът: топла пара от ноздрите, която разбутва мъглата към играча
-    M.br -= dt; if (M.br < 0 && M.away < 0) M.br = M.open > 0.5 ? 2.6 : 3.8; if (M.br > (M.open > 0.5 ? 1.7 : 2.6) && near < 60 && M.away < 0) for (let i = dt * (low ? 8 : 22) + R(); i >= 1; i--) for (const s of [1, -1]) { world(B.h0, s * 0.03 * HK, 0.012, 0.365 * HK, v); const x = v.x, y = v.y, z = v.z; world(B.h0, s * 0.05 * HK, -0.01, 0.62 * HK, v); const l = 2.4 / (v.distanceTo(m4.elements ? new THREE.Vector3(x, y, z) : v) || 1); vfx.emit(x, y, z, (v.x - x) * l, (v.y - y) * l + 0.25, (v.z - z) * l, vfx.SP.smoke, '#e9e2d6', 0.14, 1.5, 1.7, { add: 0, a: 0.26, drag: 1.1 }); }
+    M.br -= dt; if (M.br < 0 && M.away < 0) M.br = M.open > 0.5 ? 2.6 : 3.8; if (M.br > (M.open > 0.5 ? 1.7 : 2.6) && near < 60 && M.away < 0) for (let i = dt * (low ? 8 : 22) + R(); i >= 1; i--) for (const s of [1, -1]) { world(B.h0, s * 0.03 * HK, 0.012, 0.365 * HK, v); const x = v.x, y = v.y, z = v.z; world(B.h0, s * 0.05 * HK, -0.01, 0.62 * HK, v); const l = 2.4 / (v.distanceTo(w1.set(x, y, z)) || 1); vfx.emit(x, y, z, (v.x - x) * l, (v.y - y) * l + 0.25, (v.z - z) * l, vfx.SP.smoke, '#cfc4bc', 0.10, 1.1, 1.6, { add: 0, a: 0.085, drag: 1.1 }); }
     if (hd < 12 && M.growl > 1.2 && !low) shake(0.10);
   }
-  return { update, setQuality(q) { if ((q === 'low') !== low) { low = q === 'low'; drop(); } }, get on() { return !!M; }, get eyeT() { return M?.wake && M.away < 0 ? eyeT : 99; }, eye(out) { return M && world(B.h0, 0, EYE[1], EYE[2], out); } };
+  return { update, setQuality(q) { if ((q === 'low') !== low) { low = q === 'low'; drop(); } }, get on() { return !!M; }, get eyeT() { return M?.wake && M.away < 0 ? eyeT : 99; }, eye(out) { return M && world(B.h0, -EYE[0], EYE[1], EYE[2], out); } };
 }
