@@ -7,9 +7,9 @@ function ezik() { // езикът идва от поканата, после о�
   document.documentElement.lang = l; document.title = l === 'en' ? '681: Land of Dragons' : '681: Земя на змейове'; return TEXT[l];
 }
 async function zaredi(files, main) {
-  const T = ezik(), text = document.getElementById('boot-text'), bar = document.querySelector('#boot i'), all = files.reduce((n, f) => n + f[1], 0), mb = (n) => (n / 1e6).toFixed(1); let got = 0, shown = -1;
+  const T = ezik(), text = document.getElementById('boot-text'), bar = document.querySelector('#boot i'), all = files.reduce((n, f) => n + f[1], 0), wire = files.reduce((n, f) => n + f[2], 0), /* толкова идват по мрежата, свити */ mb = (n) => (n / 1e6).toFixed(1); let got = 0, shown = -1;
   bar.classList.add('live'); bar.setAttribute('role', 'progressbar');
-  const paint = () => { const p = Math.min(100, Math.floor(got / all * 100)); if (p === shown) return; shown = p; bar.style.setProperty('--p', p + '%'); bar.setAttribute('aria-valuenow', p); text.textContent = T[0].replace('{p}', p).replace('{a}', mb(Math.min(got, all))).replace('{b}', mb(all)); };
+  const num = (n) => T === TEXT.bg ? n.replace('.', ',') : n, paint = () => { const p = Math.min(100, Math.floor(got / all * 100)); if (p === shown) return; shown = p; bar.style.setProperty('--p', p + '%'); bar.setAttribute('aria-valuenow', p); text.textContent = T[0].replace('{p}', p).replace('{a}', num(mb(Math.min(got / all, 1) * wire))).replace('{b}', num(mb(wire))); };
   async function one([url]) {
     for (let n = 0; ; n++) {
       let mine = 0; try { const r = await fetch(url); if (!r.ok) throw new Error(r.status); const s = r.body.getReader(); for (;;) { const { done, value } = await s.read(); if (done) return; mine += value.length; got += value.length; paint(); } }
