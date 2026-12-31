@@ -5,6 +5,7 @@ import { POIS } from '../../../shared/geo.js';
 import { h, fill, btn, ico, svgEl, setText, setShown, setAttr } from '../dom.js';
 import { STEPS, litse } from '../zmeyche.js';
 import { poiName } from '../names.js';
+import { createRod } from '../rod.js';
 import { T } from '../../i18n/index.js';
 
 const NAKIT = { d_sledi: ['claw', '#d8c0a0'], d_kamacheta: ['leaf', '#8fc45a'], d_oblatsi: ['feather', '#f2efe6'], d_pazach: ['thread', '#e0523e'], d_patishta: ['horse', '#c9ced6'], d_ritam: ['bell', '#ffd35a'], d_vartove: ['ring', '#b8b2a6'], d_ogledalo: ['pearl', '#6fb4f0'], d_bilki: ['herb', '#7fcf7a'], d_ehoto: ['horn', '#e6d3a8'], d_smelost: ['fang', '#f4ead2'], d_svatba: ['daisy', '#ffe08a'], d_granitsi: ['oak', '#a8c05a'], d_grea: ['gem', '#f5a13a'], d_vrah: ['feather_eagle', '#c79a6a'] };
@@ -17,7 +18,7 @@ const GAP = 1600; // сървърът приема една грижа на 1,5 
 export const zmeyche = {
   id: 'zmeyche', title: T('Моето змейче'), icon: 'dragon', cls: 'w-zmey', snd: 'open',
   build(ctx) {
-    const { state, net } = ctx, z = () => state.me?.zmeyche; let pv = null, gen = 0, busy = 0, tray = false, pick = null, sigs = {}, noteT = 0;
+    const { state, net } = ctx, z = () => state.me?.zmeyche; let pv = null, two = false, gen = 0, busy = 0, tray = false, pick = null, sigs = {}, noteT = 0;
     const once = (k, v, f) => { v = JSON.stringify(v); if (sigs[k] !== v) { sigs[k] = v; f(); } };
     // ---------- змейчето ----------
     const nameT = h('span'), name = h('button', { class: 'zmname', title: T('Смени името'), onclick: () => ctx.open('ime') }, nameT, svgEl('<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 20L5 15.500L16 4.500L19.500 8L8.500 19Z"/></svg>'));
@@ -61,8 +62,11 @@ export const zmeyche = {
       once('tray', [L, q.nakit], () => { fill(trayEl, L.length ? L.map((k) => h('button', { class: 'zmn' + (k === q.nakit ? ' on' : ''), 'aria-pressed': String(k === q.nakit), onclick: () => net.send({ t: 'zmeyche', op: 'nakit', id: k === z()?.nakit ? null : k }) }, nakitIco(k), h('span', null, DNI[k].nakit))) : h('p', null, T('Още няма украси. Всяко приключение носи по една за спомен.'))); fill(worn, q.nakit ? nakitIco(q.nakit) : null); worn.title = q.nakit && Object.hasOwn(DNI, q.nakit) ? DNI[q.nakit].nakit : ''; });
       setShown(worn, !!q.nakit && !tray);
     }
+    // ---------- втората страница: побратимите. Само в официалния свят (rod не е null) ----------
+    const rod = createRod(ctx, () => pv?.shot(1000)), flip = h('button', { class: 'zmflip', hidden: true, onclick: () => { two = !two; tray = false; render(); if (two) rod.open(); } });
+    function pageR() { const on = !!state.me?.rod; if (!on) two = false; setShown(flip, on); setText(flip, two ? T('Змейчето') : T('Побратими')); setShown(first, !two); setShown(rod.el, two); if (two) rod.render(); }
     function render() {
-      const q = z(); if (!q) return ctx.close('zmeyche'); setText(nameT, q.name || T('Дай му име')); setAttr(box, 'aria-label', q.name || T('Твоето змейче'));
+      const q = z(); if (!q) return ctx.close('zmeyche'); pageR(); setText(nameT, q.name || T('Дай му име')); setAttr(box, 'aria-label', q.name || T('Твоето змейче'));
       once('nrav', q.nrav, () => { const L = (q.nrav || []).filter((k) => Object.hasOwn(NRAVI, k)).map((k) => NRAVI[k]); fill(nrav, L[0] ? [h('b', null, L.map((n) => n.name).join(' · ')), h('span', null, L[0].text)] : h('span', null, T('Тепърва се опознавате. Гледа те и се учи от теб.'))); });
       setText(treat, q.hrana ? q.hrana : ''); setShown(treat, !!q.hrana); roadR(q); dayR(q); trayR(q); pv?.days(q.days | 0);
     }
@@ -70,12 +74,13 @@ export const zmeyche = {
       const q = z(), my = ++gen; once('wait', q.tint + '/' + q.stage, () => fill(wait, litse(q.tint, q.stage)));
       import('../../render/zmeyche-preview.js').then((m) => { if (my !== gen) return; pv = m.zmeychePreview(box, { tint: q.tint, days: q.days | 0, quality: state.settings.quality, small: !!state.isTouch, onTap: () => care('gali'), headroom: () => (head.offsetWidth < stage.clientWidth ? 0 : head.offsetHeight + 6), onReady: () => { if (my === gen) box.classList.add('ready'); } }); }).catch((e) => console.warn('[ui] без живо змейче:', e.message)); // остава рисуваното лице
     }
+    const first = h('div', { class: 'zmbody' }, stage, acts, h('div', { class: 'zmside scroll' }, h('section', null, road, roadT), day)), all = h('div', { class: 'zmall' }, first, rod.el);
     return {
-      el: h('div', { class: 'zmbody' }, stage, acts, h('div', { class: 'zmside scroll' }, h('section', null, road, roadT), day)),
-      open() { if (pv) return render(); tray = false; pick = null; setShown(note, false); render(); if (z()) live(); },
+      el: all,
+      open() { if (!flip.isConnected) all.closest('.win').querySelector('.wh h2').after(flip); if (pv) return render(); two = false; tray = false; pick = null; setShown(note, false); render(); if (z()) live(); },
       close() { gen++; pv?.dispose(); pv = null; box.classList.remove('ready'); clearTimeout(noteT); motes.textContent = ''; },
-      back() { if (!tray) return false; tray = false; render(); return true; },
-      refresh(k) { if (k.has('zmeyche') || k.has('den')) render(); },
+      back() { if (!tray && !two) return false; tray = two = false; render(); return true; },
+      refresh(k) { if (k.has('zmeyche') || k.has('den') || k.has('rod')) render(); },
     };
   },
 };

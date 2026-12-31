@@ -27,6 +27,13 @@ function make() {
   }
   /** Черупката на главата е само първия ден, както в света. */
   const stage = () => Object.values(ETAPI).reduce((a, e) => (days >= e.day ? Math.max(a, e.stage) : a), 0), shell = () => { if (geo) geo.setDrawRange(0, days > 1 ? geo.userData.shell : Infinity); };
+  /** Леко отгоре, от очите на героя; top: колко точки отгоре са за името. */
+  function aim(hh, over) { const half = Math.tan(cam.fov * Math.PI / 360), top = Math.min(hh * 0.4, over), need = 1.82 * hh / (hh - top), H = Math.max(need, 1.72 / cam.aspect), d = H / (2 * half), y = -0.16 + H / 2 - (H - need) * 0.35; cam.position.set(0, y + d * 0.36, d * 0.94); cam.lookAt(0, y, 0); }
+  /** Снимка n×n с прозрачен фон за картичката или null, ако моделът още не е тук. */
+  function shot(n) {
+    if (!m || lost) return null; const pr = r.getPixelRatio(), c = document.createElement('canvas'); c.width = c.height = n; const p = petState(0.4); p.calm = true; p.sit = 1; p.blinkT = 9; p.look = 9; p.lookY = 0.16; p.joy = 0.12; for (let i = 0; i < 40; i++) m.pet(m.pose, p, 0.03);
+    m.pose.solve(); m.flush(); m.mesh.rotation.y = YAW; r.setPixelRatio(1); r.setSize(n, n, false); cam.aspect = 1; cam.updateProjectionMatrix(); aim(n, 0); drawPreview(r, () => r.render(s, cam)); c.getContext('2d').drawImage(canvas, 0, 0); r.setPixelRatio(pr); canvas.width = 1; return c;
+  }
   function loop(t) {
     if (!on) return; raf = requestAnimationFrame(loop); const dt = Math.min(0.1, (t - last) / 1000); if (dt < (slow ? 0.030 : 0.014)) return; last = t; const w = canvas.clientWidth, hh = canvas.clientHeight; if (lost || !m || !w || !hh) return;
     const pr = r.getPixelRatio(); if (Math.abs(canvas.width - w * pr) > 1 || Math.abs(canvas.height - hh * pr) > 1) { r.setSize(w, hh, false); cam.aspect = w / hh; cam.updateProjectionMatrix(); }
@@ -34,7 +41,7 @@ function make() {
     const near = t - seen < 2500; st.lookY = damp(st.lookY, clamp((near ? lookX * 0.8 : 0) - yaw * 0.7, -0.9, 0.9), 5, dt); st.lookP = damp(st.lookP, near ? clamp(lookY * 0.3 - 0.10, -0.35, 0.25) : -0.10, 5, dt);
     st.joy = damp(st.joy, joy > 0 ? 0.6 : love > 0 ? 0.3 : 0, 7, dt); st.sit = damp(st.sit, joy > 0 ? 0 : 1, 4, dt); st.lean = damp(st.lean || 0, love > 0 ? 1 : 0, 5, dt); st.open = chew > 0 ? 0.5 + 0.5 * Math.sin(t / 70) : damp(st.open, 0, 9, dt);
     const e = stage(), me = globalThis.__game?.state?.me?.zmeyche; st.et = damp(st.et, e, 2.5, dt); dress(m, e, me?.nakit || null, m.mesh.material); gotovoPose(m.pose, st, dt); m.pose.solve(); m.flush(); m.mesh.rotation.y = yaw;
-    const half = Math.tan(cam.fov * Math.PI / 360), top = headroom ? Math.min(hh * 0.4, headroom()) : 0, need = 1.012 * tallOf(st.et) * hh / (hh - top), H = Math.max(need, 1.72 / cam.aspect), d = H / (2 * half), y = -0.16 + H / 2 - (H - need) * 0.35; cam.position.set(0, y + d * 0.36, d * 0.94); cam.lookAt(0, y, 0); /* леко отгоре, от очите на героя */ drawPreview(r, () => r.render(s, cam)); if (onReady) { const f = onReady; onReady = null; f(); }
+    aim(hh, headroom ? headroom() : 0); /* леко отгоре, от очите на героя */ drawPreview(r, () => r.render(s, cam)); if (onReady) { const f = onReady; onReady = null; f(); }
   }
   // ---------- ръката: поглед след нея, завъртане с влачене, докосване = погалване ----------
   const at = (e) => { const b = canvas.getBoundingClientRect(); lookX = clamp(((e.clientX - b.left) / b.width - 0.5) * 2, -1, 1); lookY = clamp(((e.clientY - b.top) / b.height - 0.45) * 2, -1, 1); seen = performance.now(); };
@@ -49,12 +56,12 @@ function make() {
       const k = [o.tint, o.quality, !!o.small].join(); if (k !== key) { key = k; build(o).catch((e) => { key = ''; console.warn('Змейче', e.message); }); } else shell(); last = performance.now(); cancelAnimationFrame(raf); raf = requestAnimationFrame(loop);
     },
     stop() { on = false; pts.clear(); cancelAnimationFrame(raf); canvas.remove(); },
-    act(k) { if (k === 'gali') love = Math.max(love, 2.6); else if (k === 'hrani') chew = 1.5; else joy = 1.9; },
+    shot, act(k) { if (k === 'gali') love = Math.max(love, 2.6); else if (k === 'hrani') chew = 1.5; else joy = 1.9; },
     free() { gen++; if (m) { m.dispose(); geo.dispose(); } r.dispose(); r.forceContextLoss(); },
   };
 }
 /** Отваря змейчето в кутията box. o: tint, days, quality, small (телефон), onTap(e), onReady(), headroom(): колко точки отгоре са за името. */
 export function zmeychePreview(box, o) {
   if (one) clearTimeout(one.t); else one = { v: make(), t: 0 }; const mine = one, v = mine.v; box.append(v.canvas); v.start(o);
-  return { act: v.act, days: v.days, dispose() { v.stop(); mine.t = setTimeout(() => { if (one === mine) one = null; v.free(); }, REST_MS); } };
+  return { act: v.act, shot: v.shot, days: v.days, dispose() { v.stop(); mine.t = setTimeout(() => { if (one === mine) one = null; v.free(); }, REST_MS); } };
 }

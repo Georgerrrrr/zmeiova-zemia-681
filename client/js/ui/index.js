@@ -21,6 +21,7 @@ import { look, inspect } from './win/look.js';
 import { ime } from './win/ime.js';
 import { zmeyche } from './win/zmeyche.js';
 import { createMig } from './zmeyche.js';
+import { createSpomen } from './spomen.js';
 import { createPlayerMenu } from './playermenu.js';
 import map from './win/map.js';
 import { T } from '../i18n/index.js';
@@ -114,7 +115,7 @@ export function createUI({ root, state, bus, net, actions }) {
 
   // ---------- обновяване ----------
   function mark(keys) { for (const k of keys) pending.add(k); hud.dirty(keys); }
-  const front = createLogin(ctx), hud = createHud(ctx); ctx.layout = hud.layout; createMig(ctx); root.append(hud.el, layer, front.el, createAppUpdate(ctx), createLinkCard(ctx), ctx.pmenu.el, ctx.tips.el);
+  const front = createLogin(ctx), hud = createHud(ctx); ctx.layout = hud.layout; createMig(ctx); createSpomen(ctx); root.append(hud.el, layer, front.el, createAppUpdate(ctx), createLinkCard(ctx), ctx.pmenu.el, ctx.tips.el);
   bus.on('self', (k) => mark(Array.isArray(k) ? k : Object.keys(k || {}))); bus.on('phase', () => { modal?.(); for (const k of [...open]) close(k, true); });
   bus.on('msg:npc', (m) => openW('npc', m)); 
   // Плячка: списъкът идва след lootOpen и след всяко взимане; закъснял отговор за вече затворен труп не отваря прозореца пак.
