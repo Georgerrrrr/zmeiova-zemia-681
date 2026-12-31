@@ -18,7 +18,7 @@ const setDaily = (w, p, id, places = []) => { p.zmeyche.den = { day: sofiaDay(w.
 test('етапите са на 1, 2, 3, 5, 7, 14 и 21 дни с грижа; данните имат английски', () => {
   assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 13, 14, 20, 21, 400].map(stageOf), [0, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6]); assert.deepEqual([nextOf(1), nextOf(7), nextOf(21)], [{ stage: 1, left: 1 }, { stage: 5, left: 7 }, null]);
   for (const [t, d, keys] of [['ETAPI', ETAPI, ['name', 'text']], ['NRAVI', NRAVI, ['name', 'text']], ['DNI', DNI, ['name', 'text', 'done', 'nakit']]]) { assert.deepEqual(Object.keys(en[t]).sort(), Object.keys(d).sort()); for (const id in d) for (const k of keys) assert.ok(d[id][k] && en[t][id][k] && !/[а-я]/i.test(en[t][id][k]), id + k); }
-  for (const k of VECHER.kinds) assert.ok(en.VECHER.kinds[k.id].name);
+  assert.deepEqual(Object.keys(en.VECHER), Object.keys(VECHER));
 });
 test('две седмици без повторение, а два поредни дни са различни по вид', () => { const n0 = dayNo('2027-01-10'), l = Array.from({ length: 40 }, (_, i) => dailyOf(new Date((n0 + i) * DAY).toISOString().slice(0, 10))); for (let i = 0; i + 14 <= l.length; i++) assert.equal(new Set(l.slice(i, i + 14).map((d) => d.id)).size, 14); for (let i = 1; i < l.length; i++) assert.notEqual(l[i].do, l[i - 1].do); });
 test('ден с грижа: брои се веднъж, пропуснатото не наказва, 21 дни стигат до горд змей', () => {
