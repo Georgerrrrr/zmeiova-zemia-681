@@ -36,7 +36,8 @@ export function createDoor({ ask, fetch: get = (...a) => fetch(...a), cache = ()
   const where = () => (now() - at < (home ? hold : 5e3) ? home : (asking ||= ask('').then(fresh, () => null).finally(() => { asking = null; })));
   const say = (text, status, h) => new Response(text, { status, headers: { ...SAFE, 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...h } }), sleep = () => say('681', 503, { 'Retry-After': '60' });
   /** Само познатите заглавки; всичко друго от сървъра или от тунела остава тук. */
-  function clean(r, more) { const h = new Headers(SAFE); for (const k of DOWN) { const v = r.headers.get(k); if (v) h.set(k, v); } if (!h.has('content-encoding') && r.headers.has('content-length')) h.set('content-length', r.headers.get('content-length')); for (const k in more) h.set(k, more[k]); return new Response(r.status === 304 ? null : r.body, { status: r.status, headers: h }); }
+  function head(r) { const h = new Headers(SAFE); for (const k of DOWN) { const v = r.headers.get(k); if (v) h.set(k, v); } if (!h.has('content-encoding') && r.headers.has('content-length')) h.set('content-length', r.headers.get('content-length')); return h; }
+  const clean = (r) => new Response(r.status === 304 ? null : r.body, { status: r.status, headers: head(r) });
   const send = (h, path, o = {}) => get(h.url + path, { ...o, redirect: 'manual' });
   /** Малък отговор: чете се цял и не минава, ако издава адреса. */
   async function small(h, r, max) { const t = (await r.text()).slice(0, max + 1); return t.length > max || t.toLowerCase().includes(new URL(h.url).hostname) ? null : t; }
@@ -73,8 +74,8 @@ export function createDoor({ ask, fetch: get = (...a) => fetch(...a), cache = ()
       }
       const tag = req.headers.get('If-None-Match'), r = await send(h, p === '/igra/world' ? '/world' : p, tag ? { headers: { 'If-None-Match': tag } } : {});
       if (r.status === 304 && tag) return clean(r); const t = r.status === 200 ? await small(h, r, 100000) : (r.body?.cancel(), null); if (t === null || !t.includes(p === '/igra/' ? 'id="boot"' : '"id"')) return p === '/igra/' ? new Response(asleep(langOf(req)), { status: 503, headers: PAGE }) : sleep();
-      const c = clean(r); c.headers.delete('content-encoding'); c.headers.delete('content-length'); c.headers.delete('vary'); return new Response(req.method === 'HEAD' ? null : t, { headers: c.headers });
-    } catch (e) { console.log('вратата:', e?.name); return p === '/igra/' ? new Response(asleep(langOf(req)), { status: 503, headers: PAGE }) : sleep(); }
+      const o = head(r); for (const k of ['content-encoding', 'content-length', 'vary']) o.delete(k); return new Response(req.method === 'HEAD' ? null : t, { headers: o });
+    } catch (e) { console.log('вратата:', e?.message); return p === '/igra/' ? new Response(asleep(langOf(req)), { status: 503, headers: PAGE }) : sleep(); }
   }
   return { invite, game, picture: () => new Response(picture, { headers: { ...SAFE, 'Content-Type': 'image/webp', 'Cache-Control': 'public, max-age=31536000, immutable' } }) };
 }
