@@ -108,9 +108,13 @@ export const SCENES = {
   n_izlyupvane() {
     const y = Math.max(0, heightAt(OGAN.x, OGAN.z)), p = state.pos; let a = Math.atan2(p.x - OGAN.x, p.z - OGAN.z); if (Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 0.6) a = 4.7; a = (a + Math.PI * 2) % (Math.PI * 2); if (a < 4.2 || a > 6.0) a = a > 1.95 && a < 4.2 ? 4.2 : 6.0; /* откъм юртите огънят е нисък и нищо не закрива яйцето */ const at = (d, h, w = 0) => [OGAN.x + Math.sin(a + w) * d, Math.max(y, heightAt(OGAN.x + Math.sin(a + w) * d, OGAN.z + Math.cos(a + w) * d)) + h, OGAN.z + Math.cos(a + w) * d], c = (h) => [OGAN.x, y + h, OGAN.z];
     return {
-      len: 9, day: [0.82, 0.84], hold: true, lines: [], ease: 0.05, ks: [0, 0.16, 0.36, 0.56, 0.90, 1],
-      eye: [at(2.5, 1.05, 0.7), at(1.75, 0.66, 0.55), at(1.22, 0.52, 0.36), at(1.16, 0.56, 0.14), at(1.34, 0.50, 0.03), END], look: [c(0.32), c(0.28), c(0.32), c(0.49), c(0.43), END],
-      tick: (dt, t, ents) => ents.setSelfHidden?.(state.me?.id, t < 8),
+      len: 9.6, day: [0.82, 0.84], hold: true, lines: [],
+      shots: [ // приближаване към яйцето; после на височината на очите му, право в тях; накрая назад към героя
+        { to: 6.5, ease: 0.05, ks: [0, 0.22, 0.50, 0.78, 1], eye: [at(2.5, 1.05, 0.7), at(1.75, 0.66, 0.55), at(1.22, 0.52, 0.36), at(1.16, 0.56, 0.14), at(1.24, 0.54, 0.05)], look: [c(0.32), c(0.28), c(0.32), c(0.49), c(0.46)] },
+        { to: 9.0, ease: 0.2, eye: [at(1.18, 0.46, 0.04), at(0.98, 0.43, 0)], look: [c(0.37), c(0.38)] },
+        { to: 9.6, ease: 0.2, eye: [at(0.98, 0.43, 0), END], look: [c(0.38), END] },
+      ],
+      tick: (dt, t, ents) => ents.setSelfHidden?.(state.me?.id, t < 9.2),
       start: (ents) => { ents.setSelfHidden?.(state.me?.id, true); ents.stage.hatch({ yaw: a, tint: state.me?.zmeyche?.tint | 0 }); }, stop: (ents) => { ents.stage.hatchEnd(); ents.setSelfHidden?.(state.me?.id, false); },
       after: () => { if (state.me?.zmeyche && !state.me.zmeyche.name) bus.emit('zmeycheIme'); },
     };

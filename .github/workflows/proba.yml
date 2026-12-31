@@ -24,13 +24,15 @@ jobs:
           npm --prefix desktop version --no-git-tag-version 0.0.$GITHUB_RUN_NUMBER
           (cd desktop && npx electron-builder --win --publish never -c electron-builder.proba.yml)
           ls -la dist/proba
+      - uses: actions/upload-artifact@v4
+        with: { name: 681-PROBA-Windows, path: dist/proba/681-PROBA-*.exe, retention-days: 14, compression-level: 0, if-no-files-found: error }
       - name: Пуска се и се играе
         shell: bash
+        timeout-minutes: 25
+        env: { PROBA_DAYS: '3' } # всичките 21 дни през софтуерна картина не се побират в час; етапите ги пазят тестовете за дните
         run: |
           npm install --no-save --no-package-lock playwright-core
           node tools/ci/proba-check.mjs dist/proba/681-PROBA-0.0.$GITHUB_RUN_NUMBER.exe
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: proba-snimki, path: dist/ci/*, retention-days: 14, if-no-files-found: ignore }
-      - uses: actions/upload-artifact@v4
-        with: { name: 681-PROBA-Windows, path: dist/proba/681-PROBA-*.exe, retention-days: 14, compression-level: 0, if-no-files-found: error }

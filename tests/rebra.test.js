@@ -18,3 +18,12 @@ test('обитатели, тайна и ребра са на място', () => 
   const L = planSpawns({ MOBS, POIS, ...W }).filter((s) => s.def.id === 'rebra_rak'); assert.equal(L.length, MOBS.rebra_rak.count); for (const s of L) assert.ok(W.isWalkable(s.x, s.z));
   assert.equal(W.RESOURCE_NODES.filter((n) => n.type === 'torbichka').length, 1); assert.ok(W.waterAt(TAYNA.x, TAYNA.z) - W.heightAt(TAYNA.x, TAYNA.z) < 1); assert.equal(RIBS.length, 15);
 });
+test('под падналото ребро никой не се запъва, а бордът на гнездото спира тичащия, но не входа и плуващия отдолу', () => {
+  const G = GNEZDO, F = FALLEN; for (const dt of [1 / 60, 0.05, 0.2]) {
+    const run = (b, a, v, sec) => { for (let i = 0; i < sec / dt; i++) step(b, Math.sin(a) * v, Math.cos(a) * v, dt); return b; };
+    for (let x = F.x - 1; x <= F.x + 1.6; x += 0.2) { const z = -3909.2, b = run({ x, z, y: W.heightAt(x, z), vy: 0, grounded: true, swimming: false }, 0, 5, 1.5); assert.ok(b.z > z + 1.5, `запъва се при ${x.toFixed(1)}, dt ${dt.toFixed(3)}: ${b.z.toFixed(2)}`); }
+    const door = Math.atan2(F.x - F.x1, F.z - F.z1); for (let k = 0; k < 48; k++) { const a = k / 48 * Math.PI * 2, off = Math.abs(Math.atan2(Math.sin(a - door), Math.cos(a - door))); if (off < 0.5) continue; const b = run({ x: G.x, z: G.z, y: G.y, vy: 0, grounded: true, swimming: false }, a, 8.5, 0.6); assert.ok(b.y > G.y - 0.4, `пада към ${a.toFixed(2)}, dt ${dt.toFixed(3)}`); }
+    const s = run({ x: G.x - 6, z: G.z, y: W.waterAt(G.x, G.z) - 1.25, vy: 0, grounded: false, swimming: true }, Math.PI / 2, 3, 4); assert.ok(s.x > G.x + 4, 'отдолу се плува');
+    const c = body(F.x, F.z + 1.4); let i = 0; const P = [[F.x, F.z], [F.x1, F.z1], [G.x, G.z]]; for (let t = 0; t < 20 / dt && i < 3; t++) { const dx = P[i][0] - c.x, dz = P[i][1] - c.z, d = Math.hypot(dx, dz); if (d < 0.9) { i++; continue; } step(c, dx / d * 6, dz / d * 6, dt); } assert.equal(i, 3, 'качването, dt ' + dt.toFixed(3));
+  }
+});
