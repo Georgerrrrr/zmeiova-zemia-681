@@ -104,7 +104,7 @@ test('умения и аури', () => {
   }
   for (const i of all(ITEMS)) if (i.potion?.aura) { has(AURAS, i.potion.aura, i.id); used.add(i.potion.aura); }
   for (const t of all(TALENTS)) if (t.proc?.aura) used.add(t.proc.aura);
-  used.add('horo_blessing'); used.add('horo_krag'); assert.equal(AURAS.horo_blessing.duration, 1800); // дава се от хорото на сървъра
+  used.add('horo_blessing'); used.add('horo_krag'); used.add('n_stud'); assert.equal(AURAS.horo_blessing.duration, 1800); // дава се от хорото на сървъра
   for (const u of all(AURAS)) {
     assert.ok(used.has(u.id), `аура без източник: ${u.id}`); assert.ok(u.duration > 0 && u.maxStacks >= 1, u.id);
     for (const k in u.mods || {}) oneOf(k, ['damageDealt', 'damageTaken', 'speed', 'attackSpeed', 'healingDone'], u.id); for (const k in u.add || {}) oneOf(k, ['armor', 'crit', 'power', 'hpRegen', 'block', 'parry'], u.id);
@@ -232,7 +232,7 @@ test('куестове: препратки, изпълнимост, без ци�
       else if (o.kind === 'collect') { has(ITEMS, o.item, q.id); if (o.node) assert.ok(o.what && NODE_TYPES[o.node]?.drops.some((d) => d.item === o.item), q.id); assert.ok(got.has(o.item), q.id); }
       else if (o.kind === 'escort') { has(NPCS, o.npc, q.id); has(MOBS, o.mob, q.id); assert.equal(MOBS[o.mob].behavior, 'escort', q.id); has(POIS, o.to, q.id); assert.ok(!q.main || ['q_on_danube', 'q_ver_koli'].includes(q.id), `${q.id}: сагата не виси на ескорт`); }
       else if (o.kind === 'defend') { has(POIS, o.poi, q.id); assert.equal(o.count, o.waves.length); for (const [m, n] of o.waves.flat()) { has(MOBS, m, q.id); assert.ok(n > 0 && MOBS[m].behavior === 'hostile' && (q.spine || MOBS[m].level[0] <= q.level + 2), `${q.id}: ${m}`); } } // нивото слиза до героя (ai-defend)
-      else if (['take', 'hatch', 'polet'].includes(o.kind)) has(POIS, o.poi, q.id); else if (o.kind === 'visit') has(POIS, o.poi, q.id); else if (o.kind === 'dive') { has(POIS, o.poi, q.id); has(ITEMS, o.reed, q.id); const { waterAt, heightAt } = WORLD, x = POIS[o.poi].x + o.dx, z = POIS[o.poi].z + o.dz; assert.ok(waterAt(x, z) - heightAt(x, z) > 2, `${q.id}: плитко за гмуркане`); } else if (o.kind === 'talk') has(NPCS, o.npc, q.id); else assert.fail(q.id);
+      else if (['take', 'hatch', 'polet', 'lyuspi', 'sartse', 'kopie', 'toplo'].includes(o.kind)) has(POIS, o.poi, q.id); else if (o.kind === 'visit') has(POIS, o.poi, q.id); else if (o.kind === 'dive') { has(POIS, o.poi, q.id); has(ITEMS, o.reed, q.id); const { waterAt, heightAt } = WORLD, x = POIS[o.poi].x + o.dx, z = POIS[o.poi].z + o.dz; assert.ok(waterAt(x, z) - heightAt(x, z) > 2, `${q.id}: плитко за гмуркане`); } else if (o.kind === 'talk') has(NPCS, o.npc, q.id); else assert.fail(q.id);
     }
     if (q.rewards.choice) { assert.deepEqual(Object.keys(q.rewards.choice).sort(), Object.keys(CLASSES).sort(), q.id); for (const [c, l] of Object.entries(q.rewards.choice)) { assert.equal(new Set(l).size, 2, q.id); for (const i of l) { has(ITEMS, i, q.id); wearable(CLASSES[c], ITEMS[i]); assert.ok(ITEMS[i].slot && ITEMS[i].level <= q.level, `${q.id}: ${i}`); } } }
     if (q.main) for (const r of q.requires) assert.ok(QUESTS[r].main, `${q.id}: сагата зависи от страничен куест ${r}`);
@@ -249,7 +249,7 @@ test('поръки: само убиване, събиране, посещени�
     for (const o of q.objectives) if (o.kind === 'collect') assert.ok(!made.has(o.item) || start.has(o.item), `${q.id}: ${o.item} се изработва`);
     assert.doesNotMatch(q.text, /изработ|построй|занаятите/i, q.id);
   }
-  assert.deepEqual(Object.keys(count).filter((k) => !['dive', 'take', 'hatch', 'polet'].includes(k)).sort(), ['collect', 'defend', 'escort', 'kill', 'talk', 'visit']); assert.ok(count.escort >= 6);
+  assert.deepEqual(Object.keys(count).filter((k) => !['dive', 'take', 'hatch', 'polet', 'lyuspi', 'sartse', 'kopie', 'toplo'].includes(k)).sort(), ['collect', 'defend', 'escort', 'kill', 'talk', 'visit']); assert.ok(count.escort >= 6);
   const regions = new Set();
   for (const q of all(QUESTS)) for (const o of q.objectives) if (o.kind === 'escort') {
     const g = NPCS[o.npc], c = POIS[g.city], to = POIS[o.to], [fx, fz] = o.from; assert.equal(o.npc, q.giver, q.id); regions.add(MOBS[o.mob].regions[0]);

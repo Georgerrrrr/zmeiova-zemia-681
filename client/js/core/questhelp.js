@@ -46,8 +46,8 @@ function mobSpots(ids) {
   return ids.flatMap((id) => areas[id] || []);
 }
 const recipeOf = (item) => Object.values(RECIPES).find((r) => r.out.item === item);
-function spotsOf(o, qid) {
-  if (['visit', 'defend', 'take', 'hatch', 'polet'].includes(o.kind)) { const p = spotOf(o); return p ? [{ x: p.x, z: p.z, r: p.radius || 0 }] : []; }
+function spotsOf(o, qid, n = 0) {
+  if (['visit', 'defend', 'take', 'hatch', 'polet', 'lyuspi', 'sartse', 'kopie', 'toplo'].includes(o.kind)) { const p = spotOf(o, POIS, n); return p ? [{ x: p.x, z: p.z, r: p.radius || 0 }] : []; }
   if (o.kind === 'dive') { const p = POIS[o.poi]; return p ? [{ x: p.x + o.dx, z: p.z + o.dz, r: o.r }] : []; }
   if (o.kind === 'escort') { const on = [...state.ents.values()].some((e) => e.escort === qid && e.owner === state.me.id), p = on ? POIS[o.to] : npcSpot(QUESTS[qid].giver); return p ? [{ x: p.x, z: p.z, r: 0 }] : []; }
   if (o.kind === 'talk') { const p = npcSpot(o.npc); return p ? [p] : []; }
@@ -83,7 +83,7 @@ export function questHelp() {
     if (a.ready) { const p = npcSpot(q.turnIn); if (p) spots = near([p], x, z); }
     else q.objectives.forEach((o, i) => {
       if ((a.progress?.[i] || 0) >= (o.count || 1) || o.after && q.objectives.slice(0, i).some((x, j) => (a.progress?.[j] || 0) < (x.count || 1))) return;
-      spots.push(...oneArea(near(spotsOf(o, a.id), x, z)).map((s) => ({ ...s, i, main: true, what: o.kind === 'kill' ? MOBS[o.mob]?.name : o.what || ITEMS[o.item]?.name || '', night: o.kind === 'kill' && !!MOBS[o.mob]?.night })));
+      spots.push(...oneArea(near(spotsOf(o, a.id, a.progress?.[i] || 0), x, z)).map((s) => ({ ...s, i, main: true, what: o.kind === 'kill' ? MOBS[o.mob]?.name : o.what || ITEMS[o.item]?.name || '', night: o.kind === 'kill' && !!MOBS[o.mob]?.night })));
     });
     spots.sort((p, r) => p.d - r.d); return { id: a.id, n: n + 1, ready: !!a.ready, spots };
   }).filter(Boolean);

@@ -19,6 +19,7 @@ import { objectives } from './win/hero.js';
 import { focused, isTracked, setFocus } from './focus.js';
 import { HORO_MS } from '../../shared/horo.js';
 import { createRitm } from './ritm.js';
+import { createPat } from './pat.js';
 import { createMinimap } from './minimap.js';
 import { createChat } from './chat.js';
 import { createLayout, ghosts } from './layout.js';
@@ -126,7 +127,7 @@ export function createHud(ctx) {
     { id: 'bar', name: T('Лента с умения'), icon: 'swords', el: dock, nom: [640, 93], px: 0.5, py: 1, auto: true }, { id: 'cast', name: T('Лента при изричане'), icon: 'hourglass', el: cast.el, nom: [300, 22], px: 0.5, py: 1, over: 'bar', ghost: ghosts.cast }, { id: 'buttons', name: T('Бутони'), icon: 'gear', el: micro, nom: [206, 80], py: 1, auto: true },
     { id: 'notes', name: T('Известия'), icon: 'bell', el: toasts, nom: [520, 38], px: 0.5, py: 0 }, { id: 'loot', name: T('Получена плячка'), icon: 'coin', el: feed, nom: [200, 110], py: 1, auto: true }, { id: 'prompt', name: T('Подсказка за действие'), icon: 'hand', el: prompt, nom: [220, 42], px: 0.5, py: 1, auto: true, over: 'bar' },
   ], (split) => { right.classList.toggle('split', split); if (split) el.insertBefore(cast.el, micro); else dock.prepend(cast.el); });
-  const ritm = createRitm(ctx); el.append(ritm.el);
+  const ritm = createRitm(ctx); const pat = createPat(ctx); el.append(ritm.el, pat.el);
   new ResizeObserver(() => { if (mm.offsetHeight) right.style.setProperty('--mmb', mm.offsetHeight + 18 + 'px'); }).observe(mm);
 
   // ---------- тъч ----------
@@ -287,7 +288,7 @@ export function createHud(ctx) {
     if (has('bar')) row2R(); if (has('inventory')) near(state.near); if (has('talentPoints')) { const b = micro.querySelector('[data-w=talents]'); setClass(b, 'glow', m.talentPoints > 0); setAttr(b, 'data-n', m.talentPoints > 0 ? m.talentPoints : ''); }
     const dg = dungeonAt(state.pos.x, state.pos.z)?.d; if (dg && region !== dg.id) { region = dg.id; const en = LANG === 'en'; setText(reg, en ? dg.en : dg.name); announce(en ? dg.en : dg.name, en ? dg.loreEn : dg.lore, 'reg'); }
     if (!dg && m.region !== region) { region = m.region; const r = pick(REGIONS, region); setText(reg, r?.name || T('Незнайна земя')); if (r && !all) announce(r.name, T('{sub} · нива {level}–{level2}', { sub: r.sub, level: r.level[0], level2: r.level[1] }), 'reg'); }
-    D.clear(); deathR(m); cellsR(m); swingR(); targetR(); partyR(); pGood.tick(m.auras); pBad.tick(m.auras); cast.set(m.ride && state.ride?.end > now() ? { ability: 'ride', to: state.ride.to, start: state.ride.start, end: state.ride.end } : m.cast && m.cast.end > now() ? m.cast : m.blessAt > now() ? { ability: 'horo', kind: m.horo?.kind, start: m.blessAt - HORO_MS, end: m.blessAt } : null); ritm.tick(); mini.tick();
+    D.clear(); deathR(m); cellsR(m); swingR(); targetR(); partyR(); pGood.tick(m.auras); pBad.tick(m.auras); cast.set(m.ride && state.ride?.end > now() ? { ability: 'ride', to: state.ride.to, start: state.ride.start, end: state.ride.end } : m.cast && m.cast.end > now() ? m.cast : m.blessAt > now() ? { ability: 'horo', kind: m.horo?.kind, start: m.blessAt - HORO_MS, end: m.blessAt } : null); ritm.tick(); pat.tick(); mini.tick();
     const t = performance.now(); arrowsR(t); if (t > t2) {
       needR(m);
       t2 = t + 1000; const n = now(), night = isNight(n); if (night !== clkN) { clkN = night; fill(clkI, ico(night ? 'moon' : 'sun', night ? '#bcd3ff' : '#ffd23e')); } const lt = new Date(); setText(clkT, `${String(lt.getHours()).padStart(2, '0')}:${String(lt.getMinutes()).padStart(2, '0')}`); clock.title = night ? T('Часът при теб. В света сега е нощ.') : T('Часът при теб. В света сега е ден.'); const fps = store.get('fps', false); setShown(net_, fps); if (fps) setText(net_, T('{fps} кадъра · {ping} мс', { fps: state.fps ?? '–', ping: state.ping || 0 }));

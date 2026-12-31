@@ -13,6 +13,7 @@ import { createIntro } from './core/intro.js';
 import { SCENES } from './core/sceni.js';
 import { shownTime } from './core/chas.js';
 import { poletPose } from '../shared/polet.js';
+import { tiho } from '../shared/nachalo.js';
 import { landingNow, shiftAt, poletCam, KAC } from './core/kacane.js';
 import { step, groundAt } from './core/physics.js';
 import { horoPose, nearHit, HIT_WINDOW } from '../shared/horo.js';
@@ -189,7 +190,7 @@ function updatePlayer(dt) {
     const s = Math.sin(heading), c = Math.cos(heading), dx = lead ? lead.dx : s * a.y - c * a.x, dz = lead ? lead.dz : c * a.y + s * a.x, mag = lead ? 1 : Math.min(1, Math.hypot(a.x, a.y));
     const back = !lead && !a.free && a.y < -0.1; sprint = !back && !m.mounted && myStamina() > (lead ? 25 : 2) && (lead?.far || input.on('sprint') || input.held.sprint);
     spd = body.swimming ? K.SPEED.swim : m.mounted ? K.SPEED.mount : sprint ? K.SPEED.sprint : K.SPEED.run;
-    if (!m.mounted && mag < 0.55) spd = K.SPEED.walk;
+    if (!m.mounted && (mag < 0.55 || !sprint && m.put?.k === 'kopie' && tiho(body))) spd = K.SPEED.walk; // при ранената змеица се стъпва тихо
     spd *= mods.speed * (back ? 0.65 : 1);
     const l = Math.hypot(dx, dz); vx = dx / l * spd; vz = dz / l * spd;
     if (lead || a.free) { if (t > faceUntil) turnTo(Math.atan2(vx, vz), dt * 12); heading = Math.atan2(vx, vz); }
