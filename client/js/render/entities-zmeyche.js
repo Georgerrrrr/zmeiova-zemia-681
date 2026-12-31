@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { flockMaterial, flockDepth, FLOCK_BONES } from './models-mat.js';
 import { Pose, makeSkinned } from './models-rig.js';
 import { zmeycheDef as D, petState, ZK } from './models-zmeyche.js';
-import { gotovo, loadGotovo, gotovoGeo, gotovoMaterial, gotovoPose, dropGotovo, rast, gord, vidOf } from './models-zmeyche-gotovo.js';
+import { gotovo, loadGotovo, gotovoGeo, gotovoMaterial, gotovoPose, dropGotovo, rast, gord, vidOf, warmGord } from './models-zmeyche-gotovo.js';
 import { nakitGeo, dress } from './models-zmeyche-nakit.js';
 import { OGAN } from '../../../shared/nachalo.js';
 import { isNight } from '../../../shared/constants.js';
@@ -50,6 +50,8 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
   // ---------- какво му се прави, докато героят си почива ----------
   const R = Math.random, ACTS = ['glava', 'glava', 'kraka', 'opashka', 'muzuna', 'kiha', 'glava'], LONG = { glava: 2.4, kraka: 4.2, opashka: 2.6, muzuna: 2.6, kiha: 1.5, stop: 6 };
   const nose = (q, f = 0.30, h = 0.26) => [q.x + S(q.yaw) * f * q.K, q.y + h * q.K, q.z + C(q.yaw) * f * q.K], spark = (q, n, k = 1) => { const [x, y, z] = nose(q); for (let i = 0; i < n; i++) vfx.emit(x, y, z, S(q.yaw) * (0.8 + R()) * k + (R() - 0.5) * 0.7, 0.35 + R() * 0.7, C(q.yaw) * (0.8 + R()) * k + (R() - 0.5) * 0.7, vfx.SP.glow, R() < 0.5 ? '#ff9a30' : '#ffe08a', 0.05, 0.01, 0.45 + R() * 0.35, { g: 2.2 }); };
+  /** Порасна: топъл рояк искри около него, докато обликът се сменя. */
+  const puff = (q) => { for (let i = 0; i < 46; i++) { const a = R() * TAU, r = 0.25 * q.K * (0.6 + R()); vfx.emit(q.x + S(a) * r, q.y + R() * 0.36 * q.K, q.z + C(a) * r, S(a) * 0.5, 0.5 + R() * 0.9, C(a) * 0.5, vfx.SP.glow, R() < 0.5 ? '#ff9a30' : '#ffe08a', 0.16, 0.03, 0.7 + R() * 0.6, { g: -0.1 }); } };
   /** Погалено: радва се и мърка. */
   function stroke(id) { const q = pets.get(id); if (!q) return false; const A = globalThis.__game?.audio, more = q.joy > 0.3; q.joy = Math.max(q.joy, 2.4); q.love = 3.2; q.act = null; q.idle = Math.min(q.idle, 8); q.rest = 3; A?.zmeyche?.(more ? 'mrr' : 'radost', { x: q.x, y: q.y, z: q.z }); const [x, y, z] = nose(q, 0.1, 0.42); for (let i = 0; i < 7; i++) vfx.emit(x + (R() - 0.5) * 0.3, y, z + (R() - 0.5) * 0.3, (R() - 0.5) * 0.3, 0.45 + R() * 0.4, (R() - 0.5) * 0.3, vfx.SP.glow, R() < 0.5 ? '#ffd070' : '#ff9a70', 0.06, 0.02, 0.9, { g: -0.2 }); return true; }
   /** Мозъкът: къде иска да бъде и какво му е. */
@@ -92,13 +94,14 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
     ms = now;
     if (!mode) return;
     draw.length = 0; for (const o of ents.values()) {
-      const z = o.M?.type === 'human' && o.e.kind === 'player' && !hold.has(o.id) && !(o.id !== self() && o.alphaT < 0.5) ? petOf(o.e) : null; let q = pets.get(o.id); if (!z) { if (q) pets.delete(o.id); continue; } if (!q) pets.set(o.id, q = make(o)); q.o = o; q.tint = clamp(z.c, 0, 5); q.name = z.n; q.o2 = z.o; if (q.stage !== z.s) { if (q.stage == null) q.st.et = z.s; else q.joy = 2.6; q.stage = z.s; } q.st.et = q.st.et < z.s ? Math.min(z.s, q.st.et + dt * 0.5) : z.s; if (z.s >= 5 && !gord.wait) loadGotovo(gord); q.vd = vidOf(q.st.et); if (mode && q.P.def !== q.vd.def) { q.P = newPose(q.vd); q.acc = 9; } q.K = rast(q.st.et, q.vd === gord);
+      const z = o.M?.type === 'human' && o.e.kind === 'player' && !hold.has(o.id) && !(o.id !== self() && o.alphaT < 0.5) ? petOf(o.e) : null; let q = pets.get(o.id); if (!z) { if (q) pets.delete(o.id); continue; } if (!q) pets.set(o.id, q = make(o)); q.o = o; q.tint = clamp(z.c, 0, 5); q.name = z.n; q.o2 = z.o; if (q.stage !== z.s) { if (q.stage == null) q.st.et = z.s; else q.joy = 2.6; q.stage = z.s; } q.st.et = q.st.et < z.s ? Math.min(z.s, q.st.et + dt * 0.5) : z.s; if (z.s >= 5 && !gord.live) warmGord(fine() && o.id === self() ? [1, 2, 0] : [1, 2], Q === 'medium'); q.vd = vidOf(q.st.et); if (mode && q.P.def !== q.vd.def) { if (q.vd === gord && q.shown) { q.joy = 2.6; puff(q); } q.P = newPose(q.vd); q.acc = 9; } q.K = rast(q.st.et, q.vd === gord);
       if (o.dist > 70) { q.far = true; continue; } if (q.far) { q.far = false; Object.assign(q, make(o), { st: q.st, P: q.P }); }
       think(o, q, Math.min(dt, 0.05), time); sph.center.set(q.x, q.y + 0.25, q.z); sph.radius = 0.6 * q.K; q.vis = fr.intersectsSphere(sph); if (q.vis) draw.push(q);
     }
     for (const id of pets.keys()) if (!ents.has(id)) pets.delete(id);
     if (draw.length > MAX) { draw.sort((a, b) => a.o.dist - b.o.dist); draw.length = MAX; } for (const f of each()) f.i = 0; let shown = false;
     for (const q of draw) {
+      q.shown = true;
       const me = q.o.id === self(), d = q.o.dist, H = me && d < 12 ? heroOf(q.tint, q.vd) : null, lod = me && d < 14 ? 0 : d < 11 ? 1 : 2, f = flock(q.tint, lod, q.vd), step = d < 14 ? 0 : d < 30 ? 1 / 30 : 1 / 15; q.acc += dt; if (q.acc >= step - 0.004) { poseOf(q.P, q.st, Math.min(0.1, q.acc)); q.P.solve(); q.acc = 0; }
       if (H) { const m = H.h.mesh, B = H.h.pose; shown = true; m.visible = true; H.g.setDrawRange(0, q.stage > 0 ? H.g.userData.shell : Infinity); m.scale.setScalar(ZK * q.K); dress(H.h, q.stage, q.o2, m.material, q.vd); if (H.h.extra) H.h.extra.castShadow = m.castShadow; m.position.set(q.x, q.y, q.z); m.rotation.y = q.yaw; m.castShadow = Q !== 'medium'; B.w.set(q.P.w); H.h.fx[8] = q.o.alpha ?? 1; H.h.flush(); } else if (f.i < f.instanceMatrix.count) f.put(f.i++, q.P, q.x, q.y, q.z, q.yaw, ZK * q.K, q.o.alpha ?? 1); if (!H && d < 16 && (q.stage > 2 && q.vd !== gord || q.o2)) { const n = nakiti(q.tint, q.stage, q.o2, q.vd); if (n && n.i < n.instanceMatrix.count) n.put(n.i++, q.P, q.x, q.y, q.z, q.yaw, ZK * q.K, q.o.alpha ?? 1); } if (d < 40) { const g = Math.max(ground(q.x, q.z), q.y - 1.5); blob.add(q.x, g, q.z, (0.27 - 0.06 * q.st.fly) * q.K); }
     }

@@ -32,8 +32,8 @@ export const GNEZDO = { x: FALLEN.x1 + 0.4, z: FALLEN.z1 - 1.9, y: FALLEN.y1 + 0
 export const TAYNA = { x: O.x + 204.5, z: spineZ(O.x + 204.5) + HALF + 1.5 };
 /** Борд от клони около гнездото, отворен към падналото ребро: спира, който тича, а който скочи, минава. low: под него се плува свободно. */
 const BORD = (() => { const F = FALLEN, a = Math.atan2(F.x - F.x1, F.z - F.z1), r = 2.95, n = 12, gap = 0.43, s = (Math.PI * 2 - gap * 2) / n; return Array.from({ length: n }, (_, i) => { const q = a + gap + (i + 0.5) * s; return { x: GNEZDO.x + Math.sin(q) * r, z: GNEZDO.z + Math.cos(q) * r, w: 2 * (r + 0.25) * Math.tan(s / 2), d: 0.5, rot: q, base: GNEZDO.y - 0.4, h: 1.55, low: GNEZDO.y - 0.6 }; }); })();
-/** Клинът под падналото ребро, където няма място за човек: заобикаля се, вместо да се опреш в ръба отдолу. */
-const KLIN = (ground) => [0.14, 0.17, 0.2, 0.23].map((t) => { const F = FALLEN, x = lerp(F.x, F.x1, t), z = lerp(F.z, F.z1, t), base = ground(x, z) - 0.5; return { x, z, w: 1.3, d: 0.66, rot: Math.atan2(F.x1 - F.x, F.z1 - F.z), base, h: lerp(F.y0, F.y1, t) - 0.15 - base }; });
+/** Клинът под падналото ребро, където няма място за човек: заобикаля се, вместо да се опреш в ръба отдолу; кръгове, за да се плъзгаш покрай тях. */
+const KLIN = (ground) => [0.14, 0.17, 0.2, 0.23].map((t) => { const F = FALLEN, x = lerp(F.x, F.x1, t), z = lerp(F.z, F.z1, t), base = ground(x, z) - 0.5; return { x, z, r: 0.72, base, h: lerp(F.y0, F.y1, t) - 0.15 - base }; });
 /** Твърдото: петите на ребрата, бордът на гнездото и клинът под падналото ребро. */
 export const rebraColliders = (ground) => [...RIBS.map((b) => ({ x: b.x, z: b.z0, r: b.r + 0.12, h: b.h * 0.8, base: ground(b.x, b.z0) - 0.4 })), ...BORD, ...KLIN(ground)];
 /** Височината на падналото ребро и на гнездото в точка, или -Infinity. Под тях се плува свободно. */

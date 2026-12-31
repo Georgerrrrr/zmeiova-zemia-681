@@ -111,8 +111,8 @@ export const SCENES = {
       len: 9.6, day: [0.82, 0.84], hold: true, lines: [],
       shots: [ // приближаване към яйцето; после на височината на очите му, право в тях; накрая назад към героя
         { to: 6.5, ease: 0.05, ks: [0, 0.22, 0.50, 0.78, 1], eye: [at(2.5, 1.05, 0.7), at(1.75, 0.66, 0.55), at(1.22, 0.52, 0.36), at(1.16, 0.56, 0.14), at(1.24, 0.54, 0.05)], look: [c(0.32), c(0.28), c(0.32), c(0.49), c(0.46)] },
-        { to: 9.0, ease: 0.2, eye: [at(1.40, 0.50, 0.04), at(1.27, 0.47, 0)], look: [c(0.40), c(0.39)] },
-        { to: 9.6, ease: 0.2, eye: [at(1.27, 0.47, 0), END], look: [c(0.39), END] },
+        { to: 9.0, ease: 0.2, eye: [at(1.18, 0.46, 0.04), at(0.98, 0.43, 0)], look: [c(0.37), c(0.38)] },
+        { to: 9.6, ease: 0.2, eye: [at(0.98, 0.43, 0), END], look: [c(0.38), END] },
       ],
       tick: (dt, t, ents) => ents.setSelfHidden?.(state.me?.id, t < 9.2),
       start: (ents) => { ents.setSelfHidden?.(state.me?.id, true); ents.stage.hatch({ yaw: a, tint: state.me?.zmeyche?.tint | 0 }); }, stop: (ents) => { ents.stage.hatchEnd(); ents.setSelfHidden?.(state.me?.id, false); },
