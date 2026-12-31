@@ -33,7 +33,7 @@ function make() {
     const near = t - seen < 2500; st.lookY = damp(st.lookY, clamp((near ? lookX * 0.8 : 0) - yaw * 0.7, -0.9, 0.9), 5, dt); st.lookP = damp(st.lookP, near ? clamp(lookY * 0.3 - 0.10, -0.35, 0.25) : -0.10, 5, dt);
     st.joy = damp(st.joy, joy > 0 ? 0.6 : love > 0 ? 0.3 : 0, 7, dt); st.sit = damp(st.sit, joy > 0 ? 0 : 1, 4, dt); st.lean = damp(st.lean || 0, love > 0 ? 1 : 0, 5, dt); st.open = chew > 0 ? 0.5 + 0.5 * Math.sin(t / 70) : damp(st.open, 0, 9, dt);
     m.pet(m.pose, st, dt); m.pose.solve(); m.flush(); m.mesh.rotation.y = yaw;
-    const half = Math.tan(cam.fov * Math.PI / 360), top = headroom ? Math.min(hh * 0.4, headroom()) : 0, need = 1.94 * hh / (hh - top), H = Math.max(need, 1.72 / cam.aspect), d = H / (2 * half), y = -0.16 + H / 2 - (H - need) * 0.35; cam.position.set(0, y + d * 0.36, d * 0.94); cam.lookAt(0, y, 0); /* леко отгоре, от очите на героя */ drawPreview(r, () => r.render(s, cam)); if (onReady) { const f = onReady; onReady = null; f(); }
+    const half = Math.tan(cam.fov * Math.PI / 360), top = headroom ? Math.min(hh * 0.4, headroom()) : 0, need = 1.82 * hh / (hh - top), H = Math.max(need, 1.72 / cam.aspect), d = H / (2 * half), y = -0.16 + H / 2 - (H - need) * 0.35; cam.position.set(0, y + d * 0.36, d * 0.94); cam.lookAt(0, y, 0); /* леко отгоре, от очите на героя */ drawPreview(r, () => r.render(s, cam)); if (onReady) { const f = onReady; onReady = null; f(); }
   }
   // ---------- ръката: поглед след нея, завъртане с влачене, докосване = погалване ----------
   const at = (e) => { const b = canvas.getBoundingClientRect(); lookX = clamp(((e.clientX - b.left) / b.width - 0.5) * 2, -1, 1); lookY = clamp(((e.clientY - b.top) / b.height - 0.45) * 2, -1, 1); seen = performance.now(); };
