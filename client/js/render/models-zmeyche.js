@@ -120,27 +120,27 @@ export function zmeychePose(P, s, dt) {
   P.reset(); s.t += dt; const t = s.t, sl = smooth(0, 1, s.sleep), aw = 1 - sl, sit = smooth(0, 1, s.sit) * aw * (1 - s.run) * (1 - s.fly), run = s.run * aw * (1 - s.fly), fly = s.fly, joy = s.joy * aw, fear = s.fear * aw, sad = s.sad * aw;
   // --- поглед: очите стигат първи, главата след тях ---
   s.look -= dt; if (s.look <= 0) { s.look = 0.9 + 2.8 * Math.abs(S(t * 37.7 + s.seed)); const wild = S(t * 91.3) > (s.calm ? 0.72 : 0.1); s.gy = wild ? 0.75 * S(t * 53.1) : 0; s.gp = wild ? 0.22 * S(t * 23.7) : 0; s.tilt = S(t * 17.3) > 0.45 ? 0.30 * Math.sign(S(t * 71.9)) : 0; }
-  const free = (1 - run) * (1 - fly) * (1 - fear), wy = Math.max(-0.95, Math.min(0.95, s.lookY + s.gy * free * (1 - s.joy))) * aw, wp = Math.max(-0.55, Math.min(0.45, s.lookP + s.gp * free)) * aw; s.hy = damp(s.hy || 0, wy, 5.5, dt); s.hp = damp(s.hp || 0, wp, 5.5, dt); s.tl = damp(s.tl || 0, (s.tilt || 0) * free * aw, 5, dt); if (s.ask != null) s.tl = damp(s.tl, s.ask * aw, 7, dt);
+  const free = (1 - run) * (1 - fly) * (1 - fear), wy = Math.max(-0.95, Math.min(0.95, s.lookY + s.gy * free * (1 - s.joy))) * aw, wp = Math.max(-0.55, Math.min(0.45, s.lookP + s.gp * free)) * aw; s.hy = damp(s.hy || 0, wy, 5.5, dt); s.hp = damp(s.hp || 0, wp * 0.5, 5.5, dt); s.tl = damp(s.tl || 0, (s.tilt || 0) * free * aw, 5, dt); if (s.ask != null) s.tl = damp(s.tl, s.ask * aw, 7, dt);
   const ey = Math.max(-0.42, Math.min(0.42, (wy - s.hy) * 0.9)), ep = Math.max(-0.30, Math.min(0.30, (wp - s.hp) * 0.9));
   // --- мигане ---
-  s.blinkT -= dt; let bl = 0; if (s.blinkT < 0.17) { bl = S(Math.max(0, Math.min(1, 1 - s.blinkT / 0.17)) * Math.PI); if (s.blinkT <= 0) s.blinkT = Math.abs(S(t * 13.7)) < 0.18 ? 0.26 : 1.6 + 2.8 * Math.abs(S(t * 5.3)); }
+  s.blinkT -= dt; let bl = 0; if (s.blinkT < 0.28) { bl = smooth(0, 0.85, S(Math.max(0, Math.min(1, 1 - s.blinkT / 0.28)) ** 0.8 * Math.PI)); if (s.blinkT <= 0) s.blinkT = Math.abs(S(t * 13.7)) < 0.18 ? 0.40 : 3.0 + 2.0 * Math.abs(S(t * 5.3)); }
   const lid = Math.max(bl, sl, 0.22 * sad), happy = Math.max(joy * 0.85, 0.12 * sit); s.zLid = lid; s.zHap = happy;
   // --- тяло ---
   const br = S(t * lerp(lerp(3.0, 6.5, run), 1.5, sl)), hop = Math.abs(S(s.phase * Math.PI)), ph = s.phase * TAU, jh = joy * Math.abs(S(t * 7.4)), shiver = fear * 0.012 * S(t * 46);
-  P.t[0] += shiver; P.t[1] += 0.006 * br * (1 - run) - 0.075 * sit - 0.115 * sl - 0.05 * fear + run * (0.13 * hop - 0.03) + 0.34 * jh + fly * 0.05 * S(t * 11);
-  P.setE(B.body, -0.50 * sit + run * 0.17 * S(ph + 0.6) + fly * -0.10 - 0.16 * jh, run * 0.05 * S(ph * 0.5) + 0.5 * sl * 0, s.turn * -0.22 * run + joy * 0.09 * S(t * 3.7) + 0.10 * sl);
+  P.t[0] += shiver; P.t[1] += 0.006 * br * (1 - run) - 0.075 * sit - 0.115 * sl - 0.05 * fear + run * (0.155 * hop - 0.03) + 0.34 * jh + fly * 0.05 * S(t * 11);
+  P.setE(B.body, -0.40 * sit + run * 0.17 * S(ph + 0.6) + fly * -0.10 - 0.16 * jh, run * 0.05 * S(ph * 0.5) + 0.5 * sl * 0, s.turn * -0.22 * run + run * 0.10 * S(ph) + joy * 0.09 * S(t * 3.7) + 0.10 * sl);
   P.setE(B.chest, 0.10 * sit - run * 0.14 * S(ph + 0.6) + 0.10 * fear + 0.34 * sl, 0.45 * sl, 0); const k = 1 + 0.022 * br * (1 + 0.6 * sl); P.s[B.chest] = k; P.s[B.neck] = 1 / k; for (const n of ['uFL', 'uFR', 'waL', 'waR']) P.s[B[n]] = 1 / k;
-  P.setE(B.neck, 0.18 * sit + 0.16 * fear + 0.30 * sad + 1.12 * sl + 0.10 * run + s.hp * 0.35, 0.80 * sl + s.hy * 0.35, 0);
-  P.setE(B.head, -0.02 + 0.22 * sit - 0.03 * br * (1 - run) + run * 0.10 * S(ph - 0.7) + s.hp * 0.65 + 0.14 * sad + 0.10 * jh - 1.28 * sl - 0.12 * fear - 0.10 * fly, s.hy * 0.65 + 0.35 * sl, s.tl + joy * 0.14 * S(t * 3.7) + 0.05 * sl);
+  P.setE(B.neck, 0.44 * sit + 0.16 * fear + 0.30 * sad + 1.12 * sl + 0.10 * run + s.hp * 0.35, 0.80 * sl + s.hy * 0.35, 0);
+  P.setE(B.head, -0.02 - 0.02 * sit - 0.03 * br * (1 - run) + run * 0.17 * S(ph - 0.9) + s.hp * 0.65 + 0.14 * sad + 0.10 * jh - 1.28 * sl - 0.12 * fear - 0.10 * fly, s.hy * 0.65 + 0.35 * sl, s.tl - run * 0.13 * S(ph - 0.8) + joy * 0.14 * S(t * 3.7) + 0.05 * sl);
   P.setE(B.jaw, 0.30 * Math.max(s.open, joy * (0.75 + 0.25 * S(t * 9)), run * 0.55, 0.0) * aw + 0.02 * sl * (1 + br), 0, 0);
   for (const [sd, n] of [[1, 'L'], [-1, 'R']]) {
     about(P, B['lu' + n], sd, lerp(-0.62 + 0.24 * sad - 0.18 * fear + ep * 0.6, lerp(0.78, 0.36, sl), lid)); about(P, B['ld' + n], sd, lerp(1.15, 0.10, Math.max(happy, sl * 0.80))); P.setE(B['eye' + n], ep, ey, 0); for (const b of ['eye', 'lu', 'ld']) { const i = B[b + n] * 3, k = 0.085 * sl + 0.022 * bl * aw; P.s[B[b + n]] = 1 - 0.10 * sl; P.t[i] -= sd * k * S(EYAW); P.t[i + 1] -= 0.012 * sl; P.t[i + 2] -= k * C(EYAW); }
-    P.setE(B['ear' + n], 0, sd * (0.35 * run + 0.75 * fear + 0.3 * fly), sd * (0.10 + 0.07 * S(t * 2.1 + sd) - 0.95 * sad - 0.35 * fear - 0.75 * sl + 0.22 * joy + run * 0.28 * S(ph + 1.2) + (bl > 0.5 ? 0.08 : 0)));
+    P.setE(B['ear' + n], run * 0.34 * S(ph - 1.9), sd * (0.35 * run + 0.75 * fear + 0.3 * fly), sd * (0.10 + 0.07 * S(t * 2.1 + sd) - 0.95 * sad - 0.35 * fear - 0.75 * sl + 0.22 * joy + run * 0.42 * S(ph - 1.6) + (bl > 0.5 ? 0.08 : 0)));
     const flap = Math.max(fly, joy * 0.9, run * 0.35 * (S(t * 1.3 + s.seed) > 0 ? 1 : 0)), f = S(t * (fly > 0.5 ? 25 : 19)); s.zFlap = flap; s.zBeat = f; s.zBeat1 = S(t * (fly > 0.5 ? 25 : 19) - 1.1); P.setE(B['wa' + n], -0.1 * flap, sd * lerp(0.75, 0.05, flap), sd * (lerp(0.35, 0.18, flap) + 0.80 * flap * f - 0.35 * sl + 0.03 * br)); P.setE(B['wb' + n], 0, sd * lerp(0.45, 0.0, flap), sd * (-0.25 + 0.45 * flap * S(t * (fly > 0.5 ? 25 : 19) - 1.1)));
   }
   // --- лапи: тича на тромави подскоци, предните и задните почти по двойки ---
   for (const [n, o, rear, sd] of [['FL', 0, 0, 1], ['FR', 0.13, 0, -1], ['RL', 0.50, 1, 1], ['RR', 0.61, 1, -1]]) {
-    const a = (s.phase + o) * TAU, sw = run * 0.85 * S(a), lift = run * Math.max(0, C(a)); let x = -sw, z = 0; x += rear ? -0.80 * sit : 0.42 * sit; x += (rear ? 0.55 : 0.35) * fly + (rear ? 0.12 : -0.35) * jh; x += rear ? -0.95 * sl : -1.42 * sl; z += sd * ((rear ? 0.18 : 0.02) * sit + 0.25 * sl);
+    const a = (s.phase + o) * TAU, sw = run * 0.85 * S(a), lift = run * Math.max(0, C(a)); let x = -sw, z = 0; x += rear ? -0.90 * sit : 0.32 * sit; x += (rear ? 0.55 : 0.35) * fly + (rear ? 0.12 : -0.35) * jh; x += rear ? -0.95 * sl : -1.42 * sl; z += sd * ((rear ? 0.18 : -0.17) * sit + 0.25 * sl);
     P.setE(B['u' + n], x, 0, z); P.setE(B['f' + n], (rear ? 1.25 : 0.02) * sit * 1.04 + 0.55 * lift + 0.45 * fly + (rear ? 0.95 : 1.05) * sl * 0.9 + sw * 0.35, 0, -z); P.t[B['u' + n] * 3 + 1] += 0.05 * lift + 0.05 * sl; }
   // --- опашка: маха от радост, спи увита около тялото ---
   const wag = Math.max(joy, 0.35 * sit * (1 - sl), 0.16 * (1 - run)) * aw * (1 - fear), wr = lerp(3.2, 12, joy); for (let i = 0; i < 4; i++) { const u = i + 1; P.setE(B['t' + i], [0.46, 0.06, -0.05, -0.08][i] * sit - 0.05 * u * joy + run * 0.10 * S(ph - u * 0.8) + (i ? -0.05 : 0.22) * fear + 0.04 * sl, 0.16 * (1 - run) * aw + (0.10 + 0.13 * u) * wag * S(t * wr - u * 0.7) + 0.72 * sl + s.turn * 0.2 * run, 0); }
