@@ -6,6 +6,7 @@ import { bus, state } from './state.js';
 import { landingNow } from './kacane.js';
 import { torch } from '../render/entities-scena.js';
 import { PARVA } from '../render/entities-ezda.js';
+import { PAD, DAH, padAt, wayAt } from '../render/entities-padane.js';
 
 const up = (x, z, h) => [x, Math.max(0, heightAt(x, z)) + h, z], END = [0, 0, 0];
 const roman = (mob = 'ongal_stratiot') => ({ kind: 'mob', mob, level: 8 });
@@ -105,6 +106,37 @@ export const SCENES = {
   },
   /** Змеицата минава ниско над главите. Камерата остава на играча: сцената само я побутва нагоре. */
   n_zmeitsa: () => ({ free: true, run: (ents) => ents.stage.flyby(ents) }),
+  /** Ромеите свалят змеицата: минава над героя, залпът, губи височина, удря земята. */
+  n_padane() {
+    const at = (f, s, h) => padAt(heightAt, f, s, h), G = padAt(heightAt, 0, 0, 0)[1], air = (t, f, s, h) => { const [a, b, c] = wayAt(t), p = at(a + f, b + s, 0); return [p[0], G + c + h, p[2]]; };
+    return {
+      len: PAD.end, hold: true, day: [0.34, 0.36], lines: [[3.0, 5.6, T('Ромеите! Стрелят по нея!')], [10.9, 13.4, T('Тя падна отвъд стана. Още диша.')]],
+      shots: [
+        { to: 2.6, ease: 0.05, eye: [at(-96, 20, 2.2), at(-95, 20, 2.2)], look: [air(0.1, 0, 0, 0), air(1.3, 0, 0, 0), air(2.6, 0, 0, 0)] },
+        { to: 5.4, ease: 0.05, eye: [air(2.6, 12, -17, 2), air(4.0, 11, -15, 3), air(5.4, 12, -15, 5)], look: [air(2.6, 0, 2, 0), air(4.0, 0, 2, 0), air(5.4, 0, 1, 0)] },
+        { to: 8.3, ease: 0.05, eye: [at(4, -30, 3), at(5, -27, 2.4)], look: [air(5.4, 0, 0, 0), air(6.8, 0, 0, 0), air(8.3, 0, 0, 1)] },
+        { to: 11.6, ease: 0.08, eye: [at(17, 9, 1.0), at(17, 9, 1.1), at(16, 9.5, 1.5)], look: [at(-10, 0, 5), at(-3, 0, 2), at(1, 0, 1.4)], ks: [0, 0.3, 1] },
+        { to: PAD.end, ease: 0.2, eye: [at(12, 8, 2.2), at(20, 10, 5), END], look: [at(1, 1, 1.4), at(2, 1, 1.5), END] },
+      ],
+      cast: Array.from({ length: 10 }, (_, i) => { const p = at(-60 + i * 4.6, 52 + (i % 3) * 2.4, 0); return { e: roman(i % 3 ? 'ongal_stratiot' : 'ongal_podpalvach'), x: p[0], z: p[2], yaw: Math.atan2(G && at(-40, 0, 0)[0] - p[0], at(-40, 0, 0)[2] - p[2]) }; }),
+      tick: (dt, t, ents) => ents.stage.padane.fall(t, dt),
+    };
+  },
+  /** Последният ѝ дъх: поглежда героя, вдига крило, побутва яйцето и затваря очи. */
+  n_dah() {
+    const at = (f, s, h) => padAt(heightAt, f, s, h);
+    return {
+      len: DAH.end, hold: true, day: [0.36, 0.38], lines: [[2.8, 5.2, T('Под крилото ѝ нещо свети.')], [6.6, 9.0, T('Последното яйце. Дава го на теб.')]],
+      shots: [
+        { to: 2.6, ease: 0.1, eye: [at(10.4, 5.4, 1.2), at(9.2, 4.9, 1.05)], look: [at(6.8, 2.2, 0.8), at(6.8, 2.2, 0.8)] },
+        { to: 5.2, ease: 0.1, eye: [at(10.6, 10, 2.2), at(9.6, 9, 1.6)], look: [at(4.2, 2.4, 1.2), at(4.8, 3.0, 0.8)] },
+        { to: 9.0, ease: 0.1, eye: [at(10.6, 6.9, 0.9), at(10.2, 6.5, 0.8)], look: [at(6.9, 3.4, 0.6), at(7.2, 3.7, 0.5)] },
+        { to: 11.3, ease: 0.1, eye: [at(8.9, 4.6, 1.05), at(8.6, 4.4, 1.0)], look: [at(7.0, 2.5, 0.8), at(7.0, 2.5, 0.8)] },
+        { to: DAH.end, ease: 0.2, eye: [at(12, 9, 3), END], look: [at(5, 2, 1), END] },
+      ],
+      tick: (dt, t, ents) => ents.stage.padane.breath(t, dt),
+    };
+  },
   /** Излюпването, през рамото на героя: първото лице, което змейчето вижда, е неговото. */
   n_izlyupvane() {
     const y = Math.max(0, heightAt(OGAN.x, OGAN.z)), p = state.pos; let a = Math.atan2(p.x - OGAN.x, p.z - OGAN.z); if (Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 0.6) a = 4.7; a = (a + Math.PI * 2) % (Math.PI * 2); if (a < 4.2 || a > 6.0) a = a > 1.95 && a < 4.2 ? 4.2 : 6.0; /* откъм юртите огънят е нисък и нищо не закрива яйцето */ const at = (d, h, w = 0) => [OGAN.x + Math.sin(a + w) * d, Math.max(y, heightAt(OGAN.x + Math.sin(a + w) * d, OGAN.z + Math.cos(a + w) * d)) + h, OGAN.z + Math.cos(a + w) * d], c = (h) => [OGAN.x, y + h, OGAN.z];

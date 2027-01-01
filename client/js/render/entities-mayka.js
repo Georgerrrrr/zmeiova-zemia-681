@@ -11,7 +11,7 @@ const AT = { x: NEST.x - 0.9, y: NEST.y - 1.75, z: NEST.z - 3.3, yaw: Math.PI / 
 
 const BONE = L.bone, ER = 0.031 * HK;
 /** Окото: златен ирис с нишки; зеницата се чертае отделно, m 0 = тясна цепка (заплаха), 1 = широка и мека (доверие). Центърът гледа към +z. */
-function irisTex() {
+export function irisTex() {
   const mk = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 256; return c; }, base = mk(), c = mk(), x = 128, y = 128; let g = base.getContext('2d'), was = -1; g.fillStyle = '#1a0805'; g.fillRect(0, 0, 512, 256); const r = g.createRadialGradient(x, y, 6, x, y, 74); r.addColorStop(0, '#fff0a0'); r.addColorStop(0.35, '#ffc22e'); r.addColorStop(0.75, '#d8680f'); r.addColorStop(1, '#3a1206'); g.fillStyle = r; g.beginPath(); g.arc(x, y, 74, 0, 7); g.fill();
   for (let i = 0; i < 90; i++) { const a = i * 0.0698 + R() * 0.05, b = 26 + R() * 14, e = 52 + R() * 20; g.strokeStyle = i % 3 ? 'rgba(120,40,0,.35)' : 'rgba(255,240,170,.45)'; g.lineWidth = 1 + R() * 1.6; g.beginPath(); g.moveTo(x + C(a) * b, y + S(a) * b); g.lineTo(x + C(a) * e, y + S(a) * e); g.stroke(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; g = c.getContext('2d');
@@ -24,7 +24,7 @@ function scaleTex() {
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 /** Своя копие на върховете, за да се прибират зъбите зад устните: k 0 = оголени, 1 = прибрани. */
-function lips(mesh) {
+export function lips(mesh) {
   const a = mesh.geometry, g = new THREE.BufferGeometry(); for (const n in a.attributes) g.setAttribute(n, n === 'position' ? a.attributes[n].clone() : a.attributes[n]); g.setIndex(a.index); g.boundingSphere = a.boundingSphere; g.boundingBox = a.boundingBox; g.userData = a.userData; mesh.geometry = g; const P = g.attributes.position, L = g.attributes.aMat, I = g.attributes.skinIndex, W = ZM.def.bindW, o = B.h0 * 16, T = [];
   for (let i = 0; i < P.count; i++) { const b = I.getX(i); if (b !== B.h0 && b !== B.j0 || L.getX(i) !== BONE) continue; const y = (P.getY(i) - W[o + 13]) / HK, z = (P.getZ(i) - W[o + 14]) / HK; const gum = b === B.h0 ? -0.034 : -0.058; if (z > 0.09 && (b === B.h0 ? y < gum : y > gum)) T.push(i, P.getY(i), (gum - y) * 0.94 * HK); }
   let was = 0; return { free: () => g.dispose(), set(k) { k = Math.round(k * 24) / 24; if (k === was) return; was = k; for (let q = 0; q < T.length; q += 3) P.setY(T[q], T[q + 1] + T[q + 2] * k); P.needsUpdate = true; } };

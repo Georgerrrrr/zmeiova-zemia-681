@@ -31,3 +31,5 @@ const PLACES = { lyuspi: LYUSPI, sartse: SARTSE.stops.slice(1), toplo: OGNISHTA 
 export const spotOf = (o, pois = POIS, n = 0) => { const l = Object.hasOwn(PLACES, o.kind) && PLACES[o.kind]; if (l) { const c = l[Math.min(n, l.length - 1)]; return { x: c.x, z: c.z, radius: c.r }; } const p = pois[o.poi]; return p && (o.dx === undefined ? p : { x: p.x + o.dx, z: p.z + o.dz, radius: o.r }); };
 /** Къде слиза от гърба на змеицата: при Тамира. */
 export const KACANE = { x: O.x + 8, z: O.z - 3 };
+/** „Последното яйце“ (docs/ПОСЛЕДНОТО-ЯЙЦЕ.md): поляната на изток от стана, където пада майката. yaw: накъде лежи главата ѝ (към портата). */
+export const PADANE = { x: O.x + 120, z: O.z + 64, r: 9, yaw: -1.35 };
