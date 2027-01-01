@@ -9,6 +9,7 @@ import { nakitGeo, dress } from './models-zmeyche-nakit.js';
 import { OGAN } from '../../../shared/nachalo.js';
 import { isNight } from '../../../shared/constants.js';
 import { waterAt } from '../../../shared/world.js';
+import { humanDef } from './models-human.js';
 
 const S = Math.sin, C = Math.cos, TAU = Math.PI * 2, clamp = (x, a, b) => x < a ? a : x > b ? b : x, damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt)), angd = (a) => { a = (a + Math.PI) % TAU; if (a < 0) a += TAU; return a - Math.PI; };
 const MAX = 40, STRIDE = FLOCK_BONES * 16, I4 = new THREE.Matrix4();
@@ -54,6 +55,25 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
   const puff = (q) => { for (let i = 0; i < 46; i++) { const a = R() * TAU, r = 0.25 * q.K * (0.6 + R()); vfx.emit(q.x + S(a) * r, q.y + R() * 0.36 * q.K, q.z + C(a) * r, S(a) * 0.5, 0.5 + R() * 0.9, C(a) * 0.5, vfx.SP.glow, R() < 0.5 ? '#ff9a30' : '#ffe08a', 0.16, 0.03, 0.7 + R() * 0.6, { g: -0.1 }); } };
   /** Погалено: радва се и мърка. */
   function stroke(id) { const q = pets.get(id); if (!q) return false; const A = globalThis.__game?.audio, more = q.joy > 0.3; q.joy = Math.max(q.joy, 2.4); q.love = 3.2; q.act = null; q.idle = Math.min(q.idle, 8); q.rest = 3; A?.zmeyche?.(more ? 'mrr' : 'radost', { x: q.x, y: q.y, z: q.z }); const [x, y, z] = nose(q, 0.1, 0.42); for (let i = 0; i < 7; i++) vfx.emit(x + (R() - 0.5) * 0.3, y, z + (R() - 0.5) * 0.3, (R() - 0.5) * 0.3, 0.45 + R() * 0.4, (R() - 0.5) * 0.3, vfx.SP.glow, R() < 0.5 ? '#ffd070' : '#ff9a70', 0.06, 0.02, 0.9, { g: -0.2 }); return true; }
+  // ---------- на рамото: докато е бебе (етапи 0–2), пътува върху героя; поспре ли той, слиза да си играе ----------
+  const RAMO = 2, RK = 0.84, CH = humanDef.ix.chest * 16, M4 = new THREE.Matrix4(), I4c = new THREE.Matrix4().fromArray(humanDef.inv, CH), V0 = new THREE.Vector3(), smoo = (x) => x * x * (3 - 2 * x);
+  /** Лявото рамо на героя в света: следва гръдния кош, за да се люлее с крачката му. */
+  function ramoAt(o) { const m = o.h?.mesh; if (!m) return null; m.updateWorldMatrix(true, false); const pad = o.e.equip?.shoulders || o.e.gear?.shoulders ? 0.035 : 0; return V0.set(0.192, 1.452 + pad, -0.015).applyMatrix4(I4c).applyMatrix4(M4.fromArray(o.h.pose.w, CH)).applyMatrix4(m.matrixWorld); }
+  /** → true, ако тази стъпка е за рамото (или за скока към него и обратно). */
+  function nosi(o, q, dt) {
+    const st = q.st, dead = o.anim === 'dead', baby = q.stage <= RAMO && o.M.type === 'human' && o.dist < 40, quiet = o.sp < 0.4 && !(o.combatT > 0) && !o.mounted && !o.e.polet; q.still = quiet ? (q.still || 0) + dt : 0;
+    const on = baby && !dead && o.anim !== 'swim' && (q.r > 0.5 ? q.still < 7 : q.still < 0.5 || o.mounted || o.e.polet); if (q.r == null) q.r = on && o.sp > 1 ? 1 : 0; if (!on && q.r <= 0) return false;
+    const A = ramoAt(o); if (!A) { q.r = 0; return false; } const was = q.r; if (on && was === 0) { q.fx = q.x; q.fy = q.y; q.fz = q.z; q.act = null; q.joy = Math.max(q.joy, 0.9); if (o.id === self()) globalThis.__game?.audio?.play?.('zm_pisuk', { x: q.x, y: q.y, z: q.z }, { gain: 0.45 }); }
+    if (!on && was === 1) { const a = o.yawS + 0.45, p = o.g.position; q.fx = p.x + S(a) * 1.05; q.fz = p.z + C(a) * 1.05; q.fy = ground(q.fx, q.fz); q.idle = 0; q.rest = 2; }
+    q.r = clamp(was + (on ? dt / 0.6 : -dt / 0.7), 0, 1); if (q.r <= 0) { q.v = 0; q.moving = false; return false; } const k = smoo(q.r), air = 4 * k * (1 - k), yh = o.yawS;
+    q.x = q.fx + (A.x - q.fx) * k; q.y = q.fy + (A.y - q.fy) * k + air * 0.35; q.z = q.fz + (A.z - q.fz) * k; q.v = 0; q.moving = false; q.idle = o.sp > 0.4 || o.combatT > 0 ? 0 : q.idle + dt; q.joy = Math.max(0, q.joy - dt); q.love = Math.max(0, (q.love || 0) - dt);
+    // накъде гледа: по пътя, към лицето на героя или назад към теб
+    const fight = o.combatT > 0.5, run = clamp((o.sp - 4.5) / 4, 0, 1); q.gT = (q.gT ?? 3) - dt; if (q.gT < 0) { q.gz = fight ? 0 : q.gz ? 0 : R() < 0.5 ? 1 : 2; q.gT = q.gz ? 1.8 + R() * 1.6 : 3.5 + R() * 5; if (q.gz === 1 && R() < 0.6) q.love = Math.max(q.love, 1.2); } const gz = q.love > 1.5 ? 1 : q.gz || 0;
+    const ty = yh + (gz === 2 ? 1.35 : gz === 1 ? -0.45 : 0.12); q.yaw += clamp(angd(ty - q.yaw) * (q.r < 1 ? 9 : 7), -9, 9) * dt + (q.yh == null ? 0 : angd(yh - q.yh)); q.yh = yh;
+    st.fly = damp(st.fly, q.r < 1 ? 1 : run * 0.30, 9, dt); st.sit = damp(st.sit, q.r > 0.9 ? 1 - run * 0.45 : 0, 7, dt); st.run = damp(st.run, 0, 9, dt); st.sleep = damp(st.sleep, 0, 6, dt); st.sad = damp(st.sad, 0, 3, dt); st.fear = damp(st.fear, fight ? 0.55 : 0, 4, dt); st.joy = damp(st.joy, q.joy > 0 && !fight ? 0.6 : 0, 6, dt); st.turning = false; st.calm = 1; st.sneeze = 0; st.lean = damp(st.lean || 0, 0, 6, dt);
+    const look = gz === 2 ? 0.95 : gz === 1 ? -0.85 : 0; st.lookY = damp(st.lookY, look, 7, dt); st.lookP = damp(st.lookP, gz === 1 ? -0.10 : 0, 7, dt); st.ask = gz === 1 ? -0.34 : null; st.nudge = damp(st.nudge || 0, gz === 1 && q.love > 0 ? Math.max(0, S(st.t * 7)) * 0.7 : 0, 14, dt);
+    return true;
+  }
   /** Мозъкът: къде иска да бъде и какво му е. */
   function think(o, q, dt, time) {
     const K = q.K, KR = 0.45 + 0.55 * K; // порасналото стои по-далеч и крачи по-бавно
@@ -96,7 +116,7 @@ export function createZmeycheta({ scene, heightAt, vfx, ents, self }) {
     draw.length = 0; for (const o of ents.values()) {
       const z = o.M?.type === 'human' && o.e.kind === 'player' && !hold.has(o.id) && !(o.id !== self() && o.alphaT < 0.5) ? petOf(o.e) : null; let q = pets.get(o.id); if (!z) { if (q) pets.delete(o.id); continue; } if (!q) pets.set(o.id, q = make(o)); q.o = o; q.tint = clamp(z.c, 0, 5); q.name = z.n; q.o2 = z.o; if (q.stage !== z.s) { if (q.stage == null) q.st.et = z.s; else q.joy = 2.6; q.stage = z.s; } q.st.et = q.st.et < z.s ? Math.min(z.s, q.st.et + dt * 0.5) : z.s; if (z.s >= 5 && !gord.live) warmGord(fine() && o.id === self() ? [1, 2, 0] : [1, 2], Q === 'medium'); q.vd = vidOf(q.st.et); if (mode && q.P.def !== q.vd.def) { if (q.vd === gord && q.shown) { q.joy = 2.6; puff(q); } q.P = newPose(q.vd); q.acc = 9; } q.K = rast(q.st.et, q.vd === gord);
       if (o.dist > 70) { q.far = true; continue; } if (q.far) { q.far = false; Object.assign(q, make(o), { st: q.st, P: q.P }); }
-      think(o, q, Math.min(dt, 0.05), time); sph.center.set(q.x, q.y + 0.25, q.z); sph.radius = 0.6 * q.K; q.vis = fr.intersectsSphere(sph); if (q.vis) draw.push(q);
+      if (nosi(o, q, Math.min(dt, 0.05))) { q.K *= 1 - (1 - Math.min(RK, 1.02 / q.K)) * smoo(q.r); q.up = true; } else { if (q.up) { q.up = false; q.yh = null; } think(o, q, Math.min(dt, 0.05), time); } sph.center.set(q.x, q.y + 0.25, q.z); sph.radius = 0.6 * q.K; q.vis = fr.intersectsSphere(sph); if (q.vis) draw.push(q);
     }
     for (const id of pets.keys()) if (!ents.has(id)) pets.delete(id);
     if (draw.length > MAX) { draw.sort((a, b) => a.o.dist - b.o.dist); draw.length = MAX; } for (const f of each()) f.i = 0; let shown = false;
