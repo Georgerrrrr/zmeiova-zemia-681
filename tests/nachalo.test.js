@@ -54,6 +54,12 @@ test('пътеката (доклад 20261231-153449): боят чака пос�
   until(w, () => !prog(p).startsWith('q_n_senkya'), 60000); assert.equal(p.dead, false, 'и без да удари, героят остава жив'); assert.ok(p.hp > p.maxHp * 0.4, `живот ${p.hp}/${p.maxHp}`); assert.equal(own().length, 2, 'конниците вървят с него');
   put(w, p, SARTSE.stops[0].x, SARTSE.stops[0].z); w.run(15000); assert.ok(own().every((e) => Math.hypot(e.x - p.x, e.z - p.z) < 15), 'стигат до ребрата'); w.run(120e3); assert.equal(own().length, 0, 'после си тръгват');
 });
+const evs2 = (c) => c.log.filter((m) => m.t === 'ev').flatMap((m) => m.list);
+test('първият бой (доклад 20270101-102941): Турдан и двама конници помагат, дори да не удариш, не умираш; Турдан се връща на поста', () => {
+  const { w, c } = fresh('mage'), { p } = c, T = [...w.world.entities.values()].find((e) => e.npc === 'turdan'), h = { x: T.x, z: T.z, yaw: T.yaw }; let far = 0, hits = 0;
+  for (let i = 0; i < 4000 && p.quests.active.some((a) => a.id === 'q_n_rog' && !a.ready); i++) { w.run(50); assert.equal(p.dead, false); far = Math.max(far, Math.hypot(T.x - h.x, T.z - h.z)); } hits = evs2(c).filter((e) => e.k === 'swing' && e.src === T.id).length;
+  assert.ok(!p.quests.active.some((a) => a.id === 'q_n_rog' && !a.ready), 'боят свършва'); assert.ok(hits >= 1, `удари на Турдан: ${hits}`); assert.ok(far > 1 && far < 40); w.run(15000); assert.ok(Math.hypot(T.x - h.x, T.z - h.z) < 0.1); assert.equal(T.yaw, h.yaw); assert.equal(T.anim, 'idle');
+});
 test('пълна чанта, смърт с яйцето и двама на гнездото', () => {
   const { w, c } = at('q_n_gnezdo', [0]), d = w.join('igrach2', 'mage'); d.p.quests.done = LINE.slice(0, 4); d.p.quests.active = [{ id: 'q_n_gnezdo', progress: [0], ready: false }];
   for (const x of [c, d]) { x.p.inventory.fill({ item: 'bread', qty: 1 }); put(w, x.p, GNEZDO.x, GNEZDO.z, GNEZDO.y); } w.run(1500); assert.equal(c.p.yaytse, null, 'иска миг горе'); w.run(3000);
