@@ -55,7 +55,8 @@ vec3 atmoFog(vec3 col, vec3 wp, vec3 cam){
   vec3 v = wp - cam; float dist = length(v); vec3 d = v / max(dist, 1e-3); if (uSea.x > 0.5) return seaFog(col, wp, d, dist);
   float hf = exp(-max(max(wp.y, 0.0) * 0.6 + cam.y * 0.4 - 12.0, 0.0) * uFog.z);
   float o = pow(dist * uFog.x * mix(0.5, 1.0, hf), uFog.y);
-  vec3 f = min(1.0 - exp(-o * vec3(0.78, 1.0, 1.3)), uFog.w); // синьото се разсейва първо: далечните планини синеят
+  vec3 f = min(1.0 - exp(-o * vec3(0.78, 1.0, 1.3)), uFog.w); f = mix(f, vec3(1.0), smoothstep(2500.0, 3900.0, dist) * (1.0 - smoothstep(30.0, 130.0, wp.y))); // равнината се стопява в небето, планините остават силует
+  // синьото се разсейва първо: далечните планини синеят
   vec3 fc = skyBase(normalize(vec3(d.x, abs(d.y) * 0.35 + 0.02, d.z)));
   col = mix(col, fc * vec3(0.9, 0.95, 1.0), f);
   if (uMist.x > 0.0) { // пластове мъгла в долините, с аналитичен интеграл по височина

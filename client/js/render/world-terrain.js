@@ -15,7 +15,7 @@ import { OT_PARS, OT_FIELD, otTop, otgoreUniforms, plow } from './world-otgore.j
 const HX = WORLD_W / 2, HZ = WORLD_D / 2, N = HTILE, V = N + 1, LEVELS = 5; // 64, 128, 256, 512, 1024 м
 const refl = (v, h) => (v > h ? 2 * h - v : v < -h ? -2 * h - v : v);
 /** Отвъд северния край светът е огледален; огледалните заливи там нямат вода, затова отгоре са суша, а не кафяво дъно. */
-const H = (x, z) => { const h = heightFar(refl(x, HX - 0.01), refl(z, HZ - 0.01)); return z < -HZ && x < 4900 && h < 3 ? h + (3 - h) * smooth(0, 60, -HZ - z) : h; };
+const H = (x, z) => { const h = heightFar(refl(x, HX - 0.01), refl(z, HZ - 0.01)); return z < -HZ && h < 3 ? h + (3 - h) * smooth(0, 60, -HZ - z) : h; };
 
 // ---------- цвят на земята по области (sRGB 0..1), замъглен по границите
 //               лудогорие   море       дунав      балкан     тракия     странджа   родопи     рила       дъно
@@ -174,8 +174,8 @@ function material(T, noiseTex, quality) {
       if (wN > 0.01) { vec3 sn = gt(p * 0.13, 4.0, dx * 0.13, dy * 0.13); wN = mix(wN, hb(wN, 1.0 - h), 0.5); /* мек преход: рехав сняг между тревата и камъка */ col = mix(col, sn * 0.88, wN); gNW = mix(gNW, nW + vec3(gn(p * 0.13, 4.0, dx * 0.13, dy * 0.13) * 0.8, 0.0).xzy, wN); gSpec = mix(gSpec, 1.2, wN); }
       { float otDry = clamp(1.0 - max(max(wD, wS * 1.4), max(max(wR, wN), max(wA * 0.7, wC))), 0.0, 1.0), otFree = 1.0 - max(wN, step(0.6, vSplat.y) * step(vWPos.y, 1.0)), lf = leafy; ${otTop('col')} }
       if (vWPos.y < 0.12) col *= mix(1.0, 0.6, smoothstep(0.12, -0.35, vWPos.y));
-      float cl = smoothstep(0.5, 0.72, texture2D(uNoise, p * 0.0011 + vec2(uTime * 0.0016, uTime * 0.0007)).r) * (1.0 - uNight);
-      col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.24 * uNight); gLum = dot(col, vec3(0.333)); diffuseColor.rgb = col * (1.0 - 0.38 * cl);`)
+      float cl = smoothstep(0.5, 0.72, texture2D(uNoise, p * 0.0011 + vec2(uTime * 0.0034, uTime * 0.0015)).r) * (1.0 - uNight);
+      col = mix(col, vec3(dot(col, vec3(0.3, 0.55, 0.15))), 0.24 * uNight); gLum = dot(col, vec3(0.333)); diffuseColor.rgb = col * (1.0 - (0.38 + 0.12 * otK) * cl);`)
       .replace('#include <normal_fragment_maps>', `#ifndef LOWQ
         normal = normalize((viewMatrix * vec4(normalize(gNW), 0.0)).xyz);
       #endif`)
@@ -218,7 +218,7 @@ export function createTerrain({ scene, tex, noiseTex, quality }) {
       mor[k] = a & 1 ? (b & 1 ? (at(a + 1, b - 1) + at(a - 1, b + 1)) / 2 : (at(a - 1, b) + at(a + 1, b)) / 2) : b & 1 ? (at(a, b - 1) + at(a, b + 1)) / 2 : y; if (cave) mor[k] = y;
       let dx, dz; if (l > 1) { dx = (H(x + e, z) - H(x - e, z)) / (2 * e); dz = (H(x, z + e) - H(x, z - e)) / (2 * e); } else { dx = (at(a + 1, b) - at(a - 1, b)) / (2 * cell); dz = (at(a, b + 1) - at(a, b - 1)) / (2 * cell); }
       const s = 127 / Math.sqrt(1 + dx * dx + dz * dz); nor[k * 4] = -dx * s; nor[k * 4 + 1] = s; nor[k * 4 + 2] = -dz * s;
-      const g = groundAt(x, z, y, true, l ? 0 : 2); // леко засенчване в падините
+      const g = groundAt(x, z, y, true, l ? 0 : 2); if (z < -HZ - 20) g.sand = 0; // леко засенчване в падините
       let ao = clamp(1 - ((at(a - 1, b) + at(a + 1, b) + at(a, b - 1) + at(a, b + 1)) / 4 - y) / cell * 0.55, 0.66, 1.12);
       if (shade.length) { let w = 0; for (const q of shade) { const r2 = (4.6 * q.scale) ** 2, d = (q.x - x) ** 2 + (q.z - z) ** 2; if (d < r2) w = Math.max(w, 1 - d / r2); } if (w) { ao *= 1 - w * 0.34; if (!g.city) g.forest = Math.max(g.forest, Math.min(0.5, w * 0.7)); } }
       if (l < 2 && poiAt(x, z) && colliderAt(x, z, 1.6)) { ao *= colliderAt(x, z, 0.5) ? 0.55 : 0.74; g.dirt = Math.max(g.dirt, 0.42); g.wear *= 0.6; }
