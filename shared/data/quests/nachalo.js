@@ -13,7 +13,7 @@ const FIRE = { ...OGAN_AT, place: 'Крайният огън' };
 const ARMS = { warrior: ['on_sword', 'on_axe'], berserker: ['on_axe', 'on_cape'], ranger: ['on_bow', 'on_cape'], rogue: ['on_dagger', 'on_sword'], mage: ['on_staff', 'on_dagger'], priest: ['on_staff', 'on_cape'] };
 
 const LIST = [
-  spine(Q('q_n_rog', 1, 'Рогът', 'ohsun', [], [{ ...defend('ongal_val', 0, [['ongal_podpalvach', 2]], [['ongal_stratiot', 3]]), first: 9000, xp: 0.4, say: 'val', scena: 'n_zmeitsa' }], 0.5, 'potion_heal_1:2',
+  spine(Q('q_n_rog', 1, 'Рогът', 'ohsun', [], [{ ...defend('ongal_val', 0, [['ongal_podpalvach', 2]], [['ongal_stratiot', 3]]), first: 9000, xp: 0.4, say: 'val', scena: 'n_zmeitsa', voin: 'turdan', allies: ['n_konnik', 2], from: 0, rano: true, lek: 0.45 }], 0.5, 'potion_heal_1:2',
     'Чу ли рога? Ромеите лазят към портата, а половината ми хора още си търсят обувките. Ти си буден. Застани до мен и не пускай никого вътре.',
     'Видя ли я и ти? Крилете ѝ скриха луната, а ромеите захвърлиха и щитовете. Който е стоял прав тази нощ, не стои с празни ръце. Избери.', true), 60, { day: 0.93 }),
   spine(Q('q_n_senkya', 1, 'Горещите люспи', 'ohsun', ['q_n_rog'], [{ kind: 'lyuspi', poi: 'ongal', count: 3 }, { ...defend('ongal', 2.35, [['ongal_podpalvach', 2]]), ...PATEKA_AT, place: 'Пътеката към Ребрата', after: true, first: 4500, xp: 0.4, loose: true, say: 'pateka', allies: ['n_konnik', 2], from: 0, rano: true, lek: 0.7, sled: 120e3 }], 0.2, '',
@@ -28,7 +28,7 @@ const LIST = [
   spine(Q('q_n_gnezdo', 1, 'Две яйца', 'ohsun', ['q_n_kopie'], [take('rebra_gnezdo', 2.5, 'Топлото яйце')], 0.2, '',
     'Побутва едното яйце към теб. Сложи длан върху него.',
     'Бие под дланта ти. Другото чака твой побратим. Виж я, отлита с болното крило, за да подмами флота далеч от вас.', true), 20, { day: 0.27, auto: true, next: 'q_n_ogan' }),
-  spine(Q('q_n_ogan', 1, 'Пази огъня', 'tamira', ['q_n_gnezdo'], [{ kind: 'toplo', poi: 'ongal', count: 2, hold: true }, { ...defend('ongal', 0.35, [['ongal_podpalvach', 2]], [['ongal_stratiot', 2]], [['n_kentarh', 1], ['ongal_podpalvach', 1]]), ...FIRE, after: true, first: 5000, xp: 0.4, say: 'ogan', allies: ['n_konnik', 2], from: 0, gosti: ['n_stan', 2] }], 0.6, '',
+  spine(Q('q_n_ogan', 1, 'Пази огъня', 'tamira', ['q_n_gnezdo'], [{ kind: 'toplo', poi: 'ongal', count: 2, hold: true }, { ...defend('ongal', 0.35, [['ongal_podpalvach', 2]], [['ongal_stratiot', 2]], [['n_kentarh', 1], ['ongal_podpalvach', 1]]), ...FIRE, after: true, first: 5000, xp: 0.4, say: 'ogan', allies: ['n_konnik', 2], from: 0, rano: true, lek: 0.5, gosti: ['n_stan', 2] }], 0.6, '',
     'Носиш живо яйце, а нощта иде студена. По пътя има две стари огнища. Спри до всяко и го стопли, после тичай при крайния огън, на изток от юртите.',
     'Бягат! А черупката пука. Чуваш ли го? Отвътре някой чука и иска навън.', true), 90, { day: 0.79, auto: true, next: 'q_n_ime' }),
   spine(Q('q_n_ime', 1, 'Име', 'tamira', ['q_n_ogan'], [{ kind: 'hatch', ...FIRE }], 0.4, '',

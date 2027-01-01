@@ -44,6 +44,25 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
       if (foes.length && !foes.some((f) => f.id === e.target)) e.target = foes.reduce((a, b) => (dist2d(b, e) < dist2d(a, e) ? b : a)).id;
     }
   }
+  /** Човек от стана (o.voin), който стои наблизо: излиза срещу най-близкия враг, удря и след боя се връща на мястото си. Него не го нападат. */
+  const VOIN = { reach: 36, speed: 1.6, every: 1600, hit: 0.14 }; // крачка за четвърт секунда; дял от живота на врага
+  const voini = new Map(); // npc → { e, x, z, yaw }
+  function voin(D, who, foes) {
+    if (!D.o.voin || !who.length) return;
+    let V = voini.get(D.o.voin); if (!V) { const e = [...world.entities.values()].find((x) => x.kind === 'npc' && x.npc === D.o.voin); if (!e) return; voini.set(D.o.voin, V = { e, x: e.x, z: e.z, yaw: e.yaw, next: 0 }); }
+    V.busy = world.now; const { e } = V, f = foes.filter((x) => dist2d(x, V) < VOIN.reach).sort((a, b) => dist2d(a, e) - dist2d(b, e))[0]; if (!f) return walk(V, V.x, V.z, 0);
+    if (!walk(V, f.x, f.z, 2)) return; e.yaw = yawTo(e, f); if (world.now < V.next) return;
+    V.next = world.now + VOIN.every; world.emit({ k: 'swing', src: e.id, tgt: f.id, weapon: 'sword', travel: 0 }, e.x, e.z);
+    combat.dealDamage(D.allies?.find(alive) || who[0], f, Math.max(1, Math.round(f.maxHp * VOIN.hit)), { school: 'physical' });
+  }
+  /** → стигнал ли е на near метра. */
+  function walk(V, x, z, near) {
+    const { e } = V, d = Math.hypot(x - e.x, z - e.z); if (d <= near + 0.05) { e.anim = 'idle'; return true; }
+    const s = Math.min(VOIN.speed, d - near), nx = e.x + (x - e.x) / d * s, nz = e.z + (z - e.z) / d * s; e.yaw = Math.atan2(x - e.x, z - e.z); if (near && !isWalkable(nx, nz)) { e.anim = 'idle'; return false; }
+    e.x = nx; e.z = nz; e.y = deps.heightAt(nx, nz); e.anim = 'run'; world.moved(e); return false;
+  }
+  /** След боя: обратно на поста, с лицето, с което стоеше. */
+  function home() { for (const V of voini.values()) if (world.now - V.busy > 600 && V.busy) { if (walk(V, V.x, V.z, 0)) { V.e.yaw = V.yaw; V.busy = 0; } } }
   function stop(D) { for (const e of D.allies || []) if (alive(e)) drop(e); for (const e of D.foes) if (!e.dead && world.entities.get(e.id) === e) drop(e); live.delete(D.id); }
 
   /** Идват откъм врага: една дъга пред мястото, вън от сигурната зона, и тръгват право към защитниците. */
@@ -63,13 +82,14 @@ export function buildDefend(ctx, { make, engage, drop, roamers }) {
   }
   /** Няколко пъти в секунда. */
   function tick() {
+    home();
     for (const D of [...live.values()]) {
       const who = team(D); if (who.length) D.seen = world.now;
       else if (world.now - D.seen > DEFEND.lost) { stop(D); continue; }
       if (D.fighting) {
         const left = D.foes.filter((e) => !e.dead && world.entities.get(e.id) === e);
         for (const e of left) if (who.length && e.state !== 'chase') { const p = who.reduce((a, b) => (dist2d(b, e) < dist2d(a, e) ? b : a)); if (combat.canAttack(e, p)) { e.state = 'idle'; e.threat.set(p.id, 1); engage(e, p, true); } }
-        lead(D, who, left); if (left.length) continue;
+        lead(D, who, left); voin(D, who, left); if (left.length) continue;
         D.fighting = false; D.foes = []; D.next = world.now + DEFEND.rest; D.wave++;
         world.defendDone?.(who, D);
         if (!team(D).length) { for (const e of D.allies || []) if (alive(e)) e.expires = world.now + (D.o.sled ?? (D.o.gosti ? GOSTI : 8000)); guests(D, who); live.delete(D.id); continue; }
