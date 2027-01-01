@@ -2,6 +2,9 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.84', date: '2027-01-01',
+    added: [['В началната история светещ знак показва точно къде да отидеш и колко метра остават', 'In the opening story a glowing mark shows exactly where to go and how many meters are left']],
+    fixed: [['Яйцето се стопля и на големия огън, не само на двете стари огнища', 'The egg also warms at the big fire, not only at the two old fire pits']] },
   { v: '0.3.83', date: '2027-01-01',
     added: [['Докато е бебе, змейчето пътува на рамото ти: качва се само, гледа те в очите и слиза да си играе, щом поспреш', 'While it is a baby, your little dragon rides on your shoulder: it climbs up by itself, looks you in the eyes and hops down to play when you stop']] },
   { v: '0.3.82', date: '2027-01-01',
