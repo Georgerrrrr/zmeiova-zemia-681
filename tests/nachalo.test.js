@@ -67,7 +67,14 @@ test('пълна чанта, смърт с яйцето и двама на гн�
   w.world.combat.kill(c.p, [...w.world.entities.values()].find((e) => e.kind === 'mob')); w.run(2500); c.send({ t: 'respawn' }); w.run(1000); assert.equal(c.p.dead, false); assert.equal(c.p.yaytse, 'nosi', 'яйцето не се губи');
   const low = at('q_n_gnezdo', [0]); put(low.w, low.c.p, GNEZDO.x, GNEZDO.z, waterAt(GNEZDO.x, GNEZDO.z) - 1); low.w.run(4000); assert.equal(low.c.p.yaytse, null, 'отдолу не се взима');
 });
-test('огънят не почва, преди двете огнища', () => { const { w, c } = at('q_n_ogan', [1, 0]); put(w, c.p, OGAN.x, OGAN.z); w.run(3000); assert.equal(w.world.ai.defending.size, 0); });
+test('големият огън (доклад 20270101-110213): стигнеш ли направо до него с яйцето, то се стопля и битката почва', () => {
+  const { w, c } = at('q_n_ogan', [0, 0]); put(w, c.p, OGAN.x + 12, OGAN.z); w.run(1500); assert.equal(prog(c.p), 'q_n_ogan:0,0', 'отдалеч не брои'); put(w, c.p, OGAN.x + 4, OGAN.z); w.run(1500); assert.equal(prog(c.p), 'q_n_ogan:2,0'); w.run(3000); assert.equal(w.world.ai.defending.size, 1);
+});
+test('знакът на екрана: пред погледа стои на място, встрани и зад гърба застава на ръба', async () => {
+  const { onScreen } = await import('../shared/sochi.js'), W = 1600, H = 900, mid = onScreen([0, 0, 10], W, H); assert.deepEqual([mid.x, mid.y, mid.off], [800, 450, false]);
+  for (const p of [[50, 0, 10], [-50, 3, 10], [0, 90, 10], [0, -90, 10], [3, 2, -10], [0, 0, -5], [-4, 0, -1], [0, 0, 0], [1e-9, 0, 1e-9]]) { const q = onScreen(p, W, H); assert.ok(q.x >= 50 && q.x <= W - 50 && q.y >= 50 && q.y <= H - 50, JSON.stringify([p, q])); assert.ok(Number.isFinite(q.a)); }
+  assert.ok(onScreen([50, 0, 10], W, H).x > 1400 && onScreen([-50, 0, 10], W, H).x < 200); assert.ok(onScreen([0, 0, -5], W, H).y > 600, 'зад гърба: долу');
+});
 test('двама нови на огъня: който още носи яйцето, не получава чужда победа и не остава заключен', () => {
   const { w, c } = at('q_n_ogan', [2, 0]), d = w.join('igrach2', 'mage'); d.p.quests = { done: LINE.slice(0, 5), active: [{ id: 'q_n_ogan', progress: [1, 0], ready: false }] }; const quiet = () => { for (const p of [c.p, d.p]) { p.hp = p.maxHp; p.combatUntil = 0; } };
   put(w, c.p, OGAN.x, OGAN.z); put(w, d.p, OGAN.x + 1, OGAN.z); const kill = (n) => { for (let i = 0; i < n; i++) { quiet(); w.run(1000); for (const e of [...w.world.entities.values()]) if (e.kind === 'mob' && !e.dead && !e.noReward && Math.hypot(e.x - OGAN.x, e.z - OGAN.z) < 70 && w.world.combat.canAttack(c.p, e)) w.world.combat.dealDamage(c.p, e, 1e6, {}); } };

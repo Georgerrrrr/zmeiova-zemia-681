@@ -108,7 +108,9 @@ export function installZmeyche(G) {
       if (s && t > s.t && d / (t - s.t) * 1000 > KOPIE.fast) { p.stopAt = 0; push(p, KOPIE.back, 'plashi', 0); return world.toast(p, tx('Тичането я плаши. Върви бавно.'), 'info'); }
       if (Math.hypot(p.x - KOPIE.x, p.z - KOPIE.z) > KOPIE.reach || p.y < KOPIE.y - 1 || d > 0.8) p.stopAt = 0; else if (!p.stopAt) p.stopAt = t; else if (t - p.stopAt >= KOPIE.hold) { p.stopAt = 0; got(p, a, i); put(p, 'kopie', 0, KOPIE); world.toast(p, tx('Копието излезе. Тя наведе глава.'), 'info'); }
     },
-    toplo(p, o, a, i, n) { const c = spotOf(o, POIS_, n); if (Math.hypot(p.x - c.x, p.z - c.z) >= c.radius) p.stopAt = 0; else if (!p.stopAt) p.stopAt = world.now; else if (world.now - p.stopAt >= TOPLO.stop) { p.stopAt = 0; p.warmAt = world.now; got(p, a, i, n + 1); put(p, 'ognishte', n, c); world.toast(p, tx('Огнището пламна. Яйцето изписука.'), 'info'); } },
+    toplo(p, o, a, i, n) {
+      if (Math.hypot(p.x - OGAN.x, p.z - OGAN.z) < 9) { p.stopAt = 0; p.warmAt = world.now; got(p, a, i, need(o)); return world.toast(p, tx('Огънят стопли яйцето. Остани до него.'), 'info'); } // големият огън гори: право при него също е вярно
+      const c = spotOf(o, POIS_, n); if (Math.hypot(p.x - c.x, p.z - c.z) >= c.radius) p.stopAt = 0; else if (!p.stopAt) p.stopAt = world.now; else if (world.now - p.stopAt >= TOPLO.stop) { p.stopAt = 0; p.warmAt = world.now; got(p, a, i, n + 1); put(p, 'ognishte', n, c); world.toast(p, tx('Огнището пламна. Яйцето изписука.'), 'info'); } },
   };
   /** Какво да се рисува по пътя: {k, n, t, h} или null. */
   function putOf(p, egg) {

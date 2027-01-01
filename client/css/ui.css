@@ -488,6 +488,7 @@ a{color:var(--gold2)}
 .intro::before{content:'';position:absolute;inset:0;z-index:-1;background:#05060c;opacity:0;transition:opacity .9s}.intro.dark{opacity:1;transition:none}.intro.dark::before{opacity:1;transition:none}
 /* лентата по пътя на яйцето; на нисък екран и телефон думите, лентата и списъкът с поръки са в отделни колони */
 .ritm.pat{top:21%;bottom:auto}
+.sochi{position:absolute;left:0;top:0;display:grid;justify-items:center;gap:3px;pointer-events:none;font-weight:700;font-size:15px;color:#ffe08a;text-shadow:0 1px 2px #000,0 0 4px #000;will-change:transform}.sochi span:empty{display:none}.sochi[hidden]{display:none}.sochi i{width:0;height:0;border:10px solid transparent;border-top:15px solid #ffc84a;border-bottom:0;filter:drop-shadow(0 0 3px #000) drop-shadow(0 0 7px #ff9a30)}
 @media(max-height:479px){.ui:not(.is-touch) .tracker{right:0}.subs.subs{left:196px;right:264px;top:6px;bottom:auto;width:auto;max-width:none;transform:none;font-size:13px;line-height:1.25;padding:4px 10px}.hud:has(>.tf:not([hidden])) .subs{top:86px}.ritm.pat{top:122px;left:calc(50vw - 34px);width:min(320px,calc(100vw - 470px))}.ritm.pat .rs{font-size:13px}}
 @media(max-width:759px) and (min-height:480px){.ritm.pat{top:158px;left:8px;width:calc(100vw - 166px);transform:none}.ritm.pat .rs{font-size:13px}}
 /* ---------- моето змейче: голямото змейче е всичко, останалото е тихо ---------- */

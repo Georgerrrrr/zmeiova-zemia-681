@@ -20,6 +20,7 @@ import { focused, isTracked, setFocus } from './focus.js';
 import { HORO_MS } from '../../shared/horo.js';
 import { createRitm } from './ritm.js';
 import { createPat } from './pat.js';
+import { createSochi } from './sochi.js';
 import { createZnak } from './zmeyche.js';
 import { createMinimap } from './minimap.js';
 import { createChat } from './chat.js';
@@ -128,7 +129,7 @@ export function createHud(ctx) {
     { id: 'bar', name: T('Лента с умения'), icon: 'swords', el: dock, nom: [640, 93], px: 0.5, py: 1, auto: true }, { id: 'cast', name: T('Лента при изричане'), icon: 'hourglass', el: cast.el, nom: [300, 22], px: 0.5, py: 1, over: 'bar', ghost: ghosts.cast }, { id: 'buttons', name: T('Бутони'), icon: 'gear', el: micro, nom: [206, 80], py: 1, auto: true },
     { id: 'notes', name: T('Известия'), icon: 'bell', el: toasts, nom: [520, 38], px: 0.5, py: 0 }, { id: 'loot', name: T('Получена плячка'), icon: 'coin', el: feed, nom: [200, 110], py: 1, auto: true }, { id: 'prompt', name: T('Подсказка за действие'), icon: 'hand', el: prompt, nom: [220, 42], px: 0.5, py: 1, auto: true, over: 'bar' },
   ], (split) => { right.classList.toggle('split', split); if (split) el.insertBefore(cast.el, micro); else dock.prepend(cast.el); });
-  const ritm = createRitm(ctx); const pat = createPat(ctx); el.append(ritm.el, pat.el);
+  const ritm = createRitm(ctx); const pat = createPat(ctx), sochi = createSochi(ctx); el.append(ritm.el, pat.el, sochi.el);
   new ResizeObserver(() => { if (mm.offsetHeight) right.style.setProperty('--mmb', mm.offsetHeight + 18 + 'px'); }).observe(mm);
 
   // ---------- тъч ----------
@@ -242,7 +243,7 @@ export function createHud(ctx) {
   let sayT = 0; bus.on('lifeSay', (m) => { if (ctx.isOpen('npc')) return; fill(subs, h('b', null, `${m.name}: `), m.text); setShown(subs, true); clearTimeout(subT); clearTimeout(sayT); sayT = setTimeout(() => setShown(subs, false), 2200 + m.text.length * 55); });
   /** На 120 мс: накъде сочи всяка стрелка и колко остава. */
   function arrowsR(t) {
-    if (t < arT || !arrows.size) return; arT = t + 120; const H = questHelp();
+    if (t < arT) return; arT = t + 120; sochi.find(); sochi.draw(); if (!arrows.size) return; const H = questHelp();
     for (const [id, a] of arrows) {
       const s = a.to = H.find((q) => q.id === id)?.spots[0]; setShown(a.ar, !!s); if (!s) { setText(a.ds, ''); continue; } const d = Math.hypot(s.x - state.pos.x, s.z - state.pos.z); a.here = d <= Math.max(6, s.r);
       setText(a.ds, a.here ? T('тук') : T('{n} м', { n: Math.round(d) })); setClass(a.ar, 'here', a.here);
@@ -251,6 +252,7 @@ export function createHud(ctx) {
   }
   /** Всеки кадър: стрелките сочат спрямо погледа, нагоре значи напред. */
   function aim() {
+    sochi.draw();
     for (const a of arrows.values()) { if (!a.to) continue; const r = a.here ? '' : `rotate(${((state.camYaw || 0) - Math.atan2(a.to.x - state.pos.x, a.to.z - state.pos.z)).toFixed(3)}rad)`; if (r !== a.was) a.ar.style.transform = a.was = r; }
   }
   function targetR() {

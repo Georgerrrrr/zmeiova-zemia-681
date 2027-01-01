@@ -38,7 +38,7 @@ export function objective(o) {
     case 'lyuspi': return { text: T('Горещи люспи по следата'), icon: 'dragon', n: o.count };
     case 'sartse': return { text: T('Удари на сърцето до падналото ребро'), icon: 'heart', n: o.count };
     case 'kopie': return { text: T('Качи се бавно и извади копието'), icon: 'dragon', n: 1 };
-    case 'toplo': return { text: T('Стопли яйцето на старите огнища'), icon: 'hourglass', n: o.count };
+    case 'toplo': return { text: T('Стопли яйцето: спри за миг до огнището'), icon: 'hourglass', n: o.count };
     case 'zaedno': return { text: T('Седнете с побратима си един до друг'), icon: 'quest', n: 1 };
     case 'hatch': return { text: T('Стой до яйцето: {poi}', { poi: placeName(o) }), icon: 'hourglass', n: 1 };
     case 'polet': return { text: T('Качи се на змеицата: {poi}', { poi: placeName(o) }), icon: 'dragon', n: 1 };
