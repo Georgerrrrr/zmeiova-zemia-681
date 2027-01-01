@@ -2,6 +2,8 @@
 // v е номерът на Windows версията (0.3.<номер на изпълнението>), в която излиза; всяка точка е [български, english]. Само за играчи: кратко, какво се вижда в играта.
 export const KINDS = [['added', 'Ново', 'New'], ['changed', 'Променено', 'Changed'], ['fixed', 'Поправено', 'Fixed']];
 export const NEWS = [
+  { v: '0.3.83', date: '2027-01-01',
+    added: [['Докато е бебе, змейчето пътува на рамото ти: качва се само, гледа те в очите и слиза да си играе, щом поспреш', 'While it is a baby, your little dragon rides on your shoulder: it climbs up by itself, looks you in the eyes and hops down to play when you stop']] },
   { v: '0.3.82', date: '2027-01-01',
     changed: [['Началото е лесно: още на портата Турдан и двама конници се бият до теб, а ромеите до яйцето и при огъня са по-слаби', 'The beginning is easy: right at the gate Turdan and two horsemen fight beside you, and the Romans before the egg and at the fire are weaker']] },
   { v: '0.3.81', date: '2026-12-31',
